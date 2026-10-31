@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
+import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isValidCnpj } from "@/lib/validation/cnpj";
@@ -452,6 +453,11 @@ export async function createStore(formData: FormData) {
   if (!name.success || !/^[a-z0-9-]{2,120}$/.test(slug)) redirect("/operador/lojas?erro=cadastro");
   const { data, error } = await context.client.rpc("create_store", { p_name: name.data, p_slug: slug });
   if (error || !data) redirect("/operador/lojas?erro=cadastro");
+  // The database creates the registration fee (first monthly fee); try to issue its Pix right away.
+  // Without the bank integration the fee stays open for a boleto or manual write-off.
+  const { data: fee } = await context.client.from("store_fees").select("id").eq("store_id", data).eq("status", "open")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (fee) await issueStoreFeeCharge(context.client, fee.id);
   revalidatePath("/operador/lojas");
   redirect(`/operador/lojas/${data}?criada=1`);
 }

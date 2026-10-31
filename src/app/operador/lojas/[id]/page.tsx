@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
+import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
+import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
-import { AUDIT_EVENT_LABELS, formatDateTime } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS, FEE_STATUS, formatCents, formatDateTime, formatDay, formatMonth, isFutureInstant } from "@/lib/ui/labels";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -13,13 +15,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
-  const [{ data: store }, { data: memberships }, { data: activity }, query] = await Promise.all([
+  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
     searchParams,
+    client.from("store_fees").select("id, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("reference_month", { ascending: false }).limit(3),
   ]);
   if (!store) notFound();
+  const openFee = (fees ?? []).find((fee) => fee.status === "open");
+  const feePixActive = Boolean(openFee?.pix_copy_paste) && isFutureInstant(openFee?.charge_expires_at);
 
   // Operator-only RPC (migration 202610310004); the admin key is not used to render this page.
   const { data: emails, error: emailError } = (memberships ?? []).length
@@ -41,7 +46,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
-      {query.criada && <div className="info-banner">Loja cadastrada. Convide a pessoa responsável para liberar o acesso.</div>}
+      {query.criada && <div className="info-banner">Loja cadastrada e primeira mensalidade gerada. Envie o Pix abaixo ao responsável e convide-o para liberar o acesso.</div>}
       {query.convite && <div className="info-banner">Acesso atribuído. A pessoa receberá as instruções do Supabase Auth quando um convite for enviado.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
@@ -75,6 +80,19 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         </div>
 
         <aside className="grid gap-3">
+          <section className={`detail-card ${openFee ? "action-card" : ""}`}>
+            <h2>Mensalidade do sistema</h2>
+            {!openFee && <p>Nenhuma mensalidade em aberto.{fees?.[0] ? ` Última: ${formatMonth(fees[0].reference_month)} (${FEE_STATUS[fees[0].status]?.label ?? fees[0].status}).` : ""}</p>}
+            {openFee && <>
+              <p>{formatMonth(openFee.reference_month)} · {formatCents(Number(openFee.amount_cents))} · vence em {formatDay(openFee.due_on)}</p>
+              {feePixActive ? <div className="pix-box">
+                <label htmlFor="store-fee-pix">Pix copia e cola (envie à loja)</label>
+                <textarea id="store-fee-pix" readOnly value={openFee.pix_copy_paste!} rows={3} />
+                <div className="inline-actions"><CopyButton value={openFee.pix_copy_paste!} label="Copiar Pix" /><small className="text-muted">Válido até {formatDateTime(openFee.charge_expires_at!)}</small></div>
+              </div> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
+            </>}
+            <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block">Ver todas as mensalidades da loja</a>
+          </section>
           <section className="detail-card">
             <h2>Conta de recebimento dos repasses</h2>
             <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
