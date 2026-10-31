@@ -93,9 +93,9 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 
 ## 9. Endereços em produção
 
-- `adminboletos.sejacredmais.com`: painel do operador. `lojas.sejacredmais.com`: painel das lojas. Os dois apontam para o mesmo serviço; defina `ADMIN_HOST` e `STORE_HOST` no app.
+- `adminboletos.sejacredmais.com`: painel do operador. `crediario.sejacredmais.com`: painel das lojas. Os dois apontam para o mesmo serviço; defina `ADMIN_HOST` e `STORE_HOST` no app.
 - Cada endereço tem a própria sessão. Quem abre a área do outro painel é redirecionado ao endereço correto e entra lá.
-- `api-boletos.sejacredmais.com`: API do Supabase (Kong) do projeto `crediario`. Deixe o proxy do Cloudflare desligado nele (WebSocket do Realtime e uploads de até 20 MB).
+- `api.sejacredmais.com`: API do Supabase (Kong) do projeto `crediario`. Com o proxy do Cloudflare ligado, use SSL/TLS "Full" (depois "Full (strict)"); o Cloudflare repassa WebSocket e aceita uploads de até 100 MB.
 - Convites de usuários de loja abrem em `STORE_HOST`. Webhook do banco e crons podem usar qualquer um dos dois endereços; use `adminboletos`.
 - A imagem é compilada pelo GitHub Actions (`.github/workflows/docker.yml`) com as variáveis de repositório `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, e publicada em `ghcr.io/credmaisservicos/credmaispay-boletos`. Não compile na VPS.
 

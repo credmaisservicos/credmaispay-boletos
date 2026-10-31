@@ -16,7 +16,7 @@ export async function findOrInviteUser(admin: SupabaseClient, email: string): Pr
     if (data.users.length < 1000) break;
   }
   // Invites are only sent to store users, so the link opens on the store panel host.
-  const appUrl = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL)?.replace(/\/+$/, "") || "https://lojas.sejacredmais.com";
+  const appUrl = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL)?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${appUrl}/auth/confirm` });
   if (error || !data.user) return { ok: false, reason: "email" };
   return { ok: true, userId: data.user.id, existing: false };
