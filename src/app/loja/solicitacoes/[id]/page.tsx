@@ -104,7 +104,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <Link className="text-muted underline" href="/loja/cobrancas?filtro=sem-boleto">Registrar em Cobranças</Link> : <span className="text-muted">—</span>}</td></tr>;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Emitido pela CredMaisPay" : "—"}</span>}</td></tr>;
             })}
           </tbody></table></div>
         </section>}

@@ -311,7 +311,6 @@ export async function completeSale(formData: FormData) {
   const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
   if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
   revalidatePath("/loja");
-  revalidatePath("/loja/cobrancas");
   redirect(`/loja/solicitacoes/${id.data}`);
 }
 
@@ -319,23 +318,20 @@ export async function retryNotification(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "job_id"));
-  if (!id.success) redirect("/operador/cobrancas?erro=notificacao");
+  if (!id.success) redirect("/operador/cobrancas/lembretes?erro=notificacao");
   const { error } = await context.client.rpc("retry_notification_job", { p_job_id: id.data });
-  if (error) redirect("/operador/cobrancas?erro=notificacao");
-  revalidatePath("/operador/cobrancas");
-  revalidatePath("/loja/cobrancas");
-  redirect("/operador/cobrancas?reagendado=1");
+  if (error) redirect("/operador/cobrancas/lembretes?erro=notificacao");
+  revalidatePath("/operador/cobrancas/lembretes");
+  redirect("/operador/cobrancas/lembretes?reagendado=1");
 }
 
 export async function registerInstallmentBoleto(formData: FormData) {
   const context = await getAccessContext();
-  const role = context?.membership?.role;
-  if (!context?.membership?.active || !role || !["store_admin", "store_staff", "operator"].includes(role)) redirect("/acesso-negado");
-  // Return only to a known page of the caller's own panel; never trust an arbitrary URL.
+  // Billing is done only by CredMaisPay (the operator); stores do not register boletos.
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  // Return only to a known operator page; never trust an arbitrary URL.
   const requested = value(formData, "return_to");
-  const back = role === "operator"
-    ? (/^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) ? requested : "/operador/cobrancas")
-    : "/loja/cobrancas";
+  const back = /^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) ? requested : "/operador/cobrancas";
   const id = z.uuid().safeParse(value(formData, "installment_id"));
   const url = z.url().refine((input) => {
     try { return new URL(input).protocol === "https:"; } catch { return false; }
@@ -424,7 +420,6 @@ export async function saveStoreBillingProfile(formData: FormData) {
   }
 
   revalidatePath("/loja/perfil");
-  revalidatePath("/loja/cobrancas");
   revalidatePath("/crediario/carnes/[saleId]", "page");
   redirect("/loja/perfil?salvo=1");
 }

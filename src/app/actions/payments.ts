@@ -63,7 +63,7 @@ export async function retryStorePayout(formData: FormData) {
 
 /** Operator pages that may receive the user back after a manual write-off. */
 function operatorReturnPath(requested: string) {
-  return /^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) || requested === "/operador/vencidas" ? requested : "/operador/vencidas";
+  return /^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) || ["/operador/vencidas", "/operador/cobrancas"].includes(requested) ? requested : "/operador/vencidas";
 }
 
 const manualPaymentSchema = z.object({

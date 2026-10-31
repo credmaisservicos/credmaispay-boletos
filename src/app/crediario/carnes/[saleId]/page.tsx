@@ -29,7 +29,7 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
   if (customerError || !customer) notFound();
 
   const area = membership.role === "operator" ? "operator" : "store";
-  const backHref = area === "operator" ? "/operador/cobrancas" : "/loja/cobrancas";
+  const backHref = area === "operator" ? "/operador/cobrancas" : `/loja/solicitacoes/${sale.application_id}`;
   const logoUrl = store.logo_path ? client.storage.from("store-logos").getPublicUrl(store.logo_path).data.publicUrl : null;
   const storeProfile = { ...store, logo_url: logoUrl } as CarnetStoreProfile;
 

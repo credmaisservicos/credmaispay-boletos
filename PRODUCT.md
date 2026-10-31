@@ -7,7 +7,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 ## Pessoas e acesso
 
 - **Operador CredMaisPay:** cadastra lojas, convida usuários, vê todas as solicitações, analisa documentos, aprova, recusa ou pede informações, define o percentual padrão e acompanha cobranças.
-- **Responsável da loja:** cadastra proposta, vê somente seus clientes e cobranças, acompanha a análise, conclui vendas aprovadas e gerencia a operação da sua loja.
+- **Responsável da loja:** cadastra proposta, vê somente seus clientes, vendas e repasses (não cobra o cliente), acompanha a análise, conclui vendas aprovadas e gerencia a operação da sua loja.
 - **Funcionário da loja:** cadastra e acompanha os próprios dados da unidade.
 - Cada conta pertence a uma única loja no MVP. Uma loja não pode ler dados de outra.
 - O responsável da loja convida e desativa funcionários da própria loja. Responsáveis são definidos pelo operador.
@@ -30,7 +30,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 
 - A conclusão cria a venda e parcelas com intervalo mensal, semanal (7 dias) ou quinzenal (15 dias), conforme a proposta aprovada. Dois lembretes por parcela (e-mail e WhatsApp) ficam agendados para a data de vencimento.
 - Os boletos e a entrada são cobrados em nome da CredMaisPay, beneficiária dos pagamentos. O provedor é o banco CredMaisPay.
-- Cada parcela pode receber URL HTTPS e linha digitável. Enquanto a emissão pela API do banco não estiver confirmada, o operador ou a loja registra o boleto emitido.
+- Cada parcela pode receber URL HTTPS e linha digitável. Enquanto a emissão pela API do banco não estiver confirmada, o operador registra o boleto emitido. A loja não cobra: quem cobra é a CredMaisPay (operador).
 - A entrada é cobrada por Pix da CredMaisPay, gerado ao concluir a venda (ou pelo botão na solicitação). O banco confirma o pagamento pelo webhook assinado.
 - O worker do cron só envia no vencimento quando o boleto estiver emitido, o link for HTTPS e o canal estiver configurado. Resend atende e-mail; Evolution API atende WhatsApp.
 - Falhas aparecem para o operador e podem ser reagendadas manualmente. Resultado de envio ambíguo não é repetido automaticamente para evitar duplicidade.

@@ -34,7 +34,6 @@ export function AppShell({ children, area, storeName, role }: {
       { href: "/loja", label: "Visão geral", icon: Home },
       { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
       { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-      { href: "/loja/cobrancas", label: "Cobranças", icon: WalletCards },
       { href: "/loja/repasses", label: "Repasses", icon: Banknote },
       { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
       // Team management is for the store admin only; the page re-checks the role.

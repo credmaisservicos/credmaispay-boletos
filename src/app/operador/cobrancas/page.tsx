@@ -1,109 +1,135 @@
 import Link from "next/link";
-import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
-import { retryNotification } from "@/app/actions/applications";
+import { AlertTriangle, CalendarClock, CheckCircle2, Search, WalletCards } from "lucide-react";
+import { registerInstallmentBoleto } from "@/app/actions/applications";
+import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { BillingTabs } from "@/components/billing/billing-tabs";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { formatCents, formatDay, formatDateTime } from "@/lib/ui/labels";
+import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
-const STATUS = {
-  scheduled: { label: "Programada", tone: "status-pending" },
-  sending: { label: "Enviando", tone: "status-review" },
-  sent: { label: "Enviada", tone: "status-approved" },
-  failed: { label: "Falhou", tone: "status-declined" },
-  cancelled: { label: "Cancelada", tone: "status-review" },
-} as Record<string, { label: string; tone: string }>;
-const FILTERS = [
-  { key: "falhas", label: "Falhas", statuses: ["failed"] },
-  { key: "programadas", label: "Programadas", statuses: ["scheduled"] },
-  { key: "enviando", label: "Em processamento", statuses: ["sending"] },
-  { key: "enviadas", label: "Enviadas", statuses: ["sent"] },
-  { key: "todas", label: "Todas", statuses: null },
-] as { key: string; label: string; statuses: string[] | null }[];
+type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null };
 
-export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; q?: string }> }) {
+const OPEN = "(paid,cancelled)";
+const FILTERS: {
+  key: string;
+  label: string;
+  /** Bucket returned by the billing_summary database function. */
+  bucket: "open" | "overdue" | "week" | "no_boleto" | "paid" | "all";
+  /** Same filter applied in the database, so the list is never cut by unrelated history. */
+  where: { open?: true; overdue?: true; week?: true; status?: string; noBoleto?: true; ascending: boolean };
+}[] = [
+  { key: "sem-boleto", label: "Sem boleto", bucket: "no_boleto", where: { status: "scheduled", noBoleto: true, ascending: true } },
+  { key: "abertas", label: "Em aberto", bucket: "open", where: { open: true, ascending: true } },
+  { key: "vencidas", label: "Vencidas", bucket: "overdue", where: { open: true, overdue: true, ascending: true } },
+  { key: "semana", label: "Próximos 7 dias", bucket: "week", where: { open: true, week: true, ascending: true } },
+  { key: "pagas", label: "Pagas", bucket: "paid", where: { status: "paid", ascending: false } },
+  { key: "todas", label: "Todas", bucket: "all", where: { ascending: false } },
+];
+
+/** CredMaisPay (the operator) bills every store's installments: boletos, write-offs and reminders. */
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string }> }) {
   const { client } = await requireOperator();
+  const today = todayInBrazil();
+  const week = todayInBrazil(7);
   const params = await searchParams;
-  // Status counts come from the database, so old history never hides new failures.
-  const statusCount = (status: string) => client.from("notification_jobs").select("id", { count: "exact", head: true }).eq("status", status);
-  const [failedResult, scheduledResult, sendingResult, sentResult] = await Promise.all(["failed", "scheduled", "sending", "sent"].map(statusCount));
-  const counts: Record<string, number> = {
-    failed: failedResult.count ?? 0, scheduled: scheduledResult.count ?? 0, sending: sendingResult.count ?? 0, sent: sentResult.count ?? 0,
+  const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
+  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[1];
+  const listQuery = () => {
+    const where = filter.where;
+    let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url");
+    if (storeFilter) query = query.eq("store_id", storeFilter);
+    if (where.open) query = query.not("status", "in", OPEN);
+    if (where.overdue) query = query.lt("due_on", today);
+    if (where.week) query = query.gte("due_on", today).lte("due_on", week);
+    if (where.status) query = query.eq("status", where.status);
+    if (where.noBoleto) query = query.is("boleto_url", null);
+    return query.order("due_on", { ascending: where.ascending }).limit(500);
   };
-  const failedCount = counts.failed;
-  const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
-  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at");
-  if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
-  // Pending work oldest first; failures, sent and "all" newest first.
-  const ascending = filter.key === "programadas" || filter.key === "enviando";
-  const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).limit(500);
-  const all = jobs ?? [];
-  const installmentIds = [...new Set(all.map((job) => job.installment_id))];
-  const storeIds = [...new Set(all.map((job) => job.store_id))];
-  const [{ data: installments }, { data: stores }] = await Promise.all([
-    selectByIds<{ id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>(client, "installments", "id, sale_id, installment_number, due_on, amount_cents, boleto_url", installmentIds),
-    selectByIds<{ id: string; name: string }>(client, "stores", "id, name", storeIds),
+  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores }] = await Promise.all([
+    // Totals are aggregated in the database (responses are capped at max_rows).
+    client.rpc("billing_summary", { p_store_id: storeFilter || null }),
+    listQuery(),
+    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
   ]);
-  const installmentById = new Map(installments.map((item) => [item.id, item]));
-  const storeName = new Map(stores.map((item) => [item.id, item.name]));
-  const sales = await loadSaleContexts(client, installments.map((item) => item.sale_id));
+  const error = summaryError ?? listError;
+  const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
+    .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
+  const listed = (data ?? []) as Installment[];
+  const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
+  const [sales, { data: jobs }] = await Promise.all([
+    loadSaleContexts(client, listed.map((item) => item.sale_id)),
+    selectByIds<{ installment_id: string; channel: string; status: string; reminder_kind: string }>(client, "notification_jobs", "installment_id, channel, status, reminder_kind", listed.map((item) => item.id), "installment_id"),
+  ]);
+  const notifications = new Map(jobs.filter((job) => job.reminder_kind === "due").map((job) => [`${job.installment_id}:${job.channel}`, job.status]));
 
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const rows = q ? all.filter((job) => {
-    const sale = sales.get(installmentById.get(job.installment_id)?.sale_id ?? "");
-    return [sale?.customerName, sale?.protocol, storeName.get(job.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
-  }) : all;
-  const countOf = (status: string) => counts[status] ?? 0;
+  const items = q ? listed.filter((item) => {
+    const sale = sales.get(item.sale_id);
+    return [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
+  }) : listed;
+  const sum = (key: string) => summary.get(FILTERS.find((item) => item.key === key)!.bucket) ?? { count: 0, cents: 0 };
   const hrefFor = (key: string) => {
-    const search = new URLSearchParams({ filtro: key });
+    const search = new URLSearchParams();
+    if (key !== "abertas") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
-    return `/operador/cobrancas?${search}`;
+    if (storeFilter) search.set("loja", storeFilter);
+    const value = search.toString();
+    return value ? `/operador/cobrancas?${value}` : "/operador/cobrancas";
   };
+  const plural = (count: number) => `${count} parcela${count === 1 ? "" : "s"}`;
+  const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças e lembretes</h1><p>Acompanhe os envios de todas as lojas e reagende falhas manualmente.</p></div></div>
-    {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
-    {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
+    <BillingTabs active="parcelas" />
+    {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
+    {params.baixa && <div className="info-banner">Pagamento registrado. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
+    {params.erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
+    {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje) e se a parcela ainda está em aberto.</div>}
 
-    <section className="metric-grid" aria-label="Resumo dos envios">
-      <Metric label="Falhas" value={failedCount} note="precisam de revisão manual" icon={<RotateCcw size={16} />} accent={failedCount > 0} href={hrefFor("falhas")} />
-      <Metric label="Programadas" value={countOf("scheduled")} note="saem no vencimento" icon={<BellRing size={16} />} href={hrefFor("programadas")} />
-      <Metric label="Em processamento" value={countOf("sending")} note="resultado ainda não confirmado" icon={<Loader2 size={16} />} href={hrefFor("enviando")} />
-      <Metric label="Enviadas" value={countOf("sent")} note="e-mail e WhatsApp" icon={<CheckCircle2 size={16} />} href={hrefFor("enviadas")} />
+    <section className="metric-grid" aria-label="Resumo das cobranças">
+      <Metric label="Sem boleto" value={noBoleto.count} note="parcelas aguardando emissão" icon={<WalletCards size={16} />} accent={noBoleto.count > 0} href={hrefFor("sem-boleto")} />
+      <Metric label="Em aberto" value={formatCents(open.cents)} note={plural(open.count)} icon={<CalendarClock size={16} />} href={hrefFor("abertas")} />
+      <Metric label="Vencidas" value={formatCents(overdue.cents)} note={plural(overdue.count)} icon={<AlertTriangle size={16} />} href={hrefFor("vencidas")} />
+      <Metric label="Pagas" value={formatCents(paid.cents)} note={plural(paid.count)} icon={<CheckCircle2 size={16} />} href={hrefFor("pagas")} />
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Fila de lembretes</h2><p>{filter.label} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{rows.length}</span></div>
-      <form method="get" className="search-form" role="search">
-        <input type="hidden" name="filtro" value={filter.key} />
-        <label className="screen-reader-only" htmlFor="billing-search">Buscar cliente, protocolo ou loja</label>
-        <input id="billing-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+      <div className="panel-header"><div><h2>Parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"} · até 500{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{items.length}</span></div>
+      <form method="get" className="audit-filters" role="search">
+        {filter.key !== "abertas" && <input type="hidden" name="filtro" value={filter.key} />}
+        <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label>Buscar<input name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /></label>
+        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
       </form>
-      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: item.statuses ? item.statuses.reduce((total, status) => total + countOf(status), 0) : undefined }))} />
-      {error && <ErrorNote>Não foi possível carregar a fila de lembretes.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1000px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
-        {rows.map((job) => {
-          const installment = installmentById.get(job.installment_id);
-          const sale = sales.get(installment?.sale_id ?? "");
-          const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
-          return <tr key={job.id}>
-            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{storeName.get(job.store_id) ?? "Loja"}</td>
-            <td>{installment ? <>{installment.installment_number}/{sale?.installmentCount ?? "—"} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
-            <td>{job.channel === "email" ? "E-mail" : "WhatsApp"}</td>
-            <td>{formatDay(job.scheduled_on)}</td>
-            <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>
-            <td className="text-muted">{job.last_error_code ? <code className="text-[10px]">{job.last_error_code}</code> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : "—"}</td>
-            <td>{installment && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link">Abrir carnê</Link>}</td>
-            <td>{job.status === "failed" && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}</td>
+      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: sum(item.key).count }))} />
+      {error && <ErrorNote>Não foi possível carregar as cobranças.</ErrorNote>}
+      {!error && items.length === 0 && <p className="empty-state">Nenhuma parcela neste filtro.</p>}
+      {items.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1080px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Lembretes</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
+        {items.map((item) => {
+          const sale = sales.get(item.sale_id);
+          const display = installmentDisplay(item.status, item.due_on, today);
+          const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
+          const email = notifications.get(`${item.id}:email`);
+          const whatsapp = notifications.get(`${item.id}:whatsapp`);
+          return <tr key={item.id}>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · <Link href={`/crediario/carnes/${item.sale_id}`} className="underline">carnê</Link></small></td>
+            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
+            <td>{item.installment_number} / {sale?.installmentCount ?? "—"}<small>{sale ? PAYMENT_FREQUENCY_LABELS[sale.paymentFrequency] : "—"}</small></td>
+            <td className={display.overdue ? "font-semibold text-[var(--bad)]" : ""}>{formatDay(item.due_on)}</td>
+            <td className="font-bold">{formatCents(item.amount_cents)}</td>
+            <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
+            <td><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
+            <td>{href ? <a href={href} target="_blank" rel="noreferrer" className="table-link">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value="/operador/cobrancas" /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : "—"}</td>
+            <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <ManualPaymentForm kind="installment" id={item.id} returnTo="/operador/cobrancas" today={today} />}</td>
           </tr>;
         })}
       </tbody></table></div>}
     </section>
-    <p className="page-footnote">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>
+    <p className="page-footnote">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe os repasses conforme as parcelas são pagas.</p>
   </div>;
 }

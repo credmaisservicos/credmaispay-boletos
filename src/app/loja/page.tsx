@@ -1,26 +1,26 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ReceiptText } from "lucide-react";
+import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { selectByIds } from "@/lib/queries/batch";
 import { requireStore } from "@/lib/store/context";
-import { formatCents, formatDateTime, formatDay, formatShortDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
+import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 export default async function StoreHomePage() {
   const { client, storeId } = await requireStore();
   const today = todayInBrazil();
-  const weekAhead = todayInBrazil(7);
 
-  const [recent, actionable, inReview, completed, openInstallments] = await Promise.all([
+  // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
+  const [recent, actionable, inReview, completed, payoutSummary, recentPayouts] = await Promise.all([
     loadApplicationRows(client, { storeId, limit: 8, ascending: false }),
     loadApplicationRows(client, { storeId, limit: 200, ascending: false, statuses: ["needs_information", "approved"] }),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "sale_completed"),
-    client.from("installments").select("id, sale_id, installment_number, due_on, amount_cents, status, boleto_url")
-      .eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lte("due_on", weekAhead)
-      .order("due_on", { ascending: true }).limit(300),
+    client.rpc("payout_summary", { p_store_id: storeId }),
+    client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
+      .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
   ]);
 
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
@@ -33,12 +33,11 @@ export default async function StoreHomePage() {
     if (!validUntil.has(approval.application_id)) validUntil.set(approval.application_id, approval.valid_until);
   }
 
-  const installments = openInstallments.data ?? [];
-  const overdue = installments.filter((item) => item.due_on < today);
-  const upcoming = installments.filter((item) => item.due_on >= today);
-  const sum = (items: typeof installments) => items.reduce((total, item) => total + item.amount_cents, 0);
-  const saleContexts = await loadSaleContexts(client, installments.slice(0, 40).map((item) => item.sale_id));
-  const nextDue = [...overdue, ...upcoming].slice(0, 6);
+  const payoutRows = (payoutSummary.data ?? []) as { status: string; payout_count: number; amount_cents: number }[];
+  const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const toReceive = payoutTotal(["pending", "processing", "failed"]);
+  const payouts = recentPayouts.data ?? [];
+  const saleContexts = await loadSaleContexts(client, payouts.map((item) => item.sale_id));
 
   // Expired approvals keep status "approved" forever; they are not actionable and stay out of this list.
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
@@ -54,15 +53,15 @@ export default async function StoreHomePage() {
 
   return <div className="page-content">
     <div className="page-heading">
-      <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Propostas que pedem ação, análises em andamento e próximos vencimentos.</p></div>
+      <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Propostas que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
       <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link>
     </div>
 
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
-      <Metric label="Parcelas vencidas" value={formatCents(sum(overdue))} note={`${overdue.length} parcela${overdue.length === 1 ? "" : "s"}`} icon={<AlertTriangle size={16} />} href="/loja/cobrancas?filtro=vencidas" />
-      <Metric label="Vencem em 7 dias" value={formatCents(sum(upcoming))} note={`${upcoming.length} parcela${upcoming.length === 1 ? "" : "s"} · ${completed.count ?? 0} vendas concluídas`} icon={<CalendarClock size={16} />} href="/loja/cobrancas?filtro=semana" />
+      <Metric label="Vendas concluídas" value={completed.count ?? 0} note="no crediário CredMaisPay" icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
+      <Metric label="A receber" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
     </section>
 
     <div className="content-grid">
@@ -95,19 +94,19 @@ export default async function StoreHomePage() {
         </section>
 
         <section className="panel">
-          <div className="panel-header"><div><h2>Próximos vencimentos</h2><p>Vencidas e parcelas dos próximos 7 dias</p></div><ReceiptText size={16} className="text-muted" /></div>
-          {openInstallments.error && <ErrorNote>Não foi possível carregar as parcelas.</ErrorNote>}
-          {!openInstallments.error && nextDue.length === 0 && <p className="side-empty"><CheckCircle2 size={15} /> Nenhuma parcela vencida ou a vencer nesta semana.</p>}
-          {nextDue.length > 0 && <ul className="due-list">{nextDue.map((item) => {
-            const sale = saleContexts.get(item.sale_id);
-            const display = installmentDisplay(item.status, item.due_on, today);
-            return <li key={item.id}>
-              <span className={`due-date ${display.overdue ? "is-overdue" : ""}`}>{formatShortDay(item.due_on)}</span>
-              <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>Parcela {item.installment_number}/{sale?.installmentCount ?? "—"}{item.boleto_url ? "" : " · sem boleto"}</small></span>
-              <span className="text-right"><strong>{formatCents(item.amount_cents)}</strong><small className={display.overdue ? "text-[var(--bad)]" : ""}>{display.label}</small></span>
+          <div className="panel-header"><div><h2>Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay</p></div><Banknote size={16} className="text-muted" /></div>
+          {recentPayouts.error && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
+          {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={15} /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
+          {payouts.length > 0 && <ul className="due-list">{payouts.map((payout) => {
+            const sale = saleContexts.get(payout.sale_id);
+            const status = PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+            return <li key={payout.id}>
+              <span className="due-date">{formatDateTime(payout.created_at).slice(0, 5)}</span>
+              <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : "Parcela"} · {sale?.protocol ?? ""}</small></span>
+              <span className="text-right"><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão" : status.label}</small></span>
             </li>;
           })}</ul>}
-          <Link href="/loja/cobrancas" className="panel-more">Abrir cobranças <ArrowRight size={13} /></Link>
+          <Link href="/loja/repasses" className="panel-more">Abrir repasses <ArrowRight size={13} /></Link>
         </section>
       </div>
     </div>
