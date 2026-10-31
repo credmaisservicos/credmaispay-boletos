@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 type NotificationJob = {
   job_id: string;
@@ -114,6 +115,8 @@ export async function POST(request: Request) {
   // Store monthly fees for the current month (idempotent; first fee is the month after the store was created).
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store monthly fees");
+  // WhatsApp alerts to the crediário owner about new or resubmitted applications.
+  await sendOperatorAlerts(admin);
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
@@ -144,4 +147,45 @@ export async function POST(request: Request) {
   }));
 
   return NextResponse.json({ claimed: jobs.length, sent: outcomes.filter((outcome) => outcome === "sent").length, failed: outcomes.filter((outcome) => outcome === "failed").length });
+}
+
+type OperatorAlert = {
+  alert_id: string; application_id: string; protocol: string; store_name: string; customer_first_name: string;
+  sale_amount_cents: number; installment_count: number; customer_waiting: boolean; resubmitted: boolean;
+};
+
+/** Sends queued operator alerts. Without WhatsApp or alert phones configured, alerts stay pending. */
+async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const config = getEvolutionConfig();
+  if (!config) return;
+  const { data: phonesRaw, error: phonesError } = await admin.rpc("operator_alert_phones");
+  if (phonesError) return logger.error({ code: phonesError.code }, "Failed to read operator alert phones");
+  const phones = String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value));
+  if (!phones.length) return;
+  const { data, error } = await admin.rpc("claim_operator_alerts", { p_limit: 10 });
+  if (error) return logger.error({ code: error.code }, "Failed to claim operator alerts");
+  const adminHost = process.env.ADMIN_HOST;
+  for (const alert of (data ?? []) as OperatorAlert[]) {
+    const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(alert.sale_amount_cents) / 100);
+    const text = [
+      `${alert.resubmitted ? "Solicitação reenviada" : "Nova solicitação"} - CredMaisPay`,
+      `Loja: ${alert.store_name}`,
+      `Protocolo: ${alert.protocol}`,
+      `Cliente: ${alert.customer_first_name} · ${amount} em ${alert.installment_count}x`,
+      alert.customer_waiting ? "Cliente aguardando na loja." : "",
+      adminHost ? `Analisar: https://${adminHost}/operador/solicitacoes/${alert.application_id}` : "",
+    ].filter(Boolean).join("\n");
+    let sent = false;
+    let errorCode: string | null = null;
+    for (const phone of phones) {
+      try {
+        await sendText(config, phone, text);
+        sent = true;
+      } catch (caught) {
+        errorCode = caught instanceof Error ? caught.message.slice(0, 80) : "send_failed";
+      }
+    }
+    const { error: finishError } = await admin.rpc("finish_operator_alert", { p_alert_id: alert.alert_id, p_sent: sent, p_error_code: errorCode });
+    if (finishError) logger.error({ code: finishError.code }, "Failed to update operator alert");
+  }
 }

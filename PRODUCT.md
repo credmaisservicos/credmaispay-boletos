@@ -46,7 +46,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 ### Receitas da CredMaisPay sobre as lojas
 
 - **Comissão sobre o produto:** a CredMaisPay ganha um percentual do valor do produto (padrão 5%: venda de R$ 1.000 → R$ 50). A comissão é gravada na venda quando ela é concluída e descontada dos repasses da loja, proporcionalmente em cada repasse (entrada e parcelas); a soma dos repasses fecha em valor da venda − comissão.
-- **Uso do sistema:** a loja usa o sistema sem custo por 30 dias após o cadastro. No 30º dia vencem o setup (R$ 99,90, uma vez) e a primeira mensalidade (R$ 99,90); a mensalidade se repete todo mês na mesma data. Cobrança à parte, por Pix do banco CredMaisPay ou boleto registrado pelo operador. Atraso aparece em destaque para a loja e o operador, sem bloqueio automático.
+- **Uso do sistema:** a loja usa o sistema sem custo por 30 dias após o cadastro. No 30º dia vencem o setup (R$ 99,90, uma vez) e a primeira mensalidade (R$ 99,90); a mensalidade se repete todo mês na mesma data. Cobrança à parte, por Pix do banco CredMaisPay ou boleto registrado pelo operador. Setup em atraso por mais de 7 dias bloqueia a loja: ela só acessa Mensalidade e Minha conta, e o banco recusa novos clientes, propostas e vendas até o pagamento (desbloqueio automático). Mensalidade em atraso aparece em destaque, sem bloqueio.
 - Comissão, setup, mensalidade e dias grátis ficam em Política de crédito.
 - Enquanto um boleto não tiver baixa automática (registrado à mão ou pago fora do banco), o operador dá baixa manual com data e observação. A baixa gera o repasse, cancela os lembretes pendentes e fica na auditoria.
 
@@ -55,6 +55,11 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 - Além do lembrete no vencimento, a régua envia lembretes com 3 e 7 dias de atraso por e-mail e WhatsApp, só para parcelas com boleto registrado.
 - O operador acompanha as vencidas de todas as lojas por faixa de atraso, com contato por WhatsApp e baixa manual.
 - Multa e juros por atraso ainda não foram definidos; o valor da parcela permanece o original.
+
+### WhatsApp
+
+- O WhatsApp é só da CredMaisPay (dono do crediário): envia os lembretes de cobrança aos clientes e avisa o operador, em até 1 minuto, quando chega uma nova solicitação ou um reenvio, com loja, protocolo, valor e link. As lojas não usam WhatsApp.
+- O operador conecta o número (QR code) e cadastra os celulares que recebem os avisos na tela WhatsApp.
 
 ### Cancelamento
 

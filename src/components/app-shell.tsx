@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, Banknote, BarChart3, Building2, CalendarX2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, Banknote, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 
@@ -28,6 +28,7 @@ export function AppShell({ children, area, storeName, role }: {
       { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
       { href: "/operador/repasses", label: "Repasses", icon: Banknote },
       { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
+      { href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle },
       { href: "/operador/configuracoes", label: "Política de crédito", icon: Percent },
       { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
     ]

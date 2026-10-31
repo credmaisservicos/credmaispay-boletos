@@ -83,10 +83,12 @@ export async function savePlatformFees(formData: FormData) {
   const fee = moneyToCents(field(formData, "monthly_fee"));
   const setup = moneyToCents(field(formData, "setup_fee"));
   const trialDays = Number(field(formData, "trial_days"));
-  if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365) {
+  const blockDays = Number(field(formData, "setup_block_days"));
+  if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365
+    || !Number.isInteger(blockDays) || blockDays < 0 || blockDays > 90) {
     redirect("/operador/configuracoes?erro=tarifas");
   }
-  const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays });
+  const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
   if (error) redirect("/operador/configuracoes?erro=tarifas");
   revalidatePath("/operador/configuracoes");
   redirect("/operador/configuracoes?tarifas=1");

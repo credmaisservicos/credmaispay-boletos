@@ -4,7 +4,7 @@ import { PreviewStrip } from "@/components/preview-strip";
 import { requireStore } from "@/lib/store/context";
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const { storeName, membership } = await requireStore();
+  const { storeName, membership } = await requireStore(true);
   return <AppShell area="store" storeName={storeName} role={membership.role}>
     <PreviewStrip area="store" />
     {children}

@@ -13,8 +13,8 @@ const ERRORS: Record<string, string> = {
 };
 
 /** Store view of the monthly fee CredMaisPay charges for using the system. */
-export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string }> }) {
-  const { client, storeId } = await requireStore();
+export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
+  const { client, storeId, blocked } = await requireStore(true);
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data: fees, error }, { data: settings }, { data: store }] = await Promise.all([
@@ -30,6 +30,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, setup de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${formatCents(Number(settings.monthly_fee_cents))} por mês` : ""}.</p></div></div>
+    {blocked && <div className="form-error mb-4"><strong>Loja bloqueada:</strong> o setup do sistema está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
     {params.pix && <div className="info-banner">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4">{ERRORS[params.erro]}</div>}
     {error && <ErrorNote>Não foi possível carregar as mensalidades.</ErrorNote>}
