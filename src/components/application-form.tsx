@@ -157,7 +157,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       return fail(draft.message ?? "Não foi possível iniciar a solicitação.");
     }
     if (draft.alreadySubmitted) {
-      router.push(`/loja/solicitacoes/${draft.applicationId}`);
+      router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
       return;
     }
 
@@ -194,12 +194,12 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       setProgress("Enviando a solicitação para análise…");
       const result = await submitDraftApplication(draft.applicationId, documents);
       if (!result.ok) throw new Error(result.message ?? "Não foi possível concluir o envio.");
-      router.push(`/loja/solicitacoes/${draft.applicationId}`);
+      router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
       router.refresh();
     } catch (error) {
       const { data: current } = await client.from("applications").select("status").eq("id", draft.applicationId).maybeSingle();
       if (current?.status === "submitted") {
-        router.push(`/loja/solicitacoes/${draft.applicationId}`);
+        router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
         router.refresh();
         return;
       }

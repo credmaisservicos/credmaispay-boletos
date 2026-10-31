@@ -39,13 +39,13 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Painel gerencial</h1><p>Propostas, vendas e recebimentos desde {formatDay(since)}. Saldos em aberto e repasses a enviar são atuais.</p></div></div>
     <FilterChips active={period.key} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/painel?periodo=${item.key}` }))} />
-    {error && <ErrorNote>Não foi possível carregar o painel. Confira se a migration 202610310008 foi aplicada.</ErrorNote>}
+    {error && <ErrorNote>Não foi possível carregar o painel. Atualize a página.</ErrorNote>}
 
     <section className="metric-grid mt-3" aria-label="Indicadores do período">
       <Metric label="Taxa de aprovação" value={percent(total("approved"), decided)} note={`${total("approved")} aprovadas · ${total("rejected")} recusadas · ${total("applications")} recebidas`} icon={<CheckCircle2 size={16} />} accent />
       <Metric label="Tempo médio de análise" value={minutes(avgReview)} note="do envio à primeira decisão" icon={<Clock3 size={16} />} />
       <Metric label="Vendido" value={formatCents(total("sold_cents"))} note={`${total("sales")} venda(s) concluída(s)`} icon={<TrendingUp size={16} />} />
-      <Metric label="Recebido pela CredMaisPay" value={formatCents(total("received_cents"))} note={`acréscimo retido: ${formatCents(total("credmais_share_cents"))}`} icon={<Banknote size={16} />} />
+      <Metric label="Recebido pela CredMaisPay" value={formatCents(total("received_cents"))} note={`retido pela CredMaisPay (acréscimo + comissão): ${formatCents(total("credmais_share_cents"))}`} icon={<Banknote size={16} />} />
     </section>
     <section className="metric-grid" aria-label="Saldos atuais">
       <Metric label="Em aberto (parcelas)" value={formatCents(total("open_cents"))} note="todas as lojas" icon={<Clock3 size={16} />} href="/operador/cobrancas" />
@@ -66,13 +66,13 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
           <td>{minutes(row.avg_review_minutes)}</td>
           <td>{row.sales}</td>
           <td className="font-bold">{formatCents(row.sold_cents)}</td>
-          <td>{formatCents(row.received_cents)}<small>acréscimo {formatCents(row.credmais_share_cents)}</small></td>
+          <td>{formatCents(row.received_cents)}<small>retido {formatCents(row.credmais_share_cents)}</small></td>
           <td>{formatCents(row.open_cents)}</td>
           <td className={row.overdue_cents ? "font-semibold text-[var(--bad)]" : ""}>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td>
           <td>{formatCents(row.payout_pending_cents)}</td>
         </tr>)}</tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; o acréscimo retido é a parte das parcelas que não vai para a loja.</p>
+    <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; o valor retido é a parte que não vai para a loja (acréscimo das parcelas + comissão sobre o produto).</p>
   </div>;
 }

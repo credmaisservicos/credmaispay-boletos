@@ -25,8 +25,9 @@ export async function POST(request: Request) {
 
   let body: WebhookBody;
   try { body = JSON.parse(rawBody) as WebhookBody; } catch { return NextResponse.json({ error: "invalid_body" }, { status: 400 }); }
-  const eventId = text(request.headers.get("x-webhook-id")) ?? text(body.id);
-  const type = text(request.headers.get("x-webhook-event")) ?? text(body.type);
+  // Only the signed body is trusted: headers are outside the HMAC and could be changed on replay.
+  const eventId = text(body.id);
+  const type = text(body.type);
   if (!eventId || !type) return NextResponse.json({ error: "invalid_event" }, { status: 400 });
   const data = body.data ?? {};
 
@@ -59,8 +60,9 @@ export async function POST(request: Request) {
       logger.error({ code: error.code, eventId }, "Failed to record bank payment");
       return NextResponse.json({ error: "record_failed" }, { status: 500 });
     }
-    if (outcome !== "installment_paid" && outcome !== "entry_paid" && outcome !== "duplicate" && outcome !== "already_paid") {
+    if (!["installment_paid", "entry_paid", "fee_paid", "duplicate", "already_paid"].includes(String(outcome))) {
       logger.warn({ eventId, outcome }, "Bank payment needs operator review");
+      await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: String(outcome), p_amount_cents: amountCents });
     }
     return NextResponse.json({ outcome });
   }

@@ -4,6 +4,7 @@ import { ArrowLeft, UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
+import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
@@ -39,8 +40,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const userLookupFailed = Boolean(emailError);
 
   const messages: Record<string, string> = {
-    configuracao: "Convites precisam da chave administrativa do Supabase no servidor.",
-    email: "Não foi possível enviar o convite. Confira o SMTP e o template de convite do Supabase Auth.",
+    configuracao: "Convites não estão disponíveis no momento. Fale com o suporte técnico.",
+    email: "Não foi possível enviar o convite por e-mail. Tente novamente em instantes.",
     "outra-loja": "Este usuário já pertence a outra loja ou é operador.",
     convite: "Não foi possível atribuir o acesso. Confira o e-mail e tente novamente.",
     usuario: "Não foi possível atualizar o acesso desse usuário.",
@@ -52,7 +53,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
       {query.criada && <div className="info-banner">Loja cadastrada. Ela usa o sistema sem custo no período grátis; convide a pessoa responsável para liberar o acesso.</div>}
-      {query.convite && <div className="info-banner">Acesso atribuído. A pessoa receberá as instruções do Supabase Auth quando um convite for enviado.</div>}
+      {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
       {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo ciclo do cron.</div>}
@@ -68,18 +69,18 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <div className="form-field"><label htmlFor="member-role">Acesso</label><select id="member-role" name="role" defaultValue="store_admin"><option value="store_admin">Responsável da loja</option><option value="store_staff">Funcionário</option></select></div>
               <button className="button-primary" type="submit">Enviar convite</button>
             </form>}
-            <p className="status-explainer">O convite usa o e-mail de autenticação do Supabase. Configure o template de convite e o SMTP com Resend antes de convidar a equipe.</p>
+            <p className="status-explainer">A pessoa recebe um e-mail para criar a senha. Quem já tem conta só ganha o acesso a esta loja.</p>
           </section>
 
           <section className="detail-card">
             <div className="panel-header !p-0 !pb-3"><div><h2>Usuários da loja</h2><p>O acesso é revogado imediatamente quando desativado.</p></div><span className="count-pill">{memberships?.length ?? 0}</span></div>
-            {userLookupFailed && <p className="decision-reason mb-3">Não foi possível consultar os e-mails. Confira se a migration 202610310004 foi aplicada.</p>}
+            {userLookupFailed && <p className="decision-reason mb-3">Não foi possível consultar os e-mails dos usuários agora.</p>}
             {!memberships?.length && <p className="empty-state !py-8">Ainda não há usuários vinculados.</p>}
             <div className="member-list">{(memberships ?? []).map((membership) => <div className="member-row" key={membership.user_id}>
               <span className="member-avatar">{(emailById.get(membership.user_id) ?? "U").slice(0, 1).toUpperCase()}</span>
               <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
               <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : "Desativado"}</span>
-              <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value={String(!membership.active)} /><button className="button-secondary !min-h-8 !px-3" type="submit">{membership.active ? "Desativar" : "Reativar"}</button></form>
+              {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
             </div>)}</div>
           </section>
         </div>
@@ -113,7 +114,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           <section className="detail-card">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
-            <form action={setStoreActive} className="mt-4"><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value={String(!store.active)} /><button className={`button-secondary ${store.active ? "button-danger" : ""}`} type="submit">{store.active ? "Suspender loja" : "Reativar loja"}</button></form>
+            <div className="mt-4">{store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>
           <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p><div className="documents-list-light">{(activity ?? []).map((event, index) => <div className="document-link" key={`${event.event_type}-${index}`}><span className="document-link-main"><span>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</span></span><small>{formatDateTime(event.created_at)}</small></div>)}{(!activity || activity.length === 0) && <span className="status-explainer">Nenhum evento registrado.</span>}</div></section>
         </aside>

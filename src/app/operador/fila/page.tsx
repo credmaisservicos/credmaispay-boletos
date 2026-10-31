@@ -50,7 +50,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <Metric label="Aguardando a loja" value={rows.filter(FILTERS[4].test).length} note="pedido de informação enviado" icon={<AlertCircle size={16} />} href={hrefFor("informacao")} />
     </section>
     <section className="panel">
-      <div className="panel-header"><div><h2>Pedidos abertos</h2><p>Atualiza sozinha quando uma loja envia ou complementa um pedido</p></div><span className="count-pill">{visible.length}</span></div>
+      <div className="panel-header"><div><h2>Solicitações abertas</h2><p>Atualiza sozinha quando uma loja envia ou complementa uma solicitação</p></div><span className="count-pill">{visible.length}</span></div>
       <form method="get" className="search-form" role="search">
         {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>

@@ -16,12 +16,12 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
-  const [{ data: application }, { erro, boleto, baixa, cancelado }] = await Promise.all([
+  const [{ data: application }, { erro, boleto, baixa, cancelado, entrada }] = await Promise.all([
     client.from("applications").select("id, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
@@ -70,6 +70,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <StatusSteps status={application.status} />
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
+    {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Se houver boleto emitido no banco, cancele-o também por lá.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
     {baixa && <div className="info-banner">Pagamento registrado manualmente. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
@@ -128,7 +129,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
                 <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
                 <td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : <span className="text-muted">—</span>}</td>
-                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" confirm={false} /></div>}</td>
+                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" /></div>}</td>
               </tr>;
             })}
           </tbody></table></div>

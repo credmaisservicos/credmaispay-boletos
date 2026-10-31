@@ -73,10 +73,10 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key) }))} />
-      {error && <ErrorNote>Não foi possível carregar as mensalidades. Confira se a migration 202610310010 foi aplicada.</ErrorNote>}
+      {error && <ErrorNote>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
       {!error && (fees ?? []).length === 0 && <p className="empty-state">Nenhuma mensalidade neste filtro.</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1020px]">
-        <thead><tr><th>Loja</th><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Cobrança</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Loja</th><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pix / boleto</th><th>Ações</th></tr></thead>
         <tbody>{fees!.map((fee) => {
           const overdue = fee.status === "open" && fee.due_on < today;
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
@@ -92,12 +92,12 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
             </td>
             <td>{fee.status === "open" ? <div className="grid gap-1">
               <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markStoreFeePaid} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label><label>Observação<input name="note" maxLength={300} /></label><button className="button-primary !min-h-9" type="submit">Confirmar</button></form></details>
-              <CancelForm action={cancelStoreFee} hidden={{ fee_id: fee.id }} summary="Cancelar" warning="A fatura deixa de ser cobrada (ex.: isenção combinada com a loja)." button="Cancelar mensalidade" confirm={false} />
+              <CancelForm action={cancelStoreFee} hidden={{ fee_id: fee.id }} summary="Cancelar" warning="A fatura deixa de ser cobrada (ex.: isenção combinada com a loja)." button="Cancelar mensalidade" />
             </div> : "—"}</td>
           </tr>;
         })}</tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Atraso não bloqueia a loja automaticamente. As cobranças são criadas pelo cron no dia em que vencem (fim do período grátis e, depois, todo mês na mesma data).</p>
+    <p className="page-footnote">Setup em atraso além do prazo configurado bloqueia a loja até o pagamento; mensalidade em atraso só fica em destaque. As cobranças são criadas pelo cron no dia em que vencem (fim do período grátis e, depois, todo mês na mesma data).</p>
   </div>;
 }

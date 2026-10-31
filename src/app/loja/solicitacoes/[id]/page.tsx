@@ -14,12 +14,12 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; cancelado?: string }>;
+  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireStore();
-  const [{ data: application }, { erro, cancelado }] = await Promise.all([
+  const [{ data: application }, { erro, cancelado, entrada, venda, enviada }] = await Promise.all([
     client.from("applications").select("id, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
       .eq("id", id).maybeSingle(),
     searchParams,
@@ -64,9 +64,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
     <StatusSteps status={application.status} />
 
+    {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
+    {venda && <div className="info-banner" role="status">Venda concluída. As parcelas foram criadas; a entrada é cobrada pela CredMaisPay por Pix (código abaixo, quando disponível).</div>}
+    {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
     {cancelado && <div className="info-banner">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
-    {erro === "venda" && <div className="form-error mb-4">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence hoje ou depois.</div>}
+    {erro === "venda" && <div className="form-error mb-4">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {application.status === "needs_information" && <div className="info-banner">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Atualize os dados ou documentos e envie novamente.</div>}
 
     <div className="detail-main">
@@ -104,7 +107,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Emitido pela CredMaisPay" : "—"}</span>}</td></tr>;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
             })}
           </tbody></table></div>
         </section>}

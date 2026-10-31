@@ -24,7 +24,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div></div>
-      {params.erro && <div className="form-error mb-4">Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.</div>}
+      {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
       <div className="detail-main stores-layout">
         <section className="detail-card">
           <div className="form-panel-heading"><span className="form-step"><Store size={15} /></span><div><h2>Cadastrar loja</h2><p>O identificador é usado internamente no sistema.</p></div></div>
@@ -35,7 +35,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           </form>
         </section>
         <section className="panel">
-          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, pedidos e cobranças.</p></div><span className="count-pill">{stores?.length ?? 0}</span></div>
+          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{stores?.length ?? 0}</span></div>
           {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
           {!error && stores?.length === 0 && <p className="empty-state">Cadastre a primeira loja para começar.</p>}
           <div className="store-list">

@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Leia `PRODUCT.md` e `docs/SETUP.md` antes de mudar fluxos de negócio ou provisionamento.
 - Preserve o isolamento multi-loja no Postgres com RLS. Toda nova tabela precisa de política e teste manual de acesso antes de produção.
 - Use `requireRole()` em páginas e valide papéis novamente em cada Server Action. Nunca confie no menu ou em um UUID recebido do browser como autorização.
-- Não use a chave secreta do Supabase no cliente. A chave admin serve apenas a convites, aos workers autenticados do cron e ao webhook assinado do banco CredMaisPay (`/api/webhooks/credmaispay`).
+- Não use a chave secreta do Supabase no cliente. A chave admin serve apenas a convites, aos workers autenticados do cron, ao webhook assinado do banco CredMaisPay (`/api/webhooks/credmaispay`) e a gravar no banco o Pix criado pelo servidor (`src/lib/bank/*-charge.ts`), depois de confirmar o acesso com a sessão do usuário.
 - Dinheiro é salvo em centavos inteiros. Percentuais ficam em basis points; a decisão guarda a taxa aplicada e o total exato das parcelas.
 - Documentos de crédito ficam no bucket privado. Só exiba arquivos pela rota de documento com autorização, URL assinada curta e evento de auditoria.
 - Alterações de banco entram em migration. Não publique, migre o banco remoto nem execute operações no VPS sem instrução explícita do usuário.

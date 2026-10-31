@@ -14,7 +14,7 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
   const logoUrl = store.logo_path ? client.storage.from("store-logos").getPublicUrl(store.logo_path).data.publicUrl : null;
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Identidade da loja</p><h1>Dados para o carnê</h1><p>Essas informações identificam sua loja nos carnês e cobranças.</p></div></div>
+      <div className="page-heading"><div><p className="eyebrow">Identidade da loja</p><h1>Dados da loja</h1><p>Essas informações identificam sua loja no carnê entregue ao cliente.</p></div></div>
       {!canEdit && <div className="info-banner">Somente o responsável da loja pode alterar estes dados.</div>}
       {query.salvo && <div className="info-banner">Dados da loja salvos. Os próximos carnês mostrarão as informações atualizadas.</div>}
       {query.erro === "dados" && <div className="form-error mb-4">Confira os dados preenchidos, o e-mail, o CNPJ e a UF.</div>}

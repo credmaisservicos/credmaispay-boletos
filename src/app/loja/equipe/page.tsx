@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { inviteStaffMember, setStaffActive } from "@/app/actions/team";
+import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
@@ -10,7 +11,7 @@ const MESSAGES: Record<string, string> = {
   configuracao: "Convites ainda não estão configurados no servidor. Procure a CredMaisPay.",
   envio: "Não foi possível enviar o convite. Tente novamente mais tarde.",
   convite: "Não foi possível adicionar esta pessoa. Tente novamente.",
-  "outra-loja": "Este e-mail já pertence a outra loja ou a outro perfil. Procure a CredMaisPay.",
+  "outra-loja": "Não foi possível adicionar esta pessoa. Confira o e-mail ou procure a CredMaisPay.",
   usuario: "Não foi possível alterar o acesso desta pessoa.",
 };
 
@@ -41,11 +42,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const self = member.user_id === user.id;
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
               <div className="min-w-0"><strong>{emailById.get(member.user_id) ?? "Usuário"}{self ? " (você)" : ""}</strong><small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "acesso ativo" : "acesso desativado"} · desde {formatDateTime(member.created_at)}</small></div>
-              {member.role === "store_staff" && !self && <form action={setStaffActive}>
-                <input type="hidden" name="user_id" value={member.user_id} />
-                <input type="hidden" name="active" value={String(!member.active)} />
-                <button className={`button-secondary ${member.active ? "button-danger" : ""}`} type="submit">{member.active ? "Desativar" : "Reativar"}</button>
-              </form>}
+              {member.role === "store_staff" && !self && (member.active
+                ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" />
+                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}
             </li>;
           })}
         </ul>

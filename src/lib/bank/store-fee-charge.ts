@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
 import { logger } from "@/lib/logger";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type StoreFeeChargeResult = "created" | "active" | "not_open" | "not_configured" | "failed";
 
@@ -33,7 +34,10 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
       idempotencyKey: `mensalidade-${fee.id}-${previous}`,
     });
     if (!charge.id || !charge.copyPaste) return "failed";
-    const { error } = await client.rpc("attach_store_fee_charge", {
+    // The fee was read with the caller's session (RLS proves access); only the service role attaches it.
+    const admin = createSupabaseAdminClient();
+    if (!admin) return "not_configured";
+    const { error } = await admin.rpc("attach_store_fee_charge", {
       p_fee_id: fee.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt,
     });
     if (error) {

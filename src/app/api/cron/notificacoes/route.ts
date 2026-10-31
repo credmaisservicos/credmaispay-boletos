@@ -35,7 +35,8 @@ function formatDate(input: string) {
 
 /** "vence em 10 de novembro" on the due date, "venceu em ..." for late reminders. */
 function dueSentence(job: NotificationJob) {
-  return job.reminder_kind === "due" ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return job.reminder_kind === "due" && job.due_on >= today ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
 }
 
 function formatPhone(input: string) {
@@ -114,14 +115,16 @@ export async function POST(request: Request) {
   // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
   // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
   const evolution = getEvolutionConfig();
-  let whatsappOnline = false;
+  let whatsappState: string = evolution ? "unknown" : "not_configured";
   if (evolution) {
-    try { whatsappOnline = (await getConnectionState(evolution)) === "open"; } catch { whatsappOnline = false; }
+    try { whatsappState = await getConnectionState(evolution); } catch { whatsappState = "unreachable"; }
   }
+  const whatsappOnline = whatsappState === "open";
   if (whatsappOnline) {
     await admin.rpc("expire_operator_alerts", { p_max_age: "2 hours" });
     await sendOperatorAlerts(admin);
-  } else {
+  } else if (whatsappState !== "unreachable") {
+    // Confirmed offline (or not configured). A transient failure to reach Evolution changes nothing.
     await admin.rpc("expire_operator_alerts", { p_max_age: "0 seconds" });
     await admin.rpc("cancel_due_channel_jobs", { p_channel: "whatsapp", p_reason: "whatsapp_offline" });
   }

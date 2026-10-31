@@ -235,7 +235,7 @@ export async function startApplicationReview(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
-  if (!id.success) redirect("/operador/fila?erro=solicitacao");
+  if (!id.success) redirect("/operador/fila");
   const { error } = await context.client.rpc("start_application_review", { p_application_id: id.data });
   if (error && error.code !== "22023") redirect(`/operador/solicitacoes/${id.data}?erro=analise`);
   revalidatePath("/operador/fila");
@@ -300,7 +300,7 @@ export async function completeSale(formData: FormData) {
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
   const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
-  if (!id.success || !firstDue.success || !context.membership.store_id) redirect("/loja?erro=venda");
+  if (!id.success || !firstDue.success || !context.membership.store_id) redirect(id.success ? `/loja/solicitacoes/${id.data}?erro=venda` : "/loja/solicitacoes");
   const { error } = await context.client.rpc("complete_sale", {
     p_application_id: id.data,
     p_first_due_on: firstDue.data,
@@ -311,7 +311,7 @@ export async function completeSale(formData: FormData) {
   const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
   if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
   revalidatePath("/loja");
-  redirect(`/loja/solicitacoes/${id.data}`);
+  redirect(`/loja/solicitacoes/${id.data}?venda=1`);
 }
 
 export async function retryNotification(formData: FormData) {

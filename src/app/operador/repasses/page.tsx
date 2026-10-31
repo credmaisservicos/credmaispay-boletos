@@ -43,7 +43,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Gerados quando o banco confirma o pagamento da entrada ou de uma parcela. O envio é feito pelo cron com chave de idempotência.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Gerados quando a entrada ou uma parcela é paga (confirmação do banco ou baixa manual). O envio é feito pelo cron com chave de idempotência.</p></div></div>
     {params.reenviado && <div className="info-banner">Repasse recolocado na fila. O cron reenvia com a mesma chave; o banco não paga duas vezes.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
 

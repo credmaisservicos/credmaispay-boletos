@@ -4,21 +4,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, Banknote, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Banknote, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
 
-export function AppShell({ children, area, storeName, role }: {
+export function AppShell({ children, area, storeName, role, blocked = false }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
   role?: keyof typeof ROLE_LABELS;
+  /** Store blocked for overdue setup: only the fee page is reachable (the context redirects the rest). */
+  blocked?: boolean;
 }) {
   const pathname = usePathname();
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
-  const items = area === "operator"
+  const items = area === "store" && blocked
+    ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }]
+    : area === "operator"
     ? [
       { href: "/operador/fila", label: "Fila de análise", icon: Home },
       { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
@@ -43,7 +47,8 @@ export function AppShell({ children, area, storeName, role }: {
       ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
     ];
 
-  return <main className="dashboard-shell">
+  return <div className="dashboard-shell">
+    <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
       <aside className="app-sidebar">
         <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
@@ -61,8 +66,6 @@ export function AppShell({ children, area, storeName, role }: {
             return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={17} /><span>{label}</span></Link>;
           })}
           <span className="rail-spacer" />
-          <span className="sidebar-section-label">Ajuda</span>
-          <Link className="rail-button" href="/demo" title={"Pr\u00e9via do sistema"}><Activity size={17} /><span>{"Pr\u00e9via do sistema"}</span></Link>
         </nav>
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
       </aside>
@@ -71,8 +74,8 @@ export function AppShell({ children, area, storeName, role }: {
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
           <div className="topbar-actions"><RealtimeRefresh area={area} /><form action={signOut}><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
-        {children}
+        <main id="conteudo" tabIndex={-1}>{children}</main>
       </div>
     </div>
-  </main>;
+  </div>;
 }

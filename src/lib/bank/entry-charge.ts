@@ -2,12 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
 import { logger } from "@/lib/logger";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type EntryChargeResult = "created" | "active" | "not_needed" | "not_configured" | "failed";
 
 /**
- * Creates the CredMaisPay Pix charge for a sale's entry and attaches it to the sale. Runs under the
- * caller's session (store or operator); the database re-checks access in attach_entry_charge.
+ * Creates the CredMaisPay Pix charge for a sale's entry and attaches it to the sale. The sale is read with
+ * the caller's session (RLS proves store or operator access); only the server, with the service role,
+ * may attach the charge, so nobody can store a Pix code of their own.
  * The idempotency key changes only after a previous charge is replaced, so double submissions
  * return the same charge instead of creating two.
  */
@@ -37,7 +39,9 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string): 
       idempotencyKey: `entrada-${sale.id}-${previous}`,
     });
     if (!charge.id || !charge.copyPaste) return "failed";
-    const { error } = await client.rpc("attach_entry_charge", {
+    const admin = createSupabaseAdminClient();
+    if (!admin) return "not_configured";
+    const { error } = await admin.rpc("attach_entry_charge", {
       p_sale_id: sale.id,
       p_charge_id: charge.id,
       p_copy_paste: charge.copyPaste,
