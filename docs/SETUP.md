@@ -120,8 +120,8 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 ### Atualizar o app
 
 ```sh
-git archive --format=tar HEAD | ssh credmais-vps "rm -rf /opt/crediario-boletos/src && mkdir -p /opt/crediario-boletos/src && tar -x -C /opt/crediario-boletos/src"
-ssh credmais-vps 'cd /opt/crediario-boletos && set -a && . ./app.env && set +a && docker build --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -t crediario-boletos:latest src && docker compose up -d'
+git archive --format=tar HEAD | ssh credmais-vps "rm -rf /opt/crediario-boletos/src && mkdir -p /opt/crediario-boletos/src && tar -xm -C /opt/crediario-boletos/src && echo $(git rev-parse --short HEAD) > /opt/crediario-boletos/src/.commit"
+ssh credmais-vps /opt/crediario-boletos/deploy.sh
 ```
 
 Migrations novas: copie para o servidor e aplique com `psql -v ON_ERROR_STOP=1 --single-transaction` no container `crediario_supabase-db-1`, depois de um `pg_dumpall` de backup. Registre o arquivo em `/root/crediario-deploy/applied.txt`.
