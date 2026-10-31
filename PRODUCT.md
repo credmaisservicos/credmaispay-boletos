@@ -46,8 +46,8 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 ### Receitas da CredMaisPay sobre as lojas
 
 - **Comissão sobre o produto:** a CredMaisPay ganha um percentual do valor do produto (padrão 5%: venda de R$ 1.000 → R$ 50). A comissão é gravada na venda quando ela é concluída e descontada dos repasses da loja, proporcionalmente em cada repasse (entrada e parcelas); a soma dos repasses fecha em valor da venda − comissão.
-- **Mensalidade do sistema:** cada loja paga uma mensalidade (padrão R$ 99,90, vencimento no dia 10), cobrada à parte por Pix do banco CredMaisPay ou boleto registrado pelo operador. A primeira fatura é gerada no cadastro da loja, com vencimento no mesmo dia e Pix emitido na hora (quando o banco está configurado); as seguintes são geradas todo mês para as lojas ativas. Atraso aparece em destaque para a loja e o operador, sem bloqueio automático.
-- Percentual, valor e vencimento ficam em Política de crédito.
+- **Uso do sistema:** a loja usa o sistema sem custo por 30 dias após o cadastro. No 30º dia vencem o setup (R$ 99,90, uma vez) e a primeira mensalidade (R$ 99,90); a mensalidade se repete todo mês na mesma data. Cobrança à parte, por Pix do banco CredMaisPay ou boleto registrado pelo operador. Atraso aparece em destaque para a loja e o operador, sem bloqueio automático.
+- Comissão, setup, mensalidade e dias grátis ficam em Política de crédito.
 - Enquanto um boleto não tiver baixa automática (registrado à mão ou pago fora do banco), o operador dá baixa manual com data e observação. A baixa gera o repasse, cancela os lembretes pendentes e fica na auditoria.
 
 ### Atraso

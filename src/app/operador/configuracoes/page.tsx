@@ -11,7 +11,7 @@ const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string }> }) {
   const { client } = await requireOperator();
   const [{ data: settings }, params] = await Promise.all([
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, monthly_fee_due_day, updated_at").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, updated_at").eq("singleton", true).maybeSingle(),
     searchParams,
   ]);
   const rates: Record<PaymentFrequency, number> = {
@@ -24,8 +24,8 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Política de crédito</h1><p>Taxas sugeridas em cada aprovação, conforme a frequência escolhida pela loja.</p></div></div>
     {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
-    {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; a mensalidade, para as próximas faturas.</div>}
-    {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), o valor da mensalidade e o dia de vencimento (1 a 28).</div>}
+    {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
+    {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), os valores e os dias grátis (0 a 365).</div>}
     {params.erro && params.erro !== "tarifas" && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <section className="detail-card mb-3">
@@ -33,8 +33,9 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       <form action={savePlatformFees} className="decision-form">
         <div className="rates-grid">
           <div className="form-field"><label htmlFor="commission_percent">Comissão sobre o valor do produto</label><div className="percent-input"><input id="commission_percent" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.commission_rate_bps ?? 500)} required /><span>%</span></div><small className="form-microcopy">Descontada dos repasses da venda. Ex.: venda de {formatCents(100_000)} → comissão de {formatCents(Math.round(100_000 * (settings?.commission_rate_bps ?? 500) / 10000))}.</small></div>
-          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade por loja (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Cobrada à parte, por Pix ou boleto.</small></div>
-          <div className="form-field"><label htmlFor="monthly_fee_due_day">Dia de vencimento</label><input id="monthly_fee_due_day" name="monthly_fee_due_day" type="number" min={1} max={28} defaultValue={settings?.monthly_fee_due_day ?? 10} required /><small className="form-microcopy">De 1 a 28.</small></div>
+          <div className="form-field"><label htmlFor="trial_days">Dias grátis após o cadastro</label><input id="trial_days" name="trial_days" type="number" min={0} max={365} defaultValue={settings?.trial_days ?? 30} required /><small className="form-microcopy">Depois deles cobra o setup e começa a mensalidade.</small></div>
+          <div className="form-field"><label htmlFor="setup_fee">Setup (R$, cobrado uma vez)</label><input id="setup_fee" name="setup_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.setup_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Vence no fim do período grátis.</small></div>
+          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Todo mês no mesmo dia, a partir do fim do período grátis.</small></div>
         </div>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
       </form>

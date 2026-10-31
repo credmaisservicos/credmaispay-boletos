@@ -4,7 +4,7 @@ import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFe
 import { CancelForm } from "@/components/cancel-form";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { FEE_STATUS, formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
+import { FEE_STATUS, feeTitle, formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
 const FILTERS = [
   { key: "abertas", label: "Em aberto" },
@@ -30,7 +30,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
 
-  let query = client.from("store_fees").select("id, store_id, reference_month, amount_cents, due_on, status, charge_id, boleto_url, paid_at, paid_method, note");
+  let query = client.from("store_fees").select("id, store_id, kind, reference_month, amount_cents, due_on, status, charge_id, boleto_url, paid_at, paid_method, note");
   if (storeFilter) query = query.eq("store_id", storeFilter);
   if (filter.key === "abertas") query = query.eq("status", "open");
   if (filter.key === "atrasadas") query = query.eq("status", "open").lt("due_on", today);
@@ -40,7 +40,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
     client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open"),
     client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open").lt("due_on", today),
-    client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "paid").eq("reference_month", `${today.slice(0, 7)}-01`),
+    client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "paid").gte("paid_at", `${today.slice(0, 7)}-01T00:00:00-03:00`),
   ]);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   const hrefFor = (key: string) => {
@@ -51,7 +51,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Cobrança mensal pelo uso do sistema. As faturas são geradas automaticamente todo mês; o valor e o vencimento ficam em Política de crédito.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Política de crédito.</p></div></div>
     {params.pix && <div className="info-banner">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
     {params.boleto && <div className="info-banner">Boleto registrado na mensalidade.</div>}
     {params.baixa && <div className="info-banner">Mensalidade marcada como paga.</div>}
@@ -76,13 +76,13 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
       {error && <ErrorNote>Não foi possível carregar as mensalidades. Confira se a migration 202610310010 foi aplicada.</ErrorNote>}
       {!error && (fees ?? []).length === 0 && <p className="empty-state">Nenhuma mensalidade neste filtro.</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1020px]">
-        <thead><tr><th>Loja</th><th>Mês</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Cobrança</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Loja</th><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Cobrança</th><th>Ações</th></tr></thead>
         <tbody>{fees!.map((fee) => {
           const overdue = fee.status === "open" && fee.due_on < today;
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
           return <tr key={fee.id} className={overdue ? "is-priority" : ""}>
             <td><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link></td>
-            <td className="capitalize">{formatMonth(fee.reference_month)}</td>
+            <td>{feeTitle(fee.kind, fee.reference_month)}</td>
             <td className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td className={overdue ? "font-semibold text-[var(--bad)]" : ""}>{formatDay(fee.due_on)}</td>
             <td><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span>{fee.paid_method && <small>{fee.paid_method === "bank" ? "Pago via banco" : "Baixa manual"}</small>}{fee.note && <small>{fee.note}</small>}</td>
@@ -98,6 +98,6 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
         })}</tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Atraso não bloqueia a loja automaticamente. As faturas são criadas pelo cron no início de cada mês para as lojas ativas cadastradas antes do mês.</p>
+    <p className="page-footnote">Atraso não bloqueia a loja automaticamente. As cobranças são criadas pelo cron no dia em que vencem (fim do período grátis e, depois, todo mês na mesma data).</p>
   </div>;
 }

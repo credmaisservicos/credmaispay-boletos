@@ -6,7 +6,8 @@ import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
-import { AUDIT_EVENT_LABELS, FEE_STATUS, formatCents, formatDateTime, formatDay, formatMonth, isFutureInstant } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
+import { addDays } from "@/lib/ui/dates";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -15,15 +16,19 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
-  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }] = await Promise.all([
+  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
     searchParams,
-    client.from("store_fees").select("id, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("reference_month", { ascending: false }).limit(3),
+    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: true }).limit(24),
+    client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents").eq("singleton", true).maybeSingle(),
   ]);
   if (!store) notFound();
   const openFee = (fees ?? []).find((fee) => fee.status === "open");
+  const lastFee = (fees ?? []).at(-1);
+  // Billing starts after the free period (registration date in Brazil time + trial days).
+  const billingStart = addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at)), Number(billing?.trial_days ?? 30));
   const feePixActive = Boolean(openFee?.pix_copy_paste) && isFutureInstant(openFee?.charge_expires_at);
 
   // Operator-only RPC (migration 202610310004); the admin key is not used to render this page.
@@ -46,7 +51,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
-      {query.criada && <div className="info-banner">Loja cadastrada e primeira mensalidade gerada. Envie o Pix abaixo ao responsável e convide-o para liberar o acesso.</div>}
+      {query.criada && <div className="info-banner">Loja cadastrada. Ela usa o sistema sem custo no período grátis; convide a pessoa responsável para liberar o acesso.</div>}
       {query.convite && <div className="info-banner">Acesso atribuído. A pessoa receberá as instruções do Supabase Auth quando um convite for enviado.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
@@ -81,10 +86,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
         <aside className="grid gap-3">
           <section className={`detail-card ${openFee ? "action-card" : ""}`}>
-            <h2>Mensalidade do sistema</h2>
-            {!openFee && <p>Nenhuma mensalidade em aberto.{fees?.[0] ? ` Última: ${formatMonth(fees[0].reference_month)} (${FEE_STATUS[fees[0].status]?.label ?? fees[0].status}).` : ""}</p>}
+            <h2>Setup e mensalidade</h2>
+            {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem o setup ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 9990))}).</p>}
+            {(fees ?? []).length > 0 && !openFee && <p>Nada em aberto.{lastFee ? ` Última cobrança: ${feeTitle(lastFee.kind, lastFee.reference_month)} (${FEE_STATUS[lastFee.status]?.label ?? lastFee.status}).` : ""}</p>}
             {openFee && <>
-              <p>{formatMonth(openFee.reference_month)} · {formatCents(Number(openFee.amount_cents))} · vence em {formatDay(openFee.due_on)}</p>
+              <p>{feeTitle(openFee.kind, openFee.reference_month)} · {formatCents(Number(openFee.amount_cents))} · vence em {formatDay(openFee.due_on)}</p>
               {feePixActive ? <div className="pix-box">
                 <label htmlFor="store-fee-pix">Pix copia e cola (envie à loja)</label>
                 <textarea id="store-fee-pix" readOnly value={openFee.pix_copy_paste!} rows={3} />

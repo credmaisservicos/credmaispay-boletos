@@ -79,6 +79,9 @@ export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
   cancelled: { label: "Cancelada", tone: "status-review" },
 };
 
+/** Title of a store fee: the setup charge, or the monthly fee identified by its period start date. */
+export const feeTitle = (kind: string, periodStart: string) => kind === "setup" ? "Setup do sistema" : `Mensalidade de ${formatDay(periodStart)}`;
+
 /** "outubro de 2026" for a YYYY-MM-01 reference month. */
 export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
 
