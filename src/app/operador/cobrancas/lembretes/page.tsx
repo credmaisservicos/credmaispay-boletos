@@ -15,6 +15,7 @@ const STATUS = {
   failed: { label: "Falhou", tone: "status-declined" },
   cancelled: { label: "Cancelada", tone: "status-review" },
 } as Record<string, { label: string; tone: string }>;
+const KIND: Record<string, string> = { due: "No vencimento", overdue_3: "3 dias de atraso", overdue_7: "7 dias de atraso" };
 const FILTERS = [
   { key: "falhas", label: "Falhas", statuses: ["failed"] },
   { key: "programadas", label: "Programadas", statuses: ["scheduled"] },
@@ -34,7 +35,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   };
   const failedCount = counts.failed;
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
-  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at");
+  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at, reminder_kind");
   if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
   // Pending work oldest first; failures, sent and "all" newest first.
   const ascending = filter.key === "programadas" || filter.key === "enviando";
@@ -71,7 +72,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
     <section className="metric-grid" aria-label="Resumo dos envios">
       <Metric label="Falhas" value={failedCount} note="precisam de revisão manual" icon={<RotateCcw size={16} />} accent={failedCount > 0} href={hrefFor("falhas")} />
-      <Metric label="Programadas" value={countOf("scheduled")} note="saem no vencimento" icon={<BellRing size={16} />} href={hrefFor("programadas")} />
+      <Metric label="Programadas" value={countOf("scheduled")} note="saem na data agendada" icon={<BellRing size={16} />} href={hrefFor("programadas")} />
       <Metric label="Em processamento" value={countOf("sending")} note="resultado ainda não confirmado" icon={<Loader2 size={16} />} href={hrefFor("enviando")} />
       <Metric label="Enviadas" value={countOf("sent")} note="e-mail e WhatsApp" icon={<CheckCircle2 size={16} />} href={hrefFor("enviadas")} />
     </section>
@@ -87,7 +88,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: item.statuses ? item.statuses.reduce((total, status) => total + countOf(status), 0) : undefined }))} />
       {error && <ErrorNote>Não foi possível carregar a fila de lembretes.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1000px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1100px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Tipo</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {rows.map((job) => {
           const installment = installmentById.get(job.installment_id);
           const sale = sales.get(installment?.sale_id ?? "");
@@ -96,6 +97,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
             <td>{storeName.get(job.store_id) ?? "Loja"}</td>
             <td>{installment ? <>{installment.installment_number}/{sale?.installmentCount ?? "—"} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
+            <td>{KIND[job.reminder_kind] ?? job.reminder_kind}</td>
             <td>{job.channel === "email" ? "E-mail" : "WhatsApp"}</td>
             <td>{formatDay(job.scheduled_on)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>

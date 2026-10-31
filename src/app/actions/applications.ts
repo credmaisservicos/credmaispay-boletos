@@ -8,6 +8,7 @@ import { findOrInviteUser } from "@/lib/auth/invite";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { operatorReturnTo } from "@/lib/ui/return-path";
 import { isValidCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
 
@@ -331,21 +332,21 @@ export async function registerInstallmentBoleto(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   // Return only to a known operator page; never trust an arbitrary URL.
   const requested = value(formData, "return_to");
-  const back = /^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) ? requested : "/operador/cobrancas";
+  const back = (flag: string) => operatorReturnTo(requested, "/operador/cobrancas", flag);
   const id = z.uuid().safeParse(value(formData, "installment_id"));
   const url = z.url().refine((input) => {
     try { return new URL(input).protocol === "https:"; } catch { return false; }
   }).safeParse(value(formData, "boleto_url"));
   const line = value(formData, "digitable_line").trim();
-  if (!id.success || !url.success || line.length > 120) redirect(`${back}?erro=boleto`);
+  if (!id.success || !url.success || line.length > 120) redirect(back("erro=boleto").href);
   const { error } = await context.client.rpc("register_installment_boleto", {
     p_installment_id: id.data,
     p_boleto_url: url.data,
     p_digitable_line: line || null,
   });
-  if (error) redirect(`${back}?erro=boleto`);
-  revalidatePath(back);
-  redirect(`${back}?boleto=1`);
+  if (error) redirect(back("erro=boleto").href);
+  revalidatePath(back("boleto=1").path);
+  redirect(back("boleto=1").href);
 }
 
 export async function saveStoreBillingProfile(formData: FormData) {

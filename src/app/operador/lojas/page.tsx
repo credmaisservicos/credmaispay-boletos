@@ -19,6 +19,11 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     if (membership.active) count.active += 1;
     counts.set(membership.store_id, count);
   }
+  // Same rule the store panel enforces (setup overdue beyond the grace period), checked in the database.
+  const blockedIds = new Set((await Promise.all((stores ?? []).filter((store) => store.active).map(async (store) => {
+    const { data } = await client.rpc("store_billing_block", { p_store_id: store.id });
+    return data === true ? store.id : null;
+  }))).filter(Boolean));
   const openByStore = new Map<string, number>();
   for (const row of openApplications ?? []) openByStore.set(row.store_id, (openByStore.get(row.store_id) ?? 0) + 1);
 
@@ -42,7 +47,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             {(stores ?? []).map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
               return <Link href={`/operador/lojas/${store.id}`} className="store-list-item" key={store.id}>
-                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.slug} · {count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} pedido(s) aberto(s)` : ""}</small></span><span className={`status-pill ${store.active ? "status-approved" : "status-declined"}`}>{store.active ? "Ativa" : "Suspensa"}</span><ArrowRight size={15} />
+                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.slug} · {count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small></span><span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada (setup)" : "Ativa"}</span><ArrowRight size={15} />
               </Link>;
             })}
           </div>

@@ -95,7 +95,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td className="font-bold">{formatCents(item.amount_cents)}</td>
             <td><small>3 dias: {sentLate.has(`${item.id}:overdue_3`) ? "enviado" : late >= 3 ? "pendente" : `em ${formatDay(addDays(item.due_on, 3))}`}</small><small>7 dias: {sentLate.has(`${item.id}:overdue_7`) ? "enviado" : late >= 7 ? "pendente" : `em ${formatDay(addDays(item.due_on, 7))}`}</small></td>
             <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : "—"}<small>{customer?.email ?? ""}</small></td>
-            <td><ManualPaymentForm kind="installment" id={item.id} returnTo="/operador/vencidas" today={today} /></td>
+            <td><ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} /></td>
           </tr>;
         })}</tbody>
       </table></div>}

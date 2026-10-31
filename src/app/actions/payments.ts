@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorReturnTo } from "@/lib/ui/return-path";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
 const field = (formData: FormData, key: string) => {
@@ -61,10 +62,6 @@ export async function retryStorePayout(formData: FormData) {
   redirect("/operador/repasses?reenviado=1");
 }
 
-/** Operator pages that may receive the user back after a manual write-off. */
-function operatorReturnPath(requested: string) {
-  return /^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) || ["/operador/vencidas", "/operador/cobrancas"].includes(requested) ? requested : "/operador/vencidas";
-}
 
 const manualPaymentSchema = z.object({
   paidOn: z.iso.date(),
@@ -75,28 +72,30 @@ const manualPaymentSchema = z.object({
 export async function markInstallmentPaid(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  const back = operatorReturnPath(field(formData, "return_to"));
+  const requested = field(formData, "return_to");
+  const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "installment_id"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: field(formData, "note") });
-  if (!id.success || !parsed.success) redirect(`${back}?erro=baixa`);
+  if (!id.success || !parsed.success) redirect(back("erro=baixa").href);
   const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null });
-  if (error) redirect(`${back}?erro=baixa`);
-  revalidatePath(back);
+  if (error) redirect(back("erro=baixa").href);
+  revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");
-  redirect(`${back}?baixa=1`);
+  redirect(back("baixa=1").href);
 }
 
 /** Operator records the sale entry as received outside the Pix charge. */
 export async function markEntryPaid(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  const back = operatorReturnPath(field(formData, "return_to"));
+  const requested = field(formData, "return_to");
+  const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "sale_id"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: field(formData, "note") });
-  if (!id.success || !parsed.success) redirect(`${back}?erro=baixa`);
+  if (!id.success || !parsed.success) redirect(back("erro=baixa").href);
   const { error } = await context.client.rpc("mark_entry_paid", { p_sale_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null });
-  if (error) redirect(`${back}?erro=baixa`);
-  revalidatePath(back);
+  if (error) redirect(back("erro=baixa").href);
+  revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");
-  redirect(`${back}?baixa=1`);
+  redirect(back("baixa=1").href);
 }

@@ -17,13 +17,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
-  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }] = await Promise.all([
+  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
     searchParams,
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: true }).limit(24),
     client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents").eq("singleton", true).maybeSingle(),
+    client.rpc("store_billing_block", { p_store_id: id }),
   ]);
   if (!store) notFound();
   const openFee = (fees ?? []).find((fee) => fee.status === "open");
@@ -32,7 +33,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const billingStart = addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at)), Number(billing?.trial_days ?? 30));
   const feePixActive = Boolean(openFee?.pix_copy_paste) && isFutureInstant(openFee?.charge_expires_at);
 
-  // Operator-only RPC (migration 202610310004); the admin key is not used to render this page.
+  // Operator-only RPC; the admin key is not used to render this page.
   const { data: emails, error: emailError } = (memberships ?? []).length
     ? await client.rpc("store_member_emails", { p_store_id: store.id })
     : { data: [], error: null };
@@ -113,6 +114,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           </section>
           <section className="detail-card">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
+            {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada por setup em atraso: a loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
             <div className="mt-4">{store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>
