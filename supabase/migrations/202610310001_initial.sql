@@ -164,6 +164,7 @@ create table public.installments (
   paid_at timestamptz,
   created_at timestamptz not null default now(),
   constraint installments_sale_same_store foreign key (sale_id, store_id) references public.sales(id, store_id),
+  constraint installments_id_store_unique unique (id, store_id),
   constraint installment_number_unique unique (sale_id, installment_number)
 );
 
