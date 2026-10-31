@@ -1,0 +1,109 @@
+# Preparação de ambiente
+
+Este guia prepara o sistema sem publicar no VPS. Não aplique a migration de produção antes de escolher o banco de destino e definir backup e retenção.
+
+## 1. Variáveis do aplicativo
+
+Copie `.env.example` para `.env.local` no desenvolvimento e preencha:
+
+- `NEXT_PUBLIC_SUPABASE_URL`: URL pública do projeto Supabase.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: chave publicável (ou chave anon do Supabase auto-hospedado).
+- `SUPABASE_SECRET_KEY`: chave secreta somente no servidor, usada para convidar usuários e processar notificações.
+- `APP_URL`: origem pública, por exemplo `https://boletos.credmaispay.com.br`.
+- `CRON_SECRET`: segredo aleatório longo para autorizar o cron.
+- `RESEND_API_KEY` e `RESEND_FROM_EMAIL`: envio de lembretes por e-mail.
+- `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`: envio por WhatsApp.
+
+Não use prefixo `NEXT_PUBLIC_` em nenhuma chave secreta.
+
+## 2. Supabase e migration
+
+1. Prepare Postgres, Auth, Storage e Realtime no Supabase auto-hospedado.
+2. Faça backup antes de executar as migrations em ordem: `202610310001_initial.sql`, `202610310002_store_billing_profile.sql` e `202610310003_payment_frequencies.sql`.
+3. A migration inicial cria as tabelas, ativa RLS, cria o bucket privado `application-documents` e publica `applications` e `user_notifications` no Realtime. A migration de frequências habilita mensal, semanal e quinzenal, preserva preços históricos e libera às lojas a leitura dos percentuais padrão.
+4. Configure o Site URL para `https://boletos.credmaispay.com.br` e permita o callback `https://boletos.credmaispay.com.br/auth/confirm` em Auth → URL Configuration.
+5. Confirme que o proxy/WebSocket do Realtime está acessível pela aplicação.
+
+## 3. Primeiro operador
+
+Crie o primeiro usuário no Supabase Auth Dashboard. Copie o UUID do usuário e associe o papel de operador pelo SQL Editor:
+
+```sql
+insert into public.user_memberships (user_id, store_id, role, active)
+values ('UUID_DO_USUARIO', null, 'operator', true);
+```
+
+Depois entre no aplicativo como esse usuário. Operadores podem cadastrar lojas, convidar responsáveis e funcionários, configurar o percentual padrão e analisar pedidos.
+
+## 4. Convites e senha
+
+O aplicativo usa a chave secreta no servidor para enviar convites pelo Supabase Auth. Configure SMTP do Auth com Resend antes de convidar a equipe. Na mensagem do template **Invite user**, use um link que passe o token hash para a aplicação:
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite">Aceitar convite</a>
+```
+
+O callback confirma o convite e leva a pessoa a `/definir-senha`. O URL do aplicativo precisa constar na lista de redirect URLs do Supabase.
+
+## 5. Acréscimo financeiro
+
+Os percentuais padrão são 12,99% mensal, 9,99% semanal e 8,99% quinzenal. O operador pode ajustar a taxa em cada análise. A taxa é calculada sobre o valor integral aprovado em cada parcela; a entrada reduz o principal, mas não a base da taxa:
+
+```text
+principal parcelado = valor aprovado - entrada
+taxa por parcela = arredondar(valor aprovado × taxa da frequência)
+total das parcelas = principal parcelado + (taxa por parcela × quantidade de parcelas)
+```
+
+Exemplo: R$ 1.000,00 em 10 parcelas mensais a 12,99% resulta em 10 × R$ 229,90 (R$ 2.299,00 no total). A decisão guarda uma cópia da taxa, da frequência e do total aprovados. As parcelas somam exatamente o total; eventuais centavos de divisão são distribuídos entre elas. Frequência semanal avança 7 dias; quinzenal, 15 dias.
+
+## 6. Resend e Evolution API
+
+- No Resend, verifique o domínio remetente e configure `RESEND_FROM_EMAIL` no formato aceito pelo provedor.
+- No Evolution API, conecte a instância do WhatsApp e configure a URL interna acessível pelo servidor do app.
+- O app usa `POST /message/sendText/{instance}` com o cabeçalho `apikey`.
+- O sistema só envia quando a parcela estiver emitida, o link do boleto usar HTTPS, o vencimento chegar e o cron executar.
+
+## 7. Cron de notificações
+
+Agende o POST abaixo a cada minuto no VPS. Mantenha `CRON_SECRET` em arquivo de ambiente protegido pelo sistema e não o grave no repositório nem em logs públicos.
+
+```text
+POST https://boletos.credmaispay.com.br/api/cron/notificacoes
+Authorization: Bearer <CRON_SECRET>
+```
+
+O worker processa até 25 eventos por execução e registra o resultado. Falhas ficam na tela **Cobranças** do operador, onde podem ser reagendadas manualmente. Se o processo parar durante um envio, o resultado fica marcado como desconhecido e não é repetido automaticamente para evitar cobrança duplicada.
+
+## 8. Banco CredMaisPay: entrada, baixa e repasses
+
+1. Aplique as migrations `202610310004` a `202610310008` no ambiente correto (com backup antes, em produção). A `0007` adiciona baixa manual, equipe da loja e a régua de atraso; ela troca a restrição única de `notification_jobs` e recria `claim_due_notification_jobs`, então publique o app e a migration juntos. A `0008` adiciona cancelamentos e as funções de resumo (`billing_summary`, `payout_summary`, `operator_dashboard`); os totais das telas dependem delas porque a API limita cada resposta a `max_rows` linhas.
+2. Defina `CREDMAISPAY_BANK_ENV`, `CREDMAISPAY_BANK_API_KEY` e `CREDMAISPAY_BANK_WEBHOOK_SECRET` no ambiente do servidor. Teste primeiro com `sandbox` e chave `sk_sbx_`. A documentação do banco diverge sobre `sk_test_`; o sistema não aceita esse prefixo.
+3. No painel do banco, cadastre o webhook `POST https://boletos.credmaispay.com.br/api/webhooks/credmaispay` com os eventos `charge.paid`, `transfer.completed`, `pix.payout.completed` e `pix.payout.failed`.
+4. Agende o cron de repasses a cada minuto, com o mesmo `CRON_SECRET`:
+
+```text
+POST https://boletos.credmaispay.com.br/api/cron/repasses
+Authorization: Bearer <CRON_SECRET>
+```
+
+5. Para cada loja, o operador cadastra a conta de recebimento em **Lojas → loja → Conta de recebimento dos repasses**.
+
+Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no checklist de sandbox do banco, sem vencimento, multa, juros, PDF ou cancelamento documentados. Até o banco confirmar, o operador ou a loja registra o link HTTPS e a linha digitável do boleto emitido. Uma parcela registrada assim não tem id de cobrança e não recebe baixa automática.
+
+## 9. Endereços em produção
+
+- `adminboletos.sejacredmais.com`: painel do operador. `lojas.sejacredmais.com`: painel das lojas. Os dois apontam para o mesmo serviço; defina `ADMIN_HOST` e `STORE_HOST` no app.
+- Cada endereço tem a própria sessão. Quem abre a área do outro painel é redirecionado ao endereço correto e entra lá.
+- `api-boletos.sejacredmais.com`: API do Supabase (Kong) do projeto `crediario`. Deixe o proxy do Cloudflare desligado nele (WebSocket do Realtime e uploads de até 20 MB).
+- Convites de usuários de loja abrem em `STORE_HOST`. Webhook do banco e crons podem usar qualquer um dos dois endereços; use `adminboletos`.
+- A imagem é compilada pelo GitHub Actions (`.github/workflows/docker.yml`) com as variáveis de repositório `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, e publicada em `ghcr.io/credmaisservicos/credmaispay-boletos`. Não compile na VPS.
+
+## 10. Antes de produção
+
+- Especificar VPS, sistema operacional, CPU, memória, disco, proxy e TLS.
+- Confirmar com o banco CredMaisPay a emissão de boleto por API (campos, PDF, cancelamento) e o prefixo de chave do sandbox.
+- Definir retenção, descarte e acesso aos documentos do cliente.
+- Contratar/configurar o produto empresarial Serasa se a consulta de CPF entrar no escopo.
+- Preparar backup restaurável de Postgres e Storage.
+- Configurar limites, monitoramento e rotação das chaves.

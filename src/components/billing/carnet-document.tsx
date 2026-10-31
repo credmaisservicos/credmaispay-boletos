@@ -1,0 +1,171 @@
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import { PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { todayInBrazil } from "@/lib/ui/labels";
+
+export type CarnetSale = {
+  sale_amount_cents: number;
+  entry_cents: number;
+  installment_count: number;
+  payment_frequency: PaymentFrequency;
+  addon_rate_bps: number;
+  total_installments_cents: number;
+};
+
+export type CarnetCustomer = {
+  full_name: string;
+  protocol: string;
+  sale_description: string | null;
+};
+
+export type CarnetStoreProfile = {
+  legal_name: string | null;
+  cnpj: string | null;
+  phone: string | null;
+  email: string | null;
+  postal_code: string | null;
+  address_line: string | null;
+  address_number: string | null;
+  address_complement: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  logo_url: string | null;
+};
+
+export type CarnetInstallment = {
+  id: string;
+  installment_number: number;
+  due_on: string;
+  amount_cents: number;
+  status: string;
+  boleto_url: string | null;
+  digitable_line: string | null;
+};
+
+type CarnetDocumentProps = {
+  sale: CarnetSale;
+  customer: CarnetCustomer;
+  storeName: string;
+  storeProfile?: CarnetStoreProfile;
+  installments: CarnetInstallment[];
+  backHref: string;
+  demo?: boolean;
+};
+
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
+const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
+
+export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false }: CarnetDocumentProps) {
+  const financedPrincipal = sale.sale_amount_cents - sale.entry_cents;
+  const addonCents = Math.max(0, sale.total_installments_cents - financedPrincipal);
+  const feePerInstallmentCents = Math.round(sale.sale_amount_cents * sale.addon_rate_bps / 10000);
+  const totalSaleCents = sale.entry_cents + sale.total_installments_cents;
+
+  return <div className="carnet-view">
+    <div className="carnet-toolbar no-print">
+      <Link href={backHref} className="button-secondary"><ArrowLeft size={14} /> Voltar</Link>
+      <PrintCarnetButton />
+    </div>
+
+    {demo && <div className="info-banner no-print"><strong>Prévia demonstrativa:</strong> os dados abaixo são fictícios e os boletos não são reais.</div>}
+
+    <article className="carnet-document">
+      <header className="carnet-header">
+        <div>
+          {storeProfile?.logo_url
+            ? <Image className="carnet-brand" src={storeProfile.logo_url} alt={`Logo de ${storeName}`} width={320} height={120} unoptimized />
+            : <div className="carnet-store-mark" aria-label={`Loja ${storeName}`}>{storeName.slice(0, 2).toUpperCase()}</div>}
+          <p className="carnet-platform-label">CredMaisPay · Crediário</p>
+          <p className="eyebrow">Carnê digital</p>
+          <h1>Parcelas da sua compra</h1>
+          <p className="carnet-subtitle">Confira os valores, vencimentos e boletos desta venda. Modalidade {PAYMENT_FREQUENCY_LABELS[sale.payment_frequency].toLocaleLowerCase("pt-BR")}.</p>
+        </div>
+        <div className="carnet-protocol"><span>Protocolo</span><strong>{customer.protocol}</strong></div>
+      </header>
+
+      <section className="carnet-parties" aria-label="Dados da venda">
+        <div><span>Beneficiária dos boletos</span><strong>CredMaisPay</strong><small>Os pagamentos das parcelas são feitos à CredMaisPay.</small></div>
+        <div><span>Loja vendedora</span><strong>{storeName}</strong>
+          {storeProfile?.legal_name && <small>{storeProfile.legal_name}</small>}
+          {storeProfile?.cnpj && <small>CNPJ {formatCnpj(storeProfile.cnpj)}</small>}
+          {storeProfile?.phone && <small>Telefone {storeProfile.phone}</small>}
+          {storeProfile?.email && <small>{storeProfile.email}</small>}
+          {storeAddress(storeProfile) && <small>{storeAddress(storeProfile)}</small>}
+        </div>
+        <div><span>Cliente</span><strong>{customer.full_name}</strong></div>
+        <div><span>Produto ou serviço</span><strong>{customer.sale_description?.trim() || "Compra no crediário"}</strong></div>
+      </section>
+
+      <section className="carnet-summary" aria-label="Resumo financeiro">
+        <Summary label="Valor da compra" value={currency.format(sale.sale_amount_cents / 100)} />
+        <Summary label="Entrada" value={currency.format(sale.entry_cents / 100)} />
+        <Summary label="Frequência" value={PAYMENT_FREQUENCY_LABELS[sale.payment_frequency]} />
+        <Summary label={`Acréscimo por parcela (${percent.format(sale.addon_rate_bps / 10000)})`} value={currency.format(feePerInstallmentCents / 100)} />
+        <Summary label={`Acréscimo total (${sale.installment_count} parcelas)`} value={currency.format(addonCents / 100)} />
+        <Summary label="Total das parcelas" value={currency.format(sale.total_installments_cents / 100)} strong />
+      </section>
+
+      <div className="carnet-total"><span>Total da compra com entrada</span><strong>{currency.format(totalSaleCents / 100)}</strong></div>
+
+      <section className="carnet-installments" aria-labelledby="carnet-installments-title">
+        <div className="carnet-section-heading">
+          <div><p className="eyebrow">Seu calendário</p><h2 id="carnet-installments-title">Parcelas e vencimentos</h2></div>
+          <span className="count-pill">{installments.length} parcelas</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="installment-table carnet-table">
+            <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Boleto</th></tr></thead>
+            <tbody>{installments.map((item) => {
+              const boletoUrl = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
+              const status = item.status === "paid" ? "Pago" : item.status === "cancelled" ? "Cancelado" : installmentStatus(item.status, item.due_on);
+              return <tr key={item.id}>
+                <td>{String(item.installment_number).padStart(2, "0")} / {String(sale.installment_count).padStart(2, "0")}</td>
+                <td>{date.format(new Date(`${item.due_on}T00:00:00Z`))}</td>
+                <td className="font-bold">{currency.format(item.amount_cents / 100)}</td>
+                <td>{status}</td>
+                <td>{boletoUrl && item.status !== "paid" && item.status !== "cancelled"
+                  ? <a className="carnet-boleto-link" href={boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto <ExternalLink size={12} /></a>
+                  : <span className="text-muted">{item.status === "paid" ? "Quitada" : "Ainda não emitido"}</span>}
+                </td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.</p>
+      {installments.some((item) => item.digitable_line) && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
+        <h2>Linhas digitáveis</h2>
+        {installments.filter((item) => item.digitable_line).map((item) => <p key={item.id}><strong>Parcela {item.installment_number}:</strong> {item.digitable_line}</p>)}
+      </section>}
+    </article>
+  </div>;
+}
+
+function formatCnpj(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length === 14 ? digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : value;
+}
+
+function storeAddress(store?: CarnetStoreProfile) {
+  if (!store) return "";
+  const street = [store.address_line, store.address_number, store.address_complement].filter(Boolean).join(", ");
+  const locality = [store.neighborhood, store.city, store.state].filter(Boolean).join(" · ");
+  const cityState = [store.city, store.state].filter(Boolean).join("/");
+  const postal = store.postal_code ? `CEP ${store.postal_code}` : "";
+  return [street, locality || cityState, postal].filter(Boolean).join(" · ");
+}
+
+function Summary({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return <div className={strong ? "carnet-summary-item is-strong" : "carnet-summary-item"}><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function installmentStatus(status: string, dueOn: string) {
+  if (status === "overdue" || (status !== "paid" && status !== "cancelled" && dueOn < todayInBrazil())) return "Vencido";
+  const labels: Record<string, string> = { scheduled: "Programada", issued: "Boleto emitido", sent: "Boleto enviado", failed: "Emissão pendente" };
+  return labels[status] ?? status;
+}

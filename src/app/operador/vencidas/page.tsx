@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
+import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { selectByIds } from "@/lib/queries/batch";
+import { loadSaleContexts } from "@/lib/queries/billing";
+import { addDays } from "@/lib/ui/dates";
+import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
+
+const BUCKETS = [
+  { key: "todas", label: "Todas", min: 1, max: Infinity },
+  { key: "ate-7", label: "1 a 7 dias", min: 1, max: 7 },
+  { key: "8-30", label: "8 a 30 dias", min: 8, max: 30 },
+  { key: "mais-30", label: "Mais de 30 dias", min: 31, max: Infinity },
+] as const;
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const today = todayInBrazil();
+  const [{ data, error }, { data: summaryRows }] = await Promise.all([
+    client.from("installments")
+      .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url")
+      .not("status", "in", "(paid,cancelled)").lt("due_on", today)
+      .order("due_on", { ascending: true }).limit(1000),
+    // Total across all stores, aggregated in the database (the list itself is capped).
+    client.rpc("billing_summary", { p_store_id: null }),
+  ]);
+  const overdueSummary = ((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
+  const overdue = data ?? [];
+  const sales = await loadSaleContexts(client, overdue.map((item) => item.sale_id));
+  const [{ data: stores }, { data: customers }, { data: jobs }] = await Promise.all([
+    selectByIds<{ id: string; name: string }>(client, "stores", "id, name", overdue.map((item) => item.store_id)),
+    selectByIds<{ id: string; phone: string; email: string }>(client, "customers", "id, phone, email", [...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : [])),
+    selectByIds<{ installment_id: string; reminder_kind: string; status: string }>(client, "notification_jobs", "installment_id, reminder_kind, status", overdue.map((item) => item.id), "installment_id"),
+  ]);
+  const storeName = new Map(stores.map((store) => [store.id, store.name]));
+  const customerById = new Map(customers.map((customer) => [customer.id, customer]));
+  const sentLate = new Set(jobs.filter((job) => job.reminder_kind !== "due" && job.status === "sent").map((job) => `${job.installment_id}:${job.reminder_kind}`));
+
+  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const rows = overdue.map((item) => ({ item, sale: sales.get(item.sale_id), late: daysBetween(item.due_on, today) }));
+  const searched = q ? rows.filter(({ item, sale }) => [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;
+  const bucket = BUCKETS.find((item) => item.key === params.faixa) ?? BUCKETS[0];
+  const visible = searched.filter((row) => row.late >= bucket.min && row.late <= bucket.max);
+  const totalCents = overdueSummary ? Number(overdueSummary.amount_cents) : rows.reduce((sum, row) => sum + row.item.amount_cents, 0);
+  const totalCount = overdueSummary ? Number(overdueSummary.installment_count) : rows.length;
+  const customersLate = new Set(rows.map((row) => row.sale?.customerId).filter(Boolean)).size;
+  const hrefFor = (key: string) => {
+    const search = new URLSearchParams();
+    if (key !== "todas") search.set("faixa", key);
+    if (rawQuery) search.set("q", rawQuery);
+    const value = search.toString();
+    return value ? `/operador/vencidas?${value}` : "/operador/vencidas";
+  };
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos saem no vencimento e com 3 e 7 dias de atraso.</p></div></div>
+    {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
+    {params.erro && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje) e se a parcela ainda está em aberto.</div>}
+
+    <section className="metric-grid" aria-label="Resumo das vencidas">
+      <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
+      <Metric label="Clientes em atraso" value={customersLate} note="com ao menos uma parcela" icon={<Users size={16} />} />
+      <Metric label="Até 7 dias" value={rows.filter((row) => row.late <= 7).length} note="régua automática em curso" icon={<CalendarX2 size={16} />} href={hrefFor("ate-7")} />
+      <Metric label="Mais de 30 dias" value={rows.filter((row) => row.late > 30).length} note="contato manual" icon={<MessageCircle size={16} />} href={hrefFor("mais-30")} />
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 1000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>
+      <form method="get" className="search-form" role="search">
+        {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}
+        <label className="screen-reader-only" htmlFor="overdue-search">Buscar cliente, protocolo ou loja</label>
+        <input id="overdue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+      </form>
+      <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
+      {error && <ErrorNote>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
+      {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
+      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1040px]">
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Lembretes de atraso</th><th>Contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody>{visible.map(({ item, sale, late }) => {
+          const customer = customerById.get(sale?.customerId ?? "");
+          const phone = customer?.phone.replace(/\D/g, "") ?? "";
+          const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
+          return <tr key={item.id} className={late > 30 ? "is-priority" : ""}>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
+            <td>{item.installment_number}/{sale?.installmentCount ?? "—"}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
+            <td className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{late} dia{late === 1 ? "" : "s"} de atraso</small></td>
+            <td className="font-bold">{formatCents(item.amount_cents)}</td>
+            <td><small>3 dias: {sentLate.has(`${item.id}:overdue_3`) ? "enviado" : late >= 3 ? "pendente" : `em ${formatDay(addDays(item.due_on, 3))}`}</small><small>7 dias: {sentLate.has(`${item.id}:overdue_7`) ? "enviado" : late >= 7 ? "pendente" : `em ${formatDay(addDays(item.due_on, 7))}`}</small></td>
+            <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : "—"}<small>{customer?.email ?? ""}</small></td>
+            <td><ManualPaymentForm kind="installment" id={item.id} returnTo="/operador/vencidas" today={today} /></td>
+          </tr>;
+        })}</tbody>
+      </table></div>}
+    </section>
+    <p className="page-footnote">Multa e juros por atraso ainda não foram definidos: o valor da parcela permanece o original. Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados.</p>
+  </div>;
+}

@@ -1,0 +1,86 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Check, MessageSquareWarning, X } from "lucide-react";
+import { reviewApplication } from "@/app/actions/applications";
+import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { addDays } from "@/lib/ui/dates";
+
+type Props = {
+  applicationId: string;
+  proposedAmount: number;
+  proposedEntry: number;
+  proposedInstallmentCount: number;
+  paymentFrequency: PaymentFrequency;
+  defaultAddonRateBps: number;
+  /** Current date in Brazil, computed on the server. */
+  today: string;
+};
+
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (cents: number) => currency.format(cents / 100);
+const ACTIONS = [
+  { value: "approved", label: "Aprovar", icon: Check },
+  { value: "needs_information", label: "Pedir informação", icon: MessageSquareWarning },
+  { value: "rejected", label: "Recusar", icon: X },
+] as const;
+
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today }: Props) {
+  const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
+  const [state, formAction, pending] = useActionState(reviewApplication, {});
+  const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
+  const [entry, setEntry] = useState((proposedEntry / 100).toFixed(2));
+  const [count, setCount] = useState(String(proposedInstallmentCount));
+  const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2));
+  const saleCents = Math.round(Number(saleAmount) * 100);
+  const entryCents = Math.round(Number(entry) * 100);
+  const rateBps = Math.round(Number(rate) * 100);
+  let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
+  try {
+    quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps });
+  } catch { /* The operator is still editing incomplete terms. */ }
+  const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
+  const changed = saleCents !== proposedAmount || entryCents !== proposedEntry || Number(count) !== proposedInstallmentCount || rateBps !== defaultAddonRateBps;
+
+  return <section className="decision-dark-card detail-card">
+    <div className="form-panel-heading"><div><h2>Registrar decisão</h2><p>A decisão é manual e fica registrada com autor e horário.</p></div></div>
+    <form action={formAction} className="decision-form">
+      <input type="hidden" name="application_id" value={applicationId} />
+      <fieldset className="decision-choice">
+        <legend className="screen-reader-only">Resultado da análise</legend>
+        {ACTIONS.map(({ value, label, icon: Icon }) => <label key={value} className={`is-${value}`}>
+          <input type="radio" name="action" value={value} checked={actionType === value} onChange={() => setActionType(value)} />
+          <Icon size={14} aria-hidden /> {label}
+        </label>)}
+      </fieldset>
+
+      {actionType === "approved" && <>
+        <div className="form-grid">
+          <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="number" min="0.01" max={(proposedAmount / 100).toFixed(2)} step="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Proposto: {brl(proposedAmount)} (máximo)</small></div>
+          <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="number" min="0" step="0.01" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? "A entrada precisa ser menor que o valor aprovado." : `Proposta: ${brl(proposedEntry)}`}</small></div>
+          <div className="form-field"><label htmlFor="approved_installment_count">Parcelas</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max="48" value={count} onChange={(event) => setCount(event.target.value)} required /><small className="form-microcopy">Proposto: {proposedInstallmentCount}x · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></div>
+          <div className="form-field"><label htmlFor="approved_addon_percent">Acréscimo por parcela (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Padrão da frequência: {(defaultAddonRateBps / 100).toFixed(2).replace(".", ",")}%</small></div>
+        </div>
+        <div className="quote-card is-compact" aria-live="polite">
+          <small>Condições que a loja vai receber{changed ? " · ajustadas" : ""}</small>
+          {quote ? <>
+            <strong>{count} × {brl(quote.installmentCents)}</strong>
+            <dl>
+              <div><dt>Saldo parcelado</dt><dd>{brl(saleCents - entryCents)}</dd></div>
+              <div><dt>Acréscimo por parcela</dt><dd>{brl(quote.surchargePerInstallmentCents)}</dd></div>
+              <div><dt>Total parcelado</dt><dd>{brl(quote.totalCents)}</dd></div>
+            </dl>
+          </> : <p>Confira valor, entrada, parcelas e taxa.</p>}
+        </div>
+        <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, 7)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
+      </>}
+
+      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "O que a loja precisa enviar"}</label><textarea id="decision-reason" name="reason" minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: extrato do mês mais recente legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      {state.message && <p className="decision-error" role="alert">{state.message}</p>}
+      <button className={`button-primary decision-submit is-${actionType}`} type="submit" disabled={pending || (actionType === "approved" && (!quote || entryTooHigh))}>
+        {pending ? "Salvando…" : actionType === "approved" ? <><Check size={14} /> Registrar aprovação</> : actionType === "rejected" ? <><X size={14} /> Registrar recusa</> : <><MessageSquareWarning size={14} /> Pedir informação à loja</>}
+      </button>
+      {actionType === "approved" && <p className="decision-footnote">Diferenças de centavos são distribuídas entre as parcelas para a soma fechar no total exato.</p>}
+    </form>
+  </section>;
+}

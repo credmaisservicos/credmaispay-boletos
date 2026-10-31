@@ -1,0 +1,16 @@
+.git
+.github
+.next
+node_modules
+.env*
+!.env.example
+*.tsbuildinfo
+.claude
+.agents
+bootstrap-scaffold
+docs
+tests
+supabase
+coverage
+Dockerfile
+.dockerignore

@@ -1,0 +1,179 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, FileText, ReceiptText, WalletCards } from "lucide-react";
+import { completeSale } from "@/app/actions/applications";
+import { cancelApplication } from "@/app/actions/cancellations";
+import { CancelForm } from "@/components/cancel-form";
+import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
+import { ApplicationStatus, StatusSteps } from "@/components/ui";
+import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { requireStore } from "@/lib/store/context";
+import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
+
+const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
+
+export default async function StoreApplicationDetailPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ erro?: string; cancelado?: string }>;
+}) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { client } = await requireStore();
+  const [{ data: application }, { erro, cancelado }] = await Promise.all([
+    client.from("applications").select("id, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
+      .eq("id", id).maybeSingle(),
+    searchParams,
+  ]);
+  if (!application) notFound();
+
+  const [{ data: customer }, { data: documents }, { data: decisions }, { data: sale }, { data: events }] = await Promise.all([
+    client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
+      .eq("id", application.customer_id).maybeSingle(),
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
+      .eq("application_id", id).order("created_at", { ascending: false }),
+    client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
+      .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
+    client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at")
+      .eq("application_id", id).maybeSingle(),
+    client.from("audit_events").select("id, event_type, created_at")
+      .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
+  ]);
+  if (!customer) notFound();
+  const decision = decisions?.[0];
+  const { data: installments } = sale
+    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
+      .eq("sale_id", sale.id).order("installment_number", { ascending: true })
+    : { data: [] };
+  const today = todayInBrazil();
+  const approvalValid = decision?.action === "approved" && decision.valid_until >= today;
+  const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
+  const activeDocuments = (documents ?? []).filter((document) => document.active);
+  const replacedDocuments = (documents ?? []).filter((document) => !document.active);
+  const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
+
+
+  return <div className="page-content">
+    <div className="page-heading">
+      <div>
+        <p className="eyebrow">Solicitação {application.protocol}</p>
+        <h1>{customer.full_name}</h1>
+        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <span>· cliente aguardando na loja</span>}</p>
+      </div>
+      <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link>
+    </div>
+
+    <StatusSteps status={application.status} />
+
+    {cancelado && <div className="info-banner">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
+    {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
+    {erro === "venda" && <div className="form-error mb-4">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence hoje ou depois.</div>}
+    {application.status === "needs_information" && <div className="info-banner">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Atualize os dados ou documentos e envie novamente.</div>}
+
+    <div className="detail-main">
+      <div>
+        <section className="detail-card">
+          <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
+          <div className="detail-data-grid">
+            <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
+            <Data label="Entrada proposta" value={formatCents(application.proposed_entry_cents)} />
+            <Data label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
+            <Data label="Primeiro vencimento sugerido" value={formatDay(application.proposed_first_due_on)} />
+          </div>
+          {decision && <div className="mt-5 border-t border-line pt-4">
+            <h2>Resposta da análise</h2>
+            <p className="status-explainer">{decision.action === "approved" ? `Aprovado até ${formatDay(decision.valid_until)}.` : decision.action === "rejected" ? "Proposta recusada pelo operador." : "O operador pediu informações adicionais."}</p>
+            {decision.action === "approved" && <div className="detail-data-grid mt-4">
+              <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
+              <Data label="Entrada aprovada" value={formatCents(decision.approved_entry_cents)} />
+              <Data label="Frequência aprovada" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
+              <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
+              <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
+              <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
+            </div>}
+            {decision.reason && <p className="decision-reason mt-3">{decision.reason}</p>}
+            {decision.action === "approved" && !approvalValid && application.status === "approved" && <p className="decision-reason mt-3">A validade da aprovação terminou. Solicite uma nova análise antes de concluir a venda.</p>}
+          </div>}
+        </section>
+
+        {sale && <section className="detail-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p></div>
+            <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={14} /> Abrir carnê</Link>
+          </div>
+          <div className="mt-3 overflow-x-auto"><table className="installment-table min-w-[540px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th></tr></thead><tbody>
+            {(installments ?? []).map((item) => {
+              const display = installmentDisplay(item.status, item.due_on, today);
+              const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <Link className="text-muted underline" href="/loja/cobrancas?filtro=sem-boleto">Registrar em Cobranças</Link> : <span className="text-muted">—</span>}</td></tr>;
+            })}
+          </tbody></table></div>
+        </section>}
+
+        <section className="detail-card">
+          <h2>Dados do cliente</h2><p>Informações enviadas pela equipe da loja.</p>
+          <div className="detail-data-grid">
+            <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
+            <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
+            <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
+            <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
+            <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="Renda mensal informada" value={customer.monthly_income_cents == null ? "—" : formatCents(customer.monthly_income_cents)} />
+          </div>
+        </section>
+      </div>
+
+      <aside className="side-stack">
+        {application.status === "approved" && approvalValid && <section className="detail-card action-card">
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria o calendário de parcelas e os lembretes de envio.</p>
+          <form action={completeSale} className="sale-completion">
+            <input type="hidden" name="application_id" value={application.id} />
+            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><input id="first_due_on" name="first_due_on" type="date" defaultValue={dueDate} min={today} required /></div>
+            <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
+          </form>
+        </section>}
+        {(application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
+          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar proposta"}</h2>
+          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe os documentos pedidos. A proposta volta para a fila do operador."}</p>
+          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
+        </section>}
+        {application.status === "approved" && !approvalValid && <section className="detail-card"><p className="status-explainer !m-0">A aprovação expirou. Fale com a equipe CredMaisPay para revisar a proposta.</p></section>}
+
+        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
+
+        <section className="detail-card">
+          <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
+          <div className="documents-list-light">
+            {activeDocuments.map((document) => <a key={document.id} className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></span>
+              <small>Abrir</small>
+            </a>)}
+            {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
+          </div>
+          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
+            <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
+            </a>)}</div>
+          </details>}
+        </section>
+
+        {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" />
+        </section>}
+
+        <section className="detail-card">
+          <h2>Histórico</h2><p>Eventos registrados desta solicitação.</p>
+          {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}
+          <ol className="timeline">
+            {(events ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}
+          </ol>
+          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">Decisões anteriores</summary>
+            <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
+          </details>}
+        </section>
+      </aside>
+    </div>
+  </div>;
+}
+
+function Data({ label, value }: { label: string; value: string }) {
+  return <div className="data-item"><small>{label}</small><strong>{value || "—"}</strong></div>;
+}

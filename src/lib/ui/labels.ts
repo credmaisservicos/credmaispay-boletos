@@ -1,0 +1,133 @@
+export const APPLICATION_STATUS_LABELS: Record<string, string> = {
+  draft: "Rascunho",
+  submitted: "Aguardando análise",
+  in_review: "Em análise",
+  needs_information: "Precisa de informação",
+  approved: "Aprovado",
+  rejected: "Recusado",
+  sale_completed: "Venda concluída",
+  cancelled: "Cancelado",
+};
+
+const APPLICATION_STATUS_CLASSES: Record<string, string> = {
+  draft: "status-review",
+  submitted: "status-pending",
+  in_review: "status-review",
+  needs_information: "status-info",
+  approved: "status-approved",
+  sale_completed: "status-approved",
+  rejected: "status-declined",
+  cancelled: "status-declined",
+};
+
+export function applicationStatusClass(status: string) {
+  return APPLICATION_STATUS_CLASSES[status] ?? "status-review";
+}
+
+export const DOCUMENT_LABELS: Record<string, string> = {
+  identity: "RG ou CNH",
+  address: "Comprovante de endereço",
+  bank_statement: "Extrato bancário",
+  payslip: "Holerite",
+  other_income: "Comprovante de renda",
+};
+
+export const NOTIFICATION_LABELS: Record<string, string> = {
+  scheduled: "Agendado",
+  sending: "Enviando",
+  sent: "Enviado",
+  failed: "Falha",
+  cancelled: "Cancelado",
+};
+
+export const AUDIT_EVENT_LABELS: Record<string, string> = {
+  "application.submitted": "Proposta enviada para análise",
+  "application.review_started": "Operador iniciou a análise",
+  "application.approved": "Proposta aprovada",
+  "application.rejected": "Proposta recusada",
+  "application.needs_information": "Operador pediu informações",
+  "sale.completed": "Venda concluída e parcelas criadas",
+  "boleto.registered": "Boleto registrado em uma parcela",
+  "document.accessed": "Documento consultado",
+  "notification.retry_requested": "Reenvio de lembrete solicitado",
+  "store.created": "Loja cadastrada",
+  "store.member_assigned": "Acesso atribuído",
+  "store.member_status_changed": "Acesso de usuário alterado",
+  "store.status_changed": "Status da loja alterado",
+  "store.billing_profile_updated": "Dados do carnê atualizados",
+  "store.payout_destination_updated": "Conta de recebimento alterada",
+  "entry.charge_created": "Pix da entrada gerado",
+  "entry.paid": "Entrada paga à CredMaisPay",
+  "installment.paid": "Parcela paga à CredMaisPay",
+  "payment.amount_mismatch": "Pagamento com valor diferente (revisão)",
+  "payout.retry_requested": "Reenvio de repasse solicitado",
+  "application.cancelled": "Solicitação cancelada",
+  "sale.cancelled": "Venda cancelada",
+  "installment.cancelled": "Parcela cancelada",
+  "installment.paid_manual": "Baixa manual de parcela",
+  "entry.paid_manual": "Entrada registrada manualmente",
+};
+
+export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: "Pendente", tone: "status-pending" },
+  processing: { label: "Em processamento", tone: "status-review" },
+  completed: { label: "Repassado", tone: "status-approved" },
+  failed: { label: "Falhou", tone: "status-declined" },
+};
+
+/** Short relative age such as "há 25 min", for queue waiting time. */
+export function waitLabel(iso: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} dia${days === 1 ? "" : "s"}`;
+}
+
+const INSTALLMENT_LABELS: Record<string, string> = {
+  scheduled: "Programada",
+  issued: "Boleto emitido",
+  sent: "Enviada",
+  paid: "Paga",
+  overdue: "Vencida",
+  failed: "Falha no envio",
+  cancelled: "Cancelada",
+};
+
+/** Displayed installment status: unpaid installments past due show as overdue. */
+export function installmentDisplay(status: string, dueOn: string, today: string) {
+  const overdue = status !== "paid" && status !== "cancelled" && dueOn < today;
+  const label = overdue ? "Vencida" : INSTALLMENT_LABELS[status] ?? status;
+  const tone = status === "paid" ? "status-approved" : overdue || status === "failed" ? "status-declined" : status === "cancelled" ? "status-review" : status === "scheduled" ? "status-pending" : "status-info";
+  return { label, tone, overdue };
+}
+
+export const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Sao_Paulo" });
+const shortDateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" });
+const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+
+export const formatCents = (cents: number) => brl.format(cents / 100);
+/** Formats a `YYYY-MM-DD` calendar date without shifting it across time zones. */
+export const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00-03:00`));
+export const formatShortDay = (day: string) => shortDateFormat.format(new Date(`${day}T12:00:00-03:00`));
+export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
+export const formatCpf = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+
+/** True when an ISO instant is still in the future (request-time check on the server). */
+export function isFutureInstant(iso: string | null | undefined, now = Date.now()) {
+  return Boolean(iso) && new Date(iso!).getTime() > now;
+}
+
+/** Current calendar date in Brazil as `YYYY-MM-DD`. */
+export function todayInBrazil(offsetDays = 0) {
+  const date = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}

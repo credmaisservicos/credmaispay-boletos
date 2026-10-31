@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, UserPlus } from "lucide-react";
+import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
+import { setStorePayoutDestination } from "@/app/actions/payments";
+import { requireOperator } from "@/lib/operator/context";
+import { AUDIT_EVENT_LABELS, formatDateTime } from "@/lib/ui/labels";
+
+export default async function OperatorStoreDetailPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string }>;
+}) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { client } = await requireOperator();
+  const [{ data: store }, { data: memberships }, { data: activity }, query] = await Promise.all([
+    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
+    client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
+    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
+    searchParams,
+  ]);
+  if (!store) notFound();
+
+  // Operator-only RPC (migration 202610310004); the admin key is not used to render this page.
+  const { data: emails, error: emailError } = (memberships ?? []).length
+    ? await client.rpc("store_member_emails", { p_store_id: store.id })
+    : { data: [], error: null };
+  const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  const userLookupFailed = Boolean(emailError);
+
+  const messages: Record<string, string> = {
+    configuracao: "Convites precisam da chave administrativa do Supabase no servidor.",
+    email: "Não foi possível enviar o convite. Confira o SMTP e o template de convite do Supabase Auth.",
+    "outra-loja": "Este usuário já pertence a outra loja ou é operador.",
+    convite: "Não foi possível atribuir o acesso. Confira o e-mail e tente novamente.",
+    usuario: "Não foi possível atualizar o acesso desse usuário.",
+    loja: "Não foi possível atualizar o status da loja.",
+    repasse: "Confira a conta de recebimento: informe o apelido/ID da conta CredMaisPay, ou a chave Pix e o tipo da chave.",
+  };
+  const errorMessage = query.erro ? messages[query.erro] : undefined;
+
+  return <div className="page-content">
+      <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
+      {query.criada && <div className="info-banner">Loja cadastrada. Convide a pessoa responsável para liberar o acesso.</div>}
+      {query.convite && <div className="info-banner">Acesso atribuído. A pessoa receberá as instruções do Supabase Auth quando um convite for enviado.</div>}
+      {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
+      {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
+      {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo ciclo do cron.</div>}
+      {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
+
+      <div className="detail-main store-detail-layout">
+        <div className="grid gap-3">
+          <section className="detail-card">
+            <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Uma conta só pode pertencer a uma loja.</p></div></div>
+            {!store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
+              <input type="hidden" name="store_id" value={store.id} />
+              <div className="form-field"><label htmlFor="member-email">E-mail da pessoa</label><input id="member-email" name="email" type="email" required placeholder="pessoa@sualoja.com.br" /></div>
+              <div className="form-field"><label htmlFor="member-role">Acesso</label><select id="member-role" name="role" defaultValue="store_admin"><option value="store_admin">Responsável da loja</option><option value="store_staff">Funcionário</option></select></div>
+              <button className="button-primary" type="submit">Enviar convite</button>
+            </form>}
+            <p className="status-explainer">O convite usa o e-mail de autenticação do Supabase. Configure o template de convite e o SMTP com Resend antes de convidar a equipe.</p>
+          </section>
+
+          <section className="detail-card">
+            <div className="panel-header !p-0 !pb-3"><div><h2>Usuários da loja</h2><p>O acesso é revogado imediatamente quando desativado.</p></div><span className="count-pill">{memberships?.length ?? 0}</span></div>
+            {userLookupFailed && <p className="decision-reason mb-3">Não foi possível consultar os e-mails. Confira se a migration 202610310004 foi aplicada.</p>}
+            {!memberships?.length && <p className="empty-state !py-8">Ainda não há usuários vinculados.</p>}
+            <div className="member-list">{(memberships ?? []).map((membership) => <div className="member-row" key={membership.user_id}>
+              <span className="member-avatar">{(emailById.get(membership.user_id) ?? "U").slice(0, 1).toUpperCase()}</span>
+              <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
+              <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : "Desativado"}</span>
+              <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value={String(!membership.active)} /><button className="button-secondary !min-h-8 !px-3" type="submit">{membership.active ? "Desativar" : "Reativar"}</button></form>
+            </div>)}</div>
+          </section>
+        </div>
+
+        <aside className="grid gap-3">
+          <section className="detail-card">
+            <h2>Conta de recebimento dos repasses</h2>
+            <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
+            <form action={setStorePayoutDestination} className="decision-form">
+              <input type="hidden" name="store_id" value={store.id} />
+              <div className="form-field"><label htmlFor="payout-method">Forma de repasse</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Transferência para conta CredMaisPay da loja</option><option value="pix">Pix para a chave da loja</option></select></div>
+              <div className="form-field"><label htmlFor="payout-destination">Conta (@apelido ou ID) ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
+              <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>
+              <button className="button-primary" type="submit">Salvar conta de recebimento</button>
+            </form>
+          </section>
+          <section className="detail-card">
+            <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
+            <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
+            <form action={setStoreActive} className="mt-4"><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value={String(!store.active)} /><button className={`button-secondary ${store.active ? "button-danger" : ""}`} type="submit">{store.active ? "Suspender loja" : "Reativar loja"}</button></form>
+          </section>
+          <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p><div className="documents-list-light">{(activity ?? []).map((event, index) => <div className="document-link" key={`${event.event_type}-${index}`}><span className="document-link-main"><span>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</span></span><small>{formatDateTime(event.created_at)}</small></div>)}{(!activity || activity.length === 0) && <span className="status-explainer">Nenhum evento registrado.</span>}</div></section>
+        </aside>
+      </div>
+  </div>;
+}
+
+function Data({ label, value }: { label: string; value: string }) { return <div className="data-item"><small>{label}</small><strong>{value}</strong></div>; }

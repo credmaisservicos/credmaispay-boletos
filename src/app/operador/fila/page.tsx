@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { AlertCircle, Clock3, Search, ShieldCheck, Store, UserCheck } from "lucide-react";
+import { ApplicationStatus, ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { requireOperator } from "@/lib/operator/context";
+import { loadApplicationRows } from "@/lib/queries/applications";
+import { formatCents, waitLabel } from "@/lib/ui/labels";
+
+const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
+const FILTERS = [
+  { key: "todos", label: "Todos abertos", test: () => true },
+  { key: "na-loja", label: "Cliente na loja", test: (row: { status: string; customer_waiting: boolean }) => row.customer_waiting && row.status === "submitted" },
+  { key: "aguardando", label: "Aguardando análise", test: (row: { status: string }) => row.status === "submitted" },
+  { key: "em-analise", label: "Em análise", test: (row: { status: string }) => row.status === "in_review" },
+  { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
+];
+
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
+  const { customers, stores, error } = loaded;
+  // Priority only for a customer waiting in the store on an unclaimed request; then oldest submission.
+  const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
+  const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
+    || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
+  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const searched = q ? rows.filter((row) => [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;
+  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
+  const visible = searched.filter(filter.test);
+  const waitingInStore = rows.filter(FILTERS[1].test).length;
+  const hrefFor = (key: string) => {
+    const search = new URLSearchParams();
+    if (key !== "todos") search.set("filtro", key);
+    if (rawQuery) search.set("q", rawQuery);
+    const value = search.toString();
+    return value ? `/operador/fila?${value}` : "/operador/fila";
+  };
+
+  return <div className="page-content">
+    <div className="page-heading">
+      <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
+      <span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span>
+    </div>
+    <section className="metric-grid" aria-label="Resumo da fila">
+      <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
+      <Metric label="Aguardando análise" value={rows.filter(FILTERS[2].test).length} note="ninguém assumiu ainda" icon={<Clock3 size={16} />} href={hrefFor("aguardando")} />
+      <Metric label="Em análise" value={rows.filter(FILTERS[3].test).length} note="assumidas por operador" icon={<UserCheck size={16} />} href={hrefFor("em-analise")} />
+      <Metric label="Aguardando a loja" value={rows.filter(FILTERS[4].test).length} note="pedido de informação enviado" icon={<AlertCircle size={16} />} href={hrefFor("informacao")} />
+    </section>
+    <section className="panel">
+      <div className="panel-header"><div><h2>Pedidos abertos</h2><p>Atualiza sozinha quando uma loja envia ou complementa um pedido</p></div><span className="count-pill">{visible.length}</span></div>
+      <form method="get" className="search-form" role="search">
+        {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
+        <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
+        <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+      </form>
+      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
+      {error && <ErrorNote>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
+      {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
+      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Proposta</th><th>Status</th><th>Espera</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody>{visible.map((row) => {
+          const inStore = row.customer_waiting && row.status === "submitted";
+          const since = row.submitted_at ?? row.created_at;
+          return <tr key={row.id} className={inStore ? "is-priority" : ""}>
+            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}</small></td>
+            <td className="text-muted">{stores.get(row.store_id) ?? "Loja"}</td>
+            <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.sale_description || "Venda parcelada"} · {row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
+            <td><ApplicationStatus status={row.status} /></td>
+            <td><span className={`wait-time ${inStore ? "urgent" : ""}`}><Clock3 size={12} /> {waitLabel(since)}</span></td>
+            <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className={row.status === "submitted" ? "button-primary !min-h-8 !px-3" : "table-link"}>{row.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
+          </tr>;
+        })}</tbody>
+      </table></div>}
+    </section>
+  </div>;
+}

@@ -1,0 +1,41 @@
+import Image from "next/image";
+import Link from "next/link";
+import { isPreviewMode } from "@/lib/preview/client";
+import { LoginForm } from "./login-form";
+
+const NOTICES: Record<string, string> = {
+  convite: "O link do convite expirou ou a sessão terminou. Entre com sua senha ou peça um novo convite ao operador.",
+  sessao: "Sua sessão terminou. Entre novamente para continuar.",
+};
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  const { erro } = await searchParams;
+  const notice = erro ? NOTICES[erro] : undefined;
+  const preview = isPreviewMode();
+
+  return <main className="auth-page">
+    <section className="auth-brand-panel">
+      <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
+      <div>
+        <h1>Crédito claro.<br /><span>Atendimento ágil.</span></h1>
+        <p>Envie solicitações de venda, acompanhe a análise e organize os boletos da sua loja em um só lugar.</p>
+      </div>
+      <p className="!m-0 !text-xs !text-[#93a3b9]">Acesso restrito a lojas e operadores autorizados.</p>
+    </section>
+    <section className="auth-main">
+      <div className="auth-card">
+        <p className="eyebrow">CredMaisPay Boletos</p>
+        <h2>Entre na sua conta</h2>
+        <p>Use o acesso fornecido pelo administrador da plataforma.</p>
+        {notice && <div className="auth-notice !mt-0 !mb-4" role="status">{notice}</div>}
+        <LoginForm />
+        <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>
+        {preview ? <div className="auth-preview-entries">
+          <p>Pré-visualização local com dados fictícios. Cada painel abre separado:</p>
+          <Link href="/loja" className="auth-preview-link">Painel da loja</Link>
+          <Link href="/operador/fila" className="auth-preview-link">Painel do operador</Link>
+        </div> : <Link href="/demo" className="auth-preview-link">Explorar prévia interativa</Link>}
+      </div>
+    </section>
+  </main>;
+}

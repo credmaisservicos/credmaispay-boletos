@@ -1,0 +1,520 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { findOrInviteUser } from "@/lib/auth/invite";
+import { issueEntryCharge } from "@/lib/bank/entry-charge";
+import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isValidCnpj } from "@/lib/validation/cnpj";
+import { validCpf } from "@/lib/validation/cpf";
+
+const moneyToCents = (value: string) => {
+  const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return Number.NaN;
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+};
+
+const percentToBps = (value: string) => {
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return Number.NaN;
+  const whole = Number(match[1]);
+  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
+  return whole < 100 || (whole === 100 && fraction === 0) ? whole * 100 + fraction : Number.NaN;
+};
+
+const draftSchema = z.object({
+  request_key: z.uuid(),
+  full_name: z.string().trim().min(2).max(180),
+  cpf: z.string().transform((value) => value.replace(/\D/g, "")).refine(validCpf, "Informe um CPF válido."),
+  birth_date: z.string().refine((value) => !Number.isNaN(Date.parse(value)), "Informe a data de nascimento."),
+  phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 10 || value.length === 11, "Informe um telefone com DDD."),
+  email: z.email(),
+  postal_code: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 8, "Informe o CEP com 8 dígitos."),
+  address_line: z.string().trim().min(2).max(180),
+  address_number: z.string().trim().min(1).max(30),
+  address_complement: z.string().trim().max(100),
+  neighborhood: z.string().trim().min(2).max(100),
+  city: z.string().trim().min(2).max(100),
+  state: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Informe uma UF válida."),
+  occupation: z.string().trim().max(120),
+  monthly_income: z.string().transform((value) => value ? moneyToCents(value) : null)
+    .refine((value) => value === null || (Number.isFinite(value) && value >= 0), "Confira a renda mensal."),
+  proposed_sale_amount: z.string().transform(moneyToCents).refine((value) => Number.isFinite(value) && value > 0, "Informe o valor da venda."),
+  proposed_entry: z.string().transform((value) => value ? moneyToCents(value) : 0).refine((value) => Number.isFinite(value) && value >= 0, "Confira o valor da entrada."),
+  proposed_installment_count: z.string().transform(Number).refine((value) => Number.isInteger(value) && value >= 1 && value <= 48, "Escolha de 1 a 48 parcelas."),
+  proposed_payment_frequency: z.enum(PAYMENT_FREQUENCIES),
+  proposed_first_due_on: z.string().refine((value) => !Number.isNaN(Date.parse(value)), "Informe o vencimento da primeira parcela."),
+  sale_description: z.string().trim().max(240),
+  customer_waiting: z.string().transform((input) => input === "yes"),
+  consent: z.string().refine((input) => input === "yes", "Confirme que o cliente autorizou o uso dos dados para análise."),
+});
+
+function value(formData: FormData, key: string) {
+  const item = formData.get(key);
+  return typeof item === "string" ? item : "";
+}
+
+export type DraftActionResult = {
+  ok: boolean;
+  message?: string;
+  applicationId?: string;
+  storeId?: string;
+  alreadySubmitted?: boolean;
+};
+
+export async function createDraftApplication(formData: FormData): Promise<DraftActionResult> {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
+    return { ok: false, message: "Entre com uma conta ativa da loja para continuar." };
+  }
+
+  const parsed = draftSchema.safeParse(Object.fromEntries([
+    "request_key", "full_name", "cpf", "birth_date", "phone", "email", "postal_code",
+    "address_line", "address_number", "address_complement", "neighborhood", "city", "state",
+    "occupation", "monthly_income", "proposed_sale_amount", "proposed_entry",
+    "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on",
+    "sale_description", "customer_waiting", "consent",
+  ].map((key) => [key, value(formData, key)])));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Confira os dados informados." };
+
+  const client = context.client;
+  const storeId = context.membership.store_id;
+  const fields = parsed.data;
+  if (fields.proposed_entry >= fields.proposed_sale_amount) return { ok: false, message: "A entrada precisa ser menor que o valor da venda." };
+  const { data: rates, error: ratesError } = await client.from("platform_settings")
+    .select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps")
+    .eq("singleton", true).maybeSingle();
+  if (ratesError || !rates) return { ok: false, message: "Não foi possível carregar as taxas. Atualize a página e tente novamente." };
+  const rateByFrequency = {
+    monthly: rates.default_addon_rate_bps,
+    weekly: rates.default_weekly_rate_bps,
+    fortnightly: rates.default_fortnightly_rate_bps,
+  };
+  const proposedTerms = calculateInstallmentTerms({
+    saleAmountCents: fields.proposed_sale_amount,
+    entryCents: fields.proposed_entry,
+    count: fields.proposed_installment_count,
+    rateBps: rateByFrequency[fields.proposed_payment_frequency],
+  });
+  const { data: previous, error: previousError } = await client.from("applications")
+    .select("id, status")
+    .eq("store_id", storeId)
+    .eq("request_key", fields.request_key)
+    .maybeSingle();
+  if (previousError) return { ok: false, message: "Não foi possível abrir a solicitação. Tente novamente." };
+  if (previous?.status === "submitted") {
+    return { ok: true, applicationId: previous.id, storeId, alreadySubmitted: true };
+  }
+  if (previous && !["draft", "needs_information"].includes(previous.status)) {
+    return { ok: false, message: "Esta solicitação já foi analisada. Atualize a página para iniciar outra." };
+  }
+
+  const customerValues = {
+    full_name: fields.full_name,
+    cpf: fields.cpf,
+    birth_date: fields.birth_date,
+    phone: fields.phone,
+    email: fields.email,
+    postal_code: fields.postal_code,
+    address_line: fields.address_line,
+    address_number: fields.address_number,
+    address_complement: fields.address_complement || null,
+    neighborhood: fields.neighborhood,
+    city: fields.city,
+    state: fields.state,
+    occupation: fields.occupation || null,
+    monthly_income_cents: fields.monthly_income,
+    updated_at: new Date().toISOString(),
+  };
+
+  let customerId: string;
+  const { data: existingCustomer, error: lookupError } = await client.from("customers")
+    .select("id").eq("store_id", storeId).eq("cpf", fields.cpf).maybeSingle();
+  if (lookupError) return { ok: false, message: "Não foi possível conferir o cadastro do cliente." };
+
+  if (existingCustomer) {
+    customerId = existingCustomer.id;
+    const { error } = await client.from("customers").update(customerValues).eq("id", customerId);
+    if (error) return { ok: false, message: "Não foi possível atualizar os dados deste cliente." };
+  } else {
+    const { data: createdCustomer, error } = await client.from("customers")
+      .insert({ ...customerValues, store_id: storeId, created_by: context.user.id })
+      .select("id").single();
+    if (error || !createdCustomer) {
+      return { ok: false, message: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja. Atualize a página e tente novamente." : "Não foi possível cadastrar o cliente." };
+    }
+    customerId = createdCustomer.id;
+  }
+
+  const applicationValues = {
+    customer_id: customerId,
+    proposed_sale_amount_cents: fields.proposed_sale_amount,
+    proposed_entry_cents: fields.proposed_entry,
+    proposed_installment_count: fields.proposed_installment_count,
+    proposed_installment_cents: proposedTerms.installmentCents,
+    proposed_payment_frequency: fields.proposed_payment_frequency,
+    proposed_first_due_on: fields.proposed_first_due_on,
+    sale_description: fields.sale_description || null,
+    customer_waiting: fields.customer_waiting,
+    consent_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (previous) {
+    const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
+    if (error) return { ok: false, message: "Não foi possível atualizar a proposta. Tente novamente." };
+    return { ok: true, applicationId: previous.id, storeId };
+  }
+
+  const { data: application, error } = await client.from("applications")
+    .insert({ ...applicationValues, store_id: storeId, request_key: fields.request_key, created_by: context.user.id }).select("id").single();
+  if (error || !application) {
+    return { ok: false, message: error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
+  }
+  return { ok: true, applicationId: application.id, storeId };
+}
+
+const documentSchema = z.object({
+  document_type: z.enum(["identity", "address", "bank_statement", "payslip", "other_income"]),
+  file_name: z.string().min(1).max(180),
+  mime_type: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+  file_size_bytes: z.number().int().min(1).max(20 * 1024 * 1024),
+  object_path: z.string().min(1).max(500),
+  statement_month: z.string().nullable(),
+});
+
+export async function submitDraftApplication(applicationId: string, documents: unknown): Promise<{ ok: boolean; message?: string }> {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
+    return { ok: false, message: "Sua sessão expirou. Entre novamente para enviar." };
+  }
+  const idResult = z.uuid().safeParse(applicationId);
+  const documentsResult = z.array(documentSchema).min(6).max(7).safeParse(documents);
+  if (!idResult.success || !documentsResult.success) return { ok: false, message: "Os documentos enviados não passaram na validação. Revise os arquivos e tente novamente." };
+
+  const prefix = `${context.membership.store_id}/${applicationId}/`;
+  if (documentsResult.data.some((document) => !document.object_path.startsWith(prefix))) {
+    return { ok: false, message: "Um documento não pertence a esta solicitação." };
+  }
+  const statements = documentsResult.data.filter((document) => document.document_type === "bank_statement");
+  const income = documentsResult.data.filter((document) => ["payslip", "other_income"].includes(document.document_type));
+  const months = new Set(statements.map((document) => document.statement_month));
+  if (documentsResult.data.filter((document) => document.document_type === "identity").length !== 1
+    || documentsResult.data.filter((document) => document.document_type === "address").length !== 1
+    || statements.length !== 3 || months.size !== 3 || income.length < 1
+    || documentsResult.data.some((document) => document.document_type === "bank_statement" && !/^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""))) {
+    return { ok: false, message: "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda." };
+  }
+
+  const { data: application } = await context.client.from("applications")
+    .select("id, status").eq("id", applicationId).eq("store_id", context.membership.store_id).maybeSingle();
+  if (application?.status === "submitted") return { ok: true };
+  if (!application || !["draft", "needs_information"].includes(application.status)) {
+    return { ok: false, message: "A solicitação não está disponível para envio." };
+  }
+
+  const { error } = await context.client.rpc("submit_application", {
+    p_application_id: applicationId,
+    p_documents: documentsResult.data,
+  });
+  if (error) {
+    const { data: refreshed } = await context.client.from("applications")
+      .select("status").eq("id", applicationId).maybeSingle();
+    if (refreshed?.status === "submitted") return { ok: true };
+    return { ok: false, message: "Não foi possível concluir o envio. Confira os extratos e tente novamente." };
+  }
+  revalidatePath("/loja");
+  revalidatePath("/operador/fila");
+  return { ok: true };
+}
+
+export async function startApplicationReview(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const id = z.uuid().safeParse(value(formData, "application_id"));
+  if (!id.success) redirect("/operador/fila?erro=solicitacao");
+  const { error } = await context.client.rpc("start_application_review", { p_application_id: id.data });
+  if (error && error.code !== "22023") redirect(`/operador/solicitacoes/${id.data}?erro=analise`);
+  revalidatePath("/operador/fila");
+  redirect(`/operador/solicitacoes/${id.data}`);
+}
+
+export type DecisionResult = { message?: string };
+
+export async function reviewApplication(_previous: DecisionResult, formData: FormData): Promise<DecisionResult> {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") return { message: "Acesso de operador necessário." };
+
+  const id = z.uuid().safeParse(value(formData, "application_id"));
+  const action = z.enum(["approved", "rejected", "needs_information"]).safeParse(value(formData, "action"));
+  const reason = value(formData, "reason").trim();
+  if (!id.success || !action.success) return { message: "Solicitação ou decisão inválida." };
+  if (action.data !== "approved" && reason.length < 3) return { message: "Explique o motivo em pelo menos 3 caracteres." };
+  if (reason.length > 500) return { message: "O motivo deve ter no máximo 500 caracteres." };
+
+  let saleAmount: number | null = null;
+  let entry: number | null = null;
+  let installmentCount: number | null = null;
+  let addonRateBps: number | null = null;
+  let validUntil: string | null = null;
+  if (action.data === "approved") {
+    const saleParsed = z.string().transform(moneyToCents).refine((amount) => Number.isFinite(amount) && amount > 0).safeParse(value(formData, "approved_sale_amount"));
+    const entryParsed = z.string().transform((amount) => amount ? moneyToCents(amount) : 0).refine((amount) => Number.isFinite(amount) && amount >= 0).safeParse(value(formData, "approved_entry"));
+    const countParsed = z.string().transform(Number).refine((count) => Number.isInteger(count) && count >= 1 && count <= 48).safeParse(value(formData, "approved_installment_count"));
+    const rateParsed = z.string().transform(percentToBps).refine((rate) => Number.isInteger(rate) && rate >= 0 && rate <= 10000).safeParse(value(formData, "approved_addon_percent"));
+    const expiryParsed = z.iso.date().safeParse(value(formData, "valid_until"));
+    if (!saleParsed.success || !entryParsed.success || !countParsed.success || !rateParsed.success || !expiryParsed.success) {
+      return { message: "Informe condições aprovadas válidas e a data de validade." };
+    }
+    if (entryParsed.data >= saleParsed.data) return { message: "A entrada precisa ser menor que o valor aprovado." };
+    saleAmount = saleParsed.data;
+    entry = entryParsed.data;
+    installmentCount = countParsed.data;
+    addonRateBps = rateParsed.data;
+    validUntil = expiryParsed.data;
+  }
+
+  const { error } = await context.client.rpc("review_application", {
+    p_application_id: id.data,
+    p_action: action.data,
+    p_reason: reason || null,
+    p_approved_sale_amount_cents: saleAmount,
+    p_approved_entry_cents: entry,
+    p_approved_installment_count: installmentCount,
+    p_approved_addon_rate_bps: addonRateBps,
+    p_valid_until: validUntil,
+  });
+  if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila." : "Não foi possível salvar a decisão." };
+  revalidatePath("/operador/fila");
+  revalidatePath(`/operador/solicitacoes/${id.data}`);
+  revalidatePath("/loja");
+  revalidatePath(`/loja/solicitacoes/${id.data}`);
+  redirect(`/operador/solicitacoes/${id.data}`);
+}
+
+export async function completeSale(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/acesso-negado");
+  const id = z.uuid().safeParse(value(formData, "application_id"));
+  const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
+  if (!id.success || !firstDue.success || !context.membership.store_id) redirect("/loja?erro=venda");
+  const { error } = await context.client.rpc("complete_sale", {
+    p_application_id: id.data,
+    p_first_due_on: firstDue.data,
+  });
+  if (error) redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
+  // The entry is charged by CredMaisPay: try to create its Pix right away. A failure here does not
+  // undo the sale; the detail page offers to generate the Pix again.
+  const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
+  if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
+  revalidatePath("/loja");
+  revalidatePath("/loja/cobrancas");
+  redirect(`/loja/solicitacoes/${id.data}`);
+}
+
+export async function retryNotification(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const id = z.uuid().safeParse(value(formData, "job_id"));
+  if (!id.success) redirect("/operador/cobrancas?erro=notificacao");
+  const { error } = await context.client.rpc("retry_notification_job", { p_job_id: id.data });
+  if (error) redirect("/operador/cobrancas?erro=notificacao");
+  revalidatePath("/operador/cobrancas");
+  revalidatePath("/loja/cobrancas");
+  redirect("/operador/cobrancas?reagendado=1");
+}
+
+export async function registerInstallmentBoleto(formData: FormData) {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !role || !["store_admin", "store_staff", "operator"].includes(role)) redirect("/acesso-negado");
+  // Return only to a known page of the caller's own panel; never trust an arbitrary URL.
+  const requested = value(formData, "return_to");
+  const back = role === "operator"
+    ? (/^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i.test(requested) ? requested : "/operador/cobrancas")
+    : "/loja/cobrancas";
+  const id = z.uuid().safeParse(value(formData, "installment_id"));
+  const url = z.url().refine((input) => {
+    try { return new URL(input).protocol === "https:"; } catch { return false; }
+  }).safeParse(value(formData, "boleto_url"));
+  const line = value(formData, "digitable_line").trim();
+  if (!id.success || !url.success || line.length > 120) redirect(`${back}?erro=boleto`);
+  const { error } = await context.client.rpc("register_installment_boleto", {
+    p_installment_id: id.data,
+    p_boleto_url: url.data,
+    p_digitable_line: line || null,
+  });
+  if (error) redirect(`${back}?erro=boleto`);
+  revalidatePath(back);
+  redirect(`${back}?boleto=1`);
+}
+
+export async function saveStoreBillingProfile(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+
+  const storeId = context.membership.store_id;
+  const cnpj = value(formData, "cnpj").replace(/\D/g, "");
+  const email = value(formData, "email").trim().toLowerCase();
+  const state = value(formData, "state").trim().toUpperCase();
+  const profile = z.object({
+    legal_name: z.string().trim().max(180),
+    cnpj: z.string().refine((input) => input === "" || isValidCnpj(input)),
+    phone: z.string().trim().max(30),
+    email: z.union([z.email(), z.literal("")]),
+    postal_code: z.string().trim().max(12),
+    address_line: z.string().trim().max(180),
+    address_number: z.string().trim().max(30),
+    address_complement: z.string().trim().max(100),
+    neighborhood: z.string().trim().max(100),
+    city: z.string().trim().max(100),
+    state: z.string().refine((input) => input === "" || /^[A-Z]{2}$/.test(input)),
+  }).safeParse({
+    legal_name: value(formData, "legal_name"), cnpj, phone: value(formData, "phone"), email,
+    postal_code: value(formData, "postal_code"), address_line: value(formData, "address_line"),
+    address_number: value(formData, "address_number"), address_complement: value(formData, "address_complement"),
+    neighborhood: value(formData, "neighborhood"), city: value(formData, "city"), state,
+  });
+  if (!profile.success) redirect("/loja/perfil?erro=dados");
+
+  const { data: currentStore, error: currentError } = await context.client.from("stores")
+    .select("logo_path").eq("id", storeId).maybeSingle();
+  if (currentError || !currentStore) redirect("/loja/perfil?erro=salvar");
+
+  let logoPath = currentStore.logo_path as string | null;
+  let uploadedLogoPath: string | null = null;
+  const logo = formData.get("logo");
+  if (logo instanceof File && logo.size > 0) {
+    const extensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+    const extension = extensions[logo.type];
+    if (!extension || logo.size > 2 * 1024 * 1024) redirect("/loja/perfil?erro=logo");
+    uploadedLogoPath = `${storeId}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await context.client.storage.from("store-logos").upload(uploadedLogoPath, logo, {
+      contentType: logo.type,
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (error) redirect("/loja/perfil?erro=logo");
+    logoPath = uploadedLogoPath;
+  }
+
+  const { error } = await context.client.rpc("update_store_billing_profile", {
+    p_legal_name: profile.data.legal_name,
+    p_cnpj: profile.data.cnpj,
+    p_phone: profile.data.phone,
+    p_email: profile.data.email,
+    p_postal_code: profile.data.postal_code,
+    p_address_line: profile.data.address_line,
+    p_address_number: profile.data.address_number,
+    p_address_complement: profile.data.address_complement,
+    p_neighborhood: profile.data.neighborhood,
+    p_city: profile.data.city,
+    p_state: profile.data.state,
+    p_logo_path: logoPath,
+  });
+  if (error) {
+    if (uploadedLogoPath) await context.client.storage.from("store-logos").remove([uploadedLogoPath]);
+    redirect("/loja/perfil?erro=salvar");
+  }
+  if (uploadedLogoPath && currentStore.logo_path && currentStore.logo_path !== uploadedLogoPath) {
+    await context.client.storage.from("store-logos").remove([currentStore.logo_path]);
+  }
+
+  revalidatePath("/loja/perfil");
+  revalidatePath("/loja/cobrancas");
+  revalidatePath("/crediario/carnes/[saleId]", "page");
+  redirect("/loja/perfil?salvo=1");
+}
+
+export async function saveDefaultAddonRate(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const rateSchema = z.string().transform(percentToBps).refine((input) => Number.isInteger(input) && input >= 0 && input <= 10000);
+  const monthly = rateSchema.safeParse(value(formData, "monthly_percent"));
+  const weekly = rateSchema.safeParse(value(formData, "weekly_percent"));
+  const fortnightly = rateSchema.safeParse(value(formData, "fortnightly_percent"));
+  if (!monthly.success || !weekly.success || !fortnightly.success) redirect("/operador/configuracoes?erro=taxa");
+  const { error } = await context.client.rpc("set_default_payment_rates", {
+    p_monthly_rate_bps: monthly.data,
+    p_weekly_rate_bps: weekly.data,
+    p_fortnightly_rate_bps: fortnightly.data,
+  });
+  if (error) redirect("/operador/configuracoes?erro=taxa");
+  revalidatePath("/operador/configuracoes");
+  revalidatePath("/operador/fila");
+  redirect("/operador/configuracoes?salvo=1");
+}
+
+export async function createStore(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const name = z.string().trim().min(2).max(120).safeParse(value(formData, "name"));
+  const rawSlug = value(formData, "slug").trim();
+  const slug = rawSlug || (name.success ? name.data.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "");
+  if (!name.success || !/^[a-z0-9-]{2,120}$/.test(slug)) redirect("/operador/lojas?erro=cadastro");
+  const { data, error } = await context.client.rpc("create_store", { p_name: name.data, p_slug: slug });
+  if (error || !data) redirect("/operador/lojas?erro=cadastro");
+  revalidatePath("/operador/lojas");
+  redirect(`/operador/lojas/${data}?criada=1`);
+}
+
+export async function inviteStoreMember(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const storeId = z.uuid().safeParse(value(formData, "store_id"));
+  const email = z.email().safeParse(value(formData, "email").trim().toLowerCase());
+  const role = z.enum(["store_admin", "store_staff"]).safeParse(value(formData, "role"));
+  if (!storeId.success || !email.success || !role.success) redirect("/operador/lojas?erro=convite");
+  const admin = createSupabaseAdminClient();
+  if (!admin) redirect(`/operador/lojas/${storeId.data}?erro=configuracao`);
+
+  const invited = await findOrInviteUser(admin, email.data);
+  if (!invited.ok) redirect(`/operador/lojas/${storeId.data}?erro=${invited.reason === "email" ? "email" : "convite"}`);
+  const invitedUserId = invited.userId;
+  if (invited.existing) {
+    const { data: membership } = await context.client.from("user_memberships").select("store_id, role").eq("user_id", invitedUserId).maybeSingle();
+    if (membership && (membership.role === "operator" || membership.store_id !== storeId.data)) {
+      redirect(`/operador/lojas/${storeId.data}?erro=outra-loja`);
+    }
+  }
+
+  const { error } = await context.client.rpc("assign_store_membership", {
+    p_user_id: invitedUserId,
+    p_store_id: storeId.data,
+    p_role: role.data,
+  });
+  if (error) redirect(`/operador/lojas/${storeId.data}?erro=${error.code === "23505" ? "outra-loja" : "convite"}`);
+  revalidatePath(`/operador/lojas/${storeId.data}`);
+  revalidatePath("/operador/lojas");
+  redirect(`/operador/lojas/${storeId.data}?convite=1`);
+}
+
+export async function setStoreMemberActive(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const storeId = z.uuid().safeParse(value(formData, "store_id"));
+  const userId = z.uuid().safeParse(value(formData, "user_id"));
+  const active = value(formData, "active") === "true";
+  if (!storeId.success || !userId.success) redirect("/operador/lojas?erro=usuario");
+  const { error } = await context.client.rpc("set_store_membership_active", { p_user_id: userId.data, p_active: active });
+  if (error) redirect(`/operador/lojas/${storeId.data}?erro=usuario`);
+  revalidatePath(`/operador/lojas/${storeId.data}`);
+  revalidatePath("/loja");
+  redirect(`/operador/lojas/${storeId.data}?usuario=atualizado`);
+}
+
+export async function setStoreActive(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const storeId = z.uuid().safeParse(value(formData, "store_id"));
+  const active = value(formData, "active") === "true";
+  if (!storeId.success) redirect("/operador/lojas?erro=loja");
+  const { error } = await context.client.rpc("set_store_active", { p_store_id: storeId.data, p_active: active });
+  if (error) redirect(`/operador/lojas/${storeId.data}?erro=loja`);
+  revalidatePath(`/operador/lojas/${storeId.data}`);
+  revalidatePath("/operador/lojas");
+  redirect(`/operador/lojas/${storeId.data}?loja=atualizada`);
+}

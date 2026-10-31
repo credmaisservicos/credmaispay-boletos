@@ -1,0 +1,54 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, LockKeyhole } from "lucide-react";
+import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/client";
+
+export function LoginForm() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    const client = createSupabaseBrowserClient();
+    if (!client) {
+      setMessage("O acesso ainda não está configurado. Adicione as variáveis do Supabase ao ambiente do app.");
+      return;
+    }
+
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    const { error } = await client.auth.signInWithPassword({
+      email: String(form.get("email")),
+      password: String(form.get("password")),
+    });
+    setBusy(false);
+
+    if (error) {
+      setMessage("Não foi possível entrar. Confira o e-mail e a senha ou procure o administrador da plataforma.");
+      return;
+    }
+
+    router.replace("/inicio");
+    router.refresh();
+  }
+
+  return <form onSubmit={handleSubmit}>
+    <div className="form-field">
+      <label htmlFor="email">E-mail</label>
+      <input id="email" name="email" type="email" autoComplete="username" inputMode="email" required placeholder="voce@sualoja.com.br" />
+    </div>
+    <div className="form-field">
+      <label htmlFor="password">Senha</label>
+      <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Sua senha" />
+    </div>
+    <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured}>
+      <LockKeyhole size={15} /> {busy ? "Entrando…" : "Entrar no sistema"} <ArrowRight size={15} />
+    </button>
+    {!supabaseConfigured && <div className="auth-notice">O Supabase ainda não foi conectado. A prévia interativa abaixo usa apenas dados fictícios e não salva informações.</div>}
+    {message && <p className="auth-message" role="alert">{message}</p>}
+  </form>;
+}

@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ErrorNote } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { AUDIT_EVENT_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
+
+const PAGE_SIZE = 100;
+const DETAIL_LABELS: Record<string, string> = {
+  reason: "Motivo", note: "Observação", method: "Forma", paid_on: "Pago em", installment_number: "Parcela",
+  payout_cents: "Repasse", expected_cents: "Esperado", received_cents: "Recebido", role: "Perfil", active: "Ativo",
+  previous_status: "Status anterior", by: "Por", registered_by: "Registrado por", cancelled_installments: "Parcelas canceladas",
+};
+
+function detailText(details: unknown) {
+  if (!details || typeof details !== "object") return "";
+  return Object.entries(details as Record<string, unknown>)
+    .filter(([key, value]) => DETAIL_LABELS[key] && value !== null && value !== "")
+    .map(([key, value]) => `${DETAIL_LABELS[key]}: ${key.endsWith("_cents") ? formatCents(Number(value)) : typeof value === "boolean" ? (value ? "sim" : "não") : String(value)}`)
+    .join(" · ");
+}
+
+export default async function OperatorAuditPage({ searchParams }: { searchParams: Promise<{ loja?: string; tipo?: string; de?: string; ate?: string; pagina?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const storeId = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
+  const type = params.tipo && AUDIT_EVENT_LABELS[params.tipo] ? params.tipo : "";
+  const from = params.de && /^\d{4}-\d{2}-\d{2}$/.test(params.de) ? params.de : "";
+  const to = params.ate && /^\d{4}-\d{2}-\d{2}$/.test(params.ate) ? params.ate : "";
+  const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
+
+  let query = client.from("audit_events").select("id, store_id, application_id, actor_id, event_type, details, created_at", { count: "exact" });
+  if (storeId) query = query.eq("store_id", storeId);
+  if (type) query = query.eq("event_type", type);
+  if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
+  if (to) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
+  const [{ data: events, count, error }, { data: stores }, { data: emails }] = await Promise.all([
+    query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
+    storeId ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
+  ]);
+  const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
+  const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+  const pageHref = (target: number) => {
+    const search = new URLSearchParams();
+    if (storeId) search.set("loja", storeId);
+    if (type) search.set("tipo", type);
+    if (from) search.set("de", from);
+    if (to) search.set("ate", to);
+    if (target > 1) search.set("pagina", String(target));
+    const value = search.toString();
+    return value ? `/operador/auditoria?${value}` : "/operador/auditoria";
+  };
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div></div>
+    <section className="panel">
+      <div className="panel-header"><div><h2>Eventos</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
+      <form method="get" className="audit-filters">
+        <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{Object.entries(AUDIT_EVENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>De<input type="date" name="de" defaultValue={from} /></label>
+        <label>Até<input type="date" name="ate" defaultValue={to} /></label>
+        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
+        {(storeId || type || from || to) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
+      </form>
+      {error && <ErrorNote>Não foi possível carregar a auditoria.</ErrorNote>}
+      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros.</p>}
+      {(events ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
+        <thead><tr><th>Quando</th><th>Evento</th><th>Loja</th><th>Autor</th><th>Detalhes</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>
+        <tbody>{events!.map((event) => <tr key={event.id}>
+          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}</td>
+          <td><strong className="block">{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small><code>{event.event_type}</code></small></td>
+          <td>{storeName.get(event.store_id) ?? "—"}</td>
+          <td>{event.actor_id ? emailById.get(event.actor_id) ?? <span title={event.actor_id}>Usuário …{String(event.actor_id).slice(-6)}</span> : <span className="text-muted">Sistema / banco</span>}</td>
+          <td className="max-w-[360px] text-muted">{detailText(event.details) || "—"}</td>
+          <td className="text-right">{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link">Solicitação</Link>}</td>
+        </tr>)}</tbody>
+      </table></div>}
+      {totalPages > 1 && <nav className="audit-pager" aria-label="Paginação">
+        {page > 1 ? <Link href={pageHref(page - 1)} className="button-secondary"><ChevronLeft size={14} /> Anterior</Link> : <span />}
+        <span className="text-muted">Página {page} de {totalPages}</span>
+        {page < totalPages ? <Link href={pageHref(page + 1)} className="button-secondary">Próxima <ChevronRight size={14} /></Link> : <span />}
+      </nav>}
+    </section>
+    <p className="page-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
+  </div>;
+}

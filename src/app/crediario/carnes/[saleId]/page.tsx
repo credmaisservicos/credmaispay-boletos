@@ -1,0 +1,51 @@
+import { notFound } from "next/navigation";
+import { CarnetDocument, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
+import { AppShell } from "@/components/app-shell";
+import { PreviewStrip } from "@/components/preview-strip";
+import { requireRole } from "@/lib/auth/access";
+
+export default async function SaleCarnetPage({ params }: { params: Promise<{ saleId: string }> }) {
+  const { client, membership } = await requireRole(["operator", "store_admin", "store_staff"]);
+  const { saleId } = await params;
+
+  let saleQuery = client.from("sales")
+    .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents")
+    .eq("id", saleId);
+  if (membership.store_id) saleQuery = saleQuery.eq("store_id", membership.store_id);
+  const { data: sale, error: saleError } = await saleQuery.maybeSingle();
+  if (saleError || !sale) notFound();
+
+  const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }, { data: store, error: storeError }] = await Promise.all([
+    client.from("applications").select("customer_id, protocol, sale_description")
+      .eq("id", sale.application_id).eq("store_id", sale.store_id).maybeSingle(),
+    client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
+      .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
+    client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, logo_path").eq("id", sale.store_id).maybeSingle(),
+  ]);
+  if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
+
+  const { data: customer, error: customerError } = await client.from("customers")
+    .select("full_name").eq("id", application.customer_id).eq("store_id", sale.store_id).maybeSingle();
+  if (customerError || !customer) notFound();
+
+  const area = membership.role === "operator" ? "operator" : "store";
+  const backHref = area === "operator" ? "/operador/cobrancas" : "/loja/cobrancas";
+  const logoUrl = store.logo_path ? client.storage.from("store-logos").getPublicUrl(store.logo_path).data.publicUrl : null;
+  const storeProfile = { ...store, logo_url: logoUrl } as CarnetStoreProfile;
+
+  return <AppShell area={area} storeName={area === "store" ? store.name : undefined} role={membership.role}>
+    <PreviewStrip area={area} />
+    <div className="page-content">
+      <div className="carnet-page">
+        <CarnetDocument
+          sale={sale as CarnetSale}
+          customer={{ full_name: customer.full_name, protocol: application.protocol, sale_description: application.sale_description } as CarnetCustomer}
+          storeName={store.name}
+          storeProfile={storeProfile}
+          installments={(installments ?? []) as CarnetInstallment[]}
+          backHref={backHref}
+        />
+      </div>
+    </div>
+  </AppShell>;
+}

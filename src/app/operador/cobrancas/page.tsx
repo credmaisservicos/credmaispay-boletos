@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
+import { retryNotification } from "@/app/actions/applications";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { selectByIds } from "@/lib/queries/batch";
+import { loadSaleContexts } from "@/lib/queries/billing";
+import { formatCents, formatDay, formatDateTime } from "@/lib/ui/labels";
+
+const STATUS = {
+  scheduled: { label: "Programada", tone: "status-pending" },
+  sending: { label: "Enviando", tone: "status-review" },
+  sent: { label: "Enviada", tone: "status-approved" },
+  failed: { label: "Falhou", tone: "status-declined" },
+  cancelled: { label: "Cancelada", tone: "status-review" },
+} as Record<string, { label: string; tone: string }>;
+const FILTERS = [
+  { key: "falhas", label: "Falhas", statuses: ["failed"] },
+  { key: "programadas", label: "Programadas", statuses: ["scheduled"] },
+  { key: "enviando", label: "Em processamento", statuses: ["sending"] },
+  { key: "enviadas", label: "Enviadas", statuses: ["sent"] },
+  { key: "todas", label: "Todas", statuses: null },
+] as { key: string; label: string; statuses: string[] | null }[];
+
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; q?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  // Status counts come from the database, so old history never hides new failures.
+  const statusCount = (status: string) => client.from("notification_jobs").select("id", { count: "exact", head: true }).eq("status", status);
+  const [failedResult, scheduledResult, sendingResult, sentResult] = await Promise.all(["failed", "scheduled", "sending", "sent"].map(statusCount));
+  const counts: Record<string, number> = {
+    failed: failedResult.count ?? 0, scheduled: scheduledResult.count ?? 0, sending: sendingResult.count ?? 0, sent: sentResult.count ?? 0,
+  };
+  const failedCount = counts.failed;
+  const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
+  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at");
+  if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
+  // Pending work oldest first; failures, sent and "all" newest first.
+  const ascending = filter.key === "programadas" || filter.key === "enviando";
+  const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).limit(500);
+  const all = jobs ?? [];
+  const installmentIds = [...new Set(all.map((job) => job.installment_id))];
+  const storeIds = [...new Set(all.map((job) => job.store_id))];
+  const [{ data: installments }, { data: stores }] = await Promise.all([
+    selectByIds<{ id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>(client, "installments", "id, sale_id, installment_number, due_on, amount_cents, boleto_url", installmentIds),
+    selectByIds<{ id: string; name: string }>(client, "stores", "id, name", storeIds),
+  ]);
+  const installmentById = new Map(installments.map((item) => [item.id, item]));
+  const storeName = new Map(stores.map((item) => [item.id, item.name]));
+  const sales = await loadSaleContexts(client, installments.map((item) => item.sale_id));
+
+  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const rows = q ? all.filter((job) => {
+    const sale = sales.get(installmentById.get(job.installment_id)?.sale_id ?? "");
+    return [sale?.customerName, sale?.protocol, storeName.get(job.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
+  }) : all;
+  const countOf = (status: string) => counts[status] ?? 0;
+  const hrefFor = (key: string) => {
+    const search = new URLSearchParams({ filtro: key });
+    if (rawQuery) search.set("q", rawQuery);
+    return `/operador/cobrancas?${search}`;
+  };
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças e lembretes</h1><p>Acompanhe os envios de todas as lojas e reagende falhas manualmente.</p></div></div>
+    {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
+    {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}
+
+    <section className="metric-grid" aria-label="Resumo dos envios">
+      <Metric label="Falhas" value={failedCount} note="precisam de revisão manual" icon={<RotateCcw size={16} />} accent={failedCount > 0} href={hrefFor("falhas")} />
+      <Metric label="Programadas" value={countOf("scheduled")} note="saem no vencimento" icon={<BellRing size={16} />} href={hrefFor("programadas")} />
+      <Metric label="Em processamento" value={countOf("sending")} note="resultado ainda não confirmado" icon={<Loader2 size={16} />} href={hrefFor("enviando")} />
+      <Metric label="Enviadas" value={countOf("sent")} note="e-mail e WhatsApp" icon={<CheckCircle2 size={16} />} href={hrefFor("enviadas")} />
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Fila de lembretes</h2><p>{filter.label} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{rows.length}</span></div>
+      <form method="get" className="search-form" role="search">
+        <input type="hidden" name="filtro" value={filter.key} />
+        <label className="screen-reader-only" htmlFor="billing-search">Buscar cliente, protocolo ou loja</label>
+        <input id="billing-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+      </form>
+      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: item.statuses ? item.statuses.reduce((total, status) => total + countOf(status), 0) : undefined }))} />
+      {error && <ErrorNote>Não foi possível carregar a fila de lembretes.</ErrorNote>}
+      {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1000px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
+        {rows.map((job) => {
+          const installment = installmentById.get(job.installment_id);
+          const sale = sales.get(installment?.sale_id ?? "");
+          const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
+          return <tr key={job.id}>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td>{storeName.get(job.store_id) ?? "Loja"}</td>
+            <td>{installment ? <>{installment.installment_number}/{sale?.installmentCount ?? "—"} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
+            <td>{job.channel === "email" ? "E-mail" : "WhatsApp"}</td>
+            <td>{formatDay(job.scheduled_on)}</td>
+            <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>
+            <td className="text-muted">{job.last_error_code ? <code className="text-[10px]">{job.last_error_code}</code> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : "—"}</td>
+            <td>{installment && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link">Abrir carnê</Link>}</td>
+            <td>{job.status === "failed" && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}</td>
+          </tr>;
+        })}
+      </tbody></table></div>}
+    </section>
+    <p className="page-footnote">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>
+  </div>;
+}

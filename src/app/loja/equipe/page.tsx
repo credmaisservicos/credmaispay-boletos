@@ -1,0 +1,64 @@
+import { redirect } from "next/navigation";
+import { UserPlus } from "lucide-react";
+import { inviteStaffMember, setStaffActive } from "@/app/actions/team";
+import { requireStore } from "@/lib/store/context";
+import { formatDateTime } from "@/lib/ui/labels";
+
+const MESSAGES: Record<string, string> = {
+  email: "Informe um e-mail válido.",
+  propria: "Você já faz parte da equipe.",
+  configuracao: "Convites ainda não estão configurados no servidor. Procure a CredMaisPay.",
+  envio: "Não foi possível enviar o convite. Tente novamente mais tarde.",
+  convite: "Não foi possível adicionar esta pessoa. Tente novamente.",
+  "outra-loja": "Este e-mail já pertence a outra loja ou a outro perfil. Procure a CredMaisPay.",
+  usuario: "Não foi possível alterar o acesso desta pessoa.",
+};
+
+export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string }> }) {
+  const { client, storeId, membership, user } = await requireStore();
+  // Only the store admin manages the team; staff are sent back to the overview.
+  if (membership.role !== "store_admin") redirect("/loja");
+  const [{ data: members, error }, { data: emails }, params] = await Promise.all([
+    client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", storeId).order("created_at", { ascending: true }),
+    client.rpc("store_member_emails", { p_store_id: storeId }),
+    searchParams,
+  ]);
+  const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  const message = params.erro ? MESSAGES[params.erro] : undefined;
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div></div>
+    {params.convite && <div className="info-banner">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
+    {params.atualizado && <div className="info-banner">Acesso atualizado.</div>}
+    {message && <div className="form-error mb-4">{message}</div>}
+
+    <div className="detail-main">
+      <section className="panel">
+        <div className="panel-header"><div><h2>Pessoas com acesso</h2><p>Funcionários cadastram e acompanham propostas; só o responsável altera dados da loja e a equipe.</p></div><span className="count-pill">{members?.length ?? 0}</span></div>
+        {error && <p className="panel-error">Não foi possível carregar a equipe.</p>}
+        <ul className="action-list">
+          {(members ?? []).map((member) => {
+            const self = member.user_id === user.id;
+            return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
+              <div className="min-w-0"><strong>{emailById.get(member.user_id) ?? "Usuário"}{self ? " (você)" : ""}</strong><small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "acesso ativo" : "acesso desativado"} · desde {formatDateTime(member.created_at)}</small></div>
+              {member.role === "store_staff" && !self && <form action={setStaffActive}>
+                <input type="hidden" name="user_id" value={member.user_id} />
+                <input type="hidden" name="active" value={String(!member.active)} />
+                <button className={`button-secondary ${member.active ? "button-danger" : ""}`} type="submit">{member.active ? "Desativar" : "Reativar"}</button>
+              </form>}
+            </li>;
+          })}
+        </ul>
+      </section>
+
+      <section className="detail-card">
+        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Cada e-mail pode pertencer a uma única loja.</p></div></div>
+        <form action={inviteStaffMember} className="decision-form">
+          <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
+          <button className="button-primary" type="submit">Enviar convite</button>
+        </form>
+        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja.</p>
+      </section>
+    </div>
+  </div>;
+}

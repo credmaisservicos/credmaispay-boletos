@@ -1,0 +1,55 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { logger } from "@/lib/logger";
+
+export type EntryChargeResult = "created" | "active" | "not_needed" | "not_configured" | "failed";
+
+/**
+ * Creates the CredMaisPay Pix charge for a sale's entry and attaches it to the sale. Runs under the
+ * caller's session (store or operator); the database re-checks access in attach_entry_charge.
+ * The idempotency key changes only after a previous charge is replaced, so double submissions
+ * return the same charge instead of creating two.
+ */
+export async function issueEntryCharge(client: SupabaseClient, saleId: string): Promise<EntryChargeResult> {
+  const config = getBankConfig();
+  if (!config) return "not_configured";
+  const { data: sale } = await client.from("sales")
+    .select("id, application_id, entry_cents, entry_status, entry_charge_id, entry_charge_expires_at")
+    .eq("id", saleId).maybeSingle();
+  if (!sale || sale.entry_status !== "pending" || sale.entry_cents <= 0) return "not_needed";
+  if (sale.entry_charge_id && sale.entry_charge_expires_at && new Date(sale.entry_charge_expires_at).getTime() > Date.now()) return "active";
+
+  const { data: application } = await client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle();
+  const { data: customer } = application
+    ? await client.from("customers").select("full_name, cpf, email").eq("id", application.customer_id).maybeSingle()
+    : { data: null };
+  if (!application || !customer) return "failed";
+
+  const previous = sale.entry_charge_id ? String(sale.entry_charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  try {
+    const charge = await createPixCharge(config, {
+      amountCents: sale.entry_cents,
+      description: `Entrada ${application.protocol} - CredMaisPay`,
+      externalReference: `entry:${sale.id}`,
+      expiresInSeconds: 86_400,
+      payer: { name: customer.full_name, email: customer.email, document: customer.cpf },
+      idempotencyKey: `entrada-${sale.id}-${previous}`,
+    });
+    if (!charge.id || !charge.copyPaste) return "failed";
+    const { error } = await client.rpc("attach_entry_charge", {
+      p_sale_id: sale.id,
+      p_charge_id: charge.id,
+      p_copy_paste: charge.copyPaste,
+      p_expires_at: charge.expiresAt,
+    });
+    if (error) {
+      logger.error({ code: error.code, saleId }, "Failed to attach entry charge");
+      return "failed";
+    }
+    return "created";
+  } catch (caught) {
+    logger.warn({ saleId, code: caught instanceof Error ? caught.message : "unknown" }, "Entry charge creation failed");
+    return "failed";
+  }
+}

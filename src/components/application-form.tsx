@@ -1,0 +1,329 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
+import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
+import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { addDays, monthBefore } from "@/lib/ui/dates";
+import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
+import { validCpf } from "@/lib/validation/cpf";
+
+type InitialValues = Partial<Record<
+  "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
+  "address_number" | "address_complement" | "neighborhood" | "city" | "state" | "occupation" |
+  "monthly_income" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
+  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting", string
+>>;
+
+/** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
+type Props = { initialRequestKey?: string; initialValues?: InitialValues; defaultPaymentRatesBps: Record<PaymentFrequency, number>; today: string };
+type ManifestDocument = {
+  document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
+  file_name: string;
+  mime_type: "application/pdf" | "image/jpeg" | "image/png";
+  file_size_bytes: number;
+  object_path: string;
+  statement_month: string | null;
+};
+
+const allowedTypes = ["application/pdf", "image/jpeg", "image/png"];
+const maxFileSize = 20 * 1024 * 1024;
+const bucket = "application-documents";
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const FILE_LABELS: Record<string, string> = {
+  identity: "RG ou CNH",
+  address: "comprovante de endereço",
+  bank_statement_1: "extrato bancário 1",
+  bank_statement_2: "extrato bancário 2",
+  bank_statement_3: "extrato bancário 3",
+  payslip: "holerite",
+  other_income: "outro comprovante de renda",
+};
+
+function fileExtension(mime: string) {
+  if (mime === "application/pdf") return "pdf";
+  if (mime === "image/jpeg") return "jpg";
+  return "png";
+}
+
+const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => {
+  event.currentTarget.value = mask(event.currentTarget.value);
+};
+
+export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today }: Props) {
+  const router = useRouter();
+  const requestKey = useRef(initialRequestKey ?? "");
+  const errorRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [message, setMessage] = useState("");
+  const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
+  const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
+  const [installmentCount, setInstallmentCount] = useState(initialValues.proposed_installment_count ?? "6");
+  const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
+    PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
+  );
+  const saleAmountCents = Math.round(Number(saleAmount) * 100);
+  const entryAmountCents = Math.round(Number(entryAmount || "0") * 100);
+  const count = Number(installmentCount);
+  const rateBps = defaultPaymentRatesBps[paymentFrequency];
+  let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
+  try {
+    quote = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count, rateBps });
+  } catch { /* Inputs are incomplete while the store fills the form. */ }
+  const entryTooHigh = saleAmountCents > 0 && entryAmountCents >= saleAmountCents;
+
+  useEffect(() => {
+    // Older versions kept the draft key in sessionStorage, which could reuse another customer's draft.
+    try { sessionStorage.removeItem("credmaispay-draft-key"); } catch { /* storage unavailable */ }
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
+  function fail(text: string, field?: HTMLElement | null) {
+    setMessage(text);
+    if (field) {
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+      field.focus({ preventScroll: true });
+    } else {
+      requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    const form = event.currentTarget;
+    const cpfInput = form.elements.namedItem("cpf") as HTMLInputElement;
+    cpfInput.setCustomValidity(validCpf(cpfInput.value) ? "" : "Informe um CPF válido.");
+    if (!form.reportValidity()) return;
+    if (entryTooHigh) return fail("A entrada precisa ser menor que o valor da venda.", form.elements.namedItem("proposed_entry") as HTMLElement);
+
+    const data = new FormData(form);
+    const fileFields = [
+      { key: "identity", type: "identity" as const, month: null },
+      { key: "address", type: "address" as const, month: null },
+      { key: "bank_statement_1", type: "bank_statement" as const, month: `${String(data.get("bank_month_1"))}-01` },
+      { key: "bank_statement_2", type: "bank_statement" as const, month: `${String(data.get("bank_month_2"))}-01` },
+      { key: "bank_statement_3", type: "bank_statement" as const, month: `${String(data.get("bank_month_3"))}-01` },
+      ...(data.get("payslip") instanceof File && (data.get("payslip") as File).size > 0
+        ? [{ key: "payslip", type: "payslip" as const, month: null }]
+        : []),
+      ...(data.get("other_income") instanceof File && (data.get("other_income") as File).size > 0
+        ? [{ key: "other_income", type: "other_income" as const, month: null }]
+        : []),
+    ];
+    const bankMonths = ["bank_month_1", "bank_month_2", "bank_month_3"].map((key) => String(data.get(key)));
+    if (new Set(bankMonths).size !== 3) return fail("Escolha três meses diferentes para os extratos bancários.", form.elements.namedItem("bank_month_1") as HTMLElement);
+    const hasIncomeProof = ["payslip", "other_income"].some((key) => data.get(key) instanceof File && (data.get(key) as File).size > 0);
+    if (!hasIncomeProof) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
+
+    const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File }[] = [];
+    for (const slot of fileFields) {
+      const item = data.get(slot.key);
+      const field = form.elements.namedItem(slot.key) as HTMLElement;
+      if (!(item instanceof File) || item.size === 0) return fail(`Anexe o arquivo: ${FILE_LABELS[slot.key]}.`, field);
+      if (!allowedTypes.includes(item.type) || item.size > maxFileSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até 20 MB.`, field);
+      files.push({ key: slot.key, type: slot.type, month: slot.month, file: item });
+    }
+
+    // One key per form instance: retries of this same submission reuse the draft, a new form never does.
+    if (!requestKey.current) requestKey.current = crypto.randomUUID();
+    data.set("request_key", requestKey.current);
+    // Files go straight to private storage; the server action only needs the text fields.
+    for (const key of Object.keys(FILE_LABELS)) data.delete(key);
+    setBusy(true);
+    setProgress("Salvando os dados do cliente…");
+
+    let draft;
+    try {
+      draft = await createDraftApplication(data);
+    } catch {
+      setProgress("");
+      setBusy(false);
+      return fail("A conexão foi interrompida ao salvar. Revise os dados e tente novamente.");
+    }
+    if (!draft.ok || !draft.applicationId || !draft.storeId) {
+      setProgress("");
+      setBusy(false);
+      return fail(draft.message ?? "Não foi possível iniciar a solicitação.");
+    }
+    if (draft.alreadySubmitted) {
+      router.push(`/loja/solicitacoes/${draft.applicationId}`);
+      return;
+    }
+
+    const client = createSupabaseBrowserClient();
+    if (!client) {
+      setProgress("");
+      setBusy(false);
+      return fail("O acesso ao armazenamento não está configurado. Procure o administrador.");
+    }
+
+    const uploadedPaths: string[] = [];
+    const documents: ManifestDocument[] = [];
+    try {
+      for (const [index, entry] of files.entries()) {
+        const path = `${draft.storeId}/${draft.applicationId}/${crypto.randomUUID()}.${fileExtension(entry.file.type)}`;
+        setProgress(`Enviando documento ${index + 1} de ${files.length}…`);
+        const { error } = await client.storage.from(bucket).upload(path, entry.file, {
+          cacheControl: "0",
+          contentType: entry.file.type,
+          upsert: false,
+        });
+        if (error) throw new Error("Não foi possível enviar um dos documentos. Confira a conexão e tente novamente.");
+        uploadedPaths.push(path);
+        documents.push({
+          document_type: entry.type,
+          file_name: entry.file.name,
+          mime_type: entry.file.type as ManifestDocument["mime_type"],
+          file_size_bytes: entry.file.size,
+          object_path: path,
+          statement_month: entry.month,
+        });
+      }
+
+      setProgress("Enviando a solicitação para análise…");
+      const result = await submitDraftApplication(draft.applicationId, documents);
+      if (!result.ok) throw new Error(result.message ?? "Não foi possível concluir o envio.");
+      router.push(`/loja/solicitacoes/${draft.applicationId}`);
+      router.refresh();
+    } catch (error) {
+      const { data: current } = await client.from("applications").select("status").eq("id", draft.applicationId).maybeSingle();
+      if (current?.status === "submitted") {
+        router.push(`/loja/solicitacoes/${draft.applicationId}`);
+        router.refresh();
+        return;
+      }
+      if (uploadedPaths.length) await client.storage.from(bucket).remove(uploadedPaths);
+      fail(error instanceof Error ? error.message : "Falha ao enviar os documentos. Tente novamente.");
+    } finally {
+      setProgress("");
+      setBusy(false);
+    }
+  }
+
+  const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
+
+  return <form className="application-form" onSubmit={handleSubmit}>
+    <fieldset disabled={busy} className="application-fieldset">
+      <section className="form-panel">
+        <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
+        <div className="form-grid">
+          <div className="form-field"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
+          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
+          <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} required /></div>
+          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={masked(maskPhone)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado para o lembrete de cobrança por WhatsApp.</small></div>
+          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" /></div>
+          <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" /></div>
+          <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} inputMode="decimal" /></div>
+        </div>
+      </section>
+
+      <section className="form-panel">
+        <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço</h2><p>Informe o endereço atual do cliente.</p></div></div>
+        <div className="form-grid form-grid-address">
+          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={masked(maskCep)} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
+          <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
+          <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
+          <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
+          <div className="form-field"><label htmlFor="neighborhood">Bairro</label><input id="neighborhood" name="neighborhood" defaultValue={v("neighborhood")} required maxLength={100} /></div>
+          <div className="form-field"><label htmlFor="city">Cidade</label><input id="city" name="city" defaultValue={v("city")} required maxLength={100} autoComplete="address-level2" /></div>
+          <div className="form-field"><label htmlFor="state">UF</label><input id="state" name="state" defaultValue={v("state")} onChange={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/[^a-z]/gi, "").toUpperCase(); }} required minLength={2} maxLength={2} pattern="[A-Z]{2}" autoComplete="address-level1" placeholder="SP" /></div>
+        </div>
+      </section>
+
+      <section className="form-panel">
+        <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
+        <div className="proposal-layout">
+          <div className="form-grid">
+            <div className="form-field"><label htmlFor="sale_description">Produto ou descrição</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: óculos completo" /></div>
+            <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
+            <div className="form-field"><label htmlFor="proposed_entry">Entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" aria-invalid={entryTooHigh || undefined} />{entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
+            <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: 48 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
+            <div className="form-field"><label htmlFor="proposed_payment_frequency">Frequência de pagamento</label><select id="proposed_payment_frequency" name="proposed_payment_frequency" value={paymentFrequency} onChange={(event) => setPaymentFrequency(event.target.value as PaymentFrequency)} required>
+              {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]} · {(defaultPaymentRatesBps[frequency] / 100).toFixed(2).replace(".", ",")}%</option>)}
+            </select></div>
+            <div className="form-field"><label htmlFor="proposed_first_due_on">Vencimento da primeira parcela</label><input id="proposed_first_due_on" name="proposed_first_due_on" type="date" defaultValue={v("proposed_first_due_on", addDays(today, 30))} min={today} required /></div>
+          </div>
+          <aside className="quote-card" aria-live="polite">
+            <small>Estimativa da proposta</small>
+            {quote ? <>
+              <strong>{count} × {currency.format(quote.installmentCents / 100)}</strong>
+              <dl>
+                <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
+                <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
+                <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
+              </dl>
+              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais.</p>
+            </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
+          </aside>
+        </div>
+        <p className="form-hint">O acréscimo incide sobre o valor integral da venda em cada parcela. A entrada reduz o saldo parcelado, mas não altera a base da taxa.</p>
+        <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>
+      </section>
+
+      <section className="form-panel">
+        <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>PDF, JPG ou PNG. Máximo de 20 MB por arquivo.</p></div></div>
+        <div className="documents-form-grid">
+          <FileField name="identity" label="RG ou CNH" required />
+          <FileField name="address" label="Comprovante de endereço" required />
+          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
+          <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." />
+          <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." />
+        </div>
+      </section>
+
+      <label className="consent-check"><input name="consent" type="checkbox" value="yes" required /><span>O cliente autorizou o envio destes dados e documentos à CredMaisPay para análise da proposta e contato sobre o resultado.</span></label>
+    </fieldset>
+    {message && <div className="form-error" role="alert" ref={errorRef}>{message}</div>}
+    <div className="form-submit-row">
+      {busy
+        ? <button type="button" className="button-secondary" disabled><ArrowLeft size={15} /> Voltar</button>
+        : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Voltar</Link>}
+      <div className="submit-action">
+        {progress && <span className="upload-progress" role="status"><LoaderCircle size={14} className="spin" />{progress}</span>}
+        <button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar para análise"}<ArrowRight size={15} /></button>
+      </div>
+    </div>
+    <p className="privacy-note"><ShieldCheck size={14} /> Os documentos ficam em armazenamento privado e só podem ser acessados pela loja responsável e pela equipe autorizada.</p>
+  </form>;
+}
+
+function FileField({ name, label, required = false, hint, month }: {
+  name: string;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  month?: { name: string; defaultValue: string; max: string };
+}) {
+  const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  const [error, setError] = useState("");
+
+  function onChange(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const selected = input.files?.[0];
+    if (!selected) { setFile(null); setError(""); input.setCustomValidity(""); return; }
+    const problem = !allowedTypes.includes(selected.type) ? "Use PDF, JPG ou PNG." : selected.size > maxFileSize ? "O arquivo passa de 20 MB." : "";
+    input.setCustomValidity(problem);
+    setError(problem);
+    setFile(problem ? null : { name: selected.name, size: selected.size });
+  }
+
+  return <div className={`document-upload ${file ? "has-file" : ""} ${error ? "has-error" : ""}`}>
+    <label className="upload-label" htmlFor={name}>{label}<span>{required ? "Obrigatório." : hint ?? "Opcional."}</span></label>
+    {month && <input className="month-input" aria-label={`Mês do ${label.toLowerCase()}`} type="month" name={month.name} defaultValue={month.defaultValue} max={month.max} required />}
+    <input id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
+    <span id={`${name}-status`} className="upload-status" aria-live="polite">
+      {error ? error : file ? <><CheckCircle2 size={13} /> <FileText size={13} /> {file.name} · {formatBytes(file.size)}</> : null}
+    </span>
+  </div>;
+}

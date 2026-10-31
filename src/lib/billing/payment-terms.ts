@@ -1,0 +1,66 @@
+export const PAYMENT_FREQUENCIES = ["monthly", "weekly", "fortnightly"] as const;
+
+export type PaymentFrequency = (typeof PAYMENT_FREQUENCIES)[number];
+
+export const DEFAULT_PAYMENT_RATES_BPS: Record<PaymentFrequency, number> = {
+  monthly: 1299,
+  weekly: 999,
+  fortnightly: 899,
+};
+
+export const PAYMENT_FREQUENCY_LABELS: Record<PaymentFrequency, string> = {
+  monthly: "Mensal",
+  weekly: "Semanal",
+  fortnightly: "Quinzenal (a cada 15 dias)",
+};
+
+/** Label for a frequency read from untyped query results; unknown values show as a dash. */
+export function frequencyLabel(value: unknown) {
+  return isPaymentFrequency(value) ? PAYMENT_FREQUENCY_LABELS[value] : "—";
+}
+
+export function isPaymentFrequency(value: unknown): value is PaymentFrequency {
+  return typeof value === "string" && PAYMENT_FREQUENCIES.includes(value as PaymentFrequency);
+}
+
+export function calculateInstallmentTerms({
+  saleAmountCents,
+  entryCents,
+  count,
+  rateBps,
+}: {
+  saleAmountCents: number;
+  entryCents: number;
+  count: number;
+  rateBps: number;
+}) {
+  if (!Number.isSafeInteger(saleAmountCents) || saleAmountCents <= 0
+    || !Number.isSafeInteger(entryCents) || entryCents < 0 || entryCents >= saleAmountCents
+    || !Number.isInteger(count) || count < 1 || count > 48
+    || !Number.isInteger(rateBps) || rateBps < 0 || rateBps > 10000) {
+    throw new Error("As condições do parcelamento são inválidas.");
+  }
+
+  const surchargePerInstallmentCents = Math.round(saleAmountCents * rateBps / 10000);
+  const principalCents = saleAmountCents - entryCents;
+  const totalCents = principalCents + surchargePerInstallmentCents * count;
+
+  return {
+    surchargePerInstallmentCents,
+    totalCents,
+    installmentCents: Math.ceil(totalCents / count),
+  };
+}
+
+export function addPaymentDays(date: Date, days: number) {
+  const result = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
+  return result.toISOString().slice(0, 10);
+}
+
+export function monthlyDueDate(firstDueOn: string, offset: number) {
+  const first = new Date(`${firstDueOn}T00:00:00.000Z`);
+  const firstDay = first.getUTCDate();
+  const monthStart = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1));
+  const daysInMonth = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), Math.min(firstDay, daysInMonth))).toISOString().slice(0, 10);
+}

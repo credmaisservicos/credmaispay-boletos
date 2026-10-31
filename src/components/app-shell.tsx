@@ -1,0 +1,76 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { Activity, Banknote, BarChart3, Building2, CalendarX2, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { signOut } from "@/app/actions/auth";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+
+const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
+
+export function AppShell({ children, area, storeName, role }: {
+  children: ReactNode;
+  area: "operator" | "store";
+  storeName?: string;
+  role?: keyof typeof ROLE_LABELS;
+}) {
+  const pathname = usePathname();
+  const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
+  const items = area === "operator"
+    ? [
+      { href: "/operador/fila", label: "Fila de análise", icon: Home },
+      { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
+      { href: "/operador/lojas", label: "Lojas", icon: Store },
+      { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
+      { href: "/operador/vencidas", label: "Vencidas", icon: CalendarX2 },
+      { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
+      { href: "/operador/repasses", label: "Repasses", icon: Banknote },
+      { href: "/operador/configuracoes", label: "Política de crédito", icon: Percent },
+      { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
+    ]
+    : [
+      { href: "/loja", label: "Visão geral", icon: Home },
+      { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
+      { href: "/loja/clientes", label: "Clientes", icon: UserRound },
+      { href: "/loja/cobrancas", label: "Cobranças", icon: WalletCards },
+      { href: "/loja/repasses", label: "Repasses", icon: Banknote },
+      { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
+      // Team management is for the store admin only; the page re-checks the role.
+      ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
+    ];
+
+  return <main className="dashboard-shell">
+    <div className="dashboard-frame">
+      <aside className="app-sidebar">
+        <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
+          <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
+        </Link>
+        <div className="sidebar-workspace">
+          <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
+          <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
+        </div>
+        <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
+          {area === "store" && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={15} /><span>Nova solicita\u00e7\u00e3o</span></Link>}
+          <span className="sidebar-section-label">{"\u00c1rea de trabalho"}</span>
+          {items.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && href.endsWith("/cobrancas"));
+            return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={17} /><span>{label}</span></Link>;
+          })}
+          <span className="rail-spacer" />
+          <span className="sidebar-section-label">Ajuda</span>
+          <Link className="rail-button" href="/demo" title={"Pr\u00e9via do sistema"}><Activity size={17} /><span>{"Pr\u00e9via do sistema"}</span></Link>
+        </nav>
+        <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
+      </aside>
+      <div className="dashboard-main">
+        <header className="topbar">
+          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
+          <div className="topbar-actions"><RealtimeRefresh area={area} /><form action={signOut}><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+        </header>
+        {children}
+      </div>
+    </div>
+  </main>;
+}

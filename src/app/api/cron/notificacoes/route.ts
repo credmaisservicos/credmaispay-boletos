@@ -1,0 +1,144 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logger";
+
+type NotificationJob = {
+  job_id: string;
+  channel: "email" | "whatsapp";
+  customer_email: string;
+  customer_phone: string;
+  customer_name: string;
+  due_on: string;
+  amount_cents: number;
+  boleto_url: string;
+  digitable_line: string | null;
+  protocol: string;
+  reminder_kind: "due" | "overdue_3" | "overdue_7";
+};
+
+function safeSecretMatch(received: string | null, expected: string) {
+  if (!received) return false;
+  const left = Buffer.from(received);
+  const right = Buffer.from(expected);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function escapeHtml(input: string) {
+  return input.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character] ?? character);
+}
+
+function formatDate(input: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${input}T12:00:00Z`));
+}
+
+/** "vence em 10 de novembro" on the due date, "venceu em ..." for late reminders. */
+function dueSentence(job: NotificationJob) {
+  return job.reminder_kind === "due" ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
+}
+
+function formatPhone(input: string) {
+  const digits = input.replace(/\D/g, "");
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return digits;
+  throw new Error("invalid_phone");
+}
+
+async function deliverEmail(job: NotificationJob) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !from) throw new Error("resend_not_configured");
+  const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(job.amount_cents / 100);
+  const name = escapeHtml(job.customer_name.split(" ")[0] || "cliente");
+  const url = new URL(job.boleto_url);
+  if (url.protocol !== "https:") throw new Error("invalid_boleto_url");
+  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2><p>Olá, ${name}.</p><p>A parcela da sua compra <strong>${dueSentence(job)}</strong>.</p><p>Valor: <strong>${amount}</strong></p><p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p>${job.digitable_line ? `<p>Linha digitável:<br><strong>${escapeHtml(job.digitable_line)}</strong></p>` : ""}<p>Protocolo: ${escapeHtml(job.protocol)}</p><p style="color:#6b7078;font-size:12px">Se você já pagou, desconsidere este lembrete.</p></div>`;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    signal: AbortSignal.timeout(15_000),
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-${job.job_id}` },
+    body: JSON.stringify({
+      from,
+      to: [job.customer_email],
+      subject: job.reminder_kind === "due" ? `Lembrete: seu boleto vence em ${formatDate(job.due_on)}` : `Boleto em atraso: venceu em ${formatDate(job.due_on)}`,
+      html,
+    }),
+  });
+  const payload = await response.json().catch(() => ({})) as { id?: string };
+  if (!response.ok) throw new Error(`resend_http_${response.status}`);
+  return payload.id ?? null;
+}
+
+async function deliverWhatsApp(job: NotificationJob) {
+  const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, "");
+  const apiKey = process.env.EVOLUTION_API_KEY;
+  const instance = process.env.EVOLUTION_INSTANCE;
+  if (!baseUrl || !apiKey || !instance) throw new Error("evolution_not_configured");
+  const boleto = new URL(job.boleto_url);
+  if (boleto.protocol !== "https:") throw new Error("invalid_boleto_url");
+  const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(job.amount_cents / 100);
+  const message = [
+    `Olá, ${job.customer_name.split(" ")[0] || "cliente"}!`,
+    `Lembrete CredMaisPay: seu boleto de ${amount} ${dueSentence(job)}.`,
+    `Acesse: ${boleto.toString()}`,
+    job.digitable_line ? `Linha digitável: ${job.digitable_line}` : "",
+    `Protocolo: ${job.protocol}`,
+    "Se você já pagou, desconsidere este lembrete.",
+  ].filter(Boolean).join("\n\n");
+  const endpoint = `${baseUrl}/message/sendText/${encodeURIComponent(instance)}`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    signal: AbortSignal.timeout(15_000),
+    headers: { apikey: apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ number: formatPhone(job.customer_phone), text: message }),
+  });
+  const payload = await response.json().catch(() => ({})) as { key?: { id?: string }; messageId?: string };
+  if (!response.ok) throw new Error(`evolution_http_${response.status}`);
+  return payload.key?.id ?? payload.messageId ?? null;
+}
+
+export async function POST(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  if (!safeSecretMatch(request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null, cronSecret)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const channels: Array<"email" | "whatsapp"> = [];
+  if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
+  if (process.env.EVOLUTION_API_URL && process.env.EVOLUTION_API_KEY && process.env.EVOLUTION_INSTANCE) channels.push("whatsapp");
+  if (!channels.length) return NextResponse.json({ error: "notification_providers_not_configured" }, { status: 503 });
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
+  // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
+  const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
+  if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
+  const { data, error } = await admin.rpc("claim_due_notification_jobs", { p_channels: channels, p_limit: 25 });
+  if (error) {
+    logger.error({ code: error.code }, "Failed to claim notification jobs");
+    return NextResponse.json({ error: "claim_failed" }, { status: 500 });
+  }
+
+  const jobs = (data ?? []) as NotificationJob[];
+  const outcomes = await Promise.all(jobs.map(async (job) => {
+    try {
+      const providerId = job.channel === "email" ? await deliverEmail(job) : await deliverWhatsApp(job);
+      const { error: finishError } = await admin.rpc("finish_notification_job", {
+        p_job_id: job.job_id, p_success: true, p_provider_message_id: providerId, p_error_code: null,
+      });
+      if (finishError) throw new Error("notification_state_update_failed");
+      return "sent" as const;
+    } catch (error) {
+      const code = error instanceof Error ? error.message.slice(0, 100) : "provider_error";
+      logger.warn({ channel: job.channel, code }, "Notification delivery failed");
+      const { error: finishError } = await admin.rpc("finish_notification_job", {
+        p_job_id: job.job_id, p_success: false, p_provider_message_id: null, p_error_code: code,
+      });
+      if (finishError) logger.error({ code: finishError.code }, "Failed to update notification state");
+      return "failed" as const;
+    }
+  }));
+
+  return NextResponse.json({ claimed: jobs.length, sent: outcomes.filter((outcome) => outcome === "sent").length, failed: outcomes.filter((outcome) => outcome === "failed").length });
+}
