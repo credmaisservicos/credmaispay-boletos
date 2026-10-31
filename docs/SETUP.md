@@ -107,3 +107,21 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 - Contratar/configurar o produto empresarial Serasa se a consulta de CPF entrar no escopo.
 - Preparar backup restaurável de Postgres e Storage.
 - Configurar limites, monitoramento e rotação das chaves.
+
+## 11. Produção atual (VPS 72.62.138.208, projeto Easypanel `crediario`)
+
+- **Supabase**: serviço `supabase` do projeto `crediario` (containers `crediario_supabase-*`). A configuração do Auth fica em `/etc/easypanel/projects/crediario/supabase/code/supabase/code/.env` e os modelos de e-mail em `docker-compose.override.yml` do mesmo diretório. Se o Supabase for reimplantado pelo Easypanel, confira se esses dois arquivos continuam com: `SITE_URL`, `ADDITIONAL_REDIRECT_URLS`, `API_EXTERNAL_URL`, `DISABLE_SIGNUP=true`, SMTP do Resend e `GOTRUE_MAILER_TEMPLATES_*`.
+- **App**: `/opt/crediario-boletos` (Docker Compose `crediario_boletos`, container `crediario-boletos-app`, rede `easypanel`, limite de 512 MB). Segredos em `app.env` (permissão 600).
+- **Rotas**: `/etc/easypanel/traefik/config/crediario.yaml` (`api`, `adminboletos` e `crediario.sejacredmais.com`, certificados Let's Encrypt).
+- **Crons**: `/etc/cron.d/crediario-boletos` executa `/opt/crediario-boletos/cron.sh` a cada minuto. Repasses só rodam quando `CREDMAISPAY_BANK_API_KEY` existir em `app.env`. Falhas em `/var/log/crediario-cron.log`.
+- **WhatsApp**: instância `crediario` na Evolution do projeto.
+- **Backups**: `/root/crediario-backups` (banco antes das migrations e arquivos alterados).
+
+### Atualizar o app
+
+```sh
+git archive --format=tar HEAD | ssh credmais-vps "rm -rf /opt/crediario-boletos/src && mkdir -p /opt/crediario-boletos/src && tar -x -C /opt/crediario-boletos/src"
+ssh credmais-vps 'cd /opt/crediario-boletos && set -a && . ./app.env && set +a && docker build --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -t crediario-boletos:latest src && docker compose up -d'
+```
+
+Migrations novas: copie para o servidor e aplique com `psql -v ON_ERROR_STOP=1 --single-transaction` no container `crediario_supabase-db-1`, depois de um `pg_dumpall` de backup. Registre o arquivo em `/root/crediario-deploy/applied.txt`.
