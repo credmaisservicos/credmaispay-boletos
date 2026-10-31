@@ -1,0 +1,92 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
+
+const field = (formData: FormData, key: string) => {
+  const item = formData.get(key);
+  return typeof item === "string" ? item.trim() : "";
+};
+
+async function requireOperatorAction() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+/** Store (own fee) or operator generates the Pix for a monthly fee. */
+export async function createStoreFeeCharge(formData: FormData) {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !role) redirect("/acesso-negado");
+  const back = role === "operator" ? "/operador/mensalidades" : "/loja/mensalidade";
+  const id = z.uuid().safeParse(field(formData, "fee_id"));
+  if (!id.success) redirect(`${back}?erro=pix-failed`);
+  const result = await issueStoreFeeCharge(context.client, id.data);
+  revalidatePath(back);
+  redirect(result === "created" || result === "active" ? `${back}?pix=1` : `${back}?erro=pix-${result}`);
+}
+
+export async function registerStoreFeeBoleto(formData: FormData) {
+  const context = await requireOperatorAction();
+  const id = z.uuid().safeParse(field(formData, "fee_id"));
+  const url = z.url().refine((input) => input.startsWith("https://")).safeParse(field(formData, "boleto_url"));
+  const line = field(formData, "digitable_line");
+  if (!id.success || !url.success || line.length > 120) redirect("/operador/mensalidades?erro=boleto");
+  const { error } = await context.client.rpc("register_store_fee_boleto", { p_fee_id: id.data, p_boleto_url: url.data, p_digitable_line: line || null });
+  if (error) redirect("/operador/mensalidades?erro=boleto");
+  revalidatePath("/operador/mensalidades");
+  redirect("/operador/mensalidades?boleto=1");
+}
+
+export async function markStoreFeePaid(formData: FormData) {
+  const context = await requireOperatorAction();
+  const id = z.uuid().safeParse(field(formData, "fee_id"));
+  const paidOn = z.iso.date().safeParse(field(formData, "paid_on"));
+  const note = field(formData, "note");
+  if (!id.success || !paidOn.success || note.length > 300) redirect("/operador/mensalidades?erro=baixa");
+  const { error } = await context.client.rpc("mark_store_fee_paid", { p_fee_id: id.data, p_paid_on: paidOn.data, p_note: note || null });
+  if (error) redirect("/operador/mensalidades?erro=baixa");
+  revalidatePath("/operador/mensalidades");
+  redirect("/operador/mensalidades?baixa=1");
+}
+
+export async function cancelStoreFee(formData: FormData) {
+  const context = await requireOperatorAction();
+  const id = z.uuid().safeParse(field(formData, "fee_id"));
+  const reason = z.string().min(3).max(300).safeParse(field(formData, "reason"));
+  if (!id.success || !reason.success) redirect("/operador/mensalidades?erro=cancelamento");
+  const { error } = await context.client.rpc("cancel_store_fee", { p_fee_id: id.data, p_reason: reason.data });
+  if (error) redirect("/operador/mensalidades?erro=cancelamento");
+  revalidatePath("/operador/mensalidades");
+  redirect("/operador/mensalidades?cancelado=1");
+}
+
+const percentToBps = (value: string) => {
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
+  if (!match) return Number.NaN;
+  const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return bps <= 10000 ? bps : Number.NaN;
+};
+const moneyToCents = (value: string) => {
+  const match = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(value);
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
+};
+
+/** Operator sets the CredMaisPay commission and the store monthly fee. */
+export async function savePlatformFees(formData: FormData) {
+  const context = await requireOperatorAction();
+  const commission = percentToBps(field(formData, "commission_percent"));
+  const fee = moneyToCents(field(formData, "monthly_fee"));
+  const dueDay = Number(field(formData, "monthly_fee_due_day"));
+  if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 28) {
+    redirect("/operador/configuracoes?erro=tarifas");
+  }
+  const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_monthly_fee_due_day: dueDay });
+  if (error) redirect("/operador/configuracoes?erro=tarifas");
+  revalidatePath("/operador/configuracoes");
+  redirect("/operador/configuracoes?tarifas=1");
+}

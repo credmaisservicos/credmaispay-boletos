@@ -66,7 +66,21 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "installment.cancelled": "Parcela cancelada",
   "installment.paid_manual": "Baixa manual de parcela",
   "entry.paid_manual": "Entrada registrada manualmente",
+  "fee.charge_created": "Pix da mensalidade gerado",
+  "fee.boleto_registered": "Boleto da mensalidade registrado",
+  "fee.paid": "Mensalidade paga (banco)",
+  "fee.paid_manual": "Mensalidade paga (baixa manual)",
+  "fee.cancelled": "Mensalidade cancelada",
 };
+
+export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
+  open: { label: "Em aberto", tone: "status-pending" },
+  paid: { label: "Paga", tone: "status-approved" },
+  cancelled: { label: "Cancelada", tone: "status-review" },
+};
+
+/** "outubro de 2026" for a YYYY-MM-01 reference month. */
+export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
 
 export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   pending: { label: "Pendente", tone: "status-pending" },

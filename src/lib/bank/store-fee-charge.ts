@@ -1,0 +1,48 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { logger } from "@/lib/logger";
+
+export type StoreFeeChargeResult = "created" | "active" | "not_open" | "not_configured" | "failed";
+
+/**
+ * Creates the CredMaisPay Pix charge for a store's monthly fee and attaches it to the fee. Runs under
+ * the caller's session (store admin/staff of that store, or operator); the database re-checks access.
+ */
+export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string): Promise<StoreFeeChargeResult> {
+  const config = getBankConfig();
+  if (!config) return "not_configured";
+  const { data: fee } = await client.from("store_fees")
+    .select("id, store_id, reference_month, amount_cents, status, charge_id, charge_expires_at")
+    .eq("id", feeId).maybeSingle();
+  if (!fee || fee.status !== "open") return "not_open";
+  if (fee.charge_id && fee.charge_expires_at && new Date(fee.charge_expires_at).getTime() > Date.now()) return "active";
+  const { data: store } = await client.from("stores").select("name, legal_name, cnpj, email").eq("id", fee.store_id).maybeSingle();
+  if (!store) return "failed";
+
+  const month = String(fee.reference_month).slice(0, 7);
+  const previous = fee.charge_id ? String(fee.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  const cnpj = String(store.cnpj ?? "").replace(/\D/g, "");
+  try {
+    const charge = await createPixCharge(config, {
+      amountCents: Number(fee.amount_cents),
+      description: `Mensalidade CredMaisPay Boletos ${month} - ${store.name}`,
+      externalReference: `fee:${fee.id}`,
+      expiresInSeconds: 3 * 86_400,
+      payer: cnpj.length === 14 ? { name: store.legal_name || store.name, document: cnpj, ...(store.email ? { email: store.email } : {}) } : undefined,
+      idempotencyKey: `mensalidade-${fee.id}-${previous}`,
+    });
+    if (!charge.id || !charge.copyPaste) return "failed";
+    const { error } = await client.rpc("attach_store_fee_charge", {
+      p_fee_id: fee.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt,
+    });
+    if (error) {
+      logger.error({ code: error.code, feeId }, "Failed to attach store fee charge");
+      return "failed";
+    }
+    return "created";
+  } catch (caught) {
+    logger.warn({ feeId, code: caught instanceof Error ? caught.message : "unknown" }, "Store fee charge creation failed");
+    return "failed";
+  }
+}

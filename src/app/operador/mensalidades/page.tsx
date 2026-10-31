@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, Clock3, QrCode, ReceiptText, Search } from "lucide-react";
+import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFeeBoleto } from "@/app/actions/fees";
+import { CancelForm } from "@/components/cancel-form";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { FEE_STATUS, formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
+
+const FILTERS = [
+  { key: "abertas", label: "Em aberto" },
+  { key: "atrasadas", label: "Em atraso" },
+  { key: "pagas", label: "Pagas" },
+  { key: "todas", label: "Todas" },
+] as const;
+
+const MESSAGES: Record<string, string> = {
+  boleto: "Não foi possível registrar o boleto. Confira o link HTTPS.",
+  baixa: "Não foi possível dar baixa. Confira a data (até hoje).",
+  cancelamento: "Não foi possível cancelar. Informe o motivo.",
+  "pix-not_configured": "A integração com o banco CredMaisPay ainda não está configurada.",
+  "pix-failed": "O banco não gerou o Pix. Tente novamente.",
+  "pix-not_open": "Esta mensalidade não está mais em aberto.",
+};
+
+/** Monthly fees CredMaisPay charges each store for using the system. */
+export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const today = todayInBrazil();
+  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
+  const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
+
+  let query = client.from("store_fees").select("id, store_id, reference_month, amount_cents, due_on, status, charge_id, boleto_url, paid_at, paid_method, note");
+  if (storeFilter) query = query.eq("store_id", storeFilter);
+  if (filter.key === "abertas") query = query.eq("status", "open");
+  if (filter.key === "atrasadas") query = query.eq("status", "open").lt("due_on", today);
+  if (filter.key === "pagas") query = query.eq("status", "paid");
+  const [{ data: fees, error }, { data: stores }, openCount, lateCount, paidMonth] = await Promise.all([
+    query.order("due_on", { ascending: filter.key !== "pagas" && filter.key !== "todas" }).limit(500),
+    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
+    client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open"),
+    client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open").lt("due_on", today),
+    client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "paid").eq("reference_month", `${today.slice(0, 7)}-01`),
+  ]);
+  const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
+  const hrefFor = (key: string) => {
+    const search = new URLSearchParams({ filtro: key });
+    if (storeFilter) search.set("loja", storeFilter);
+    return `/operador/mensalidades?${search}`;
+  };
+  const message = params.erro ? MESSAGES[params.erro] : undefined;
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Cobrança mensal pelo uso do sistema. As faturas são geradas automaticamente todo mês; o valor e o vencimento ficam em Política de crédito.</p></div></div>
+    {params.pix && <div className="info-banner">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
+    {params.boleto && <div className="info-banner">Boleto registrado na mensalidade.</div>}
+    {params.baixa && <div className="info-banner">Mensalidade marcada como paga.</div>}
+    {params.cancelado && <div className="info-banner">Mensalidade cancelada.</div>}
+    {message && <div className="form-error mb-4">{message}</div>}
+
+    <section className="metric-grid" aria-label="Resumo das mensalidades">
+      <Metric label="Em atraso" value={lateCount.count ?? 0} note="faturas vencidas" icon={<AlertTriangle size={16} />} accent={(lateCount.count ?? 0) > 0} href={hrefFor("atrasadas")} />
+      <Metric label="Em aberto" value={openCount.count ?? 0} note="aguardando pagamento" icon={<Clock3 size={16} />} href={hrefFor("abertas")} />
+      <Metric label="Pagas neste mês" value={paidMonth.count ?? 0} note={formatMonth(`${today.slice(0, 7)}-01`)} icon={<CheckCircle2 size={16} />} href={hrefFor("pagas")} />
+      <Metric label="Lojas" value={stores?.length ?? 0} note="cadastradas" icon={<ReceiptText size={16} />} href="/operador/lojas" />
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Faturas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : ""} · até 500</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
+      <form method="get" className="audit-filters">
+        <input type="hidden" name="filtro" value={filter.key} />
+        <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
+      </form>
+      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key) }))} />
+      {error && <ErrorNote>Não foi possível carregar as mensalidades. Confira se a migration 202610310010 foi aplicada.</ErrorNote>}
+      {!error && (fees ?? []).length === 0 && <p className="empty-state">Nenhuma mensalidade neste filtro.</p>}
+      {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1020px]">
+        <thead><tr><th>Loja</th><th>Mês</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Cobrança</th><th>Ações</th></tr></thead>
+        <tbody>{fees!.map((fee) => {
+          const overdue = fee.status === "open" && fee.due_on < today;
+          const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
+          return <tr key={fee.id} className={overdue ? "is-priority" : ""}>
+            <td><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link></td>
+            <td className="capitalize">{formatMonth(fee.reference_month)}</td>
+            <td className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
+            <td className={overdue ? "font-semibold text-[var(--bad)]" : ""}>{formatDay(fee.due_on)}</td>
+            <td><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span>{fee.paid_method && <small>{fee.paid_method === "bank" ? "Pago via banco" : "Baixa manual"}</small>}{fee.note && <small>{fee.note}</small>}</td>
+            <td>
+              {fee.status === "open" && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Novo Pix" : "Gerar Pix"}</button></form>}
+              {fee.boleto_url ? <a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a> : fee.status === "open" && <details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details>}
+            </td>
+            <td>{fee.status === "open" ? <div className="grid gap-1">
+              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markStoreFeePaid} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label><label>Observação<input name="note" maxLength={300} /></label><button className="button-primary !min-h-9" type="submit">Confirmar</button></form></details>
+              <CancelForm action={cancelStoreFee} hidden={{ fee_id: fee.id }} summary="Cancelar" warning="A fatura deixa de ser cobrada (ex.: isenção combinada com a loja)." button="Cancelar mensalidade" confirm={false} />
+            </div> : "—"}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>}
+    </section>
+    <p className="page-footnote">Atraso não bloqueia a loja automaticamente. As faturas são criadas pelo cron no início de cada mês para as lojas ativas cadastradas antes do mês.</p>
+  </div>;
+}

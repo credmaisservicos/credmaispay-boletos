@@ -111,6 +111,9 @@ export async function POST(request: Request) {
 
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
+  // Store monthly fees for the current month (idempotent; first fee is the month after the store was created).
+  const { error: feeError } = await admin.rpc("generate_monthly_fees");
+  if (feeError) logger.error({ code: feeError.code }, "Failed to generate store monthly fees");
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");

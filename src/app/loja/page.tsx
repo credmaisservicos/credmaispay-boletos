@@ -13,7 +13,7 @@ export default async function StoreHomePage() {
   const today = todayInBrazil();
 
   // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
-  const [recent, actionable, inReview, completed, payoutSummary, recentPayouts] = await Promise.all([
+  const [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees] = await Promise.all([
     loadApplicationRows(client, { storeId, limit: 8, ascending: false }),
     loadApplicationRows(client, { storeId, limit: 200, ascending: false, statuses: ["needs_information", "approved"] }),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
@@ -21,6 +21,7 @@ export default async function StoreHomePage() {
     client.rpc("payout_summary", { p_store_id: storeId }),
     client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
+    client.from("store_fees").select("id, amount_cents").eq("store_id", storeId).eq("status", "open").lt("due_on", today),
   ]);
 
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
@@ -57,6 +58,7 @@ export default async function StoreHomePage() {
       <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link>
     </div>
 
+    {(lateFees.data ?? []).length > 0 && <div className="form-error mb-4">Há {(lateFees.data ?? []).length} mensalidade(s) do sistema em atraso, no total de {formatCents((lateFees.data ?? []).reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
