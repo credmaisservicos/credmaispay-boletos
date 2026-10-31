@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
-import { getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 type NotificationJob = {
   job_id: string;
@@ -105,18 +105,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const channels: Array<"email" | "whatsapp"> = [];
-  if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
-  if (process.env.EVOLUTION_API_URL && process.env.EVOLUTION_API_KEY && process.env.EVOLUTION_INSTANCE) channels.push("whatsapp");
-  if (!channels.length) return NextResponse.json({ error: "notification_providers_not_configured" }, { status: 503 });
-
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
-  // Store monthly fees for the current month (idempotent; first fee is the month after the store was created).
+  // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
-  if (feeError) logger.error({ code: feeError.code }, "Failed to generate store monthly fees");
-  // WhatsApp alerts to the crediário owner about new or resubmitted applications.
-  await sendOperatorAlerts(admin);
+  if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
+
+  // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
+  // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
+  const evolution = getEvolutionConfig();
+  let whatsappOnline = false;
+  if (evolution) {
+    try { whatsappOnline = (await getConnectionState(evolution)) === "open"; } catch { whatsappOnline = false; }
+  }
+  if (whatsappOnline) {
+    await admin.rpc("expire_operator_alerts", { p_max_age: "2 hours" });
+    await sendOperatorAlerts(admin);
+  } else {
+    await admin.rpc("expire_operator_alerts", { p_max_age: "0 seconds" });
+    await admin.rpc("cancel_due_channel_jobs", { p_channel: "whatsapp", p_reason: "whatsapp_offline" });
+  }
+
+  const channels: Array<"email" | "whatsapp"> = [];
+  if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
+  if (whatsappOnline) channels.push("whatsapp");
+  if (!channels.length) return NextResponse.json({ claimed: 0, note: "no_channel_available" });
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
