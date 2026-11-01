@@ -1,0 +1,242 @@
+# Roadmap CredMaisPay Boletos
+
+Lista de melhorias e novos módulos para priorizar. Nada aqui está implementado, salvo quando marcado.
+Regras que continuam valendo: decisão de crédito sempre humana (sem pontuação automática), isolamento
+multi-loja com RLS, dinheiro em centavos, painéis da loja e do operador separados.
+
+Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do banco CredMaisPay.
+
+## Já entregue nesta rodada
+- Backup diário do banco com retenção de 14 dias e teste semanal de restauração.
+- Saúde do sistema: rotinas, filas e alerta por e-mail aos operadores.
+- Verificação em duas etapas (TOTP), exigida no app e no banco para quem ativar.
+
+## Novos módulos
+
+1. Emissão automática de boletos na conclusão da venda (G, B).
+2. Conciliação bancária: extrato × parcelas, entradas, repasses e mensalidades (G, B).
+3. Renegociação de dívidas com acordo, novo carnê e aprovação humana (G).
+4. Juros e multa por atraso configuráveis, aplicados no boleto e no carnê (M).
+5. Portal do cliente final: carnê, segunda via e Pix por link seguro (G).
+6. Contrato do crediário com aceite digital do cliente e registro de evidências (G).
+7. Relatórios financeiros: receita da CredMaisPay, inadimplência, carteira por loja (M).
+8. Central de notificações dentro do sistema (sininho) para loja e operador (M).
+9. Equipe do operador com papéis: analista, financeiro, administrador (M).
+10. Lista de restrição interna de CPFs, marcada manualmente, com aviso na análise (M).
+11. Comunicação com o cliente: modelos de e-mail e WhatsApp editáveis pelo operador (M).
+12. Cobrança extrajudicial: fila de cobrança manual com tarefas e histórico de contato (G).
+13. Tickets de suporte entre loja e CredMaisPay, vinculados à solicitação (M).
+14. Programa de indicação de lojas e comissão diferenciada por loja (M).
+15. API pública para lojas integrarem o PDV (chaves por loja, webhooks) (G).
+
+## Painel da loja: 50 melhorias
+
+1. Simulador rápido de parcelas antes de abrir a ficha (P).
+2. Upload pela câmera do celular com recorte e compressão (M).
+3. Preenchimento do endereço pelo CEP (P).
+4. Rascunho salvo automaticamente durante o preenchimento (M).
+5. Gráfico de vendas e repasses por mês na visão geral (M).
+6. Comprovante de repasse em PDF (M, B).
+7. Envio do carnê e do Pix da entrada ao cliente por link ou e-mail (M).
+8. Aviso de aprovação perto de vencer (P).
+9. Histórico de alterações dos dados da loja e da equipe (P).
+10. Primeiro acesso guiado e ajuda contextual (M).
+11. Validação de CPF e telefone com mensagem no próprio campo (P).
+12. Duplicar solicitação recusada com outras condições em um clique (P).
+13. Filtro por período e valor na lista de solicitações (P).
+14. Paginação real nas listas (sem limite de 500) (M).
+15. Exportação CSV de solicitações e clientes (P).
+16. Etiqueta "cliente recorrente" com histórico de pagamentos na loja (P).
+17. Aviso quando o cliente tem parcelas vencidas em outra compra da mesma loja (P).
+18. Impressão do carnê em formato bolso (meia folha) (M).
+19. QR code do Pix da entrada no carnê impresso (P).
+20. Status da entrada em destaque na lista de vendas (P).
+21. Linha do tempo da venda: aprovação, venda, pagamentos, repasses (M).
+22. Busca global (cliente, protocolo, CPF) no topo do painel (M).
+23. Atalho "Nova solicitação para este cliente" na ficha do cliente (feito) e na busca (P).
+24. Contador de tempo de espera visível para o cliente aguardando na loja (P).
+25. Notificação no navegador quando sair a decisão (M).
+26. Modo escuro (M).
+27. Tamanho de fonte ajustável e alto contraste (P).
+28. Mensalidade: histórico de pagamentos com comprovante (P).
+29. Mensalidade: aviso por e-mail antes do vencimento (P).
+30. Equipe: permissões finas para funcionário (ver repasses, cancelar) (M).
+31. Equipe: remover convite pendente (P).
+32. Equipe: registro de último acesso e dispositivo (P).
+33. Perfil: pré-visualização do carnê com a logo antes de salvar (P).
+34. Perfil: validação do CNPJ na Receita (consulta externa só com contrato) (M).
+35. Repasses: agrupamento por dia e por venda (P).
+36. Repasses: previsão por mês (calendário de recebimentos) (M).
+37. Repasses: saldo total recebido por cliente (P).
+38. Cancelamento de solicitação com motivos padronizados (P).
+39. Documento: indicação de qualidade (arquivo ilegível) pelo operador, visível à loja (P).
+40. Documento: limite de tamanho e formato explicados antes do envio (P).
+41. Ficha: campos de referência pessoal (quando o produto pedir) (M).
+42. Ficha: salvar e continuar em outro dispositivo (M).
+43. Mensagens da CredMaisPay para a loja na própria solicitação (chat simples) (M).
+44. Avaliação do atendimento da análise (P).
+45. Página de "como funciona" com regras de comissão, repasse e mensalidade (P).
+46. Avisos de manutenção programada (P).
+47. PWA instalável no celular da loja (M).
+48. Modo offline para consulta de carnês já abertos (G).
+49. Acessibilidade: revisão completa com leitor de tela (M).
+50. Pesquisa de satisfação trimestral com a loja (P).
+
+## Painel do operador: 50 melhorias
+
+1. Checklist de análise por solicitação, com itens conferidos registrados (M).
+2. Visualizador de documentos ao lado da ficha (M).
+3. Atalhos de teclado e "próxima da fila" após decidir (P).
+4. Modelos de motivo para recusa e pedido de informação (P).
+5. Meta de tempo de análise com indicador por operador (M).
+6. Visão 360 do CPF em todas as lojas (somente leitura) (M).
+7. Ações em lote: boletos, baixas, reenvio de repasses (M).
+8. Saúde do sistema (feito) com histórico das últimas falhas (P).
+9. Auditoria com exportação CSV (P).
+10. Dupla confirmação e alerta ao mudar a conta de recebimento da loja (P).
+11. Atribuição de solicitação a um operador específico (M).
+12. Comentários internos na solicitação (não visíveis à loja) (P).
+13. Comparação lado a lado da proposta e das condições aprovadas (P).
+14. Sugestão de condições a partir da política (sem pontuação; só regras fixas) (M).
+15. Limite de crédito por cliente definido manualmente (M).
+16. Bloqueio manual de cliente com motivo (P).
+17. Painel por loja com carteira, inadimplência e repasses (M).
+18. Ranking de lojas por volume e por atraso (P).
+19. Filtro da fila por loja e por valor (P).
+20. Notificação sonora/visual de nova solicitação na fila (P).
+21. Relatório diário por e-mail para o operador (M).
+22. Configuração de horários de atendimento (fila mostra fora do horário) (P).
+23. Reabrir análise de solicitação recusada por engano (com auditoria) (M).
+24. Edição das condições aprovadas antes da venda (nova decisão registrada) (M).
+25. Tela de vendas com filtros e exportação (P).
+26. Cancelamento parcial de venda (algumas parcelas) com reflexo no repasse (M).
+27. Estorno de baixa manual com motivo (M).
+28. Registro de contato com o cliente (ligação, mensagem) na parcela vencida (P).
+29. Agenda de cobranças do dia (P).
+30. Cadastro de lojas com dados completos e documentos da loja (M).
+31. Contrato da loja (aceite dos termos de uso) (M).
+32. Comissão por loja (exceção à comissão global) (M).
+33. Mensalidade por loja (isenção, desconto, plano) (M).
+34. Desbloqueio manual temporário da loja com prazo (P).
+35. Histórico de bloqueios e desbloqueios (P).
+36. Redefinir 2FA de um usuário que perdeu o celular (com auditoria) (M).
+37. Forçar 2FA para todos os operadores (P).
+38. Sessões ativas e encerramento remoto (M).
+39. Log de acesso por usuário (login, IP aproximado) (M).
+40. Configuração dos lembretes (texto, dias) pela tela (M).
+41. WhatsApp: teste de envio e status por mensagem (feito parcialmente) (P).
+42. WhatsApp: fila de mensagens com reenvio (P).
+43. E-mail: verificação de domínio e taxa de entrega (P).
+44. Painel gerencial com comparação entre períodos (P).
+45. Exportação do painel gerencial em CSV/PDF (P).
+46. Gráficos de aprovação e inadimplência ao longo do tempo (M).
+47. Busca global no painel do operador (M).
+48. Modo escuro (M).
+49. Ajuda interna com o procedimento de cada tela (P).
+50. Treinamento: ambiente de demonstração com dados fictícios (M).
+
+## Cobrança e financeiro: 50 melhorias
+
+1. Régua de cobrança configurável (dias e canais) (M).
+2. Segunda via automática ao vencer (M, B).
+3. Repasse em lote diário por loja (M, B).
+4. Tela de conciliação de webhooks e eventos pendentes (M).
+5. Estorno e devolução com motivo (M, B).
+6. Previsão de caixa da CredMaisPay em 30/60/90 dias (M).
+7. Segurar repasse quando a conta da loja mudou há menos de 24 h (P).
+8. Mensalidade recorrente por Pix automático ou boleto (M, B).
+9. Alerta de pagamento divergente na fila (feito na saúde) (P).
+10. Fechamento mensal com relatório para a contabilidade (M).
+11. Nota fiscal de serviço da mensalidade (integração com emissor) (G).
+12. Recibo de pagamento para o cliente final (P).
+13. Desconto para pagamento antecipado de parcelas (M).
+14. Quitação antecipada da venda com cálculo do saldo (M).
+15. Pagamento parcial de parcela (M).
+16. Pagamento de várias parcelas de uma vez (M, B).
+17. Pix copia e cola para parcelas (alternativa ao boleto) (M, B).
+18. Cartão de crédito como meio de pagamento (G).
+19. Juros e multa calculados no recebimento (M).
+20. Carteira por faixa de atraso (aging) (P).
+21. Provisão para devedores duvidosos (relatório) (M).
+22. Baixa automática por arquivo de retorno do banco (G, B).
+23. Agendamento de repasses em dias fixos da semana (P).
+24. Valor mínimo para repasse (acumula até atingir) (P).
+25. Extrato da loja: créditos (repasses) e débitos (mensalidades) (M).
+26. Compensação de mensalidade no repasse (com autorização da loja) (M).
+27. Relatório de comissão por loja e período (P).
+28. Relatório de acréscimo recebido por período (P).
+29. Exportação contábil (CSV padronizado) (P).
+30. Dupla aprovação para baixas manuais acima de um valor (M).
+31. Limite diário de repasses (proteção) (P).
+32. Reprocessamento seguro de webhooks com falha (M).
+33. Painel de tarifas bancárias pagas (B) (M).
+34. Simulação de impacto ao mudar comissão ou taxas (P).
+35. Histórico de taxas e comissões vigentes por data (P).
+36. Cálculo de CET para o cliente no carnê (M).
+37. Aviso de feriados no vencimento (ajuste para dia útil) (M).
+38. Calendário de vencimentos por loja (P).
+39. Cobrança de entrada por boleto além do Pix (M, B).
+40. Expiração e renovação automática do Pix da entrada (P).
+41. Conferência de duplicidade de pagamento (M).
+42. Devolução automática de pagamento em duplicidade (G, B).
+43. Relatório de vendas canceladas e motivos (P).
+44. Tabela de inadimplência por loja com tendência (P).
+45. Alerta de loja com atraso acima da média (P).
+46. Bloqueio de novas vendas da loja por inadimplência alta (regra manual) (M).
+47. Integração com birôs de cobrança (só com contrato) (G).
+48. Negativação manual (só com contrato e regra jurídica) (G).
+49. Painel do caixa diário: entradas e saídas (M).
+50. Auditoria financeira completa por centavo (trilha de cada valor) (M).
+
+## Plataforma e segurança: 50 melhorias
+
+1. 2FA (feito) e 2FA obrigatório para operadores (P).
+2. Backup diário (feito) e cópia externa criptografada (fora do VPS) (M).
+3. Monitoramento (feito) e uptime externo com alerta (P).
+4. Ambiente de homologação com sandbox do banco (M).
+5. Limite de tentativas no login e nas ações sensíveis (M).
+6. LGPD: termo, exportação e anonimização de dados do cliente (G).
+7. Logs estruturados centralizados com retenção (M).
+8. Índices e paginação para as listas grandes (M).
+9. PWA (M).
+10. Testes automatizados dos fluxos críticos (somente se solicitado) (G).
+11. CI com lint, typecheck e build a cada push (feito no GitHub Actions) (P).
+12. Deploy sem indisponibilidade (dois containers e troca) (M).
+13. Rollback com um comando para a versão anterior (P).
+14. Migrations versionadas com verificação automática do que falta aplicar (P).
+15. Política de senha e expiração de sessão configuráveis (P).
+16. Alerta de login de novo dispositivo (M).
+17. Cabeçalhos de segurança completos (CSP de scripts) (M).
+18. Varredura de dependências vulneráveis (P).
+19. Rotação periódica das chaves (Resend, banco, cron) com procedimento (P).
+20. Segredos fora do arquivo do servidor (cofre) (M).
+21. Cloudflare: WAF e limite de requisições nas rotas públicas (P).
+22. SSL Full (strict) entre Cloudflare e VPS (P).
+23. Proteção contra robôs no login (Turnstile) (P).
+24. Criptografia em repouso dos documentos sensíveis (M).
+25. Expiração automática de documentos após prazo legal (M).
+26. Trilha de auditoria imutável (append-only) (M).
+27. Relatório de acessos a documentos por cliente (P).
+28. Monitor de uso de disco, memória e CPU do VPS (P).
+29. Limpeza automática de logs antigos (P).
+30. Alerta de certificado perto de expirar (P).
+31. Status page pública simples (P).
+32. Separação de bancos por ambiente (prod/homolog) (M).
+33. Réplica de leitura para relatórios (G).
+34. Cache de páginas pesadas (painel gerencial) (M).
+35. Otimização de imagens e logos (P).
+36. Internacionalização de datas e moeda centralizada (P).
+37. Documentação técnica de operação (runbook) (P).
+38. Procedimento de incidente e contato de plantão (P).
+39. Teste de restauração mensal completo em ambiente separado (M).
+40. Retenção de backups em camadas (diário, semanal, mensal) (P).
+41. Fila de jobs dedicada em vez de cron por minuto (M).
+42. Idempotência em todas as ações de dinheiro (revisão) (M).
+43. Revisão periódica de RLS com testes manuais documentados (P).
+44. Feature flags para liberar funções por loja (M).
+45. Telemetria de uso das telas (sem dados pessoais) (M).
+46. Página de termos e privacidade (P).
+47. Consentimento registrado por versão do termo (M).
+48. Exportação completa dos dados da loja ao encerrar contrato (M).
+49. Encerramento de loja com arquivamento dos dados (M).
+50. Plano de continuidade: restaurar o sistema em outro servidor (M).
