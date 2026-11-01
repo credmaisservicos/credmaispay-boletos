@@ -61,6 +61,8 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/operador/comunicados", label: "Comunicados", icon: Megaphone },
         { href: "/operador/materiais", label: "Materiais de divulgação", icon: Images },
         { href: "/operador/atendimentos", label: "Atendimento ao cliente", icon: Headset },
+        { href: "/operador/avisos-clientes", label: "Avisos no app do cliente", icon: Megaphone },
+        { href: "/operador/contatos-invalidos", label: "Contatos inválidos", icon: PhoneCall },
         { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
         { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },

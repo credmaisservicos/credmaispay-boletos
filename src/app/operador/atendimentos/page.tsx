@@ -41,7 +41,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
       {row.status !== "closed" && <form action={answerCustomerRequest} className="decision-form mt-2">
         <input type="hidden" name="id" value={row.id} />
-        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} /><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
+        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit">Responder</button><button className="button-secondary" type="submit" name="close" value="1">Responder e encerrar</button></div>
       </form>}
     </section>)}</div>

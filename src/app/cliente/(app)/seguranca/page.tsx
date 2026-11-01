@@ -1,5 +1,6 @@
-import { Download, LogOut, Smartphone } from "lucide-react";
+import { Bell, Download, LogOut, Smartphone } from "lucide-react";
 import { logoutOtherDevices } from "@/app/actions/wave2";
+import { setContactPreference } from "@/app/actions/wave5";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 
@@ -7,10 +8,12 @@ type Session = { id: string; user_agent: string | null; created_at: string; last
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
-export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string }> }) {
+export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string }> }) {
   const token = (await customerToken())!;
   const sessions = (await customerRpc<Session[]>("customer_sessions_list", { p_token: token })) ?? [];
-  const signedOut = (await searchParams).saiu;
+  const query = await searchParams;
+  const signedOut = query.saiu;
+  const prefs = await customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token });
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
     {signedOut && <p className="capp-toast is-good" role="status">Os outros aparelhos foram desconectados.</p>}
@@ -23,6 +26,17 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
       {sessions.length > 1 && <form action={logoutOtherDevices}><button className="capp-button is-secondary" type="submit"><LogOut size={16} /> Sair dos outros aparelhos</button></form>}
       <p className="capp-muted">Não reconhece um aparelho? Saia dos outros e fale com a CredMaisPay.</p>
     </section>
+    {query.preferencia && <p className="capp-toast is-good" role="status">Preferência salva.</p>}
+    {prefs && <section className="capp-card">
+      <div className="capp-card-head"><Bell size={18} /><h2>Como falamos com você</h2></div>
+      <p className="capp-muted">Lembretes de vencimento, boletos e avisos de cobrança. Se desligar os dois, você só vê as informações aqui no app.</p>
+      <div className="capp-list">{([["whatsapp", "WhatsApp"], ["email", "E-mail"]] as const).map(([channel, label]) => <form key={channel} action={setContactPreference} className="capp-row">
+        <input type="hidden" name="channel" value={channel} /><input type="hidden" name="allowed" value={prefs[channel] ? "no" : "yes"} />
+        <span className="capp-row-main"><strong>{label}</strong><small>{prefs[channel] ? "Ligado" : "Desligado"}</small></span>
+        {!prefs.blocked_all && <button className="capp-button is-secondary" type="submit">{prefs[channel] ? "Desligar" : "Ligar"}</button>}
+      </form>)}</div>
+      {prefs.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
+    </section>}
     <section className="capp-card">
       <div className="capp-card-head"><Download size={18} /><h2>Meus dados (LGPD)</h2></div>
       <p className="capp-muted">Baixe uma cópia dos seus dados: cadastro, compras, parcelas, pedidos e avaliações. Para corrigir ou pedir exclusão, use o Atendimento.</p>

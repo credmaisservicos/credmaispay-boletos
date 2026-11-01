@@ -264,7 +264,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <aside className="side-stack">
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
-        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} />}
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
         </section>}

@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { Bell, CheckCircle2, FileSignature, Headset, Megaphone, ShoppingBag } from "lucide-react";
+import { customerRpc, customerToken, loadCustomerOverview } from "@/lib/customer/session";
+import { dayLong, localDay, money } from "../format";
+
+type Announcement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
+type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
+
+/** Notification center: announcements from CredMaisPay and the latest events of the customer's purchases. */
+export default async function CustomerNoticesPage() {
+  const overview = (await loadCustomerOverview())!;
+  const token = (await customerToken())!;
+  const announcements = (await customerRpc<Announcement[]>("customer_announcements_list", { p_token: token })) ?? [];
+  const events: Event[] = [
+    ...overview.purchases.map((purchase) => ({ key: `c-${purchase.sale_id}`, at: purchase.created_at, icon: ShoppingBag, title: "Compra registrada", text: `${purchase.product} · ${purchase.store}`, href: `/cliente/compras/${purchase.sale_id}` })),
+    ...overview.purchases.filter((purchase) => purchase.contract?.accepted_at).map((purchase) => ({ key: `k-${purchase.sale_id}`, at: purchase.contract!.accepted_at!, icon: FileSignature, title: "Contrato aceito", text: purchase.product, href: `/cliente/compras/${purchase.sale_id}` })),
+    ...overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => ({ key: `p-${purchase.sale_id}-${item.number}`, at: item.paid_at!, icon: CheckCircle2, title: `Parcela ${item.number} paga`, text: `${money(Number(item.paid_amount_cents ?? item.amount_cents))} · ${purchase.product}`, href: `/cliente/compras/${purchase.sale_id}` }))),
+    ...overview.requests.filter((request) => request.responded_at).map((request) => ({ key: `r-${request.id}`, at: request.responded_at!, icon: Headset, title: "Seu pedido foi respondido", text: (request.response ?? "").slice(0, 120), href: "/cliente/atendimento" })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
+
+  return <>
+    <h1 className="capp-title">Avisos</h1>
+    {announcements.length > 0 && <section className="capp-section">
+      <div className="capp-section-head"><h2>Da CredMaisPay</h2></div>
+      {announcements.map((item) => <article key={item.id} className={`capp-notice is-${item.tone}`}>
+        <Megaphone size={18} /><div><strong>{item.title}</strong><small>{dayLong(localDay(item.visible_from))}</small><p>{item.body}</p></div>
+      </article>)}
+    </section>}
+    <section className="capp-section">
+      <div className="capp-section-head"><h2>Suas atividades</h2></div>
+      {events.length === 0 && <div className="capp-empty"><span>🔔</span><strong>Nada por aqui ainda</strong><small>Pagamentos, contratos e respostas aparecem aqui.</small></div>}
+      <div className="capp-list">{events.map(({ key, at, icon: Icon, title, text, href }) => <Link key={key} href={href} className="capp-row">
+        <span className="capp-row-icon"><Icon size={18} /></span>
+        <span className="capp-row-main"><strong>{title}</strong><small>{dayLong(localDay(at))}{text ? ` · ${text}` : ""}</small></span>
+      </Link>)}</div>
+    </section>
+  </>;
+}

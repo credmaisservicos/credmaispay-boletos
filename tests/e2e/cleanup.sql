@@ -13,6 +13,8 @@ delete from public.store_training where store_id in (select id from qa_stores);
 delete from public.store_nps where store_id in (select id from qa_stores);
 delete from public.store_onboarding where store_id in (select id from qa_stores);
 delete from public.monthly_reports_sent where scope in (select 'store:' || id from qa_stores);
+delete from public.customer_references where store_id in (select id from qa_stores) or created_by in (select id from qa_users);
+delete from public.customer_announcements where created_by in (select id from qa_users);
 delete from public.store_customer_notes where store_id in (select id from qa_stores);
 delete from public.store_customer_tags where store_id in (select id from qa_stores);
 delete from public.store_board_posts where store_id in (select id from qa_stores);

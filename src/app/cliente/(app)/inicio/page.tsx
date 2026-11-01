@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
-import { customerToken, loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { AlertTriangle, ChevronRight, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
+import { customerRpc, customerToken, loadCustomerOverview, openItems } from "@/lib/customer/session";
 import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
 import { daysLate, dayShort, money } from "../format";
@@ -11,6 +11,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const overview = (await loadCustomerOverview())!;
   const token = (await customerToken())!;
   const answered = (await searchParams).acordo;
+  const announcements = (await customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const items = openItems(overview);
@@ -43,6 +44,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {late.length > 0 && <Link href={`/cliente/compras/${late[0].purchase.sale_id}`} className="capp-alert"><AlertTriangle size={20} /><span><strong>{late.length} parcela{late.length === 1 ? "" : "s"} em atraso</strong><small>Pague para evitar novos encargos ou peça um acordo.</small></span><ChevronRight size={18} /></Link>}
     {pendingContracts.map((purchase) => <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}#contrato`} className="capp-alert is-info"><FileSignature size={20} /><span><strong>Contrato aguardando seu aceite</strong><small>{purchase.product}</small></span><ChevronRight size={18} /></Link>)}
 
+    {announcements[0] && <Link href="/cliente/avisos" className={`capp-notice capp-notice-link is-${announcements[0].tone}`}><Megaphone size={18} /><div><strong>{announcements[0].title}</strong><small>Toque para ler{announcements.length > 1 ? ` · mais ${announcements.length - 1} aviso(s)` : ""}</small></div></Link>}
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}

@@ -13,7 +13,7 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
     {params.salvo && <div className="info-banner" role="status">Resposta salva.</div>}
     {params.erro && <ErrorNote>Título de 2 a 80 caracteres e texto de 2 a 2000.</ErrorNote>}
     <section className="detail-card">
-      <div className="form-panel-heading"><span className="form-step"><MessageSquareText size={15} /></span><div><h2>Nova resposta</h2><p>Ex.: “Documento ilegível”, “Aprovação concluída”, “Segunda via enviada”.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><MessageSquareText size={15} /></span><div><h2>Nova resposta</h2><p>Ex.: “Documento ilegível”, “Aprovação concluída”, “Segunda via enviada”. Use {"{primeiro_nome}"}, {"{nome}"}, {"{loja}"} e {"{protocolo}"}: são preenchidos ao inserir.</p></div></div>
       <form action={saveReplyTemplate} className="decision-form">
         <div className="form-field"><label htmlFor="reply-title">Título</label><input id="reply-title" name="title" required minLength={2} maxLength={80} /></div>
         <div className="form-field"><label htmlFor="reply-body">Texto</label><textarea id="reply-body" name="body" rows={3} required minLength={2} maxLength={2000} /></div>

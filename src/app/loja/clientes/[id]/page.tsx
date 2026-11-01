@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Contact, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
+import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { addStoreCustomerNote, saveStoreCustomerTags, setStoreCustomerNoteDone } from "@/app/actions/wave2";
 import { CustomerFile } from "@/components/customer-file";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
+const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Cônjuge", amigo: "Amigo(a)", trabalho: "Trabalho", vizinho: "Vizinho(a)", outro: "Outro" };
 const NOTE_KINDS: Record<string, string> = { nota: "Nota", ligacao: "Ligação", whatsapp: "WhatsApp", visita: "Visita à loja", retorno: "Retornar contato" };
 
 /** Customer file for the store: registration, financial summary, purchases and history (this store only). */
-export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nota?: string; etiquetas?: string; erro?: string }> }) {
+export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nota?: string; etiquetas?: string; referencia?: string; erro?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -17,9 +19,10 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
   if (!customer) notFound();
-  const [{ data: notes }, { data: tagRow }] = await Promise.all([
+  const [{ data: notes }, { data: tagRow }, { data: references }] = await Promise.all([
     client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
+    client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
   ]);
   const phone = customer.phone.replace(/\D/g, "");
 
@@ -43,8 +46,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Data label="CEP" value={customer.postal_code ? customer.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
       </div>
     </section>
-    {(query.nota || query.etiquetas) && <div className="info-banner" role="status">Ficha atualizada.</div>}
-    {query.erro && <div className="form-error mb-3" role="alert">Não foi possível salvar. Confira o texto.</div>}
+    {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Ficha atualizada.</div>}
+    {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : "Não foi possível salvar. Confira o texto."}</div>}
     <div className="settings-columns mb-3">
       <section className="detail-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
@@ -69,6 +72,18 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
       </section>
     </div>
+    <section className="detail-card mb-3">
+      <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
+      <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
+        <form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Remover</button></form></li>)}</ul>
+      {(references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
+        <input type="hidden" name="customer_id" value={customer.id} />
+        <input name="name" required minLength={2} maxLength={120} placeholder="Nome" aria-label="Nome da referência" />
+        <input name="phone" required inputMode="tel" maxLength={16} placeholder="Telefone com DDD" aria-label="Telefone da referência" />
+        <select name="relation" defaultValue="familiar" aria-label="Relação">{Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <button className="button-secondary" type="submit">Adicionar</button>
+      </form>}
+    </section>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" />
   </div>;
 }

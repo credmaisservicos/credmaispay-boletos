@@ -21,10 +21,11 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     client.from("cpf_credit_limits").select("limit_cents, reason, set_at").eq("cpf", cpf).maybeSingle(),
   ]);
   const customerIds = (customers ?? []).map((row) => row.id);
-  const [{ data: notes }, { data: tagRow }, { data: optouts }] = await Promise.all([
+  const [{ data: notes }, { data: tagRow }, { data: optouts }, { data: references }] = await Promise.all([
     client.from("operator_customer_notes").select("id, body, created_at").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
     client.from("operator_customer_tags").select("tags").eq("cpf", cpf).maybeSingle(),
     client.from("contact_optouts").select("channel, reason").eq("cpf", cpf),
+    customerIds.length ? client.from("customer_references").select("id, name, phone, relation").in("customer_id", customerIds).order("created_at") : Promise.resolve({ data: [] as { id: string; name: string; phone: string; relation: string }[] }),
   ]);
   const blockedChannels = new Set((optouts ?? []).map((row) => row.channel));
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", (customers ?? []).map((row) => row.store_id));
@@ -64,6 +65,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
         <section className="detail-card">
           <h2>Cadastros</h2><p>Dados informados por cada loja.</p>
           <ol className="timeline">{(customers ?? []).map((row) => <li key={row.id}><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDay(row.created_at.slice(0, 10))}</small><span>{row.phone} · {row.email} · {[row.city, row.state].filter(Boolean).join("/")}</span></li>)}</ol>
+          {(references ?? []).length > 0 && <><h3 className="mt-3 text-sm font-semibold">Contatos de referência</h3><ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{ref.relation} · {ref.phone}</small></div></li>)}</ul></>}
         </section>
         <section className="detail-card">
           <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>
