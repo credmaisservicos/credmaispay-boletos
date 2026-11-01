@@ -26,7 +26,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
       .eq("id", sale.application_id).eq("store_id", sale.store_id).maybeSingle(),
     client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
       .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
-    client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, logo_path").eq("id", sale.store_id).maybeSingle(),
+    client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state ").eq("id", sale.store_id).maybeSingle(),
     client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
   const { data: agreementRows } = await client.from("agreements").select("id, total_cents").eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
@@ -49,8 +49,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
     try { qrSvgs[item.id] = await QRCode.toString(item.boleto_url, { type: "svg", margin: 0, width: 96, errorCorrectionLevel: "M" }); } catch { /* slip without QR */ }
   }
   const backHref = area === "operator" ? `/operador/solicitacoes/${sale.application_id}` : `/loja/solicitacoes/${sale.application_id}`;
-  const logoUrl = store.logo_path ? client.storage.from("store-logos").getPublicUrl(store.logo_path).data.publicUrl : null;
-  const storeProfile = { ...store, logo_url: logoUrl } as CarnetStoreProfile;
+  const storeProfile = store as CarnetStoreProfile;
 
   return <AppShell area={area} storeName={area === "store" ? store.name : undefined} role={membership.role}>
     <PreviewStrip area={area} />

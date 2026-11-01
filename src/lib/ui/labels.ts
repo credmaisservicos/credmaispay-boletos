@@ -80,6 +80,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "operator.assigned": "Operador adicionado",
   "operator.access_changed": "Acesso de operador alterado",
   "contract.accepted": "Contrato aceito pelo cliente",
+  "customer.request": "Pedido do cliente pelo app",
+  "customer.request_answered": "Pedido do cliente respondido",
   "contract.template_saved": "Modelo de contrato salvo",
   "restriction.added": "CPF incluído na lista de restrição",
   "restriction.removed": "CPF retirado da lista de restrição",

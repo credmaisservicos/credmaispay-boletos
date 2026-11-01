@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { Headset } from "lucide-react";
+import { answerCustomerRequest } from "@/app/actions/customer-requests";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { selectByIds } from "@/lib/queries/batch";
+import { formatCpf, formatDateTime } from "@/lib/ui/labels";
+
+const KINDS: Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro" };
+
+/** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
+export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const filter = ["abertos", "todos"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
+  let query = client.from("customer_requests").select("id, cpf, customer_name, store_id, sale_id, kind, message, status, response, created_at, responded_at").order("created_at", { ascending: false }).limit(200);
+  if (filter === "abertos") query = query.eq("status", "open");
+  const { data, error } = await query;
+  const rows = data ?? [];
+  const [{ data: stores }, { data: sales }] = await Promise.all([
+    selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.flatMap((row) => row.store_id ? [row.store_id] : [])),
+    selectByIds<{ id: string; application_id: string }>(client, "sales", "id, application_id", rows.flatMap((row) => row.sale_id ? [row.sale_id] : [])),
+  ]);
+  const storeName = new Map(stores.map((row) => [row.id, row.name]));
+  const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
+    {params.respondido && <div className="info-banner" role="status">Resposta enviada ao cliente.</div>}
+    {params.erro && <div className="form-error" role="alert">Escreva a resposta (2 a 2000 caracteres).</div>}
+    <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando resposta", href: "/operador/atendimentos" }, { key: "todos", label: "Todos", href: "/operador/atendimentos?filtro=todos" }]} />
+    {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
+    {!error && rows.length === 0 && <p className="empty-state">Nenhum pedido neste filtro.</p>}
+    <div className="grid gap-3">{rows.map((row) => <section key={row.id} className="detail-card">
+      <div className="flex flex-wrap items-start justify-between gap-2"><div><h2><Headset size={15} className="mr-1 inline" />{KINDS[row.kind] ?? row.kind} · {row.customer_name}</h2>
+        <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>
+        <span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{row.status === "open" ? "Aguardando" : row.status === "answered" ? "Respondido" : "Encerrado"}</span></div>
+      <p className="decision-reason mt-2">{row.message}</p>
+      {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
+      {row.status !== "closed" && <form action={answerCustomerRequest} className="decision-form mt-2">
+        <input type="hidden" name="id" value={row.id} />
+        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
+        <div className="inline-actions"><button className="button-primary" type="submit">Responder</button><button className="button-secondary" type="submit" name="close" value="1">Responder e encerrar</button></div>
+      </form>}
+    </section>)}</div>
+  </div>;
+}

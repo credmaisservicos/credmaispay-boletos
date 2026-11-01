@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -46,6 +46,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/operador/vendas", label: "Vendas", icon: ShoppingBag },
         { href: "/operador/clientes", label: "Clientes", icon: UserRound },
         { href: "/operador/lojas", label: "Lojas", icon: Store },
+        { href: "/operador/atendimentos", label: "Atendimento ao cliente", icon: Headset },
         { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
         { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },

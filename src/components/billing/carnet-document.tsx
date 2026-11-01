@@ -39,7 +39,6 @@ export type CarnetStoreProfile = {
   neighborhood: string | null;
   city: string | null;
   state: string | null;
-  logo_url: string | null;
 };
 
 export type CarnetInstallment = {
@@ -92,9 +91,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       <div className="carnet-brandbar">
         <Image className="carnet-credmais-logo" src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
         <div className="carnet-store-brand">
-          {storeProfile?.logo_url
-            ? <Image className="carnet-brand" src={storeProfile.logo_url} alt={`Logo de ${storeName}`} width={320} height={120} unoptimized />
-            : <div className="carnet-store-mark" aria-label={`Loja ${storeName}`}>{storeName.slice(0, 2).toUpperCase()}</div>}
+          <small>Compra realizada em</small>
           <span>{storeName}</span>
         </div>
       </div>

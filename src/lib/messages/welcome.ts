@@ -52,7 +52,7 @@ export async function sendWelcome(client: SupabaseClient, saleId: string, portal
   const template = (key: MessageKey) => ((custom ?? []) as { key: string; subject: string | null; body: string }[]).find((row) => row.key === key) ?? DEFAULT_MESSAGES[key];
   const values: MessageValues = {
     nome: customer.full_name.split(" ")[0] || "cliente", valor: "", vencimento: "", valor_atualizado: "", encargos: "", link: "", linha_digitavel: "",
-    protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: `${portalBase}/c/${token}`,
+    protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: `${portalBase}/c/${token}`, link_app: `${portalBase}/cliente`,
   };
   const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
   return sendCustomerMessage({

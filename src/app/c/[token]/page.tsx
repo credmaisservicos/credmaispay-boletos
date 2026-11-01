@@ -149,6 +149,12 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       })}</ul>
     </section>}
 
+    <section className="portal-card">
+      <h2>App do cliente</h2>
+      <p>Veja todas as suas compras, pagamentos e peça renegociação ou segunda via no app CredMaisPay. Entre com o seu CPF e um código enviado ao seu WhatsApp ou e-mail.</p>
+      <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div>
+    </section>
+
     <section className="portal-card portal-contact">
       <h2>Dúvidas sobre pagamento</h2>
       <p>Os boletos são emitidos pela <strong>CredMaisPay</strong>{data.beneficiary_legal_name ? ` (${data.beneficiary_legal_name}${data.beneficiary_cnpj ? `, CNPJ ${cnpj(data.beneficiary_cnpj)}` : ""})` : ""}. Pague somente pelos boletos desta página.</p>

@@ -35,6 +35,7 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{parcela}}", label: "parcela paga (confirmação)" },
   { key: "{{loja}}", label: "loja (boas-vindas)" },
   { key: "{{link_cliente}}", label: "link do carnê do cliente (boas-vindas)" },
+  { key: "{{link_app}}", label: "endereço do app do cliente (boas-vindas)" },
 ] as const;
 
 export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
@@ -80,17 +81,17 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   email_welcome: {
     subject: "Seu carnê da compra na {{loja}}",
-    body: "Olá, {{nome}}.\n\nSua compra na {{loja}} foi aprovada no crediário CredMaisPay. Pelo link abaixo você vê as parcelas, os boletos e aceita o contrato:\n\n{{link_cliente}}\n\nEste link é pessoal. Protocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nSua compra na {{loja}} foi aprovada no crediário CredMaisPay. Pelo link abaixo você vê as parcelas, os boletos e aceita o contrato:\n\n{{link_cliente}}\n\nEste link é pessoal. Você também pode acompanhar tudo no app do cliente: entre com o seu CPF em {{link_app}}.\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_welcome: {
     subject: null,
-    body: "Olá, {{nome}}! Sua compra na {{loja}} foi aprovada no crediário CredMaisPay.\n\nVeja suas parcelas, boletos e o contrato: {{link_cliente}}\n\nO link é pessoal, não compartilhe. Protocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Sua compra na {{loja}} foi aprovada no crediário CredMaisPay.\n\nVeja suas parcelas, boletos e o contrato: {{link_cliente}}\n\nO link é pessoal, não compartilhe. App do cliente (entre com seu CPF): {{link_app}}\n\nProtocolo: {{protocolo}}",
   },
 };
 
 export type MessageValues = {
   nome: string; valor: string; vencimento: string; valor_atualizado: string; encargos: string;
-  link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string;
+  link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string; link_app?: string;
 };
 
 /**

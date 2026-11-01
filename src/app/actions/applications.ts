@@ -441,23 +441,7 @@ export async function saveStoreBillingProfile(_previous: StoreProfileState, form
     .select("logo_path").eq("id", storeId).maybeSingle();
   if (currentError || !currentStore) return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
 
-  let logoPath = currentStore.logo_path as string | null;
-  let uploadedLogoPath: string | null = null;
-  const logo = formData.get("logo");
-  if (logo instanceof File && logo.size > 0) {
-    const extensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-    const extension = extensions[logo.type];
-    if (!extension || logo.size > 2 * 1024 * 1024) return { message: "A logo deve ser PNG, JPG ou WebP e ter até 2 MB.", fieldErrors: { logo: "PNG, JPG ou WebP até 2 MB." }, values };
-    uploadedLogoPath = `${storeId}/${crypto.randomUUID()}.${extension}`;
-    const { error } = await context.client.storage.from("store-logos").upload(uploadedLogoPath, logo, {
-      contentType: logo.type,
-      cacheControl: "3600",
-      upsert: false,
-    });
-    if (error) return { message: "Não foi possível enviar a logo. Tente novamente.", fieldErrors: { logo: "O envio da logo falhou." }, values };
-    logoPath = uploadedLogoPath;
-  }
-
+  // The carnet is CredMaisPay's document: the store no longer sends a logo; the stored path is kept as is.
   const { error } = await context.client.rpc("update_store_billing_profile", {
     p_legal_name: profile.data.legal_name,
     p_cnpj: profile.data.cnpj,
@@ -470,15 +454,9 @@ export async function saveStoreBillingProfile(_previous: StoreProfileState, form
     p_neighborhood: profile.data.neighborhood,
     p_city: profile.data.city,
     p_state: profile.data.state,
-    p_logo_path: logoPath,
+    p_logo_path: currentStore.logo_path,
   });
-  if (error) {
-    if (uploadedLogoPath) await context.client.storage.from("store-logos").remove([uploadedLogoPath]);
-    return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
-  }
-  if (uploadedLogoPath && currentStore.logo_path && currentStore.logo_path !== uploadedLogoPath) {
-    await context.client.storage.from("store-logos").remove([currentStore.logo_path]);
-  }
+  if (error) return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
 
   revalidatePath("/loja/perfil");
   revalidatePath("/crediario/carnes/[saleId]", "page");

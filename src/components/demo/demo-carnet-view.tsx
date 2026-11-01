@@ -11,7 +11,7 @@ import { buildDemoInstallments } from "@/lib/demo/workflow";
 const demoProfile: CarnetStoreProfile = {
   legal_name: "Ótica Central Comércio Ltda.", cnpj: "00.000.000/0000-00", phone: "(11) 3000-0000",
   email: "contato@oticacentral.example", postal_code: "01000-000", address_line: "Rua Exemplo",
-  address_number: "123", address_complement: null, neighborhood: "Centro", city: "São Paulo", state: "SP", logo_url: null,
+  address_number: "123", address_complement: null, neighborhood: "Centro", city: "São Paulo", state: "SP",
 };
 
 export function DemoCarnetView({ requestId }: { requestId: string }) {

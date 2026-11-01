@@ -28,9 +28,10 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "sale.cancelled": return "Uma venda foi cancelada pela CredMaisPay.";
     case "store.payout_changed": return area === "operator" ? `Conta de recebimento alterada na loja ${typeof details.store === "string" ? details.store : ""}. Confirme se foi combinada.` : "A conta de recebimento dos repasses foi alterada. Se não reconhece, fale com a CredMaisPay.";
     case "document.flagged": return `Documento com problema: ${typeof details.issue === "string" ? details.issue : "confira a solicitação"}. Envie de novo.`;
-    case "sale.completed": return `Venda concluída pela loja: ${money(details.amount_cents)} em ${details.installments ?? ""}x. Registre os boletos das parcelas.`;
+    case "sale.completed": return `Venda concluída pela loja: ${money(details.amount_cents)} em ${details.installments ?? ""}x. Registre os boletos de todas as parcelas para o cliente poder pagar a qualquer momento.`;
     case "contract.accepted": return "O cliente aceitou o contrato pelo link.";
     case "collection.promise_broken": return `Promessa de pagamento não cumprida (prometida para ${typeof details.promised_on === "string" ? details.promised_on.split("-").reverse().join("/") : "data combinada"}). Retome o contato.`;
+    case "customer.request": return `Cliente pediu atendimento pelo app${typeof details.kind === "string" ? ` (${details.kind.replace("_", " ")})` : ""}. Responda em Atendimento ao cliente.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
     default: return "Há uma atualização para você.";

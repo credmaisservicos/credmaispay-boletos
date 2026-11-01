@@ -1,0 +1,57 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { LoaderCircle, MessageCircle } from "lucide-react";
+import { maskCpf } from "@/lib/ui/masks";
+
+const ERRORS: Record<string, string> = {
+  invalid_cpf: "CPF inválido. Confira os números.", too_many: "Muitos códigos pedidos. Aguarde uma hora e tente de novo.",
+  wrong_code: "Código incorreto. Confira a mensagem recebida.", expired: "O código expirou. Peça outro.", locked: "Tentativas esgotadas. Peça outro código.",
+};
+
+/** CPF → code sent by WhatsApp/e-mail → session. No password to remember. */
+export function LoginFlow() {
+  const router = useRouter();
+  const [cpf, setCpf] = useState("");
+  const [step, setStep] = useState<"cpf" | "code">("cpf");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function requestCode(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    const response = await fetch("/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
+    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+    setBusy(false);
+    if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível enviar o código agora."); return; }
+    setStep("code");
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = String(new FormData(event.currentTarget).get("code") ?? "");
+    setBusy(true); setMessage("");
+    const response = await fetch("/api/cliente/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, code }) });
+    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+    if (!data.ok) { setBusy(false); setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível entrar."); return; }
+    router.replace("/cliente/inicio");
+    router.refresh();
+  }
+
+  return step === "cpf"
+    ? <form onSubmit={requestCode} className="capp-form">
+      <label htmlFor="cliente-cpf">Seu CPF</label>
+      <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
+      <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
+      {message && <p className="form-error" role="alert">{message}</p>}
+    </form>
+    : <form onSubmit={verify} className="capp-form">
+      <label htmlFor="cliente-codigo">Código recebido</label>
+      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" className="capp-code" required autoFocus />
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
+      <p className="capp-hint">Se este CPF tiver compras no crediário CredMaisPay, o código chega em instantes. Não chegou? <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Pedir de novo</button></p>
+      {message && <p className="form-error" role="alert">{message}</p>}
+    </form>;
+}
