@@ -1,0 +1,22 @@
+import { getAccessContext } from "@/lib/auth/access";
+
+const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T12:00:00Z`));
+
+/** CSV of the receivables calendar (store session; the database computes the store's own values). */
+export async function GET() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
+  const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
+  if (blocked === true) return new Response("Loja bloqueada: regularize a mensalidade para exportar.", { status: 403 });
+  const { data, error } = await context.client.rpc("store_receivables_calendar");
+  if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
+  const rows = (data ?? []) as { month: string; late: boolean; cents: number; items: number }[];
+  const lines = [["Mês", "Situação", "Parcelas", "Valor líquido (R$)"].join(";"),
+    ...rows.map((row) => [monthLabel(row.month), row.late ? "Em atraso" : "A vencer", String(row.items), money(Number(row.cents))].join(";"))];
+  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=\"recebiveis.csv\"", "Cache-Control": "no-store" },
+  });
+}

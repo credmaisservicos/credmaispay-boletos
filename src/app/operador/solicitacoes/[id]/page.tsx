@@ -23,6 +23,7 @@ import { CollectionContactForm, CollectionHistory, type CollectionContact } from
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
@@ -40,6 +41,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     searchParams,
   ]);
   const { erro, boleto, baixa, cancelado, entrada } = query;
+  const { data: messageRows } = await client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200);
   if (!application) notFound();
   const [{ data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
@@ -234,6 +236,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </div>
 
       <aside className="side-stack">
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
         </section>}

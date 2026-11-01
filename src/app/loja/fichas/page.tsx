@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { Camera, ClipboardList, Megaphone } from "lucide-react";
+import { setPreApplicationStatus } from "@/app/actions/store-tools";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { requireStore } from "@/lib/store/context";
+import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+
+type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null };
+
+const STATUS: Record<string, { label: string; tone: string }> = {
+  new: { label: "Nova", tone: "status-pending" }, opened: { label: "Em atendimento", tone: "status-review" },
+  converted: { label: "Virou solicitação", tone: "status-approved" }, discarded: { label: "Descartada", tone: "status-cancelled" },
+};
+
+/** Forms filled by customers on the store's public page (data + document photos). */
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string }> }) {
+  const { client, storeId } = await requireStore();
+  const params = await searchParams;
+  const filter = ["abertas", "todas"].includes(params.filtro ?? "") ? params.filtro! : "abertas";
+  let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200);
+  if (filter === "abertas") query = query.in("status", ["new", "opened"]);
+  const { data, error } = await query;
+  const rows = (data ?? []) as PreApplication[];
+  const sessions = rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []);
+  const cpfs = [...new Set(rows.map((row) => row.cpf))];
+  const [{ data: files }, { data: customers }] = await Promise.all([
+    sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[] }),
+    cpfs.length ? client.from("customers").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [] as { id: string; cpf: string }[] }),
+  ]);
+  const photoCount = new Map<string, number>();
+  for (const file of files ?? []) photoCount.set(file.session_id, new Set([...(files ?? []).filter((item) => item.session_id === file.session_id).map((item) => item.slot)]).size);
+  // A form becomes "converted" once this CPF has an application sent after the form was received.
+  const customerIds = (customers ?? []).map((row) => row.id);
+  const { data: applications } = customerIds.length
+    ? await client.from("applications").select("id, customer_id, submitted_at").in("customer_id", customerIds).not("submitted_at", "is", null)
+    : { data: [] as { id: string; customer_id: string; submitted_at: string }[] };
+  const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
+  const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
+
+  return <div className="page-content">
+    <div className="page-heading">
+      <div><p className="eyebrow">Área da loja</p><h1>Fichas recebidas</h1><p>Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/divulgacao"><Megaphone size={14} /> Link e cartaz da loja</Link></div>
+    </div>
+    {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
+    <FilterChips active={filter} items={[{ key: "abertas", label: "Para atender", href: "/loja/fichas" }, { key: "todas", label: "Todas", href: "/loja/fichas?filtro=todas" }]} />
+    {error && <ErrorNote>Não foi possível carregar as fichas.</ErrorNote>}
+    {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={20} /><p>Nenhuma ficha {filter === "abertas" ? "para atender" : "recebida"}. Divulgue o link da loja para os clientes preencherem de casa.</p><Link className="button-primary" href="/loja/divulgacao">Ver link e cartaz</Link></div>}
+    <div className="grid gap-3">{rows.map((row) => {
+      const application = applicationFor(row);
+      const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status];
+      const photos = row.upload_session_id ? photoCount.get(row.upload_session_id) ?? 0 : 0;
+      const phone = row.phone.replace(/\D/g, "");
+      return <section key={row.id} className="detail-card">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.product ? ` · ${row.product}` : ""}{row.amount_cents ? ` · ${formatCents(Number(row.amount_cents))}` : ""}</p></div>
+          <span className={`status-pill ${status.tone}`}>{status.label}</span>
+        </div>
+        <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} foto(s) de documento enviada(s)` : "O cliente ainda não enviou fotos dos documentos"}</p>
+        <div className="inline-actions mt-3">
+          {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}`}>Ver solicitação</Link>
+            : row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><button className="button-primary" type="submit">Abrir na nova solicitação</button></form>}
+          {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {!application && row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Descartar</button></form>}
+        </div>
+      </section>;
+    })}</div>
+  </div>;
+}

@@ -1,0 +1,55 @@
+import { createHash, randomBytes } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { publicOrigin } from "@/lib/public-origin";
+
+const optional = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
+const schema = z.object({
+  full_name: z.string().trim().min(5).max(180).refine((value) => value.includes(" ")),
+  cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
+  email: z.email().max(254).optional().or(z.literal("")),
+  postal_code: optional(12), address_line: optional(180), address_number: optional(30), address_complement: optional(100),
+  neighborhood: optional(100), city: optional(100), state: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal("")),
+  occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20),
+  consent: z.literal(true),
+});
+const toCents = (value?: string) => {
+  if (!value) return "";
+  const number = Number(value.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(number) && number > 0 ? String(Math.round(number * 100)) : "";
+};
+
+/**
+ * Self-service form from the store's public page (no login). The database checks the store, the CPF
+ * and the rate limits; the server creates the upload session token (only its hash is stored) so the
+ * customer can send the document photos next. Admin key: AGENTS.md exception for this route.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!/^[a-z0-9-]{2,80}$/.test(slug)) return NextResponse.json({ error: "store_not_found" }, { status: 404 });
+  const body = await request.json().catch(() => null);
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "invalid", fields: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))] }, { status: 400 });
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const data = parsed.data;
+  const token = randomBytes(32).toString("base64url");
+  const { data: result, error } = await admin.rpc("submit_pre_application", {
+    p_slug: slug,
+    p_token_hash: createHash("sha256").update(token).digest("hex"),
+    p_data: {
+      full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date ?? "", phone: data.phone, email: data.email ?? "",
+      postal_code: data.postal_code ?? "", address_line: data.address_line ?? "", address_number: data.address_number ?? "",
+      address_complement: data.address_complement ?? "", neighborhood: data.neighborhood ?? "", city: data.city ?? "",
+      state: (data.state ?? "").toUpperCase(), occupation: data.occupation ?? "", monthly_income_cents: toCents(data.monthly_income),
+      product: data.product ?? "", amount_cents: toCents(data.amount),
+    },
+  });
+  if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const outcome = result as { id?: string; error?: string };
+  if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : 400 });
+  return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}` }, { headers: { "Cache-Control": "no-store" } });
+}

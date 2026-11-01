@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { AlertTriangle, CalendarClock, Download, Wallet } from "lucide-react";
+import { ErrorNote, Metric } from "@/components/ui";
+import { requireStore } from "@/lib/store/context";
+import { formatCents } from "@/lib/ui/labels";
+
+type Row = { month: string; late: boolean; cents: number; items: number };
+const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T12:00:00Z`));
+
+/** What the store receives month by month if customers pay (net of the CredMaisPay commission). */
+export default async function StoreReceivablesPage() {
+  const { client } = await requireStore();
+  const [{ data, error }, { data: paid }] = await Promise.all([
+    client.rpc("store_receivables_calendar"),
+    client.from("store_payouts").select("amount_cents, status, created_at").order("created_at", { ascending: false }).limit(1000),
+  ]);
+  const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, cents: Number(row.cents), items: Number(row.items) }));
+  const late = rows.filter((row) => row.late).reduce((sum, row) => sum + row.cents, 0);
+  const lateItems = rows.filter((row) => row.late).reduce((sum, row) => sum + row.items, 0);
+  const upcoming = rows.filter((row) => !row.late);
+  const upcomingTotal = upcoming.reduce((sum, row) => sum + row.cents, 0);
+  const received = (paid ?? []).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const months = [...new Set(upcoming.map((row) => row.month))].slice(0, 24);
+  const max = Math.max(1, ...months.map((month) => upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0)));
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Calendário de recebíveis</h1><p>Quanto a loja recebe em cada mês se os clientes pagarem em dia. Já descontada a comissão da CredMaisPay.</p></div>
+      <div className="inline-actions"><a className="button-secondary" href="/loja/recebiveis/exportar"><Download size={14} /> Exportar CSV</a><Link className="button-secondary" href="/loja/repasses">Ver repasses</Link></div></div>
+    {error && <ErrorNote>Não foi possível calcular os recebíveis.</ErrorNote>}
+    <section className="metric-grid" aria-label="Resumo">
+      <Metric label="A receber" value={formatCents(upcomingTotal)} note={`${upcoming.reduce((sum, row) => sum + row.items, 0)} parcela(s) a vencer`} icon={<CalendarClock size={16} />} />
+      <Metric label="Em atraso" value={formatCents(late)} note={`${lateItems} parcela(s) · a CredMaisPay está cobrando`} icon={<AlertTriangle size={16} />} accent={late > 0} />
+      <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} />
+    </section>
+    <section className="panel">
+      <div className="panel-header"><div><h2>Mês a mês</h2><p>Parcelas a vencer, entradas pendentes e acordos ativos</p></div></div>
+      {months.length === 0 ? <p className="empty-state">Nenhum valor a receber.</p> : <ul className="receivable-list">{months.map((month) => {
+        const cents = upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0);
+        const items = upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.items, 0);
+        return <li key={month}>
+          <span className="receivable-month">{monthLabel(month)}</span>
+          <span className="receivable-bar"><span style={{ width: `${Math.max(4, Math.round(cents / max * 100))}%` }} /></span>
+          <span className="receivable-value"><strong>{formatCents(cents)}</strong><small>{items} parcela(s)</small></span>
+        </li>;
+      })}</ul>}
+    </section>
+    <p className="page-footnote">Estimativa: o valor só vira repasse quando o cliente paga. Parcelas em atraso entram quando forem pagas ou renegociadas.</p>
+  </div>;
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
+import { CpfLookup } from "@/components/store/cpf-lookup";
 import { MonthBars } from "@/components/month-bars";
 import { addDays } from "@/lib/ui/dates";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -12,6 +13,7 @@ import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } 
 export default async function StoreHomePage() {
   const { client, storeId } = await requireStore();
   const today = todayInBrazil();
+  const { count: newForms } = await client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new");
 
   // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
   const [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees] = await Promise.all([
@@ -85,6 +87,8 @@ export default async function StoreHomePage() {
 
     {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
+    {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
+    <CpfLookup compact />
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />

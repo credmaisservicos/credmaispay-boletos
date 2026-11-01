@@ -1,0 +1,50 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { AlertTriangle, CheckCircle2, FilePlus2, Search, ShieldAlert, UserRound } from "lucide-react";
+import { lookupCpf, type CpfLookupState } from "@/app/actions/store-tools";
+import { maskCpf } from "@/lib/ui/masks";
+
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+
+/** Quick CPF check before filling the form. Information only: the credit decision stays with the analyst. */
+export function CpfLookup({ compact = false }: { compact?: boolean }) {
+  const [state, action, pending] = useActionState<CpfLookupState, FormData>(lookupCpf, {});
+  const [cpf, setCpf] = useState("");
+  const result = state.result;
+  const tone = !result ? "" : result.restricted || result.late_installments > 0 ? "is-bad" : result.known ? "is-info" : "is-good";
+
+  return <section className={`detail-card cpf-lookup ${compact ? "is-compact" : ""}`}>
+    <div className="form-panel-heading"><span className="form-step"><Search size={15} /></span><div><h2>Consulta rápida de CPF</h2><p>Veja o histórico do cliente no crediário antes de preencher a ficha.</p></div></div>
+    <form action={action} className="cpf-lookup-form">
+      <label className="screen-reader-only" htmlFor={compact ? "lookup-cpf-compact" : "lookup-cpf"}>CPF do cliente</label>
+      <input id={compact ? "lookup-cpf-compact" : "lookup-cpf"} name="cpf" inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} maxLength={14} required />
+      <button className="button-primary" type="submit" disabled={pending}><Search size={14} /> {pending ? "Consultando…" : "Consultar"}</button>
+    </form>
+    {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    {result && <div className={`cpf-result ${tone}`} role="status">
+      <div className="cpf-result-head">
+        {result.restricted ? <ShieldAlert size={20} /> : result.late_installments > 0 ? <AlertTriangle size={20} /> : result.known ? <UserRound size={20} /> : <CheckCircle2 size={20} />}
+        <div>
+          <strong>{result.restricted ? "CPF com restrição na CredMaisPay" : result.late_installments > 0 ? "Cliente com parcela em atraso" : result.known ? (result.name ?? "Cliente já conhecido no crediário") : "Nenhum histórico no crediário"}</strong>
+          <small>{result.restricted ? "Fale com a CredMaisPay antes de seguir com uma nova proposta." : result.known ? "Resumo das compras deste CPF no crediário CredMaisPay." : "Primeira compra: siga com a ficha normalmente."}</small>
+        </div>
+      </div>
+      {result.known && <dl className="cpf-result-grid">
+        <div><dt>Compras ativas</dt><dd>{result.active_purchases}</dd></div>
+        <div><dt>Compras quitadas</dt><dd>{result.finished_purchases}</dd></div>
+        <div><dt>Em aberto</dt><dd>{money(result.open_cents)}</dd></div>
+        <div><dt>Parcelas pagas</dt><dd>{result.paid_installments}</dd></div>
+        <div><dt>Em atraso</dt><dd>{result.late_installments}{result.max_days_late ? ` · até ${result.max_days_late} dias` : ""}</dd></div>
+        <div><dt>Em análise</dt><dd>{result.pending_applications}</dd></div>
+        {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{money(result.limit_cents)}</dd></div>}
+      </dl>}
+      <div className="inline-actions">
+        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={14} /> Nova solicitação</Link>
+        {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver ficha do cliente</Link>}
+      </div>
+      <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
+    </div>}
+  </section>;
+}

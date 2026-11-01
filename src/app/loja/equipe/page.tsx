@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, EyeOff, UserPlus } from "lucide-react";
+import { setStaffVisibility } from "@/app/actions/store-tools";
 import { inviteStaffMember, resendStaffInvite, setStaffActive } from "@/app/actions/team";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
@@ -16,20 +18,24 @@ const MESSAGES: Record<string, string> = {
   reenvio: "Só é possível reenviar o convite para funcionários ativos que ainda não entraram.",
 };
 
-export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string }> }) {
+export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string }> }) {
   const { client, storeId, membership, user } = await requireStore();
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
-  const [{ data: members, error }, { data: emails }, params] = await Promise.all([
+  const [{ data: members, error }, { data: emails }, params, { data: storeRow }] = await Promise.all([
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", storeId).order("created_at", { ascending: true }),
     client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
+    client.from("stores").select("staff_sees_own_only").eq("id", storeId).maybeSingle(),
   ]);
+  const ownOnly = storeRow?.staff_sees_own_only === true;
   const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).map((row) => [row.user_id, row]));
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={14} /> Desempenho por vendedor</Link></div></div>
+    {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
@@ -61,6 +67,15 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <button className="button-primary" type="submit">Enviar convite</button>
         </form>
         <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja.</p>
+      </section>
+
+      <section className="detail-card">
+        <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
+        <form action={setStaffVisibility} className="decision-form">
+          <input type="hidden" name="own_only" value={ownOnly ? "false" : "true"} />
+          <button className={ownOnly ? "button-secondary" : "button-primary"} type="submit">{ownOnly ? "Liberar tudo para os funcionários" : "Cada funcionário vê só o que cadastrou"}</button>
+        </form>
+        <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
       </section>
     </div>
   </div>;

@@ -12,17 +12,23 @@ import { AgreementCard, type AgreementView } from "@/components/billing/agreemen
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
+import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
+import { CounterAccept } from "@/components/store/counter-accept";
+import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { addDays } from "@/lib/ui/dates";
 import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
+/** Customer code confirmed in the last 24 hours (enables the contract acceptance at the counter). */
+const verifiedWithinDay = (dates: (string | null)[]) => dates.some((date) => date !== null && Date.parse(date) > Date.now() - 24 * 3600_000);
+
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string }>;
+  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -54,6 +60,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("document_reviews").select("document_id, issue").eq("application_id", id),
     client.from("application_ratings").select("rating, comment").eq("application_id", id).maybeSingle(),
   ]);
+  const [{ data: messageRows }, { data: cancellationRows }] = await Promise.all([
+    client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
+    sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
+  ]);
+  const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
   const { data: feeSettings } = await client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
@@ -103,6 +114,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
+    {query.pedido && <div className="info-banner" role="status">Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir.</div>}
+    {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {(flags ?? []).length > 0 && ["needs_information", "submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
     {application.status === "needs_information" && ((decision?.requested_documents as string[] | undefined) ?? []).length > 0 && <div className="form-error" role="alert">Documentos pedidos: {((decision?.requested_documents as string[]) ?? []).map((group) => ({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group).join(", ")}.</div>}
@@ -197,6 +210,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
+        {sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
+        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} />}
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>

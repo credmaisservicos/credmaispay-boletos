@@ -6,6 +6,10 @@ set updated_by = (select m.user_id from public.user_memberships m where m.role =
 where updated_by in (select id from qa_users);
 delete from public.customer_portal_links where store_id in (select id from qa_stores);
 delete from public.collection_contacts where store_id in (select id from qa_stores);
+delete from public.pre_applications where store_id in (select id from qa_stores);
+delete from public.store_products where store_id in (select id from qa_stores);
+delete from public.application_messages where store_id in (select id from qa_stores);
+delete from public.sale_cancellation_requests where store_id in (select id from qa_stores);
 delete from public.upload_sessions where store_id in (select id from qa_stores);
 delete from public.customer_verifications where store_id in (select id from qa_stores);
 delete from public.payment_receipts where store_id in (select id from qa_stores);

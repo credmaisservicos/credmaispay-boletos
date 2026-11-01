@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { ApplicationForm } from "@/components/application-form";
+import type { PhoneFile } from "@/components/phone-upload-panel";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string }> }) {
   const { client } = await requireStore();
-  const { retomar, cliente, valor, entrada, parcelas, frequencia } = await searchParams;
+  const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha } = await searchParams;
+  let initialPhoneFiles: Record<string, PhoneFile> | undefined;
+  let fromFicha: string | undefined;
   let initialRequestKey: string | undefined;
   let initialValues: Record<string, string> | undefined;
   let resumeStatus: string | undefined;
@@ -87,6 +90,31 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     }
   }
 
+  // Self-service form sent by the customer: data and photos are used in the new application.
+  if (!initialValues && ficha && /^[0-9a-f-]{36}$/i.test(ficha)) {
+    const { data: pre } = await client.from("pre_applications")
+      .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, product, amount_cents, upload_session_id")
+      .eq("id", ficha).maybeSingle();
+    if (pre) {
+      fromFicha = pre.full_name;
+      initialValues = {
+        full_name: pre.full_name, cpf: pre.cpf, birth_date: pre.birth_date ?? "", phone: pre.phone, email: pre.email ?? "",
+        postal_code: pre.postal_code ?? "", address_line: pre.address_line ?? "", address_number: pre.address_number ?? "",
+        address_complement: pre.address_complement ?? "", neighborhood: pre.neighborhood ?? "", city: pre.city ?? "", state: pre.state ?? "",
+        occupation: pre.occupation ?? "", monthly_income: pre.monthly_income_cents == null ? "" : (pre.monthly_income_cents / 100).toFixed(2),
+        sale_description: pre.product ?? "", ...(pre.amount_cents ? { proposed_sale_amount: (pre.amount_cents / 100).toFixed(2) } : {}),
+      };
+      if (pre.upload_session_id) {
+        const { data: files } = await client.from("upload_session_files").select("slot, object_path, mime_type, file_size_bytes").eq("session_id", pre.upload_session_id).order("created_at");
+        initialPhoneFiles = {};
+        for (const file of files ?? []) initialPhoneFiles[file.slot] = { object_path: file.object_path, mime_type: file.mime_type, file_size_bytes: Number(file.file_size_bytes) };
+      }
+    }
+  }
+
+  // CPF checked in the quick lookup (no customer in this store yet).
+  if (!initialValues && cpf && /^\d{11}$/.test(cpf)) initialValues = { cpf };
+
   // Values chosen in the simulator (only for a new request; a resumed one keeps its own).
   if (!retomar && valor && /^\d{1,9}(\.\d{1,2})?$/.test(valor)) {
     initialValues = {
@@ -98,6 +126,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     };
   }
 
+  const { data: productRows } = await client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200);
+  const products = (productRows ?? []).map((row) => ({ ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency }));
   const { data: settings } = await client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle();
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> = settings ? {
     monthly: settings.default_addon_rate_bps,
@@ -113,7 +143,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
         <Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="button-secondary">Cancelar</Link>
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
+      {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
-      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} />
+      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }

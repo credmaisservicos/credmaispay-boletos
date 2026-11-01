@@ -1,0 +1,27 @@
+import { Undo2 } from "lucide-react";
+import { requestSaleCancellation } from "@/app/actions/store-tools";
+import { formatDateTime } from "@/lib/ui/labels";
+
+export type CancellationRequest = { id: string; kind: string; reason: string; status: string; created_at: string; decided_at: string | null; decision_note: string | null };
+const KIND = { cancelamento: "Cancelamento", devolucao: "Devolução" } as Record<string, string>;
+
+/** Store asks CredMaisPay to cancel the sale (or register a return); CredMaisPay decides. */
+export function CancellationRequestCard({ saleId, requests, back, saleActive }: { saleId: string; requests: CancellationRequest[]; back: string; saleActive: boolean }) {
+  const pending = requests.find((request) => request.status === "pending");
+  return <section className="detail-card">
+    <div className="form-panel-heading"><span className="form-step"><Undo2 size={15} /></span><div><h2>Cancelamento ou devolução</h2><p>Peça à CredMaisPay. Se aprovado, a venda é cancelada e as parcelas deixam de ser cobradas.</p></div></div>
+    {requests.map((request) => <p key={request.id} className="status-explainer">
+      <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
+      {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
+    </p>)}
+    {saleActive && !pending && <details className="mt-1"><summary className="table-link cursor-pointer">Pedir cancelamento ou devolução</summary>
+      <form action={requestSaleCancellation} className="decision-form mt-2">
+        <input type="hidden" name="sale_id" value={saleId} />
+        <input type="hidden" name="back" value={back} />
+        <div className="form-field"><label htmlFor={`kind-${saleId}`}>Tipo</label><select id={`kind-${saleId}`} name="kind" defaultValue="cancelamento"><option value="cancelamento">Cancelamento da venda</option><option value="devolucao">Devolução do produto</option></select></div>
+        <div className="form-field"><label htmlFor={`reason-${saleId}`}>Motivo</label><textarea id={`reason-${saleId}`} name="reason" rows={3} required minLength={5} maxLength={280} placeholder="Ex.: cliente desistiu antes de retirar o produto." /></div>
+        <button className="button-primary" type="submit">Enviar pedido</button>
+      </form>
+    </details>}
+  </section>;
+}

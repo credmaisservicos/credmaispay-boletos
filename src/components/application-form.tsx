@@ -33,6 +33,10 @@ type Props = {
   requestedDocuments?: string[];
   /** Resubmission after a request for information: documents already sent stay unless replaced. */
   existingDocuments?: { label: string; detail?: string }[];
+  /** Products and plans saved by the store (fill the proposal in one click). */
+  products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency }[];
+  /** Photos already sent by the customer (self-service form), by slot. */
+  initialPhoneFiles?: Record<string, PhoneFile>;
 };
 type ManifestDocument = {
   document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
@@ -67,7 +71,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [] }: Props) {
+export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -76,8 +80,9 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
   // Photos received from the phone (QR code), by file slot.
-  const [phoneFiles, setPhoneFiles] = useState<Record<string, PhoneFile>>({});
-  const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles(files), []);
+  const [phoneFiles, setPhoneFiles] = useState<Record<string, PhoneFile>>(initialPhoneFiles ?? {});
+  // Photos already received with a self-service form stay; new phone photos are added on top.
+  const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles({ ...(initialPhoneFiles ?? {}), ...files }), [initialPhoneFiles]);
   const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
   const requested = (group: string) => requestedDocuments.includes(group);
   // Resubmission with specific documents requested: show only those (data sections stay collapsed).
@@ -354,6 +359,16 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
         <div className="proposal-layout">
           <div className="form-grid">
+            {products.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_product">Produto salvo (opcional)</label><select id="saved_product" defaultValue="" onChange={(event) => {
+              const product = products.find((item) => item.id === event.target.value);
+              if (!product) return;
+              const description = formRef.current?.elements.namedItem("sale_description");
+              if (description instanceof HTMLInputElement) description.value = product.name;
+              setSaleAmount((product.price_cents / 100).toFixed(2));
+              setEntryAmount((product.entry_cents / 100).toFixed(2));
+              setInstallmentCount(String(product.installment_count));
+              setPaymentFrequency(product.payment_frequency);
+            }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {(product.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</option>)}</select></div>}
             <div className="form-field"><label htmlFor="sale_description">Produto ou descrição</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: óculos completo" /></div>
             <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="proposed_entry">Entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" aria-invalid={entryTooHigh || undefined} />{entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
