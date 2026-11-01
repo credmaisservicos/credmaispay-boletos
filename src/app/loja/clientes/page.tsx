@@ -54,7 +54,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
-      <a className="button-secondary" href={`/loja/clientes/exportar${rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link><a className="button-secondary" href={`/loja/clientes/exportar${rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : ""}`}><Download size={14} /> Exportar CSV</a></div></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja · até 1000 em ordem alfabética</p></div><span className="count-pill">{matched.length}</span></div>
       <form method="get" className="search-form" role="search">

@@ -6,7 +6,7 @@ import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPol
 import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { emailFromText } from "@/lib/email/layout";
+import { emailFromText, emailLayout } from "@/lib/email/layout";
 
 type NotificationJob = {
   job_id: string;
@@ -176,6 +176,7 @@ export async function POST(request: Request) {
   const { error: scheduledError } = await admin.rpc("notify_scheduled_announcements");
   if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
   await sendContractReminders(admin);
+  await sendMonthlyReports(admin);
   const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
   if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
@@ -333,5 +334,44 @@ ${base}/cliente
 
 Entre com o seu CPF e um código. Dúvidas? Fale com a CredMaisPay pelo app.`;
     await sendCustomerMessage({ phone: blocked.has("whatsapp") ? null : row.phone, email: blocked.has("email") ? null : row.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-contrato-${row.sale_id}-${new Date().toISOString().slice(0, 10)}` });
+  }
+}
+
+/** On the first days of a month: e-mails each store and the operators a summary of the previous month (once). */
+async function sendMonthlyReports(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  if (!apiKey || !from || Number(today.slice(8, 10)) > 3) return;
+  const [year, month] = today.slice(0, 7).split("-").map(Number);
+  const previous = month === 1 ? `${year - 1}-12-01` : `${year}-${String(month - 1).padStart(2, "0")}-01`;
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${previous}T12:00:00Z`));
+  const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const send = (to: string[], subject: string, html: string) => fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to, subject, html }) }).catch(() => null);
+  const emailsOf = async (role: string, storeId?: string) => {
+    let query = admin.from("user_memberships").select("user_id").eq("role", role).eq("active", true);
+    if (storeId) query = query.eq("store_id", storeId);
+    const { data } = await query;
+    return (await Promise.all((data ?? []).map(async (row) => (await admin.auth.admin.getUserById(row.user_id)).data.user?.email))).filter((email): email is string => Boolean(email) && !/^qa-.*@example\.com$/.test(email!));
+  };
+  const { data: stores } = await admin.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%");
+  const totals = { submitted: 0, approved: 0, sales: 0, sales_cents: 0, payouts_cents: 0, forms: 0 };
+  for (const store of stores ?? []) {
+    const { data: summary } = await admin.rpc("store_month_summary", { p_store_id: store.id, p_month: previous });
+    const row = summary as typeof totals | null;
+    if (!row) continue;
+    for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += Number(row[key] ?? 0);
+    const { data: claimed } = await admin.rpc("claim_monthly_report", { p_scope: `store:${store.id}`, p_month: previous });
+    if (claimed !== true) continue;
+    const to = await emailsOf("store_admin", store.id);
+    if (!to.length) continue;
+    const html = emailLayout({ title: `Resumo de ${label}`, paragraphs: [`Veja como foi o crediário da ${store.name} no mês.`], rows: [["Fichas online", String(row.forms)], ["Solicitações enviadas", String(row.submitted)], ["Aprovadas", String(row.approved)], ["Vendas", `${row.sales} · ${money(row.sales_cents)}`], ["Repasses gerados", money(row.payouts_cents)]], button: { label: "Abrir o painel da loja", url: `${base}/loja/relatorios` } });
+    await send(to, `CredMaisPay: resumo de ${label}`, html);
+  }
+  const { data: claimedOperator } = await admin.rpc("claim_monthly_report", { p_scope: "operator", p_month: previous });
+  if (claimedOperator === true) {
+    const to = await emailsOf("operator");
+    const adminBase = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
+    if (to.length) await send(to, `CredMaisPay: fechamento de ${label}`, emailLayout({ title: `Operação em ${label}`, paragraphs: ["Resumo de todas as lojas no mês. O fechamento completo está no painel."], rows: [["Fichas online", String(totals.forms)], ["Solicitações", String(totals.submitted)], ["Aprovadas", String(totals.approved)], ["Vendas", `${totals.sales} · ${money(totals.sales_cents)}`], ["Repasses gerados", money(totals.payouts_cents)]], button: { label: "Abrir o fechamento", url: `${adminBase}/operador/fechamento?mes=${previous.slice(0, 7)}` } }));
   }
 }

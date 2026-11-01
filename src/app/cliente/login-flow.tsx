@@ -45,6 +45,7 @@ export function LoginFlow() {
       <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
       <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
+      <p className="capp-hint">Ainda não é cliente? <a className="table-link" href="/lojas">Veja as lojas parceiras</a></p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>
     : <form onSubmit={verify} className="capp-form">
@@ -52,6 +53,7 @@ export function LoginFlow() {
       <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" className="capp-code" required autoFocus />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
       <p className="capp-hint">Se este CPF tiver compras no crediário CredMaisPay, o código chega em instantes. Não chegou? <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Pedir de novo</button></p>
+      <p className="capp-hint">Mudou de telefone ou e-mail? Fale com a loja onde comprou para atualizar o cadastro; depois o código chega no contato novo.</p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>;
 }

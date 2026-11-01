@@ -11,6 +11,10 @@ export default async function CustomerPaymentsPage() {
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-a${item.number}`, at: item.paid_at!, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, product: purchase.product, cents: item.amount_cents })),
   ]).sort((a, b) => b.at.localeCompare(a.at));
   const total = payments.reduce((sum, item) => sum + Number(item.cents), 0);
+  const monthTotals = new Map<string, number>();
+  for (const payment of payments) monthTotals.set(localDay(payment.at).slice(0, 7), (monthTotals.get(localDay(payment.at).slice(0, 7)) ?? 0) + Number(payment.cents));
+  const months = [...monthTotals.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
+  const maxMonth = Math.max(1, ...months.map(([, cents]) => cents));
   const paidInstallments = overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.status === "paid" && item.paid_at));
   const onTime = paidInstallments.filter((item) => localDay(item.paid_at!) <= item.due_on).length;
   const badges = [
@@ -23,6 +27,10 @@ export default async function CustomerPaymentsPage() {
   return <>
     <h1 className="capp-title">Pagamentos</h1>
     <section className="capp-hero is-good"><span>Total pago</span><strong>{money(total)}</strong><small>{payments.length} pagamento(s) registrado(s)</small></section>
+    {payments.length > 0 && <section className="capp-card">
+      <h2 className="capp-form-title">Pagamentos por mês</h2>
+      <div className="capp-month-bars">{months.map(([month, cents]) => <div key={month} title={money(cents)}><span style={{ height: `${Math.max(4, Math.round(cents / maxMonth * 100))}%` }} /><small>{month.slice(5)}/{month.slice(2, 4)}</small></div>)}</div>
+    </section>}
     {paidInstallments.length > 0 && <section className="capp-card">
       <h2 className="capp-form-title">Sua pontualidade</h2>
       <p className="capp-muted">{onTime} de {paidInstallments.length} parcela(s) pagas até o vencimento.</p>

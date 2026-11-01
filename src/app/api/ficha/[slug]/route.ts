@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicOrigin } from "@/lib/public-origin";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
 
 const optional = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 const schema = z.object({
@@ -13,7 +14,7 @@ const schema = z.object({
   email: z.email().max(254).optional().or(z.literal("")),
   postal_code: optional(12), address_line: optional(180), address_number: optional(30), address_complement: optional(100),
   neighborhood: optional(100), city: optional(100), state: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal("")),
-  occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20),
+  occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20), preferred_visit: optional(60), source: optional(40),
   consent: z.literal(true),
 });
 const toCents = (value?: string) => {
@@ -49,7 +50,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     },
   });
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  const outcome = result as { id?: string; error?: string };
+  const outcome = result as { id?: string; error?: string; store_name?: string };
   if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : 400 });
+  if (outcome.id) await admin.rpc("set_pre_application_extras", { p_id: outcome.id, p_source: data.source ?? "", p_visit: data.preferred_visit ?? "" });
+  // Automatic confirmation to the customer (WhatsApp when connected, e-mail when given).
+  const first = data.full_name.split(" ")[0];
+  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
+  // Automated tests use names ending in "QA": never message them.
+  if (!/QA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
   return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}` }, { headers: { "Cache-Control": "no-store" } });
 }

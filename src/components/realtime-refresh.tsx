@@ -10,6 +10,9 @@ type InboxItem = NotificationItem;
 const notificationCopy = (item: InboxItem, area: "operator" | "store") => notificationText(item, area);
 
 /** Beep (Web Audio, no file) and "(nova) ..." in the tab title until the operator looks at the tab. */
+/** Alerts silenced by the user until a moment (topbar "silenciar"). */
+function muted() { try { return Number(window.localStorage.getItem("cmp-mute-until") ?? 0) > Date.now(); } catch { return false; } }
+
 function alertNewRequest() {
   try {
     const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -68,6 +71,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           if (entry?.id) {
             setItems((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 12));
             if (!entry.read_at) setUnreadCount((count) => count + 1);
+            if (muted()) return;
             setToasts((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 3));
             window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== entry.id)), 8000);
             // New request for the operator: short beep and a flashing tab title until the tab is focused.

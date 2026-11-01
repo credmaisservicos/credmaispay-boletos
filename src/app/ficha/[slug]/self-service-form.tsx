@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
-export function SelfServiceForm({ slug, storeName }: { slug: string; storeName: string }) {
+export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string; storeName: string; source?: string }) {
   const [cpf, setCpf] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -25,7 +25,7 @@ export function SelfServiceForm({ slug, storeName }: { slug: string; storeName: 
     const form = new FormData(event.currentTarget);
     const data = Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
     setBusy(true); setMessage("");
-    const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, consent: data.consent === "yes" }) });
+    const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, consent: data.consent === "yes" }) });
     const result = await response.json().catch(() => ({})) as { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
     setBusy(false);
     if (!result.ok || !result.upload_url) {
@@ -84,6 +84,8 @@ export function SelfServiceForm({ slug, storeName }: { slug: string; storeName: 
       <div><label htmlFor="f-amount">Valor aproximado (R$)</label><input id="f-amount" name="amount" inputMode="decimal" placeholder="1.200,00" /></div>
     </div>
 
+    <label htmlFor="f-visit">Quando prefere ir à loja? (opcional)</label>
+    <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
     <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> Autorizo a {storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.</label>
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}
     <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null} Enviar ficha</button>

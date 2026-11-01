@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, loadCustomerOverview } from "@/lib/customer/session";
 import { BoletoCheck } from "./boleto-check";
 
 const FAQ: [string, string][] = [
@@ -27,6 +27,9 @@ const SCAMS = [
 /** Help center: FAQ, scam alerts and a check that a boleto code really belongs to the customer. */
 export default async function CustomerHelpPage() {
   const overview = (await loadCustomerOverview())!;
+  const support = await customerRpc<{ phone: string | null; email: string | null; hours_start: number; hours_end: number; hours_days: number[] }>("public_support_info", {});
+  const days = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  const phone = (support?.phone ?? "").replace(/\D/g, "");
   const lines = overview.purchases.flatMap((purchase) => [
     ...purchase.installments.flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Parcela ${item.number} · ${purchase.product}`, status: item.status }] : []),
     ...(purchase.agreement?.installments ?? []).flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Acordo ${item.number} · ${purchase.product}`, status: item.status }] : []),
@@ -47,6 +50,19 @@ export default async function CustomerHelpPage() {
       <div className="capp-section-head"><h2>Perguntas frequentes</h2></div>
       {FAQ.map(([question, answer]) => <details key={question} className="capp-faq"><summary>{question}</summary><p>{answer}</p></details>)}
     </section>
-    <Link className="capp-button" href="/cliente/atendimento">Falar com a CredMaisPay</Link>
+    <section className="capp-card">
+      <h2 className="capp-form-title">Fale com a CredMaisPay</h2>
+      {support && <p className="capp-muted">Atendimento {support.hours_days?.map((day) => days[day]).join(", ")}, das {support.hours_start}h às {support.hours_end}h. Pedidos feitos fora do horário são respondidos no próximo dia útil.</p>}
+      <div className="capp-pay-actions">
+        <Link className="capp-button" href="/cliente/atendimento">Abrir um pedido</Link>
+        {phone.length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer">WhatsApp oficial</a>}
+        {phone.length >= 10 && <a className="capp-button is-secondary" href={`tel:+55${phone}`}>Ligar</a>}
+      </div>
+      <p className="capp-muted">Ouvidoria: se o atendimento não resolveu, abra um pedido com o assunto “Outro” e escreva “Ouvidoria”. {support?.email ? `Ou escreva para ${support.email}.` : ""}</p>
+    </section>
+    <section className="capp-card">
+      <h2 className="capp-form-title">Dicas para ter o crédito aprovado</h2>
+      <ul className="capp-bullets"><li>Envie fotos nítidas dos documentos e extratos recentes.</li><li>Informe a renda real; ela ajuda a definir parcelas que cabem no bolso.</li><li>Uma entrada maior ou menos parcelas facilitam a aprovação.</li><li>Pague em dia: o histórico conta nas próximas compras.</li></ul>
+    </section>
   </>;
 }

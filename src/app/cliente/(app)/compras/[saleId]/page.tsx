@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, customerToken, loadCustomerOverview } from "@/lib/customer/session";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, daysLate, localDay, money } from "../../format";
 import { PayCard } from "../../pay-card";
 import { ListenContract } from "../../listen-contract";
 import { ratePurchase } from "@/app/actions/wave2";
+
+const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
 export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string }> }) {
@@ -19,6 +21,15 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
   const openCents = open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0);
   const progress = Math.round(paid.length / Math.max(1, purchase.installment_count) * 100);
+  const extras = await customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: (await customerToken())!, p_sale_id: saleId });
+  const warrantyEnd = extras?.delivered_on && extras.warranty_months ? addMonths(extras.delivered_on, extras.warranty_months) : null;
+  const timeline = [
+    { at: purchase.created_at.slice(0, 10), text: `Compra na ${purchase.store}` },
+    ...(extras?.entry_paid_at ? [{ at: localDay(extras.entry_paid_at), text: "Entrada paga" }] : []),
+    ...(extras?.contract_accepted_at ? [{ at: localDay(extras.contract_accepted_at), text: "Contrato aceito" }] : []),
+    ...(extras?.delivered_on ? [{ at: extras.delivered_on, text: "Produto entregue" }] : extras?.scheduled_on ? [{ at: extras.scheduled_on, text: "Entrega agendada" }] : []),
+    ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ at: localDay(item.paid_at!), text: `Parcela ${item.number} paga` })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const entryPending = purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status);
 
   return <>
@@ -35,6 +46,23 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         <div><span>Parcelamento</span><strong>{purchase.installment_count}x de {money(Math.round(purchase.total_installments_cents / Math.max(1, purchase.installment_count)))}</strong></div>
         <div><span>Total parcelado</span><strong>{money(purchase.total_installments_cents)}</strong></div>
       </div>
+    </section>
+    {extras && <section className="capp-card">
+      <div className="capp-card-head"><h2>Produto e loja</h2></div>
+      <div className="capp-grid">
+        {extras.product_serial && <div><span>Série / modelo</span><strong>{extras.product_serial}</strong></div>}
+        {warrantyEnd && <div><span>Garantia até</span><strong>{dayLong(warrantyEnd)}</strong></div>}
+        {extras.store_phone && <div><span>Telefone da loja</span><strong>{extras.store_phone}</strong></div>}
+        {extras.store_address && <div><span>Endereço</span><strong>{extras.store_address}</strong></div>}
+      </div>
+      <div className="capp-pay-actions">
+        {(extras.store_phone ?? "").replace(/\D/g, "").length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${(extras.store_phone ?? "").replace(/\D/g, "")}`} target="_blank" rel="noreferrer">Falar com a loja</a>}
+        {extras.store_address && <a className="capp-button is-secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${purchase.store} ${extras.store_address}`)}`} target="_blank" rel="noreferrer">Ver no mapa</a>}
+      </div>
+    </section>}
+    <section className="capp-card">
+      <div className="capp-card-head"><h2>Linha do tempo</h2></div>
+      <ol className="capp-timeline">{timeline.map((event, index) => <li key={index}><span>{dayLong(event.at)}</span>{event.text}</li>)}</ol>
     </section>
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
 

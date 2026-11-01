@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeToggle } from "@/components/theme-toggle";
+import { MuteAlerts } from "@/components/shell/mute-alerts";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -40,6 +42,8 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
   };
 
   return <div className="topbar-tools">
+    <ThemeToggle />
+    <MuteAlerts />
     <form role="search" action={area === "operator" ? "/operador/busca" : "/loja/busca"} className="topbar-search">
       <Search size={14} aria-hidden />
       <label className="screen-reader-only" htmlFor="global-search">Buscar cliente, CPF ou protocolo</label>

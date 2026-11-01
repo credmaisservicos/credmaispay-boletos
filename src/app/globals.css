@@ -1603,3 +1603,60 @@ details > summary { font-size: 11px; }
   .price-poster { min-height: 250mm; border: 0; page-break-after: always; }
   .price-tag *, .price-poster * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* ---------- Dark mode and high contrast (data-theme on <html>) ---------- */
+html[data-theme="dark"] {
+  --canvas: #0f141c; --surface: #161d28; --surface-soft: #1c2533; --ink: #e6ebf2; --muted: #9aa6b6; --line: #273244;
+  --lime: #1d2b45; --good-soft: #12301f; --warn-soft: #33270f; --bad-soft: #3a1717; --brand-deep: #e6ebf2;
+  --c-bg: #0f141c; --c-card: #161d28; --c-line: #273244; --c-ink: #e6ebf2; --c-muted: #9aa6b6; --c-soft: #1d2b45;
+  color-scheme: dark;
+}
+html[data-theme="dark"] body, html[data-theme="dark"] .dashboard-shell { background: var(--canvas); color: var(--ink); }
+html[data-theme="dark"] :is(.app-sidebar, .topbar, .detail-card, .panel, .metric-card, .form-panel, .sidebar-workspace, .health-card, .material-card, .collect-list li, .inbox-list a, .inbox-counts a, .task-list li, .capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty, .capp-quick a, .capp-top, .capp-nav, .capp-login-card, .mobile-tabbar, .promo-poster, .sale-summary, .price-tag, .doc-viewer, .chat-list li, .cpf-result-grid div) {
+  background: var(--surface); color: var(--ink); border-color: var(--line);
+}
+html[data-theme="dark"] :is(input, select, textarea) { background: #0f141c; color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] :is(.data-table th, .data-table td, .installment-table th, .installment-table td) { border-color: var(--line); color: var(--ink); }
+html[data-theme="dark"] :is(.button-secondary, .filter-chip, .font-steps button) { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] .rail-button:hover:not([aria-current="page"]) { background: var(--surface-soft); color: var(--ink); }
+html[data-theme="dark"] .rail-button[aria-current="page"] { background: #2b3a52; }
+html[data-theme="dark"] :is(.analysis-facts div, .capp-grid > div, .capp-doc-list a, .sale-summary-grid div, .grid-soft, .capp-pay-note, .capp-contract, .counter-contract, .capp-contract-summary) { background: var(--surface-soft); color: var(--ink); }
+html[data-theme="dark"] :is(.info-banner) { background: #142338; color: #cfe0ff; border-color: #24426b; }
+html[data-theme="dark"] .capp-hero { box-shadow: none; }
+html[data-theme="dark"] img[src*="credmaispay.png"] { filter: brightness(1.8) saturate(.9); }
+
+html[data-theme="contrast"] {
+  --canvas: #ffffff; --surface: #ffffff; --surface-soft: #ffffff; --ink: #000000; --muted: #1f1f1f; --line: #000000; --brand: #0033cc;
+  --c-bg: #ffffff; --c-card: #ffffff; --c-line: #000000; --c-ink: #000000; --c-muted: #1f1f1f; --c-brand: #0033cc;
+}
+html[data-theme="contrast"] :is(.detail-card, .panel, .metric-card, .capp-card, .capp-row, .capp-pay, .button-secondary, input, select, textarea, .filter-chip) { border: 2px solid #000 !important; color: #000; }
+html[data-theme="contrast"] :is(a, .table-link) { text-decoration: underline; }
+html[data-theme="contrast"] :focus-visible { outline: 3px solid #ff8c00 !important; outline-offset: 2px; }
+html[data-theme="contrast"] .capp-hero { background: #000; color: #fff; }
+
+/* Larger text in the customer app (A+) */
+html[data-font="large"] .capp { font-size: 112%; }
+html[data-font="large"] .capp :is(p, small, span, label, li, strong) { font-size: 1.08em; }
+
+/* ---------- Wave 3 ---------- */
+.capp-timeline { display: grid; gap: 10px; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--c-line, #e6eaf1); list-style: none; }
+.capp-timeline li { position: relative; font-size: 14px; }
+.capp-timeline li::before { content: ""; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-brand, #0867f2); }
+.capp-timeline span { display: block; color: var(--c-muted, #6b7280); font-size: 12px; }
+.capp-attach { display: grid; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--c-line, #e6eaf1); }
+.capp-attach label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.capp-month-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.capp-month-bars > div { flex: 1; display: grid; grid-template-rows: 1fr auto; align-items: end; height: 100%; text-align: center; }
+.capp-month-bars span { display: block; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #1fb26b, #168653); }
+.capp-month-bars small { font-size: 10px; color: var(--c-muted, #6b7280); }
+.terms-card, .nps-card { display: grid; gap: 8px; border-color: #b9d3ff; }
+.terms-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.nps-scale { display: flex; flex-wrap: wrap; gap: 4px; }
+.nps-scale label { display: inline-flex; }
+.nps-scale input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nps-scale span { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 9px; font-weight: 700; cursor: pointer; }
+.nps-scale input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+.nps-card input[name="comment"] { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; }
+.quiz { display: grid; gap: 10px; margin-top: 10px; }
+.quiz fieldset { display: grid; gap: 4px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.quiz legend { padding: 0 4px; font-size: 13px; font-weight: 700; }

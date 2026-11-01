@@ -3,6 +3,7 @@ import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWar
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { CpfLookup } from "@/components/store/cpf-lookup";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
+import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { MonthBars } from "@/components/month-bars";
 import { addDays } from "@/lib/ui/dates";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -10,6 +11,9 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
 import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+
+/** True when the instant is older than `days` days. */
+const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
 
 export default async function StoreHomePage() {
   const { client, storeId, user } = await requireStore();
@@ -21,6 +25,11 @@ export default async function StoreHomePage() {
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const { data: storeInsights } = await client.rpc("store_insights", { p_days: 30 });
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
+  const [{ data: terms }, { data: lastNps }] = await Promise.all([
+    client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
+    client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const askNps = !lastNps || olderThanDays(lastNps.created_at, 90);
   const { data: pinned } = await client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const { count: newForms } = await client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new");
 
@@ -91,7 +100,7 @@ export default async function StoreHomePage() {
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Solicitações que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
-      <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/tv">Painel para TV</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
 
     {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
@@ -99,6 +108,8 @@ export default async function StoreHomePage() {
     {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}
     {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
     {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
+    {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
+    {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><strong>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</strong><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div><input name="comment" maxLength={1000} placeholder="Comentário (opcional)" /><button className="button-secondary" type="submit">Enviar</button></form>}
     <QueuePauseNotice client={client} />
     {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />

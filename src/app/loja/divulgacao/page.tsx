@@ -4,6 +4,7 @@ import { MessageCircle, Printer } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { requireStore } from "@/lib/store/context";
+import { StoryMaker } from "./story-maker";
 
 /** Store link and printable poster: customers scan, fill the form at home and the store receives it. */
 export default async function StorePromotionPage() {
@@ -31,6 +32,9 @@ export default async function StorePromotionPage() {
         <a className="button-secondary" href="/loja/materiais">Banners e promoções da CredMaisPay</a>
       </div>
     </section>
+
+    <StoryMaker storeName={storeName} link={link} />
+    <section className="detail-card no-print"><h2>Certificado de loja parceira</h2><p>Mostre ao cliente que sua loja é credenciada no crediário CredMaisPay.</p><a className="button-secondary" href="/loja/certificado">Baixar certificado (PDF)</a></section>
 
     <article className="promo-poster" aria-label="Cartaz para imprimir">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="promo-logo" />

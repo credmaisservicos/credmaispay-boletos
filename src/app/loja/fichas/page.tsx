@@ -5,7 +5,10 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 
-type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null };
+type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null };
+
+/** Day N days ago (YYYY-MM-DD). */
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: "Nova", tone: "status-pending" }, opened: { label: "Em atendimento", tone: "status-review" },
@@ -17,10 +20,14 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const { client, storeId } = await requireStore();
   const params = await searchParams;
   const filter = ["abertas", "todas"].includes(params.filtro ?? "") ? params.filtro! : "abertas";
-  let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200);
+  let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200);
   if (filter === "abertas") query = query.in("status", ["new", "opened"]);
   const { data, error } = await query;
   const rows = (data ?? []) as PreApplication[];
+  const { data: visitRows } = await client.from("store_page_visits").select("source, visits").gte("day", daysAgo(30));
+  const visits = new Map<string, number>();
+  for (const row of visitRows ?? []) visits.set(row.source || "direto", (visits.get(row.source || "direto") ?? 0) + Number(row.visits));
+  const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
   const sessions = rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []);
   const cpfs = [...new Set(rows.map((row) => row.cpf))];
   const [{ data: files }, { data: customers }] = await Promise.all([
@@ -43,6 +50,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       <div className="inline-actions"><Link className="button-secondary" href="/loja/divulgacao"><Megaphone size={14} /> Link e cartaz da loja</Link></div>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
+    <p className="status-explainer mb-3">Últimos 30 dias: <strong>{totalVisits}</strong> visita(s) à sua ficha online{visits.size ? ` (${[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([source, count]) => `${source}: ${count}`).join(" · ")})` : ""}. Crie links com origem em Link e cartaz (ex.: por vendedor ou por material).</p>
     <FilterChips active={filter} items={[{ key: "abertas", label: "Para atender", href: "/loja/fichas" }, { key: "todas", label: "Todas", href: "/loja/fichas?filtro=todas" }]} />
     {error && <ErrorNote>Não foi possível carregar as fichas.</ErrorNote>}
     {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={20} /><p>Nenhuma ficha {filter === "abertas" ? "para atender" : "recebida"}. Divulgue o link da loja para os clientes preencherem de casa.</p><Link className="button-primary" href="/loja/divulgacao">Ver link e cartaz</Link></div>}
@@ -56,6 +64,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.product ? ` · ${row.product}` : ""}{row.amount_cents ? ` · ${formatCents(Number(row.amount_cents))}` : ""}</p></div>
           <span className={`status-pill ${status.tone}`}>{status.label}</span>
         </div>
+        {(row.source || row.preferred_visit) && <p className="mt-1 text-[12px] text-muted">{row.source ? `Origem: ${row.source}` : ""}{row.source && row.preferred_visit ? " · " : ""}{row.preferred_visit ? `Quer ir à loja: ${row.preferred_visit}` : ""}</p>}
         <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} foto(s) de documento enviada(s)` : "O cliente ainda não enviou fotos dos documentos"}</p>
         <div className="inline-actions mt-3">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}`}>Ver solicitação</Link>

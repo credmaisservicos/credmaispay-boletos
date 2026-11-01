@@ -1,0 +1,24 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Bell, BellOff } from "lucide-react";
+
+const isFuture = (instant: number) => instant > Date.now();
+
+/** Silences the pop-up alerts for one hour (notifications keep arriving in the bell). */
+export function MuteAlerts() {
+  const [until, setUntil] = useState(0);
+  useEffect(() => {
+    let saved = 0;
+    try { saved = Number(window.localStorage.getItem("cmp-mute-until") ?? 0); } catch { /* storage blocked */ }
+    const timer = window.setTimeout(() => setUntil(saved), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const active = isFuture(until);
+  const toggle = () => {
+    const next = active ? 0 : Date.now() + 3600_000;
+    setUntil(next);
+    try { window.localStorage.setItem("cmp-mute-until", String(next)); } catch { /* storage blocked */ }
+  };
+  return <button type="button" className="button-secondary" onClick={toggle} aria-pressed={active} title={active ? "Alertas silenciados por 1 hora. Toque para reativar." : "Silenciar alertas por 1 hora"} aria-label={active ? "Reativar alertas" : "Silenciar alertas por 1 hora"}>{active ? <BellOff size={16} /> : <Bell size={16} />}</button>;
+}

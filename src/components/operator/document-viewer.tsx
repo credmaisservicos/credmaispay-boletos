@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 
 export type ViewerDocument = { id: string; label: string; mime: string; flagged?: string | null };
 
@@ -11,12 +11,18 @@ export type ViewerDocument = { id: string; label: string; mime: string; flagged?
  */
 export function DocumentViewer({ documents }: { documents: ViewerDocument[] }) {
   const [index, setIndex] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const choose = (value: number) => { setIndex(value); setZoom(1); setRotation(0); };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (event.key === "ArrowRight") setIndex((value) => Math.min(documents.length - 1, value + 1));
-      if (event.key === "ArrowLeft") setIndex((value) => Math.max(0, value - 1));
+      if (event.key === "ArrowRight") { setIndex((value) => Math.min(documents.length - 1, value + 1)); setZoom(1); setRotation(0); }
+      if (event.key === "ArrowLeft") { setIndex((value) => Math.max(0, value - 1)); setZoom(1); setRotation(0); }
+      if (event.key === "+" || event.key === "=") setZoom((value) => Math.min(4, value + 0.25));
+      if (event.key === "-") setZoom((value) => Math.max(0.5, value - 0.25));
+      if (event.key.toLowerCase() === "r") setRotation((value) => (value + 90) % 360);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -25,20 +31,21 @@ export function DocumentViewer({ documents }: { documents: ViewerDocument[] }) {
   const current = documents[Math.min(index, documents.length - 1)];
   return <div className="doc-viewer">
     <div className="doc-viewer-tabs" role="tablist" aria-label="Documentos">
-      {documents.map((document, position) => <button key={document.id} type="button" role="tab" aria-selected={position === index} className={document.flagged ? "is-flagged" : ""} onClick={() => setIndex(position)}>{document.label}</button>)}
+      {documents.map((document, position) => <button key={document.id} type="button" role="tab" aria-selected={position === index} className={document.flagged ? "is-flagged" : ""} onClick={() => choose(position)}>{document.label}</button>)}
     </div>
     <div className="doc-viewer-bar">
-      <button type="button" onClick={() => setIndex(Math.max(0, index - 1))} disabled={index === 0} aria-label="Documento anterior"><ChevronLeft size={16} /></button>
+      <button type="button" onClick={() => choose(Math.max(0, index - 1))} disabled={index === 0} aria-label="Documento anterior"><ChevronLeft size={16} /></button>
       <span>{index + 1} de {documents.length} · {current.label}{current.flagged ? ` · problema: ${current.flagged}` : ""}</span>
-      <button type="button" onClick={() => setIndex(Math.min(documents.length - 1, index + 1))} disabled={index === documents.length - 1} aria-label="Próximo documento"><ChevronRight size={16} /></button>
+      <button type="button" onClick={() => choose(Math.min(documents.length - 1, index + 1))} disabled={index === documents.length - 1} aria-label="Próximo documento"><ChevronRight size={16} /></button>
+      {current.mime.startsWith("image/") && <><button type="button" onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))} aria-label="Diminuir zoom"><ZoomOut size={15} /></button><button type="button" onClick={() => setZoom((value) => Math.min(4, value + 0.25))} aria-label="Aumentar zoom"><ZoomIn size={15} /></button><button type="button" onClick={() => setRotation((value) => (value + 90) % 360)} aria-label="Girar"><RotateCw size={15} /></button></>}
       <a href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer" aria-label="Abrir em nova aba"><ExternalLink size={15} /></a>
     </div>
     <div className="doc-viewer-frame" key={current.id}>
       {current.mime.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
-        ? <img src={`/api/documentos/${current.id}`} alt={current.label} />
+        ? <img src={`/api/documentos/${current.id}`} alt={current.label} style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top", transition: "transform .15s" }} />
         : <object data={`/api/documentos/${current.id}`} type="application/pdf" aria-label={current.label}><a className="table-link" href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
     </div>
-    <p className="doc-viewer-hint">Use as setas ← → do teclado para trocar de documento.</p>
+    <p className="doc-viewer-hint">Teclado: ← → troca de documento, + e − dão zoom, R gira a imagem.</p>
   </div>;
 }

@@ -23,6 +23,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     selectByIds<{ id: string; application_id: string }>(client, "sales", "id, application_id", rows.flatMap((row) => row.sale_id ? [row.sale_id] : [])),
   ]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
+  const { data: attachments } = await selectByIds<{ id: string; request_id: string; mime_type: string; created_at: string }>(client, "customer_request_attachments", "id, request_id, mime_type, created_at", rows.map((row) => row.id), "request_id");
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
@@ -36,6 +37,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
         <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>
         <span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{row.status === "open" ? "Aguardando" : row.status === "answered" ? "Respondido" : "Encerrado"}</span></div>
       <p className="decision-reason mt-2">{row.message}</p>
+      {attachments.filter((file) => file.request_id === row.id).length > 0 && <p className="mt-1 text-[12px]">Anexos: {attachments.filter((file) => file.request_id === row.id).map((file, index) => <a key={file.id} className="table-link mr-2" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "foto"} {index + 1}</a>)}</p>}
       {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
       {row.status !== "closed" && <form action={answerCustomerRequest} className="decision-form mt-2">
         <input type="hidden" name="id" value={row.id} />

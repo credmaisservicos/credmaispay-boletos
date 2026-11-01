@@ -26,7 +26,9 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const { client } = await requireOperator();
   const requested = (await searchParams).dias;
   const days = ["7", "30", "90"].includes(requested ?? "") ? Number(requested) : 30;
-  const [{ data, error }, { data: statsData }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats")]);
+  const [{ data, error }, { data: statsData }, { data: recovery }, { data: concentration }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats"), client.rpc("collection_recovery", { p_days: days }), client.rpc("risk_concentration")]);
+  const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
+  const risk = (concentration ?? []) as { store_id: string; name: string; open_cents: number; share: number }[];
   const reasons = ((statsData as { refusal_reasons?: { reason: string; count: number }[] } | null)?.refusal_reasons ?? []);
   const insights = data as Insights | null;
   const funnel = insights?.funnel;
@@ -65,6 +67,9 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
           <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>
         <section className="panel"><div className="panel-header"><div><h2>Ticket médio por segmento</h2></div></div>
           <ul className="ranking-list px-3 pb-3">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul></section>
+        {rec && <section className="detail-card"><h2>Recuperação pela cobrança</h2><p>{Number(rec.recovered_sales)} de {Number(rec.contacted_sales)} venda(s) contatadas pagaram em até 7 dias · {formatCents(Number(rec.recovered_cents))} recuperados{Object.keys(rec.by_channel).length ? ` · contatos: ${Object.entries(rec.by_channel).map(([channel, count]) => `${channel} ${count}`).join(", ")}` : ""}</p></section>}
+        {risk.length > 0 && <section className="panel"><div className="panel-header"><div><h2>Concentração de risco</h2><p>Parte do saldo em aberto em cada loja</p></div></div>
+          <ul className="ranking-list px-3 pb-3">{risk.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><strong>{row.name}</strong><small>{formatCents(Number(row.open_cents))} · {Math.round(Number(row.share) * 1000) / 10}%{Number(row.share) > 0.4 ? " · concentração alta" : ""}</small></li>)}</ul></section>}
         <section className="panel"><div className="panel-header"><div><h2>Motivos de recusa mais comuns</h2><p>Últimos 90 dias</p></div></div>
           {reasons.length ? <ul className="ranking-list px-3 pb-3">{reasons.map((row, index) => <li key={row.reason}><span>{index + 1}</span><strong>{row.reason}</strong><small>{Number(row.count)}x</small></li>)}</ul> : <p className="empty-state">Nenhuma recusa no período.</p>}</section>
         <section className="detail-card"><h2>Acordos</h2><p>{Number(insights.agreements.count)} acordo(s) · {formatCents(Number(insights.agreements.total_cents))} renegociado · {formatCents(Number(insights.agreements.discount_cents))} em descontos</p></section>

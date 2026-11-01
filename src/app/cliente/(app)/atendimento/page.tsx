@@ -7,12 +7,14 @@ import { dayLong, KIND_LABELS, localDay } from "../format";
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
-export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string }> }) {
+export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string }> }) {
   const overview = (await loadCustomerOverview())!;
   const params = await searchParams;
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>
     <h1 className="capp-title">Atendimento</h1>
+    {params.anexo === "1" && <p className="capp-toast is-good" role="status">Arquivo anexado ao pedido.</p>}
+    {params.anexo && params.anexo !== "1" && <p className="capp-toast is-bad" role="alert">{params.anexo === "tipo" ? "Envie foto (JPG ou PNG) ou PDF." : params.anexo === "limite" ? "Limite de 5 arquivos por pedido." : "Não foi possível anexar. Tente de novo."}</p>}
     {params.avaliado && <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p>}
     {params.reaberto && <p className="capp-toast is-good" role="status">Pedido reaberto. A CredMaisPay responde em breve.</p>}
     {params.enviado && <p className="capp-toast is-good" role="status">Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail.</p>}
@@ -29,15 +31,21 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         <button className="capp-button" type="submit">Enviar pedido</button>
       </form>
     </section>
+    <p className="capp-muted">Respondemos em até 1 dia útil, por aqui e pelo WhatsApp ou e-mail.</p>
     {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" /> Também pelo {[overview.support.phone, overview.support.email].filter(Boolean).join(" · ")}.</p>}
     <section className="capp-section">
       <div className="capp-section-head"><h2>Meus pedidos</h2></div>
       {overview.requests.length === 0 && <div className="capp-empty"><span>💬</span><strong>Nenhum pedido ainda</strong><small>Quando você pedir algo, a resposta aparece aqui.</small></div>}
       {overview.requests.map((request) => <article key={request.id} className="capp-card">
         <div className="capp-installment-head"><strong>{KIND_LABELS[request.kind] ?? request.kind}</strong><span className={`capp-pill ${request.status === "open" ? "is-info" : "is-good"}`}>{request.status === "open" ? "Aguardando" : request.status === "answered" ? "Respondido" : "Encerrado"}</span></div>
-        <p className="capp-muted">{dayLong(localDay(request.created_at))}{request.protocol ? ` · compra ${request.protocol}` : ""}</p>
+        <p className="capp-muted">Protocolo #{request.id.slice(0, 8).toUpperCase()} · {dayLong(localDay(request.created_at))}{request.protocol ? ` · compra ${request.protocol}` : ""}</p>
         <p>{request.message}</p>
         {request.response && <p className="capp-answer"><strong>CredMaisPay:</strong> {request.response}</p>}
+        <form action="/api/cliente/anexo" method="post" encType="multipart/form-data" className="capp-attach">
+          <input type="hidden" name="request_id" value={request.id} />
+          <label>Anexar comprovante ou documento (foto ou PDF)<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required /></label>
+          <button className="capp-button is-secondary" type="submit">Enviar arquivo</button>
+        </form>
         {request.status !== "open" && <details className="capp-faq"><summary>Avaliar ou reabrir</summary>
           <form action={requestFeedback} className="capp-form">
             <input type="hidden" name="id" value={request.id} />

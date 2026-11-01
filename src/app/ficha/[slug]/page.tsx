@@ -11,9 +11,10 @@ export const metadata: Metadata = { title: "Ficha do crediário · CredMaisPay",
 type StorePage = { name: string; city: string | null; state: string | null; segment: string | null; whatsapp: string | null };
 
 /** Store's public page: the customer fills the credit form at home and sends the document photos. */
-export default async function SelfServicePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function SelfServicePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ref?: string }> }) {
   await connection();
   const { slug } = await params;
+  const ref = ((await searchParams).ref ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
   const config = getPublicSupabaseConfig();
   if (!config || !/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
   const response = await fetch(`${config.url}/rest/v1/rpc/public_store_page`, {
@@ -23,6 +24,9 @@ export default async function SelfServicePage({ params }: { params: Promise<{ sl
   });
   const store = response.ok ? await response.json() as StorePage | null : null;
   if (!store) notFound();
+  const rpc = (name: string, body: object) => fetch(`${config.url}/rest/v1/rpc/${name}`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const [, productResponse] = await Promise.all([rpc("public_store_visit", { p_slug: slug, p_source: ref }), rpc("public_store_products", { p_slug: slug })]);
+  const products = productResponse.ok ? await productResponse.json() as { name: string; price_cents: number }[] : [];
   const phone = (store.whatsapp ?? "").replace(/\D/g, "");
 
   return <main className="capp capp-public">
@@ -33,7 +37,9 @@ export default async function SelfServicePage({ params }: { params: Promise<{ sl
         <strong className="capp-hero-title">Compre no crediário</strong>
         <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredMaisPay analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
       </section>
-      <SelfServiceForm slug={slug} storeName={store.name} />
+      {products.length > 0 && <section className="capp-section"><div className="capp-section-head"><h2>Produtos no crediário</h2><a href={`/simular/${slug}`}>Simular parcelas</a></div>
+        <div className="capp-chips">{products.slice(0, 12).map((product) => <span key={product.name} className="capp-chip">{product.name} · {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(product.price_cents) / 100)}</span>)}</div></section>}
+      <SelfServiceForm slug={slug} storeName={store.name} source={ref} />
       {phone.length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá! Quero comprar no crediário da ${store.name}.`)}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a>}
       <p className="capp-footnote">Seus dados vão só para a {store.name} e a CredMaisPay, para a análise de crédito. <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></p>
     </div>

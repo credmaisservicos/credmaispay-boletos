@@ -1,3 +1,4 @@
+import { saveOnboarding } from "@/app/actions/wave3";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, UserPlus } from "lucide-react";
@@ -19,7 +20,7 @@ import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -42,6 +43,12 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
   const fmtCnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
+  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }] = await Promise.all([
+    client.from("store_onboarding").select("items, notes, updated_at").eq("store_id", id).maybeSingle(),
+    client.from("store_training").select("user_id, module").eq("store_id", id),
+    client.from("staff_terms").select("user_id").eq("store_id", id),
+    client.from("store_nps").select("score, comment, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(5),
+  ]);
   const [{ data: controls }, { data: sales }, { data: payouts }, { data: blockHistory }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
     client.from("sales").select("id, status, sale_amount_cents").eq("store_id", id).limit(5000),
@@ -144,6 +151,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <Data label="CEP" value={registration.postal_code ? registration.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
             </div>
           </section>}
+          <section className="detail-card" id="credenciamento">
+            <h2>Credenciamento</h2><p>Checklist da entrada da loja no crediário.{query.credenciamento ? " Salvo." : ""}</p>
+            <form action={saveOnboarding} className="decision-form">
+              <input type="hidden" name="store_id" value={id} />
+              {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Conta de repasse validada"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
+              <textarea name="notes" rows={2} maxLength={2000} defaultValue={onboarding?.notes ?? ""} placeholder="Observações" />
+              <button className="button-secondary" type="submit">Salvar checklist</button>
+            </form>
+            <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
+          </section>
           <section className="detail-card" id="notas">
             <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
             <form action={saveStoreNotes} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
