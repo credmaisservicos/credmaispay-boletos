@@ -4,7 +4,7 @@ import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
-import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -22,7 +22,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
   const group = GROUPS.find((item) => item.key === params.status)
-    ?? (params.status ? { key: params.status, label: params.status, statuses: [params.status] } : GROUPS[0]);
+    ?? (params.status && APPLICATION_STATUS_LABELS[params.status] ? { key: params.status, label: APPLICATION_STATUS_LABELS[params.status], statuses: [params.status] } : GROUPS[0]);
 
   const result = await loadApplicationRows(client, { storeId, limit: 500, ascending: false });
   const matchesQuery = result.rows.filter((row) => !q

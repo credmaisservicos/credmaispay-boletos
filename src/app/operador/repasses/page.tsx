@@ -71,7 +71,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             <td>{payout.source === "entry" ? "Entrada" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{payout.attempts} tentativa(s)</small></td>
-            <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? <code className="text-[10px]">{payout.last_error_code}</code> : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : "—"}</td>
+            <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? <code className="text-[11px]">{payout.last_error_code}</code> : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : "—"}</td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
             <td>{(payout.status === "failed" || payout.status === "processing") && <form action={retryStorePayout}><input type="hidden" name="payout_id" value={payout.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> {payout.status === "processing" ? "Reconsultar" : "Reenviar"}</button></form>}</td>
           </tr>;
