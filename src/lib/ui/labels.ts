@@ -72,6 +72,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "fee.paid": "Mensalidade paga (banco)",
   "fee.paid_manual": "Mensalidade paga (baixa manual)",
   "fee.cancelled": "Mensalidade cancelada",
+  "portal.link_created": "Link do cliente gerado",
+  "portal.link_revoked": "Link do cliente revogado",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {

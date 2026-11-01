@@ -6,6 +6,7 @@ import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
+import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -45,6 +46,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const { data: portalLink } = sale
+    ? await client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
@@ -153,6 +157,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>}
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
+        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
 
         <section className="detail-card">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>

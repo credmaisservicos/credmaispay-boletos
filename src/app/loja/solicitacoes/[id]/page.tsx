@@ -5,6 +5,7 @@ import { completeSale } from "@/app/actions/applications";
 import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
+import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -49,6 +50,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const { data: portalLink } = sale
+    ? await client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const approvalValid = decision?.action === "approved" && decision.valid_until >= today;
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const activeDocuments = (documents ?? []).filter((document) => document.active);
@@ -150,6 +154,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </section>}
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
+        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>

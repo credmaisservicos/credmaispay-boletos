@@ -756,3 +756,21 @@ a.sidebar-account[aria-current="page"] strong { color: var(--brand); }
 
 .payout-filters { flex-wrap: wrap; }
 .payout-filters select, .payout-filters input[type="date"] { min-height: 36px; padding: 0 10px; border: 1px solid var(--line, #d9dde3); border-radius: 9px; background: #fff; font-size: 12px; }
+
+/* Customer portal (public link) */
+.portal-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 16px 40px; background: #f3f6fb; }
+.portal-card { width: 100%; max-width: 640px; padding: 18px; border: 1px solid #e3e8ef; border-radius: 16px; background: #fff; }
+.portal-card h1 { margin: 6px 0; font-size: 22px; }
+.portal-card h2 { margin: 0 0 8px; font-size: 16px; }
+.portal-card p { margin: 6px 0; font-size: 13px; line-height: 1.55; }
+.portal-logo { width: 150px; height: auto; margin-bottom: 10px; }
+.portal-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.portal-summary div { padding: 10px; border-radius: 12px; background: #f3f6fb; }
+.portal-summary small { display: block; color: #5f6773; font-size: 11px; }
+.portal-summary strong { font-size: 15px; }
+.portal-installments { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.portal-installments li { padding: 12px; border: 1px solid #e3e8ef; border-radius: 12px; }
+.portal-installments li.is-late { border-color: #f1b4b4; background: #fff7f7; }
+.portal-installments li.is-paid { opacity: .75; }
+.portal-installment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+@media (max-width: 480px) { .portal-summary { grid-template-columns: 1fr; } }
