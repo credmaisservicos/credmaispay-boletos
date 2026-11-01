@@ -248,7 +248,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <section className="detail-card" id="documentos">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>
           <div className="documents-list-light">
-            {activeDocuments.map((document) => { const flag = flagByDocument.get(document.id); return <div key={document.id} className={`document-row ${flag ? "is-flagged" : ""}`}>
+            {activeDocuments.map((document) => { const flag = flagByDocument.get(document.id); return <div key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
               <div className="document-link">
                 <a className="document-link-main" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></a>
                 <span className="inline-actions !gap-2"><DocumentPreview id={document.id} mime={document.mime_type} /><a className="table-link !text-[11px]" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">Abrir</a></span>

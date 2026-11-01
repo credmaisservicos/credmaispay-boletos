@@ -195,7 +195,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
           <div className="documents-list-light">
-            {activeDocuments.map((document) => <div key={document.id} className={`document-row ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+            {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
               <small>Abrir</small>
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}</div>)}
