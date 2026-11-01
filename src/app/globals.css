@@ -1248,6 +1248,9 @@ details > summary { font-size: 11px; }
   .page-content { padding: 16px 12px 28px; }
   .page-content table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .page-content .overflow-x-auto > table { display: table; }
+  .page-content table:not(.overflow-x-auto > table) { min-width: 0 !important; width: auto; }
+  .dashboard-shell { overflow-x: clip; }
+  .chip-row { max-width: 100%; }
   .panel, .detail-card, .form-panel { max-width: 100%; }
   .page-heading { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; }
   .page-heading h1 { font-size: 26px; }
