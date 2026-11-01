@@ -84,6 +84,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
             </div>)}</div>
           </section>
+          <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p>
+            {(!activity || activity.length === 0) ? <span className="status-explainer">Nenhum evento registrado.</span>
+              : <ol className="timeline">{activity.map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>}
+          </section>
         </div>
 
         <aside className="grid gap-3">
@@ -118,7 +122,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
             <div className="mt-4">{store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>
-          <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p><div className="documents-list-light">{(activity ?? []).map((event, index) => <div className="document-link" key={`${event.event_type}-${index}`}><span className="document-link-main"><span>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</span></span><small>{formatDateTime(event.created_at)}</small></div>)}{(!activity || activity.length === 0) && <span className="status-explainer">Nenhum evento registrado.</span>}</div></section>
         </aside>
       </div>
   </div>;
