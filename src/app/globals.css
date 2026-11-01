@@ -780,3 +780,93 @@ a.sidebar-account[aria-current="page"] strong { color: var(--brand); }
 .portal-installments li.is-paid { opacity: .75; }
 .portal-installment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 @media (max-width: 480px) { .portal-summary { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------------------------------------------
+   Density pass (both panels): compact controls, consistent forms, tighter cards and lists.
+   ------------------------------------------------------------------------------------------------ */
+input, select, textarea, button { font: inherit; }
+.form-field { gap: 5px; margin: 0 0 11px; }
+.form-field label { font-size: 11px; }
+.form-field input, .form-field select, .form-field textarea,
+.decision-form select, .decision-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #dfe3e8; border-radius: 9px; background: #fff; color: var(--ink); font-size: 12px;
+}
+.form-field textarea, .decision-form textarea { height: auto; min-height: 72px; padding: 8px 10px !important; border: 1px solid #dfe3e8; border-radius: 9px; font-size: 12px; line-height: 1.55; resize: vertical; }
+.form-field input[type="file"] { height: auto; padding: 7px 9px; border-style: dashed; font-size: 11px; }
+.form-field small, .form-microcopy { font-size: 11px; line-height: 1.45; }
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: var(--brand); outline: 2px solid color-mix(in srgb, var(--brand) 18%, transparent); outline-offset: 0; }
+.percent-input input { height: 36px; border-radius: 9px; font-size: 12px; }
+.detail-card label, .panel label, .boleto-form label, .cancel-confirm { font-size: 11px; }
+.detail-card input[type="checkbox"], .panel input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--brand); vertical-align: -2px; }
+details > summary { font-size: 11px; }
+.boleto-details summary, .cancel-details summary { list-style-position: inside; }
+
+/* Forms: grids instead of one field per line; buttons sized to their label. */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 12px; }
+.form-grid-address { display: grid; grid-template-columns: minmax(100px, .8fr) minmax(200px, 2.2fr) minmax(80px, .6fr) minmax(140px, 1.2fr); gap: 0 12px; }
+.decision-form { gap: 10px; }
+.decision-form .button-primary { width: auto; justify-self: start; padding: 0 18px; }
+.side-stack .decision-form .button-primary, .decision-dark-card .decision-form .button-primary, aside .decision-form .button-primary { width: 100%; justify-self: stretch; }
+.rates-grid, .settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
+
+/* Cards and panels. */
+.detail-card { padding: 16px; }
+.detail-card h2 { font-size: 14px; }
+.detail-card > p { margin: 4px 0 12px; }
+.detail-card + .detail-card { margin-top: 10px; }
+.form-panel-heading { gap: 10px; margin-bottom: 12px; }
+.form-step { width: 30px; height: 30px; flex-basis: 30px; border-radius: 9px; }
+.detail-main { gap: 12px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, .9fr); }
+.side-stack, aside.grid { gap: 10px; }
+.detail-data-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; }
+.data-item small { margin-bottom: 2px; }
+.data-item strong { font-size: 12px; }
+.status-steps { margin-bottom: 12px; padding: 6px; }
+.status-steps li { padding: 4px 8px; }
+.info-banner { max-width: none; margin: 0 0 10px; padding: 9px 12px; }
+.form-error { margin-bottom: 10px; padding: 9px 12px; }
+.page-content { padding: 18px 22px 36px; }
+.page-heading { margin: 0 0 14px; }
+.page-heading p { margin-top: 5px; max-width: 900px; }
+.metric-card { min-height: 74px; padding: 12px 14px; }
+.metric-value { margin-top: 7px; font-size: 21px; }
+.empty-state { padding: 26px 16px; }
+
+/* Lists: one line per item where possible. */
+.documents-list-light { gap: 5px; }
+.document-link { padding: 7px 10px; border-radius: 9px; }
+.timeline li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; padding-bottom: 8px; }
+.timeline li > span { grid-column: 1 / -1; }
+.timeline small { white-space: nowrap; }
+.action-item { padding: 8px 10px; }
+.member-list { display: grid; gap: 6px; }
+.member-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; }
+.member-avatar { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #e8edf4; color: #344050; font-size: 11px; font-weight: 800; }
+.member-main { display: grid; gap: 2px; min-width: 0; }
+.member-main strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.member-main small { color: var(--muted); font-size: 11px; }
+.data-table th { padding: 8px 9px; font-size: 10px; }
+.data-table td { padding: 9px; }
+.installment-table th, .installment-table td { padding: 8px 7px; }
+
+/* Sidebar: grouped sections and scrolling when the menu is taller than the screen. */
+.sidebar-nav { overflow-y: auto; scrollbar-width: thin; gap: 1px; }
+.sidebar-group-label { padding: 9px 10px 3px; color: #8a929d; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rail-button { min-height: 31px; }
+.sidebar-workspace { margin-bottom: 8px; }
+.sidebar-brand { margin-bottom: 8px; }
+
+/* Two-column settings pages on wide screens. */
+.settings-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.settings-columns > .detail-card { margin: 0 !important; }
+.settings-columns > .is-wide { grid-column: 1 / -1; }
+
+@media (max-width: 1100px) {
+  .settings-columns { grid-template-columns: 1fr; }
+  .form-grid-address { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .detail-main { grid-template-columns: 1fr; }
+  .sidebar-group-label { display: none; }
+  .page-content { padding: 14px 14px 30px; }
+}

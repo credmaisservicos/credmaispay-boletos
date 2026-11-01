@@ -38,57 +38,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
     {params.erro && !["tarifas", "contato", "cobranca", "contrato"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
-    <section className="detail-card mb-3">
-      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Comissão e mensalidade das lojas</h2><p>Receitas da CredMaisPay sobre as lojas.</p></div></div>
-      <form action={savePlatformFees} className="decision-form">
-        <div className="rates-grid">
-          <div className="form-field"><label htmlFor="commission_percent">Comissão sobre o valor do produto</label><div className="percent-input"><input id="commission_percent" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.commission_rate_bps ?? 500)} required /><span>%</span></div><small className="form-microcopy">Descontada dos repasses da venda. Ex.: venda de {formatCents(100_000)} → comissão de {formatCents(Math.round(100_000 * (settings?.commission_rate_bps ?? 500) / 10000))}.</small></div>
-          <div className="form-field"><label htmlFor="trial_days">Dias grátis após o cadastro</label><input id="trial_days" name="trial_days" type="number" min={0} max={365} defaultValue={settings?.trial_days ?? 30} required /><small className="form-microcopy">Depois deles cobra o setup e começa a mensalidade.</small></div>
-          <div className="form-field"><label htmlFor="setup_fee">Setup (R$, cobrado uma vez)</label><input id="setup_fee" name="setup_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.setup_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Vence no fim do período grátis.</small></div>
-          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Todo mês no mesmo dia, a partir do fim do período grátis.</small></div>
-          <div className="form-field"><label htmlFor="setup_block_days">Bloquear a loja após (dias de setup em atraso)</label><input id="setup_block_days" name="setup_block_days" type="number" min={0} max={90} defaultValue={settings?.setup_block_days ?? 7} required /><small className="form-microcopy">Bloqueada, a loja só acessa Mensalidade e Minha conta até pagar.</small></div>
-        </div>
-        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
-      </form>
-    </section>
-
-    <section className="detail-card mb-3">
-      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; o repasse da loja não muda.</p></div></div>
-      <form action={saveCollectionPolicy} className="decision-form">
-        <div className="rates-grid">
-          <div className="form-field"><label htmlFor="late_fee_percent">Multa por atraso (uma vez)</label><div className="percent-input"><input id="late_fee_percent" name="late_fee_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_fee_bps ?? 200)} required /><span>%</span></div><small className="form-microcopy">Até 2% (Código de Defesa do Consumidor).</small></div>
-          <div className="form-field"><label htmlFor="late_interest_percent">Juros de mora ao mês</label><div className="percent-input"><input id="late_interest_percent" name="late_interest_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_interest_monthly_bps ?? 100)} required /><span>%</span></div><small className="form-microcopy">Até 1% ao mês, proporcional aos dias de atraso.</small></div>
-          <div className="form-field"><label htmlFor="reminder_days_before">Lembrete antes do vencimento (dias)</label><input id="reminder_days_before" name="reminder_days_before" type="number" min={0} max={10} defaultValue={settings?.reminder_days_before ?? 0} /><small className="form-microcopy">0 = só no dia do vencimento.</small></div>
-          <div className="form-field"><label htmlFor="overdue_reminder_days">Lembretes após o vencimento (dias)</label><input id="overdue_reminder_days" name="overdue_reminder_days" defaultValue={((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} placeholder="3, 7, 15" /><small className="form-microcopy">Até 5 valores entre 1 e 60, separados por vírgula.</small></div>
-        </div>
-        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar régua de cobrança</button></div>
-      </form>
-    </section>
-
-    <section className="detail-card mb-3" id="contrato">
-      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contrato do cliente</h2><p>{template ? `Versão ${template.version} em uso desde ${formatDateTime(template.created_at)}.` : "Nenhum modelo cadastrado: as vendas ficam sem contrato até você salvar um."} Cada venda nova gera o contrato com este texto; o cliente aceita pelo link do cliente.</p></div></div>
-      <form action={saveContractTemplate} className="decision-form">
-        <div className="form-field"><label htmlFor="contract-body">Texto do modelo</label><textarea id="contract-body" name="body" rows={16} defaultValue={template?.body ?? DEFAULT_CONTRACT_TEMPLATE} minLength={50} maxLength={50000} required /></div>
-        <p className="form-microcopy">Campos preenchidos automaticamente: {CONTRACT_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
-        {!template && <p className="decision-error">O texto inicial é só um modelo. Revise com o jurídico antes de salvar e usar com clientes.</p>}
-        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar nova versão do contrato</button></div>
-      </form>
-    </section>
-
-    <section className="detail-card mb-3">
-      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (beneficiária dos boletos) impressos no carnê do cliente. Campos vazios não aparecem.</p></div></div>
-      <form action={saveBeneficiaryContact} className="decision-form">
-        <div className="rates-grid">
-          <div className="form-field"><label htmlFor="beneficiary_legal_name">Razão social</label><input id="beneficiary_legal_name" name="legal_name" maxLength={180} defaultValue={settings?.beneficiary_legal_name ?? ""} /></div>
-          <div className="form-field"><label htmlFor="beneficiary_cnpj">CNPJ</label><input id="beneficiary_cnpj" name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={settings?.beneficiary_cnpj ?? ""} /></div>
-          <div className="form-field"><label htmlFor="support_phone">Telefone de atendimento</label><input id="support_phone" name="phone" type="tel" maxLength={30} defaultValue={settings?.support_phone ?? ""} /></div>
-          <div className="form-field"><label htmlFor="support_email">E-mail de atendimento</label><input id="support_email" name="email" type="email" maxLength={254} defaultValue={settings?.support_email ?? ""} /></div>
-        </div>
-        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar contato</button></div>
-      </form>
-    </section>
-
-    <div className="detail-main">
+    <div className="detail-main mb-3">
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Taxas padrão por frequência</h2><p>Acréscimo por parcela sobre o valor integral aprovado.</p></div></div>
         <form action={saveDefaultAddonRate} className="decision-form">
@@ -115,6 +65,58 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
           })}</tbody>
         </table>
       </section>
+    </div>
+    <div className="settings-columns">
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Comissão e mensalidade das lojas</h2><p>Receitas da CredMaisPay sobre as lojas.</p></div></div>
+      <form action={savePlatformFees} className="decision-form">
+        <div className="rates-grid">
+          <div className="form-field"><label htmlFor="commission_percent">Comissão sobre o valor do produto</label><div className="percent-input"><input id="commission_percent" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.commission_rate_bps ?? 500)} required /><span>%</span></div><small className="form-microcopy">Descontada dos repasses da venda. Ex.: venda de {formatCents(100_000)} → comissão de {formatCents(Math.round(100_000 * (settings?.commission_rate_bps ?? 500) / 10000))}.</small></div>
+          <div className="form-field"><label htmlFor="trial_days">Dias grátis após o cadastro</label><input id="trial_days" name="trial_days" type="number" min={0} max={365} defaultValue={settings?.trial_days ?? 30} required /><small className="form-microcopy">Depois deles cobra o setup e começa a mensalidade.</small></div>
+          <div className="form-field"><label htmlFor="setup_fee">Setup (R$, cobrado uma vez)</label><input id="setup_fee" name="setup_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.setup_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Vence no fim do período grátis.</small></div>
+          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Todo mês no mesmo dia, a partir do fim do período grátis.</small></div>
+          <div className="form-field"><label htmlFor="setup_block_days">Bloquear a loja após (dias de setup em atraso)</label><input id="setup_block_days" name="setup_block_days" type="number" min={0} max={90} defaultValue={settings?.setup_block_days ?? 7} required /><small className="form-microcopy">Bloqueada, a loja só acessa Mensalidade e Minha conta até pagar.</small></div>
+        </div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
+      </form>
+    </section>
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; o repasse da loja não muda.</p></div></div>
+      <form action={saveCollectionPolicy} className="decision-form">
+        <div className="rates-grid">
+          <div className="form-field"><label htmlFor="late_fee_percent">Multa por atraso (uma vez)</label><div className="percent-input"><input id="late_fee_percent" name="late_fee_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_fee_bps ?? 200)} required /><span>%</span></div><small className="form-microcopy">Até 2% (Código de Defesa do Consumidor).</small></div>
+          <div className="form-field"><label htmlFor="late_interest_percent">Juros de mora ao mês</label><div className="percent-input"><input id="late_interest_percent" name="late_interest_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_interest_monthly_bps ?? 100)} required /><span>%</span></div><small className="form-microcopy">Até 1% ao mês, proporcional aos dias de atraso.</small></div>
+          <div className="form-field"><label htmlFor="reminder_days_before">Lembrete antes do vencimento (dias)</label><input id="reminder_days_before" name="reminder_days_before" type="number" min={0} max={10} defaultValue={settings?.reminder_days_before ?? 0} /><small className="form-microcopy">0 = só no dia do vencimento.</small></div>
+          <div className="form-field"><label htmlFor="overdue_reminder_days">Lembretes após o vencimento (dias)</label><input id="overdue_reminder_days" name="overdue_reminder_days" defaultValue={((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} placeholder="3, 7, 15" /><small className="form-microcopy">Até 5 valores entre 1 e 60, separados por vírgula.</small></div>
+        </div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar régua de cobrança</button></div>
+      </form>
+    </section>
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (beneficiária dos boletos) impressos no carnê do cliente. Campos vazios não aparecem.</p></div></div>
+      <form action={saveBeneficiaryContact} className="decision-form">
+        <div className="rates-grid">
+          <div className="form-field"><label htmlFor="beneficiary_legal_name">Razão social</label><input id="beneficiary_legal_name" name="legal_name" maxLength={180} defaultValue={settings?.beneficiary_legal_name ?? ""} /></div>
+          <div className="form-field"><label htmlFor="beneficiary_cnpj">CNPJ</label><input id="beneficiary_cnpj" name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={settings?.beneficiary_cnpj ?? ""} /></div>
+          <div className="form-field"><label htmlFor="support_phone">Telefone de atendimento</label><input id="support_phone" name="phone" type="tel" maxLength={30} defaultValue={settings?.support_phone ?? ""} /></div>
+          <div className="form-field"><label htmlFor="support_email">E-mail de atendimento</label><input id="support_email" name="email" type="email" maxLength={254} defaultValue={settings?.support_email ?? ""} /></div>
+        </div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar contato</button></div>
+      </form>
+    </section>
+
+    <section className="detail-card is-wide" id="contrato">
+      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contrato do cliente</h2><p>{template ? `Versão ${template.version} em uso desde ${formatDateTime(template.created_at)}.` : "Nenhum modelo cadastrado: as vendas ficam sem contrato até você salvar um."} Cada venda nova gera o contrato com este texto; o cliente aceita pelo link do cliente.</p></div></div>
+      <form action={saveContractTemplate} className="decision-form">
+        <div className="form-field"><label htmlFor="contract-body">Texto do modelo</label><textarea id="contract-body" name="body" rows={16} defaultValue={template?.body ?? DEFAULT_CONTRACT_TEMPLATE} minLength={50} maxLength={50000} required /></div>
+        <p className="form-microcopy">Campos preenchidos automaticamente: {CONTRACT_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
+        {!template && <p className="decision-error">O texto inicial é só um modelo. Revise com o jurídico antes de salvar e usar com clientes.</p>}
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar nova versão do contrato</button></div>
+      </form>
+    </section>
+
     </div>
   </div>;
 }

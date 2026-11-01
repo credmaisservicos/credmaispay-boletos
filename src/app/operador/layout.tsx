@@ -9,7 +9,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const operatorRole = "membership" in context ? context.membership.operator_role ?? "admin" : "admin";
   return <AppShell area="operator" role="operator" operatorRole={operatorRole}>
     <PreviewStrip area="operator" />
-    {!mfaEnabled && <div className="info-banner mx-4 mt-3" role="status">Sua conta de operador ainda não usa verificação em duas etapas. <a href="/operador/conta" className="font-bold underline">Ativar agora</a></div>}
+    {!mfaEnabled && <div className="info-banner !mx-[22px] !mt-3 !mb-0" role="status">Sua conta de operador ainda não usa verificação em duas etapas. <a href="/operador/conta" className="font-bold underline">Ativar agora</a></div>}
     {children}
   </AppShell>;
 }

@@ -22,36 +22,56 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
 }) {
   const pathname = usePathname();
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
-  const items = area === "store" && blocked
-    ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }]
+  type Item = { href: string; label: string; icon: typeof Home };
+  const isAdmin = operatorRole === "admin";
+  const groups: { label: string; items: Item[] }[] = area === "store" && blocked
+    ? [{ label: "Acesso limitado", items: [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] }]
     : area === "operator"
     ? [
-      { href: "/operador/fila", label: "Fila de análise", icon: Home },
-      { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
-      { href: "/operador/lojas", label: "Lojas", icon: Store },
-      { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
-      { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
-      { href: "/operador/vencidas", label: "Vencidas e cobrança", icon: CalendarX2 },
-      { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
-      { href: "/operador/repasses", label: "Repasses", icon: Banknote },
-      { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
-      { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
-      { href: "/operador/restricoes", label: "Restrições de CPF", icon: ShieldAlert },
-      ...(operatorRole === "admin" ? [{ href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle }, { href: "/operador/mensagens", label: "Mensagens ao cliente", icon: Mail }] : []),
-      ...(operatorRole === "admin" ? [{ href: "/operador/configuracoes", label: "Política de crédito", icon: Percent }, { href: "/operador/equipe", label: "Equipe", icon: Users }] : []),
-      { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
-      { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
+      { label: "Análise de crédito", items: [
+        { href: "/operador/fila", label: "Fila de análise", icon: Home },
+        { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
+        { href: "/operador/restricoes", label: "Restrições de CPF", icon: ShieldAlert },
+      ] },
+      { label: "Cobrança e financeiro", items: [
+        { href: "/operador/vencidas", label: "Vencidas e cobrança", icon: CalendarX2 },
+        { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
+        { href: "/operador/repasses", label: "Repasses", icon: Banknote },
+        { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
+      ] },
+      { label: "Lojas e resultados", items: [
+        { href: "/operador/lojas", label: "Lojas", icon: Store },
+        { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
+        { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
+        { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
+      ] },
+      { label: "Sistema", items: [
+        ...(isAdmin ? [
+          { href: "/operador/configuracoes", label: "Política de crédito", icon: Percent },
+          { href: "/operador/mensagens", label: "Mensagens ao cliente", icon: Mail },
+          { href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle },
+          { href: "/operador/equipe", label: "Equipe", icon: Users },
+        ] : []),
+        { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
+        { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
+      ] },
     ]
     : [
-      { href: "/loja", label: "Visão geral", icon: Home },
-      { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
-      { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-      { href: "/loja/repasses", label: "Repasses", icon: Banknote },
-      { href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt },
-      { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
-      { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy },
-      // Team management is for the store admin only; the page re-checks the role.
-      ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
+      { label: "Vendas", items: [
+        { href: "/loja", label: "Visão geral", icon: Home },
+        { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
+        { href: "/loja/clientes", label: "Clientes", icon: UserRound },
+      ] },
+      { label: "Financeiro", items: [
+        { href: "/loja/repasses", label: "Repasses", icon: Banknote },
+        { href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt },
+      ] },
+      { label: "Loja", items: [
+        { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
+        // Team management is for the store admin only; the page re-checks the role.
+        ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
+        { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy },
+      ] },
     ];
 
   return <div className="dashboard-shell">
@@ -66,12 +86,14 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
         <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
-          {area === "store" && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={15} /><span>Nova solicita\u00e7\u00e3o</span></Link>}
-          <span className="sidebar-section-label">{"\u00c1rea de trabalho"}</span>
-          {items.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
-            return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={17} /><span>{label}</span></Link>;
-          })}
+          {area === "store" && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={15} /><span>Nova solicitação</span></Link>}
+          {groups.map((group) => <div key={group.label} className="grid gap-px">
+            <span className="sidebar-group-label">{group.label}</span>
+            {group.items.map(({ href, label, icon: Icon }) => {
+              const active = pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
+              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span></Link>;
+            })}
+          </div>)}
           <span className="rail-spacer" />
         </nav>
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>

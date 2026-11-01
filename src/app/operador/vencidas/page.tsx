@@ -102,22 +102,18 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
       {error && <ErrorNote>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
-      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1320px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th>Lembretes de atraso</th><th>Contato</th><th>Último contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1020px]">
+        <thead><tr><th>Cliente / loja</th><th>Parcela e vencimento</th><th>Valor / atualizado</th><th>Lembretes</th><th>Contato com o cliente</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{visible.map(({ item, sale, late }) => {
           const customer = customerById.get(sale?.customerId ?? "");
           const phone = customer?.phone.replace(/\D/g, "") ?? "";
           const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
           return <tr key={item.id} className={late > 30 ? "is-priority" : ""}>
-            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
-            <td>{item.installment_number}/{sale?.installmentCount ?? "—"}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
-            <td className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{late} dia{late === 1 ? "" : "s"} de atraso</small></td>
-            <td className="font-bold">{formatCents(item.amount_cents)}</td>
-            <td className="font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>multa + juros</small></td>
-            <td>{reminderDays.map((days) => <small key={days}>{days} dias: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : `em ${formatDay(addDays(item.due_on, days))}`}</small>)}</td>
-            <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : "—"}<small>{customer?.email ?? ""}</small></td>
-            <td>{lastContact.get(item.sale_id) ? <>{contactSummary(lastContact.get(item.sale_id)!)}<small>{formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))}</small></> : <span className="text-muted">Nenhum</span>}</td>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
+            <td><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small></td>
+            <td className="font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
+            <td>{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
+            <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
             <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} /></td>
           </tr>;
         })}</tbody>
