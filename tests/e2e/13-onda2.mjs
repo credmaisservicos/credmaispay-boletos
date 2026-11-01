@@ -88,10 +88,9 @@ try {
   const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");
   const contacts = await service("POST", "/rest/v1/rpc/customer_login_contacts", { p_cpf: CPF });
   if (Array.isArray(contacts.data) && contacts.data.length) {
-    const code = String(100000 + (randomBytes(3).readUIntBE(0, 3) % 900000));
+    // Session created directly by the service (the code login has an hourly limit; test 08 covers it).
     const token = randomBytes(32).toString("base64url");
-    await service("POST", "/rest/v1/rpc/start_customer_login", { p_cpf: CPF, p_code_hash: hash(code) });
-    await service("POST", "/rest/v1/rpc/verify_customer_login", { p_cpf: CPF, p_code_hash: hash(code), p_token_hash: createHash("sha256").update(token).digest("hex"), p_user_agent: "qa" });
+    await service("POST", "/rest/v1/customer_sessions", { cpf: CPF, token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
     const anon = (name, body) => call("POST", `/rest/v1/rpc/${name}`, { body });
     check("aparelhos conectados", ((await anon("customer_sessions_list", { p_token: token })).data ?? []).some((row) => row.current));
     check("exportação dos próprios dados", Array.isArray((await anon("customer_self_export", { p_token: token })).data?.cadastro));
