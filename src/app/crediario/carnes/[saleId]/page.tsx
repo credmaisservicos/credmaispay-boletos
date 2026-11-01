@@ -24,7 +24,7 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
     client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
       .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
     client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, logo_path").eq("id", sale.store_id).maybeSingle(),
-    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
   const beneficiary: CarnetBeneficiary | null = contact ? { legal_name: contact.beneficiary_legal_name, cnpj: contact.beneficiary_cnpj, phone: contact.support_phone, email: contact.support_email } : null;
   if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
@@ -50,6 +50,7 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
           installments={(installments ?? []) as CarnetInstallment[]}
           backHref={backHref}
           beneficiary={beneficiary}
+          latePolicy={contact ? { lateFeeBps: Number(contact.late_fee_bps), lateInterestMonthlyBps: Number(contact.late_interest_monthly_bps) } : null}
         />
       </div>
     </div>

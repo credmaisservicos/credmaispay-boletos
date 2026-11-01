@@ -3,6 +3,7 @@ import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react
 import { retryNotification } from "@/app/actions/applications";
 import { BillingTabs } from "@/components/billing/billing-tabs";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
@@ -15,7 +16,6 @@ const STATUS = {
   failed: { label: "Falhou", tone: "status-declined" },
   cancelled: { label: "Cancelada", tone: "status-review" },
 } as Record<string, { label: string; tone: string }>;
-const KIND: Record<string, string> = { due: "No vencimento", overdue_3: "3 dias de atraso", overdue_7: "7 dias de atraso" };
 const FILTERS = [
   { key: "falhas", label: "Falhas", statuses: ["failed"] },
   { key: "programadas", label: "Programadas", statuses: ["scheduled"] },
@@ -65,7 +65,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Fila de lembretes</h1><p>Lembretes por e-mail e WhatsApp: no vencimento e com 3 e 7 dias de atraso. Falhas podem ser reagendadas manualmente.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Fila de lembretes</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Política de crédito). Falhas podem ser reagendadas manualmente.</p></div></div>
     <BillingTabs active="lembretes" />
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}
@@ -97,7 +97,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
             <td>{storeName.get(job.store_id) ?? "Loja"}</td>
             <td>{installment ? <>{installment.installment_number}/{sale?.installmentCount ?? "—"} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
-            <td>{KIND[job.reminder_kind] ?? job.reminder_kind}</td>
+            <td>{reminderKindLabel(job.reminder_kind)}</td>
             <td>{job.channel === "email" ? "E-mail" : "WhatsApp"}</td>
             <td>{formatDay(job.scheduled_on)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>

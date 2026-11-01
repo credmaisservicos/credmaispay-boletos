@@ -1,6 +1,6 @@
 import { Percent, ReceiptText, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
-import { saveBeneficiaryContact, savePlatformFees } from "@/app/actions/fees";
+import { saveBeneficiaryContact, saveCollectionPolicy, savePlatformFees } from "@/app/actions/fees";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -8,10 +8,10 @@ import { formatCents, formatDateTime } from "@/lib/ui/labels";
 const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
-export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string }> }) {
+export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string }> }) {
   const { client } = await requireOperator();
   const [{ data: settings }, params] = await Promise.all([
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, updated_at").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days, updated_at").eq("singleton", true).maybeSingle(),
     searchParams,
   ]);
   const rates: Record<PaymentFrequency, number> = {
@@ -26,9 +26,11 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
     {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), os valores, os dias grátis (0 a 365) e os dias para bloqueio (0 a 90).</div>}
+    {params.cobranca && <div className="info-banner" role="status">Régua de cobrança atualizada. Vale para os próximos lembretes e para as baixas daqui em diante.</div>}
+    {params.erro === "cobranca" && <div className="form-error mb-4" role="alert">Confira a multa (0% a 2%), os juros (0% a 1% ao mês), o lembrete antes (0 a 10 dias) e até 5 lembretes após (1 a 60 dias).</div>}
     {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
-    {params.erro && !["tarifas", "contato"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.erro && !["tarifas", "contato", "cobranca"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <section className="detail-card mb-3">
       <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Comissão e mensalidade das lojas</h2><p>Receitas da CredMaisPay sobre as lojas.</p></div></div>
@@ -41,6 +43,19 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
           <div className="form-field"><label htmlFor="setup_block_days">Bloquear a loja após (dias de setup em atraso)</label><input id="setup_block_days" name="setup_block_days" type="number" min={0} max={90} defaultValue={settings?.setup_block_days ?? 7} required /><small className="form-microcopy">Bloqueada, a loja só acessa Mensalidade e Minha conta até pagar.</small></div>
         </div>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
+      </form>
+    </section>
+
+    <section className="detail-card mb-3">
+      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; o repasse da loja não muda.</p></div></div>
+      <form action={saveCollectionPolicy} className="decision-form">
+        <div className="rates-grid">
+          <div className="form-field"><label htmlFor="late_fee_percent">Multa por atraso (uma vez)</label><div className="percent-input"><input id="late_fee_percent" name="late_fee_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_fee_bps ?? 200)} required /><span>%</span></div><small className="form-microcopy">Até 2% (Código de Defesa do Consumidor).</small></div>
+          <div className="form-field"><label htmlFor="late_interest_percent">Juros de mora ao mês</label><div className="percent-input"><input id="late_interest_percent" name="late_interest_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_interest_monthly_bps ?? 100)} required /><span>%</span></div><small className="form-microcopy">Até 1% ao mês, proporcional aos dias de atraso.</small></div>
+          <div className="form-field"><label htmlFor="reminder_days_before">Lembrete antes do vencimento (dias)</label><input id="reminder_days_before" name="reminder_days_before" type="number" min={0} max={10} defaultValue={settings?.reminder_days_before ?? 0} /><small className="form-microcopy">0 = só no dia do vencimento.</small></div>
+          <div className="form-field"><label htmlFor="overdue_reminder_days">Lembretes após o vencimento (dias)</label><input id="overdue_reminder_days" name="overdue_reminder_days" defaultValue={((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} placeholder="3, 7, 15" /><small className="form-microcopy">Até 5 valores entre 1 e 60, separados por vírgula.</small></div>
+        </div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar régua de cobrança</button></div>
       </form>
     </section>
 

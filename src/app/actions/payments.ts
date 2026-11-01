@@ -81,7 +81,10 @@ export async function markInstallmentPaid(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "installment_id"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: field(formData, "note") });
   if (!id.success || !parsed.success) redirect(back("erro=baixa").href);
-  const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null });
+  const receivedRaw = field(formData, "received").replace(",", ".");
+  const received = receivedRaw ? (/^\d{1,9}(\.\d{1,2})?$/.test(receivedRaw) ? Math.round(Number(receivedRaw) * 100) : Number.NaN) : null;
+  if (received !== null && (!Number.isSafeInteger(received) || received <= 0)) redirect(back("erro=baixa").href);
+  const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_received_cents: received });
   if (error) redirect(back("erro=baixa").href);
   revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");

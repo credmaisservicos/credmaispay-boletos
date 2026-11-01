@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -21,14 +22,17 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const { client } = await requireOperator();
   const params = await searchParams;
   const today = todayInBrazil();
-  const [{ data, error }, { data: summaryRows }] = await Promise.all([
+  const [{ data, error }, { data: summaryRows }, { data: settings }] = await Promise.all([
     client.from("installments")
       .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url")
       .not("status", "in", "(paid,cancelled)").lt("due_on", today)
       .order("due_on", { ascending: true }).limit(1000),
     // Total across all stores, aggregated in the database (the list itself is capped).
     client.rpc("billing_summary", { p_store_id: null }),
+    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle(),
   ]);
+  const policy = readCollectionPolicy(settings);
+  const reminderDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).slice(0, 5);
   const overdueSummary = ((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
   const overdue = data ?? [];
   const sales = await loadSaleContexts(client, overdue.map((item) => item.sale_id));
@@ -59,9 +63,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos saem no vencimento e com 3 e 7 dias de atraso.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div></div>
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
-    {params.erro && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje) e se a parcela ainda está em aberto.</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
 
     <section className="metric-grid" aria-label="Resumo das vencidas">
       <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
@@ -81,8 +85,8 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
       {error && <ErrorNote>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
-      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1040px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Lembretes de atraso</th><th>Contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1160px]">
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th>Lembretes de atraso</th><th>Contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{visible.map(({ item, sale, late }) => {
           const customer = customerById.get(sale?.customerId ?? "");
           const phone = customer?.phone.replace(/\D/g, "") ?? "";
@@ -93,9 +97,10 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td>{item.installment_number}/{sale?.installmentCount ?? "—"}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
             <td className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{late} dia{late === 1 ? "" : "s"} de atraso</small></td>
             <td className="font-bold">{formatCents(item.amount_cents)}</td>
-            <td><small>3 dias: {sentLate.has(`${item.id}:overdue_3`) ? "enviado" : late >= 3 ? "pendente" : `em ${formatDay(addDays(item.due_on, 3))}`}</small><small>7 dias: {sentLate.has(`${item.id}:overdue_7`) ? "enviado" : late >= 7 ? "pendente" : `em ${formatDay(addDays(item.due_on, 7))}`}</small></td>
+            <td className="font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>multa + juros</small></td>
+            <td>{reminderDays.map((days) => <small key={days}>{days} dias: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : `em ${formatDay(addDays(item.due_on, days))}`}</small>)}</td>
             <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : "—"}<small>{customer?.email ?? ""}</small></td>
-            <td><ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} /></td>
+            <td><ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} /></td>
           </tr>;
         })}</tbody>
       </table></div>}

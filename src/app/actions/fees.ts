@@ -112,3 +112,27 @@ export async function saveBeneficiaryContact(formData: FormData) {
   revalidatePath("/crediario/carnes/[saleId]", "page");
   redirect("/operador/configuracoes?contato=1");
 }
+
+/** Operator sets fine, monthly interest and the reminder schedule. */
+export async function saveCollectionPolicy(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const toBps = (input: string) => {
+    const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(input.trim());
+    return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
+  };
+  const fee = toBps(field(formData, "late_fee_percent"));
+  const interest = toBps(field(formData, "late_interest_percent"));
+  const before = Number(field(formData, "reminder_days_before") || "0");
+  const after = field(formData, "overdue_reminder_days").split(/[,;\s]+/).filter(Boolean).map(Number);
+  if (!Number.isInteger(fee) || fee < 0 || fee > 200 || !Number.isInteger(interest) || interest < 0 || interest > 100
+    || !Number.isInteger(before) || before < 0 || before > 10
+    || after.length > 5 || after.some((days) => !Number.isInteger(days) || days < 1 || days > 60)) {
+    redirect("/operador/configuracoes?erro=cobranca");
+  }
+  const { error } = await context.client.rpc("set_collection_policy", { p_late_fee_bps: fee, p_late_interest_monthly_bps: interest, p_reminder_days_before: before, p_overdue_reminder_days: after });
+  if (error) redirect("/operador/configuracoes?erro=cobranca");
+  revalidatePath("/operador/configuracoes");
+  revalidatePath("/operador/vencidas");
+  redirect("/operador/configuracoes?cobranca=1");
+}

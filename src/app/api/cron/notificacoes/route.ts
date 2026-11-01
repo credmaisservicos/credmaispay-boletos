@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPolicy } from "@/lib/billing/late-charges";
 import { logger } from "@/lib/logger";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
@@ -33,10 +34,20 @@ function formatDate(input: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${input}T12:00:00Z`));
 }
 
-/** "vence em 10 de novembro" on the due date, "venceu em ..." for late reminders. */
+const brazilToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+let policy: CollectionPolicy = readCollectionPolicy(null);
+
+/** "vence em 10 de novembro" before or on the due date, "venceu em ..." for late reminders. */
 function dueSentence(job: NotificationJob) {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  return job.reminder_kind === "due" && job.due_on >= today ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
+  return job.due_on >= brazilToday() ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
+}
+
+/** Late reminders show the policy and the amount updated to today (fine + interest). */
+function lateSentence(job: NotificationJob) {
+  const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
+  if (late <= 0) return "";
+  const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money.format((job.amount_cents + late) / 100)}.`;
 }
 
 function formatPhone(input: string) {
@@ -54,7 +65,7 @@ async function deliverEmail(job: NotificationJob) {
   const name = escapeHtml(job.customer_name.split(" ")[0] || "cliente");
   const url = new URL(job.boleto_url);
   if (url.protocol !== "https:") throw new Error("invalid_boleto_url");
-  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2><p>Olá, ${name}.</p><p>A parcela da sua compra <strong>${dueSentence(job)}</strong>.</p><p>Valor: <strong>${amount}</strong></p><p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p>${job.digitable_line ? `<p>Linha digitável:<br><strong>${escapeHtml(job.digitable_line)}</strong></p>` : ""}<p>Protocolo: ${escapeHtml(job.protocol)}</p><p style="color:#6b7078;font-size:12px">Se você já pagou, desconsidere este lembrete.</p></div>`;
+  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2><p>Olá, ${name}.</p><p>A parcela da sua compra <strong>${dueSentence(job)}</strong>.</p><p>Valor: <strong>${amount}</strong></p>${lateSentence(job) ? `<p>${escapeHtml(lateSentence(job))}</p>` : ""}<p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p>${job.digitable_line ? `<p>Linha digitável:<br><strong>${escapeHtml(job.digitable_line)}</strong></p>` : ""}<p>Protocolo: ${escapeHtml(job.protocol)}</p><p style="color:#6b7078;font-size:12px">Se você já pagou, desconsidere este lembrete.</p></div>`;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -62,7 +73,7 @@ async function deliverEmail(job: NotificationJob) {
     body: JSON.stringify({
       from,
       to: [job.customer_email],
-      subject: job.reminder_kind === "due" ? `Lembrete: seu boleto vence em ${formatDate(job.due_on)}` : `Boleto em atraso: venceu em ${formatDate(job.due_on)}`,
+      subject: job.due_on >= brazilToday() ? `Lembrete: seu boleto vence em ${formatDate(job.due_on)}` : `Boleto em atraso: venceu em ${formatDate(job.due_on)}`,
       html,
     }),
   });
@@ -82,6 +93,7 @@ async function deliverWhatsApp(job: NotificationJob) {
   const message = [
     `Olá, ${job.customer_name.split(" ")[0] || "cliente"}!`,
     `Lembrete CredMaisPay: seu boleto de ${amount} ${dueSentence(job)}.`,
+    lateSentence(job),
     `Acesse: ${boleto.toString()}`,
     job.digitable_line ? `Linha digitável: ${job.digitable_line}` : "",
     `Protocolo: ${job.protocol}`,
@@ -130,6 +142,8 @@ export async function POST(request: Request) {
     await admin.rpc("cancel_due_channel_jobs", { p_channel: "whatsapp", p_reason: "whatsapp_offline" });
   }
 
+  const { data: settings } = await admin.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  policy = readCollectionPolicy(settings);
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");

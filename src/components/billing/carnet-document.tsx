@@ -59,13 +59,15 @@ type CarnetDocumentProps = {
   backHref: string;
   demo?: boolean;
   beneficiary?: CarnetBeneficiary | null;
+  /** Fine and monthly interest after the due date, in basis points. */
+  latePolicy?: { lateFeeBps: number; lateInterestMonthlyBps: number } | null;
 };
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 
-export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary }: CarnetDocumentProps) {
+export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy }: CarnetDocumentProps) {
   const financedPrincipal = sale.sale_amount_cents - sale.entry_cents;
   const addonCents = Math.max(0, sale.total_installments_cents - financedPrincipal);
   const feePerInstallmentCents = Math.round(sale.sale_amount_cents * sale.addon_rate_bps / 10000);
@@ -148,7 +150,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
         </div>
       </section>
 
-      <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.</p>
+      <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
       {installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>
         {installments.filter((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled").map((item) => <p key={item.id}><strong>Parcela {item.installment_number}:</strong> {item.digitable_line}</p>)}

@@ -6,6 +6,7 @@ import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
+import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { addDays } from "@/lib/ui/dates";
@@ -41,9 +42,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
-  const { data: feeSettings } = application.status === "approved"
-    ? await client.from("platform_settings").select("commission_rate_bps").eq("singleton", true).maybeSingle()
-    : { data: null };
+  const { data: feeSettings } = await client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  const policy = readCollectionPolicy(feeSettings);
   const { data: installments } = sale
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
       .eq("sale_id", sale.id).order("installment_number", { ascending: true })
@@ -111,7 +111,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span></td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td><span className={`status-pill ${display.tone}`}>{display.label}</span>{display.overdue && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
             })}
           </tbody></table></div>
         </section>}
