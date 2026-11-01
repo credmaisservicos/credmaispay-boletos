@@ -4,22 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Radio } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 
-type InboxItem = {
-  id: string;
-  event_type: string;
-  application_id: string;
-  read_at: string | null;
-  created_at: string;
-};
-
-function notificationCopy(event: string, area: "operator" | "store") {
-  if (event === "application.submitted" && area === "operator") return "Nova solicitação recebida. Abra para analisar os dados e documentos.";
-  if (event === "application.approved") return "A proposta foi aprovada. Confira os termos para concluir a venda.";
-  if (event === "application.rejected") return "A proposta foi recusada. Abra a solicitação para ver o motivo.";
-  if (event === "application.needs_information") return "O operador pediu informações adicionais para esta solicitação.";
-  return "A solicitação foi atualizada.";
-}
+type InboxItem = NotificationItem;
+const notificationCopy = (item: InboxItem, area: "operator" | "store") => notificationText(item, area);
 
 export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
   const router = useRouter();
@@ -42,7 +30,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       const { data: { user } } = await client.auth.getUser();
       if (!active || !user) return;
       const [{ data }, { count }] = await Promise.all([
-        client.from("user_notifications").select("id, event_type, application_id, read_at, created_at")
+        client.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at")
           .order("created_at", { ascending: false }).limit(12),
         client.from("user_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
       ]);
@@ -61,13 +49,13 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
             setToast(entry);
             if ("Notification" in window && Notification.permission === "granted") {
               const desktopNotice = new Notification("CredMaisPay Boletos", {
-                body: notificationCopy(entry.event_type, area),
+                body: notificationCopy(entry, area),
                 tag: entry.id,
               });
               desktopNotice.onclick = () => {
                 window.focus();
                 void client.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", entry.id).is("read_at", null);
-                router.push(`${area === "operator" ? "/operador" : "/loja"}/solicitacoes/${entry.application_id}`);
+                router.push(notificationHref(entry, area));
               };
             }
             if (toastTimer) clearTimeout(toastTimer);
@@ -100,7 +88,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
     }
     setOpen(false);
     setToast(null);
-    router.push(`${area === "operator" ? "/operador" : "/loja"}/solicitacoes/${item.application_id}`);
+    router.push(notificationHref(item, area));
   }
 
   async function enableBrowserNotifications() {
@@ -122,10 +110,11 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
         <div className="notification-items">
           {items.map((item) => <button key={item.id} className={`notification-item ${item.read_at ? "is-read" : ""}`} type="button" onClick={() => void openNotification(item)}>
             <span className="notification-item-dot" />
-            <span><strong>{notificationCopy(item.event_type, area)}</strong><small>{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at))}</small></span>
+            <span><strong>{notificationCopy(item, area)}</strong><small>{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at))}</small></span>
           </button>)}
           {items.length === 0 && <p className="notification-empty"><CheckCheck size={17} /> Nenhuma notificação por enquanto.</p>}
         </div>
+        <a className="notification-enable" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</a>
         {browserPermission === "default" && "Notification" in window && <button className="notification-enable" type="button" onClick={() => void enableBrowserNotifications()}>Ativar alertas do navegador</button>}
         {browserPermission === "denied" && <p className="notification-permission-note">Alertas do navegador bloqueados. As notificações continuam guardadas aqui.</p>}
       </section>}
@@ -134,7 +123,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       <Radio size={13} /> {connected ? "Ao vivo" : "Conectando"}
     </span>
     {toast && <button className="live-toast" type="button" onClick={() => void openNotification(toast)} role="status" aria-live="polite">
-      <span className="live-toast-dot" /><span>{notificationCopy(toast.event_type, area)}</span><small>Abrir</small>
+      <span className="live-toast-dot" /><span>{notificationCopy(toast, area)}</span><small>Abrir</small>
     </button>}
   </>;
 }

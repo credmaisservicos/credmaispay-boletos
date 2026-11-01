@@ -1,0 +1,38 @@
+/** Text and link of an in-app notification (shared by the bell and the notifications page). */
+export type NotificationItem = {
+  id: string;
+  event_type: string;
+  application_id: string | null;
+  href: string | null;
+  details: Record<string, unknown> | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+const money = (value: unknown) => typeof value === "number" || typeof value === "string"
+  ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value) / 100)
+  : "";
+
+export function notificationText(item: Pick<NotificationItem, "event_type" | "details">, area: "operator" | "store") {
+  const details = item.details ?? {};
+  switch (item.event_type) {
+    case "application.submitted": return area === "operator" ? "Nova solicitação recebida. Abra para analisar os dados e documentos." : "Solicitação enviada para análise.";
+    case "application.approved": return "A solicitação foi aprovada. Confira os termos para concluir a venda.";
+    case "application.rejected": return "A solicitação foi recusada. Abra para ver o motivo.";
+    case "application.needs_information": return "O operador pediu informações adicionais para esta solicitação.";
+    case "payout.created": return `Novo repasse de ${money(details.amount_cents)}: o cliente pagou ${details.source === "entry" ? "a entrada" : details.source === "agreement" ? "uma parcela do acordo" : "uma parcela"}.`;
+    case "payout.failed": return `Repasse de ${money(details.amount_cents)} com falha. Revise e reenvie.`;
+    case "payment.review": return "Pagamento recebido com valor diferente do esperado. Confira na auditoria.";
+    case "agreement.created": return "A CredMaisPay fez um acordo de renegociação com um cliente desta loja.";
+    case "fee.created": return `${details.kind === "setup" ? "Setup do sistema" : "Mensalidade"} de ${money(details.amount_cents)} gerado(a). Pague em Mensalidade.`;
+    case "sale.cancelled": return "Uma venda foi cancelada pela CredMaisPay.";
+    default: return "Há uma atualização para você.";
+  }
+}
+
+/** Only relative paths of the user's own panel are followed. */
+export function notificationHref(item: Pick<NotificationItem, "href" | "application_id">, area: "operator" | "store") {
+  const prefix = area === "operator" ? "/operador" : "/loja";
+  if (item.href && item.href.startsWith(`${prefix}/`) && !item.href.startsWith("//")) return item.href;
+  return item.application_id ? `${prefix}/solicitacoes/${item.application_id}` : `${prefix}/notificacoes`;
+}
