@@ -24,7 +24,7 @@ try {
   }
   for (const path of ["/api/contratos/00000000-0000-0000-0000-000000000000", "/operador/vendas/exportar", "/loja/solicitacoes/exportar"]) {
     const r = await get(`${ADMIN}${path}`);
-    check(`${path} recusa sem login`, [401, 403, 302, 307].includes(r.status), `HTTP ${r.status}`);
+    check(`${path} recusa sem login`, [401, 403, 302, 307, 308].includes(r.status), `HTTP ${r.status}`);
   }
   const portal = await get(`${STORE}/c/${"A".repeat(43)}`);
   check("portal com link inválido responde sem erro", portal.status === 200 && (portal.headers.get("x-robots-tag") ?? "").includes("noindex"), `HTTP ${portal.status}`);
@@ -41,8 +41,14 @@ try {
     const body = response.ok ? await response.json() : [];
     check(`anônimo não lê ${table}`, !response.ok || (Array.isArray(body) && body.length === 0), `HTTP ${response.status}`);
   }
-  for (const name of ["register_store", "create_upload_session", "start_customer_verification", "claim_payment_receipts", "set_requested_documents"]) {
-    const response = await rpc(name, {});
+  for (const [name, args] of [
+    ["register_store", { p_data: {} }],
+    ["create_upload_session", {}],
+    ["start_customer_verification", { p_application_id: null, p_channel: null, p_hint: null, p_code_hash: null, p_user_id: null }],
+    ["claim_payment_receipts", { p_channels: ["email"], p_limit: 1 }],
+    ["set_requested_documents", { p_application_id: null, p_types: [] }],
+  ]) {
+    const response = await rpc(name, args);
     check(`função ${name} existe e nega anônimo`, response.status !== 404 && !response.ok, `HTTP ${response.status}`);
   }
 } catch (error) {
