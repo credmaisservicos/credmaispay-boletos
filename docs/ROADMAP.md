@@ -13,12 +13,13 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Régua de cobrança configurável (antes e depois do vencimento), multa e juros com valor atualizado.
 - Relatórios financeiros mensais e carteira por faixa de atraso, com CSV.
 - Portal do cliente final por link seguro (carnê, boletos, linha digitável, valor atualizado, Pix da entrada).
+- Renegociação de dívidas (acordos) preservando o repasse da loja.
 
 ## Novos módulos
 
 1. Emissão automática de boletos na conclusão da venda (G, B).
 2. Conciliação bancária: extrato × parcelas, entradas, repasses e mensalidades (G, B).
-3. Renegociação de dívidas com acordo, novo carnê e aprovação humana (G).
+3. Renegociação de dívidas com acordo e aprovação humana (feito; lembretes das parcelas do acordo ainda não) (G).
 4. Juros e multa por atraso configuráveis (feito; aplicação no boleto depende do banco) (M).
 5. Portal do cliente final: carnê, segunda via e Pix por link seguro (feito; 2ª via com novo boleto depende do banco) (G).
 6. Contrato do crediário com aceite digital do cliente e registro de evidências (G).
