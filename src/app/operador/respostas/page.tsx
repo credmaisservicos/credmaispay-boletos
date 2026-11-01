@@ -1,0 +1,35 @@
+import { MessageSquareText } from "lucide-react";
+import { deleteReplyTemplate, saveReplyTemplate } from "@/app/actions/operator-tools";
+import { ErrorNote } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+
+/** Saved replies used in the application chat, customer requests and store support. */
+export default async function ReplyTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
+  const { client } = await requireOperator();
+  const params = await searchParams;
+  const { data } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Atendimento</p><h1>Respostas prontas</h1><p>Textos que você usa sempre. Aparecem num seletor na conversa da solicitação, no atendimento ao cliente e no suporte das lojas.</p></div></div>
+    {params.salvo && <div className="info-banner" role="status">Resposta salva.</div>}
+    {params.erro && <ErrorNote>Título de 2 a 80 caracteres e texto de 2 a 2000.</ErrorNote>}
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><MessageSquareText size={15} /></span><div><h2>Nova resposta</h2><p>Ex.: “Documento ilegível”, “Aprovação concluída”, “Segunda via enviada”.</p></div></div>
+      <form action={saveReplyTemplate} className="decision-form">
+        <div className="form-field"><label htmlFor="reply-title">Título</label><input id="reply-title" name="title" required minLength={2} maxLength={80} /></div>
+        <div className="form-field"><label htmlFor="reply-body">Texto</label><textarea id="reply-body" name="body" rows={3} required minLength={2} maxLength={2000} /></div>
+        <button className="button-primary" type="submit">Salvar</button>
+      </form>
+    </section>
+    <div className="grid gap-3 mt-3">{(data ?? []).map((reply) => <section key={reply.id} className="detail-card">
+      <details><summary className="cursor-pointer"><strong>{reply.title}</strong><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p></summary>
+        <form action={saveReplyTemplate} className="decision-form mt-2">
+          <input type="hidden" name="id" value={reply.id} />
+          <div className="form-field"><label>Título</label><input name="title" defaultValue={reply.title} required minLength={2} maxLength={80} /></div>
+          <div className="form-field"><label>Texto</label><textarea name="body" defaultValue={reply.body} rows={3} required minLength={2} maxLength={2000} /></div>
+          <div className="inline-actions"><button className="button-primary" type="submit">Salvar alterações</button></div>
+        </form>
+        <form action={deleteReplyTemplate} className="mt-2"><input type="hidden" name="id" value={reply.id} /><button className="table-link" type="submit">Excluir</button></form>
+      </details>
+    </section>)}</div>
+  </div>;
+}

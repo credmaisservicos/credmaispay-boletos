@@ -1,3 +1,4 @@
+import { QuickReplies } from "@/components/operator/quick-replies";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -87,6 +88,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
   query: { aberto?: string; enviado?: string; fechado?: string; erro?: string };
 }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { data: replies } = area === "operator" ? await client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] };
   const [{ data: ticket }, { data: messages, error }] = await Promise.all([
     client.from("support_tickets").select("id, store_id, application_id, subject, status, opened_by_operator, created_at, last_message_at, closed_at").eq("id", id).maybeSingle(),
     client.from("support_messages").select("id, author_id, from_operator, body, created_at").eq("ticket_id", id).order("created_at").limit(500),
@@ -117,7 +119,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
       </div>)}</div>
       <form action={replySupportTicket} className="decision-form border-t border-line p-4">
         <input type="hidden" name="ticket_id" value={ticket.id} />
-        <div className="form-field"><label htmlFor="reply-body">{ticket.status === "closed" ? "Responder (reabre o chamado)" : "Responder"}</label><textarea id="reply-body" name="body" rows={4} required maxLength={4000} /></div>
+        <div className="form-field"><label htmlFor="reply-body">{ticket.status === "closed" ? "Responder (reabre o chamado)" : "Responder"}</label>{area === "operator" && <QuickReplies target="reply-body" replies={replies ?? []} />}<textarea id="reply-body" name="body" rows={4} required maxLength={4000} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit"><Send size={14} /> Enviar</button></div>
       </form>
       {ticket.status !== "closed" && <form action={closeSupportTicket} className="px-4 pb-4"><input type="hidden" name="ticket_id" value={ticket.id} /><button className="button-secondary" type="submit">Encerrar chamado</button></form>}

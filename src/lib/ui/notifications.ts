@@ -35,6 +35,8 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "application.message": return `Nova mensagem${typeof details.protocol === "string" ? ` na solicitação ${details.protocol}` : ""}: ${typeof details.preview === "string" ? details.preview : ""}`;
     case "sale.cancellation_requested": return `A loja pediu ${details.kind === "devolucao" ? "a devolução" : "o cancelamento"} de uma venda. Decida em Cancelamentos.`;
     case "sale.cancellation_decided": return `Seu pedido de ${details.kind === "devolucao" ? "devolução" : "cancelamento"} foi ${details.approved ? "aprovado: a venda foi cancelada" : "recusado pela CredMaisPay"}.`;
+    case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;
+    case "task.due": return `Lembrete: ${typeof details.title === "string" ? details.title : "você tem uma tarefa agora"}.`;
     case "customer.request": return `Cliente pediu atendimento pelo app${typeof details.kind === "string" ? ` (${details.kind.replace("_", " ")})` : ""}. Responda em Atendimento ao cliente.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;

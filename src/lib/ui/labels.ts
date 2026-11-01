@@ -82,6 +82,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "contract.accepted": "Contrato aceito pelo cliente",
   "customer.request": "Pedido do cliente pelo app",
   "cpf.lookup": "Consulta rápida de CPF",
+  "lgpd.export": "Exportação de dados (LGPD)",
   "store.staff_visibility": "Permissão dos funcionários alterada",
   "sale.cancellation_requested": "Cancelamento pedido pela loja",
   "customer.request_answered": "Pedido do cliente respondido",

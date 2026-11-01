@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { AlertCircle, Clock3, Search, ShieldCheck, Store, UserCheck } from "lucide-react";
 import { ApplicationStatus, ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { selectByIds } from "@/lib/queries/batch";
+
+/** Minutes since an instant (server render). */
+const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
 
 const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
 const FILTERS = [
@@ -16,7 +20,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string; meta?: string; erro?: string }> }) {
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
@@ -27,13 +31,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
   const [{ data: assignments }, { data: settings }, { data: storeList }] = await Promise.all([
     selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
-    client.from("platform_settings").select("hours_start, hours_end, hours_days").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes").eq("singleton", true).maybeSingle(),
     client.from("stores").select("id, name").order("name").limit(500),
   ]);
   const assignedTo = new Map(assignments.map((row) => [row.application_id, row.user_id]));
   // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const openNow = Boolean(settings) && (settings!.hours_days as number[]).includes(now.getDay()) && now.getHours() >= settings!.hours_start && now.getHours() < settings!.hours_end;
+  const target = Number(settings?.response_target_minutes ?? 30);
+  const lateIds = new Set(rows.filter((row) => row.status === "submitted" && minutesSince(row.submitted_at ?? row.created_at) > target).map((row) => row.id));
   const toCents = (value: string | undefined) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
   const minCents = toCents(params.min), maxCents = toCents(params.max);
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
@@ -63,10 +69,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
-      <span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span>
+      <div className="inline-actions"><Link className="button-primary" href="/operador/analise">Modo análise</Link><span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
     </div>
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
+    {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
+    {lateIds.size > 0 && <div className="form-error mb-4" role="alert">{lateIds.size} solicitação(ões) passaram da meta de {target} min sem resposta{rows.some((row) => lateIds.has(row.id) && row.customer_waiting) ? ", com cliente esperando na loja" : ""}.</div>}
     <section className="metric-grid" aria-label="Resumo da fila">
       <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
       <Metric label="Aguardando análise" value={rows.filter(FILTERS[2].test).length} note="ninguém assumiu ainda" icon={<Clock3 size={16} />} href={hrefFor("aguardando")} />
@@ -99,11 +107,17 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             <td className="text-muted">{stores.get(row.store_id) ?? "Loja"}</td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.sale_description || "Venda parcelada"} · {row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>
-            <td><span className={`wait-time ${inStore ? "urgent" : ""}`}><Clock3 size={12} /> {waitLabel(since)}</span></td>
+            <td><span className={`wait-time ${inStore || lateIds.has(row.id) ? "urgent" : ""}`}><Clock3 size={12} /> {waitLabel(since)}{lateIds.has(row.id) ? " · fora da meta" : ""}</span></td>
             <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className={row.status === "submitted" ? "button-primary !min-h-8 !px-3" : "table-link"}>{row.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}
     </section>
+    <form action={saveResponseTarget} className="detail-card target-form mt-3">
+      <label htmlFor="response-target">Meta de tempo de resposta (minutos)</label>
+      <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />
+      <button className="button-secondary" type="submit">Salvar meta</button>
+      <small className="text-muted">Pedidos sem resposta depois desse tempo ficam destacados na fila.</small>
+    </form>
   </div>;
 }

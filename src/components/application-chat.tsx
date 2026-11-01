@@ -1,12 +1,14 @@
 import { MessagesSquare } from "lucide-react";
 import { postApplicationMessage } from "@/app/actions/store-tools";
 import { formatDateTime } from "@/lib/ui/labels";
+import { QuickReplies } from "@/components/operator/quick-replies";
 
 export type ApplicationMessage = { id: string; author_side: "store" | "operator"; body: string; created_at: string };
 
 /** Conversation between the store and the CredMaisPay analyst inside one application. */
-export function ApplicationChat({ applicationId, messages, side, back, error }: {
+export function ApplicationChat({ applicationId, messages, side, back, error, replies = [] }: {
   applicationId: string; messages: ApplicationMessage[]; side: "store" | "operator"; back: string; error?: boolean;
+  replies?: { id: string; title: string; body: string }[];
 }) {
   return <section className="detail-card app-chat" id="conversa">
     <div className="form-panel-heading"><span className="form-step"><MessagesSquare size={15} /></span><div><h2>Conversa {side === "store" ? "com o analista" : "com a loja"}</h2><p>{side === "store" ? "Tire dúvidas sobre esta solicitação. O analista recebe na hora." : "A loja recebe na hora, com aviso no painel."}</p></div></div>
@@ -21,6 +23,7 @@ export function ApplicationChat({ applicationId, messages, side, back, error }: 
       <input type="hidden" name="application_id" value={applicationId} />
       <input type="hidden" name="back" value={back} />
       <label className="screen-reader-only" htmlFor={`chat-${applicationId}`}>Mensagem</label>
+      {side === "operator" && <QuickReplies target={`chat-${applicationId}`} replies={replies} />}
       <textarea id={`chat-${applicationId}`} name="body" rows={2} required maxLength={2000} placeholder="Escreva uma mensagem…" />
       <button className="button-primary" type="submit">Enviar</button>
     </form>

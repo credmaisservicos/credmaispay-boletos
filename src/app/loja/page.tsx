@@ -11,8 +11,13 @@ import { requireStore } from "@/lib/store/context";
 import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 export default async function StoreHomePage() {
-  const { client, storeId } = await requireStore();
+  const { client, storeId, user } = await requireStore();
   const today = todayInBrazil();
+  const [{ data: announcements }, { data: announcementReads }] = await Promise.all([
+    client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
+    client.from("store_announcement_reads").select("announcement_id").eq("user_id", user.id),
+  ]);
+  const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const { count: newForms } = await client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new");
 
   // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
@@ -87,6 +92,7 @@ export default async function StoreHomePage() {
 
     {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
+    {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}
     {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
     <CpfLookup compact />
     <section className="metric-grid" aria-label="Resumo da loja">

@@ -5,6 +5,7 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { QuickReplies } from "@/components/operator/quick-replies";
 
 const KINDS: Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro" };
 
@@ -15,7 +16,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const filter = ["abertos", "todos"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
   let query = client.from("customer_requests").select("id, cpf, customer_name, store_id, sale_id, kind, message, status, response, created_at, responded_at").order("created_at", { ascending: false }).limit(200);
   if (filter === "abertos") query = query.eq("status", "open");
-  const { data, error } = await query;
+  const [{ data, error }, { data: replies }] = await Promise.all([query, client.from("reply_templates").select("id, title, body").order("title").limit(200)]);
   const rows = data ?? [];
   const [{ data: stores }, { data: sales }] = await Promise.all([
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.flatMap((row) => row.store_id ? [row.store_id] : [])),
@@ -38,7 +39,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
       {row.status !== "closed" && <form action={answerCustomerRequest} className="decision-form mt-2">
         <input type="hidden" name="id" value={row.id} />
-        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
+        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} /><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit">Responder</button><button className="button-secondary" type="submit" name="close" value="1">Responder e encerrar</button></div>
       </form>}
     </section>)}</div>

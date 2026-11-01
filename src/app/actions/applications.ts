@@ -269,7 +269,7 @@ export async function startApplicationReview(formData: FormData) {
   const { error } = await context.client.rpc("start_application_review", { p_application_id: id.data });
   if (error && error.code !== "22023") redirect(`/operador/solicitacoes/${id.data}?erro=analise`);
   revalidatePath("/operador/fila");
-  redirect(`/operador/solicitacoes/${id.data}`);
+  redirect(value(formData, "mode") === "analise" ? `/operador/analise?id=${id.data}` : `/operador/solicitacoes/${id.data}`);
 }
 
 export type DecisionResult = { message?: string };
@@ -327,7 +327,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   revalidatePath(`/operador/solicitacoes/${id.data}`);
   revalidatePath("/loja");
   revalidatePath(`/loja/solicitacoes/${id.data}`);
-  redirect(`/operador/solicitacoes/${id.data}`);
+  redirect(value(formData, "mode") === "analise" ? `/operador/analise?feito=${id.data}` : `/operador/solicitacoes/${id.data}`);
 }
 
 export async function completeSale(formData: FormData) {

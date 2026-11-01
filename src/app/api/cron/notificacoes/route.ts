@@ -172,6 +172,8 @@ export async function POST(request: Request) {
     if (row.key in templates) templates[row.key] = { subject: row.subject, body: row.body };
   }
   // Broken promises (operators are told once per promise).
+  const { error: taskError } = await admin.rpc("notify_due_tasks");
+  if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
   const { error: promiseError } = await admin.rpc("notify_broken_promises");
   if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
   const channels: Array<"email" | "whatsapp"> = [];

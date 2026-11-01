@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Activity, CalendarClock, ClipboardList, Megaphone, Package, Search, Sparkles, Trophy, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, AlarmClock, Inbox, Layers, MessageSquareText, PhoneCall, ScanSearch, CalendarClock, ClipboardList, Megaphone, Package, Search, Sparkles, Trophy, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -33,26 +33,36 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
     ? [{ label: "Acesso limitado", items: [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] }]
     : area === "operator"
     ? [
+      { label: "Hoje", items: [
+        { href: "/operador/caixa", label: "Caixa de entrada", icon: Inbox },
+        { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock },
+      ] },
       { label: "Análise de crédito", items: [
         { href: "/operador/fila", label: "Fila de análise", icon: Home },
+        { href: "/operador/analise", label: "Modo análise", icon: ScanSearch },
         { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
         { href: "/operador/restricoes", label: "Restrições de CPF", icon: ShieldAlert },
       ] },
       { label: "Cobrança e financeiro", items: [
+        { href: "/operador/cobranca-hoje", label: "Cobrança do dia", icon: PhoneCall },
         { href: "/operador/vencidas", label: "Vencidas e cobrança", icon: CalendarX2 },
         { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
         { href: "/operador/repasses", label: "Repasses", icon: Banknote },
         { href: "/operador/cancelamentos", label: "Cancelamentos", icon: Undo2 },
         { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
+        { href: "/operador/fechamento", label: "Fechamento do mês", icon: ScrollText },
       ] },
       { label: "Lojas e resultados", items: [
         { href: "/operador/vendas", label: "Vendas", icon: ShoppingBag },
         { href: "/operador/clientes", label: "Clientes", icon: UserRound },
         { href: "/operador/lojas", label: "Lojas", icon: Store },
+        { href: "/operador/saude-lojas", label: "Saúde das lojas", icon: Activity },
+        { href: "/operador/comunicados", label: "Comunicados", icon: Megaphone },
         { href: "/operador/atendimentos", label: "Atendimento ao cliente", icon: Headset },
         { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
         { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
+        { href: "/operador/safra", label: "Inadimplência por safra", icon: Layers },
       ] },
       { label: "Sistema", items: [
         ...(isAdmin ? [
@@ -61,6 +71,8 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
           { href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle },
           { href: "/operador/equipe", label: "Equipe", icon: Users },
         ] : []),
+        { href: "/operador/respostas", label: "Respostas prontas", icon: MessageSquareText },
+        { href: "/operador/lgpd", label: "LGPD", icon: ShieldAlert },
         { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
         { href: "/operador/ajuda", label: "Ajuda", icon: CircleHelp },
         { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
@@ -86,6 +98,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
       { label: "Loja", items: [
         { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
         { href: "/loja/divulgacao", label: "Link e cartaz", icon: Megaphone },
+        { href: "/loja/comunicados", label: "Comunicados", icon: Mail },
         // Team management is for the store admin only; the page re-checks the role.
         ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }, { href: "/loja/desempenho", label: "Desempenho", icon: Trophy }] : []),
         { href: "/loja/historico", label: "Histórico", icon: History },
@@ -96,7 +109,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
 
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
   const tabs: Item[] = blocked ? [] : area === "operator"
-    ? [{ href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText }, { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards }, { href: "/operador/clientes", label: "Clientes", icon: UserRound }]
+    ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
     : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText }, { href: "/loja/clientes", label: "Clientes", icon: UserRound }, { href: "/loja/repasses", label: "Repasses", icon: Banknote }];
 
   return <div className={`dashboard-shell${menuOpen ? " menu-open" : ""}`}>

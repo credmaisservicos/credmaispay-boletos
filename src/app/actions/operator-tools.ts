@@ -1,0 +1,225 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { emailLayout } from "@/lib/email/layout";
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+
+async function operatorContext() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+// ---- 4. Response target -----------------------------------------------------------------------
+export async function saveResponseTarget(formData: FormData) {
+  const context = await operatorContext();
+  const minutes = Number(field(formData, "minutes"));
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 1440) redirect("/operador/fila?erro=meta");
+  const { error } = await context.client.rpc("set_response_target", { p_minutes: minutes });
+  if (error) redirect("/operador/fila?erro=meta");
+  revalidatePath("/operador/fila");
+  redirect("/operador/fila?meta=1");
+}
+
+// ---- 5 / 6. Batch boletos and payments --------------------------------------------------------
+export type BatchRow = { line: number; installment_id?: string; protocol?: string; number?: number; boleto_url?: string; digitable_line?: string; paid_on?: string; received?: string };
+export type BatchResult = { line: number; ok: boolean; message: string };
+
+/** Finds the installment by id or by protocol + installment number (operator session, RLS). */
+async function resolveInstallments(client: NonNullable<Awaited<ReturnType<typeof getAccessContext>>>["client"], rows: BatchRow[]) {
+  const protocols = [...new Set(rows.flatMap((row) => !row.installment_id && row.protocol ? [row.protocol.toUpperCase()] : []))];
+  const byKey = new Map<string, string>();
+  if (protocols.length) {
+    const { data: apps } = await client.from("applications").select("id, protocol").in("protocol", protocols.slice(0, 500));
+    const { data: sales } = apps?.length ? await client.from("sales").select("id, application_id").in("application_id", apps.map((app) => app.id)) : { data: [] };
+    const { data: items } = sales?.length ? await client.from("installments").select("id, sale_id, installment_number").in("sale_id", sales.map((sale) => sale.id)) : { data: [] };
+    const protocolOfApp = new Map((apps ?? []).map((app) => [app.id, app.protocol as string]));
+    const protocolOfSale = new Map((sales ?? []).map((sale) => [sale.id, protocolOfApp.get(sale.application_id)]));
+    for (const item of items ?? []) byKey.set(`${protocolOfSale.get(item.sale_id)}#${item.installment_number}`, item.id);
+  }
+  return (row: BatchRow) => row.installment_id && /^[0-9a-f-]{36}$/i.test(row.installment_id) ? row.installment_id : byKey.get(`${(row.protocol ?? "").toUpperCase()}#${row.number}`);
+}
+
+export async function importBoletos(rows: BatchRow[]): Promise<BatchResult[]> {
+  const context = await operatorContext();
+  const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
+  if (!list.success) return [{ line: 0, ok: false, message: "Arquivo inválido (máximo de 500 linhas)." }];
+  const find = await resolveInstallments(context.client, rows);
+  const results: BatchResult[] = [];
+  for (const row of rows) {
+    const id = find(row);
+    if (!id) { results.push({ line: row.line, ok: false, message: "Parcela não encontrada (confira o ID ou protocolo + número)." }); continue; }
+    if (!row.boleto_url || !/^https:\/\/\S+$/.test(row.boleto_url) || row.boleto_url.length > 2048) { results.push({ line: row.line, ok: false, message: "Link do boleto deve começar com https://." }); continue; }
+    const { error } = await context.client.rpc("register_installment_boleto", { p_installment_id: id, p_boleto_url: row.boleto_url, p_digitable_line: (row.digitable_line ?? "").slice(0, 120) || null });
+    results.push({ line: row.line, ok: !error, message: error ? (error.code === "42501" ? "Sem permissão do financeiro." : "Parcela já tem boleto ou não aceita boleto.") : "Boleto registrado." });
+  }
+  revalidatePath("/operador/cobrancas");
+  return results;
+}
+
+const dateOf = (value?: string) => {
+  const text = (value ?? "").trim();
+  const br = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = br ? `${br[3]}-${br[2]}-${br[1]}` : text;
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
+};
+const centsOf = (value?: string) => {
+  const text = (value ?? "").trim();
+  if (!text) return null;
+  const number = Number(text.replace(/\s|R\$/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+  return Number.isFinite(number) && number > 0 ? Math.round(number * 100) : Number.NaN;
+};
+
+export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
+  const context = await operatorContext();
+  const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
+  if (!list.success) return [{ line: 0, ok: false, message: "Arquivo inválido (máximo de 500 linhas)." }];
+  const find = await resolveInstallments(context.client, rows);
+  const results: BatchResult[] = [];
+  for (const row of rows) {
+    const id = find(row);
+    const paidOn = dateOf(row.paid_on);
+    const received = centsOf(row.received);
+    if (!id) { results.push({ line: row.line, ok: false, message: "Parcela não encontrada." }); continue; }
+    if (!paidOn) { results.push({ line: row.line, ok: false, message: "Data de pagamento inválida (use dd/mm/aaaa)." }); continue; }
+    if (received !== null && !Number.isSafeInteger(received)) { results.push({ line: row.line, ok: false, message: "Valor recebido inválido." }); continue; }
+    const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id, p_paid_on: paidOn, p_note: "Baixa em lote", p_received_cents: received });
+    results.push({ line: row.line, ok: !error, message: error ? (error.code === "42501" ? "Sem permissão do financeiro." : "Parcela já paga, cancelada ou data no futuro.") : "Baixa registrada." });
+  }
+  revalidatePath("/operador/cobrancas");
+  revalidatePath("/operador/repasses");
+  return results;
+}
+
+// ---- 10. Announcements ------------------------------------------------------------------------
+export async function createAnnouncement(formData: FormData) {
+  const context = await operatorContext();
+  const audience = field(formData, "audience");
+  const title = field(formData, "title"), body = field(formData, "body");
+  const segment = field(formData, "segment") || null;
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  if (!["all", "segment", "store"].includes(audience) || title.length < 3 || body.length < 3 || (audience === "segment" && !segment) || (audience === "store" && !storeId.success)) {
+    redirect("/operador/comunicados?erro=1");
+  }
+  const { error } = await context.client.rpc("create_announcement", { p_title: title, p_body: body, p_audience: audience, p_segment: segment, p_store_id: storeId.success ? storeId.data : null });
+  if (error) redirect("/operador/comunicados?erro=1");
+  let emailed = 0;
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+  if (field(formData, "email") === "yes" && apiKey && from) {
+    let query = context.client.from("stores").select("id, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%");
+    if (audience === "segment") query = query.eq("segment", segment!);
+    if (audience === "store") query = query.eq("id", storeId.data!);
+    const { data: stores } = await query.limit(500);
+    const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+    const html = emailLayout({ title, paragraphs: body.split(/\n{2,}/), button: { label: "Abrir no painel da loja", url: `${base}/loja/comunicados` }, note: "Comunicado da CredMaisPay para as lojas parceiras." });
+    for (const store of stores ?? []) {
+      const { data: members } = await context.client.rpc("store_member_emails", { p_store_id: store.id });
+      const emails = ((members ?? []) as { email: string }[]).map((member) => member.email).filter(Boolean);
+      if (!emails.length) continue;
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST", signal: AbortSignal.timeout(15_000),
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: emails.slice(0, 50), subject: `CredMaisPay: ${title}`.slice(0, 200), html }),
+      }).catch(() => null);
+      if (response?.ok) emailed++;
+    }
+  }
+  revalidatePath("/operador/comunicados");
+  redirect(`/operador/comunicados?enviado=1&emails=${emailed}`);
+}
+
+export async function markAnnouncementRead(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active) redirect("/entrar");
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await context.client.rpc("mark_announcement_read", { p_id: id.data });
+  revalidatePath("/loja/comunicados");
+  revalidatePath("/loja");
+  redirect("/loja/comunicados");
+}
+
+// ---- 13. Saved replies ------------------------------------------------------------------------
+export async function saveReplyTemplate(formData: FormData) {
+  const context = await operatorContext();
+  const title = field(formData, "title"), body = field(formData, "body");
+  if (title.length < 2 || title.length > 80 || body.length < 2 || body.length > 2000) redirect("/operador/respostas?erro=1");
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const { error } = id.success
+    ? await context.client.from("reply_templates").update({ title, body }).eq("id", id.data)
+    : await context.client.from("reply_templates").insert({ title, body, created_by: context.user.id });
+  if (error) redirect("/operador/respostas?erro=1");
+  revalidatePath("/operador/respostas");
+  redirect("/operador/respostas?salvo=1");
+}
+
+export async function deleteReplyTemplate(formData: FormData) {
+  const context = await operatorContext();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await context.client.from("reply_templates").delete().eq("id", id.data);
+  revalidatePath("/operador/respostas");
+  redirect("/operador/respostas");
+}
+
+// ---- 14. Tasks --------------------------------------------------------------------------------
+export async function createTask(formData: FormData) {
+  const context = await operatorContext();
+  const title = field(formData, "title");
+  const due = field(formData, "due_at");
+  const back = /^\/operador(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(field(formData, "back")) ? field(formData, "back") : "/operador/tarefas";
+  const dueAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due) ? new Date(`${due}:00-03:00`) : null;
+  const applicationId = z.uuid().safeParse(field(formData, "application_id"));
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  if (title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
+  const { error } = await context.client.from("operator_tasks").insert({
+    title, due_at: dueAt.toISOString(), created_by: context.user.id,
+    application_id: applicationId.success ? applicationId.data : null, sale_id: saleId.success ? saleId.data : null,
+  });
+  if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
+  revalidatePath("/operador/tarefas");
+  redirect(`${back}${back.includes("?") ? "&" : "?"}tarefa=1`);
+}
+
+export async function setTaskDone(formData: FormData) {
+  const context = await operatorContext();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await context.client.from("operator_tasks").update({ done_at: field(formData, "done") === "true" ? new Date().toISOString() : null }).eq("id", id.data);
+  revalidatePath("/operador/tarefas");
+  redirect("/operador/tarefas");
+}
+
+export async function deleteTask(formData: FormData) {
+  const context = await operatorContext();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await context.client.from("operator_tasks").delete().eq("id", id.data);
+  revalidatePath("/operador/tarefas");
+  redirect("/operador/tarefas");
+}
+
+// ---- 15. LGPD requests ------------------------------------------------------------------------
+export async function createLgpdRequest(formData: FormData) {
+  const context = await operatorContext();
+  const cpf = field(formData, "cpf").replace(/\D/g, "");
+  const kind = field(formData, "kind");
+  if (cpf.length !== 11 || !["acesso", "correcao", "exclusao", "portabilidade", "revogacao", "outro"].includes(kind)) redirect("/operador/lgpd?erro=1");
+  const { error } = await context.client.from("lgpd_requests").insert({
+    cpf, kind, channel: field(formData, "channel").slice(0, 60) || null, note: field(formData, "note").slice(0, 2000) || null, created_by: context.user.id,
+  });
+  if (error) redirect("/operador/lgpd?erro=1");
+  revalidatePath("/operador/lgpd");
+  redirect(`/operador/lgpd?cpf=${cpf}&registrado=1`);
+}
+
+export async function resolveLgpdRequest(formData: FormData) {
+  const context = await operatorContext();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const status = field(formData, "status");
+  if (!id.success || !["done", "denied"].includes(status)) redirect("/operador/lgpd?erro=1");
+  const { error } = await context.client.from("lgpd_requests").update({ status, resolution: field(formData, "resolution").slice(0, 2000) || null, resolved_at: new Date().toISOString() }).eq("id", id.data);
+  if (error) redirect("/operador/lgpd?erro=1");
+  revalidatePath("/operador/lgpd");
+  redirect("/operador/lgpd?resolvido=1");
+}

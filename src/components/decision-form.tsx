@@ -41,7 +41,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
   ],
 };
 
-export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7 }: Props & { validDays?: number }) {
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7, mode }: Props & { validDays?: number; mode?: "analise" }) {
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -62,7 +62,7 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
   return <section className="decision-dark-card detail-card">
     <div className="form-panel-heading"><div><h2>Registrar decisão</h2><p>A decisão é manual e fica registrada com autor e horário.</p></div></div>
     <form action={formAction} className="decision-form">
-      <input type="hidden" name="application_id" value={applicationId} />
+      {mode && <input type="hidden" name="mode" value={mode} />}<input type="hidden" name="application_id" value={applicationId} />
       <fieldset className="decision-choice">
         <legend className="screen-reader-only">Resultado da análise</legend>
         {ACTIONS.map(({ value, label, icon: Icon }) => <label key={value} className={`is-${value}`}>
