@@ -1,17 +1,20 @@
 import { MessageCircle, Phone } from "lucide-react";
 import { loadCustomerOverview } from "@/lib/customer/session";
 import { createCustomerRequest } from "./actions";
+import { requestFeedback } from "@/app/actions/wave2";
 import { dayLong, KIND_LABELS, localDay } from "../format";
 
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
-export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string }> }) {
+export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string }> }) {
   const overview = (await loadCustomerOverview())!;
   const params = await searchParams;
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>
     <h1 className="capp-title">Atendimento</h1>
+    {params.avaliado && <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p>}
+    {params.reaberto && <p className="capp-toast is-good" role="status">Pedido reaberto. A CredMaisPay responde em breve.</p>}
     {params.enviado && <p className="capp-toast is-good" role="status">Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">{ERRORS[params.erro] ?? "Não foi possível enviar."}</p>}
     <section className="capp-card">
@@ -35,6 +38,16 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         <p className="capp-muted">{dayLong(localDay(request.created_at))}{request.protocol ? ` · compra ${request.protocol}` : ""}</p>
         <p>{request.message}</p>
         {request.response && <p className="capp-answer"><strong>CredMaisPay:</strong> {request.response}</p>}
+        {request.status !== "open" && <details className="capp-faq"><summary>Avaliar ou reabrir</summary>
+          <form action={requestFeedback} className="capp-form">
+            <input type="hidden" name="id" value={request.id} />
+            <div className="capp-stars">{[5, 4, 3, 2, 1].map((value) => <label key={value}><input type="radio" name="stars" value={value} defaultChecked={value === 5} />{"★".repeat(value)}</label>)}</div>
+            <button className="capp-button is-secondary" type="submit" name="reopen" value="false">Enviar avaliação</button>
+            <label htmlFor={`reopen-${request.id}`}>Não resolveu? Explique e reabra</label>
+            <textarea id={`reopen-${request.id}`} name="message" rows={2} maxLength={1000} />
+            <button className="capp-button is-secondary" type="submit" name="reopen" value="true">Reabrir pedido</button>
+          </form>
+        </details>}
       </article>)}
     </section>
   </>;

@@ -5,10 +5,13 @@ import { loadCustomerOverview } from "@/lib/customer/session";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, daysLate, localDay, money } from "../../format";
 import { PayCard } from "../../pay-card";
+import { ListenContract } from "../../listen-contract";
+import { ratePurchase } from "@/app/actions/wave2";
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params }: { params: Promise<{ saleId: string }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string }> }) {
   const { saleId } = await params;
+  const rated = (await searchParams).avaliacao;
   const overview = (await loadCustomerOverview())!;
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
@@ -78,10 +81,21 @@ export default async function CustomerPurchasePage({ params }: { params: Promise
         </ul>
       </div>
       <details className="capp-details" open={purchase.contract.status !== "accepted"}><summary>Ler o contrato</summary><div className="capp-contract">{purchase.contract.body}</div></details>
+      <ListenContract text={purchase.contract.body} />
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
       <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
     </section>}
 
+    {purchase.status !== "cancelled" && <section className="capp-card">
+      <div className="capp-card-head"><h2>Avalie esta compra</h2></div>
+      {rated === "1" ? <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p> : <form action={ratePurchase} className="capp-form">
+        <input type="hidden" name="sale_id" value={purchase.sale_id} />
+        <label>Atendimento da loja</label><div className="capp-stars">{[5, 4, 3, 2, 1].map((value) => <label key={value}><input type="radio" name="store_stars" value={value} required defaultChecked={value === 5} />{"★".repeat(value)}</label>)}</div>
+        <label>Atendimento da CredMaisPay</label><div className="capp-stars">{[5, 4, 3, 2, 1].map((value) => <label key={value}><input type="radio" name="service_stars" value={value} required defaultChecked={value === 5} />{"★".repeat(value)}</label>)}</div>
+        <label htmlFor="rate-comment">Comentário (opcional)</label><textarea id="rate-comment" name="comment" rows={2} maxLength={1000} />
+        <button className="capp-button is-secondary" type="submit">Enviar avaliação</button>
+      </form>}
+    </section>}
     <Link href={`/cliente/atendimento?compra=${purchase.sale_id}`} className="capp-row"><span className="capp-row-icon"><Headset size={18} /></span><span className="capp-row-main"><strong>Precisa de ajuda com esta compra?</strong><small>Renegociar, segunda via ou tirar uma dúvida</small></span><ChevronRight size={18} /></Link>
   </>;
 }

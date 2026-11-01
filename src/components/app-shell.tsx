@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Activity, AlarmClock, Images, Inbox, Layers, MessageSquareText, PhoneCall, ScanSearch, CalendarClock, ClipboardList, Megaphone, Package, Search, Sparkles, Trophy, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, AlarmClock, Images, Star, Inbox, Layers, MessageSquareText, PhoneCall, ScanSearch, CalendarClock, ClipboardList, Megaphone, Package, Search, Sparkles, Trophy, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -74,6 +74,8 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
           { href: "/operador/equipe", label: "Equipe", icon: Users },
         ] : []),
         { href: "/operador/respostas", label: "Respostas prontas", icon: MessageSquareText },
+        { href: "/operador/avaliacoes", label: "Avaliações", icon: Star },
+        { href: "/operador/feriados", label: "Feriados", icon: CalendarX2 },
         { href: "/operador/lgpd", label: "LGPD", icon: ShieldAlert },
         { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
         { href: "/operador/ajuda", label: "Ajuda", icon: CircleHelp },
@@ -101,6 +103,10 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
         { href: "/loja/divulgacao", label: "Link e cartaz", icon: Megaphone },
         { href: "/loja/materiais", label: "Materiais de divulgação", icon: Images },
+        { href: "/loja/etiquetas", label: "Etiquetas e simulador", icon: Percent },
+        { href: "/loja/avaliacoes", label: "Avaliações", icon: Star },
+        { href: "/loja/mural", label: "Mural da equipe", icon: MessageSquareText },
+        { href: "/loja/novidades", label: "Novidades", icon: Sparkles },
         { href: "/loja/comunicados", label: "Comunicados", icon: Mail },
         // Team management is for the store admin only; the page re-checks the role.
         ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }, { href: "/loja/desempenho", label: "Desempenho", icon: Trophy }] : []),

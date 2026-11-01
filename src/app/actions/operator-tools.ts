@@ -105,11 +105,13 @@ export async function createAnnouncement(formData: FormData) {
   if (!["all", "segment", "store"].includes(audience) || title.length < 3 || body.length < 3 || (audience === "segment" && !segment) || (audience === "store" && !storeId.success)) {
     redirect("/operador/comunicados?erro=1");
   }
-  const { error } = await context.client.rpc("create_announcement", { p_title: title, p_body: body, p_audience: audience, p_segment: segment, p_store_id: storeId.success ? storeId.data : null });
+  const when = field(formData, "visible_from");
+  const visibleFrom = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? new Date(`${when}:00-03:00`).toISOString() : null;
+  const { error } = await context.client.rpc("create_scheduled_announcement", { p_title: title, p_body: body, p_audience: audience, p_segment: segment, p_store_id: storeId.success ? storeId.data : null, p_visible_from: visibleFrom });
   if (error) redirect("/operador/comunicados?erro=1");
   let emailed = 0;
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
-  if (field(formData, "email") === "yes" && apiKey && from) {
+  if (field(formData, "email") === "yes" && apiKey && from && !visibleFrom) {
     let query = context.client.from("stores").select("id, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%");
     if (audience === "segment") query = query.eq("segment", segment!);
     if (audience === "store") query = query.eq("id", storeId.data!);

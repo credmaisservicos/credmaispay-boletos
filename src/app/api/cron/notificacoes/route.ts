@@ -1,3 +1,4 @@
+import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -172,6 +173,9 @@ export async function POST(request: Request) {
     if (row.key in templates) templates[row.key] = { subject: row.subject, body: row.body };
   }
   // Broken promises (operators are told once per promise).
+  const { error: scheduledError } = await admin.rpc("notify_scheduled_announcements");
+  if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
+  await sendContractReminders(admin);
   const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
   if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
@@ -311,5 +315,23 @@ async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSup
     }
     const { error: finishError } = await admin.rpc("finish_operator_alert", { p_alert_id: alert.alert_id, p_sent: sent, p_error_code: errorCode });
     if (finishError) logger.error({ code: finishError.code }, "Failed to update operator alert");
+  }
+}
+
+/** Reminds customers with a contract waiting for acceptance (max. 3, every 2 days), respecting opt-outs. */
+async function sendContractReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("claim_contract_reminders", { p_limit: 50 });
+  if (error) { logger.warn({ code: error.code }, "Failed to claim contract reminders"); return; }
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  for (const row of (data ?? []) as { sale_id: string; name: string; phone: string | null; email: string | null; store_name: string; protocol: string; cpf: string }[]) {
+    const { data: optouts } = await admin.from("contact_optouts").select("channel").eq("cpf", row.cpf);
+    const blocked = new Set((optouts ?? []).map((item) => item.channel));
+    if (blocked.has("all")) continue;
+    const text = `Olá, ${row.name.split(" ")[0]}! O contrato da sua compra na ${row.store_name} (protocolo ${row.protocol}) está esperando o seu aceite. Leva menos de um minuto:
+
+${base}/cliente
+
+Entre com o seu CPF e um código. Dúvidas? Fale com a CredMaisPay pelo app.`;
+    await sendCustomerMessage({ phone: blocked.has("whatsapp") ? null : row.phone, email: blocked.has("email") ? null : row.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-contrato-${row.sale_id}-${new Date().toISOString().slice(0, 10)}` });
   }
 }

@@ -1,0 +1,229 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { customerRpc, customerToken } from "@/lib/customer/session";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
+const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
+const tagsOf = (value: string) => [...new Set(value.split(",").map((tag) => tag.trim().toLowerCase()).filter((tag) => tag.length >= 2 && tag.length <= 30))].slice(0, 10);
+
+async function store(adminOnly = false) {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) redirect("/entrar");
+  if (adminOnly && role !== "store_admin") redirect("/acesso-negado");
+  return context;
+}
+async function operator() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+// ---- Store: customer notes, tags and favorite ---------------------------------------------------
+export async function addStoreCustomerNote(formData: FormData) {
+  const context = await store();
+  const customerId = z.uuid().safeParse(field(formData, "customer_id"));
+  const kind = field(formData, "kind");
+  const body = field(formData, "body").slice(0, 1000);
+  const remind = /^\d{4}-\d{2}-\d{2}$/.test(field(formData, "remind_on")) ? field(formData, "remind_on") : null;
+  const back = customerId.success ? `/loja/clientes/${customerId.data}` : "/loja/clientes";
+  if (!customerId.success || !body || !["nota", "ligacao", "whatsapp", "visita", "retorno"].includes(kind)) redirect(flag(back, "erro=nota"));
+  const { error } = await context.client.from("store_customer_notes").insert({ store_id: context.membership!.store_id, customer_id: customerId.data, kind, body, remind_on: remind, created_by: context.user.id });
+  if (error) redirect(flag(back, "erro=nota"));
+  revalidatePath(back);
+  redirect(flag(back, "nota=1"));
+}
+
+export async function setStoreCustomerNoteDone(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const back = safeBack(field(formData, "back"), "/loja/clientes");
+  if (id.success) await context.client.from("store_customer_notes").update({ done: true }).eq("id", id.data);
+  revalidatePath(back);
+  redirect(back);
+}
+
+export async function saveStoreCustomerTags(formData: FormData) {
+  const context = await store();
+  const customerId = z.uuid().safeParse(field(formData, "customer_id"));
+  if (!customerId.success) redirect("/loja/clientes");
+  const back = `/loja/clientes/${customerId.data}`;
+  const { error } = await context.client.from("store_customer_tags").upsert({ store_id: context.membership!.store_id, customer_id: customerId.data, tags: tagsOf(field(formData, "tags")), favorite: field(formData, "favorite") === "yes", updated_at: new Date().toISOString() });
+  if (error) redirect(flag(back, "erro=etiquetas"));
+  revalidatePath(back);
+  redirect(flag(back, "etiquetas=1"));
+}
+
+// ---- Store: delivery data and transfer ----------------------------------------------------------
+export async function saveDelivery(formData: FormData) {
+  const context = await store();
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  const back = safeBack(field(formData, "back"), "/loja/solicitacoes");
+  if (!saleId.success) redirect(back);
+  const date = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(field(formData, key)) ? field(formData, key) : null;
+  const months = field(formData, "warranty_months") ? Number(field(formData, "warranty_months")) : null;
+  const checklist = Object.fromEntries(["conferido", "funcionando", "manual", "nota_fiscal"].map((key) => [key, formData.get(`check_${key}`) === "yes"]));
+  const { error } = await context.client.from("sale_deliveries").upsert({
+    sale_id: saleId.data, store_id: context.membership!.store_id, product_serial: field(formData, "product_serial").slice(0, 120) || null,
+    delivered_on: date("delivered_on"), scheduled_on: date("scheduled_on"), warranty_months: months !== null && Number.isInteger(months) && months >= 0 && months <= 120 ? months : null,
+    checklist, notes: field(formData, "notes").slice(0, 1000) || null, updated_by: context.user.id, updated_at: new Date().toISOString(),
+  });
+  if (error) redirect(flag(back, "erro=entrega"));
+  revalidatePath(back);
+  redirect(flag(back, "entrega=1"));
+}
+
+export async function transferApplication(formData: FormData) {
+  const context = await store(true);
+  const id = z.uuid().safeParse(field(formData, "application_id"));
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!id.success || !userId.success) redirect("/loja/solicitacoes");
+  const { error } = await context.client.rpc("transfer_application", { p_application_id: id.data, p_user_id: userId.data });
+  redirect(`/loja/solicitacoes/${id.data}?${error ? "erro=transferir" : "transferida=1"}`);
+}
+
+// ---- Store: team board --------------------------------------------------------------------------
+export async function postBoard(formData: FormData) {
+  const context = await store();
+  const body = field(formData, "body").slice(0, 1000);
+  if (!body) redirect("/loja/mural?erro=1");
+  const { error } = await context.client.from("store_board_posts").insert({ store_id: context.membership!.store_id, body, pinned: field(formData, "pinned") === "yes" && context.membership!.role === "store_admin", created_by: context.user.id });
+  if (error) redirect("/loja/mural?erro=1");
+  revalidatePath("/loja/mural");
+  revalidatePath("/loja");
+  redirect("/loja/mural");
+}
+
+export async function deleteBoardPost(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await context.client.from("store_board_posts").delete().eq("id", id.data);
+  revalidatePath("/loja/mural");
+  redirect("/loja/mural");
+}
+
+// ---- Operator: customer notes, tags and opt-outs -----------------------------------------------
+export async function addOperatorCustomerNote(formData: FormData) {
+  const context = await operator();
+  const cpf = field(formData, "cpf").replace(/\D/g, "");
+  const body = field(formData, "body").slice(0, 2000);
+  if (cpf.length !== 11 || !body) redirect("/operador/clientes");
+  await context.client.from("operator_customer_notes").insert({ cpf, body, created_by: context.user.id });
+  revalidatePath(`/operador/cpf/${cpf}`);
+  redirect(`/operador/cpf/${cpf}?nota=1`);
+}
+
+export async function saveOperatorCustomerTags(formData: FormData) {
+  const context = await operator();
+  const cpf = field(formData, "cpf").replace(/\D/g, "");
+  if (cpf.length !== 11) redirect("/operador/clientes");
+  await context.client.from("operator_customer_tags").upsert({ cpf, tags: tagsOf(field(formData, "tags")), updated_at: new Date().toISOString() });
+  const channels = formData.getAll("optout").map(String).filter((channel) => ["whatsapp", "email", "all"].includes(channel));
+  await context.client.from("contact_optouts").delete().eq("cpf", cpf);
+  if (channels.length) await context.client.from("contact_optouts").insert(channels.map((channel) => ({ cpf, channel, created_by: context.user.id, reason: field(formData, "optout_reason").slice(0, 300) || null })));
+  revalidatePath(`/operador/cpf/${cpf}`);
+  redirect(`/operador/cpf/${cpf}?etiquetas=1`);
+}
+
+// ---- Operator: agreement proposals ------------------------------------------------------------
+export async function confirmAgreementProposal(formData: FormData) {
+  const context = await operator();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const back = safeBack(field(formData, "back"), "/operador/cobranca-hoje");
+  if (!id.success) redirect(back);
+  const { error } = await context.client.rpc("confirm_agreement_proposal", { p_id: id.data });
+  revalidatePath(back);
+  redirect(flag(back, error ? "erro=proposta" : "acordo=1"));
+}
+
+// ---- Operator: queue pause, holidays, notify store about a late customer -------------------------
+export async function setQueuePause(formData: FormData) {
+  const context = await operator();
+  const minutes = Number(field(formData, "minutes"));
+  await context.client.rpc("set_queue_pause", { p_minutes: Number.isFinite(minutes) ? minutes : 0, p_message: field(formData, "message").slice(0, 200) });
+  revalidatePath("/operador/fila");
+  redirect("/operador/fila?pausa=1");
+}
+
+export async function addHoliday(formData: FormData) {
+  const context = await operator();
+  const day = field(formData, "day"), name = field(formData, "name").slice(0, 80);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day) && name.length >= 2) await context.client.from("holidays").insert({ day, name });
+  revalidatePath("/operador/feriados");
+  redirect("/operador/feriados");
+}
+
+export async function removeHoliday(formData: FormData) {
+  const context = await operator();
+  const day = field(formData, "day");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) await context.client.from("holidays").delete().eq("day", day);
+  revalidatePath("/operador/feriados");
+  redirect("/operador/feriados");
+}
+
+export async function notifyStoreAboutLateCustomer(formData: FormData) {
+  const context = await operator();
+  const id = z.uuid().safeParse(field(formData, "application_id"));
+  if (!id.success) redirect("/operador/cobranca-hoje");
+  await context.client.rpc("post_application_message", { p_application_id: id.data, p_body: "Olá! Este cliente está com parcela em atraso. A CredMaisPay já está cobrando; se ele aparecer na loja, oriente a pagar pelo app do cliente ou a pedir um acordo. Obrigado!" });
+  redirect(`/operador/solicitacoes/${id.data}?mensagem=1#conversa`);
+}
+
+// ---- Customer: proposals, ratings, request feedback, sessions ---------------------------------
+async function customer() {
+  const token = await customerToken();
+  if (!token) redirect("/cliente");
+  return token;
+}
+
+export async function answerProposal(formData: FormData) {
+  const token = await customer();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success) redirect("/cliente/inicio");
+  const result = await customerRpc<string>("customer_answer_agreement_proposal", { p_token: token, p_id: id.data, p_accept: field(formData, "accept") === "true" });
+  revalidatePath("/cliente/inicio");
+  redirect(`/cliente/inicio?acordo=${result ?? "erro"}`);
+}
+
+export async function ratePurchase(formData: FormData) {
+  const token = await customer();
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  if (!saleId.success) redirect("/cliente/compras");
+  const result = await customerRpc<string>("customer_rate_purchase", { p_token: token, p_sale_id: saleId.data, p_store_stars: Number(field(formData, "store_stars")), p_service_stars: Number(field(formData, "service_stars")), p_comment: field(formData, "comment").slice(0, 1000) });
+  redirect(`/cliente/compras/${saleId.data}?avaliacao=${result === "ok" ? "1" : "erro"}`);
+}
+
+export async function requestFeedback(formData: FormData) {
+  const token = await customer();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success) redirect("/cliente/atendimento");
+  const reopen = field(formData, "reopen") === "true";
+  const result = await customerRpc<string>("customer_request_feedback", { p_token: token, p_id: id.data, p_stars: Number(field(formData, "stars")) || 0, p_reopen: reopen, p_message: field(formData, "message").slice(0, 1000) });
+  revalidatePath("/cliente/atendimento");
+  redirect(`/cliente/atendimento?${result === "ok" ? (reopen ? "reaberto=1" : "avaliado=1") : "erro=invalid"}`);
+}
+
+export async function logoutOtherDevices() {
+  const token = await customer();
+  await customerRpc<number>("customer_logout_others", { p_token: token });
+  redirect("/cliente/seguranca?saiu=1");
+}
+
+/** Sends an agreement proposal message to the customer (used right after the operator creates it). */
+export async function notifyProposal(saleId: string) {
+  const context = await operator();
+  const { data: sale } = await context.client.from("sales").select("application_id").eq("id", saleId).maybeSingle();
+  if (!sale) return;
+  const { data: app } = await context.client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle();
+  const { data: person } = app ? await context.client.from("customers").select("full_name, phone, email").eq("id", app.customer_id).maybeSingle() : { data: null };
+  if (!person) return;
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const text = `Olá, ${person.full_name.split(" ")[0]}! A CredMaisPay preparou uma proposta de acordo para regularizar sua compra (protocolo ${app!.protocol}). Veja os valores e aceite pelo app do cliente:\n\n${base}/cliente/inicio\n\nA proposta vale por 5 dias.`;
+  await sendCustomerMessage({ phone: person.phone, email: person.email, whatsappText: text, emailSubject: "Proposta de acordo CredMaisPay", emailText: text, emailTitle: "Proposta de acordo", emailButton: "Ver a proposta", idempotencyKey: `credmaispay-proposta-${saleId}-${Date.now()}` });
+}

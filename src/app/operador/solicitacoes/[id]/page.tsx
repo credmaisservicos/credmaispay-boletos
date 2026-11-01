@@ -25,6 +25,7 @@ import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
+import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
@@ -33,7 +34,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -48,6 +49,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.rpc("application_income_commitment", { p_application_id: id }),
     client.rpc("application_attention_signals", { p_application_id: id }),
   ]);
+  const { data: proposals } = await client.from("agreement_proposals").select("id, status, entry_cents, installment_count, part_cents, total_cents, first_due_on").eq("sale_id", (await client.from("sales").select("id").eq("application_id", id).maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000").order("created_at", { ascending: false }).limit(5);
   const { data: replies } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
   const { data: messageRows } = await client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200);
   if (!application) notFound();
@@ -236,6 +238,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
           {query.cobranca === "enviada" && <p className="info-banner" role="status">Cobrança enviada por {query.via}.</p>}
           {query.cobranca === "falhou" && <p className="form-error" role="alert">Não foi enviada: {query.motivo}.</p>}
+          {query.proposta && <p className="info-banner" role="status">Proposta enviada ao cliente (app, WhatsApp e e-mail). Quando ele aceitar, você recebe um aviso e confirma aqui.</p>}
+          {query.erro === "proposta" && <p className="form-error" role="alert">Não foi possível criar o acordo da proposta (confira se as parcelas ainda estão em aberto e se não há outro acordo ativo).</p>}
+          {(proposals ?? []).filter((row) => ["pending", "accepted"].includes(row.status)).map((row) => <div key={row.id} className="status-explainer">
+            Proposta {row.status === "accepted" ? <strong>aceita pelo cliente</strong> : "aguardando o cliente"}: {row.entry_cents > 0 ? `entrada ${formatCents(Number(row.entry_cents))} + ` : ""}{row.installment_count}x {formatCents(Number(row.part_cents))} · total {formatCents(Number(row.total_cents))} · 1ª em {formatDay(row.first_due_on)}
+            {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="button-primary" type="submit">Criar o acordo aceito</button></form>}
+          </div>)}
           {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
             <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
             <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
@@ -243,6 +251,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
             <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
           </form>}
+          {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />
         </section>}

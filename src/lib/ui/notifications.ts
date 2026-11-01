@@ -35,6 +35,9 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "application.message": return `Nova mensagem${typeof details.protocol === "string" ? ` na solicitação ${details.protocol}` : ""}: ${typeof details.preview === "string" ? details.preview : ""}`;
     case "sale.cancellation_requested": return `A loja pediu ${details.kind === "devolucao" ? "a devolução" : "o cancelamento"} de uma venda. Decida em Cancelamentos.`;
     case "sale.cancellation_decided": return `Seu pedido de ${details.kind === "devolucao" ? "devolução" : "cancelamento"} foi ${details.approved ? "aprovado: a venda foi cancelada" : "recusado pela CredMaisPay"}.`;
+    case "agreement.proposal_accepted": return `${typeof details.name === "string" ? details.name : "O cliente"} aceitou a proposta de acordo. Confirme na venda para criar o acordo.`;
+    case "application.transferred": return `Uma solicitação${typeof details.protocol === "string" ? ` (${details.protocol})` : ""} foi transferida para você.`;
+    case "customer.rating": return `Nova avaliação de cliente: ${"★".repeat(Number(details.stars) || 0)}.`;
     case "approval.expiring": return `Aprovação${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} vence ${details.valid_until ? `em ${String(details.valid_until).split("-").reverse().join("/")}` : "em breve"}. Conclua a venda antes disso.`;
     case "material.new": return `Novo material de divulgação: ${typeof details.title === "string" ? details.title : "banner ou promoção"}. Baixe em Materiais de divulgação.`;
     case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;

@@ -25,6 +25,7 @@ export default async function CustomerPurchasesPage() {
           {purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : done ? <span className="capp-pill is-good">Quitada</span>
             : <strong className={lateCount ? "capp-text-bad" : undefined}>{money(open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0))} em aberto</strong>}</div>
         {lateCount > 0 && <span className="capp-pill is-bad">{lateCount} em atraso</span>}
+        {done && <span className="capp-seal">🏅 Compra quitada · bom pagador</span>}
       </Link>;
     })}</div>
   </>;

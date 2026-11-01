@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, ChevronRight, FolderOpen, Headset, ShieldAlert, Store } from "lucide-react";
+import { BookOpen, Calculator, ChevronRight, FolderOpen, Headset, KeyRound, ShieldAlert, Store } from "lucide-react";
 import { InstallApp } from "../../install-app";
 
 const ITEMS = [
@@ -7,6 +7,8 @@ const ITEMS = [
   { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos, quitação, extrato anual e calendário" },
   { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e segurança", text: "Perguntas frequentes, golpes e conferir boleto" },
   { href: "/cliente/financas", icon: BookOpen, title: "Organize suas finanças", text: "Calculadora de orçamento e dicas" },
+  { href: "/cliente/simular", icon: Calculator, title: "Simular nova compra", text: "Veja quanto fica cada parcela" },
+  { href: "/cliente/seguranca", icon: KeyRound, title: "Segurança e privacidade", text: "Aparelhos conectados e baixar meus dados" },
   { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Onde comprar no crediário e indicar amigos" },
 ];
 

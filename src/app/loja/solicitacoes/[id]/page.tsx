@@ -14,6 +14,9 @@ import { ContractCard, type SaleContract } from "@/components/billing/contract-c
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { CounterAccept } from "@/components/store/counter-accept";
+import { DeliveryCard, type Delivery } from "@/components/store/delivery-card";
+import { DueDateInput } from "@/components/store/due-date-input";
+import { transferApplication } from "@/app/actions/wave2";
 import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -28,11 +31,11 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string }>;
+  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string; entrega?: string; transferida?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client } = await requireStore();
+  const { client, membership, storeId } = await requireStore();
   const [{ data: application }, query] = await Promise.all([
     // (query keeps every flag; the old names below come from it)
     client.from("applications").select("id, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
@@ -64,6 +67,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
     sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
   ]);
+  const [{ data: delivery }, { data: members }] = await Promise.all([
+    sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
+    membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
+  ]);
+  const { data: holidays } = await client.from("holidays").select("day, name").gte("day", todayInBrazil()).lte("day", addDays(todayInBrazil(), 120));
   const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
@@ -114,6 +122,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
+    {query.entrega && <div className="info-banner" role="status">Dados da entrega salvos.</div>}
+    {query.transferida && <div className="info-banner" role="status">Solicitação transferida. O vendedor foi avisado.</div>}
     {query.pedido && <div className="info-banner" role="status">Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir.</div>}
     {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
@@ -191,7 +201,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           {Number(feeSettings?.commission_rate_bps ?? 0) > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * Number(feeSettings!.commission_rate_bps) / 10000))} (venda − comissão de {(Number(feeSettings!.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
-            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><input id="first_due_on" name="first_due_on" type="date" defaultValue={dueDate} min={today} max={addDays(today, 90)} required aria-describedby="first_due_help" /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
+            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
             <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
           </form>
         </section>}
@@ -211,6 +221,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
         {sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
+        {sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
+        {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
+          <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><select name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} />}
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 

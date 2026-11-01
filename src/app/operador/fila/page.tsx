@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertCircle, Clock3, Search, ShieldCheck, Store, UserCheck } from "lucide-react";
 import { ApplicationStatus, ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
+import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadApplicationRows } from "@/lib/queries/applications";
@@ -10,6 +11,7 @@ import { selectByIds } from "@/lib/queries/batch";
 
 /** Minutes since an instant (server render). */
 const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
+const isFuture = (iso: string) => Date.parse(iso) > Date.now();
 
 const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
 const FILTERS = [
@@ -20,7 +22,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string; meta?: string; erro?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
@@ -31,7 +33,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
   const [{ data: assignments }, { data: settings }, { data: storeList }] = await Promise.all([
     selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
-    client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes, queue_paused_until, queue_pause_message").eq("singleton", true).maybeSingle(),
     client.from("stores").select("id, name").order("name").limit(500),
   ]);
   const assignedTo = new Map(assignments.map((row) => [row.application_id, row.user_id]));
@@ -39,6 +41,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const openNow = Boolean(settings) && (settings!.hours_days as number[]).includes(now.getDay()) && now.getHours() >= settings!.hours_start && now.getHours() < settings!.hours_end;
   const target = Number(settings?.response_target_minutes ?? 30);
+  const pausedUntil = settings?.queue_paused_until && isFuture(settings.queue_paused_until) ? new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(settings.queue_paused_until)) : null;
+  const { data: stats } = await client.rpc("analyst_stats");
   const lateIds = new Set(rows.filter((row) => row.status === "submitted" && minutesSince(row.submitted_at ?? row.created_at) > target).map((row) => row.id));
   const toCents = (value: string | undefined) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
   const minCents = toCents(params.min), maxCents = toCents(params.max);
@@ -74,6 +78,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
+    {pausedUntil && <div className="form-error mb-4" role="status">Fila pausada até {pausedUntil}. As lojas veem o aviso{settings?.queue_pause_message ? `: “${settings.queue_pause_message}”` : ""}.</div>}
+    {stats && <p className="analyst-stats">Suas análises: <strong>{Number(stats.today)}</strong> hoje · <strong>{Number(stats.week)}</strong> em 7 dias{stats.avg_minutes_week !== null ? <> · tempo médio de resposta <strong>{Number(stats.avg_minutes_week)} min</strong></> : null}</p>}
     {lateIds.size > 0 && <div className="form-error mb-4" role="alert">{lateIds.size} solicitação(ões) passaram da meta de {target} min sem resposta{rows.some((row) => lateIds.has(row.id) && row.customer_waiting) ? ", com cliente esperando na loja" : ""}.</div>}
     <section className="metric-grid" aria-label="Resumo da fila">
       <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
@@ -113,6 +119,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         })}</tbody>
       </table></div>}
     </section>
+    <form action={setQueuePause} className="detail-card target-form mt-3">
+      <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
+      <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
+      <input name="message" maxLength={200} placeholder="Motivo (ex.: almoço)" />
+      <button className="button-secondary" type="submit">Aplicar</button>
+    </form>
     <form action={saveResponseTarget} className="detail-card target-form mt-3">
       <label htmlFor="response-target">Meta de tempo de resposta (minutos)</label>
       <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />

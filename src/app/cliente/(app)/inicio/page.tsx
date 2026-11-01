@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
-import { loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { customerToken, loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
 import { daysLate, dayShort, money } from "../format";
 import { PayCard } from "../pay-card";
 
 /** Customer home: balance, what to pay first, everything payable now, quick actions and purchases. */
-export default async function CustomerHomePage() {
+export default async function CustomerHomePage({ searchParams }: { searchParams: Promise<{ acordo?: string }> }) {
   const overview = (await loadCustomerOverview())!;
+  const token = (await customerToken())!;
+  const answered = (await searchParams).acordo;
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const items = openItems(overview);
   const late = items.filter((item) => item.late);
   const openTotal = items.reduce((sum, item) => sum + Number(item.amount_cents), 0);
@@ -18,7 +23,7 @@ export default async function CustomerHomePage() {
 
   return <>
     <section className="capp-hero">
-      <p className="capp-hero-hello">Olá, {firstName} 👋</p>
+      <p className="capp-hero-hello">{greeting}, {firstName} 👋</p>
       <span>Total em aberto</span>
       <strong>{money(openTotal)}</strong>
       <div className="capp-hero-meta">
@@ -38,6 +43,10 @@ export default async function CustomerHomePage() {
     {late.length > 0 && <Link href={`/cliente/compras/${late[0].purchase.sale_id}`} className="capp-alert"><AlertTriangle size={20} /><span><strong>{late.length} parcela{late.length === 1 ? "" : "s"} em atraso</strong><small>Pague para evitar novos encargos ou peça um acordo.</small></span><ChevronRight size={18} /></Link>}
     {pendingContracts.map((purchase) => <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}#contrato`} className="capp-alert is-info"><FileSignature size={20} /><span><strong>Contrato aguardando seu aceite</strong><small>{purchase.product}</small></span><ChevronRight size={18} /></Link>)}
 
+    {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
+    {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
+    {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
+    <Proposals token={token} />
     <InstallApp />
 
     <section className="capp-section" id="pagar">

@@ -18,7 +18,8 @@ const withParam = (path: string, param: string) => { const [base, hash] = path.s
  * Sends the overdue installments of one sale to the customer right now (WhatsApp when the instance is
  * connected, e-mail when configured), with the updated amount and the boletos, and records the contact.
  */
-async function sendOne(context: Context, saleId: string, channels: string[]) {
+async function sendOne(context: Context, saleId: string, requested: string[]) {
+  let channels = requested;
   const client = context.client;
   const { data: sale } = await client.from("sales").select("id, application_id, store_id, status").eq("id", saleId).maybeSingle();
   if (!sale || sale.status !== "active") return { ok: false, reason: "venda inativa" };
@@ -29,8 +30,15 @@ async function sendOne(context: Context, saleId: string, channels: string[]) {
     client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
   if (!application || !items?.length) return { ok: false, reason: "sem parcela vencida" };
-  const { data: customer } = await client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle();
+  const { data: customer } = await client.from("customers").select("full_name, phone, email, cpf").eq("id", application.customer_id).maybeSingle();
   if (!customer) return { ok: false, reason: "cliente não encontrado" };
+  // Good practice: only between 8h and 20h (Brasília), respecting "do not contact" requests.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
+  if (hour < 8 || hour >= 20) return { ok: false, reason: "fora do horário permitido para cobrança (8h às 20h)" };
+  const { data: optouts } = await client.from("contact_optouts").select("channel").eq("cpf", customer.cpf);
+  const blocked = new Set((optouts ?? []).map((row) => row.channel));
+  channels = channels.filter((channel) => !blocked.has("all") && !blocked.has(channel));
+  if (!channels.length) return { ok: false, reason: "cliente pediu para não ser contatado por este canal" };
   const policy = readCollectionPolicy(policyRow);
   const lines = items.map((item) => {
     const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy);

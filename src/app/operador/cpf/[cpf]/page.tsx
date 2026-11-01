@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { setCreditLimit } from "@/app/actions/improvements";
+import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
 import { CustomerFile } from "@/components/customer-file";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -8,7 +9,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
 /** Read-only view of one CPF across every store: requests, sales, open balance and restrictions. */
-export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; erro?: string }> }) {
+export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; erro?: string; nota?: string; etiquetas?: string }> }) {
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
   if (cpf.length !== 11) notFound();
@@ -20,6 +21,12 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     client.from("cpf_credit_limits").select("limit_cents, reason, set_at").eq("cpf", cpf).maybeSingle(),
   ]);
   const customerIds = (customers ?? []).map((row) => row.id);
+  const [{ data: notes }, { data: tagRow }, { data: optouts }] = await Promise.all([
+    client.from("operator_customer_notes").select("id, body, created_at").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
+    client.from("operator_customer_tags").select("tags").eq("cpf", cpf).maybeSingle(),
+    client.from("contact_optouts").select("channel, reason").eq("cpf", cpf),
+  ]);
+  const blockedChannels = new Set((optouts ?? []).map((row) => row.channel));
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", (customers ?? []).map((row) => row.store_id));
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const name = customers?.[0]?.full_name ?? "CPF sem cadastro";
@@ -30,6 +37,29 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.limite && <div className="info-banner" role="status">Limite de crédito atualizado.</div>}
     {query.erro === "limite" && <div className="form-error" role="alert">Informe um limite válido em reais.</div>}
     {restriction && <div className="form-error" role="alert"><ShieldAlert size={14} className="mr-1 inline" />CPF na lista interna de restrição desde {formatDateTime(restriction.created_at)}: {restriction.reason}</div>}
+    {(query.nota || query.etiquetas) && <div className="info-banner" role="status">Ficha atualizada.</div>}
+    <div className="settings-columns mb-3">
+        <section className="detail-card">
+          <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
+          <form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form>
+          <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span></li>)}</ol>
+        </section>
+        <section className="detail-card">
+          <h2>Etiquetas e contato</h2><p>Etiquetas para organizar e pedidos de “não perturbe” (a cobrança pelo sistema respeita).</p>
+          <form action={saveOperatorCustomerTags} className="decision-form">
+            <input type="hidden" name="cpf" value={cpf} />
+            <div className="form-field"><label htmlFor="op-tags">Etiquetas (separe por vírgula)</label><input id="op-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} placeholder="ex.: bom pagador, ligar à tarde" /></div>
+            <fieldset className="grid gap-1"><legend className="form-microcopy">Não contatar por</legend>
+              <label className="cancel-confirm"><input type="checkbox" name="optout" value="whatsapp" defaultChecked={blockedChannels.has("whatsapp")} /> WhatsApp</label>
+              <label className="cancel-confirm"><input type="checkbox" name="optout" value="email" defaultChecked={blockedChannels.has("email")} /> E-mail</label>
+              <label className="cancel-confirm"><input type="checkbox" name="optout" value="all" defaultChecked={blockedChannels.has("all")} /> Nenhum canal</label>
+            </fieldset>
+            <div className="form-field"><label htmlFor="op-optout-reason">Motivo do pedido (opcional)</label><input id="op-optout-reason" name="optout_reason" maxLength={300} defaultValue={optouts?.[0]?.reason ?? ""} /></div>
+            <button className="button-secondary" type="submit">Salvar</button>
+          </form>
+          {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
+        </section>
+    </div>
     <div className="settings-columns mb-3">
         <section className="detail-card">
           <h2>Cadastros</h2><p>Dados informados por cada loja.</p>

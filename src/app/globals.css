@@ -1562,3 +1562,44 @@ details > summary { font-size: 11px; }
 .tv-grid .is-good strong { color: #4ade80; }
 .tv-grid .is-warn strong { color: #fbbf24; }
 .tv-grid .is-bad strong { color: #f87171; }
+
+/* ---------- Wave 2 ---------- */
+.tag-pill { display: inline-flex; margin: 0 6px 6px 0; padding: 3px 10px; border-radius: 999px; background: #eef4ff; color: var(--brand); font-size: 11.5px; font-weight: 700; }
+.field-warning { display: block; margin-top: 4px; color: #a86c08; font-size: 11.5px; font-weight: 600; }
+.analyst-stats { margin: 0 0 12px; color: #4b5563; font-size: 13px; }
+.board-pinned { border-color: #f0b84a; background: #fffaf0; }
+.rating-stars { margin: 0; color: #f5a700; font-size: 16px; letter-spacing: 1px; }
+.news-list { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; }
+.sim-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0; padding: 0; list-style: none; }
+.sim-options li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #e6eaf1); border-radius: 12px; background: #f8fafc; }
+.sim-options strong { font-size: 15px; }
+.sim-options small { color: var(--muted, #6b7280); font-size: 11.5px; }
+.capp-proposal { border-color: #b9d3ff; box-shadow: 0 10px 26px rgb(8 103 242 / .10); }
+.capp-stars { display: flex; flex-wrap: wrap; gap: 6px; }
+.capp-stars label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--c-line, #e6eaf1); border-radius: 10px; color: #f5a700; font-weight: 800 !important; }
+.capp-stars input { width: auto !important; }
+.capp-seal { display: inline-flex; justify-self: start; padding: 4px 10px; border-radius: 999px; background: #fff7e0; color: #8a5300; font-size: 12px; font-weight: 800; }
+.capp-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.capp-badges span { padding: 6px 10px; border-radius: 12px; background: #f1f3f6; color: #9ca3af; font-size: 12.5px; font-weight: 700; }
+.capp-badges span.is-done { background: #fff7e0; color: #8a5300; }
+/* Price tags (8 per A4) and posters */
+.price-tags { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.price-tag, .price-poster { display: grid; gap: 4px; justify-items: center; padding: 16px; border: 2px dashed #cbd5e1; border-radius: 14px; background: #fff; text-align: center; break-inside: avoid; }
+.price-tag-store { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.price-tag-name { font-size: 16px; }
+.price-tag-installments { font-size: 13px; font-weight: 700; color: #0b1b3f; }
+.price-tag-value { font-size: 34px; font-weight: 900; color: var(--brand); letter-spacing: -.02em; line-height: 1.05; }
+.price-tag-cash { color: #4b5563; font-size: 11px; }
+.price-tag-foot { color: var(--muted); font-size: 9.5px; }
+.price-posters { display: grid; gap: 16px; }
+.price-poster { min-height: 70vh; align-content: center; gap: 12px; }
+.price-poster .price-tag-name { font-size: 40px; }
+.price-poster .price-tag-installments { font-size: 28px; }
+.price-poster .price-tag-value { font-size: 96px; }
+.price-poster .price-tag-cash { font-size: 18px; }
+@media print {
+  .price-tags { grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .price-tag { border: 1px dashed #94a3b8; padding: 6mm; }
+  .price-poster { min-height: 250mm; border: 0; page-break-after: always; }
+  .price-tag *, .price-poster * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

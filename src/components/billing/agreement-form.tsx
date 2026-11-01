@@ -60,7 +60,11 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
       </div>
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <label className="cancel-confirm"><input type="checkbox" required /> Confirmo o acordo com o cliente</label>
-      <button className="button-primary !min-h-9" type="submit" disabled={pending || chosen.length === 0 || entryCents >= total}>{pending ? "Criando…" : "Criar acordo"}</button>
+      <input type="hidden" name="preview_total" value={total} /><input type="hidden" name="preview_part" value={part} />
+      <div className="inline-actions">
+        <button className="button-primary !min-h-9" type="submit" disabled={pending || chosen.length === 0 || entryCents >= total}>{pending ? "Criando…" : "Criar acordo"}</button>
+        <button className="button-secondary !min-h-9" type="submit" name="mode" value="proposta" disabled={pending || chosen.length === 0 || entryCents >= total} title="O cliente recebe a proposta no app e por mensagem; ao aceitar, você confirma e o acordo é criado">Enviar como proposta ao cliente</button>
+      </div>
     </form>
   </details>;
 }

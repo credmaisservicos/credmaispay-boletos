@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyProposal } from "@/app/actions/wave2";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -44,6 +45,17 @@ export async function createAgreement(_previous: AgreementState, formData: FormD
   if (!Number.isSafeInteger(entry) || entry < 0) return { message: "Confira o valor da entrada." };
   if (!Number.isInteger(count) || count < 1 || count > 48) return { message: "Escolha de 1 a 48 parcelas." };
   if (!firstDue.success) return { message: "Informe o vencimento da primeira parcela." };
+  if (field(formData, "mode") === "proposta") {
+    const total = Number(field(formData, "preview_total")), part = Number(field(formData, "preview_part"));
+    const { error: proposalError } = await context.client.rpc("create_agreement_proposal", {
+      p_sale_id: saleId.data, p_installment_ids: installmentIds.data, p_discount_bps: discount, p_entry_cents: entry, p_installment_count: count,
+      p_first_due_on: firstDue.data, p_total_cents: Number.isSafeInteger(total) && total > 0 ? total : 1, p_part_cents: Number.isSafeInteger(part) && part >= 0 ? part : 0, p_note: note || null,
+    });
+    if (proposalError) return { message: "Não foi possível enviar a proposta (permissão do financeiro e venda ativa)." };
+    await notifyProposal(saleId.data);
+    revalidatePath(`/operador/solicitacoes/${applicationId.data}`);
+    redirect(`/operador/solicitacoes/${applicationId.data}?proposta=1`);
+  }
   const { error } = await context.client.rpc("create_agreement", {
     p_sale_id: saleId.data, p_installment_ids: installmentIds.data, p_discount_bps: discount, p_entry_cents: entry,
     p_installment_count: count, p_first_due_on: firstDue.data, p_note: note || null,

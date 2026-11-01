@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { CpfLookup } from "@/components/store/cpf-lookup";
+import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { MonthBars } from "@/components/month-bars";
 import { addDays } from "@/lib/ui/dates";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -20,6 +21,7 @@ export default async function StoreHomePage() {
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const { data: storeInsights } = await client.rpc("store_insights", { p_days: 30 });
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
+  const { data: pinned } = await client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const { count: newForms } = await client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new");
 
   // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
@@ -97,6 +99,8 @@ export default async function StoreHomePage() {
     {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}
     {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
     {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
+    <QueuePauseNotice client={client} />
+    {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />

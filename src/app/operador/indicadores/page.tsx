@@ -26,7 +26,8 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const { client } = await requireOperator();
   const requested = (await searchParams).dias;
   const days = ["7", "30", "90"].includes(requested ?? "") ? Number(requested) : 30;
-  const { data, error } = await client.rpc("operator_insights", { p_days: days });
+  const [{ data, error }, { data: statsData }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats")]);
+  const reasons = ((statsData as { refusal_reasons?: { reason: string; count: number }[] } | null)?.refusal_reasons ?? []);
   const insights = data as Insights | null;
   const funnel = insights?.funnel;
   const steps = funnel ? [["Fichas online", funnel.forms], ["Solicitações enviadas", funnel.submitted], ["Aprovadas", funnel.approved], ["Vendas", funnel.sales], ["Quitadas", funnel.paid_off]] as const : [];
@@ -64,6 +65,8 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
           <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>
         <section className="panel"><div className="panel-header"><div><h2>Ticket médio por segmento</h2></div></div>
           <ul className="ranking-list px-3 pb-3">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul></section>
+        <section className="panel"><div className="panel-header"><div><h2>Motivos de recusa mais comuns</h2><p>Últimos 90 dias</p></div></div>
+          {reasons.length ? <ul className="ranking-list px-3 pb-3">{reasons.map((row, index) => <li key={row.reason}><span>{index + 1}</span><strong>{row.reason}</strong><small>{Number(row.count)}x</small></li>)}</ul> : <p className="empty-state">Nenhuma recusa no período.</p>}</section>
         <section className="detail-card"><h2>Acordos</h2><p>{Number(insights.agreements.count)} acordo(s) · {formatCents(Number(insights.agreements.total_cents))} renegociado · {formatCents(Number(insights.agreements.discount_cents))} em descontos</p></section>
         <section className="detail-card"><h2>Cancelamentos e devoluções</h2><p>{Number(insights.cancellations.sales)} venda(s) cancelada(s) · {Number(insights.cancellations.requests)} pedido(s) das lojas, {Number(insights.cancellations.returns)} de devolução</p></section>
       </div>

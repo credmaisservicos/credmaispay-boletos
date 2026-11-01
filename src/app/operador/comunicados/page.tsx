@@ -12,7 +12,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const { client } = await requireOperator();
   const params = await searchParams;
   const [{ data: announcements }, { data: reads }, { data: stores }] = await Promise.all([
-    client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at").order("created_at", { ascending: false }).limit(50),
+    client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at, visible_from").order("created_at", { ascending: false }).limit(50),
     client.from("store_announcement_reads").select("announcement_id, store_id"),
     client.from("stores").select("id, name, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(500),
   ]);
@@ -35,14 +35,15 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
           <div className="form-field"><label htmlFor="ann-segment">Segmento (se escolhido)</label><select id="ann-segment" name="segment" defaultValue=""><option value="">—</option>{segments.map((segment) => <option key={segment} value={segment}>{SEGMENTS[segment] ?? segment}</option>)}</select></div>
           <div className="form-field"><label htmlFor="ann-store">Loja (se escolhida)</label><select id="ann-store" name="store_id" defaultValue=""><option value="">—</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
         </div>
-        <label className="cancel-confirm"><input type="checkbox" name="email" value="yes" /> Enviar também por e-mail aos usuários das lojas</label>
+        <div className="form-field"><label htmlFor="ann-when">Publicar em (opcional, para agendar)</label><input id="ann-when" name="visible_from" type="datetime-local" /></div>
+        <label className="cancel-confirm"><input type="checkbox" name="email" value="yes" /> Enviar também por e-mail aos usuários das lojas (só para envio imediato)</label>
         <button className="button-primary" type="submit">Publicar comunicado</button>
       </form>
     </section>
     <section className="panel mt-3">
       <div className="panel-header"><div><h2>Enviados</h2><p>Lojas que leram / lojas que receberam</p></div></div>
       {(announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
-        <div className="min-w-0"><strong>{item.title}</strong><small>{formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p></div>
+        <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p></div>
         <span className="count-pill">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
       </li>)}</ul>}
     </section>

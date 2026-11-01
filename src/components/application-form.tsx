@@ -94,6 +94,17 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     ...(requested("income") || requested("other") ? ["payslip"] : []),
   ] : undefined;
   const formRef = useRef<HTMLFormElement>(null);
+  // Warn before leaving the page with data typed and not sent.
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => {
+      const form = formRef.current;
+      if (!form || busy) return;
+      const typed = Array.from(form.elements).some((element) => element instanceof HTMLInputElement && element.type !== "hidden" && element.type !== "file" && element.value && element.defaultValue !== element.value);
+      if (typed) { event.preventDefault(); event.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [busy]);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
