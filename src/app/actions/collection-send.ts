@@ -1,0 +1,90 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
+
+type Context = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+const day = (iso: string) => iso.split("-").reverse().join("/");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const back = (value: string) => /^\/operador(\/[A-Za-z0-9_/?=&%.#-]*)?$/.test(value) ? value : "/operador/cobranca-hoje";
+const withParam = (path: string, param: string) => { const [base, hash] = path.split("#"); return `${base}${base.includes("?") ? "&" : "?"}${param}${hash ? `#${hash}` : ""}`; };
+
+/**
+ * Sends the overdue installments of one sale to the customer right now (WhatsApp when the instance is
+ * connected, e-mail when configured), with the updated amount and the boletos, and records the contact.
+ */
+async function sendOne(context: Context, saleId: string, channels: string[]) {
+  const client = context.client;
+  const { data: sale } = await client.from("sales").select("id, application_id, store_id, status").eq("id", saleId).maybeSingle();
+  if (!sale || sale.status !== "active") return { ok: false, reason: "venda inativa" };
+  const [{ data: application }, { data: items }, { data: store }, { data: policyRow }] = await Promise.all([
+    client.from("applications").select("protocol, customer_id").eq("id", sale.application_id).maybeSingle(),
+    client.from("installments").select("installment_number, due_on, amount_cents, boleto_url, digitable_line").eq("sale_id", saleId).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today()).order("due_on"),
+    client.from("stores").select("name").eq("id", sale.store_id).maybeSingle(),
+    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+  ]);
+  if (!application || !items?.length) return { ok: false, reason: "sem parcela vencida" };
+  const { data: customer } = await client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle();
+  if (!customer) return { ok: false, reason: "cliente não encontrado" };
+  const policy = readCollectionPolicy(policyRow);
+  const lines = items.map((item) => {
+    const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy);
+    return { ...item, updated };
+  });
+  const total = lines.reduce((sum, item) => sum + item.updated, 0);
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const first = customer.full_name.split(" ")[0];
+  const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje${item.digitable_line ? `\nLinha digitável: ${item.digitable_line}` : ""}${item.boleto_url ? `\nBoleto: ${item.boleto_url}` : ""}`).join("\n\n");
+  const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nVocê também vê tudo no app do cliente: ${base}/cliente\n\nSe já pagou, desconsidere. Precisa negociar? Responda esta mensagem.`;
+  const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\n${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, fale com a CredMaisPay pelo app.`;
+  const sent = await sendCustomerMessage({
+    phone: channels.includes("whatsapp") ? customer.phone : null, email: channels.includes("email") ? customer.email : null,
+    whatsappText: text, emailSubject: `Parcela em aberto — protocolo ${application.protocol}`, emailText,
+    emailTitle: "Parcela em aberto", emailButton: "Ver e pagar no app", emailTone: "warn",
+    idempotencyKey: `credmaispay-cobranca-${saleId}-${today()}-${channels.join("-")}`,
+  });
+  const used = [sent.whatsapp ? "whatsapp" : null, sent.email ? "email" : null].filter(Boolean) as string[];
+  for (const channel of used) {
+    await client.rpc("record_collection_contact", { p_sale_id: saleId, p_installment_id: null, p_channel: channel, p_outcome: "other", p_promised_on: null, p_note: `Cobrança enviada pelo sistema: ${lines.length} parcela(s), ${money(total)}.` });
+  }
+  return { ok: used.length > 0, reason: used.length ? used.join(" e ") : "nenhum canal disponível (WhatsApp desconectado ou e-mail não configurado/sem e-mail)" };
+}
+
+async function operator() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+const channelsOf = (formData: FormData) => formData.getAll("channel").map(String).filter((channel) => channel === "whatsapp" || channel === "email");
+
+export async function sendCollectionNow(formData: FormData) {
+  const context = await operator();
+  const saleId = z.uuid().safeParse(String(formData.get("sale_id") ?? ""));
+  const path = back(String(formData.get("return_to") ?? ""));
+  const channels = channelsOf(formData);
+  if (!saleId.success || !channels.length) redirect(withParam(path, "cobranca=erro"));
+  const result = await sendOne(context, saleId.data, channels);
+  revalidatePath("/operador/cobranca-hoje");
+  redirect(withParam(path, result.ok ? `cobranca=enviada&via=${encodeURIComponent(result.reason)}` : `cobranca=falhou&motivo=${encodeURIComponent(result.reason)}`));
+}
+
+/** Sends to everyone in today's collection list not contacted today (up to 40 per click). */
+export async function sendCollectionToAll(formData: FormData) {
+  const context = await operator();
+  const channels = channelsOf(formData);
+  if (!channels.length) redirect("/operador/cobranca-hoje?cobranca=erro");
+  const { data } = await context.client.rpc("collection_queue_today");
+  const startOfDay = new Date(`${today()}T00:00:00-03:00`).getTime();
+  const targets = ((data ?? []) as { sale_id: string; last_contact_at: string | null }[])
+    .filter((row) => !row.last_contact_at || Date.parse(row.last_contact_at) < startOfDay).slice(0, 40);
+  let ok = 0;
+  for (const row of targets) if ((await sendOne(context, row.sale_id, channels)).ok) ok++;
+  revalidatePath("/operador/cobranca-hoje");
+  redirect(`/operador/cobranca-hoje?cobranca=lote&enviadas=${ok}&total=${targets.length}`);
+}

@@ -18,4 +18,12 @@ for (const { id } of stores) {
     if (r.ok) removed += names.slice(index, index + 100).length;
   }
 }
+// Marketing files published by QA operators.
+const qaMaterials = await (await fetch(`${URL_}/rest/v1/marketing_materials?select=object_path,created_by`, { headers: h })).json();
+const qaUsers = new Set(((await (await fetch(`${URL_}/auth/v1/admin/users?per_page=1000`, { headers: h })).json()).users ?? []).filter((user) => /^qa-.*@example\.com$/.test(user.email ?? "")).map((user) => user.id));
+const materialPaths = (Array.isArray(qaMaterials) ? qaMaterials : []).filter((row) => qaUsers.has(row.created_by)).map((row) => row.object_path);
+if (materialPaths.length) {
+  const r = await fetch(`${URL_}/storage/v1/object/marketing-materials`, { method: "DELETE", headers: h, body: JSON.stringify({ prefixes: materialPaths }) });
+  if (r.ok) removed += materialPaths.length;
+}
 console.log(`lojas de teste: ${stores.length}, arquivos removidos: ${removed}`);

@@ -1,4 +1,4 @@
-const PATHS = [/^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i, /^\/operador\/vencidas$/, /^\/operador\/cobrancas$/];
+const PATHS = [/^\/operador\/solicitacoes\/[0-9a-f-]{36}$/i, /^\/operador\/vencidas$/, /^\/operador\/cobrancas$/, /^\/operador\/cobranca-hoje$/];
 const KEYS: Record<string, RegExp> = {
   filtro: /^[a-z0-9-]{1,30}$/,
   faixa: /^[a-z0-9-]{1,30}$/,

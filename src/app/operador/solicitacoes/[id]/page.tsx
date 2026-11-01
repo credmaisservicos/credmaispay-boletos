@@ -24,6 +24,7 @@ import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
+import { sendCollectionNow } from "@/app/actions/collection-send";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
@@ -32,7 +33,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -227,12 +228,19 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               </tr>;
             })}
           </tbody></table></div>
-          {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
+          {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3" id="acordo"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
           {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
-        {sale && <section className="detail-card">
+        {sale && <section className="detail-card" id="cobranca">
           <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
+          {query.cobranca === "enviada" && <p className="info-banner" role="status">Cobrança enviada por {query.via}.</p>}
+          {query.cobranca === "falhou" && <p className="form-error" role="alert">Não foi enviada: {query.motivo}.</p>}
+          {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
+            <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
+            <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
+            <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
+          </form>}
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />
         </section>}

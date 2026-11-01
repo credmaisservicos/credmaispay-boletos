@@ -1486,3 +1486,12 @@ details > summary { font-size: 11px; }
 .material-admin small { color: var(--muted); font-size: 11px; }
 .material-preview-small { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; }
 .section-title { font-size: 16px; font-weight: 750; }
+
+/* Collection actions */
+.bulk-collect { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.bulk-collect label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
+.bulk-collect small { flex-basis: 100%; }
+.collect-details { grid-column: 1 / -1; padding-top: 6px; border-top: 1px dashed var(--line); }
+.collect-details summary { cursor: pointer; color: var(--brand); font-size: 12.5px; font-weight: 700; }
+.collect-installments { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.collect-installments li { display: grid; gap: 6px; padding: 10px; border-radius: 10px; background: #f8fafc; font-size: 12.5px; }
