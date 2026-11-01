@@ -10,16 +10,18 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Backup diário do banco com retenção de 14 dias e teste semanal de restauração.
 - Saúde do sistema: rotinas, filas e alerta por e-mail aos operadores.
 - Verificação em duas etapas (TOTP), exigida no app e no banco para quem ativar.
+- Régua de cobrança configurável (antes e depois do vencimento), multa e juros com valor atualizado.
+- Relatórios financeiros mensais e carteira por faixa de atraso, com CSV.
 
 ## Novos módulos
 
 1. Emissão automática de boletos na conclusão da venda (G, B).
 2. Conciliação bancária: extrato × parcelas, entradas, repasses e mensalidades (G, B).
 3. Renegociação de dívidas com acordo, novo carnê e aprovação humana (G).
-4. Juros e multa por atraso configuráveis, aplicados no boleto e no carnê (M).
+4. Juros e multa por atraso configuráveis (feito; aplicação no boleto depende do banco) (M).
 5. Portal do cliente final: carnê, segunda via e Pix por link seguro (G).
 6. Contrato do crediário com aceite digital do cliente e registro de evidências (G).
-7. Relatórios financeiros: receita da CredMaisPay, inadimplência, carteira por loja (M).
+7. Relatórios financeiros: receita da CredMaisPay, inadimplência, carteira por loja (feito) (M).
 8. Central de notificações dentro do sistema (sininho) para loja e operador (M).
 9. Equipe do operador com papéis: analista, financeiro, administrador (M).
 10. Lista de restrição interna de CPFs, marcada manualmente, com aviso na análise (M).
@@ -137,7 +139,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 
 ## Cobrança e financeiro: 50 melhorias
 
-1. Régua de cobrança configurável (dias e canais) (M).
+1. Régua de cobrança configurável (feito: dias; canais seguem e-mail e WhatsApp) (M).
 2. Segunda via automática ao vencer (M, B).
 3. Repasse em lote diário por loja (M, B).
 4. Tela de conciliação de webhooks e eventos pendentes (M).
@@ -155,8 +157,8 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 16. Pagamento de várias parcelas de uma vez (M, B).
 17. Pix copia e cola para parcelas (alternativa ao boleto) (M, B).
 18. Cartão de crédito como meio de pagamento (G).
-19. Juros e multa calculados no recebimento (M).
-20. Carteira por faixa de atraso (aging) (P).
+19. Juros e multa calculados no recebimento (feito) (M).
+20. Carteira por faixa de atraso (aging) (feito) (P).
 21. Provisão para devedores duvidosos (relatório) (M).
 22. Baixa automática por arquivo de retorno do banco (G, B).
 23. Agendamento de repasses em dias fixos da semana (P).
