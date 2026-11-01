@@ -22,7 +22,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const { client } = await requireOperator();
   const params = await searchParams;
   const today = todayInBrazil();
-  const [{ data, error }, { data: summaryRows }, { data: settings }] = await Promise.all([
+  const [{ data, error }, { data: summaryRows }, { data: settings }, { data: agreementOverdue }] = await Promise.all([
     client.from("installments")
       .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url")
       .not("status", "in", "(paid,cancelled)").lt("due_on", today)
@@ -30,7 +30,13 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     // Total across all stores, aggregated in the database (the list itself is capped).
     client.rpc("billing_summary", { p_store_id: null }),
     client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle(),
+    client.from("agreement_installments").select("id, agreement_id, store_id, number, is_entry, due_on, amount_cents, boleto_url")
+      .eq("status", "open").lt("due_on", today).order("due_on", { ascending: true }).limit(500),
   ]);
+  const { data: overdueAgreements } = await selectByIds<{ id: string; sale_id: string; status: string }>(client, "agreements", "id, sale_id, status", [...new Set((agreementOverdue ?? []).map((item) => item.agreement_id))]);
+  const agreementById = new Map(overdueAgreements.filter((row) => row.status === "active").map((row) => [row.id, row]));
+  const agreementLate = (agreementOverdue ?? []).filter((item) => agreementById.has(item.agreement_id));
+  const agreementSales = await loadSaleContexts(client, [...new Set(agreementLate.map((item) => agreementById.get(item.agreement_id)!.sale_id))]);
   const policy = readCollectionPolicy(settings);
   const reminderDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).slice(0, 5);
   const overdueSummary = ((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
@@ -105,6 +111,25 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         })}</tbody>
       </table></div>}
     </section>
+    {agreementLate.length > 0 && <section className="panel">
+      <div className="panel-header"><div><h2>Parcelas de acordo vencidas</h2><p>Renegociações em atraso · baixa e boleto na tela da venda</p></div><span className="count-pill">{agreementLate.length}</span></div>
+      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody>{agreementLate.map((item) => {
+          const sale = agreementSales.get(agreementById.get(item.agreement_id)!.sale_id);
+          const lateDays = daysBetween(item.due_on, today);
+          return <tr key={item.id} className={lateDays > 30 ? "is-priority" : ""}>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
+            <td>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
+            <td className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
+            <td className="font-bold">{formatCents(item.amount_cents)}</td>
+            <td className="font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</td>
+            <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link">Abrir acordo</Link>}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+    </section>}
     <p className="page-footnote">Multa e juros por atraso ainda não foram definidos: o valor da parcela permanece o original. Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados.</p>
   </div>;
 }

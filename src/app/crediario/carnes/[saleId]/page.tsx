@@ -21,11 +21,16 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
   const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }, { data: store, error: storeError }, { data: contact }] = await Promise.all([
     client.from("applications").select("customer_id, protocol, sale_description")
       .eq("id", sale.application_id).eq("store_id", sale.store_id).maybeSingle(),
-    client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
+    client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
       .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
     client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, logo_path").eq("id", sale.store_id).maybeSingle(),
     client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
+  const { data: agreementRows } = await client.from("agreements").select("id, total_cents").eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
+  const { data: agreementItems } = agreementRows?.[0]
+    ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, boleto_url, digitable_line").eq("agreement_id", agreementRows[0].id).order("number")
+    : { data: [] };
+  const agreement = agreementRows?.[0] ? { total_cents: Number(agreementRows[0].total_cents), installments: (agreementItems ?? []).map((item) => ({ ...item, amount_cents: Number(item.amount_cents) })) } : null;
   const beneficiary: CarnetBeneficiary | null = contact ? { legal_name: contact.beneficiary_legal_name, cnpj: contact.beneficiary_cnpj, phone: contact.support_phone, email: contact.support_email } : null;
   if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
 
@@ -50,6 +55,7 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
           installments={(installments ?? []) as CarnetInstallment[]}
           backHref={backHref}
           beneficiary={beneficiary}
+          agreement={agreement}
           latePolicy={contact ? { lateFeeBps: Number(contact.late_fee_bps), lateInterestMonthlyBps: Number(contact.late_interest_monthly_bps) } : null}
         />
       </div>

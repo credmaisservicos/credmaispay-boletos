@@ -48,6 +48,7 @@ export type CarnetInstallment = {
   status: string;
   boleto_url: string | null;
   digitable_line: string | null;
+  agreement_id?: string | null;
 };
 
 type CarnetDocumentProps = {
@@ -61,13 +62,15 @@ type CarnetDocumentProps = {
   beneficiary?: CarnetBeneficiary | null;
   /** Fine and monthly interest after the due date, in basis points. */
   latePolicy?: { lateFeeBps: number; lateInterestMonthlyBps: number } | null;
+  /** Active or paid renegotiation that replaced some installments. */
+  agreement?: { total_cents: number; installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; boleto_url: string | null; digitable_line: string | null }[] } | null;
 };
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 
-export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy }: CarnetDocumentProps) {
+export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy, agreement }: CarnetDocumentProps) {
   const financedPrincipal = sale.sale_amount_cents - sale.entry_cents;
   const addonCents = Math.max(0, sale.total_installments_cents - financedPrincipal);
   const feePerInstallmentCents = Math.round(sale.sale_amount_cents * sale.addon_rate_bps / 10000);
@@ -134,7 +137,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
             <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Boleto</th></tr></thead>
             <tbody>{installments.map((item) => {
               const boletoUrl = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
-              const status = item.status === "paid" ? "Pago" : item.status === "cancelled" ? "Cancelado" : installmentStatus(item.status, item.due_on);
+              const status = item.status === "paid" ? "Pago" : item.status === "cancelled" ? (item.agreement_id ? "Renegociado (ver acordo)" : "Cancelado") : installmentStatus(item.status, item.due_on);
               return <tr key={item.id}>
                 <td>{String(item.installment_number).padStart(2, "0")} / {String(sale.installment_count).padStart(2, "0")}</td>
                 <td>{date.format(new Date(`${item.due_on}T00:00:00Z`))}</td>
@@ -150,6 +153,11 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
         </div>
       </section>
 
+      {agreement && agreement.installments.length > 0 && <section className="carnet-lines" aria-label="Acordo de renegociação">
+        <h2>Acordo de renegociação · {currency.format(agreement.total_cents / 100)}</h2>
+        <p>As parcelas marcadas como renegociadas foram substituídas por estas:</p>
+        {agreement.installments.map((item) => <p key={item.id}><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong> · vence {new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${item.due_on}T12:00:00Z`))} · {currency.format(item.amount_cents / 100)} · {item.status === "paid" ? "paga" : item.status === "cancelled" ? "cancelada" : "em aberto"}{item.status === "open" && item.digitable_line ? ` · linha digitável: ${item.digitable_line}` : ""}</p>)}
+      </section>}
       <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
       {installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>

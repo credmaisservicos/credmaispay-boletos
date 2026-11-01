@@ -35,26 +35,36 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   };
   const failedCount = counts.failed;
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
-  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at, reminder_kind");
+  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, agreement_installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at, reminder_kind");
   if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
   // Pending work oldest first; failures, sent and "all" newest first.
   const ascending = filter.key === "programadas" || filter.key === "enviando";
   const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).limit(500);
   const all = jobs ?? [];
-  const installmentIds = [...new Set(all.map((job) => job.installment_id))];
+  const installmentIds = [...new Set(all.flatMap((job) => job.installment_id ? [job.installment_id] : []))];
+  const agreementInstallmentIds = [...new Set(all.flatMap((job) => job.agreement_installment_id ? [job.agreement_installment_id] : []))];
   const storeIds = [...new Set(all.map((job) => job.store_id))];
-  const [{ data: installments }, { data: stores }] = await Promise.all([
+  const [{ data: installments }, { data: stores }, { data: agreementItems }] = await Promise.all([
     selectByIds<{ id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>(client, "installments", "id, sale_id, installment_number, due_on, amount_cents, boleto_url", installmentIds),
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", storeIds),
+    selectByIds<{ id: string; agreement_id: string; number: number; due_on: string; amount_cents: number; boleto_url: string | null }>(client, "agreement_installments", "id, agreement_id, number, due_on, amount_cents, boleto_url", agreementInstallmentIds),
   ]);
-  const installmentById = new Map(installments.map((item) => [item.id, item]));
+  const { data: agreementRows } = await selectByIds<{ id: string; sale_id: string }>(client, "agreements", "id, sale_id", [...new Set(agreementItems.map((item) => item.agreement_id))]);
+  const agreementSale = new Map(agreementRows.map((row) => [row.id, row.sale_id]));
+  // One lookup for both targets: regular installments and agreement installments ("acordo").
+  type Target = { sale_id: string; label: string; amount_cents: number; boleto_url: string | null };
+  const installmentById = new Map<string, Target>([
+    ...installments.map((item) => [item.id, { sale_id: item.sale_id, label: String(item.installment_number), amount_cents: item.amount_cents, boleto_url: item.boleto_url }] as const),
+    ...agreementItems.map((item) => [item.id, { sale_id: agreementSale.get(item.agreement_id) ?? "", label: `acordo ${item.number}`, amount_cents: item.amount_cents, boleto_url: item.boleto_url }] as const),
+  ]);
+  const targetOf = (job: { installment_id: string | null; agreement_installment_id: string | null }) => installmentById.get(job.installment_id ?? job.agreement_installment_id ?? "");
   const storeName = new Map(stores.map((item) => [item.id, item.name]));
-  const sales = await loadSaleContexts(client, installments.map((item) => item.sale_id));
+  const sales = await loadSaleContexts(client, [...installmentById.values()].map((item) => item.sale_id).filter(Boolean));
 
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const rows = q ? all.filter((job) => {
-    const sale = sales.get(installmentById.get(job.installment_id)?.sale_id ?? "");
+    const sale = sales.get(targetOf(job)?.sale_id ?? "");
     return [sale?.customerName, sale?.protocol, storeName.get(job.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
   }) : all;
   const countOf = (status: string) => counts[status] ?? 0;
@@ -90,19 +100,19 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1100px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Tipo</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {rows.map((job) => {
-          const installment = installmentById.get(job.installment_id);
+          const installment = targetOf(job);
           const sale = sales.get(installment?.sale_id ?? "");
           const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
           return <tr key={job.id}>
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
             <td>{storeName.get(job.store_id) ?? "Loja"}</td>
-            <td>{installment ? <>{installment.installment_number}/{sale?.installmentCount ?? "—"} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
+            <td>{installment ? <>{installment.label.startsWith("acordo") ? installment.label : `${installment.label}/${sale?.installmentCount ?? "—"}`} · {formatCents(installment.amount_cents)}<small>{installment.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></> : "—"}</td>
             <td>{reminderKindLabel(job.reminder_kind)}</td>
             <td>{job.channel === "email" ? "E-mail" : "WhatsApp"}</td>
             <td>{formatDay(job.scheduled_on)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>
             <td className="text-muted">{job.last_error_code ? <code className="text-[11px]">{job.last_error_code}</code> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : "—"}</td>
-            <td>{installment && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link">Abrir carnê</Link>}</td>
+            <td>{installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link">Abrir carnê</Link>}</td>
             <td>{job.status === "failed" && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}</td>
           </tr>;
         })}
