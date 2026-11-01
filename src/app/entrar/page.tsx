@@ -31,9 +31,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <LoginForm />
         <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>
         {preview ? <div className="auth-preview-entries">
-          <p>Pré-visualização local com dados fictícios. Cada painel abre separado:</p>
-          <Link href="/loja" className="auth-preview-link">Painel da loja</Link>
-          <Link href="/operador/fila" className="auth-preview-link">Painel do operador</Link>
+          <p>Acessos locais de demonstração, sem senha e sem Supabase. Dados totalmente fictícios:</p>
+          <Link href="/loja" className="auth-preview-link auth-preview-account">
+            <span className="auth-preview-account-info"><strong>Loja · Responsável</strong><small>Loja Exemplo Centro</small><small>previa@lojaexemplo.com.br</small></span>
+            <span className="auth-preview-account-action">Abrir painel</span>
+          </Link>
+          <Link href="/operador/fila" className="auth-preview-link auth-preview-account">
+            <span className="auth-preview-account-info"><strong>Operador · Administrador</strong><small>CredMaisPay</small><small>operador@credmaispay.exemplo</small></span>
+            <span className="auth-preview-account-action">Abrir painel</span>
+          </Link>
+          <p className="auth-preview-summary">A loja tem 8 clientes, solicitações em vários status e 2 vendas concluídas com parcelas e repasses fictícios.</p>
         </div> : <Link href="/demo" className="auth-preview-link">Explorar prévia interativa</Link>}
         <p className="form-microcopy mt-4 text-center">Ao entrar, você concorda com os <Link href="/termos" className="underline">Termos de uso</Link> e a <Link href="/privacidade" className="underline">Política de privacidade</Link>.</p>
       </div>

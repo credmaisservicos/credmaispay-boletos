@@ -94,6 +94,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     ...(requested("income") || requested("other") ? ["payslip"] : []),
   ] : undefined;
   const formRef = useRef<HTMLFormElement>(null);
+  const [emailHint, setEmailHint] = useState("");
   // Warn before leaving the page with data typed and not sent.
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -335,7 +336,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
 
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
 
-  return <form ref={formRef} className="application-form" onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
+  return <form ref={formRef} className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
     {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste computador ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     <fieldset disabled={busy} className="application-fieldset">
       <details open={!focus} className={focus ? "data-sections is-collapsible" : "data-sections"}>
@@ -347,8 +348,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
           <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} onBlur={(event) => { const field = event.currentTarget; const digits = field.value.replace(/\D/g, ""); field.setCustomValidity(digits.length === 11 && !validCpf(digits) ? "CPF inválido: confira os dígitos." : ""); if (digits.length === 11) field.reportValidity(); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
           <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
-          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" /></div>
-          <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" /></div>
+          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); }}>{emailHint}</button>?</small>}</div>
+          <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} inputMode="decimal" /></div>
         </div>
       </section>
@@ -399,6 +400,9 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
                 {commissionRateBps > 0 && <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>}
               </dl>
+              <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(48, count + 3)])].map((option) => {
+                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => setInstallmentCount(String(option))}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
+              })}</div>
               <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. A loja recebe em repasses, conforme o cliente paga a entrada e as parcelas à CredMaisPay.</p>
             </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
           </aside>
@@ -438,6 +442,45 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   </form>;
 }
 
+const OCCUPATIONS = ["Assalariado(a) CLT", "Autônomo(a)", "Aposentado(a)", "Pensionista", "Servidor(a) público(a)", "Empresário(a)", "MEI", "Comerciante", "Vendedor(a)", "Motorista", "Professor(a)", "Enfermeiro(a)", "Pedreiro", "Eletricista", "Diarista", "Cozinheiro(a)", "Estudante", "Do lar"];
+const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com.br", "yahoo.com", "icloud.com", "live.com", "bol.com.br", "uol.com.br"];
+
+/** Suggests the right domain for common typos (gmial.com → gmail.com). */
+function emailSuggestion(value: string) {
+  const [user, domain] = value.trim().toLowerCase().split("@");
+  if (!user || !domain || EMAIL_DOMAINS.includes(domain)) return "";
+  const distance = (a: string, b: string) => {
+    const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) rows[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return rows[a.length][b.length];
+  };
+  const best = EMAIL_DOMAINS.map((item) => ({ item, score: distance(domain, item) })).sort((a, b) => a.score - b.score)[0];
+  return best && best.score > 0 && best.score <= 2 ? `${user}@${best.item}` : "";
+}
+
+/** Rough photo check on the device: too dark or blurry images get a warning (never blocks). */
+async function checkPhoto(file: File) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const width = 320, height = Math.max(1, Math.round(bitmap.height * 320 / bitmap.width));
+    const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d"); if (!ctx) return "";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const gray = new Float32Array(width * height);
+    let sum = 0;
+    for (let i = 0; i < gray.length; i++) { gray[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114; sum += gray[i]; }
+    const mean = sum / gray.length;
+    let lap = 0, count = 0;
+    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) { const i = y * width + x; const value = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width]; lap += value * value; count++; }
+    const sharpness = count ? lap / count : 0;
+    if (mean < 60) return "A foto parece escura. Se der, tire de novo com mais luz.";
+    if (sharpness < 60) return "A foto parece tremida ou desfocada. Se der, tire de novo.";
+    return "";
+  } catch { return ""; }
+}
+
 function FileField({ name, label, required = false, hint, month, phone = false, highlight = false }: {
   name: string;
   label: string;
@@ -451,6 +494,7 @@ function FileField({ name, label, required = false, hint, month, phone = false, 
 }) {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
+  const [quality, setQuality] = useState("");
 
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -460,6 +504,8 @@ function FileField({ name, label, required = false, hint, month, phone = false, 
     input.setCustomValidity(problem);
     setError(problem);
     setFile(problem ? null : { name: selected.name, size: selected.size });
+    setQuality("");
+    if (!problem && selected.type.startsWith("image/")) void checkPhoto(selected).then(setQuality);
   }
 
   return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""}`}>
@@ -467,6 +513,7 @@ function FileField({ name, label, required = false, hint, month, phone = false, 
     {month && <input className="month-input" aria-label={`Mês do ${label.toLowerCase()}`} type="month" name={month.name} defaultValue={month.defaultValue} max={month.max} required />}
     <input id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
     <span id={`${name}-status`} className="upload-status" aria-live="polite">
+      {quality && <small className="field-warning">{quality}</small>}
       {error ? error : file ? <><CheckCircle2 size={13} /> <FileText size={13} /> {file.name} · {formatBytes(file.size)}</> : null}
     </span>
   </div>;

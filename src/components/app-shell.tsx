@@ -54,6 +54,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
       ] },
       { label: "Lojas e resultados", items: [
         { href: "/operador/vendas", label: "Vendas", icon: ShoppingBag },
+        { href: "/operador/contratos", label: "Contratos pendentes", icon: FileText },
         { href: "/operador/clientes", label: "Clientes", icon: UserRound },
         { href: "/operador/lojas", label: "Lojas", icon: Store },
         { href: "/operador/saude-lojas", label: "Saúde das lojas", icon: Activity },

@@ -10,10 +10,12 @@ const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: 
 /** What the store receives month by month if customers pay (net of the CredMaisPay commission). */
 export default async function StoreReceivablesPage() {
   const { client } = await requireStore();
-  const [{ data, error }, { data: paid }] = await Promise.all([
+  const [{ data, error }, { data: paid }, { data: benchData }] = await Promise.all([
+    client.rpc("store_benchmarks"),
     client.rpc("store_receivables_calendar"),
     client.from("store_payouts").select("amount_cents, status, created_at").order("created_at", { ascending: false }).limit(1000),
-  ]);
+  ]).then(([bench, calendar, payouts]) => [calendar, payouts, bench] as const);
+  const bench = benchData as { receivable_30: number; receivable_60: number; receivable_90: number } | null;
   const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, cents: Number(row.cents), items: Number(row.items) }));
   const late = rows.filter((row) => row.late).reduce((sum, row) => sum + row.cents, 0);
   const lateItems = rows.filter((row) => row.late).reduce((sum, row) => sum + row.items, 0);
@@ -25,13 +27,14 @@ export default async function StoreReceivablesPage() {
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Calendário de recebíveis</h1><p>Quanto a loja recebe em cada mês se os clientes pagarem em dia. Já descontada a comissão da CredMaisPay.</p></div>
-      <div className="inline-actions"><a className="button-secondary" href="/loja/recebiveis/exportar"><Download size={14} /> Exportar CSV</a><Link className="button-secondary" href="/loja/repasses">Ver repasses</Link></div></div>
+      <div className="inline-actions"><a className="button-secondary" href="/loja/repasses/ofx">Repasses em OFX</a><a className="button-secondary" href="/loja/recebiveis/exportar"><Download size={14} /> Exportar CSV</a><Link className="button-secondary" href="/loja/repasses">Ver repasses</Link></div></div>
     {error && <ErrorNote>Não foi possível calcular os recebíveis.</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo">
       <Metric label="A receber" value={formatCents(upcomingTotal)} note={`${upcoming.reduce((sum, row) => sum + row.items, 0)} parcela(s) a vencer`} icon={<CalendarClock size={16} />} />
       <Metric label="Em atraso" value={formatCents(late)} note={`${lateItems} parcela(s) · a CredMaisPay está cobrando`} icon={<AlertTriangle size={16} />} accent={late > 0} />
       <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} />
     </section>
+    {bench && <p className="status-explainer mb-3">Previsão de caixa (se os clientes pagarem em dia): até o fim deste mês <strong>{formatCents(Number(bench.receivable_30))}</strong> · em 2 meses <strong>{formatCents(Number(bench.receivable_60))}</strong> · em 3 meses <strong>{formatCents(Number(bench.receivable_90))}</strong>.</p>}
     <section className="panel">
       <div className="panel-header"><div><h2>Mês a mês</h2><p>Parcelas a vencer, entradas pendentes e acordos ativos</p></div></div>
       {months.length === 0 ? <p className="empty-state">Nenhum valor a receber.</p> : <ul className="receivable-list">{months.map((month) => {

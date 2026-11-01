@@ -212,5 +212,5 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     { id: uid(12, 5), store_id: OTHER_STORE_ID, application_id: null, actor_id: null, event_type: "store.created", details: {}, created_at: at(-45) },
   ],
   user_notifications: [],
-  platform_settings: [{ singleton: true, default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, updated_at: at(-10) }],
+  platform_settings: [{ singleton: true, default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, hours_start: 9, hours_end: 18, hours_days: [1, 2, 3, 4, 5], response_target_minutes: 30, queue_paused_until: null, queue_pause_message: null, updated_at: at(-10) }],
 };

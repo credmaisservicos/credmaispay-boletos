@@ -49,6 +49,12 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     <Proposals token={token} />
     <InstallApp />
 
+    {items.length > 1 && <section className="capp-card capp-payoff">
+      <div className="capp-card-head"><h2>Quitar tudo hoje</h2></div>
+      <p className="capp-big">{money(openTotal)}</p>
+      <p className="capp-muted">Soma de todas as parcelas em aberto, com o valor atualizado das atrasadas. Quer quitar ou antecipar? Peça os boletos e um possível desconto no Atendimento.</p>
+      <Link className="capp-button is-secondary" href="/cliente/atendimento?assunto=outro">Quero quitar ou antecipar</Link>
+    </section>}
     <section className="capp-section" id="pagar">
       <div className="capp-section-head"><h2>Para pagar</h2>{items.length > 0 && <span className="capp-muted">pague qualquer uma, quando quiser</span>}</div>
       {items.length === 0 && <div className="capp-empty"><span>🎉</span><strong>Tudo em dia!</strong><small>Você não tem parcelas em aberto.</small></div>}

@@ -23,10 +23,12 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const { client } = await requireStore();
   const requested = (await searchParams).dias;
   const days = ["30", "90", "180"].includes(requested ?? "") ? Number(requested) : 30;
-  const [{ data, error }, { data: insightData }] = await Promise.all([
+  const [{ data, error }, { data: insightData }, { data: benchData }] = await Promise.all([
+    client.rpc("store_benchmarks"),
     client.rpc("store_portfolio_health", { p_days: days }),
     client.rpc("store_insights", { p_days: days }),
-  ]);
+  ]).then(([bench, health, insight]) => [health, insight, bench] as const);
+  const bench = benchData as { segment: string | null; store_ticket_cents: number; segment_ticket_cents: number; store_approval: number | null; segment_approval: number | null; refusal_reasons: { reason: string; count: number }[] } | null;
   const insights = insightData as Insights | null;
   const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
   const maxHour = Math.max(1, ...hours.map(([, count]) => count));
@@ -54,6 +56,11 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         <article className="health-card"><span>Produtos mais vendidos</span>{insights.top_products.length ? <ol className="top-products">{insights.top_products.map((item) => <li key={item.product}><strong>{item.product}</strong> · {item.count} venda(s) · {formatCents(Number(item.cents))}</li>)}</ol> : <small>Nenhuma venda no período.</small>}</article>
         <article className="health-card"><span>Horários com mais pedidos</span>{hours.length ? <div className="hour-bars">{hours.map(([hour, count]) => <div key={hour} title={`${count} pedido(s)`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <small>Sem pedidos no período.</small>}</article>
         <article className="health-card"><span>Dias da semana</span><small>{Object.keys(insights.by_weekday).length ? Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ") : "Sem pedidos no período."}</small></article>
+      </section>}
+      {bench && <section className="health-grid mt-3">
+        <article className="health-card"><span>Ticket médio vs. segmento</span><strong>{formatCents(Number(bench.store_ticket_cents))}</strong><small>média das lojas do segmento: {formatCents(Number(bench.segment_ticket_cents))} (90 dias)</small></article>
+        <article className="health-card"><span>Aprovação vs. segmento</span><strong>{bench.store_approval === null ? "—" : `${Math.round(Number(bench.store_approval) * 100)}%`}</strong><small>segmento: {bench.segment_approval === null ? "—" : `${Math.round(Number(bench.segment_approval) * 100)}%`} (90 dias)</small></article>
+        <article className="health-card"><span>Motivos de recusa da loja</span>{bench.refusal_reasons.length ? <ol className="top-products">{bench.refusal_reasons.map((row) => <li key={row.reason}>{row.reason} · {Number(row.count)}x</li>)}</ol> : <small>Nenhuma recusa nos últimos 6 meses.</small>}</article>
       </section>}
       <p className="page-footnote">Comparação: últimos {days} dias contra os {days} dias anteriores. Inadimplência = parcelas vencidas e não pagas sobre o total em aberto hoje.</p>
     </>}

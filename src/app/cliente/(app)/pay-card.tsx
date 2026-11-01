@@ -2,6 +2,7 @@ import { CheckCircle2, Clock3, ExternalLink, QrCode } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { dayLong, money } from "./format";
 import { ShareBoleto } from "./share-boleto";
+import { BoletoBarcode, barcodeFromLine } from "./barcode";
 
 export type PayCardProps = {
   title: string;
@@ -50,6 +51,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
           {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
         </div>
         : <p className="capp-pay-note"><Clock3 size={15} /> Boleto sendo emitido pela CredMaisPay. Ele aparece aqui assim que sair.</p>)}
+    {payable && !isPix && digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary>Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
     {payable && !isPix && (boleto || digitable_line) && <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />}
     {payable && !isPix && (boleto || digitable_line) && <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>}
   </article>;

@@ -19,6 +19,9 @@ type Insights = {
   contacts_to_fix: number;
   first_unpaid: { application_id: string; name: string; store: string; due_on: string; cents: number }[];
 };
+/** First day of the current month (Brasília) as an ISO instant. */
+const monthStart = () => { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); return new Date(`${today.slice(0, 8)}01T00:00:00-03:00`).toISOString(); };
+const monthProgress = () => { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); const [year, month, day] = today.split("-").map(Number); return { day, daysInMonth: new Date(Date.UTC(year, month, 0)).getUTCDate() }; };
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 /** Operation indicators: funnel, stores, busy hours, cities, segments, agreements and alerts. */
@@ -29,6 +32,12 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const [{ data, error }, { data: statsData }, { data: recovery }, { data: concentration }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats"), client.rpc("collection_recovery", { p_days: days }), client.rpc("risk_concentration")]);
   const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
   const risk = (concentration ?? []) as { store_id: string; name: string; open_cents: number; share: number }[];
+  const { data: goalRow } = await client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle();
+  const { data: monthSales } = await client.from("sales").select("sale_amount_cents").neq("status", "cancelled").gte("created_at", monthStart()).limit(5000);
+  const monthCents = (monthSales ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
+  const { day, daysInMonth } = monthProgress();
+  const projected = Math.round(monthCents / Math.max(1, day) * daysInMonth);
+  const goal = goalRow?.operation_goal_cents ? Number(goalRow.operation_goal_cents) : null;
   const reasons = ((statsData as { refusal_reasons?: { reason: string; count: number }[] } | null)?.refusal_reasons ?? []);
   const insights = data as Insights | null;
   const funnel = insights?.funnel;
@@ -41,6 +50,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
     <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/tv">Painel para TV</Link></div></div>
     <FilterChips active={String(days)} items={[{ key: "7", label: "7 dias", href: "/operador/indicadores?dias=7" }, { key: "30", label: "30 dias", href: "/operador/indicadores" }, { key: "90", label: "90 dias", href: "/operador/indicadores?dias=90" }]} />
+    <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : " · defina a meta em Fechamento do mês"}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>
     {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
       <section className="panel"><div className="panel-header"><div><h2>Funil</h2><p>Da ficha online até a quitação, nos últimos {days} dias</p></div></div>
         <ol className="funnel">{steps.map(([label, value], index) => <li key={label}><span className="funnel-label">{label}</span><span className="funnel-bar"><span style={{ width: `${Math.max(3, Math.round(Number(value) / maxStep * 100))}%` }} /></span><strong>{Number(value)}</strong>{index > 0 && Number(steps[index - 1][1]) > 0 ? <small>{Math.round(Number(value) / Number(steps[index - 1][1]) * 100)}%</small> : <small />}</li>)}</ol>

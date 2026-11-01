@@ -23,7 +23,9 @@ export default async function StoreHomePage() {
     client.from("store_announcement_reads").select("announcement_id").eq("user_id", user.id),
   ]);
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
-  const { data: storeInsights } = await client.rpc("store_insights", { p_days: 30 });
+  const [{ data: storeInsights }, { data: benchmarkData }] = await Promise.all([client.rpc("store_insights", { p_days: 30 }), client.rpc("store_benchmarks")]);
+  const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
+  const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
   const [{ data: terms }, { data: lastNps }] = await Promise.all([
     client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
@@ -111,6 +113,8 @@ export default async function StoreHomePage() {
     {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><strong>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</strong><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div><input name="comment" maxLength={1000} placeholder="Comentário (opcional)" /><button className="button-secondary" type="submit">Enviar</button></form>}
     <QueuePauseNotice client={client} />
+    {bench && Number(bench.approvals_expiring) > 0 && <Link href="/loja/solicitacoes?status=acao" className="form-error home-forms-banner">{Number(bench.approvals_expiring)} aprovação(ões) vencem nos próximos 3 dias. Conclua as vendas antes disso.</Link>}
+    {salesDrop && <Link href="/loja/relatorios" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). Veja os clientes para nova compra e os materiais de divulgação.</Link>}
     {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
     <section className="metric-grid" aria-label="Resumo da loja">

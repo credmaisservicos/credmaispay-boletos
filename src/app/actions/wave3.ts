@@ -75,3 +75,34 @@ export async function saveOnboarding(formData: FormData) {
   revalidatePath(`/operador/lojas/${storeId.data}`);
   redirect(`/operador/lojas/${storeId.data}?credenciamento=1`);
 }
+
+export async function setOperationGoal(formData: FormData) {
+  const context = await operator();
+  const value = Number(field(formData, "goal").replace(/\./g, "").replace(",", "."));
+  const cents = Number.isFinite(value) && value > 0 ? Math.round(value * 100) : 0;
+  await context.client.rpc("set_operation_goal", { p_cents: cents });
+  revalidatePath("/operador/fechamento");
+  revalidatePath("/operador/indicadores");
+  redirect("/operador/fechamento?meta=1");
+}
+
+/** Sends a contract acceptance reminder to one customer (manual, from the pending contracts list). */
+export async function remindContract(formData: FormData) {
+  const context = await operator();
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  if (!saleId.success) redirect("/operador/contratos");
+  const { data: sale } = await context.client.from("sales").select("application_id, store_id").eq("id", saleId.data).maybeSingle();
+  const { data: app } = sale ? await context.client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
+  const [{ data: person }, { data: store }] = await Promise.all([
+    app ? context.client.from("customers").select("full_name, phone, email, cpf").eq("id", app.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+    sale ? context.client.from("stores").select("name").eq("id", sale.store_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  if (!person || !app) redirect("/operador/contratos?erro=1");
+  const { data: optouts } = await context.client.from("contact_optouts").select("channel").eq("cpf", person.cpf);
+  const blocked = new Set((optouts ?? []).map((row) => row.channel));
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const text = `Olá, ${person.full_name.split(" ")[0]}! O contrato da sua compra na ${store?.name ?? "loja"} (protocolo ${app.protocol}) está esperando o seu aceite:\n\n${base}/cliente\n\nEntre com o seu CPF e um código. Leva menos de um minuto.`;
+  const { sendCustomerMessage } = await import("@/lib/messages/welcome");
+  const sent = blocked.has("all") ? { whatsapp: false, email: false } : await sendCustomerMessage({ phone: blocked.has("whatsapp") ? null : person.phone, email: blocked.has("email") ? null : person.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-contrato-manual-${saleId.data}-${Date.now()}` });
+  redirect(`/operador/contratos?${sent.whatsapp || sent.email ? "enviado=1" : "erro=canal"}`);
+}

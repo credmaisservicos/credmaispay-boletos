@@ -718,6 +718,12 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .5; }
 .auth-preview-entries { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .auth-preview-entries p { margin: 0 0 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .auth-preview-entries .auth-preview-link { margin-top: 8px; }
+.auth-preview-account { justify-content: space-between; padding: 8px 12px; text-align: left; }
+.auth-preview-account-info { display: grid; gap: 2px; }
+.auth-preview-account-info strong { font-size: 11px; }
+.auth-preview-account-info small { color: var(--muted); font-size: 10px; font-weight: 500; }
+.auth-preview-account-action { color: var(--brand); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.auth-preview-entries .auth-preview-summary { margin-top: 10px; font-size: 10px; }
 
 @media (max-width: 850px) {
   .proposal-layout { grid-template-columns: 1fr; }
@@ -1660,3 +1666,11 @@ html[data-font="large"] .capp :is(p, small, span, label, li, strong) { font-size
 .quiz { display: grid; gap: 10px; margin-top: 10px; }
 .quiz fieldset { display: grid; gap: 4px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .quiz legend { padding: 0 4px; font-size: 13px; font-weight: 700; }
+
+/* ---------- Wave 4 ---------- */
+.quote-compare { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.quote-compare button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12px; cursor: pointer; }
+.quote-compare button.is-active { border-color: var(--brand); background: #eef4ff; color: var(--brand); }
+.capp-barcode-box summary { cursor: pointer; color: var(--c-brand, #0867f2); font-size: 13px; font-weight: 700; }
+.capp-barcode { display: block; width: 100%; height: 64px; margin-top: 8px; background: #fff; border-radius: 6px; }
+.capp-payoff { border-color: #c7ecd7; }

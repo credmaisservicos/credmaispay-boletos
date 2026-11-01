@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { closingLines, type Closing } from "@/lib/operator/closing";
+import { setOperationGoal } from "@/app/actions/wave3";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
 /** Monthly closing for the accountant: what came in, what went to stores, fees and delinquency. */
@@ -10,7 +11,8 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
   const current = todayInBrazil().slice(0, 7);
   const requested = (await searchParams).mes;
   const month = requested && /^\d{4}-\d{2}$/.test(requested) ? requested : current;
-  const [{ data, error }, { data: byStore }] = await Promise.all([client.rpc("monthly_closing", { p_month: `${month}-01` }), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` })]);
+  const [{ data, error }, { data: byStore }, { data: forecast }, { data: goalRow }] = await Promise.all([client.rpc("monthly_closing", { p_month: `${month}-01` }), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }), client.rpc("operator_cash_forecast"), client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle()]);
+  const cash = (forecast ?? []) as { month: string; installments_cents: number; agreements_cents: number; overdue_cents: number }[];
   const closing = data as Closing | null;
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
@@ -31,6 +33,15 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]"><thead><tr><th>Loja</th><th>Recebido</th><th>Repasses</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
         {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).map((row) => <tr key={row.store_id}><td>{row.name}</td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="font-bold">{formatCents(Number(row.result_cents))}</td></tr>)}
       </tbody></table></div></section>}
+    {cash.length > 0 && <section className="panel mt-3">
+      <div className="panel-header"><div><h2>Fluxo de caixa projetado</h2><p>O que deve entrar nos próximos 12 meses se os clientes pagarem em dia (valores brutos)</p></div></div>
+      <ul className="receivable-list">{cash.map((row) => { const total = Number(row.installments_cents) + Number(row.agreements_cents); const max = Math.max(1, ...cash.map((item) => Number(item.installments_cents) + Number(item.agreements_cents))); return <li key={row.month}><span className="receivable-month">{new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`))}</span><span className="receivable-bar"><span style={{ width: `${Math.max(3, Math.round(total / max * 100))}%` }} /></span><span className="receivable-value"><strong>{formatCents(total)}</strong><small>{Number(row.overdue_cents) ? `+ ${formatCents(Number(row.overdue_cents))} em atraso` : Number(row.agreements_cents) ? `acordos ${formatCents(Number(row.agreements_cents))}` : ""}</small></span></li>; })}</ul>
+    </section>}
+    <form action={setOperationGoal} className="detail-card target-form mt-3">
+      <label htmlFor="op-goal">Meta mensal de vendas da operação (R$)</label>
+      <input id="op-goal" name="goal" inputMode="decimal" defaultValue={goalRow?.operation_goal_cents ? (Number(goalRow.operation_goal_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="ex.: 100.000,00" />
+      <button className="button-secondary" type="submit">Salvar meta</button>
+    </form>
     <p className="page-footnote">Valores pelo dia em que o pagamento foi registrado (horário de Brasília). Resultado bruto = recebido dos clientes − repasses gerados às lojas + mensalidades; não inclui impostos nem tarifas bancárias.</p>
   </div>;
 }

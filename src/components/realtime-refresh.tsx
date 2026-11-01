@@ -75,7 +75,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
             setToasts((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 3));
             window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== entry.id)), 8000);
             // New request for the operator: short beep and a flashing tab title until the tab is focused.
-            if (area === "operator" && entry.event_type === "application.submitted") alertNewRequest();
+            if ((area === "operator" && entry.event_type === "application.submitted") || (area === "store" && ["application.approved", "application.rejected", "application.needs_information"].includes(entry.event_type))) alertNewRequest();
             if ("Notification" in window && Notification.permission === "granted") {
               const desktopNotice = new Notification("CredMaisPay Boletos", {
                 body: notificationCopy(entry, area),
