@@ -8,7 +8,8 @@ const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
 const call = async (key, name, body) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const t = await r.text(); let data = null; try { data = t ? JSON.parse(t) : null; } catch { data = t; }
+  const t = await r.text(); let data = null; const startedAt = new Date().toISOString();
+try { data = t ? JSON.parse(t) : null; } catch { data = t; }
   return { ok: r.ok, status: r.status, data };
 };
 const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");
@@ -58,4 +59,6 @@ try {
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 }
+// Remove the login codes this test created so the demo customer keeps its hourly code quota.
+await fetch(`${URL_}/rest/v1/customer_login_codes?cpf=eq.${CPF}&created_at=gte.${encodeURIComponent(startedAt)}`, { method: "DELETE", headers: { apikey: SECRET, Authorization: `Bearer ${SECRET}` } }).catch(() => null);
 console.log(results.join("\n")); console.log(`\n${results.length - failures}/${results.length} ok`);
