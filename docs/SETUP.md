@@ -121,10 +121,14 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 
 ### Atualizar o app
 
-```sh
-git archive --format=tar HEAD | ssh credmais-vps "rm -rf /opt/crediario-boletos/src && mkdir -p /opt/crediario-boletos/src && tar -xm -C /opt/crediario-boletos/src && echo $(git rev-parse --short HEAD) > /opt/crediario-boletos/src/.commit"
-ssh credmais-vps /opt/crediario-boletos/deploy.sh
-```
+O GitHub Actions testa e publica a imagem privada no GHCR e guarda por um dia uma cópia para instalação no VPS. O VPS não possui credencial do GHCR; por isso, instale a imagem do artefato da mesma execução do workflow. Não execute o `deploy.sh` atual para compilar: ele ainda tenta criar a imagem no próprio VPS.
+
+1. Aguarde o workflow `Build and publish image` terminar com sucesso para o commit que será instalado.
+2. Baixe o artefato `credmaispay-boletos-<SHA>` com `gh run download`, usando o ID dessa execução, e copie o arquivo `credmaispay-boletos-<SHA>.tar.gz` para `/tmp` no alias SSH `credmais-vps`.
+3. No VPS, preserve a imagem atual com uma tag de rollback, carregue o arquivo com `gzip -dc <arquivo> | docker load`, marque `ghcr.io/credmaisservicos/credmaispay-boletos:<SHA>` como `crediario-boletos:latest` e execute `docker compose up -d --no-build` em `/opt/crediario-boletos`.
+4. Confira o app e os testes pós-publicação antes de remover o arquivo temporário e a tag de rollback.
+
+O artefato é privado e expira em um dia. Nunca publique a imagem nem grave tokens do GHCR no VPS. Mantenha `app.env` com permissão `600` e faça backup antes de alterar variáveis de produção.
 
 ### Demonstração pública, somente leitura
 
