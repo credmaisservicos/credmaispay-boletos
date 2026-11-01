@@ -28,6 +28,7 @@ export default async function StorePromotionPage() {
         <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Compartilhar no WhatsApp</a>
         <CopyButton value={share} label="Copiar texto para Instagram/Status" />
         <a className="button-secondary" href={link} target="_blank" rel="noreferrer">Ver como o cliente vê</a>
+        <a className="button-secondary" href="/loja/materiais">Banners e promoções da CredMaisPay</a>
       </div>
     </section>
 
