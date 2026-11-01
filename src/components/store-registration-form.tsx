@@ -4,7 +4,7 @@ import { useActionState, useState, type ChangeEvent } from "react";
 import { Building2, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { STORE_SEGMENTS, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
-import { fillAddressFromCep } from "@/lib/ui/cep";
+import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
 const maskCnpj = (value: string) => value.replace(/\D/g, "").slice(0, 14)
@@ -16,6 +16,27 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
   const values = { ...initial, ...(state.values ?? {}) };
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
   const [segment, setSegment] = useState(values.segment ?? "");
+  const [company, setCompany] = useState<CnpjInfo | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  // CNPJ typed: check the Receita registry (BrasilAPI) and fill the empty fields with the public data.
+  async function onCnpj(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    input.value = maskCnpj(input.value);
+    const digits = input.value.replace(/\D/g, "");
+    if (digits.length !== 14 || input.dataset.lookup === digits) return;
+    input.dataset.lookup = digits;
+    setLookingUp(true);
+    const info = await lookupCnpj(digits);
+    setLookingUp(false);
+    setCompany(info);
+    const form = input.form;
+    if (!info || !form) return;
+    const set = (name: string, value: string) => { const field = form.elements.namedItem(name); if (field instanceof HTMLInputElement && !field.value.trim() && value) field.value = value; };
+    set("legal_name", info.legalName); set("name", info.tradeName); set("opening_date", info.openingDate);
+    set("phone", info.phone ? maskPhone(info.phone) : ""); set("email", info.email); set("postal_code", info.postalCode ? maskCep(info.postalCode) : "");
+    set("address_line", info.street); set("address_number", info.number); set("address_complement", info.complement);
+    set("neighborhood", info.neighborhood); set("city", info.city); set("state", info.state);
+  }
   const error = (key: RegistrationKey) => state.fieldErrors?.[key];
   const mask = (fn: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => { event.currentTarget.value = fn(event.currentTarget.value); };
   const field = (key: RegistrationKey, label: string, props: Record<string, unknown> = {}, format?: (value: string) => string) => <div className="form-field">
@@ -34,9 +55,11 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
         <label><input type="radio" name="person_type" value="pj" checked={personType === "pj"} onChange={() => setPersonType("pj")} /> Pessoa jurídica (CNPJ)</label>
         <label><input type="radio" name="person_type" value="pf" checked={personType === "pf"} onChange={() => setPersonType("pf")} /> Pessoa física (CPF)</label>
       </fieldset>
+      {personType === "pj" && company && <div className={company.active ? "info-banner" : "form-error"} role="status">Receita Federal: <strong>{company.legalName}</strong> · situação <strong>{company.status || "não informada"}</strong>{company.activity ? ` · ${company.activity}` : ""}. {company.active ? "Os campos vazios foram preenchidos com os dados públicos; confira." : "Empresa não está ativa: confirme antes de cadastrar."}</div>}
+      {personType === "pj" && !company && !lookingUp && <p className="form-microcopy mb-2">Digite o CNPJ: o sistema consulta a Receita e preenche razão social, endereço e telefone.</p>}
       <div className="form-grid">
         {field("name", "Nome fantasia (como aparece para o cliente)", { required: true, maxLength: 120 })}
-        {personType === "pj" ? field("cnpj", "CNPJ", { required: true, inputMode: "numeric", placeholder: "00.000.000/0000-00", onChange: mask(maskCnpj) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
+        {personType === "pj" ? field("cnpj", lookingUp ? "CNPJ (consultando a Receita…)" : "CNPJ", { required: true, inputMode: "numeric", placeholder: "00.000.000/0000-00", onChange: (event: ChangeEvent<HTMLInputElement>) => void onCnpj(event) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
         {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
         <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
           <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined}><option value="" disabled>Escolha</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>

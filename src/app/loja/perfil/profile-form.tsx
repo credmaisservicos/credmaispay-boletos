@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useActionState, useEffect, useState, type InputHTMLAttributes } from "react";
-import { fillAddressFromCep } from "@/lib/ui/cep";
+import { fillAddressFromCep, lookupCnpj } from "@/lib/ui/cep";
 import { Building2, Store } from "lucide-react";
 import { saveStoreBillingProfile, type StoreProfileState } from "@/app/actions/applications";
 
@@ -45,7 +45,18 @@ export function StoreProfileForm({ store, logoUrl, canEdit }: { store: StoreProf
       <div className="form-grid">
         <div className="form-field"><label htmlFor="store-trade-name">Nome comercial</label><input id="store-trade-name" value={store.name} readOnly /></div>
         <Field {...field("legal_name")} id="legal-name" label="Razão social" maxLength={180} placeholder="Razão social da empresa" />
-        <Field {...field("cnpj")} id="cnpj" label="CNPJ" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" />
+        <Field {...field("cnpj")} id="cnpj" label="CNPJ" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" onChange={(event) => {
+          // Public Receita data (BrasilAPI) fills the empty fields when the CNPJ is complete.
+          const input = event.currentTarget; const digits = input.value.replace(/\D/g, "");
+          if (digits.length !== 14 || input.dataset.lookup === digits) return;
+          input.dataset.lookup = digits;
+          void lookupCnpj(digits).then((info) => {
+            const form = input.form; if (!info || !form) return;
+            const set = (name: string, value: string) => { const element = form.elements.namedItem(name); if (element instanceof HTMLInputElement && !element.readOnly && !element.value.trim() && value) element.value = value; };
+            set("legal_name", info.legalName); set("phone", info.phone); set("email", info.email); set("postal_code", info.postalCode);
+            set("address_line", info.street); set("address_number", info.number); set("address_complement", info.complement); set("neighborhood", info.neighborhood); set("city", info.city); set("state", info.state);
+          });
+        }} />
         <Field {...field("phone")} id="store-phone" label="Telefone" type="tel" maxLength={30} placeholder="(00) 00000-0000" />
         <Field {...field("email")} id="store-email" label="E-mail" type="email" maxLength={254} placeholder="contato@sualoja.com.br" />
       </div>
