@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
+import { MonthBars } from "@/components/month-bars";
+import { addDays } from "@/lib/ui/dates";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
@@ -23,6 +25,22 @@ export default async function StoreHomePage() {
     client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
   ]);
 
+  // Last 6 months: sales (sold value) and payouts generated, for the two charts.
+  const sixMonthsAgo = `${addDays(today, -185).slice(0, 7)}-01`;
+  const [{ data: monthSales }, { data: monthPayouts }] = await Promise.all([
+    client.from("sales").select("sale_amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(5000),
+    client.from("store_payouts").select("amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(10000),
+  ]);
+  const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
+  const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 7);
+  const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(".", "");
+  const sumBy = (rows: { amount: number; created_at: string }[]) => monthKeys.map((key) => ({ key, label: monthLabel(key), value: rows.filter((row) => monthOf(row.created_at) === key).reduce((sum, row) => sum + row.amount, 0) }));
+  const soldByMonth = sumBy((monthSales ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.sale_amount_cents), created_at: row.created_at })));
+  const paidByMonth = sumBy((monthPayouts ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.amount_cents), created_at: row.created_at })));
+
+  const { data: lateRows } = await client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000);
+  const lateSales = new Set((lateRows ?? []).map((row) => row.sale_id)).size;
+
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
   const validUntil = await loadApprovalValidity(client, approvedIds);
 
@@ -43,7 +61,8 @@ export default async function StoreHomePage() {
     }
     const until = validUntil.get(row.id);
     if (!until || until < today) return [];
-    return [{ row, name, tone: "approved", title: `Aprovada · conclua até ${formatDay(until)}`, href: `/loja/solicitacoes/${row.id}`, cta: "Concluir venda" }];
+    const left = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+    return [{ row, name, tone: "approved", title: `Aprovada · conclua até ${formatDay(until)}${left <= 2 ? (left === 0 ? " (vence hoje!)" : ` (faltam ${left} dia(s))`) : ""}`, href: `/loja/solicitacoes/${row.id}`, cta: "Concluir venda" }];
   });
 
   return <div className="page-content">
@@ -60,6 +79,12 @@ export default async function StoreHomePage() {
       <Metric label="Vendas concluídas" value={completed.count ?? 0} note="no crediário CredMaisPay" icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
       <Metric label="A receber" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
     </section>
+
+    {lateSales > 0 && <div className="info-banner" role="status">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <Link className="font-bold underline" href="/loja/clientes?filtro=atraso">Ver clientes</Link></div>}
+    <div className="settings-columns mb-3">
+      <section className="panel p-4"><MonthBars title="Vendas por mês" caption="Valor vendido no crediário · últimos 6 meses" points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
+      <section className="panel p-4"><MonthBars title="Repasses por mês" caption="Gerados quando o cliente paga · últimos 6 meses" points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
+    </div>
 
     <div className="content-grid">
       <section className="panel">

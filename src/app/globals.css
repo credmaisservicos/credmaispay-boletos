@@ -873,3 +873,83 @@ details > summary { font-size: 11px; }
   .sidebar-group-label { display: none; }
   .page-content { padding: 14px 14px 30px; }
 }
+.search-form { flex-wrap: wrap; align-items: center; }
+.search-form select, .search-form input[type="date"] { width: auto; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 11px; }
+.search-form input[type="date"] { max-width: 150px; }
+.search-form input[type="search"], .search-form input:not([type]) { height: 36px; }
+
+/* Topbar tools: global search, text size; platform notice banner. */
+.topbar-tools { display: flex; align-items: center; gap: 8px; }
+.topbar-search { display: flex; align-items: center; gap: 6px; width: min(340px, 30vw); height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); }
+.topbar-search:focus-within { border-color: var(--brand); }
+.topbar-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 12px; }
+.topbar-search kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 10px; }
+.font-steps { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.font-steps button { height: 32px; padding: 0 8px; border: 0; background: #fff; color: #4a525c; font-size: 11px; font-weight: 700; cursor: pointer; }
+.font-steps button + button { border-left: 1px solid var(--line); }
+.font-steps button:disabled { color: #c1c7cf; cursor: default; }
+.platform-notice { margin: 0; padding: 8px 22px; border-bottom: 1px solid #f0dfb9; background: #fff8e9; color: #785413; font-size: 12px; font-weight: 650; }
+@media (max-width: 1100px) { .topbar-search kbd, .font-steps { display: none; } }
+@media (max-width: 700px) { .topbar-search { display: none; } }
+.reason-templates { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -4px; }
+.reason-templates .filter-chip { height: 28px; font-size: 10px; }
+
+.checklist-grid { display: grid; gap: 6px; }
+.checklist-item { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; line-height: 1.45; }
+.checklist-item input { margin-top: 1px; }
+.document-row { display: grid; gap: 4px; }
+.document-row.is-flagged .document-link { border-color: #f1cfcc; background: var(--bad-soft); }
+.document-flag { color: var(--bad); font-size: 11px; font-weight: 650; }
+.document-preview { margin-top: 6px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #f7f8fa; }
+.document-preview img { display: block; max-width: 100%; max-height: 520px; margin: 0 auto; object-fit: contain; }
+.document-preview object { display: block; width: 100%; height: 520px; }
+
+.ranking-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ranking-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; font-size: 11px; }
+.ranking-list li > span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #eef4fc; color: #1757b9; font-size: 10px; font-weight: 800; }
+.ranking-list.is-bad li > span { background: var(--bad-soft); color: var(--bad); }
+.ranking-list a { overflow: hidden; color: var(--ink); font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-list a:hover { text-decoration: underline; }
+
+.weekday-picker { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; border: 0; font-size: 11px; }
+.weekday-picker legend { width: 100%; margin-bottom: 4px; color: #32363d; font-weight: 700; }
+.weekday-picker label { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Monthly bar chart: one series, brand hue, recessive baseline, value on hover/focus. */
+.month-bars { margin: 0; }
+.month-bars figcaption { display: grid; gap: 2px; margin-bottom: 10px; }
+.month-bars figcaption strong { font-size: 13px; }
+.month-bars figcaption span { color: var(--muted); font-size: 11px; }
+.month-bars-plot { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.month-bar { position: relative; display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; outline: 0; }
+.month-bar-fill { width: min(100%, 26px); border-radius: 4px 4px 0 0; background: var(--brand); transition: opacity .15s ease; }
+.month-bar small { position: absolute; bottom: -18px; color: var(--muted); font-size: 10px; text-transform: capitalize; white-space: nowrap; }
+.month-bar-label { margin-bottom: 3px; color: var(--ink); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.month-bar-tip { position: absolute; bottom: calc(100% + 2px); z-index: 2; display: none; padding: 4px 7px; border-radius: 6px; background: #15171b; color: #fff; font-size: 10px; white-space: nowrap; }
+.month-bar:hover .month-bar-tip, .month-bar:focus-visible .month-bar-tip { display: block; }
+.month-bars-plot:hover .month-bar-fill { opacity: .55; }
+.month-bars-plot .month-bar:hover .month-bar-fill, .month-bar:focus-visible .month-bar-fill { opacity: 1; }
+.month-bars { padding-bottom: 18px; }
+
+.help-list { display: grid; gap: 10px; margin: 6px 0 0; }
+.help-list dt { font-size: 12px; font-weight: 700; }
+.help-list dd { margin: 2px 0 0; color: #4a525c; font-size: 12px; line-height: 1.55; }
+.help-shortcuts { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 16px; font-size: 12px; }
+
+.rating-stars { display: flex; gap: 6px; margin: 0; padding: 0; border: 0; }
+.rating-stars label { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer; }
+.rating-stars label:has(input:checked) { border-color: var(--brand); background: #eef4fc; color: #1757b9; }
+.wait-time.urgent { color: var(--bad); font-weight: 700; }
+
+/* Pocket carnet: compact layout and A5 page when printed. */
+.carnet-pocket .carnet-view { width: min(100%, 620px); }
+.carnet-pocket .carnet-document { gap: 12px; padding: 18px; }
+.carnet-pocket .carnet-header h1 { font-size: 20px; }
+.carnet-pocket .carnet-parties, .carnet-pocket .carnet-summary { grid-template-columns: 1fr 1fr; gap: 6px; }
+.carnet-pocket .carnet-table th, .carnet-pocket .carnet-table td { padding: 6px; font-size: 10px; }
+@page pocket { size: A5; margin: 7mm; }
+@media print {
+  .carnet-pocket { page: pocket; }
+  .carnet-pocket .carnet-parties, .carnet-pocket .carnet-summary { grid-template-columns: 1fr 1fr !important; }
+  .carnet-pocket .carnet-document { font-size: 10px; }
+}

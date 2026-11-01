@@ -85,6 +85,15 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "restriction.removed": "CPF retirado da lista de restrição",
   "collection.contact": "Contato de cobrança registrado",
   "message.template_saved": "Modelo de mensagem alterado",
+  "platform.notice_changed": "Aviso nos painéis alterado",
+  "platform.hours_changed": "Horário de atendimento ou regra de 2FA alterados",
+  "store.unblocked": "Loja desbloqueada temporariamente",
+  "store.unblock_ended": "Desbloqueio temporário encerrado",
+  "application.assigned": "Solicitação atribuída a operador",
+  "application.reopened": "Análise reaberta após recusa",
+  "credit_limit.changed": "Limite de crédito do CPF alterado",
+  "document.flagged": "Documento marcado com problema",
+  "user.mfa_reset": "Verificação em duas etapas redefinida",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {

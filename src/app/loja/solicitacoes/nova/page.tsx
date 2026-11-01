@@ -4,9 +4,9 @@ import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/
 import { requireStore } from "@/lib/store/context";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string }> }) {
   const { client } = await requireStore();
-  const { retomar, cliente } = await searchParams;
+  const { retomar, cliente, valor, entrada, parcelas, frequencia } = await searchParams;
   let initialRequestKey: string | undefined;
   let initialValues: Record<string, string> | undefined;
   let resumeStatus: string | undefined;
@@ -80,6 +80,17 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
         monthly_income: customer.monthly_income_cents == null ? "" : (customer.monthly_income_cents / 100).toFixed(2),
       };
     }
+  }
+
+  // Values chosen in the simulator (only for a new request; a resumed one keeps its own).
+  if (!retomar && valor && /^\d{1,9}(\.\d{1,2})?$/.test(valor)) {
+    initialValues = {
+      ...(initialValues ?? {}),
+      proposed_sale_amount: valor,
+      proposed_entry: entrada && /^\d{1,9}(\.\d{1,2})?$/.test(entrada) ? entrada : "0",
+      ...(parcelas && /^\d{1,2}$/.test(parcelas) ? { proposed_installment_count: parcelas } : {}),
+      ...(frequencia && ["monthly", "weekly", "fortnightly"].includes(frequencia) ? { proposed_payment_frequency: frequencia } : {}),
+    };
   }
 
   const { data: settings } = await client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle();

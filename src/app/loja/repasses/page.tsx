@@ -41,6 +41,20 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   }) : filtered;
   const listedTotal = payouts.reduce((sum, payout) => sum + Number(payout.amount_cents), 0);
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
+  // Totals per customer in the listed payouts.
+  const perCustomer = [...payouts.reduce((map, payout) => {
+    const sale = sales.get(payout.sale_id);
+    const key = sale?.customerName ?? "Cliente";
+    const current = map.get(key) ?? { name: key, applicationId: sale?.applicationId, cents: 0, count: 0 };
+    current.cents += Number(payout.amount_cents); current.count += 1;
+    return map.set(key, current);
+  }, new Map<string, { name: string; applicationId?: string; cents: number; count: number }>()).values()].sort((a, b) => b.cents - a.cents).slice(0, 10);
+  // Monthly forecast: the expected amount split by the due month of the open installments (estimate).
+  const { data: openInstallments } = await client.from("installments").select("amount_cents, due_on").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").order("due_on").limit(5000);
+  const openTotal = (openInstallments ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const expected = Number(forecast?.expected_cents ?? 0);
+  const byMonth = [...(openInstallments ?? []).reduce((map, row) => map.set(row.due_on.slice(0, 7), (map.get(row.due_on.slice(0, 7)) ?? 0) + Number(row.amount_cents)), new Map<string, number>()).entries()].slice(0, 12)
+    .map(([month, cents]) => ({ month, cents: openTotal ? Math.round(expected * cents / openTotal) : 0 }));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Repasses</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div></div>
@@ -89,6 +103,16 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         })}</tbody>
       </table></div>}
     </section>
+    <div className="settings-columns mt-3">
+      <section className="panel">
+        <div className="panel-header"><div><h2>Previsão por mês</h2><p>Estimativa do que a loja recebe se os clientes pagarem em dia</p></div></div>
+        {byMonth.length === 0 ? <p className="empty-state">Nenhuma parcela em aberto.</p> : <ul className="due-list">{byMonth.map((row) => <li key={row.month}><span className="due-date">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}-15T12:00:00Z`)).replace(".", "")}</span><span className="min-w-0"><strong>{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${row.month}-15T12:00:00Z`))}</strong></span><strong>{formatCents(row.cents)}</strong></li>)}</ul>}
+      </section>
+      <section className="panel">
+        <div className="panel-header"><div><h2>Por cliente</h2><p>Repassado nos registros listados acima</p></div></div>
+        {perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={row.name}><span>{index + 1}</span>{row.applicationId ? <a href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</a> : <a>{row.name}</a>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
+      </section>
+    </div>
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto, descontada proporcionalmente em cada repasse. A loja recebe a entrada e o valor da venda sem acréscimo, menos a comissão, conforme o cliente paga. “Previsto” é o que falta receber das parcelas e entradas ainda não pagas; só vira repasse quando o cliente paga.</p>
   </div>;
 }

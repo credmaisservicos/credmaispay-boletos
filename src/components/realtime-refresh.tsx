@@ -9,6 +9,27 @@ import { notificationHref, notificationText, type NotificationItem } from "@/lib
 type InboxItem = NotificationItem;
 const notificationCopy = (item: InboxItem, area: "operator" | "store") => notificationText(item, area);
 
+/** Beep (Web Audio, no file) and "(nova) ..." in the tab title until the operator looks at the tab. */
+function alertNewRequest() {
+  try {
+    const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioContextClass) {
+      const audio = new AudioContextClass();
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.frequency.value = 880; gain.gain.value = 0.08;
+      tone.connect(gain); gain.connect(audio.destination);
+      tone.start(); tone.stop(audio.currentTime + 0.25);
+      tone.onended = () => void audio.close();
+    }
+  } catch { /* audio blocked until the user interacts with the page */ }
+  if (document.hasFocus()) return;
+  const original = document.title.replace(/^\(nova\) /, "");
+  let on = false;
+  const timer = window.setInterval(() => { on = !on; document.title = on ? `(nova) ${original}` : original; }, 1000);
+  const stop = () => { window.clearInterval(timer); document.title = original; window.removeEventListener("focus", stop); };
+  window.addEventListener("focus", stop);
+}
+
 export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
   const router = useRouter();
   const [connected, setConnected] = useState(false);
@@ -47,6 +68,8 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
             setItems((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 12));
             if (!entry.read_at) setUnreadCount((count) => count + 1);
             setToast(entry);
+            // New request for the operator: short beep and a flashing tab title until the tab is focused.
+            if (area === "operator" && entry.event_type === "application.submitted") alertNewRequest();
             if ("Notification" in window && Notification.permission === "granted") {
               const desktopNotice = new Notification("CredMaisPay Boletos", {
                 body: notificationCopy(entry, area),

@@ -25,6 +25,22 @@ const ACTIONS = [
   { value: "rejected", label: "Recusar", icon: X },
 ] as const;
 
+/** Ready-made reasons (editable after choosing). The decision itself stays with the analyst. */
+const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
+  rejected: [
+    "Renda comprovada incompatível com o valor das parcelas.",
+    "Documentos com divergência de dados do cliente.",
+    "Extratos indicam comprometimento de renda elevado.",
+    "Cliente com parcelas em atraso em outra compra.",
+  ],
+  needs_information: [
+    "Envie o extrato bancário do mês mais recente, legível e completo.",
+    "Envie um comprovante de endereço em nome do cliente, emitido nos últimos 90 dias.",
+    "Envie a foto do documento (RG ou CNH) frente e verso, sem cortes.",
+    "Envie um comprovante de renda (holerite ou extrato de benefício).",
+  ],
+};
+
 export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today }: Props) {
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -32,6 +48,7 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
   const [entry, setEntry] = useState((proposedEntry / 100).toFixed(2));
   const [count, setCount] = useState(String(proposedInstallmentCount));
   const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2));
+  const [reason, setReason] = useState("");
   const saleCents = Math.round(Number(saleAmount) * 100);
   const entryCents = Math.round(Number(entry) * 100);
   const rateBps = Math.round(Number(rate) * 100);
@@ -75,7 +92,8 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
         <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, 7)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
       </>}
 
-      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "O que a loja precisa enviar"}</label><textarea id="decision-reason" name="reason" minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: extrato do mês mais recente legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "O que a loja precisa enviar"}</label><textarea id="decision-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: extrato do mês mais recente legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      {actionType !== "approved" && <div className="reason-templates" aria-label="Modelos de motivo">{REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text.length > 44 ? `${text.slice(0, 42)}…` : text}</button>)}</div>}
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <button className={`button-primary decision-submit is-${actionType}`} type="submit" disabled={pending || (actionType === "approved" && (!quote || entryTooHigh))}>
         {pending ? "Salvando…" : actionType === "approved" ? <><Check size={14} /> Registrar aprovação</> : actionType === "rejected" ? <><X size={14} /> Registrar recusa</> : <><MessageSquareWarning size={14} /> Pedir informação à loja</>}

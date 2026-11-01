@@ -9,14 +9,21 @@ import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
+import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
+import { Metric } from "@/components/ui";
+import { operatorCan } from "@/lib/operator/permissions";
+import { todayInBrazil } from "@/lib/ui/labels";
+import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const today = todayInBrazil();
   const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
@@ -27,6 +34,20 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     client.rpc("store_billing_block", { p_store_id: id }),
   ]);
   if (!store) notFound();
+  // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
+  const [{ data: controls }, { data: sales }, { data: payouts }, { data: blockHistory }] = await Promise.all([
+    client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
+    client.from("sales").select("id, status, sale_amount_cents").eq("store_id", id).limit(5000),
+    client.from("store_payouts").select("amount_cents, status").eq("store_id", id).limit(10000),
+    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
+  ]);
+  const { data: openInstallments } = await client.from("installments").select("amount_cents, due_on").eq("store_id", id).not("status", "in", "(paid,cancelled)").limit(10000);
+  const openCents = (openInstallments ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const overdueCents = (openInstallments ?? []).filter((row) => row.due_on < today).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const soldCents = (sales ?? []).filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
+  const paidOut = (payouts ?? []).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const toPay = (payouts ?? []).filter((row) => row.status !== "completed" && row.status !== "cancelled").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const unblockActive = Boolean(controls?.unblocked_until && controls.unblocked_until >= today);
   const openFee = (fees ?? []).find((fee) => fee.status === "open");
   const lastFee = (fees ?? []).at(-1);
   // Billing starts after the free period (registration date in Brazil time + trial days).
@@ -57,6 +78,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
+      {query.desbloqueio && <div className="info-banner" role="status">{query.desbloqueio === "fim" ? "Desbloqueio temporário encerrado." : "Loja desbloqueada temporariamente. Ela volta a operar até a data informada."}</div>}
+      {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
+      {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
+      <section className="metric-grid" aria-label="Carteira da loja">
+        <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${(sales ?? []).filter((row) => row.status !== "cancelled").length} venda(s) ativas`} icon={<TrendingUp size={16} />} />
+        <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${(openInstallments ?? []).length} parcela(s)`} icon={<Clock3 size={16} />} />
+        <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
+        <Metric label="Repasses" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
+      </section>
       {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo ciclo do cron.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
 
@@ -83,6 +113,13 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : "Desativado"}</span>
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
             </div>)}</div>
+          </section>
+          <section className="detail-card" id="notas">
+            <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
+            <form action={saveStoreNotes} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
+              <div className="form-field"><label htmlFor="store-notes" className="screen-reader-only">Notas</label><textarea id="store-notes" name="notes" rows={4} maxLength={4000} defaultValue={controls?.internal_notes ?? ""} /></div>
+              <div><button className="button-secondary" type="submit">Salvar notas</button></div>
+            </form>
           </section>
           <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p>
             {(!activity || activity.length === 0) ? <span className="status-explainer">Nenhum evento registrado.</span>
@@ -116,6 +153,19 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <button className="button-primary" type="submit">Salvar conta de recebimento</button>
             </form>
           </section>
+          {(blocked === true || unblockActive) && <section className={`detail-card ${unblockActive ? "" : "action-card"}`}>
+            <h2>Bloqueio por setup em atraso</h2>
+            <p>{unblockActive ? `Desbloqueada temporariamente até ${formatDay(controls!.unblocked_until!)}${controls?.unblock_reason ? ` (${controls.unblock_reason})` : ""}.` : "A loja está bloqueada e só acessa Mensalidade e Suporte."}</p>
+            {canFinance && <form action={setStoreUnblock} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
+              {!unblockActive && <><div className="form-field"><label htmlFor="unblock-until">Liberar até</label><input id="unblock-until" name="until" type="date" min={today} max={addDays(today, 30)} required /></div>
+              <div className="form-field"><label htmlFor="unblock-reason">Motivo</label><input id="unblock-reason" name="reason" minLength={5} maxLength={300} required placeholder="Ex.: pagamento combinado para sexta" /></div>
+              <button className="button-primary" type="submit">Desbloquear temporariamente</button></>}
+              {unblockActive && <button className="button-secondary" type="submit" name="end" value="1">Encerrar desbloqueio agora</button>}
+            </form>}
+          </section>}
+          {(blockHistory ?? []).length > 0 && <section className="detail-card"><h2>Histórico de bloqueio e status</h2>
+            <ol className="timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>
+          </section>}
           <section className="detail-card">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
             {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada por setup em atraso: a loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}

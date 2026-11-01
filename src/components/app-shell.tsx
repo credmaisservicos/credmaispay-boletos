@@ -4,13 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { TopbarTools } from "@/components/shell/topbar-tools";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
 
-export function AppShell({ children, area, storeName, role, blocked = false, operatorRole = "admin" }: {
+export function AppShell({ children, area, storeName, role, blocked = false, operatorRole = "admin", notice = null }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
@@ -19,6 +20,8 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
   blocked?: boolean;
   /** Operator role: admin-only entries are hidden for analysts and finance. */
   operatorRole?: string | null;
+  /** Maintenance or service notice set by an admin (shown on every page until it expires). */
+  notice?: string | null;
 }) {
   const pathname = usePathname();
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
@@ -40,6 +43,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
       ] },
       { label: "Lojas e resultados", items: [
+        { href: "/operador/vendas", label: "Vendas", icon: ShoppingBag },
         { href: "/operador/lojas", label: "Lojas", icon: Store },
         { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
@@ -53,6 +57,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
           { href: "/operador/equipe", label: "Equipe", icon: Users },
         ] : []),
         { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
+        { href: "/operador/ajuda", label: "Ajuda", icon: CircleHelp },
         { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
       ] },
     ]
@@ -61,6 +66,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/loja", label: "Visão geral", icon: Home },
         { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
         { href: "/loja/clientes", label: "Clientes", icon: UserRound },
+        { href: "/loja/simulador", label: "Simulador", icon: Calculator },
       ] },
       { label: "Financeiro", items: [
         { href: "/loja/repasses", label: "Repasses", icon: Banknote },
@@ -70,7 +76,9 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
         // Team management is for the store admin only; the page re-checks the role.
         ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
+        { href: "/loja/historico", label: "Histórico", icon: History },
         { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy },
+        { href: "/loja/ajuda", label: "Como funciona", icon: CircleHelp },
       ] },
     ];
 
@@ -101,8 +109,9 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
       <div className="dashboard-main">
         <header className="topbar">
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
-          <div className="topbar-actions"><RealtimeRefresh area={area} /><form action={signOut}><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+          <div className="topbar-actions">{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut}><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
+        {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>{children}</main>
       </div>
     </div>

@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { requireStore } from "@/lib/store/context";
+import { loadPlatformNotice } from "@/lib/notice";
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const { storeName, membership, blocked } = await requireStore(true);
-  return <AppShell area="store" storeName={storeName} role={membership.role} blocked={blocked}>
+  const { storeName, membership, blocked, client } = await requireStore(true);
+  const notice = await loadPlatformNotice(client);
+  return <AppShell area="store" storeName={storeName} role={membership.role} blocked={blocked} notice={notice}>
     <PreviewStrip area="store" />
     {children}
   </AppShell>;

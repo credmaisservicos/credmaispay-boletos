@@ -1,15 +1,21 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
+import { MfaGate } from "@/components/shell/mfa-gate";
+import { loadPlatformNotice } from "@/lib/notice";
 import { requireOperator } from "@/lib/operator/context";
 
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const context = await requireOperator();
   const mfaEnabled = "mfaEnabled" in context ? context.mfaEnabled : true;
   const operatorRole = "membership" in context ? context.membership.operator_role ?? "admin" : "admin";
-  return <AppShell area="operator" role="operator" operatorRole={operatorRole}>
+  const [notice, { data: mfaRequired }] = await Promise.all([
+    loadPlatformNotice(context.client),
+    context.client.rpc("operator_mfa_required"),
+  ]);
+  return <AppShell area="operator" role="operator" operatorRole={operatorRole} notice={notice}>
     <PreviewStrip area="operator" />
-    {!mfaEnabled && <div className="info-banner !mx-[22px] !mt-3 !mb-0" role="status">Sua conta de operador ainda não usa verificação em duas etapas. <a href="/operador/conta" className="font-bold underline">Ativar agora</a></div>}
-    {children}
+    {!mfaEnabled && !mfaRequired && <div className="info-banner !mx-[22px] !mt-3 !mb-0" role="status">Sua conta de operador ainda não usa verificação em duas etapas. <a href="/operador/conta" className="font-bold underline">Ativar agora</a></div>}
+    <MfaGate required={mfaRequired === true}>{children}</MfaGate>
   </AppShell>;
 }

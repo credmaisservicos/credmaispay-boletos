@@ -5,6 +5,7 @@ import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
+import { selectByIds } from "@/lib/queries/batch";
 
 const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
 const FILTERS = [
@@ -15,8 +16,8 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; "sem-permissao"?: string }> }) {
-  const { client } = await requireOperator();
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string }> }) {
+  const { client, user } = await requireOperator();
   const params = await searchParams;
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
   const { customers, stores, error } = loaded;
@@ -24,9 +25,26 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
   const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
     || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
+  const [{ data: assignments }, { data: settings }, { data: storeList }] = await Promise.all([
+    selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
+    client.from("platform_settings").select("hours_start, hours_end, hours_days").eq("singleton", true).maybeSingle(),
+    client.from("stores").select("id, name").order("name").limit(500),
+  ]);
+  const assignedTo = new Map(assignments.map((row) => [row.application_id, row.user_id]));
+  // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const openNow = Boolean(settings) && (settings!.hours_days as number[]).includes(now.getDay()) && now.getHours() >= settings!.hours_start && now.getHours() < settings!.hours_end;
+  const toCents = (value: string | undefined) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
+  const minCents = toCents(params.min), maxCents = toCents(params.max);
+  const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const searched = q ? rows.filter((row) => [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;
+  const searched = rows
+    .filter((row) => !q || [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q)))
+    .filter((row) => !storeFilter || row.store_id === storeFilter)
+    .filter((row) => minCents === null || Number(row.proposed_sale_amount_cents) >= minCents)
+    .filter((row) => maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents)
+    .filter((row) => !params.minhas || assignedTo.get(row.id) === user.id);
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const visible = searched.filter(filter.test);
   const waitingInStore = rows.filter(FILTERS[1].test).length;
@@ -34,6 +52,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     const search = new URLSearchParams();
     if (key !== "todos") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
+    if (storeFilter) search.set("loja", storeFilter);
+    if (params.min) search.set("min", params.min);
+    if (params.max) search.set("max", params.max);
+    if (params.minhas) search.set("minhas", "1");
     const value = search.toString();
     return value ? `/operador/fila?${value}` : "/operador/fila";
   };
@@ -43,6 +65,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
       <span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span>
     </div>
+    {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     <section className="metric-grid" aria-label="Resumo da fila">
       <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
@@ -56,7 +79,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
         <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        <label className="screen-reader-only" htmlFor="queue-store">Loja</label>
+        <select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+        <label className="screen-reader-only" htmlFor="queue-min">Valor mínimo</label><input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
+        <label className="screen-reader-only" htmlFor="queue-max">Valor máximo</label><input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
+        <label className="inline-flex items-center gap-1 text-[11px]"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
+        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
       {error && <ErrorNote>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
@@ -67,7 +95,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           const inStore = row.customer_waiting && row.status === "submitted";
           const since = row.submitted_at ?? row.created_at;
           return <tr key={row.id} className={inStore ? "is-priority" : ""}>
-            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}</small></td>
+            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}{assignedTo.has(row.id) && <span className="priority-tag !bg-[#eef4fc] !text-[#1757b9]">{assignedTo.get(row.id) === user.id ? "Com você" : "Atribuída"}</span>}</small></td>
             <td className="text-muted">{stores.get(row.store_id) ?? "Loja"}</td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.sale_description || "Venda parcelada"} · {row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>

@@ -10,6 +10,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
+import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
 
 type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
@@ -252,9 +253,9 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
           <div className="form-field"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
-          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
+          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} onBlur={(event) => { const field = event.currentTarget; const digits = field.value.replace(/\D/g, ""); field.setCustomValidity(digits.length === 11 && !validCpf(digits) ? "CPF inválido: confira os dígitos." : ""); if (digits.length === 11) field.reportValidity(); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
-          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={masked(maskPhone)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
+          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" /></div>
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" /></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} inputMode="decimal" /></div>
@@ -264,7 +265,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço</h2><p>Informe o endereço atual do cliente.</p></div></div>
         <div className="form-grid form-grid-address">
-          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={masked(maskCep)} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
+          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => { masked(maskCep)(event); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
           <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
           <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
           <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>

@@ -1,4 +1,5 @@
 import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
+import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
@@ -14,6 +15,9 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   ]);
   const months = numericRows<MonthRow>(monthData);
   const aging = numericRows<AgingRow>(agingData);
+  // Months without any movement are folded into one line so the table shows only what happened.
+  const activeMonths = months.filter((row) => Object.entries(row).some(([key, value]) => key.endsWith("_cents") && Number(value) !== 0));
+  const quietMonths = months.length - activeMonths.length;
   const sum = (key: keyof MonthRow) => months.reduce((total, row) => total + Number(row[key]), 0);
   const agingSum = (key: keyof AgingRow) => aging.reduce((total, row) => total + Number(row[key]), 0);
   const received = sum("installments_received_cents") + sum("entries_received_cents");
@@ -35,11 +39,17 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       <Metric label="Mensalidades e setup" value={formatCents(fees)} note="pagas pelas lojas" icon={<Banknote size={16} />} />
     </section>
 
+    <div className="settings-columns mb-3">
+      <section className="panel p-4"><MonthBars title="Receita CredMaisPay por mês" caption="Recebido − repasses + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Math.max(0, Number(row.credmais_revenue_cents)), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
+      <section className="panel p-4"><MonthBars title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)) }))} /></section>
+    </div>
+
     <section className="panel">
-      <div className="panel-header"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (repasses pelo mês em que foram gerados)</p></div></div>
-      {months.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
+      <div className="panel-header"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (repasses pelo mês em que foram gerados){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div></div>
+      {activeMonths.length === 0 && <p className="empty-state">Nenhum movimento no período.</p>}
+      {activeMonths.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
         <thead><tr><th>Mês</th><th>Parcelas recebidas</th><th>Multa e juros</th><th>Entradas</th><th>Repasses gerados</th><th>Comissão</th><th>Mensalidades</th><th>Receita CredMaisPay</th></tr></thead>
-        <tbody>{months.map((row) => <tr key={row.month}>
+        <tbody>{activeMonths.map((row) => <tr key={row.month}>
           <td className="font-semibold capitalize">{formatMonth(row.month)}</td>
           <td>{formatCents(row.installments_received_cents)}</td>
           <td>{formatCents(row.late_charges_cents)}</td>

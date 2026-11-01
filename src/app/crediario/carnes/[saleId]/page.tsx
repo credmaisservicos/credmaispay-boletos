@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CarnetDocument, type CarnetBeneficiary, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
 import { AppShell } from "@/components/app-shell";
@@ -5,7 +6,8 @@ import { PreviewStrip } from "@/components/preview-strip";
 import { requireRole } from "@/lib/auth/access";
 import { requireStore } from "@/lib/store/context";
 
-export default async function SaleCarnetPage({ params }: { params: Promise<{ saleId: string }> }) {
+export default async function SaleCarnetPage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ formato?: string }> }) {
+  const pocket = (await searchParams).formato === "bolso";
   const roleContext = await requireRole(["operator", "store_admin", "store_staff"]);
   // Store users: same block rule as the store area (overdue setup redirects to the fee page).
   const { client, membership } = roleContext.membership.role === "operator" ? roleContext : await requireStore();
@@ -46,7 +48,11 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
   return <AppShell area={area} storeName={area === "store" ? store.name : undefined} role={membership.role}>
     <PreviewStrip area={area} />
     <div className="page-content">
-      <div className="carnet-page">
+      <nav className="chip-row no-print !px-0" aria-label="Formato de impressão">
+        <Link className="filter-chip" href={`/crediario/carnes/${sale.id}`} aria-current={pocket ? undefined : "true"}>Folha A4</Link>
+        <Link className="filter-chip" href={`/crediario/carnes/${sale.id}?formato=bolso`} aria-current={pocket ? "true" : undefined}>Bolso (meia folha A5)</Link>
+      </nav>
+      <div className={`carnet-page ${pocket ? "carnet-pocket" : ""}`}>
         <CarnetDocument
           sale={sale as CarnetSale}
           customer={{ full_name: customer.full_name, protocol: application.protocol, sale_description: application.sale_description } as CarnetCustomer}

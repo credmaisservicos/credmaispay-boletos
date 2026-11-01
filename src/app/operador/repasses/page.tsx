@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { retryFailedPayouts } from "@/app/actions/improvements";
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCcw } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -22,7 +23,7 @@ const ERROR_LABELS: Record<string, string> = {
   pending_reconciliation: "Banco em conciliação (não reenviar com outra chave)",
 };
 
-export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string }> }) {
+export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const head = (status: string) => client.from("store_payouts").select("id", { count: "exact", head: true }).eq("status", status);
@@ -43,7 +44,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Gerados quando a entrada ou uma parcela é paga (confirmação do banco ou baixa manual). O envio é feito pelo cron com chave de idempotência.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Gerados quando a entrada ou uma parcela é paga (confirmação do banco ou baixa manual). O envio é feito pelo cron com chave de idempotência.</p></div>
+      {counts.failed > 0 && <form action={retryFailedPayouts}><button className="button-primary" type="submit"><RotateCcw size={14} /> Reenviar todas as falhas ({counts.failed})</button></form>}</div>
+    {params.reenviados && <div className="info-banner" role="status">{params.reenviados} repasse(s) voltaram para a fila de envio.</div>}
+    {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Repasse recolocado na fila. O cron reenvia com a mesma chave; o banco não paga duas vezes.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
 

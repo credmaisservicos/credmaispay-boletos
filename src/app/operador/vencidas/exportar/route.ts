@@ -1,0 +1,35 @@
+import { getAccessContext } from "@/lib/auth/access";
+import { csvDay, csvMoney, csvResponse } from "@/lib/csv";
+import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { selectByIds } from "@/lib/queries/batch";
+import { loadSaleContexts } from "@/lib/queries/billing";
+import { todayInBrazil } from "@/lib/ui/labels";
+
+/** Overdue installments of every store as CSV, with the amount updated to today (operator session). */
+export async function GET() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  const today = todayInBrazil();
+  const [{ data, error }, { data: settings }] = await Promise.all([
+    context.client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, boleto_url")
+      .not("status", "in", "(paid,cancelled)").lt("due_on", today).order("due_on").limit(5000),
+    context.client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+  ]);
+  if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
+  const rows = data ?? [];
+  const policy = readCollectionPolicy(settings);
+  const sales = await loadSaleContexts(context.client, rows.map((row) => row.sale_id));
+  const [{ data: stores }, { data: customers }] = await Promise.all([
+    selectByIds<{ id: string; name: string }>(context.client, "stores", "id, name", rows.map((row) => row.store_id)),
+    selectByIds<{ id: string; phone: string; email: string; cpf: string }>(context.client, "customers", "id, phone, email, cpf", [...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : [])),
+  ]);
+  const storeName = new Map(stores.map((row) => [row.id, row.name]));
+  const customer = new Map(customers.map((row) => [row.id, row]));
+  const days = (due: string) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 86_400_000);
+  return csvResponse("parcelas-vencidas.csv", ["Cliente", "CPF", "Telefone", "E-mail", "Protocolo", "Loja", "Parcela", "Vencimento", "Dias de atraso", "Valor (R$)", "Atualizado hoje (R$)", "Boleto"],
+    rows.map((row) => {
+      const sale = sales.get(row.sale_id);
+      const person = customer.get(sale?.customerId ?? "");
+      return [sale?.customerName ?? "", person?.cpf ?? "", person?.phone ?? "", person?.email ?? "", sale?.protocol ?? "", storeName.get(row.store_id) ?? "", `${row.installment_number}/${sale?.installmentCount ?? ""}`, csvDay(row.due_on), days(row.due_on), csvMoney(row.amount_cents), csvMoney(Number(row.amount_cents) + lateChargesCents(Number(row.amount_cents), row.due_on, today, policy)), row.boleto_url ? "registrado" : "sem boleto"];
+    }));
+}

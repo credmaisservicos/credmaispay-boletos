@@ -67,6 +67,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const totalCents = overdueSummary ? Number(overdueSummary.amount_cents) : rows.reduce((sum, row) => sum + row.item.amount_cents, 0);
   const totalCount = overdueSummary ? Number(overdueSummary.installment_count) : rows.length;
   const promisesDue = [...new Set(rows.map((row) => row.item.sale_id))].filter((saleId) => { const contact = lastContact.get(saleId); return contact?.promised_on && contact.promised_on <= today; }).length;
+  // Today's agenda: the latest contact of each overdue sale is a promise or a callback due today or earlier.
+  const agenda = [...lastContact.values()].filter((contact) => contact.promised_on && contact.promised_on <= today)
+    .map((contact) => ({ contact, sale: sales.get(contact.sale_id) })).sort((a, b) => a.contact.promised_on!.localeCompare(b.contact.promised_on!));
   const noContact = new Set(rows.filter((row) => !lastContact.has(row.item.sale_id)).map((row) => row.item.sale_id)).size;
   const customersLate = new Set(rows.map((row) => row.sale?.customerId).filter(Boolean)).size;
   const hrefFor = (key: string) => {
@@ -78,7 +81,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div><a className="button-secondary" href="/operador/vencidas/exportar">Exportar CSV</a></div>
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
@@ -90,6 +93,14 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <Metric label="Mais de 30 dias" value={rows.filter((row) => row.late > 30).length} note="contato manual" icon={<MessageCircle size={16} />} href={hrefFor("mais-30")} />
       <Metric label="Promessas até hoje" value={promisesDue} note={`${noContact} venda(s) sem contato registrado`} icon={<CalendarX2 size={16} />} accent={promisesDue > 0} />
     </section>
+
+    {agenda.length > 0 && <section className="panel mb-3">
+      <div className="panel-header"><div><h2>Agenda de cobrança de hoje</h2><p>Promessas de pagamento e retornos combinados até hoje</p></div><span className="count-pill">{agenda.length}</span></div>
+      <ul className="action-list">{agenda.map(({ contact, sale }) => <li key={contact.id} className={`action-item ${contact.promised_on! < today ? "is-danger" : "is-info"}`}>
+        <div className="min-w-0"><strong>{sale?.customerName ?? "Cliente"} · {contactSummary(contact)}</strong><small>{sale?.protocol}{contact.note ? ` · ${contact.note}` : ""}</small></div>
+        {sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="button-secondary shrink-0">Abrir venda</Link>}
+      </li>)}</ul>
+    </section>}
 
     <section className="panel">
       <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 1000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>

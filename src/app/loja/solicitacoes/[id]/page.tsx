@@ -4,6 +4,8 @@ import { ArrowLeft, FileText, LifeBuoy, ReceiptText, WalletCards } from "lucide-
 import { completeSale } from "@/app/actions/applications";
 import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
+import { RatingCard } from "@/components/rating-card";
+import { WaitTimer } from "@/components/wait-timer";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
@@ -44,6 +46,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
   ]);
   if (!customer) notFound();
+  const [{ data: flags }, { data: rating }] = await Promise.all([
+    client.from("document_reviews").select("document_id, issue").eq("application_id", id),
+    client.from("application_ratings").select("rating, comment").eq("application_id", id).maybeSingle(),
+  ]);
+  const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
   const { data: feeSettings } = await client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
   const policy = readCollectionPolicy(feeSettings);
@@ -79,7 +86,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <div>
         <p className="eyebrow">Solicitação {application.protocol}</p>
         <h1>{customer.full_name}</h1>
-        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <span>· cliente aguardando na loja</span>}</p>
+        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions"><Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
       <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link></div>
@@ -93,6 +100,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
+    {(flags ?? []).length > 0 && ["needs_information", "submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
     {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
 
     <div className="detail-main">
@@ -126,6 +134,17 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-[11px] text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} ao longo dos pagamentos, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={14} /> Abrir carnê</Link>
           </div>
+          {(() => {
+            const open = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.agreement_id);
+            const next = [...open].sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+            const late = open.filter((item) => item.due_on < today);
+            return <div className="detail-data-grid mt-3">
+              <Data label="Saldo em aberto" value={formatCents(open.reduce((sum, item) => sum + Number(item.amount_cents), 0))} />
+              <Data label="Próximo vencimento" value={next ? `${formatDay(next.due_on)} · ${formatCents(Number(next.amount_cents))}` : "Nenhum"} />
+              <Data label="Pagas" value={`${paidCount} de ${sale.installment_count}`} />
+              <Data label="Em atraso" value={late.length ? `${late.length} parcela(s)` : "Nenhuma"} />
+            </div>;
+          })()}
           <div className="mt-3 overflow-x-auto"><table className="installment-table min-w-[540px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
@@ -176,10 +195,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
           <div className="documents-list-light">
-            {activeDocuments.map((document) => <a key={document.id} className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+            {activeDocuments.map((document) => <div key={document.id} className={`document-row ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
               <small>Abrir</small>
-            </a>)}
+            </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}</div>)}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
@@ -190,9 +209,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </section>
 
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
-          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" />
+          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Cliente comprou à vista", "Dados enviados com erro", "Produto indisponível", "Condições não atenderam o cliente"]} />
         </section>}
 
+        {decision && <RatingCard applicationId={application.id} rating={rating ?? null} />}
         <section className="detail-card">
           <h2>Histórico</h2><p>Eventos registrados desta solicitação.</p>
           {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}

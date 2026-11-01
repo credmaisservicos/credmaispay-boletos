@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, type InputHTMLAttributes } from "react";
+import { useActionState, useEffect, useState, type InputHTMLAttributes } from "react";
+import { fillAddressFromCep } from "@/lib/ui/cep";
 import { Building2, Store } from "lucide-react";
 import { saveStoreBillingProfile, type StoreProfileState } from "@/app/actions/applications";
 
@@ -20,6 +21,9 @@ function Field({ name, id, label, value, error, canEdit, ...props }: FieldProps)
 /** Profile form: on error the typed values stay and each invalid field shows its message. */
 export function StoreProfileForm({ store, logoUrl, canEdit }: { store: StoreProfile; logoUrl: string | null; canEdit: boolean }) {
   const [state, formAction, pending] = useActionState<StoreProfileState, FormData>(saveStoreBillingProfile, {});
+  // Local preview of a newly chosen logo (as it will appear on the carnet) before saving.
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const field = (name: ProfileKey) => ({ name, value: state.values?.[name] ?? store[name], error: state.fieldErrors?.[name], canEdit });
 
   // Remount after each failed attempt so the inputs show the values that were sent (React resets forms after actions).
@@ -28,8 +32,11 @@ export function StoreProfileForm({ store, logoUrl, canEdit }: { store: StoreProf
     <section className="detail-card store-brand-card">
       <div className="form-panel-heading"><span className="form-step"><Store size={15} /></span><div><h2>Marca da loja</h2><p>Use uma imagem quadrada ou horizontal, em PNG, JPG ou WebP.</p></div></div>
       <div className="store-logo-row">
-        <div className="store-logo-preview">{logoUrl ? <Image src={logoUrl} alt={`Logo de ${store.name}`} width={160} height={100} unoptimized /> : <Building2 size={30} />}</div>
-        <div className="form-field"><label htmlFor="store-logo">Logo que aparece no carnê</label><input id="store-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit} aria-invalid={state.fieldErrors?.logo ? true : undefined} /><small className={state.fieldErrors?.logo ? "field-error" : undefined}>{state.fieldErrors?.logo ?? "Até 2 MB. A imagem será pública para aparecer no documento do cliente."}</small></div>
+        <div className="store-logo-preview">{preview
+          // eslint-disable-next-line @next/next/no-img-element -- local object URL preview, not optimizable.
+          ? <img src={preview} alt="Prévia da nova logo" />
+          : logoUrl ? <Image src={logoUrl} alt={`Logo de ${store.name}`} width={160} height={100} unoptimized /> : <Building2 size={30} />}</div>
+        <div className="form-field"><label htmlFor="store-logo">Logo que aparece no carnê</label><input id="store-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit} onChange={(event) => { const file = event.currentTarget.files?.[0]; setPreview(file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null); }} aria-invalid={state.fieldErrors?.logo ? true : undefined} /><small className={state.fieldErrors?.logo ? "field-error" : undefined}>{state.fieldErrors?.logo ?? "Até 2 MB. A imagem será pública para aparecer no documento do cliente."}</small></div>
       </div>
     </section>
 
@@ -47,7 +54,7 @@ export function StoreProfileForm({ store, logoUrl, canEdit }: { store: StoreProf
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço da loja</h2><p>O endereço completo pode ser exibido junto à identificação da empresa.</p></div></div>
       <div className="form-grid-address">
-        <Field {...field("postal_code")} id="store-postal-code" label="CEP" maxLength={12} />
+        <Field {...field("postal_code")} id="store-postal-code" label="CEP" maxLength={12} inputMode="numeric" onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} />
         <Field {...field("address_line")} id="store-address" label="Endereço" maxLength={180} />
         <Field {...field("address_number")} id="store-number" label="Número" maxLength={30} />
         <Field {...field("address_complement")} id="store-complement" label="Complemento" maxLength={100} />

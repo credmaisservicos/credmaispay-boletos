@@ -7,9 +7,10 @@ import { formatDateTime } from "@/lib/ui/labels";
 
 export default async function OperatorHealthPage() {
   const { client } = await requireOperator();
-  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }] = await Promise.all([
+  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }, { data: failures }] = await Promise.all([
     client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     client.rpc("system_health"),
+    client.from("system_heartbeat_failures").select("id, job, error, created_at").order("id", { ascending: false }).limit(30),
   ]);
   const heartbeats = ((beats ?? []) as Heartbeat[]);
   const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
@@ -52,6 +53,10 @@ export default async function OperatorHealthPage() {
         {row.count > 0 && row.meta && <Link href={row.meta.href} className="button-secondary shrink-0">Abrir</Link>}
         {row.count === 0 && <CheckCircle2 size={16} className="text-muted" />}
       </li>)}</ul>
+    </section>
+    <section className="panel">
+      <div className="panel-header"><div><h2>Histórico de falhas</h2><p>Últimas 30 falhas registradas pelas rotinas</p></div><span className="count-pill">{(failures ?? []).length}</span></div>
+      {(failures ?? []).length === 0 ? <p className="empty-state">Nenhuma falha registrada.</p> : <ol className="timeline px-4 pb-4">{(failures ?? []).map((row) => <li key={row.id}><strong>{row.job}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
     </section>
     <p className="page-footnote">Último aviso por e-mail: {typeof alert?.details?.sent_at === "string" ? formatDateTime(alert.details.sent_at) : "nenhum enviado"}. Os avisos vão para os e-mails dos operadores ativos.</p>
   </div>;

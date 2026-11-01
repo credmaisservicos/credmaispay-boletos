@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { FilePlus2, Search } from "lucide-react";
+import { Download, FilePlus2, Search } from "lucide-react";
+import { selectByIds } from "@/lib/queries/batch";
 import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
@@ -17,7 +18,7 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string }> }) {
   const { client, storeId } = await requireStore();
   const params = await searchParams;
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
@@ -36,11 +37,27 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     || result.customers.get(row.customer_id)?.toLocaleLowerCase("pt-BR").includes(q)
     || row.protocol.toLocaleLowerCase("pt-BR").includes(q)
     || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)));
-  const rows = group.statuses ? matchesQuery.filter((row) => group.statuses!.includes(statusOf(row))) : matchesQuery;
+  // Period and value filters, then a page of 50.
+  const day = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+  const cents = (value?: string) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
+  const from = day(params.de), to = day(params.ate), minCents = cents(params.min), maxCents = cents(params.max);
+  const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const filtered = matchesQuery.filter((row) => (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
+    && (minCents === null || Number(row.proposed_sale_amount_cents) >= minCents) && (maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents));
+  const allRows = group.statuses ? filtered.filter((row) => group.statuses!.includes(statusOf(row))) : filtered;
+  const PAGE = 50;
+  const pages = Math.max(1, Math.ceil(allRows.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
+  const rows = allRows.slice((page - 1) * PAGE, page * PAGE);
+  // Entry status of completed sales (shown in the list).
+  const { data: saleRows } = await selectByIds<{ application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "application_id, entry_cents, entry_status", rows.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+  const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
+  const daysLeft = (id: string) => { const until = validUntil.get(id); return until ? Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null; };
   const hrefFor = (key: string, withQuery = true) => {
     const search = new URLSearchParams();
     if (key !== "todas") search.set("status", key);
     if (rawQuery && withQuery) search.set("q", rawQuery);
+    if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""]] as const) if (value) search.set(key, value);
     const value = search.toString();
     return value ? `/loja/solicitacoes?${value}` : "/loja/solicitacoes";
   };
@@ -48,20 +65,24 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Solicitações</h1><p>Pesquise por nome, CPF ou protocolo. Os dados são limitados à sua loja.</p></div>
-      <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} /> Nova solicitação</Link>
+      <div className="inline-actions"><a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a><Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{rows.length}</span></div>
+      <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{allRows.length}</span></div>
       <form method="get" className="search-form" role="search">
         {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo" />
+        <label className="screen-reader-only" htmlFor="store-from">Criadas a partir de</label><input id="store-from" name="de" type="date" defaultValue={from} title="Criadas a partir de" />
+        <label className="screen-reader-only" htmlFor="store-to">Criadas até</label><input id="store-to" name="ate" type="date" defaultValue={to} title="Criadas até" />
+        <label className="screen-reader-only" htmlFor="store-min">Valor mínimo</label><input id="store-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
+        <label className="screen-reader-only" htmlFor="store-max">Valor máximo</label><input id="store-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        {rawQuery && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        {(rawQuery || from || to || params.min || params.max) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
       </form>
       <FilterChips active={group.key} items={GROUPS.map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),
-        count: item.statuses ? matchesQuery.filter((row) => item.statuses!.includes(statusOf(row))).length : matchesQuery.length,
+        count: item.statuses ? filtered.filter((row) => item.statuses!.includes(statusOf(row))).length : filtered.length,
       }))} />
       {result.error && <ErrorNote>Falha ao carregar solicitações. Atualize a página.</ErrorNote>}
       {!result.error && rows.length === 0 && <p className="empty-state">{q ? "Nenhuma solicitação corresponde à busca." : "Nenhuma solicitação neste filtro."}</p>}
@@ -72,6 +93,8 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
           const status = statusOf(row);
           const action = status === "expired"
             ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
+            : row.status === "rejected"
+            ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova proposta" }
             : row.status === "needs_information"
             ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
             : row.status === "draft"
@@ -80,12 +103,15 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
           return <tr key={row.id}>
             <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${formatCpf(cpf)}` : ""}</small></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} />}</td>
+            <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} />}
+              {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
+              {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}</td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
             <td className="text-right"><Link href={action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{action.label}</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}
+      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page - 1}`}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page + 1}`}>Próxima</Link> : <span />}</nav>}
     </section>
   </div>;
 }

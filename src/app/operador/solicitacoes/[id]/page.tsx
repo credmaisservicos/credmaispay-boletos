@@ -14,6 +14,10 @@ import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { AssignmentCard, ChecklistCard, NotesCard, ReopenCard } from "@/components/operator/analysis-tools";
+import { DocumentPreview } from "@/components/operator/document-preview";
+import { flagDocument } from "@/app/actions/improvements";
+import { selectByIds } from "@/lib/queries/batch";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -24,11 +28,11 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, membership: operatorMembership } = await requireOperator();
+  const { client, membership: operatorMembership, user } = await requireOperator();
   const [{ data: application }, query] = await Promise.all([
     client.from("applications").select("id, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
@@ -40,7 +44,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("id, name, slug").eq("id", application.store_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
@@ -81,6 +85,27 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     sale ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
   ]);
   const contacts = (contactRows ?? []) as CollectionContact[];
+  // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
+  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditLimit }, { data: nextRows }, { data: sameCpf }] = await Promise.all([
+    client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
+    client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
+    client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
+    client.from("document_reviews").select("document_id, issue, flagged_at").eq("application_id", id),
+    client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
+    client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
+    client.from("customers").select("id").eq("cpf", customer.cpf),
+  ]);
+  const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
+  let exposureCents = 0;
+  if (creditLimit) {
+    const { data: cpfApps } = await selectByIds<{ id: string }>(client, "applications", "id", (sameCpf ?? []).map((row) => row.id), "customer_id");
+    const { data: cpfSales } = await selectByIds<{ id: string; status: string }>(client, "sales", "id, status", cpfApps.map((row) => row.id), "application_id");
+    const { data: cpfOpen } = await selectByIds<{ amount_cents: number; status: string }>(client, "installments", "amount_cents, status", cpfSales.filter((row) => row.status === "active").map((row) => row.id), "sale_id");
+    exposureCents = cpfOpen.filter((row) => row.status !== "paid" && row.status !== "cancelled").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  }
+  const proposedFinanced = Number(application.proposed_sale_amount_cents) - Number(application.proposed_entry_cents);
+  const overLimit = Boolean(creditLimit) && !sale && exposureCents + proposedFinanced > Number(creditLimit?.limit_cents ?? 0);
+  const nextId = nextRows?.[0]?.id;
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
@@ -101,12 +126,19 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <span className="inline-flex items-center gap-1"><Clock3 size={12} /> Recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</span>
         </p>
       </div>
-      <Link href="/operador/fila" className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link>
+      <div className="inline-actions">{nextId && <Link href={`/operador/solicitacoes/${nextId}`} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link><Link href="/operador/fila" className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link></div>
     </div>
 
     <StatusSteps status={application.status} />
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link" href="/operador/restricoes">Ver lista</Link></div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
+    {overLimit && <div className="form-error" role="alert">Acima do limite manual do CPF: saldo em aberto {formatCents(exposureCents)} + valor financiado proposto {formatCents(proposedFinanced)} passam de {formatCents(Number(creditLimit?.limit_cents ?? 0))}{creditLimit?.reason ? ` (${creditLimit.reason})` : ""}. É um aviso; a decisão é sua.</div>}
+    {query.atribuida && <div className="info-banner" role="status">Atribuição atualizada.</div>}
+    {query.checklist && <div className="info-banner" role="status">Checklist salvo.</div>}
+    {query.nota && <div className="info-banner" role="status">Nota interna adicionada.</div>}
+    {query.reaberta && <div className="info-banner" role="status">Análise reaberta. Registre a nova decisão.</div>}
+    {query.documento && <div className="info-banner" role="status">Marcação do documento salva. A loja vê o aviso na solicitação.</div>}
+    {["atribuir", "checklist", "nota", "reabrir", "documento"].includes(query.erro ?? "") && <div className="form-error" role="alert">Não foi possível salvar. Confira os dados e tente de novo.</div>}
     {query.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
@@ -158,6 +190,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
             <Data label="Validade" value={formatDay(decision.valid_until)} />
           </div>}
+          {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}
           <div className="decision-reason">{decision.reason || (decision.action === "approved" ? "Proposta aprovada." : "Sem observação adicional.")}</div>
           {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
         </section>}
@@ -187,6 +220,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />
         </section>}
+        <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
       </div>
 
@@ -194,6 +228,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
         </section>}
+        {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
+        {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
         {application.status === "submitted" && <section className="detail-card action-card">
           <h2>Começar análise</h2><p>Assuma este pedido para impedir que outro operador registre uma decisão ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-primary w-full" type="submit">Assumir análise</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
@@ -204,17 +240,25 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
         </section>}
 
+        <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
 
-        <section className="detail-card">
+        <section className="detail-card" id="documentos">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>
           <div className="documents-list-light">
-            {activeDocuments.map((document) => <a key={document.id} className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
-              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></span>
-              <small>Abrir</small>
-            </a>)}
+            {activeDocuments.map((document) => { const flag = flagByDocument.get(document.id); return <div key={document.id} className={`document-row ${flag ? "is-flagged" : ""}`}>
+              <div className="document-link">
+                <a className="document-link-main" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></a>
+                <span className="inline-actions !gap-2"><DocumentPreview id={document.id} mime={document.mime_type} /><a className="table-link !text-[11px]" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">Abrir</a></span>
+              </div>
+              {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
+              {canCredit && <details className="boleto-details"><summary className="cursor-pointer text-brand">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
+                <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
+                  <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
+                  <button className="button-secondary !min-h-8" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
+            </div>; })}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">{replacedDocuments.length} versão(ões) anterior(es)</summary>
