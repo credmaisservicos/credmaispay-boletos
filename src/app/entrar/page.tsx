@@ -35,6 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <Link href="/loja" className="auth-preview-link">Painel da loja</Link>
           <Link href="/operador/fila" className="auth-preview-link">Painel do operador</Link>
         </div> : <Link href="/demo" className="auth-preview-link">Explorar prévia interativa</Link>}
+        <p className="form-microcopy mt-4 text-center">Ao entrar, você concorda com os <Link href="/termos" className="underline">Termos de uso</Link> e a <Link href="/privacidade" className="underline">Política de privacidade</Link>.</p>
       </div>
     </section>
   </main>;

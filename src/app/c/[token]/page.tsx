@@ -154,7 +154,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       <p>Os boletos são emitidos pela <strong>CredMaisPay</strong>{data.beneficiary_legal_name ? ` (${data.beneficiary_legal_name}${data.beneficiary_cnpj ? `, CNPJ ${cnpj(data.beneficiary_cnpj)}` : ""})` : ""}. Pague somente pelos boletos desta página.</p>
       {(data.support_phone || data.support_email) && <p>Atendimento: {[data.support_phone, data.support_email].filter(Boolean).join(" · ")}</p>}
       <p>Loja: {data.store_name}{data.store_phone ? ` · ${data.store_phone}` : ""}</p>
-      <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal. Não compartilhe.</p>
+      <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal. Não compartilhe. <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>
     </section>
   </main>;
 }

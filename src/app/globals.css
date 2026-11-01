@@ -979,3 +979,6 @@ details > summary { font-size: 11px; }
 .documents-here > summary { margin-bottom: 8px; color: var(--muted); font-size: 11px; font-weight: 650; cursor: pointer; }
 .documents-here[open] > summary { display: none; }
 @media (max-width: 560px) { .upload-mode { grid-template-columns: 1fr; } }
+
+.legal-text ol { display: grid; gap: 8px; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.legal-text h1 { margin-top: 4px; }

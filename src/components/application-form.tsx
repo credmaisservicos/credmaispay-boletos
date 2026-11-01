@@ -385,7 +385,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         </div></details>
       </section>
 
-      <label className="consent-check"><input name="consent" type="checkbox" value="yes" required /><span>O cliente autorizou o envio destes dados e documentos à CredMaisPay para análise da proposta e contato sobre o resultado.</span></label>
+      <label className="consent-check"><input name="consent" type="checkbox" value="yes" required /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
     </fieldset>
     {message && <div className="form-error" role="alert" ref={errorRef}>{message}</div>}
     <div className="form-submit-row">

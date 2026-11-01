@@ -103,7 +103,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     </section>
 
     <section className="detail-card">
-      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (beneficiária dos boletos) impressos no carnê do cliente. Campos vazios não aparecem.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (administradora do crediário) impressos no carnê e no contrato do cliente. Campos vazios não aparecem.</p></div></div>
       <form action={saveBeneficiaryContact} className="decision-form">
         <div className="rates-grid">
           <div className="form-field"><label htmlFor="beneficiary_legal_name">Razão social</label><input id="beneficiary_legal_name" name="legal_name" maxLength={180} defaultValue={settings?.beneficiary_legal_name ?? ""} /></div>

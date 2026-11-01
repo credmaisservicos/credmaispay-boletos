@@ -29,6 +29,6 @@ export default async function PhoneUploadPage({ params }: { params: Promise<{ to
         <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} />
       </>}
     </section>
-    <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredMaisPay. Este link vale 30 minutos.</p>
+    <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredMaisPay. Este link vale 30 minutos. <a href="/privacidade">Política de privacidade</a></p>
   </main>;
 }

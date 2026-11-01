@@ -99,12 +99,12 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </header>
 
       <section className="carnet-parties" aria-label="Dados da venda">
-        <div><span>Beneficiária dos boletos</span><strong>CredMaisPay</strong>
+        <div><span>Administradora do crediário</span><strong>CredMaisPay</strong>
           {beneficiary?.legal_name && <small>{beneficiary.legal_name}</small>}
           {beneficiary?.cnpj && <small>CNPJ {formatCnpj(beneficiary.cnpj)}</small>}
           {beneficiary?.phone && <small>Atendimento {beneficiary.phone}</small>}
           {beneficiary?.email && <small>{beneficiary.email}</small>}
-          <small>Os pagamentos das parcelas são feitos à CredMaisPay.</small></div>
+          <small>Recebe as parcelas em nome da loja vendedora.</small></div>
         <div><span>Loja vendedora</span><strong>{storeName}</strong>
           {storeProfile?.legal_name && <small>{storeProfile.legal_name}</small>}
           {storeProfile?.cnpj && <small>CNPJ {formatCnpj(storeProfile.cnpj)}</small>}
@@ -158,7 +158,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
         <p>As parcelas marcadas como renegociadas foram substituídas por estas:</p>
         {agreement.installments.map((item) => <p key={item.id}><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong> · vence {new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${item.due_on}T12:00:00Z`))} · {currency.format(item.amount_cents / 100)} · {item.status === "paid" ? "paga" : item.status === "cancelled" ? "cancelada" : "em aberto"}{item.status === "open" && item.digitable_line ? ` · linha digitável: ${item.digitable_line}` : ""}</p>)}
       </section>}
-      <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
+      <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos pela CredMaisPay, administradora do crediário, em nome da loja vendedora; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
       {installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>
         {installments.filter((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled").map((item) => <p key={item.id}><strong>Parcela {item.installment_number}:</strong> {item.digitable_line}</p>)}
