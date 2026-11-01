@@ -220,6 +220,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />
         </section>}
+        <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
       </div>
@@ -240,7 +241,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
         </section>}
 
-        <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}

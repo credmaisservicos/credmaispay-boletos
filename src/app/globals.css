@@ -953,3 +953,7 @@ details > summary { font-size: 11px; }
   .carnet-pocket .carnet-parties, .carnet-pocket .carnet-summary { grid-template-columns: 1fr 1fr !important; }
   .carnet-pocket .carnet-document { font-size: 10px; }
 }
+
+.document-row .document-link { width: 100%; }
+.document-row .boleto-details { min-width: 0; padding-left: 4px; }
+.documents-list-light .document-row + .document-row { margin-top: 2px; }
