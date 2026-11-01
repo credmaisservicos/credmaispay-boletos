@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { loadCustomerOverview, openItems } from "@/lib/customer/session";
 import { InstallApp } from "../../install-app";
-import { daysLate, dayLong, money } from "../format";
+import { daysLate, dayShort, money } from "../format";
 import { PayCard } from "../pay-card";
 
 /** Customer home: balance, what to pay first, everything payable now, quick actions and purchases. */
@@ -22,7 +22,7 @@ export default async function CustomerHomePage() {
       <span>Total em aberto</span>
       <strong>{money(openTotal)}</strong>
       <div className="capp-hero-meta">
-        <div><small>Próximo vencimento</small><b>{next ? dayLong(next.due_on) : "—"}</b></div>
+        <div><small>Próximo vencimento</small><b>{next ? dayShort(next.due_on) : "—"}</b></div>
         <div><small>Parcelas em aberto</small><b>{items.length}</b></div>
         <div><small>Compras</small><b>{active.length}</b></div>
       </div>

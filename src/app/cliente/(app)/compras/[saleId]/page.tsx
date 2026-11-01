@@ -38,7 +38,6 @@ export default async function CustomerPurchasePage({ params }: { params: Promise
     {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
 
     {entryPending && <PayCard title="Entrada" due_on={purchase.created_at.slice(0, 10)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
-    {entryPending && !purchase.entry_pix && <p className="capp-muted">O Pix da entrada é gerado pela loja no momento da compra. Se precisar, peça no Atendimento.</p>}
 
     <section className="capp-section">
       <div className="capp-section-head"><h2>Parcelas</h2><span className="capp-muted">pague qualquer uma, quando quiser</span></div>
