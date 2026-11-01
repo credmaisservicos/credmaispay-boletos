@@ -1,12 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
+import { LogOut } from "lucide-react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { loadCustomerOverview } from "@/lib/customer/session";
+import { InstallApp } from "../install-app";
 import { CustomerNav } from "./customer-nav";
 
-export const metadata: Metadata = { title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "CredMaisPay", statusBarStyle: "default" }, icons: { apple: "/brand/apple-touch-icon.png" },
+};
+export const viewport: Viewport = { themeColor: "#0867f2" };
 
 /** Signed-in customer app shell: header and bottom navigation (installable on the phone). */
 export default async function CustomerAppLayout({ children }: { children: ReactNode }) {
@@ -16,7 +22,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   return <div className="capp">
     <header className="capp-top">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority />
-      <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-link-button">Sair</button></form>
+      <div className="capp-top-actions"><InstallApp variant="compact" /><form action="/api/cliente/sair" method="post"><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
     </header>
     <main className="capp-main">{children}</main>
     <CustomerNav />

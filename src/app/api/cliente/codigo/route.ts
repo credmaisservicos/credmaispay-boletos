@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (started === "ok") {
       const text = `CredMaisPay: seu código para entrar no app do cliente é ${code}. Vale por 10 minutos. Não compartilhe.`;
       for (const contact of list) {
-        await sendCustomerMessage({ phone: contact.phone, email: contact.email, whatsappText: text, emailSubject: "Seu código de acesso CredMaisPay", emailText: text, idempotencyKey: `credmaispay-login-${cpf}-${Date.now()}-${contact.phone}` });
+        await sendCustomerMessage({ phone: contact.phone, email: contact.email, whatsappText: text, emailSubject: "Seu código de acesso CredMaisPay", emailText: "Use o código abaixo para entrar no app do cliente CredMaisPay. Ele vale por 10 minutos.", emailTitle: "Seu código de acesso", emailCode: code, emailNote: "Não compartilhe este código. A CredMaisPay nunca pede o código por telefone. Se não foi você, ignore este e-mail.", idempotencyKey: `credmaispay-login-${cpf}-${Date.now()}-${contact.phone}` });
       }
     }
   }

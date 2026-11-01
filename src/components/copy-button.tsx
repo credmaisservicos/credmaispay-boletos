@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
-export function CopyButton({ value, label = "Copiar" }: { value: string; label?: string }) {
+export function CopyButton({ value, label = "Copiar", className = "button-secondary" }: { value: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
-  return <button type="button" className="button-secondary" onClick={async () => {
+  return <button type="button" className={className} onClick={async () => {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);

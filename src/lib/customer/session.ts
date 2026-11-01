@@ -53,12 +53,16 @@ export const loadCustomerOverview = cache(async () => {
   return customerRpc<CustomerOverview>("customer_overview", { p_token: token });
 });
 
-/** Open installments (original and agreement), ordered by due date, for the summary cards. */
-export function openItems(overview: CustomerOverview) {
-  return overview.purchases.filter((purchase) => purchase.status !== "cancelled").flatMap((purchase) => [
+export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null };
+
+/** Everything the customer can pay now (pending entry, installments, agreement), by due date. */
+export function openItems(overview: CustomerOverview): OpenItem[] {
+  return overview.purchases.filter((purchase) => purchase.status !== "cancelled").flatMap((purchase): Omit<OpenItem, "key">[] => [
+    ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
+      ? [{ purchase, label: "Entrada", due_on: purchase.created_at.slice(0, 10), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
       .map((item) => ({ purchase, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "open")
       .map((item) => ({ purchase, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, due_on: item.due_on, amount_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
-  ]).sort((a, b) => a.due_on.localeCompare(b.due_on));
+  ]).map((item) => ({ ...item, key: `${item.purchase.sale_id}-${item.label}` })).sort((a, b) => a.due_on.localeCompare(b.due_on));
 }

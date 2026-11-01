@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { logger } from "@/lib/logger";
+import { emailLayout } from "@/lib/email/layout";
 
 export type PortalLinkState = { url?: string; emailed?: boolean; message?: string };
 
@@ -11,7 +12,6 @@ const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
   return typeof item === "string" ? item.trim() : "";
 };
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
 
 function portalBase() {
   return (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
@@ -51,7 +51,7 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
         from,
         to: [customer.email],
         subject: "Seu carnê CredMaisPay",
-        html: `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Seu carnê CredMaisPay</h2><p>Olá, ${escapeHtml(customer.full_name.split(" ")[0] || "cliente")}.</p><p>Acompanhe as parcelas da sua compra (protocolo ${escapeHtml(application?.protocol ?? "")}), abra os boletos e veja a linha digitável pelo link abaixo:</p><p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir meu carnê</a></p><p style="color:#6b7078;font-size:12px">Este link é pessoal. Não compartilhe.</p></div>`,
+        html: emailLayout({ title: "Seu carnê CredMaisPay", paragraphs: [`Olá, ${customer.full_name.split(" ")[0] || "cliente"}.`, `Acompanhe as parcelas da sua compra${application?.protocol ? ` (protocolo ${application.protocol})` : ""}, abra os boletos e copie a linha digitável pelo botão abaixo. Você pode pagar qualquer parcela a qualquer momento.`], button: { label: "Abrir meu carnê", url }, note: "Este link é pessoal. Não compartilhe." }),
       }),
     });
     if (!response.ok) {

@@ -5,6 +5,7 @@ import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPol
 import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { emailFromText } from "@/lib/email/layout";
 
 type NotificationJob = {
   job_id: string;
@@ -27,9 +28,6 @@ function safeSecretMatch(received: string | null, expected: string) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function escapeHtml(input: string) {
-  return input.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character] ?? character);
-}
 
 function formatDate(input: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${input}T12:00:00Z`));
@@ -93,8 +91,10 @@ async function deliverEmail(job: NotificationJob) {
   const url = new URL(job.boleto_url);
   if (url.protocol !== "https:") throw new Error("invalid_boleto_url");
   const message = messageFor(job, "email");
-  const paragraphs = message.body.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("");
-  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2>${paragraphs}<p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p></div>`;
+  const overdue = job.reminder_kind.startsWith("overdue");
+  const link = url.toString();
+  const body = message.body.split(/\n{2,}/).filter((block) => block.trim() !== link).join("\n\n");
+  const finalHtml = emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Abrir boleto", tone: overdue ? "warn" : "brand", note: "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere." });
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -103,7 +103,7 @@ async function deliverEmail(job: NotificationJob) {
       from,
       to: [job.customer_email],
       subject: message.subject.slice(0, 200) || "Lembrete de boleto CredMaisPay",
-      html,
+      html: finalHtml,
     }),
   });
   const payload = await response.json().catch(() => ({})) as { id?: string };
@@ -240,7 +240,7 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
           body: JSON.stringify({ from, to: [receipt.customer_email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
-            html: `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Pagamento recebido</h2>${body.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("")}</div>` }),
+            html: emailFromText(body, { title: "Pagamento recebido", tone: "good", note: "Guarde este e-mail como comprovante do recebimento." }) }),
         });
         if (!response.ok) throw new Error(`resend_http_${response.status}`);
       } else {

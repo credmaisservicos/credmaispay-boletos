@@ -4,6 +4,7 @@ import { HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { emailLayout } from "@/lib/email/layout";
 
 const ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
@@ -102,7 +103,7 @@ async function emailOperators(
     ...jobs.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.problem)}</li>`),
     ...queues.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${item.count}. ${escapeHtml(item.action)} — <a href="${escapeHtml(base + item.href)}">abrir</a></li>`),
   ].join("");
-  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">CredMaisPay Boletos: itens precisam de atenção</h2><ul>${items}</ul><p><a href="${escapeHtml(base)}/operador/saude">Abrir a página de saúde do sistema</a></p><p style="color:#6b7078;font-size:12px">Este aviso se repete a cada 6 horas enquanto o problema continuar.</p></div>`;
+  const html = emailLayout({ title: "Itens precisam de atenção", tone: "warn", paragraphs: ["O sistema CredMaisPay Boletos encontrou os itens abaixo."], items: [items], button: { label: "Abrir saúde do sistema", url: `${base}/operador/saude` }, note: "Este aviso se repete a cada 6 horas enquanto o problema continuar." });
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",

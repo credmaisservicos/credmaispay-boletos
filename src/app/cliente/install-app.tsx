@@ -1,0 +1,62 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { Download, Share, SquarePlus, X } from "lucide-react";
+
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+/**
+ * "Instalar app" button. Android/Chrome/Edge use the browser's install prompt; on iPhone (Safari has
+ * no prompt) it shows how to add the app to the home screen. Hidden once the app is installed.
+ */
+export function InstallApp({ variant = "card" }: { variant?: "card" | "compact" }) {
+  const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
+  const [mode, setMode] = useState<"hidden" | "prompt" | "ios">("hidden");
+  const [help, setHelp] = useState(false);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (standalone) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const timer = ios ? window.setTimeout(() => setMode("ios"), 0) : undefined;
+    const onPrompt = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPrompt); setMode("prompt"); };
+    const onInstalled = () => setMode("hidden");
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => { window.clearTimeout(timer); window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+  }, []);
+
+  if (mode === "hidden") return null;
+  const install = async () => {
+    if (mode === "ios") { setHelp(true); return; }
+    if (!prompt) return;
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice.outcome === "accepted") setMode("hidden");
+    setPrompt(null);
+  };
+
+  return <>
+    {variant === "compact"
+      ? <button type="button" className="capp-install-chip" onClick={install}><Download size={15} /> Instalar app</button>
+      : <section className="capp-install">
+        <Image src="/brand/app-icon-192.png" alt="" width={48} height={48} />
+        <div><strong>Instale o app CredMaisPay</strong><small>Acesse suas parcelas e boletos direto da tela inicial do celular.</small></div>
+        <button type="button" onClick={install}><Download size={16} /> Instalar</button>
+      </section>}
+    {help && <div className="capp-sheet" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone" onClick={() => setHelp(false)}>
+      <div className="capp-sheet-body" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="capp-sheet-close" aria-label="Fechar" onClick={() => setHelp(false)}><X size={18} /></button>
+        <h2>Instalar no iPhone</h2>
+        <ol>
+          <li><span><Share size={18} /></span>No Safari, toque em <strong>Compartilhar</strong> na barra de baixo.</li>
+          <li><span><SquarePlus size={18} /></span>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+          <li><span><Download size={18} /></span>Toque em <strong>Adicionar</strong>. O ícone da CredMaisPay aparece na sua tela.</li>
+        </ol>
+        <button type="button" className="capp-button" onClick={() => setHelp(false)}>Entendi</button>
+      </div>
+    </div>}
+  </>;
+}

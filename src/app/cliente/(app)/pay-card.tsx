@@ -1,0 +1,48 @@
+import { CheckCircle2, Clock3, ExternalLink, QrCode } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { dayLong, money } from "./format";
+
+export type PayCardProps = {
+  title: string;
+  subtitle?: string;
+  due_on: string;
+  amount_cents: number;
+  state: "open" | "late" | "paid" | "agreement" | "cancelled";
+  lateDays?: number;
+  boleto_url?: string | null;
+  digitable_line?: string | null;
+  pix?: string | null;
+  paidText?: string;
+  highlight?: boolean;
+};
+
+const PILL: Record<PayCardProps["state"], [string, string]> = {
+  open: ["A vencer", "is-info"], late: ["Em atraso", "is-bad"], paid: ["Paga", "is-good"], agreement: ["No acordo", ""], cancelled: ["Cancelada", ""],
+};
+
+/** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
+export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight }: PayCardProps) {
+  const [pill, tone] = PILL[state];
+  const payable = state === "open" || state === "late";
+  const boleto = boleto_url?.startsWith("https://") ? boleto_url : null;
+  return <article className={`capp-pay is-${state}${highlight ? " is-highlight" : ""}`}>
+    <div className="capp-pay-top">
+      <div className="capp-pay-title"><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</div>
+      <span className={`capp-pill ${tone}`}>{state === "late" && lateDays ? `${lateDays} dia${lateDays === 1 ? "" : "s"} em atraso` : pill}</span>
+    </div>
+    <div className="capp-pay-amount">
+      <strong>{money(amount_cents)}</strong>
+      <span>{state === "paid" ? `Venceu ${dayLong(due_on)}` : pix ? "Pague por Pix" : `Vence ${dayLong(due_on)}`}</span>
+    </div>
+    {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} /> {paidText ?? "Paga"}</p>}
+    {payable && (pix
+      ? <div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" /></div>
+      : boleto || digitable_line
+        ? <div className="capp-pay-actions">
+          {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" />}
+          {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
+        </div>
+        : <p className="capp-pay-note"><Clock3 size={15} /> Boleto sendo emitido pela CredMaisPay. Ele aparece aqui assim que sair.</p>)}
+    {payable && !pix && (boleto || digitable_line) && <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>}
+  </article>;
+}

@@ -1,13 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ShieldCheck } from "lucide-react";
 import { loadCustomerOverview } from "@/lib/customer/session";
+import { InstallApp } from "./install-app";
 import { LoginFlow } from "./login-flow";
 
-export const metadata: Metadata = { title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "CredMaisPay", statusBarStyle: "default" }, icons: { apple: "/brand/apple-touch-icon.png" },
+};
+export const viewport: Viewport = { themeColor: "#0867f2" };
 
 /** Customer app entry: signed in → home; otherwise CPF + code. */
 export default async function CustomerLoginPage() {
@@ -16,9 +21,10 @@ export default async function CustomerLoginPage() {
   return <main className="capp-login">
     <section className="capp-login-card">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={180} height={60} className="capp-logo" priority />
-      <h1>Suas compras no crediário</h1>
-      <p>Parcelas, boletos, contrato, pagamentos e atendimento em um só lugar. Sem senha: você entra com um código.</p>
+      <h1>Entre no seu crediário</h1>
+      <p>Veja parcelas, pague boletos, aceite o contrato e fale com a CredMaisPay. Sem senha: você entra com um código.</p>
       <LoginFlow />
+      <InstallApp variant="compact" />
       <p className="capp-footnote"><ShieldCheck size={13} /> Acesso pessoal. <Link href="/termos">Termos</Link> · <Link href="/privacidade">Privacidade</Link></p>
     </section>
   </main>;

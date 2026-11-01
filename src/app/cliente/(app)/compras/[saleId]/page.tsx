@@ -1,74 +1,78 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Download, FileSignature, Headset } from "lucide-react";
-import { CopyButton } from "@/components/copy-button";
+import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
 import { loadCustomerOverview } from "@/lib/customer/session";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, daysLate, localDay, money } from "../../format";
+import { PayCard } from "../../pay-card";
 
-/** One purchase: installments (boleto, digitable line, updated amount), agreement and contract. */
+/** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
 export default async function CustomerPurchasePage({ params }: { params: Promise<{ saleId: string }> }) {
   const { saleId } = await params;
   const overview = (await loadCustomerOverview())!;
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
   const paid = purchase.installments.filter((item) => item.status === "paid");
+  const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
+  const openCents = open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0);
+  const progress = Math.round(paid.length / Math.max(1, purchase.installment_count) * 100);
+  const entryPending = purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status);
 
   return <>
-    <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Compras</Link>
-    <h1 className="capp-title">{purchase.product}</h1>
-    <p className="capp-muted">{purchase.store} · protocolo {purchase.protocol} · {dayLong(localDay(purchase.created_at))}</p>
+    <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Minhas compras</Link>
+    <section className="capp-summary">
+      <p className="capp-summary-store"><Store size={14} /> {purchase.store}</p>
+      <h1>{purchase.product}</h1>
+      <p className="capp-muted">Protocolo {purchase.protocol} · {dayLong(localDay(purchase.created_at))}</p>
+      <div className="capp-progress is-large"><span style={{ width: `${progress}%` }} /></div>
+      <p className="capp-split"><span>{paid.length} de {purchase.installment_count} parcelas pagas</span><strong>{money(openCents)} em aberto</strong></p>
+      <div className="capp-grid">
+        <div><span>Valor da compra</span><strong>{money(purchase.sale_amount_cents)}</strong></div>
+        <div><span>Entrada</span><strong>{purchase.entry_cents > 0 ? money(purchase.entry_cents) : "Sem entrada"}</strong></div>
+        <div><span>Parcelamento</span><strong>{purchase.installment_count}x de {money(Math.round(purchase.total_installments_cents / Math.max(1, purchase.installment_count)))}</strong></div>
+        <div><span>Total parcelado</span><strong>{money(purchase.total_installments_cents)}</strong></div>
+      </div>
+    </section>
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
 
-    <section className="capp-grid">
-      <div><span>Preço</span><strong>{money(purchase.sale_amount_cents)}</strong></div>
-      <div><span>Entrada</span><strong>{money(purchase.entry_cents)}</strong></div>
-      <div><span>Parcelas</span><strong>{purchase.installment_count}x</strong></div>
-      <div><span>Pagas</span><strong>{paid.length}</strong></div>
-    </section>
+    {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
 
-    {purchase.entry_cents > 0 && purchase.entry_status !== "paid" && purchase.entry_status !== "not_required" && <section className="capp-card">
-      <div className="capp-card-head"><h2>Entrada · {money(purchase.entry_cents)}</h2></div>
-      {purchase.entry_pix ? <><p className="capp-muted">Pague por Pix copia e cola:</p><div className="capp-copy"><code>{purchase.entry_pix}</code><CopyButton value={purchase.entry_pix} label="Copiar Pix" /></div></> : <p className="capp-muted">Pendente. Peça o Pix da entrada na loja ou no Atendimento.</p>}
-    </section>}
+    {entryPending && <PayCard title="Entrada" due_on={purchase.created_at.slice(0, 10)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
+    {entryPending && !purchase.entry_pix && <p className="capp-muted">O Pix da entrada é gerado pela loja no momento da compra. Se precisar, peça no Atendimento.</p>}
 
     <section className="capp-section">
-      <div className="capp-section-head"><h2>Parcelas</h2></div>
+      <div className="capp-section-head"><h2>Parcelas</h2><span className="capp-muted">pague qualquer uma, quando quiser</span></div>
       {purchase.installments.map((item) => {
         const late = item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated && item.due_on < overview.today;
-        return <article key={item.number} className={`capp-installment ${late ? "is-late" : item.status === "paid" ? "is-paid" : ""}`}>
-          <div className="capp-installment-head">
-            <strong>Parcela {item.number}/{purchase.installment_count}</strong>
-            <span className={`capp-pill ${item.status === "paid" ? "is-good" : late ? "is-bad" : item.renegotiated || item.status === "cancelled" ? "" : "is-info"}`}>{item.status === "paid" ? "Paga" : item.renegotiated ? "No acordo" : item.status === "cancelled" ? "Cancelada" : late ? `Atrasada ${daysLate(item.due_on, overview.today)}d` : "A vencer"}</span>
-          </div>
-          <p className="capp-split"><span>Vence {dayLong(item.due_on)}</span><strong>{money(item.amount_cents)}</strong></p>
-          {item.status === "paid" && <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Paga{item.paid_at ? ` em ${dayLong(localDay(item.paid_at))}` : ""}{item.paid_amount_cents ? ` · ${money(item.paid_amount_cents)}` : ""}</p>}
-          {late && item.updated_cents && <p className="capp-late">Valor atualizado hoje: <strong>{money(item.updated_cents)}</strong></p>}
-          {item.digitable_line && <div className="capp-copy"><code>{item.digitable_line}</code><CopyButton value={item.digitable_line} label="Copiar" /></div>}
-          {item.boleto_url ? <a className="capp-button is-secondary" href={item.boleto_url} target="_blank" rel="noreferrer">Abrir boleto</a>
-            : item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated ? <p className="capp-muted">Boleto em emissão pela CredMaisPay. Assim que sair, aparece aqui e chega por WhatsApp e e-mail — você pode pagar a qualquer momento, mesmo antes do vencimento.</p> : null}
-        </article>;
+        const state = item.status === "paid" ? "paid" : item.renegotiated ? "agreement" : item.status === "cancelled" ? "cancelled" : late ? "late" : "open";
+        return <PayCard key={item.number} title={`Parcela ${item.number} de ${purchase.installment_count}`} due_on={item.due_on}
+          amount_cents={late && item.updated_cents ? item.updated_cents : item.status === "paid" && item.paid_amount_cents ? item.paid_amount_cents : item.amount_cents}
+          subtitle={late && item.updated_cents ? `Valor original ${money(item.amount_cents)} + multa e juros` : undefined}
+          state={state} lateDays={late ? daysLate(item.due_on, overview.today) : undefined} boleto_url={item.boleto_url} digitable_line={item.digitable_line}
+          paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;
       })}
     </section>
 
     {purchase.agreement && <section className="capp-section">
-      <div className="capp-section-head"><h2>Acordo · {money(purchase.agreement.total_cents)}</h2></div>
-      {purchase.agreement.installments.map((item) => <article key={item.number} className={`capp-installment ${item.status === "paid" ? "is-paid" : item.status === "open" && item.due_on < overview.today ? "is-late" : ""}`}>
-        <div className="capp-installment-head"><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong><span className={`capp-pill ${item.status === "paid" ? "is-good" : "is-info"}`}>{item.status === "paid" ? "Paga" : item.status === "open" ? "Em aberto" : "Cancelada"}</span></div>
-        <p className="capp-split"><span>Vence {dayLong(item.due_on)}</span><strong>{money(item.amount_cents)}</strong></p>
-        {item.digitable_line && <div className="capp-copy"><code>{item.digitable_line}</code><CopyButton value={item.digitable_line} label="Copiar" /></div>}
-        {item.boleto_url && <a className="capp-button is-secondary" href={item.boleto_url} target="_blank" rel="noreferrer">Abrir boleto</a>}
-      </article>)}
+      <div className="capp-section-head"><h2>Acordo</h2><span className="capp-muted">total {money(purchase.agreement.total_cents)}</span></div>
+      {purchase.agreement.installments.map((item) => {
+        const late = item.status === "open" && item.due_on < overview.today;
+        return <PayCard key={item.number} title={item.is_entry ? "Entrada do acordo" : `Parcela ${item.number} do acordo`} due_on={item.due_on} amount_cents={item.amount_cents}
+          state={item.status === "paid" ? "paid" : item.status === "open" ? (late ? "late" : "open") : "cancelled"} lateDays={late ? daysLate(item.due_on, overview.today) : undefined}
+          boleto_url={item.boleto_url} digitable_line={item.digitable_line} paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;
+      })}
     </section>}
 
     {purchase.contract && <section className="capp-card" id="contrato">
-      <div className="capp-card-head"><FileSignature size={18} /><h2>Contrato</h2></div>
-      {purchase.contract.status === "accepted" ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Aceito em {dayLong(localDay(purchase.contract.accepted_at!))}.</p> : <p className="capp-muted">Leia e confirme o aceite. Ele formaliza a compra no crediário.</p>}
-      <details open={purchase.contract.status !== "accepted"}><summary>Ler o contrato</summary><pre className="capp-contract">{purchase.contract.body}</pre></details>
+      <div className="capp-card-head"><FileSignature size={18} /><h2>Contrato</h2>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}</div>
+      {purchase.contract.status === "accepted"
+        ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at!))}.</p>
+        : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+      <details className="capp-details" open={purchase.contract.status !== "accepted"}><summary>Ler o contrato</summary><div className="capp-contract">{purchase.contract.body}</div></details>
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
-      <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar PDF</a>
+      <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
     </section>}
 
-    <Link href={`/cliente/atendimento?compra=${purchase.sale_id}`} className="capp-alert is-info"><Headset size={18} /><span><strong>Precisa de ajuda com esta compra?</strong><small>Renegociar, segunda via ou dúvidas.</small></span></Link>
+    <Link href={`/cliente/atendimento?compra=${purchase.sale_id}`} className="capp-row"><span className="capp-row-icon"><Headset size={18} /></span><span className="capp-row-main"><strong>Precisa de ajuda com esta compra?</strong><small>Renegociar, segunda via ou tirar uma dúvida</small></span><ChevronRight size={18} /></Link>
   </>;
 }

@@ -4,11 +4,12 @@ import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
+import { emailFromText, type EmailContent } from "@/lib/email/layout";
 
 /** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
-export async function sendCustomerMessage({ phone, email, whatsappText, emailSubject, emailText, idempotencyKey }: {
+export async function sendCustomerMessage({ phone, email, whatsappText, emailSubject, emailText, idempotencyKey, emailTitle, emailButton, emailCode, emailNote, emailTone }: {
   phone?: string | null; email?: string | null; whatsappText: string; emailSubject: string; emailText: string; idempotencyKey: string;
+  emailTitle?: string; emailButton?: string; emailCode?: string; emailNote?: string; emailTone?: EmailContent["tone"];
 }) {
   const result = { whatsapp: false, email: false };
   const config = getEvolutionConfig();
@@ -21,7 +22,7 @@ export async function sendCustomerMessage({ phone, email, whatsappText, emailSub
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
   if (apiKey && from && email) {
     try {
-      const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto">${emailText.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+      const html = emailFromText(emailText, { title: emailTitle ?? emailSubject, buttonLabel: emailButton, code: emailCode, note: emailNote, tone: emailTone });
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
@@ -58,5 +59,6 @@ export async function sendWelcome(client: SupabaseClient, saleId: string, portal
   return sendCustomerMessage({
     phone: customer.phone, email: customer.email, idempotencyKey: `credmaispay-welcome-${saleId}`,
     whatsappText: renderMessage(whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: renderMessage(email.body, values),
+    emailTitle: "Sua compra foi aprovada", emailButton: "Ver minhas parcelas", emailTone: "good",
   });
 }
