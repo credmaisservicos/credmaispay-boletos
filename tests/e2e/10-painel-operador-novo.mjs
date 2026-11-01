@@ -7,6 +7,14 @@ const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${
 const tag = Date.now().toString(36);
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
+// Valid CPF unique to this run (other tests use fixed CPFs that may have active sales).
+const makeCpf = () => {
+  const base = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  const digit = (numbers) => { const sum = numbers.reduce((total, value, index) => total + value * (numbers.length + 1 - index), 0); const rest = (sum * 10) % 11; return rest === 10 ? 0 : rest; };
+  const first = digit(base); const second = digit([...base, first]);
+  return [...base, first, second].join("");
+};
+const CPF = makeCpf();
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
 async function call(method, path, { token, key = ANON, body, headers = {} } = {}) {
   const r = await fetch(`${URL_}${path}`, { method, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -47,7 +55,7 @@ try {
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
   await rpc(A, "assign_store_membership", { p_user_id: ownerB.id, p_store_id: storeB, p_role: "store_admin" });
   const S = owner.session, SB = ownerB.session;
-  const customer = (await post(S, "customers", { store_id: storeId, created_by: owner.id, full_name: "Cliente Operador QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: `c-${tag}@teste.invalid`, monthly_income_cents: 300000 })).data?.[0];
+  const customer = (await post(S, "customers", { store_id: storeId, created_by: owner.id, full_name: "Cliente Operador QA", cpf: CPF, birth_date: "1990-05-10", phone: "11999990000", email: `c-${tag}@teste.invalid`, monthly_income_cents: 300000 })).data?.[0];
   const app = (await post(S, "applications", { store_id: storeId, created_by: owner.id, customer_id: customer?.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() })).data?.[0];
   check("dados de teste criados", Boolean(app?.id));
 
@@ -90,10 +98,10 @@ try {
   check("lembrete vencido gera aviso", notified.ok && Number(notified.data) >= 1, JSON.stringify(notified.data));
 
   // 15. LGPD
-  check("pedido LGPD registrado", (await post(A, "lgpd_requests", { cpf: "52998224725", kind: "acesso", created_by: admin.id })).ok);
-  const exported = (await rpc(A, "customer_data_export", { p_cpf: "52998224725" })).data;
+  check("pedido LGPD registrado", (await post(A, "lgpd_requests", { cpf: CPF, kind: "acesso", created_by: admin.id })).ok);
+  const exported = (await rpc(A, "customer_data_export", { p_cpf: CPF })).data;
   check("exportação traz cadastro e solicitações", Array.isArray(exported?.customers) && exported.customers.length >= 1 && Array.isArray(exported?.applications));
-  check("loja não exporta dados", !(await rpc(S, "customer_data_export", { p_cpf: "52998224725" })).ok);
+  check("loja não exporta dados", !(await rpc(S, "customer_data_export", { p_cpf: CPF })).ok);
 
   // 12. Inbox source
   await rpc(S, "post_application_message", { p_application_id: app.id, p_body: "Pergunta da loja QA" });
@@ -104,7 +112,7 @@ try {
     const r = await page(ADMIN_HOST, path, A);
     check(`página ${path}`, r.status === 200 && !r.broken && !r.redirected, `HTTP ${r.status}${r.broken ? " quebrada" : ""}${r.redirected ? " redirecionou" : ""}`);
   }
-  for (const [path, expected] of [["/operador/cobrancas/lote/modelo?tipo=boletos", "id_parcela;protocolo"], ["/operador/cobrancas/lote/modelo?tipo=baixas", "data_pagamento"], [`/operador/fechamento/exportar?mes=${day().slice(0, 7)}`, "Item;Valor"], ["/operador/lgpd/exportar?cpf=52998224725", "\"customers\""]]) {
+  for (const [path, expected] of [["/operador/cobrancas/lote/modelo?tipo=boletos", "id_parcela;protocolo"], ["/operador/cobrancas/lote/modelo?tipo=baixas", "data_pagamento"], [`/operador/fechamento/exportar?mes=${day().slice(0, 7)}`, "Item;Valor"], [`/operador/lgpd/exportar?cpf=${CPF}`, "\"customers\""]]) {
     const r = await fetch(`${ADMIN_HOST}${path}`, { headers: { cookie: cookie(A) } });
     check(`arquivo ${path.split("?")[0]}`, r.ok && (await r.text()).includes(expected), `HTTP ${r.status}`);
   }
