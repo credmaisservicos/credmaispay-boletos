@@ -15,6 +15,8 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Portal do cliente final por link seguro (carnê, boletos, linha digitável, valor atualizado, Pix da entrada).
 - Renegociação de dívidas (acordos) preservando o repasse da loja.
 - Central de notificações, papéis da equipe do operador e contrato com aceite digital.
+- Restrição interna de CPF (só aviso na análise), chamados de suporte loja ↔ CredMaisPay, histórico de
+  contatos e promessas na fila de cobrança, e modelos editáveis dos lembretes por e-mail e WhatsApp.
 
 ## Novos módulos
 
@@ -27,10 +29,10 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 7. Relatórios financeiros: receita da CredMaisPay, inadimplência, carteira por loja (feito) (M).
 8. Central de notificações dentro do sistema (sininho) para loja e operador (feito) (M).
 9. Equipe do operador com papéis: analista, financeiro, administrador (feito) (M).
-10. Lista de restrição interna de CPFs, marcada manualmente, com aviso na análise (M).
-11. Comunicação com o cliente: modelos de e-mail e WhatsApp editáveis pelo operador (M).
-12. Cobrança extrajudicial: fila de cobrança manual com tarefas e histórico de contato (G).
-13. Tickets de suporte entre loja e CredMaisPay, vinculados à solicitação (M).
+10. Lista de restrição interna de CPFs, marcada manualmente, com aviso na análise (feito) (M).
+11. Comunicação com o cliente: modelos de e-mail e WhatsApp editáveis pelo operador (feito) (M).
+12. Cobrança extrajudicial: fila de cobrança manual com tarefas e histórico de contato (feito: contatos e promessas) (G).
+13. Tickets de suporte entre loja e CredMaisPay, vinculados à solicitação (feito) (M).
 14. Programa de indicação de lojas e comissão diferenciada por loja (M).
 15. API pública para lojas integrarem o PDV (chaves por loja, webhooks) (G).
 
