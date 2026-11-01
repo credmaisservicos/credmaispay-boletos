@@ -6,6 +6,10 @@ import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
+import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
+import { AgreementForm } from "@/components/billing/agreement-form";
+import { readCollectionPolicy } from "@/lib/billing/late-charges";
+import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
@@ -17,16 +21,17 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
-  const [{ data: application }, { erro, boleto, baixa, cancelado, entrada }] = await Promise.all([
+  const [{ data: application }, query] = await Promise.all([
     client.from("applications").select("id, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
+  const { erro, boleto, baixa, cancelado, entrada } = query;
   if (!application) notFound();
   const [{ data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
@@ -43,9 +48,22 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   if (!customer) notFound();
   const decision = decisions?.[0];
   const { data: installments } = sale
-    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url").eq("sale_id", sale.id).order("installment_number", { ascending: true })
+    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const { data: agreementRows } = sale
+    ? await client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
+      .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
+    : { data: [] };
+  const agreementRow = agreementRows?.[0];
+  const { data: agreementInstallments } = agreementRow
+    ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line").eq("agreement_id", agreementRow.id).order("number")
+    : { data: [] };
+  const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
+  const { data: policyRow } = await client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  const policy = readCollectionPolicy(policyRow);
+  const openInstallments = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled")
+    .map((item) => ({ id: item.id, number: item.installment_number, dueOn: item.due_on, amountCents: Number(item.amount_cents) }));
   const { data: portalLink } = sale
     ? await client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
@@ -74,6 +92,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <StatusSteps status={application.status} />
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
+    {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; registre os boletos de cada parcela.</div>}
+    {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
+    {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido.</div>}
+    {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Não foi possível cancelar o acordo (informe o motivo; acordos com parcela paga não podem ser cancelados).</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Se houver boleto emitido no banco, cancele-o também por lá.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
@@ -131,15 +153,17 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td>{item.installment_number}/{sale.installment_count}</td>
                 <td>{formatDay(item.due_on)}</td>
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
-                <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
+                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}</td>
                 <td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : <span className="text-muted">—</span>}</td>
                 <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" /></div>}</td>
               </tr>;
             })}
           </tbody></table></div>
+          {sale.status === "active" && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
           {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
+        {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
       </div>
 
       <aside className="side-stack">

@@ -26,7 +26,7 @@ export function readPayoutFilters(params: PayoutFilterParams) {
   return { status, source, from: isoDay(params.de), to: isoDay(params.ate) };
 }
 
-export type PayoutRow = { id: string; sale_id: string; source: "installment" | "entry"; installment_id: string | null; amount_cents: number; gross_cents: number; commission_cents: number; status: string; created_at: string; completed_at: string | null };
+export type PayoutRow = { id: string; sale_id: string; source: "installment" | "entry" | "agreement"; installment_id: string | null; amount_cents: number; gross_cents: number; commission_cents: number; status: string; created_at: string; completed_at: string | null };
 
 /** Store payouts with the filters applied in the database; pages of 1000 (max_rows) up to `limit`. */
 export async function loadStorePayouts(client: SupabaseClient, storeId: string, filters: ReturnType<typeof readPayoutFilters>, limit: number) {

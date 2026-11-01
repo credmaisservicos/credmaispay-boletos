@@ -68,7 +68,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           return <tr key={payout.id}>
             <td><Link href={`/operador/lojas/${payout.store_id}`} className="row-title">{store?.name ?? "Loja"}</Link>{!store?.payout_method && <small className="text-[var(--bad)]">Sem conta de recebimento</small>}</td>
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{payout.source === "entry" ? "Entrada" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
+            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{payout.attempts} tentativa(s)</small></td>
             <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? <code className="text-[11px]">{payout.last_error_code}</code> : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : "—"}</td>

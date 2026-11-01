@@ -78,7 +78,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           const status = PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
           return <tr key={payout.id}>
             <td>{sale ? <a href={`/loja/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</a> : <strong className="block">Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{payout.source === "entry" ? "Entrada" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
+            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>

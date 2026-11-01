@@ -99,7 +99,7 @@ export default async function StoreHomePage() {
             const status = PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
             return <li key={payout.id}>
               <span className="due-date">{formatDateTime(payout.created_at).slice(0, 5)}</span>
-              <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : "Parcela"} · {sale?.protocol ?? ""}</small></span>
+              <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"} · {sale?.protocol ?? ""}</small></span>
               <span className="text-right"><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</small></span>
             </li>;
           })}</ul>}

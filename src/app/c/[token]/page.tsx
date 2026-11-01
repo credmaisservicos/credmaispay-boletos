@@ -16,6 +16,7 @@ type PortalData = {
   entry_pix: string | null; entry_pix_expires_at: string | null; installment_count: number; payment_frequency: string;
   late_fee_bps: number; late_interest_monthly_bps: number; beneficiary_legal_name: string; beneficiary_cnpj: string;
   support_phone: string; support_email: string; today: string; installments: PortalInstallment[];
+  agreement: { total_cents: number; installment_count: number; installments: (PortalInstallment & { is_entry: boolean })[] } | null;
 };
 
 /** Public read by token (anon key + security definer RPC). No session, no admin key. */
@@ -46,7 +47,8 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       <h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredMaisPay.</p></section>
   </main>;
 
-  const open = data.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled");
+  const agreementOpen = (data.agreement?.installments ?? []).filter((item) => item.status === "open");
+  const open = [...data.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled"), ...agreementOpen].sort((a, b) => a.due_on.localeCompare(b.due_on));
   const paid = data.installments.filter((item) => item.status === "paid");
   const next = open.find((item) => item.due_on >= data.today);
   const overdue = open.filter((item) => item.due_on < data.today);
@@ -95,6 +97,23 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
         </li>;
       })}</ul>
     </section>
+
+    {data.agreement && <section className="portal-card">
+      <h2>Acordo de renegociação · {formatCents(data.agreement.total_cents)}</h2>
+      <p>Algumas parcelas foram renegociadas e substituídas por estas:</p>
+      <ul className="portal-installments">{data.agreement.installments.map((item) => {
+        const late = item.status === "open" && item.due_on < data.today;
+        const boleto = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
+        return <li key={`a-${item.number}`} className={late ? "is-late" : item.status === "paid" ? "is-paid" : ""}>
+          <div className="portal-installment-head"><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}/${data.agreement!.installment_count}`}</strong>
+            <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span></div>
+          <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
+          {item.status === "open" && (boleto || item.digitable_line
+            ? <div className="inline-actions">{boleto && <a className="button-primary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Abrir boleto</a>}{item.digitable_line && <CopyButton value={item.digitable_line} label="Copiar linha digitável" />}</div>
+            : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
+        </li>;
+      })}</ul>
+    </section>}
 
     <section className="portal-card portal-contact">
       <h2>Dúvidas sobre pagamento</h2>

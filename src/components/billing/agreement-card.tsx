@@ -1,0 +1,64 @@
+import { CheckCircle2, Handshake } from "lucide-react";
+import { cancelAgreement, markAgreementInstallmentPaid, registerAgreementBoleto } from "@/app/actions/agreements";
+import { CancelForm } from "@/components/cancel-form";
+import { lateChargesCents, type CollectionPolicy } from "@/lib/billing/late-charges";
+import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
+
+export type AgreementView = {
+  id: string; status: string; original_cents: number; late_charges_cents: number; discount_cents: number; total_cents: number;
+  entry_cents: number; store_share_cents: number; note: string | null; created_at: string;
+  installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; boleto_url: string | null; digitable_line: string | null }[];
+};
+
+const STATUS: Record<string, string> = { active: "Ativo", completed: "Quitado", cancelled: "Cancelado" };
+
+/** Agreement summary and installments. Operator gets write-off, boleto and cancel actions; the store only reads. */
+export function AgreementCard({ agreement, area, applicationId, today, policy }: {
+  agreement: AgreementView; area: "operator" | "store"; applicationId: string; today: string; policy: CollectionPolicy;
+}) {
+  const paid = agreement.installments.filter((item) => item.status === "paid").length;
+  const anyPaid = paid > 0;
+  return <section className="detail-card">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2><Handshake size={15} className="mr-1 inline" />Acordo de renegociação</h2>
+        <p className="mt-1.5 text-[11px] text-muted">Criado em {formatDateTime(agreement.created_at)} · {paid}/{agreement.installments.length} pagas{agreement.note ? ` · ${agreement.note}` : ""}</p></div>
+      <span className={`status-pill ${agreement.status === "active" ? "status-pending" : agreement.status === "completed" ? "status-approved" : "status-review"}`}>{STATUS[agreement.status] ?? agreement.status}</span>
+    </div>
+    <div className="detail-data-grid mt-3">
+      <div className="data-item"><small>Parcelas originais</small><strong>{formatCents(agreement.original_cents)}</strong></div>
+      <div className="data-item"><small>Multa e juros</small><strong>{formatCents(agreement.late_charges_cents)}{agreement.discount_cents ? ` (− ${formatCents(agreement.discount_cents)})` : ""}</strong></div>
+      <div className="data-item"><small>Total do acordo</small><strong>{formatCents(agreement.total_cents)}</strong></div>
+      <div className="data-item"><small>Repasse previsto à loja</small><strong>{formatCents(agreement.store_share_cents)}</strong></div>
+    </div>
+    <div className="mt-3 overflow-x-auto"><table className="installment-table min-w-[640px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th>{area === "operator" && <th>Ações</th>}</tr></thead><tbody>
+      {agreement.installments.map((item) => {
+        const late = item.status === "open" && item.due_on < today;
+        const updated = late ? item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy) : null;
+        const href = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
+        return <tr key={item.id}>
+          <td>{item.is_entry ? "Entrada" : `${item.number}/${agreement.installments.length}`}</td>
+          <td>{formatDay(item.due_on)}</td>
+          <td className="font-bold">{formatCents(item.amount_cents)}{updated ? <small>atualizado {formatCents(updated)}</small> : null}</td>
+          <td>{item.status === "paid" ? <span className="status-pill status-approved"><CheckCircle2 size={11} className="mr-1 inline" />Paga{item.paid_at ? ` ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span> : item.status === "cancelled" ? <span className="status-pill status-review">Cancelada</span> : <span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "Em aberto"}</span>}{href && <small><a className="table-link" href={href} target="_blank" rel="noreferrer">boleto</a></small>}</td>
+          {area === "operator" && <td>{item.status === "open" && agreement.status === "active" && <div className="grid gap-1">
+            <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markAgreementInstallmentPaid} className="boleto-form">
+              <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
+              <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
+              <label>Valor recebido (R$, opcional)<input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder={((updated ?? item.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>
+              <label>Observação<input name="note" maxLength={300} /></label>
+              <button className="button-primary !min-h-9" type="submit">Confirmar pagamento</button>
+            </form></details>
+            {!href && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
+              <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
+              <label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" required /></label>
+              <label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label>
+              <button className="button-primary !min-h-9" type="submit">Salvar boleto</button>
+            </form></details>}
+          </div>}</td>}
+        </tr>;
+      })}
+    </tbody></table></div>
+    {area === "operator" && agreement.status === "active" && !anyPaid && <div className="mt-3"><CancelForm action={cancelAgreement} hidden={{ agreement_id: agreement.id, application_id: applicationId }} summary="Cancelar acordo" warning="Sem parcelas pagas, as parcelas originais voltam a valer como estavam." button="Cancelar acordo" /></div>}
+    {area === "store" && <p className="status-explainer">Acordo feito pela CredMaisPay com o cliente. A loja recebe a mesma parte das parcelas renegociadas, conforme o acordo for pago.</p>}
+  </section>;
+}

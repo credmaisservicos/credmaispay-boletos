@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       row.completed_at ? brazilDateTime.format(new Date(row.completed_at)) : "",
       sale?.customerName ?? "",
       sale?.protocol ?? "",
-      row.source === "entry" ? "Entrada" : `Parcela ${installmentNumber.get(row.installment_id ?? "") ?? ""}`.trim(),
+      row.source === "entry" ? "Entrada" : row.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(row.installment_id ?? "") ?? ""}`.trim(),
       money(Number(row.gross_cents)),
       money(Number(row.commission_cents)),
       money(Number(row.amount_cents)),
