@@ -172,6 +172,8 @@ export async function POST(request: Request) {
     if (row.key in templates) templates[row.key] = { subject: row.subject, body: row.body };
   }
   // Broken promises (operators are told once per promise).
+  const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
+  if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
   if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
   const { error: promiseError } = await admin.rpc("notify_broken_promises");

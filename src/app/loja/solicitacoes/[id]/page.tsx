@@ -103,7 +103,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <h1>{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
-      <div className="inline-actions"><Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
+      <div className="inline-actions">{sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={14} /> Resumo e recibo</Link>}<Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
       <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link></div>
     </div>
 

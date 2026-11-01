@@ -2,6 +2,7 @@ import { CheckCircle2, QrCode } from "lucide-react";
 import { createEntryCharge } from "@/app/actions/payments";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { CopyButton } from "@/components/copy-button";
+import { PixQr } from "@/components/billing/pix-qr";
 import { formatCents, formatDateTime, isFutureInstant } from "@/lib/ui/labels";
 
 export type EntrySale = {
@@ -35,6 +36,8 @@ export function EntryChargeCard({ sale, applicationId, error, manual }: { sale: 
         <p>O cliente paga a entrada à CredMaisPay por Pix. A confirmação chega automaticamente pelo banco.</p>
         {error && ERRORS[error] && <p className="decision-error mb-3" role="alert">{ERRORS[error]}</p>}
         {active ? <div className="pix-box">
+          <PixQr value={sale.entry_pix_copy_paste!} />
+          <small className="text-muted">O cliente aponta a câmera do app do banco para pagar aqui no balcão.</small>
           <label htmlFor={`pix-${sale.id}`}>Pix copia e cola</label>
           <textarea id={`pix-${sale.id}`} readOnly value={sale.entry_pix_copy_paste!} rows={3} />
           <div className="inline-actions"><CopyButton value={sale.entry_pix_copy_paste!} label="Copiar código Pix" /><small className="text-muted">Válido até {formatDateTime(sale.entry_charge_expires_at!)}</small></div>

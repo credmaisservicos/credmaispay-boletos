@@ -1,0 +1,35 @@
+import { MapPin, MessageCircle, Share2 } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { customerRpc } from "@/lib/customer/session";
+import { STORE_SEGMENTS } from "@/lib/store/registration";
+
+type Partner = { name: string; city: string | null; state: string | null; segment: string | null; slug: string; whatsapp: string | null };
+
+/** Partner stores where the customer can buy on the crediário, and a referral link for friends. */
+export default async function PartnerStoresPage() {
+  const stores = (await customerRpc<Partner[]>("public_partner_stores", {})) ?? [];
+  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const groups = new Map<string, Partner[]>();
+  for (const store of stores) { const key = store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : "Outras cidades"; groups.set(key, [...(groups.get(key) ?? []), store]); }
+  return <>
+    <h1 className="capp-title">Lojas parceiras</h1>
+    <p className="capp-muted">Compre no crediário CredMaisPay nestas lojas. Indique um amigo: ele faz a ficha pelo celular.</p>
+    {[...groups.entries()].map(([city, list]) => <section key={city} className="capp-section">
+      <div className="capp-section-head"><h2><MapPin size={16} className="inline" /> {city}</h2></div>
+      {list.map((store) => {
+        const link = `${base}/ficha/${store.slug}`;
+        const share = `Conheça a ${store.name}: dá para comprar no crediário e pagar no carnê. Faça sua ficha pelo celular: ${link}`;
+        const phone = (store.whatsapp ?? "").replace(/\D/g, "");
+        return <article key={store.slug} className="capp-card">
+          <div className="capp-installment-head"><strong>{store.name}</strong><span className="capp-pill is-info">{STORE_SEGMENTS[store.segment ?? ""] ?? "Loja"}</span></div>
+          <div className="capp-pay-actions">
+            <a className="capp-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><Share2 size={16} /> Indicar para um amigo</a>
+            {phone.length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Falar com a loja</a>}
+            <CopyButton value={link} label="Copiar link da ficha" className="capp-link-copy" />
+          </div>
+        </article>;
+      })}
+    </section>)}
+    {!stores.length && <p className="capp-muted">Nenhuma loja disponível agora.</p>}
+  </>;
+}

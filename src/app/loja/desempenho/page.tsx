@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Trophy } from "lucide-react";
+import { Target, Trophy } from "lucide-react";
+import { saveGoal } from "@/app/actions/store-tools";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
@@ -25,7 +26,7 @@ function range(key: string) {
 }
 
 /** Results per seller: who sent applications, approvals and the value sold (base for commissions). */
-export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string; meta?: string; erro?: string }> }) {
   const { client, membership } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja");
   const params = await searchParams;
@@ -35,10 +36,29 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
     .sort((a, b) => b.sales_cents - a.sales_cents || b.applications - a.applications);
   const total = rows.reduce((sum, row) => sum + row.sales_cents, 0);
+  const { data: insights } = await client.rpc("store_insights", { p_days: 30 });
+  const goals = ((insights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []);
+  const goalOf = (userId: string | null) => goals.find((goal) => goal.user_id === userId);
+  const pct = (goal?: { target_cents: number; done_cents: number }) => goal ? Math.min(100, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : 0;
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Desempenho por vendedor</h1><p>Solicitações enviadas, aprovações e valor vendido por quem cadastrou a venda. Use como base para comissões.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/loja/equipe">Voltar para a equipe</Link></div></div>
+    {params.meta && <div className="info-banner" role="status">Meta salva.</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">Informe uma meta em reais maior que zero.</div>}
+    <section className="detail-card mb-3">
+      <div className="form-panel-heading"><span className="form-step"><Target size={15} /></span><div><h2>Metas do mês</h2><p>Valor vendido no crediário neste mês. Defina a meta da loja e de cada vendedor.</p></div></div>
+      <ul className="goal-list">
+        {[{ user_id: null as string | null, email: "Loja (total)" }, ...rows.map((row) => ({ user_id: row.user_id as string | null, email: row.email }))].map((person) => {
+          const goal = goalOf(person.user_id);
+          return <li key={person.user_id ?? "loja"}>
+            <div className="goal-head"><strong>{person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
+            <div className="progress-line"><span style={{ width: `${pct(goal)}%` }} /></div>
+            <form action={saveGoal} className="goal-form">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<input name="target" inputMode="decimal" placeholder="Meta em R$" defaultValue={goal ? (Number(goal.target_cents) / 100).toFixed(2).replace(".", ",") : ""} /><button className="button-secondary" type="submit">Salvar</button></form>
+          </li>;
+        })}
+      </ul>
+    </section>
     <FilterChips active={period} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/loja/desempenho?periodo=${item.key}` }))} />
     {error && <ErrorNote>Não foi possível carregar o desempenho.</ErrorNote>}
     <section className="panel">

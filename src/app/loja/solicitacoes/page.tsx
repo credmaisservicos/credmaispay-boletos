@@ -18,8 +18,8 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string }> }) {
-  const { client, storeId } = await requireStore();
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string }> }) {
+  const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
@@ -27,7 +27,14 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const group = GROUPS.find((item) => item.key === params.status)
     ?? (params.status && APPLICATION_STATUS_LABELS[params.status] ? { key: params.status, label: APPLICATION_STATUS_LABELS[params.status], statuses: [params.status] } : GROUPS[0]);
 
-  const result = await loadApplicationRows(client, { storeId, limit: 500, ascending: false, search: rawQuery });
+  const result = await loadApplicationRows(client, { storeId, limit: 500, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
+  // Phone search (8+ digits): customers whose phone contains the digits typed.
+  const { data: phoneMatches } = digits.length >= 8 ? await client.from("customers").select("id").like("phone", `%${digits.slice(-8)}%`).limit(200) : { data: [] as { id: string }[] };
+  const phoneIds = new Set((phoneMatches ?? []).map((row) => row.id));
+  const { data: members } = membership.role === "store_admin" ? await client.rpc("store_member_emails", { p_store_id: storeId }) : { data: [] };
+  const memberList = (members ?? []) as { user_id: string; email: string }[];
+  const who = params.quem === "eu" ? user.id : memberList.some((member) => member.user_id === params.quem) ? params.quem! : "";
+  const order = ["valor", "antigas", "cliente"].includes(params.ordem ?? "") ? params.ordem! : "recentes";
   // Approvals past their validity are not actionable: they get their own filter and a new-request action.
   const today = todayInBrazil();
   const validUntil = await loadApprovalValidity(client, result.rows.filter((row) => row.status === "approved").map((row) => row.id));
@@ -36,7 +43,9 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const matchesQuery = result.rows.filter((row) => !q
     || result.customers.get(row.customer_id)?.toLocaleLowerCase("pt-BR").includes(q)
     || row.protocol.toLocaleLowerCase("pt-BR").includes(q)
-    || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)));
+    || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits))
+    || phoneIds.has(row.customer_id))
+    .filter((row) => !who || row.created_by === who);
   // Period and value filters, then a page of 50.
   const day = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
   const cents = (value?: string) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
@@ -44,7 +53,11 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   const filtered = matchesQuery.filter((row) => (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
     && (minCents === null || Number(row.proposed_sale_amount_cents) >= minCents) && (maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents));
-  const allRows = group.statuses ? filtered.filter((row) => group.statuses!.includes(statusOf(row))) : filtered;
+  const grouped = group.statuses ? filtered.filter((row) => group.statuses!.includes(statusOf(row))) : filtered;
+  const allRows = [...grouped].sort((a, b) => order === "valor" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents)
+    : order === "antigas" ? a.created_at.localeCompare(b.created_at)
+      : order === "cliente" ? (result.customers.get(a.customer_id) ?? "").localeCompare(result.customers.get(b.customer_id) ?? "", "pt-BR")
+        : b.created_at.localeCompare(a.created_at));
   const PAGE = 50;
   const pages = Math.max(1, Math.ceil(allRows.length / PAGE));
   const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
@@ -57,7 +70,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     const search = new URLSearchParams();
     if (key !== "todas") search.set("status", key);
     if (rawQuery && withQuery) search.set("q", rawQuery);
-    if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""]] as const) if (value) search.set(key, value);
+    if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""], ["quem", params.quem ?? ""], ["ordem", order === "recentes" ? "" : order]] as const) if (value) search.set(key, value);
     const value = search.toString();
     return value ? `/loja/solicitacoes?${value}` : "/loja/solicitacoes";
   };
@@ -72,13 +85,17 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <form method="get" className="search-form" role="search">
         {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
-        <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo" />
+        <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
         <label className="screen-reader-only" htmlFor="store-from">Criadas a partir de</label><input id="store-from" name="de" type="date" defaultValue={from} title="Criadas a partir de" />
         <label className="screen-reader-only" htmlFor="store-to">Criadas até</label><input id="store-to" name="ate" type="date" defaultValue={to} title="Criadas até" />
         <label className="screen-reader-only" htmlFor="store-min">Valor mínimo</label><input id="store-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
         <label className="screen-reader-only" htmlFor="store-max">Valor máximo</label><input id="store-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
+        <label className="screen-reader-only" htmlFor="store-who">Quem cadastrou</label>
+        <select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select>
+        <label className="screen-reader-only" htmlFor="store-order">Ordenar</label>
+        <select id="store-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option><option value="valor">Maior valor</option><option value="cliente">Cliente (A–Z)</option></select>
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        {(rawQuery || from || to || params.min || params.max) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
       </form>
       <FilterChips active={group.key} items={GROUPS.map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),

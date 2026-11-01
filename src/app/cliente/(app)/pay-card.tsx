@@ -14,6 +14,8 @@ export type PayCardProps = {
   pix?: string | null;
   paidText?: string;
   highlight?: boolean;
+  /** Today (YYYY-MM-DD) to show "vence em X dias". */
+  today?: string;
 };
 
 const PILL: Record<PayCardProps["state"], [string, string]> = {
@@ -21,7 +23,8 @@ const PILL: Record<PayCardProps["state"], [string, string]> = {
 };
 
 /** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
-export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight }: PayCardProps) {
+export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight, today }: PayCardProps) {
+  const daysLeft = today && state === "open" ? Math.round((Date.parse(`${due_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null;
   const [pill, tone] = PILL[state];
   const payable = state === "open" || state === "late";
   const boleto = boleto_url?.startsWith("https://") ? boleto_url : null;
@@ -34,7 +37,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     </div>
     <div className="capp-pay-amount">
       <strong>{money(amount_cents)}</strong>
-      <span>{state === "paid" ? `Vencimento ${dayLong(due_on)}` : isPix ? "Pagamento por Pix" : `Vence ${dayLong(due_on)}`}</span>
+      <span>{state === "paid" ? `Vencimento ${dayLong(due_on)}` : isPix ? "Pagamento por Pix" : daysLeft === 0 ? "Vence hoje" : daysLeft === 1 ? "Vence amanhã" : daysLeft !== null && daysLeft <= 10 ? `Vence em ${daysLeft} dias` : `Vence ${dayLong(due_on)}`}</span>
     </div>
     {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} /> {paidText ?? "Paga"}</p>}
     {payable && (isPix

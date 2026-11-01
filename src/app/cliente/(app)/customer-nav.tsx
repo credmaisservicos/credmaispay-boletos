@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Headset, Home, ReceiptText, ShoppingBag } from "lucide-react";
+import { Home, LayoutGrid, ReceiptText, ShoppingBag } from "lucide-react";
 
 const ITEMS = [
   { href: "/cliente/inicio", label: "Início", icon: Home },
   { href: "/cliente/compras", label: "Compras", icon: ShoppingBag },
   { href: "/cliente/pagamentos", label: "Pagamentos", icon: ReceiptText },
-  { href: "/cliente/atendimento", label: "Atendimento", icon: Headset },
+  { href: "/cliente/mais", label: "Mais", icon: LayoutGrid },
 ];
 
 /** Bottom navigation of the customer app. */
 export function CustomerNav() {
   const pathname = usePathname();
   return <nav className="capp-nav" aria-label="Navegação do app">
-    {ITEMS.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
+    {ITEMS.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) || (href === "/cliente/mais" && ["/cliente/atendimento", "/cliente/documentos", "/cliente/ajuda", "/cliente/financas", "/cliente/lojas"].some((path) => pathname.startsWith(path))) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
   </nav>;
 }

@@ -9,6 +9,7 @@ export type ApplicationListRow = {
   status: string;
   store_id: string;
   customer_id: string;
+  created_by?: string;
   proposed_sale_amount_cents: number;
   proposed_installment_count: number;
   proposed_installment_cents: number;
@@ -29,7 +30,7 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   search?: string;
 } = {}) {
   let query = client.from("applications")
-    .select("id, protocol, status, store_id, customer_id, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at")
+    .select("id, protocol, status, store_id, customer_id, created_by, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at")
     .limit(options.limit ?? 500);
   if (options.waitingFirst) query = query.order("customer_waiting", { ascending: false });
   query = query.order("created_at", { ascending: options.ascending ?? false });

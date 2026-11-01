@@ -1,0 +1,61 @@
+import { loadCustomerOverview } from "@/lib/customer/session";
+import { textPdf } from "@/lib/pdf";
+
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
+const day = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(value.length === 10 ? `${value}T12:00:00-03:00` : value));
+const cpfText = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+
+/**
+ * Customer documents generated from the customer's own data (session checked by the database):
+ * payment receipt, payoff statement ("nada consta" of the purchase) and the yearly statement.
+ */
+export async function GET(request: Request) {
+  const overview = await loadCustomerOverview();
+  if (!overview) return new Response("Entre no app para baixar seus documentos.", { status: 401 });
+  const url = new URL(request.url);
+  const kind = url.searchParams.get("tipo");
+  const support = overview.support?.legal_name ?? "CredMaisPay";
+  const footer = `${support} · documento gerado em ${day(new Date().toISOString())}`;
+  const respond = (body: Uint8Array, name: string) => new Response(Buffer.from(body), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
+
+  if (kind === "recibo") {
+    const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
+    const number = Number(url.searchParams.get("parcela"));
+    const item = purchase?.installments.find((installment) => installment.number === number && installment.status === "paid");
+    if (!purchase || !item) return new Response("Pagamento não encontrado.", { status: 404 });
+    return respond(textPdf({
+      title: "Recibo de pagamento",
+      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente à parcela ${item.number} de ${purchase.installment_count} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\nVencimento: ${day(item.due_on)}\nPagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredMaisPay.`,
+      footer,
+    }), `recibo-${purchase.protocol}-parcela-${item.number}.pdf`);
+  }
+
+  if (kind === "quitacao") {
+    const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
+    if (!purchase) return new Response("Compra não encontrada.", { status: 404 });
+    const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
+    const agreementOpen = (purchase.agreement?.installments ?? []).some((item) => item.status === "open");
+    if (open.length || agreementOpen || purchase.status === "cancelled") return new Response("A declaração de quitação fica disponível quando todas as parcelas estiverem pagas.", { status: 409 });
+    const paid = purchase.installments.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
+    return respond(textPdf({
+      title: "Declaração de quitação",
+      body: `Declaramos, para os devidos fins, que ${overview.name}, CPF ${cpfText(overview.cpf)}, quitou integralmente a compra "${purchase.product}" realizada na ${purchase.store} em ${day(purchase.created_at)}, protocolo ${purchase.protocol}, no crediário administrado pela ${support}.\n\nParcelas pagas: ${purchase.installment_count}\nTotal pago nas parcelas: ${money(paid)}\n\nNada mais é devido em relação a esta compra.`,
+      footer,
+    }), `quitacao-${purchase.protocol}.pdf`);
+  }
+
+  if (kind === "extrato") {
+    const year = Number(url.searchParams.get("ano")) || new Date().getFullYear();
+    const rows = overview.purchases.flatMap((purchase) => [
+      ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at?.startsWith(String(year))).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  parcela ${item.number}/${purchase.installment_count}  ${money(item.paid_amount_cents ?? item.amount_cents)}`, cents: Number(item.paid_amount_cents ?? item.amount_cents) })),
+      ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at?.startsWith(String(year))).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  acordo ${item.number}  ${money(item.amount_cents)}`, cents: Number(item.amount_cents) })),
+    ]).sort((a, b) => a.at.localeCompare(b.at));
+    const total = rows.reduce((sum, row) => sum + row.cents, 0);
+    return respond(textPdf({
+      title: `Extrato de pagamentos ${year}`,
+      body: `Cliente: ${overview.name} · CPF ${cpfText(overview.cpf)}\n\n${rows.length ? rows.map((row) => row.text).join("\n") : "Nenhum pagamento registrado neste ano."}\n\nTotal pago em ${year}: ${money(total)}\n\nUse este extrato para controle e, se precisar, para a declaração de imposto de renda.`,
+      footer,
+    }), `extrato-${year}.pdf`);
+  }
+  return new Response("Documento inválido.", { status: 400 });
+}

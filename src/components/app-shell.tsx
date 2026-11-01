@@ -64,6 +64,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
         { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
         { href: "/operador/safra", label: "Inadimplência por safra", icon: Layers },
+        { href: "/operador/indicadores", label: "Indicadores", icon: BarChart3 },
       ] },
       { label: "Sistema", items: [
         ...(isAdmin ? [

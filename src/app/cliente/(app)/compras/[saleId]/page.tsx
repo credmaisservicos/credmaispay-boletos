@@ -47,7 +47,7 @@ export default async function CustomerPurchasePage({ params }: { params: Promise
         return <PayCard key={item.number} title={`Parcela ${item.number} de ${purchase.installment_count}`} due_on={item.due_on}
           amount_cents={late && item.updated_cents ? item.updated_cents : item.status === "paid" && item.paid_amount_cents ? item.paid_amount_cents : item.amount_cents}
           subtitle={late && item.updated_cents ? `Valor original ${money(item.amount_cents)} + multa e juros` : undefined}
-          state={state} lateDays={late ? daysLate(item.due_on, overview.today) : undefined} boleto_url={item.boleto_url} digitable_line={item.digitable_line}
+          state={state} today={overview.today} lateDays={late ? daysLate(item.due_on, overview.today) : undefined} boleto_url={item.boleto_url} digitable_line={item.digitable_line}
           paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;
       })}
     </section>
@@ -67,6 +67,16 @@ export default async function CustomerPurchasePage({ params }: { params: Promise
       {purchase.contract.status === "accepted"
         ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at!))}.</p>
         : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+      <div className="capp-contract-summary">
+        <p><strong>Resumo em linguagem simples</strong></p>
+        <ul className="capp-bullets">
+          <li>Você comprou {purchase.product} na {purchase.store} por {money(purchase.sale_amount_cents)}{purchase.entry_cents > 0 ? `, com entrada de ${money(purchase.entry_cents)}` : ""}.</li>
+          <li>O restante foi dividido em {purchase.installment_count} parcelas, somando {money(purchase.total_installments_cents)}.</li>
+          <li>O acréscimo total é de {money(Math.max(0, purchase.total_installments_cents - (purchase.sale_amount_cents - purchase.entry_cents)))}. O contrato mostra a taxa mensal e o CET (custo efetivo total, que soma tudo o que você paga a mais).</li>
+          <li>Se atrasar, há multa e juros de mora previstos no contrato. Você pode pagar adiantado a qualquer momento.</li>
+          <li>Os boletos são da CredMaisPay, que administra o crediário. Dúvidas: Atendimento.</li>
+        </ul>
+      </div>
       <details className="capp-details" open={purchase.contract.status !== "accepted"}><summary>Ler o contrato</summary><div className="capp-contract">{purchase.contract.body}</div></details>
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
       <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>

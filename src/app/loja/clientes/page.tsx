@@ -6,13 +6,16 @@ import { selectByIds } from "@/lib/queries/batch";
 import { requireStore } from "@/lib/store/context";
 import { formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 
+/** Day six months before `today` (YYYY-MM-DD). */
+const sixMonthsAgo = (today: string) => { const date = new Date(`${today}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - 6); return date.toISOString().slice(0, 10); };
+
 export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string }> }) {
-  const { client, storeId } = await requireStore();
+  const { client, storeId, storeName } = await requireStore();
   const params = await searchParams;
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
-  let customerQuery = client.from("customers").select("id, full_name, cpf, phone, city, created_at")
+  let customerQuery = client.from("customers").select("id, full_name, cpf, phone, city, created_at, birth_date")
     .eq("store_id", storeId).order("full_name", { ascending: true }).limit(1000);
   // Search runs in the database so older customers are found beyond the first 1000.
   const term = searchTerm(rawQuery);
@@ -40,7 +43,9 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const matched = (customers ?? []).filter((customer) => !q
     || customer.full_name.toLocaleLowerCase("pt-BR").includes(q)
     || (digits.length >= 3 && customer.cpf.includes(digits)))
-    .filter((customer) => params.filtro === "atraso" ? late.has(customer.id) : params.filtro === "recorrentes" ? (purchases.get(customer.id) ?? 0) >= 2 : true);
+    .filter((customer) => params.filtro === "atraso" ? late.has(customer.id) : params.filtro === "recorrentes" ? (purchases.get(customer.id) ?? 0) >= 2
+      : params.filtro === "aniversario" ? customer.birth_date?.slice(5, 7) === today.slice(5, 7)
+        : params.filtro === "inativos" ? (latest.get(customer.id)?.created_at ?? customer.created_at) < sixMonthsAgo(today) : true);
   const PAGE = 50;
   const pages = Math.max(1, Math.ceil(matched.length / PAGE));
   const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
@@ -58,7 +63,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
         {rawQuery && <Link className="button-secondary" href="/loja/clientes">Limpar</Link>}
       </form>
-      <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{late.size}</span></Link></nav>
+      <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{late.size}</span></Link><Link className="filter-chip" href={link({ filtro: "aniversario", pagina: "" })} aria-current={params.filtro === "aniversario" ? "true" : undefined}>Aniversariantes do mês</Link><Link className="filter-chip" href={link({ filtro: "inativos", pagina: "" })} aria-current={params.filtro === "inativos" ? "true" : undefined}>Sem compra há 6 meses</Link></nav>
+      {(params.filtro === "aniversario" || params.filtro === "inativos") && <p className="status-explainer px-4">{params.filtro === "aniversario" ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
       {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">{q ? "Nenhum cliente corresponde à busca." : "Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira solicitação."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
@@ -67,7 +73,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           const info = latest.get(customer.id);
           return <tr key={customer.id}>
             <td><Link href={`/loja/clientes/${customer.id}`} className="row-title"><UserRound size={12} className="mr-1 inline" />{customer.full_name}</Link><small>CPF {formatCpf(customer.cpf)}{(purchases.get(customer.id) ?? 0) >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {purchases.get(customer.id)} compras</span>}{late.has(customer.id) && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}</small></td>
-            <td>{customer.phone}<small>{customer.city ?? ""}</small></td>
+            <td>{customer.phone}<small>{customer.city ?? ""}{(params.filtro === "aniversario" || params.filtro === "inativos") && customer.phone.replace(/\D/g, "").length >= 10 ? <> · <a className="table-link" target="_blank" rel="noreferrer" href={`https://wa.me/55${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(params.filtro === "aniversario" ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! A ${storeName} preparou uma condição especial para você comprar no crediário este mês. Passe aqui!` : `Olá, ${customer.full_name.split(" ")[0]}! Sentimos sua falta na ${storeName}. Temos novidades e você pode comprar no crediário de novo. Quer ver?`)}`}>WhatsApp</a></> : null}</small></td>
             <td>{info?.count ?? 0}</td>
             <td>{info ? <><ApplicationStatus status={info.status} /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
             <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link">Abrir ficha</Link></td>

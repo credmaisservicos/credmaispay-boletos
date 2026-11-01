@@ -85,6 +85,8 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           <div className="inline-actions mt-2">
             <Link className="button-secondary" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} /> Fazer acordo</Link>
             <Link className="button-secondary" href={`/operador/solicitacoes/${row.application_id}#cobranca`}>Registrar contato ou promessa</Link>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a>
           </div>
         </details>
       </li>;

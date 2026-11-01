@@ -240,6 +240,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
             <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
             <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
           </form>}
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />

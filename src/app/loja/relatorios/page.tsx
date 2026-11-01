@@ -4,6 +4,8 @@ import { requireStore } from "@/lib/store/context";
 import { formatCents } from "@/lib/ui/labels";
 
 type Period = { offset: number; submitted: number; approved: number; rejected: number; sales: number; sales_cents: number; avg_minutes: number | null };
+type Insights = { forms: number; forms_converted: number; submitted: number; sales: number; avg_ticket_cents: number; avg_installments: number; top_products: { product: string; count: number; cents: number }[]; by_hour: Record<string, number>; by_weekday: Record<string, number> };
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 type Health = { days: number; open_cents: number; overdue_cents: number; late_customers: number; periods: Period[] };
 
 const pct = (value: number) => `${Math.round(value * 100)}%`;
@@ -19,8 +21,15 @@ function Delta({ now, before, better = "up", format = (value: number) => String(
 /** Store portfolio health: approvals, analysis time, sales and delinquency compared with the previous period. */
 export default async function StoreReportsPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
   const { client } = await requireStore();
-  const days = ["30", "90", "180"].includes((await searchParams).dias ?? "") ? Number((await searchParams).dias) : 30;
-  const { data, error } = await client.rpc("store_portfolio_health", { p_days: days });
+  const requested = (await searchParams).dias;
+  const days = ["30", "90", "180"].includes(requested ?? "") ? Number(requested) : 30;
+  const [{ data, error }, { data: insightData }] = await Promise.all([
+    client.rpc("store_portfolio_health", { p_days: days }),
+    client.rpc("store_insights", { p_days: days }),
+  ]);
+  const insights = insightData as Insights | null;
+  const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
+  const maxHour = Math.max(1, ...hours.map(([, count]) => count));
   const health = data as Health | null;
   const now = health?.periods.find((period) => Number(period.offset) === 0);
   const before = health?.periods.find((period) => Number(period.offset) === 1);
@@ -38,6 +47,14 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         <article className={`health-card ${delinquency > 0.1 ? "is-bad" : ""}`}><span><AlertTriangle size={16} /> Inadimplência</span><strong>{pct(delinquency)}</strong><small>{formatCents(Number(health.overdue_cents))} vencido de {formatCents(Number(health.open_cents))} em aberto</small></article>
         <article className="health-card"><span><Users size={16} /> Clientes com atraso</span><strong>{health.late_customers}</strong><small>a CredMaisPay já está cobrando</small></article>
       </section>
+      {insights && <section className="health-grid mt-3">
+        <article className="health-card"><span>Fichas online que viraram solicitação</span><strong>{insights.forms ? `${Math.round(Number(insights.forms_converted) / Number(insights.forms) * 100)}%` : "—"}</strong><small>{insights.forms_converted} de {insights.forms} ficha(s)</small></article>
+        <article className="health-card"><span>Solicitação → venda</span><strong>{insights.submitted ? `${Math.round(Number(insights.sales) / Number(insights.submitted) * 100)}%` : "—"}</strong><small>{insights.sales} venda(s) de {insights.submitted} enviada(s)</small></article>
+        <article className="health-card"><span>Ticket médio no crediário</span><strong>{formatCents(Number(insights.avg_ticket_cents))}</strong><small>em média {String(insights.avg_installments).replace(".", ",")} parcelas</small></article>
+        <article className="health-card"><span>Produtos mais vendidos</span>{insights.top_products.length ? <ol className="top-products">{insights.top_products.map((item) => <li key={item.product}><strong>{item.product}</strong> · {item.count} venda(s) · {formatCents(Number(item.cents))}</li>)}</ol> : <small>Nenhuma venda no período.</small>}</article>
+        <article className="health-card"><span>Horários com mais pedidos</span>{hours.length ? <div className="hour-bars">{hours.map(([hour, count]) => <div key={hour} title={`${count} pedido(s)`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <small>Sem pedidos no período.</small>}</article>
+        <article className="health-card"><span>Dias da semana</span><small>{Object.keys(insights.by_weekday).length ? Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ") : "Sem pedidos no período."}</small></article>
+      </section>}
       <p className="page-footnote">Comparação: últimos {days} dias contra os {days} dias anteriores. Inadimplência = parcelas vencidas e não pagas sobre o total em aberto hoje.</p>
     </>}
   </div>;

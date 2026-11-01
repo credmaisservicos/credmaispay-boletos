@@ -155,3 +155,23 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   revalidatePath("/loja/solicitacoes/[id]", "page");
   return { ok: true };
 }
+
+// ---- Goals (store admin) ----------------------------------------------------------------------
+export async function saveGoal(formData: FormData) {
+  const context = await storeContext(true);
+  const target = cents(field(formData, "target"));
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const month = `${now.slice(0, 7)}-01`;
+  if (!Number.isSafeInteger(target) || target <= 0) redirect("/loja/desempenho?erro=meta");
+  let existing = context.client.from("store_goals").select("id").eq("month", month);
+  existing = userId.success ? existing.eq("user_id", userId.data) : existing.is("user_id", null);
+  const { data: found } = await existing.maybeSingle();
+  const { error } = found
+    ? await context.client.from("store_goals").update({ target_cents: target }).eq("id", found.id)
+    : await context.client.from("store_goals").insert({ store_id: context.membership!.store_id, month, user_id: userId.success ? userId.data : null, target_cents: target, created_by: context.user.id });
+  if (error) redirect("/loja/desempenho?erro=meta");
+  revalidatePath("/loja/desempenho");
+  revalidatePath("/loja");
+  redirect("/loja/desempenho?meta=1");
+}

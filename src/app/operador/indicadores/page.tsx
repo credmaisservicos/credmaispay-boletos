@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { STORE_SEGMENTS } from "@/lib/store/registration";
+import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
+
+type Insights = {
+  days: number;
+  funnel: { forms: number; submitted: number; approved: number; sales: number; paid_off: number };
+  by_store: { store: string; submitted: number; approved: number; rejected: number; forms: number }[];
+  by_hour: Record<string, number>; by_weekday: Record<string, number>;
+  by_city: { city: string; sales: number; cents: number }[];
+  by_segment: { segment: string; sales: number; avg_cents: number }[];
+  agreements: { count: number; discount_cents: number; total_cents: number };
+  cancellations: { sales: number; requests: number; returns: number };
+  inactive_stores: { id: string; name: string; last: string | null }[];
+  refusal_alerts: { id: string; name: string; rejected: number; decided: number }[];
+  contacts_to_fix: number;
+  first_unpaid: { application_id: string; name: string; store: string; due_on: string; cents: number }[];
+};
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/** Operation indicators: funnel, stores, busy hours, cities, segments, agreements and alerts. */
+export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
+  const { client } = await requireOperator();
+  const requested = (await searchParams).dias;
+  const days = ["7", "30", "90"].includes(requested ?? "") ? Number(requested) : 30;
+  const { data, error } = await client.rpc("operator_insights", { p_days: days });
+  const insights = data as Insights | null;
+  const funnel = insights?.funnel;
+  const steps = funnel ? [["Fichas online", funnel.forms], ["Solicitações enviadas", funnel.submitted], ["Aprovadas", funnel.approved], ["Vendas", funnel.sales], ["Quitadas", funnel.paid_off]] as const : [];
+  const maxStep = Math.max(1, ...steps.map(([, value]) => Number(value)));
+  const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
+  const maxHour = Math.max(1, ...hours.map(([, count]) => count));
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/operador/tv">Painel para TV</Link></div></div>
+    <FilterChips active={String(days)} items={[{ key: "7", label: "7 dias", href: "/operador/indicadores?dias=7" }, { key: "30", label: "30 dias", href: "/operador/indicadores" }, { key: "90", label: "90 dias", href: "/operador/indicadores?dias=90" }]} />
+    {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
+      <section className="panel"><div className="panel-header"><div><h2>Funil</h2><p>Da ficha online até a quitação, nos últimos {days} dias</p></div></div>
+        <ol className="funnel">{steps.map(([label, value], index) => <li key={label}><span className="funnel-label">{label}</span><span className="funnel-bar"><span style={{ width: `${Math.max(3, Math.round(Number(value) / maxStep * 100))}%` }} /></span><strong>{Number(value)}</strong>{index > 0 && Number(steps[index - 1][1]) > 0 ? <small>{Math.round(Number(value) / Number(steps[index - 1][1]) * 100)}%</small> : <small />}</li>)}</ol>
+      </section>
+
+      {(insights.refusal_alerts.length > 0 || insights.inactive_stores.length > 0 || insights.contacts_to_fix > 0) && <section className="detail-card mt-3">
+        <h2><AlertTriangle size={15} className="mr-1 inline" />Alertas</h2>
+        <ul className="alert-list">
+          {insights.refusal_alerts.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: {Number(row.rejected)} de {Number(row.decided)} decisões foram recusas (mais da metade). Vale conversar sobre o perfil dos clientes enviados.</li>)}
+          {insights.inactive_stores.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: sem solicitações há mais de 30 dias{row.last ? ` (última em ${formatDateTime(row.last)})` : " (nunca enviou)"}.</li>)}
+          {insights.contacts_to_fix > 0 && <li>{insights.contacts_to_fix} cliente(s) com telefone ou e-mail inválido: os lembretes podem não chegar. <Link className="table-link" href="/operador/clientes">Ver clientes</Link></li>}
+        </ul>
+      </section>}
+
+      <div className="settings-columns mt-3">
+        <section className="panel"><div className="panel-header"><div><h2>Por loja</h2><p>Fichas, solicitações e aprovação</p></div></div>
+          <div className="overflow-x-auto px-3 pb-3"><table className="data-table"><thead><tr><th>Loja</th><th>Fichas</th><th>Enviadas</th><th>Aprovação</th></tr></thead><tbody>
+            {insights.by_store.map((row) => <tr key={row.store}><td>{row.store}</td><td>{Number(row.forms)}</td><td>{Number(row.submitted)}</td><td>{Number(row.approved) + Number(row.rejected) ? `${Math.round(Number(row.approved) / (Number(row.approved) + Number(row.rejected)) * 100)}%` : "—"}</td></tr>)}
+          </tbody></table></div></section>
+        <section className="panel"><div className="panel-header"><div><h2>Horários e dias</h2><p>Quando as solicitações chegam</p></div></div>
+          <div className="px-4 pb-4">{hours.length ? <div className="hour-bars is-large">{hours.map(([hour, count]) => <div key={hour} title={`${count}`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <p className="empty-state">Sem dados.</p>}
+            <p className="text-[12px] text-muted mt-2">{Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ")}</p></div></section>
+        <section className="panel"><div className="panel-header"><div><h2>Cidades com mais vendas</h2></div></div>
+          <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>
+        <section className="panel"><div className="panel-header"><div><h2>Ticket médio por segmento</h2></div></div>
+          <ul className="ranking-list px-3 pb-3">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul></section>
+        <section className="detail-card"><h2>Acordos</h2><p>{Number(insights.agreements.count)} acordo(s) · {formatCents(Number(insights.agreements.total_cents))} renegociado · {formatCents(Number(insights.agreements.discount_cents))} em descontos</p></section>
+        <section className="detail-card"><h2>Cancelamentos e devoluções</h2><p>{Number(insights.cancellations.sales)} venda(s) cancelada(s) · {Number(insights.cancellations.requests)} pedido(s) das lojas, {Number(insights.cancellations.returns)} de devolução</p></section>
+      </div>
+
+      <section className="panel mt-3"><div className="panel-header"><div><h2>Primeira parcela não paga</h2><p>Sinal precoce de inadimplência: contate logo</p></div><span className="count-pill">{insights.first_unpaid.length}</span></div>
+        {insights.first_unpaid.length === 0 ? <p className="empty-state">Nenhum caso.</p> : <ul className="action-list">{insights.first_unpaid.map((row) => <li key={row.application_id} className="action-item"><div className="min-w-0"><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.name}</Link><small>{row.store} · venceu {formatDay(row.due_on)} · {formatCents(Number(row.cents))}</small></div></li>)}</ul>}
+      </section>
+    </>}
+  </div>;
+}

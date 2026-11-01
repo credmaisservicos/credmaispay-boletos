@@ -7,6 +7,8 @@ where updated_by in (select id from qa_users);
 delete from public.customer_portal_links where store_id in (select id from qa_stores);
 delete from public.collection_contacts where store_id in (select id from qa_stores);
 delete from public.operator_tasks where created_by in (select id from qa_users) or application_id in (select id from public.applications where store_id in (select id from qa_stores));
+delete from public.store_goals where store_id in (select id from qa_stores);
+delete from public.approval_reminders where application_id in (select id from public.applications where store_id in (select id from qa_stores));
 delete from public.marketing_materials where created_by in (select id from qa_users);
 delete from public.reply_templates where created_by in (select id from qa_users);
 delete from public.lgpd_requests where created_by in (select id from qa_users);

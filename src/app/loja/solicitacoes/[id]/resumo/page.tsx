@@ -1,0 +1,49 @@
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { requireStore } from "@/lib/store/context";
+import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
+
+/** Printable sale summary for the customer, with the entry receipt when it was paid. */
+export default async function SaleSummaryPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { client, storeName } = await requireStore();
+  const { data: application } = await client.from("applications").select("id, protocol, customer_id, sale_description").eq("id", id).maybeSingle();
+  if (!application) notFound();
+  const [{ data: customer }, { data: sale }] = await Promise.all([
+    client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
+    client.from("sales").select("id, created_at, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
+  ]);
+  if (!customer || !sale) notFound();
+  const { data: installments } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
+
+  return <div className="page-content">
+    <div className="page-heading no-print"><div><p className="eyebrow">Venda {application.protocol}</p><h1>Resumo e recibo</h1><p>Imprima ou salve em PDF para entregar ao cliente.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={14} /> Voltar</Link><PrintCarnetButton label="Imprimir" /></div></div>
+    <article className="sale-summary">
+      <header><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
+      <dl className="sale-summary-grid">
+        <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
+        <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>
+        <div><dt>Produto</dt><dd>{application.sale_description || "—"}</dd></div>
+        <div><dt>Valor da compra</dt><dd>{formatCents(sale.sale_amount_cents)}</dd></div>
+        <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)}${sale.entry_status === "paid" ? " · paga" : " · pendente"}` : "Sem entrada"}</dd></div>
+        <div><dt>Parcelamento</dt><dd>{sale.installment_count}x de {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency).toLowerCase()}</dd></div>
+        <div><dt>Total parcelado</dt><dd>{formatCents(sale.total_installments_cents)}</dd></div>
+        <div><dt>Situação</dt><dd>{sale.status === "active" ? "Ativa" : sale.status === "cancelled" ? "Cancelada" : "Encerrada"}</dd></div>
+      </dl>
+      <table className="sale-summary-table"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
+        <tbody>{(installments ?? []).map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></table>
+      <p className="sale-summary-note">Os boletos são emitidos pela CredMaisPay e ficam no app do cliente (/cliente), onde também é possível pagar adiantado, ver o contrato e falar com o atendimento. Pague somente pelos boletos da CredMaisPay.</p>
+      {sale.entry_cents > 0 && sale.entry_status === "paid" && <section className="sale-receipt">
+        <strong>Recibo da entrada</strong>
+        <p>Recebemos de {customer.full_name}, CPF {formatCpf(customer.cpf)}, o valor de {formatCents(sale.entry_cents)} referente à entrada da compra protocolo {application.protocol}{sale.entry_paid_at ? `, pago em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
+        <div className="sale-signatures"><span>{storeName}</span><span>Cliente</span></div>
+      </section>}
+    </article>
+  </div>;
+}
