@@ -1,0 +1,87 @@
+"use client";
+
+import { useActionState, useState, type ChangeEvent } from "react";
+import { Building2, MapPin, Phone, UserRound } from "lucide-react";
+import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
+import { STORE_SEGMENTS, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { fillAddressFromCep } from "@/lib/ui/cep";
+import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
+
+const maskCnpj = (value: string) => value.replace(/\D/g, "").slice(0, 14)
+  .replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+
+/** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
+export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "create" | "edit"; storeId?: string; initial?: RegistrationValues }) {
+  const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : updateStoreRegistration, {});
+  const values = { ...initial, ...(state.values ?? {}) };
+  const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
+  const [segment, setSegment] = useState(values.segment ?? "");
+  const error = (key: RegistrationKey) => state.fieldErrors?.[key];
+  const mask = (fn: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => { event.currentTarget.value = fn(event.currentTarget.value); };
+  const field = (key: RegistrationKey, label: string, props: Record<string, unknown> = {}, format?: (value: string) => string) => <div className="form-field">
+    <label htmlFor={`reg-${key}`}>{label}</label>
+    <input id={`reg-${key}`} name={key} defaultValue={format ? format(values[key] ?? "") : values[key] ?? ""} aria-invalid={error(key) ? true : undefined} {...props} />
+    {error(key) && <small className="field-error">{error(key)}</small>}
+  </div>;
+
+  return <form action={action} className="store-profile-form" key={JSON.stringify(state.values ?? {})}>
+    {storeId && <input type="hidden" name="store_id" value={storeId} />}
+    {state.message && <div className="form-error" role="alert">{state.message}</div>}
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Identificação</h2><p>Pessoa jurídica (CNPJ) ou autônomo/MEI sem CNPJ (CPF).</p></div></div>
+      <fieldset className="weekday-picker mb-3"><legend>Tipo de cadastro</legend>
+        <label><input type="radio" name="person_type" value="pj" checked={personType === "pj"} onChange={() => setPersonType("pj")} /> Pessoa jurídica (CNPJ)</label>
+        <label><input type="radio" name="person_type" value="pf" checked={personType === "pf"} onChange={() => setPersonType("pf")} /> Pessoa física (CPF)</label>
+      </fieldset>
+      <div className="form-grid">
+        {field("name", "Nome fantasia (como aparece para o cliente)", { required: true, maxLength: 120 })}
+        {personType === "pj" ? field("cnpj", "CNPJ", { required: true, inputMode: "numeric", placeholder: "00.000.000/0000-00", onChange: mask(maskCnpj) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
+        {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
+        <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
+          <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined}><option value="" disabled>Escolha</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+          {error("segment") && <small className="field-error">{error("segment")}</small>}</div>
+        {segment === "outro" && field("segment_other", "Qual tipo?", { required: true, maxLength: 80 })}
+        {personType === "pj" && field("state_registration", "Inscrição estadual (opcional)", { maxLength: 30 })}
+        {field("opening_date", "Início das atividades (opcional)", { type: "date" })}
+        {field("monthly_revenue", "Faturamento mensal aproximado (R$, opcional)", { inputMode: "decimal", placeholder: "Ex.: 50.000,00" })}
+        {mode === "create" && field("slug", "Identificador interno (opcional)", { pattern: "[a-z0-9-]{2,120}", placeholder: "gerado pelo nome" })}
+      </div>
+    </section>
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Responsável</h2><p>Quem responde pela loja junto à CredMaisPay (o convite de acesso é enviado depois).</p></div></div>
+      <div className="form-grid">
+        {field("responsible_name", "Nome completo", { required: true, maxLength: 120 })}
+        {field("responsible_cpf", personType === "pj" ? "CPF" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}
+        {field("responsible_phone", "Celular com DDD", { required: true, type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
+        {field("responsible_email", "E-mail", { type: "email", maxLength: 254 })}
+      </div>
+    </section>
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><Phone size={15} /></span><div><h2>Contato da loja</h2><p>Aparece no carnê e é usado pela CredMaisPay.</p></div></div>
+      <div className="form-grid">
+        {field("phone", "Telefone", { required: true, type: "tel", placeholder: "(00) 0000-0000", onChange: mask(maskPhone) }, maskPhone)}
+        {field("whatsapp", "WhatsApp (opcional)", { type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
+        {field("email", "E-mail", { required: true, type: "email", maxLength: 254 })}
+        {field("website", "Site ou Instagram (opcional)", { maxLength: 160, placeholder: "@loja ou https://" })}
+      </div>
+    </section>
+
+    <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><MapPin size={15} /></span><div><h2>Endereço</h2><p>Digite o CEP para preencher o resto.</p></div></div>
+      <div className="form-grid-address">
+        {field("postal_code", "CEP", { required: true, inputMode: "numeric", placeholder: "00000-000", onChange: (event: ChangeEvent<HTMLInputElement>) => { event.currentTarget.value = maskCep(event.currentTarget.value); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); } }, maskCep)}
+        {field("address_line", "Rua ou avenida", { required: true, maxLength: 180 })}
+        {field("address_number", "Número", { required: true, maxLength: 30 })}
+        {field("address_complement", "Complemento", { maxLength: 100 })}
+        {field("neighborhood", "Bairro", { required: true, maxLength: 100 })}
+        {field("city", "Cidade", { required: true, maxLength: 100 })}
+        {field("state", "UF", { required: true, maxLength: 2, placeholder: "SP" })}
+      </div>
+    </section>
+    <div className="form-submit-row"><span className="form-microcopy">CPF e CNPJ têm os dígitos conferidos. Documentos da loja podem ser anexados depois pelo suporte.</span>
+      <button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : mode === "create" ? "Cadastrar loja" : "Salvar cadastro"}</button></div>
+  </form>;
+}

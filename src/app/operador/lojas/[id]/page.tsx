@@ -10,6 +10,8 @@ import { requireOperator } from "@/lib/operator/context";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
 import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
+import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
+import { formatCpf } from "@/lib/ui/labels";
 import { Metric } from "@/components/ui";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
@@ -17,7 +19,7 @@ import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -34,6 +36,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     client.rpc("store_billing_block", { p_store_id: id }),
   ]);
   if (!store) notFound();
+  const { data: registrationRow } = await client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle();
+  const registration = registrationRow as unknown as StoreRegistrationRow | null;
+  const missing = registration ? registrationMissing(registration) : [];
+  const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
+  const fmtCnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
   const [{ data: controls }, { data: sales }, { data: payouts }, { data: blockHistory }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
@@ -78,6 +85,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
+      {query.cadastro && <div className="info-banner" role="status">Cadastro da loja atualizado.</div>}
+      {missing.length > 0 && <div className="form-error" role="alert">Cadastro incompleto: falta {missing.join(", ")}. <Link className="font-bold underline" href={`/operador/lojas/${store.id}/cadastro`}>Completar cadastro</Link></div>}
       {query.desbloqueio && <div className="info-banner" role="status">{query.desbloqueio === "fim" ? "Desbloqueio temporário encerrado." : "Loja desbloqueada temporariamente. Ela volta a operar até a data informada."}</div>}
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
@@ -114,6 +123,27 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
             </div>)}</div>
           </section>
+          {registration && <section className="detail-card">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div><Link className="button-secondary" href={`/operador/lojas/${store.id}/cadastro`}>Editar cadastro</Link></div>
+            <div className="detail-data-grid mt-3">
+              <Data label={registration.person_type === "pf" ? "CPF do titular" : "CNPJ"} value={registration.person_type === "pf" ? (registration.owner_cpf ? formatCpf(registration.owner_cpf) : "—") : (registration.cnpj ? fmtCnpj(registration.cnpj) : "—")} />
+              <Data label={registration.person_type === "pf" ? "Titular" : "Razão social"} value={registration.legal_name ?? "—"} />
+              <Data label="Inscrição estadual" value={registration.state_registration ?? "—"} />
+              <Data label="Início das atividades" value={registration.opening_date ? formatDay(registration.opening_date) : "—"} />
+              <Data label="Faturamento mensal" value={registration.monthly_revenue_cents == null ? "—" : formatCents(Number(registration.monthly_revenue_cents))} />
+              <Data label="Responsável" value={registration.responsible_name ?? "—"} />
+              <Data label="CPF do responsável" value={registration.responsible_cpf ? formatCpf(registration.responsible_cpf) : "—"} />
+              <Data label="Celular do responsável" value={fmtPhone(registration.responsible_phone)} />
+              <Data label="E-mail do responsável" value={registration.responsible_email ?? "—"} />
+              <Data label="Telefone da loja" value={registration.phone ?? "—"} />
+              <Data label="WhatsApp" value={fmtPhone(registration.whatsapp)} />
+              <Data label="E-mail da loja" value={registration.email ?? "—"} />
+              <Data label="Site / Instagram" value={registration.website ?? "—"} />
+              <Data label="Endereço" value={[registration.address_line, registration.address_number, registration.address_complement].filter(Boolean).join(", ") || "—"} />
+              <Data label="Bairro / cidade" value={[registration.neighborhood, registration.city && `${registration.city}/${registration.state ?? ""}`].filter(Boolean).join(" · ") || "—"} />
+              <Data label="CEP" value={registration.postal_code ? registration.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
+            </div>
+          </section>}
           <section className="detail-card" id="notas">
             <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
             <form action={saveStoreNotes} className="decision-form"><input type="hidden" name="store_id" value={store.id} />

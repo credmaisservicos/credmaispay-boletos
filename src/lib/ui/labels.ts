@@ -94,6 +94,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "credit_limit.changed": "Limite de crédito do CPF alterado",
   "document.flagged": "Documento marcado com problema",
   "user.mfa_reset": "Verificação em duas etapas redefinida",
+  "store.registration_updated": "Cadastro da loja atualizado",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
