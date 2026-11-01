@@ -15,7 +15,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; "sem-permissao"?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
@@ -43,6 +43,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
       <span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span>
     </div>
+    {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     <section className="metric-grid" aria-label="Resumo da fila">
       <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
       <Metric label="Aguardando análise" value={rows.filter(FILTERS[2].test).length} note="ninguém assumiu ainda" icon={<Clock3 size={16} />} href={hrefFor("aguardando")} />

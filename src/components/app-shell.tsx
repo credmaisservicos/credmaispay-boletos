@@ -10,13 +10,15 @@ import { RealtimeRefresh } from "@/components/realtime-refresh";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
 
-export function AppShell({ children, area, storeName, role, blocked = false }: {
+export function AppShell({ children, area, storeName, role, blocked = false, operatorRole = "admin" }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
   role?: keyof typeof ROLE_LABELS;
   /** Store blocked for overdue setup: only the fee page is reachable (the context redirects the rest). */
   blocked?: boolean;
+  /** Operator role: admin-only entries are hidden for analysts and finance. */
+  operatorRole?: string | null;
 }) {
   const pathname = usePathname();
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
@@ -33,8 +35,8 @@ export function AppShell({ children, area, storeName, role, blocked = false }: {
       { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
       { href: "/operador/repasses", label: "Repasses", icon: Banknote },
       { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
-      { href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle },
-      { href: "/operador/configuracoes", label: "Política de crédito", icon: Percent },
+      ...(operatorRole === "admin" ? [{ href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle }] : []),
+      ...(operatorRole === "admin" ? [{ href: "/operador/configuracoes", label: "Política de crédito", icon: Percent }, { href: "/operador/equipe", label: "Equipe", icon: Users }] : []),
       { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
       { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
     ]

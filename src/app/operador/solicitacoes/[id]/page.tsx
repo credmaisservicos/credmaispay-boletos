@@ -9,6 +9,7 @@ import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-char
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { AgreementForm } from "@/components/billing/agreement-form";
 import { readCollectionPolicy } from "@/lib/billing/late-charges";
+import { operatorCan } from "@/lib/operator/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
@@ -25,7 +26,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client } = await requireOperator();
+  const { client, membership: operatorMembership } = await requireOperator();
   const [{ data: application }, query] = await Promise.all([
     client.from("applications").select("id, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
@@ -51,6 +52,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const canCredit = operatorCan(operatorMembership.operator_role ?? "admin", "credit");
+  const canFinance = operatorCan(operatorMembership.operator_role ?? "admin", "finance");
   const { data: agreementRows } = sale
     ? await client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
       .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
@@ -159,7 +162,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               </tr>;
             })}
           </tbody></table></div>
-          {sale.status === "active" && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
+          {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
           {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
@@ -172,9 +175,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>}
         {application.status === "submitted" && <section className="detail-card action-card">
           <h2>Começar análise</h2><p>Assuma este pedido para impedir que outro operador registre uma decisão ao mesmo tempo.</p>
-          <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-primary w-full" type="submit">Assumir análise</button></form>
+          {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-primary w-full" type="submit">Assumir análise</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {application.status === "in_review" && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} />}
+        {application.status === "in_review" && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} />}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>

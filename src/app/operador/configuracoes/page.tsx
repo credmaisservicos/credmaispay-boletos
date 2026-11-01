@@ -2,14 +2,14 @@ import { Percent, ReceiptText, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
 import { saveBeneficiaryContact, saveCollectionPolicy, savePlatformFees } from "@/app/actions/fees";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { requireOperator } from "@/lib/operator/context";
+import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
 const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string }> }) {
-  const { client } = await requireOperator();
+  const { client } = await requireOperatorPermission("admin");
   const [{ data: settings }, params] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days, updated_at").eq("singleton", true).maybeSingle(),
     searchParams,

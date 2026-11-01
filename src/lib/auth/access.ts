@@ -7,6 +7,8 @@ export type Membership = {
   role: "operator" | "store_admin" | "store_staff";
   store_id: string | null;
   active: boolean;
+  /** Operators only: admin, analyst or finance (see lib/operator/permissions). */
+  operator_role?: "admin" | "analyst" | "finance" | null;
 };
 
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
@@ -29,7 +31,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
 
   const { data: membership, error: membershipError } = await client
     .from("user_memberships")
-    .select("role, store_id, active")
+    .select("role, store_id, active, operator_role")
     .eq("user_id", user.id)
     .maybeSingle();
 

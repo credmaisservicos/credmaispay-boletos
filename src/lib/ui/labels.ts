@@ -77,6 +77,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "agreement.created": "Acordo de renegociação criado",
   "agreement.installment_paid": "Parcela de acordo paga",
   "agreement.cancelled": "Acordo cancelado",
+  "operator.assigned": "Operador adicionado",
+  "operator.access_changed": "Acesso de operador alterado",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {

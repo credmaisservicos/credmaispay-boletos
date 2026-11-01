@@ -1,7 +1,7 @@
 import { CheckCircle2, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
 import { saveAlertPhones, sendWhatsAppTest } from "@/app/actions/whatsapp";
 import { Metric } from "@/components/ui";
-import { requireOperator } from "@/lib/operator/context";
+import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { getConnectQr, getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
 
@@ -20,7 +20,7 @@ const STATES: Record<string, { label: string; tone: string }> = {
 
 /** WhatsApp of the crediário owner: customer billing reminders and alerts of new applications. */
 export default async function OperatorWhatsAppPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; teste?: string }> }) {
-  const { client } = await requireOperator();
+  const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
   const config = getEvolutionConfig();
   let state = "unknown";

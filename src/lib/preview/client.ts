@@ -133,8 +133,8 @@ export async function getPreviewAccessContext(allowed?: readonly PreviewRole[]) 
   const role = !allowed?.length || allowed.includes(stored) ? stored : allowed[0];
   if (role === "operator") {
     const user = previewUser(PREVIEW_OPERATOR_ID, "operador@credmaispay.exemplo");
-    return { client: createPreviewClient(null, user), user, membership: { role, store_id: null, active: true } };
+    return { client: createPreviewClient(null, user), user, membership: { role, store_id: null, active: true, operator_role: "admin" as const } };
   }
   const user = previewUser(PREVIEW_USER_ID, "previa@lojaexemplo.com.br");
-  return { client: createPreviewClient(PREVIEW_STORE_ID, user), user, membership: { role, store_id: PREVIEW_STORE_ID, active: true } };
+  return { client: createPreviewClient(PREVIEW_STORE_ID, user), user, membership: { role, store_id: PREVIEW_STORE_ID, active: true, operator_role: null } };
 }
