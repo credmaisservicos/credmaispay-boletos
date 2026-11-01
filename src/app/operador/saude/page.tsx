@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { Activity, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { ErrorNote } from "@/components/ui";
+import { HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { requireOperator } from "@/lib/operator/context";
+import { formatDateTime } from "@/lib/ui/labels";
+
+export default async function OperatorHealthPage() {
+  const { client } = await requireOperator();
+  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }] = await Promise.all([
+    client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
+    client.rpc("system_health"),
+  ]);
+  const heartbeats = ((beats ?? []) as Heartbeat[]);
+  const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
+  // Read once per request: this page is dynamic and shows the state at the time of the visit.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const problems = new Map(heartbeatProblems(heartbeats, now).map((item) => [item.job, item.problem]));
+  const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
+  const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length;
+  const alert = byJob.get("alerta");
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Saúde do sistema</h1><p>Rotinas automáticas, backup e filas que precisam de uma pessoa. Problemas geram aviso por e-mail aos operadores, no máximo a cada 6 horas.</p></div>
+      <span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span></div>
+    {(beatsError || checksError) && <ErrorNote>Não foi possível carregar a saúde do sistema.</ErrorNote>}
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Rotinas automáticas</h2><p>Última execução e último sucesso de cada rotina</p></div><Activity size={16} className="text-muted" /></div>
+      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
+        <thead><tr><th>Rotina</th><th>Situação</th><th>Última execução</th><th>Último sucesso</th><th>Detalhe</th></tr></thead>
+        <tbody>{Object.entries(HEARTBEAT_LIMITS).map(([job, limit]) => {
+          const beat = byJob.get(job);
+          const problem = problems.get(job);
+          const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([, value]) => value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
+          return <tr key={job}>
+            <td><strong className="block">{limit.label}</strong><small>esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small></td>
+            <td>{!beat && limit.optional ? <span className="status-pill status-review">Aguardando configuração</span> : problem ? <span className="status-pill status-declined">{problem}</span> : <span className="status-pill status-approved">Em dia</span>}</td>
+            <td className="text-muted">{beat ? formatDateTime(beat.last_run_at) : "—"}</td>
+            <td className="text-muted">{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</td>
+            <td className="text-muted"><small>{info.slice(0, 160) || "—"}</small></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Filas que precisam de atenção</h2><p>Contagem atual</p></div><AlertTriangle size={16} className="text-muted" /></div>
+      <ul className="action-list">{queues.map((row) => <li key={row.check_key} className={`action-item ${row.count > 0 && row.meta?.alert ? "is-info" : "is-approved"}`}>
+        <div className="min-w-0"><strong>{row.meta?.label ?? row.check_key}: {row.count}</strong><small>{row.count > 0 ? row.meta?.action : "Nada pendente"}</small></div>
+        {row.count > 0 && row.meta && <Link href={row.meta.href} className="button-secondary shrink-0">Abrir</Link>}
+        {row.count === 0 && <CheckCircle2 size={16} className="text-muted" />}
+      </li>)}</ul>
+    </section>
+    <p className="page-footnote">Último aviso por e-mail: {typeof alert?.details?.sent_at === "string" ? formatDateTime(alert.details.sent_at) : "nenhum enviado"}. Os avisos vão para os e-mails dos operadores ativos.</p>
+  </div>;
+}

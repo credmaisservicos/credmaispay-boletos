@@ -19,6 +19,14 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
   const { data: { user }, error: userError } = await client.auth.getUser();
   if (userError || !user) return null;
 
+  // Two-factor: with a verified factor, only a session confirmed by the code (aal2) gets access.
+  // The database enforces the same rule (private.mfa_satisfied) for direct API calls.
+  const mfaEnabled = (user.factors ?? []).some((factor) => factor.status === "verified");
+  if (mfaEnabled) {
+    const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (level?.currentLevel !== "aal2") redirect("/entrar/verificar");
+  }
+
   const { data: membership, error: membershipError } = await client
     .from("user_memberships")
     .select("role, store_id, active")
@@ -28,6 +36,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
   return {
     client,
     user,
+    mfaEnabled,
     membership: membershipError || !membership ? null : membership as Membership,
   };
 }

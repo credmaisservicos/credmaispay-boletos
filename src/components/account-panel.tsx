@@ -1,10 +1,11 @@
 import { KeyRound, UserRound } from "lucide-react";
 import { SetPasswordForm } from "@/components/set-password-form";
+import { TwoFactorSettings } from "@/components/two-factor-settings";
 
 const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" };
 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
-export function AccountPanel({ email, role, storeName, since }: { email: string; role: string; storeName?: string; since?: string }) {
+export function AccountPanel({ email, role, storeName, since, factor = null }: { email: string; role: string; storeName?: string; since?: string; factor?: { id: string; createdAt: string } | null }) {
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Minha conta</p><h1>{email}</h1><p>{ROLE_LABELS[role] ?? role}{storeName ? ` · ${storeName}` : ""}</p></div></div>
     <div className="detail-main">
@@ -21,6 +22,13 @@ export function AccountPanel({ email, role, storeName, since }: { email: string;
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
         <SetPasswordForm />
       </section>
+      <TwoFactorSettings initialFactor={factor} />
     </div>
   </div>;
+}
+
+/** Verified TOTP factor of the signed-in user (from the server-side user), for the 2FA settings. */
+export function verifiedFactor(factors: { id: string; status: string; factor_type?: string; created_at: string }[] | undefined | null) {
+  const factor = (factors ?? []).find((item) => item.status === "verified" && (item.factor_type ?? "totp") === "totp");
+  return factor ? { id: factor.id, createdAt: factor.created_at } : null;
 }

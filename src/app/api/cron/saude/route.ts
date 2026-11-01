@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { logger } from "@/lib/logger";
+import { bearerMatches } from "@/lib/security/secret";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
+
+/**
+ * Authenticated cron worker (every 10 minutes). Records the host backup status sent in the body,
+ * checks job heartbeats and queues, and e-mails the active operators when something needs a person
+ * (same problem set at most every 6 hours).
+ */
+export async function POST(request: Request) {
+  if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+
+  // Backup status line written by the host script: "ok <iso> size=<bytes> restore=<ok|skipped>" or "error <iso> <code>".
+  const status = (await request.text()).trim().slice(0, 200);
+  const match = /^(ok|error) (\S+)(.*)$/.exec(status);
+  if (match) {
+    const at = Date.parse(match[2]);
+    const fresh = Number.isFinite(at) && Date.now() - at < 26 * 60 * 60 * 1000;
+    const ok = match[1] === "ok" && fresh;
+    await admin.rpc("record_heartbeat", {
+      p_job: "backup", p_ok: ok, p_error: ok ? null : match[1] === "ok" ? "backup_atrasado" : match[3].trim() || "backup_falhou",
+      p_details: { backup_at: match[2], info: match[3].trim() },
+    });
+  }
+
+  const [{ data: beats }, { data: checks, error }] = await Promise.all([
+    admin.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
+    admin.rpc("system_health"),
+  ]);
+  if (error) {
+    await admin.rpc("record_heartbeat", { p_job: "saude", p_ok: false, p_error: "system_health_failed" });
+    return NextResponse.json({ error: "health_failed" }, { status: 500 });
+  }
+  // Repasses only run with the bank key; without it its heartbeat is not expected.
+  const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => beat.job !== "repasses" || process.env.CREDMAISPAY_BANK_API_KEY);
+  const jobProblems = heartbeatProblems(heartbeats.filter((beat) => beat.job !== "saude" && beat.job !== "alerta"));
+  const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
+    .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
+    .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
+  await admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length } });
+
+  const signature = [...jobProblems.map((item) => `${item.job}:${item.problem}`), ...queueProblems.map((item) => item.key)].sort().join("|");
+  if (!signature) {
+    await admin.rpc("record_heartbeat", { p_job: "alerta", p_ok: true, p_details: { signature: "" } });
+    return NextResponse.json({ ok: true, problems: 0 });
+  }
+  const previous = ((beats ?? []) as Heartbeat[]).find((beat) => beat.job === "alerta");
+  const lastSignature = String(previous?.details?.signature ?? "");
+  const lastSent = Date.parse(String(previous?.details?.sent_at ?? ""));
+  if (signature === lastSignature && Number.isFinite(lastSent) && Date.now() - lastSent < ALERT_INTERVAL_MS) {
+    return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: false });
+  }
+
+  const sent = await emailOperators(admin, jobProblems, queueProblems);
+  await admin.rpc("record_heartbeat", { p_job: "alerta", p_ok: sent, p_error: sent ? null : "alert_email_failed", p_details: { signature, sent_at: sent ? new Date().toISOString() : previous?.details?.sent_at ?? null } });
+  return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: sent });
+}
+
+async function emailOperators(
+  admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
+  jobs: { label: string; problem: string }[],
+  queues: { label: string; count: number; action: string; href: string }[],
+) {
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !from) return false;
+  const { data: operators } = await admin.from("user_memberships").select("user_id").eq("role", "operator").eq("active", true);
+  const emails = (await Promise.all((operators ?? []).map(async (row) => (await admin.auth.admin.getUserById(row.user_id)).data.user?.email)))
+    .filter((email): email is string => Boolean(email) && !/^qa-.*@example\.com$/.test(email!));
+  if (!emails.length) return false;
+  const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
+  const items = [
+    ...jobs.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.problem)}</li>`),
+    ...queues.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${item.count}. ${escapeHtml(item.action)} — <a href="${escapeHtml(base + item.href)}">abrir</a></li>`),
+  ].join("");
+  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">CredMaisPay Boletos: itens precisam de atenção</h2><ul>${items}</ul><p><a href="${escapeHtml(base)}/operador/saude">Abrir a página de saúde do sistema</a></p><p style="color:#6b7078;font-size:12px">Este aviso se repete a cada 6 horas enquanto o problema continuar.</p></div>`;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: emails, subject: "Alerta do sistema CredMaisPay Boletos", html }),
+    });
+    if (!response.ok) logger.warn({ status: response.status }, "Health alert e-mail failed");
+    return response.ok;
+  } catch {
+    logger.warn({}, "Health alert e-mail failed");
+    return false;
+  }
+}

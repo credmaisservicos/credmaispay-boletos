@@ -32,7 +32,9 @@ export function LoginForm() {
       return;
     }
 
-    router.replace("/inicio");
+    // Accounts with two-factor go to the code step before any page loads.
+    const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    router.replace(level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio");
     router.refresh();
   }
 

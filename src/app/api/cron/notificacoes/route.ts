@@ -133,13 +133,17 @@ export async function POST(request: Request) {
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");
-  if (!channels.length) return NextResponse.json({ claimed: 0, note: "no_channel_available" });
+  if (!channels.length) {
+    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: 0 } });
+    return NextResponse.json({ claimed: 0, note: "no_channel_available" });
+  }
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
   const { data, error } = await admin.rpc("claim_due_notification_jobs", { p_channels: channels, p_limit: 25 });
   if (error) {
     logger.error({ code: error.code }, "Failed to claim notification jobs");
+    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: false, p_error: "claim_failed" });
     return NextResponse.json({ error: "claim_failed" }, { status: 500 });
   }
 
@@ -163,7 +167,9 @@ export async function POST(request: Request) {
     }
   }));
 
-  return NextResponse.json({ claimed: jobs.length, sent: outcomes.filter((outcome) => outcome === "sent").length, failed: outcomes.filter((outcome) => outcome === "failed").length });
+  const sent = outcomes.filter((outcome) => outcome === "sent").length, failed = outcomes.filter((outcome) => outcome === "failed").length;
+  await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: channels.length, claimed: jobs.length, sent, failed } });
+  return NextResponse.json({ claimed: jobs.length, sent, failed });
 }
 
 /** Deletes uploads never registered as documents (abandoned or duplicated submissions, older than a day). */

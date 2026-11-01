@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   const { data, error } = await admin.rpc("claim_store_payouts", { p_limit: 10 });
   if (error) {
     logger.error({ code: error.code }, "Failed to claim store payouts");
+    await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: false, p_error: "claim_failed" });
     return NextResponse.json({ error: "claim_failed" }, { status: 500 });
   }
   const payouts = (data ?? []) as ClaimedPayout[];
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
     results.push(outcome);
   }
 
+  await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: true, p_details: { claimed: payouts.length } });
   return NextResponse.json({
     claimed: payouts.length,
     completed: results.filter((item) => item === "completed").length,
