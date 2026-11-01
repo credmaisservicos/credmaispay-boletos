@@ -1,6 +1,6 @@
-import { Percent, Save } from "lucide-react";
+import { Percent, ReceiptText, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
-import { savePlatformFees } from "@/app/actions/fees";
+import { saveBeneficiaryContact, savePlatformFees } from "@/app/actions/fees";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -8,10 +8,10 @@ import { formatCents, formatDateTime } from "@/lib/ui/labels";
 const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
-export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string }> }) {
+export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string }> }) {
   const { client } = await requireOperator();
   const [{ data: settings }, params] = await Promise.all([
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, updated_at").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, updated_at").eq("singleton", true).maybeSingle(),
     searchParams,
   ]);
   const rates: Record<PaymentFrequency, number> = {
@@ -26,7 +26,9 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
     {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), os valores, os dias grátis (0 a 365) e os dias para bloqueio (0 a 90).</div>}
-    {params.erro && params.erro !== "tarifas" && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
+    {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
+    {params.erro && !["tarifas", "contato"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <section className="detail-card mb-3">
       <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Comissão e mensalidade das lojas</h2><p>Receitas da CredMaisPay sobre as lojas.</p></div></div>
@@ -39,6 +41,19 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
           <div className="form-field"><label htmlFor="setup_block_days">Bloquear a loja após (dias de setup em atraso)</label><input id="setup_block_days" name="setup_block_days" type="number" min={0} max={90} defaultValue={settings?.setup_block_days ?? 7} required /><small className="form-microcopy">Bloqueada, a loja só acessa Mensalidade e Minha conta até pagar.</small></div>
         </div>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
+      </form>
+    </section>
+
+    <section className="detail-card mb-3">
+      <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (beneficiária dos boletos) impressos no carnê do cliente. Campos vazios não aparecem.</p></div></div>
+      <form action={saveBeneficiaryContact} className="decision-form">
+        <div className="rates-grid">
+          <div className="form-field"><label htmlFor="beneficiary_legal_name">Razão social</label><input id="beneficiary_legal_name" name="legal_name" maxLength={180} defaultValue={settings?.beneficiary_legal_name ?? ""} /></div>
+          <div className="form-field"><label htmlFor="beneficiary_cnpj">CNPJ</label><input id="beneficiary_cnpj" name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={settings?.beneficiary_cnpj ?? ""} /></div>
+          <div className="form-field"><label htmlFor="support_phone">Telefone de atendimento</label><input id="support_phone" name="phone" type="tel" maxLength={30} defaultValue={settings?.support_phone ?? ""} /></div>
+          <div className="form-field"><label htmlFor="support_email">E-mail de atendimento</label><input id="support_email" name="email" type="email" maxLength={254} defaultValue={settings?.support_email ?? ""} /></div>
+        </div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar contato</button></div>
       </form>
     </section>
 

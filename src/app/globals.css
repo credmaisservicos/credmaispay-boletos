@@ -753,3 +753,6 @@ a.sidebar-account[aria-current="page"] strong { color: var(--brand); }
 /* Store monthly fee. */
 .fee-overdue { border-color: #f1cfcc; background: var(--bad-soft); }
 .fee-pay { margin-top: 12px; }
+
+.payout-filters { flex-wrap: wrap; }
+.payout-filters select, .payout-filters input[type="date"] { min-height: 36px; padding: 0 10px; border: 1px solid var(--line, #d9dde3); border-radius: 9px; background: #fff; font-size: 12px; }

@@ -98,7 +98,30 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
+  // Unsaved changes: confirm before leaving by a link (menu, Cancelar, Voltar) or closing the tab.
+  const dirty = useRef(false);
+  const leaving = useRef(false);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (dirty.current && !leaving.current) event.preventDefault(); };
+    const onClick = (event: MouseEvent) => {
+      if (!dirty.current || leaving.current || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      if (!window.confirm("Sair sem enviar? Os dados preenchidos nesta ficha serão perdidos.")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, []);
+
   function fail(text: string, field?: HTMLElement | null) {
+    leaving.current = false;
     setMessage(text);
     if (field) {
       field.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -149,6 +172,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     data.set("request_key", requestKey.current);
     // Files go straight to private storage; the server action only needs the text fields.
     for (const key of Object.keys(FILE_LABELS)) data.delete(key);
+    leaving.current = true;
     setBusy(true);
     setProgress("Salvando os dados do cliente…");
 
@@ -222,7 +246,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
 
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
 
-  return <form className="application-form" onSubmit={handleSubmit}>
+  return <form className="application-form" onSubmit={handleSubmit} onChange={() => { dirty.current = true; }}>
     <fieldset disabled={busy} className="application-fieldset">
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>

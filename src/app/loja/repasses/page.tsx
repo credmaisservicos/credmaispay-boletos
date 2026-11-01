@@ -1,36 +1,50 @@
-import { CalendarClock, CheckCircle2, Clock3, Landmark } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote, Metric } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
+import { PAYOUT_FILTERS, loadStorePayouts, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStore } from "@/lib/store/context";
 import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
-type Payout = { id: string; sale_id: string; source: "installment" | "entry"; installment_id: string | null; amount_cents: number; gross_cents: number; commission_cents: number; status: string; created_at: string; completed_at: string | null };
-
-export default async function StorePayoutsPage() {
+export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string }> }) {
   const { client, storeId } = await requireStore();
-  const [{ data: store }, { data: summaryRows, error: summaryError }, { data, error }, { data: forecastRows }] = await Promise.all([
+  const params = await searchParams;
+  const filters = readPayoutFilters(params);
+  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const [{ data: store }, { data: summaryRows, error: summaryError }, { rows: filtered, error }, { data: forecastRows }] = await Promise.all([
     client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
     client.rpc("payout_summary", { p_store_id: storeId }),
-    client.from("store_payouts").select("id, sale_id, source, installment_id, amount_cents, gross_cents, commission_cents, status, created_at, completed_at")
-      .eq("store_id", storeId).order("created_at", { ascending: false }).limit(500),
+    loadStorePayouts(client, storeId, filters, 500),
     client.rpc("store_expected_payout", { p_store_id: storeId }),
   ]);
   const forecast = ((forecastRows ?? []) as { expected_cents: number; open_installments: number; next_due_on: string | null }[])[0];
-  const payouts = (data ?? []) as Payout[];
+  const exportSearch = new URLSearchParams();
+  if (filters.status.key !== "todos") exportSearch.set("status", filters.status.key);
+  if (filters.source.key !== "todas") exportSearch.set("origem", filters.source.key);
+  if (filters.from) exportSearch.set("de", filters.from);
+  if (filters.to) exportSearch.set("ate", filters.to);
+  const filtering = exportSearch.size > 0 || Boolean(rawQuery);
   // Aggregated in the database: responses are capped at max_rows.
   const summary = (summaryRows ?? []) as { status: string; payout_count: number; amount_cents: number }[];
   const total = (statuses: string[]) => summary.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const count = (statuses: string[]) => summary.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.payout_count), 0);
   const [sales, { data: installments }] = await Promise.all([
-    loadSaleContexts(client, payouts.map((payout) => payout.sale_id)),
-    selectByIds<{ id: string; installment_number: number }>(client, "installments", "id, installment_number", payouts.flatMap((payout) => payout.installment_id ? [payout.installment_id] : [])),
+    loadSaleContexts(client, filtered.map((payout) => payout.sale_id)),
+    selectByIds<{ id: string; installment_number: number }>(client, "installments", "id, installment_number", filtered.flatMap((payout) => payout.installment_id ? [payout.installment_id] : [])),
   ]);
+  // Customer/protocol search over the filtered rows (up to 500); the CSV export has no such limit.
+  const payouts = q ? filtered.filter((payout) => {
+    const sale = sales.get(payout.sale_id);
+    return [sale?.customerName, sale?.protocol].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
+  }) : filtered;
+  const listedTotal = payouts.reduce((sum, payout) => sum + Number(payout.amount_cents), 0);
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Repasses</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div></div>
-    {!store?.payout_method && <div className="info-banner">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
+    {!store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
 
     <section className="metric-grid" aria-label="Resumo dos repasses">
       <Metric label="A receber" value={formatCents(total(["pending", "processing", "failed"]))} note={`${count(["pending", "processing", "failed"])} repasse(s) em andamento`} icon={<Clock3 size={16} />} accent />
@@ -40,9 +54,23 @@ export default async function StorePayoutsPage() {
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>Até 500 repasses mais recentes</p></div><span className="count-pill">{payouts.length}</span></div>
+      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{filtering ? `${payouts.length} repasse(s) no filtro · ${formatCents(listedTotal)}` : "Até 500 repasses mais recentes"}</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <form method="get" className="search-form payout-filters" role="search">
+        <label className="screen-reader-only" htmlFor="payout-search">Buscar cliente ou protocolo</label>
+        <input id="payout-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente ou protocolo" />
+        <label className="screen-reader-only" htmlFor="payout-status">Situação</label>
+        <select id="payout-status" name="status" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+        <label className="screen-reader-only" htmlFor="payout-source">Origem</label>
+        <select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+        <label className="screen-reader-only" htmlFor="payout-from">Gerado a partir de</label>
+        <input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} title="Gerado a partir de" />
+        <label className="screen-reader-only" htmlFor="payout-to">Gerado até</label>
+        <input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} title="Gerado até" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
+        {filtering && <Link className="button-secondary" href="/loja/repasses">Limpar</Link>}
+      </form>
       {(error || summaryError) && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
-      {!error && payouts.length === 0 && <p className="empty-state">Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
+      {!error && payouts.length === 0 && <p className="empty-state">{filtering ? "Nenhum repasse neste filtro." : "Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela."}</p>}
       {payouts.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente / protocolo</th><th>Origem</th><th>Valor bruto</th><th>Comissão CredMaisPay</th><th>Valor repassado</th><th>Situação</th><th>Gerado em</th><th>Concluído em</th></tr></thead>
         <tbody>{payouts.map((payout) => {

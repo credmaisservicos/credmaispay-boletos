@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { UserPlus } from "lucide-react";
-import { inviteStaffMember, setStaffActive } from "@/app/actions/team";
+import { inviteStaffMember, resendStaffInvite, setStaffActive } from "@/app/actions/team";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   convite: "Não foi possível adicionar esta pessoa. Tente novamente.",
   "outra-loja": "Não foi possível adicionar esta pessoa. Confira o e-mail ou procure a CredMaisPay.",
   usuario: "Não foi possível alterar o acesso desta pessoa.",
+  reenvio: "Só é possível reenviar o convite para funcionários ativos que ainda não entraram.",
 };
 
 export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string }> }) {
@@ -21,10 +22,10 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   if (membership.role !== "store_admin") redirect("/loja");
   const [{ data: members, error }, { data: emails }, params] = await Promise.all([
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", storeId).order("created_at", { ascending: true }),
-    client.rpc("store_member_emails", { p_store_id: storeId }),
+    client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
   ]);
-  const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).map((row) => [row.user_id, row]));
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
@@ -40,8 +41,11 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <ul className="action-list">
           {(members ?? []).map((member) => {
             const self = member.user_id === user.id;
+            const access = accessById.get(member.user_id);
+            const pending = Boolean(access) && !access?.last_sign_in_at;
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
-              <div className="min-w-0"><strong>{emailById.get(member.user_id) ?? "Usuário"}{self ? " (você)" : ""}</strong><small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "acesso ativo" : "acesso desativado"} · desde {formatDateTime(member.created_at)}</small></div>
+              <div className="min-w-0"><strong>{access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong><small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {!member.active ? "acesso desativado" : pending ? "convite pendente (ainda não entrou)" : `último acesso ${formatDateTime(access!.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><button className="table-link" type="submit">Reenviar convite</button></form>}</div>
               {member.role === "store_staff" && !self && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" />
                 : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}

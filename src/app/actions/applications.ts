@@ -358,9 +358,27 @@ export async function registerInstallmentBoleto(formData: FormData) {
   redirect(back("boleto=1").href);
 }
 
-export async function saveStoreBillingProfile(formData: FormData) {
+export type StoreProfileState = { message?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
+
+const PROFILE_FIELD_MESSAGES: Record<string, string> = {
+  legal_name: "Até 180 caracteres.",
+  cnpj: "Informe um CNPJ válido com 14 dígitos.",
+  phone: "Até 30 caracteres.",
+  email: "Informe um e-mail válido.",
+  postal_code: "Até 12 caracteres.",
+  address_line: "Até 180 caracteres.",
+  address_number: "Até 30 caracteres.",
+  address_complement: "Até 100 caracteres.",
+  neighborhood: "Até 100 caracteres.",
+  city: "Até 100 caracteres.",
+  state: "Use a sigla com 2 letras (ex.: SP).",
+};
+
+/** Store admin saves the data printed on the carnet. Errors keep what was typed and point to the field. */
+export async function saveStoreBillingProfile(_previous: StoreProfileState, formData: FormData): Promise<StoreProfileState> {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+  const values = Object.fromEntries(Object.keys(PROFILE_FIELD_MESSAGES).map((key) => [key, value(formData, key)]));
 
   const storeId = context.membership.store_id;
   const cnpj = value(formData, "cnpj").replace(/\D/g, "");
@@ -384,11 +402,14 @@ export async function saveStoreBillingProfile(formData: FormData) {
     address_number: value(formData, "address_number"), address_complement: value(formData, "address_complement"),
     neighborhood: value(formData, "neighborhood"), city: value(formData, "city"), state,
   });
-  if (!profile.success) redirect("/loja/perfil?erro=dados");
+  if (!profile.success) {
+    const fieldErrors = Object.fromEntries(profile.error.issues.map((issue) => [String(issue.path[0]), PROFILE_FIELD_MESSAGES[String(issue.path[0])] ?? "Confira este campo."]));
+    return { message: "Confira os campos destacados.", fieldErrors, values };
+  }
 
   const { data: currentStore, error: currentError } = await context.client.from("stores")
     .select("logo_path").eq("id", storeId).maybeSingle();
-  if (currentError || !currentStore) redirect("/loja/perfil?erro=salvar");
+  if (currentError || !currentStore) return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
 
   let logoPath = currentStore.logo_path as string | null;
   let uploadedLogoPath: string | null = null;
@@ -396,14 +417,14 @@ export async function saveStoreBillingProfile(formData: FormData) {
   if (logo instanceof File && logo.size > 0) {
     const extensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
     const extension = extensions[logo.type];
-    if (!extension || logo.size > 2 * 1024 * 1024) redirect("/loja/perfil?erro=logo");
+    if (!extension || logo.size > 2 * 1024 * 1024) return { message: "A logo deve ser PNG, JPG ou WebP e ter até 2 MB.", fieldErrors: { logo: "PNG, JPG ou WebP até 2 MB." }, values };
     uploadedLogoPath = `${storeId}/${crypto.randomUUID()}.${extension}`;
     const { error } = await context.client.storage.from("store-logos").upload(uploadedLogoPath, logo, {
       contentType: logo.type,
       cacheControl: "3600",
       upsert: false,
     });
-    if (error) redirect("/loja/perfil?erro=logo");
+    if (error) return { message: "Não foi possível enviar a logo. Tente novamente.", fieldErrors: { logo: "O envio da logo falhou." }, values };
     logoPath = uploadedLogoPath;
   }
 
@@ -423,7 +444,7 @@ export async function saveStoreBillingProfile(formData: FormData) {
   });
   if (error) {
     if (uploadedLogoPath) await context.client.storage.from("store-logos").remove([uploadedLogoPath]);
-    redirect("/loja/perfil?erro=salvar");
+    return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
   }
   if (uploadedLogoPath && currentStore.logo_path && currentStore.logo_path !== uploadedLogoPath) {
     await context.client.storage.from("store-logos").remove([currentStore.logo_path]);

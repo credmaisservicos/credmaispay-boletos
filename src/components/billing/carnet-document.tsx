@@ -12,7 +12,12 @@ export type CarnetSale = {
   payment_frequency: PaymentFrequency;
   addon_rate_bps: number;
   total_installments_cents: number;
+  entry_status?: string;
+  entry_paid_at?: string | null;
 };
+
+/** CredMaisPay contact printed on the carnet (configured by the operator; empty fields are hidden). */
+export type CarnetBeneficiary = { legal_name: string; cnpj: string; phone: string; email: string };
 
 export type CarnetCustomer = {
   full_name: string;
@@ -53,13 +58,14 @@ type CarnetDocumentProps = {
   installments: CarnetInstallment[];
   backHref: string;
   demo?: boolean;
+  beneficiary?: CarnetBeneficiary | null;
 };
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 
-export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false }: CarnetDocumentProps) {
+export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary }: CarnetDocumentProps) {
   const financedPrincipal = sale.sale_amount_cents - sale.entry_cents;
   const addonCents = Math.max(0, sale.total_installments_cents - financedPrincipal);
   const feePerInstallmentCents = Math.round(sale.sale_amount_cents * sale.addon_rate_bps / 10000);
@@ -88,7 +94,12 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </header>
 
       <section className="carnet-parties" aria-label="Dados da venda">
-        <div><span>Beneficiária dos boletos</span><strong>CredMaisPay</strong><small>Os pagamentos das parcelas são feitos à CredMaisPay.</small></div>
+        <div><span>Beneficiária dos boletos</span><strong>CredMaisPay</strong>
+          {beneficiary?.legal_name && <small>{beneficiary.legal_name}</small>}
+          {beneficiary?.cnpj && <small>CNPJ {formatCnpj(beneficiary.cnpj)}</small>}
+          {beneficiary?.phone && <small>Atendimento {beneficiary.phone}</small>}
+          {beneficiary?.email && <small>{beneficiary.email}</small>}
+          <small>Os pagamentos das parcelas são feitos à CredMaisPay.</small></div>
         <div><span>Loja vendedora</span><strong>{storeName}</strong>
           {storeProfile?.legal_name && <small>{storeProfile.legal_name}</small>}
           {storeProfile?.cnpj && <small>CNPJ {formatCnpj(storeProfile.cnpj)}</small>}
@@ -102,7 +113,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
 
       <section className="carnet-summary" aria-label="Resumo financeiro">
         <Summary label="Valor da compra" value={currency.format(sale.sale_amount_cents / 100)} />
-        <Summary label="Entrada" value={currency.format(sale.entry_cents / 100)} />
+        <Summary label={sale.entry_cents > 0 && sale.entry_status ? `Entrada (${sale.entry_status === "paid" ? `paga${sale.entry_paid_at ? ` em ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(sale.entry_paid_at))}` : ""}` : sale.entry_status === "cancelled" ? "cancelada" : "pendente, Pix da CredMaisPay"})` : "Entrada"} value={currency.format(sale.entry_cents / 100)} />
         <Summary label="Frequência" value={PAYMENT_FREQUENCY_LABELS[sale.payment_frequency]} />
         <Summary label={`Acréscimo por parcela (${percent.format(sale.addon_rate_bps / 10000)})`} value={currency.format(feePerInstallmentCents / 100)} />
         <Summary label={`Acréscimo total (${sale.installment_count} parcelas)`} value={currency.format(addonCents / 100)} />

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CarnetDocument, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
+import { CarnetDocument, type CarnetBeneficiary, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { requireRole } from "@/lib/auth/access";
@@ -12,19 +12,21 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
   const { saleId } = await params;
 
   let saleQuery = client.from("sales")
-    .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents")
+    .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents, entry_status, entry_paid_at")
     .eq("id", saleId);
   if (membership.store_id) saleQuery = saleQuery.eq("store_id", membership.store_id);
   const { data: sale, error: saleError } = await saleQuery.maybeSingle();
   if (saleError || !sale) notFound();
 
-  const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }, { data: store, error: storeError }] = await Promise.all([
+  const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }, { data: store, error: storeError }, { data: contact }] = await Promise.all([
     client.from("applications").select("customer_id, protocol, sale_description")
       .eq("id", sale.application_id).eq("store_id", sale.store_id).maybeSingle(),
     client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
       .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
     client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, logo_path").eq("id", sale.store_id).maybeSingle(),
+    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email").eq("singleton", true).maybeSingle(),
   ]);
+  const beneficiary: CarnetBeneficiary | null = contact ? { legal_name: contact.beneficiary_legal_name, cnpj: contact.beneficiary_cnpj, phone: contact.support_phone, email: contact.support_email } : null;
   if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
 
   const { data: customer, error: customerError } = await client.from("customers")
@@ -47,6 +49,7 @@ export default async function SaleCarnetPage({ params }: { params: Promise<{ sal
           storeProfile={storeProfile}
           installments={(installments ?? []) as CarnetInstallment[]}
           backHref={backHref}
+          beneficiary={beneficiary}
         />
       </div>
     </div>

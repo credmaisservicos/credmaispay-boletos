@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { isValidCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 
 const field = (formData: FormData, key: string) => {
@@ -92,4 +93,22 @@ export async function savePlatformFees(formData: FormData) {
   if (error) redirect("/operador/configuracoes?erro=tarifas");
   revalidatePath("/operador/configuracoes");
   redirect("/operador/configuracoes?tarifas=1");
+}
+
+/** Operator sets the CredMaisPay contact printed on the carnet (beneficiary of the boletos). */
+export async function saveBeneficiaryContact(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  const parsed = z.object({
+    legalName: z.string().max(180),
+    cnpj: z.string().transform((input) => input.replace(/\D/g, "")).refine((input) => input === "" || isValidCnpj(input)),
+    phone: z.string().max(30),
+    email: z.union([z.email(), z.literal("")]),
+  }).safeParse({ legalName: field(formData, "legal_name"), cnpj: field(formData, "cnpj"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase() });
+  if (!parsed.success) redirect("/operador/configuracoes?erro=contato");
+  const { error } = await context.client.rpc("set_beneficiary_contact", { p_legal_name: parsed.data.legalName, p_cnpj: parsed.data.cnpj, p_phone: parsed.data.phone, p_email: parsed.data.email });
+  if (error) redirect("/operador/configuracoes?erro=contato");
+  revalidatePath("/operador/configuracoes");
+  revalidatePath("/crediario/carnes/[saleId]", "page");
+  redirect("/operador/configuracoes?contato=1");
 }
