@@ -42,8 +42,21 @@ let templates: Record<MessageKey, MessageTemplate> = { ...DEFAULT_MESSAGES };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Template for the job: reminder up to the due date, overdue after it. */
+let overdueDays: number[] = [3, 7];
+
+/** Overdue stage from the reminder kind (overdue_N): 1st, 2nd or 3rd+ day of the overdue schedule. */
+function templateKey(job: NotificationJob, channel: "email" | "whatsapp"): MessageKey {
+  if (job.due_on >= brazilToday()) return `${channel}_reminder`;
+  const days = Number(job.reminder_kind.replace(/^overdue_/, ""));
+  const stage = overdueDays.indexOf(days);
+  // Stage texts are used when saved by an admin, or by default for the 2nd and 3rd+ reminders.
+  if (stage === 1) return `${channel}_overdue_2`;
+  if (stage >= 2) return `${channel}_overdue_3`;
+  return `${channel}_overdue`;
+}
+
 function messageFor(job: NotificationJob, channel: "email" | "whatsapp") {
-  const key = `${channel}_${job.due_on >= brazilToday() ? "reminder" : "overdue"}` as MessageKey;
+  const key = templateKey(job, channel);
   const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
   const values: MessageValues = {
     nome: job.customer_name.split(" ")[0] || "cliente",
@@ -149,7 +162,8 @@ export async function POST(request: Request) {
     await admin.rpc("cancel_due_channel_jobs", { p_channel: "whatsapp", p_reason: "whatsapp_offline" });
   }
 
-  const { data: settings } = await admin.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  const { data: settings } = await admin.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle();
+  overdueDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).map(Number);
   policy = readCollectionPolicy(settings);
   // Custom templates saved by an admin replace the defaults key by key.
   const { data: customTemplates } = await admin.from("message_templates").select("key, subject, body");
@@ -157,6 +171,9 @@ export async function POST(request: Request) {
   for (const row of (customTemplates ?? []) as { key: MessageKey; subject: string | null; body: string }[]) {
     if (row.key in templates) templates[row.key] = { subject: row.subject, body: row.body };
   }
+  // Broken promises (operators are told once per promise).
+  const { error: promiseError } = await admin.rpc("notify_broken_promises");
+  if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");
@@ -194,9 +211,51 @@ export async function POST(request: Request) {
     }
   }));
 
+  const receipts = await sendPaymentReceipts(admin, channels);
   const sent = outcomes.filter((outcome) => outcome === "sent").length, failed = outcomes.filter((outcome) => outcome === "failed").length;
-  await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: channels.length, claimed: jobs.length, sent, failed } });
+  await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: channels.length, claimed: jobs.length, sent, failed, receipts } });
   return NextResponse.json({ claimed: jobs.length, sent, failed });
+}
+
+type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_email: string; customer_phone: string; customer_name: string; amount_cents: number; paid_amount_cents: number | null; label: string; protocol: string };
+
+/** "Payment received" messages (queued by the database when an installment is paid). */
+async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, channels: Array<"email" | "whatsapp">) {
+  const { data, error } = await admin.rpc("claim_payment_receipts", { p_channels: channels, p_limit: 25 });
+  if (error) { logger.error({ code: error.code }, "Failed to claim payment receipts"); return 0; }
+  let sent = 0;
+  for (const receipt of (data ?? []) as Receipt[]) {
+    const values: MessageValues = {
+      nome: receipt.customer_name.split(" ")[0] || "cliente", valor: money(Number(receipt.paid_amount_cents ?? receipt.amount_cents)), vencimento: "", valor_atualizado: "",
+      encargos: "", link: "", linha_digitavel: "", protocolo: receipt.protocol, parcela: receipt.label,
+    };
+    const template = templates[`${receipt.channel}_paid` as MessageKey];
+    let errorCode: string | null = null;
+    try {
+      if (receipt.channel === "email") {
+        const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+        if (!apiKey || !from || !receipt.customer_email) throw new Error("email_unavailable");
+        const body = renderMessage(template.body, values);
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST", signal: AbortSignal.timeout(15_000),
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
+          body: JSON.stringify({ from, to: [receipt.customer_email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
+            html: `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Pagamento recebido</h2>${body.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("")}</div>` }),
+        });
+        if (!response.ok) throw new Error(`resend_http_${response.status}`);
+      } else {
+        const config = getEvolutionConfig();
+        const number = toWhatsAppNumber(receipt.customer_phone);
+        if (!config || !number) throw new Error("whatsapp_unavailable");
+        await sendText(config, number, renderMessage(template.body, values));
+      }
+      sent += 1;
+    } catch (caught) {
+      errorCode = caught instanceof Error ? caught.message.slice(0, 100) : "send_failed";
+    }
+    await admin.rpc("finish_payment_receipt", { p_receipt_id: receipt.receipt_id, p_success: !errorCode, p_error_code: errorCode });
+  }
+  return sent;
 }
 
 /** Deletes uploads never registered as documents (abandoned or duplicated submissions, older than a day). */

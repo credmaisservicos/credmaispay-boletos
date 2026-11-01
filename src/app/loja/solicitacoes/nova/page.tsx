@@ -12,6 +12,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   let resumeStatus: string | undefined;
   let requestReason: string | undefined;
   let existingDocuments: { label: string; detail?: string }[] | undefined;
+  let requestedDocuments: string[] = [];
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application } = await client.from("applications")
@@ -26,6 +27,10 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       if (customer) {
         initialRequestKey = application.request_key;
         resumeStatus = application.status;
+        if (application.status === "needs_information") {
+          const { data: lastDecision } = await client.from("application_decisions").select("requested_documents").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+          requestedDocuments = (lastDecision?.requested_documents as string[] | undefined) ?? [];
+        }
         if (application.status === "needs_information") {
           const [{ data: decision }, { data: documents }] = await Promise.all([
             client.from("application_decisions").select("reason").eq("application_id", application.id).eq("action", "needs_information")
@@ -109,6 +114,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
-      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} />
+      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} />
     </div>;
 }

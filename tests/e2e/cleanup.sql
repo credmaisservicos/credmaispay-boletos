@@ -1,0 +1,43 @@
+-- Removes every QA store (slug loja-teste-qa-*) and QA user (qa-*@example.com) with their data.
+create temp table qa_stores as select id from public.stores where slug like 'loja-teste-qa-%';
+create temp table qa_users as select id from auth.users where email like 'qa-%@example.com';
+update public.platform_settings
+set updated_by = (select m.user_id from public.user_memberships m where m.role = 'operator' and m.active and m.user_id not in (select id from qa_users) order by m.created_at limit 1)
+where updated_by in (select id from qa_users);
+delete from public.customer_portal_links where store_id in (select id from qa_stores);
+delete from public.collection_contacts where store_id in (select id from qa_stores);
+delete from public.application_assignments where store_id in (select id from qa_stores);
+delete from public.application_checklists where store_id in (select id from qa_stores);
+delete from public.application_notes where store_id in (select id from qa_stores);
+delete from public.application_ratings where store_id in (select id from qa_stores);
+delete from public.document_reviews where store_id in (select id from qa_stores);
+delete from public.store_controls where store_id in (select id from qa_stores);
+delete from public.cpf_credit_limits where set_by in (select id from qa_users);
+delete from public.support_tickets where store_id in (select id from qa_stores);
+delete from public.cpf_restrictions where created_by in (select id from qa_users) or removed_by in (select id from qa_users);
+delete from public.message_templates where updated_by in (select id from qa_users);
+alter table public.sale_contracts disable trigger sale_contracts_immutable;
+delete from public.sale_contracts where store_id in (select id from qa_stores);
+alter table public.sale_contracts enable trigger sale_contracts_immutable;
+delete from public.contract_templates where created_by in (select id from qa_users);
+delete from public.notification_jobs where store_id in (select id from qa_stores);
+delete from public.store_payouts where store_id in (select id from qa_stores);
+update public.installments set agreement_id = null where store_id in (select id from qa_stores);
+delete from public.agreement_installments where store_id in (select id from qa_stores);
+delete from public.agreement_items where agreement_id in (select id from public.agreements where store_id in (select id from qa_stores));
+delete from public.agreements where store_id in (select id from qa_stores);
+delete from public.store_payouts where store_id in (select id from qa_stores);
+delete from public.user_notifications where store_id in (select id from qa_stores) or user_id in (select id from qa_users);
+delete from public.operator_whatsapp_alerts where store_id in (select id from qa_stores);
+delete from public.installments where store_id in (select id from qa_stores);
+delete from public.sales where store_id in (select id from qa_stores);
+delete from public.application_decisions where store_id in (select id from qa_stores);
+delete from public.application_documents where store_id in (select id from qa_stores);
+delete from public.audit_events where store_id in (select id from qa_stores) or actor_id in (select id from qa_users);
+delete from public.applications where store_id in (select id from qa_stores);
+delete from public.customers where store_id in (select id from qa_stores);
+delete from public.store_fees where store_id in (select id from qa_stores);
+delete from public.user_memberships where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
+delete from public.stores where id in (select id from qa_stores);
+delete from auth.users where id in (select id from qa_users);
+select (select count(*) from public.stores where slug like 'loja-teste-qa-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;

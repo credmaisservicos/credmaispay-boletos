@@ -29,6 +29,7 @@ export function ContractCard({ contract, area, saleId, applicationId, canManage 
         <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[11px] leading-relaxed">{contract.body}</pre>
         <p className="mt-1 break-all text-[11px] text-muted">SHA-256: {contract.body_sha256}{area === "operator" && contract.accepted_user_agent ? ` · navegador: ${contract.accepted_user_agent}` : ""}</p>
       </details>
+      <a className="button-secondary mt-2" href={`/api/contratos/${saleId}`}>Baixar contrato em PDF</a>
       {regenerate}
     </>}
   </section>;

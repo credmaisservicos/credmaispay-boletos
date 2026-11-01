@@ -19,7 +19,7 @@ function detailText(details: unknown) {
     .join(" · ");
 }
 
-export default async function OperatorAuditPage({ searchParams }: { searchParams: Promise<{ loja?: string; tipo?: string; de?: string; ate?: string; pagina?: string }> }) {
+export default async function OperatorAuditPage({ searchParams }: { searchParams: Promise<{ loja?: string; tipo?: string; de?: string; ate?: string; pagina?: string; pessoa?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const storeId = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
@@ -27,10 +27,13 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const from = params.de && /^\d{4}-\d{2}-\d{2}$/.test(params.de) ? params.de : "";
   const to = params.ate && /^\d{4}-\d{2}-\d{2}$/.test(params.ate) ? params.ate : "";
   const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const person = params.pessoa && /^[0-9a-f-]{36}$/i.test(params.pessoa) ? params.pessoa : "";
+  const { data: team } = await client.rpc("operator_team");
 
   let query = client.from("audit_events").select("id, store_id, application_id, actor_id, event_type, details, created_at", { count: "exact" });
   if (storeId) query = query.eq("store_id", storeId);
   if (type) query = query.eq("event_type", type);
+  if (person) query = query.eq("actor_id", person);
   if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
   if (to) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
   const [{ data: events, count, error }, { data: stores }, { data: emails }] = await Promise.all([
@@ -54,7 +57,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div>
-      <a className="button-secondary" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries({ loja: storeId, tipo: type, de: from, ate: to }).filter(([, value]) => value))}`}>Exportar CSV</a></div>
+      <a className="button-secondary" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries({ loja: storeId, tipo: type, de: from, ate: to, pessoa: person }).filter(([, value]) => value))}`}>Exportar CSV</a></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Eventos</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
       <form method="get" className="audit-filters">
@@ -62,6 +65,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
         <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{Object.entries(AUDIT_EVENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>De<input type="date" name="de" defaultValue={from} /></label>
         <label>Até<input type="date" name="ate" defaultValue={to} /></label>
+        <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
         {(storeId || type || from || to) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
       </form>

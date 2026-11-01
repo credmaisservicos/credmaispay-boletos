@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
@@ -11,6 +11,8 @@ import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
 import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
+import { compressImage } from "@/lib/ui/image";
+import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
 
 type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
@@ -27,6 +29,8 @@ type Props = {
   today: string;
   /** CredMaisPay commission on the product, shown so the store sees what it receives. */
   commissionRateBps?: number;
+  /** Documents the analyst asked for (identity, address, bank_statement, income, other). */
+  requestedDocuments?: string[];
   /** Resubmission after a request for information: documents already sent stay unless replaced. */
   existingDocuments?: { label: string; detail?: string }[];
 };
@@ -63,7 +67,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments }: Props) {
+export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [] }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -71,6 +75,13 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
+  // Photos received from the phone (QR code), by file slot.
+  const [phoneFiles, setPhoneFiles] = useState<Record<string, PhoneFile>>({});
+  const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles(files), []);
+  const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
+  const requested = (group: string) => requestedDocuments.includes(group);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
   const [installmentCount, setInstallmentCount] = useState(initialValues.proposed_installment_count ?? "6");
@@ -91,6 +102,47 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     // Older versions kept the draft key in sessionStorage, which could reuse another customer's draft.
     try { sessionStorage.removeItem("credmaispay-draft-key"); } catch { /* storage unavailable */ }
   }, []);
+
+  const DRAFT_KEY = "credmaispay-ficha-rascunho";
+  const autosave = !initialRequestKey;
+  useEffect(() => {
+    if (!autosave) return;
+    // Read after mount (the server has no browser storage), in a callback so rendering stays pure.
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
+        if (saved && Date.now() - saved.at < 24 * 3600_000 && !initialValues.full_name) setDraftSavedAt(new Date(saved.at).toISOString());
+        else if (saved && Date.now() - saved.at >= 24 * 3600_000) localStorage.removeItem(DRAFT_KEY);
+      } catch { /* storage blocked */ }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [autosave, initialValues.full_name]);
+  function saveDraft() {
+    if (!autosave || !formRef.current) return;
+    const values: Record<string, string> = {};
+    for (const element of Array.from(formRef.current.elements)) {
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) || !element.name || element.type === "file" || element.type === "hidden") continue;
+      if (element instanceof HTMLInputElement && element.type === "checkbox") values[element.name] = element.checked ? "1" : "";
+      else values[element.name] = element.value;
+    }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), values })); } catch { /* storage full or blocked */ }
+  }
+  function restoreDraft() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { values: Record<string, string> } | null;
+      if (!saved || !formRef.current) return;
+      for (const [name, value] of Object.entries(saved.values)) {
+        const element = formRef.current.elements.namedItem(name);
+        if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
+        else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) element.value = value;
+      }
+      if (saved.values.proposed_sale_amount) setSaleAmount(saved.values.proposed_sale_amount);
+      if (saved.values.proposed_entry) setEntryAmount(saved.values.proposed_entry);
+      if (saved.values.proposed_installment_count) setInstallmentCount(saved.values.proposed_installment_count);
+    } catch { /* ignore */ }
+    setDraftSavedAt(null);
+  }
+  function discardDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); }
 
   useEffect(() => {
     if (!busy) return;
@@ -142,7 +194,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     if (entryTooHigh) return fail("A entrada precisa ser menor que o valor da venda.", form.elements.namedItem("proposed_entry") as HTMLElement);
 
     const data = new FormData(form);
-    const hasFile = (key: string) => data.get(key) instanceof File && (data.get(key) as File).size > 0;
+    const localFile = (key: string) => data.get(key) instanceof File && (data.get(key) as File).size > 0;
+    const hasFile = (key: string) => localFile(key) || Boolean(phoneFiles[key]);
     const statementKeys = ["bank_statement_1", "bank_statement_2", "bank_statement_3"];
     const sendStatements = !resubmission || statementKeys.some(hasFile);
     const fileFields = [
@@ -159,13 +212,17 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     }
     if (!resubmission && !hasFile("payslip") && !hasFile("other_income")) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
 
-    const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File }[] = [];
+    const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File | null; phone?: PhoneFile }[] = [];
     for (const slot of fileFields) {
       const item = data.get(slot.key);
       const field = form.elements.namedItem(slot.key) as HTMLElement;
-      if (!(item instanceof File) || item.size === 0) return fail(`Anexe o arquivo: ${FILE_LABELS[slot.key]}.`, field);
+      if (!(item instanceof File) || item.size === 0) {
+        // No file chosen here: use the photo taken on the phone for this slot.
+        if (phoneFiles[slot.key]) { files.push({ key: slot.key, type: slot.type, month: slot.month, file: null, phone: phoneFiles[slot.key] }); continue; }
+        return fail(`Anexe o arquivo: ${FILE_LABELS[slot.key]}.`, field);
+      }
       if (!allowedTypes.includes(item.type) || item.size > maxFileSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até 20 MB.`, field);
-      files.push({ key: slot.key, type: slot.type, month: slot.month, file: item });
+      files.push({ key: slot.key, type: slot.type, month: slot.month, file: await compressImage(item) });
     }
 
     // One key per form instance: retries of this same submission reuse the draft, a new form never does.
@@ -206,6 +263,12 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     const documents: ManifestDocument[] = [];
     try {
       for (const [index, entry] of files.entries()) {
+        if (!entry.file && entry.phone) {
+          // Already stored by the phone; the server copies it into this application.
+          documents.push({ document_type: entry.type, file_name: `foto-celular-${entry.key}.${fileExtension(entry.phone.mime_type)}`, mime_type: entry.phone.mime_type as ManifestDocument["mime_type"], file_size_bytes: entry.phone.file_size_bytes, object_path: entry.phone.object_path, statement_month: entry.month });
+          continue;
+        }
+        if (!entry.file) continue;
         const path = `${draft.storeId}/${draft.applicationId}/${crypto.randomUUID()}.${fileExtension(entry.file.type)}`;
         setProgress(`Enviando documento ${index + 1} de ${files.length}…`);
         const { error } = await client.storage.from(bucket).upload(path, entry.file, {
@@ -228,6 +291,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       setProgress("Enviando a solicitação para análise…");
       const result = await submitDraftApplication(draft.applicationId, documents);
       if (!result.ok) throw new Error(result.message ?? "Não foi possível concluir o envio.");
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
       router.refresh();
     } catch (error) {
@@ -247,7 +311,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
 
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
 
-  return <form className="application-form" onSubmit={handleSubmit} onChange={() => { dirty.current = true; }}>
+  return <form ref={formRef} className="application-form" onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
+    {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste computador ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     <fieldset disabled={busy} className="application-fieldset">
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
@@ -309,13 +374,15 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Máximo de 20 MB por arquivo."}</p></div></div>
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
-        <div className="documents-form-grid">
-          <FileField name="identity" label="RG ou CNH" required={!resubmission} />
-          <FileField name="address" label="Comprovante de endereço" required={!resubmission} />
-          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={!resubmission} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
-          <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." />
-          <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." />
-        </div>
+        {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
+        <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} />
+        <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Arquivos do computador"}</summary><div className="documents-form-grid">
+          <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} />
+          <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} />
+          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
+          <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} />
+          <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} />
+        </div></details>
       </section>
 
       <label className="consent-check"><input name="consent" type="checkbox" value="yes" required /><span>O cliente autorizou o envio destes dados e documentos à CredMaisPay para análise da proposta e contato sobre o resultado.</span></label>
@@ -334,11 +401,15 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   </form>;
 }
 
-function FileField({ name, label, required = false, hint, month }: {
+function FileField({ name, label, required = false, hint, month, phone = false, highlight = false }: {
   name: string;
   label: string;
   required?: boolean;
   hint?: string;
+  /** A photo for this slot already arrived from the phone. */
+  phone?: boolean;
+  /** Requested by the analyst in the last decision. */
+  highlight?: boolean;
   month?: { name: string; defaultValue: string; max: string };
 }) {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
@@ -354,8 +425,8 @@ function FileField({ name, label, required = false, hint, month }: {
     setFile(problem ? null : { name: selected.name, size: selected.size });
   }
 
-  return <div className={`document-upload ${file ? "has-file" : ""} ${error ? "has-error" : ""}`}>
-    <label className="upload-label" htmlFor={name}>{label}<span>{required ? "Obrigatório." : hint ?? "Opcional."}</span></label>
+  return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""}`}>
+    <label className="upload-label" htmlFor={name}>{label}<span>{highlight ? "Pedido pela análise. " : ""}{phone && !file ? "Recebido pelo celular (pode trocar aqui)." : required ? "Obrigatório." : hint ?? "Opcional."}</span></label>
     {month && <input className="month-input" aria-label={`Mês do ${label.toLowerCase()}`} type="month" name={month.name} defaultValue={month.defaultValue} max={month.max} required />}
     <input id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
     <span id={`${name}-status`} className="upload-status" aria-live="polite">

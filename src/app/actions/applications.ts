@@ -1,4 +1,5 @@
 "use server";
+import { sendWelcome } from "@/lib/messages/welcome";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -198,8 +199,24 @@ export async function submitDraftApplication(applicationId: string, documents: u
   if (!idResult.success || !documentsResult.success) return { ok: false, message: "Os documentos enviados não passaram na validação. Revise os arquivos e tente novamente." };
 
   const prefix = `${context.membership.store_id}/${applicationId}/`;
-  if (documentsResult.data.some((document) => !document.object_path.startsWith(prefix))) {
+  const sessionPrefix = `${context.membership.store_id}/sessions/`;
+  if (documentsResult.data.some((document) => !document.object_path.startsWith(prefix) && !document.object_path.startsWith(sessionPrefix))) {
     return { ok: false, message: "Um documento não pertence a esta solicitação." };
+  }
+  // Photos taken on the phone (QR code) are copied into the application folder. The session file is
+  // read with the store session first (RLS proves it belongs to this store); only then the server copies.
+  const fromPhone = documentsResult.data.filter((document) => document.object_path.startsWith(sessionPrefix));
+  if (fromPhone.length) {
+    const { data: known } = await context.client.from("upload_session_files").select("object_path").in("object_path", fromPhone.map((document) => document.object_path));
+    if ((known ?? []).length !== new Set(fromPhone.map((document) => document.object_path)).size) return { ok: false, message: "Uma foto do celular não foi encontrada. Tire de novo." };
+    const admin = createSupabaseAdminClient();
+    if (!admin) return { ok: false, message: "O envio pelo celular não está disponível agora." };
+    for (const document of fromPhone) {
+      const target = `${prefix}${crypto.randomUUID()}.${document.mime_type === "application/pdf" ? "pdf" : document.mime_type === "image/png" ? "png" : "jpg"}`;
+      const { error: copyError } = await admin.storage.from("application-documents").copy(document.object_path, target);
+      if (copyError) return { ok: false, message: "Não foi possível usar uma foto do celular. Tente de novo." };
+      document.object_path = target;
+    }
   }
 
   const { data: application } = await context.client.from("applications")
@@ -298,6 +315,11 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     p_valid_until: validUntil,
   });
   if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila." : "Não foi possível salvar a decisão." };
+  if (action.data === "needs_information") {
+    // Which documents the store must send again (the store form opens only those).
+    const requested = formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item));
+    if (requested.length) await context.client.rpc("set_requested_documents", { p_application_id: id.data, p_types: requested });
+  }
   revalidatePath("/operador/fila");
   revalidatePath(`/operador/solicitacoes/${id.data}`);
   revalidatePath("/loja");
@@ -320,6 +342,11 @@ export async function completeSale(formData: FormData) {
   // undo the sale; the detail page offers to generate the Pix again.
   const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
   if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
+  // Welcome message with the customer link (WhatsApp when connected, and e-mail). Never blocks the sale.
+  if (sale) {
+    const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
+    try { await sendWelcome(context.client, sale.id, base); } catch { /* the store can still send the link manually */ }
+  }
   revalidatePath("/loja");
   redirect(`/loja/solicitacoes/${id.data}?venda=1`);
 }

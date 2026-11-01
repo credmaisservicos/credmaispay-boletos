@@ -957,3 +957,25 @@ details > summary { font-size: 11px; }
 .doc-item .document-link { width: 100%; }
 .doc-item .boleto-details { min-width: 0; padding-left: 4px; }
 
+
+.document-upload.is-requested { border-color: #f0b84a; box-shadow: 0 0 0 2px #fff3d6; }
+.phone-panel { margin-bottom: 10px; }
+.phone-panel-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px; border: 1px dashed #c9d6ea; border-radius: 12px; background: #f6f9fe; }
+.phone-panel-qr img { border-radius: 8px; background: #fff; }
+.phone-panel-qr strong { font-size: 12px; }
+.phone-upload ul { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.phone-upload li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #e3e8ef; border-radius: 12px; font-size: 13px; }
+.phone-upload li.is-done { border-color: #bfe3cf; background: #f5fbf7; }
+.phone-upload li > span { display: flex; align-items: center; gap: 6px; }
+
+.document-resent { color: #1757b9; font-size: 11px; font-weight: 650; }
+.verify-code { width: 120px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; font-size: 18px; font-weight: 700; letter-spacing: .25em; text-align: center; }
+
+.upload-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.upload-mode button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
+.upload-mode button.is-active { border-color: var(--brand); background: #eef4fc; box-shadow: 0 0 0 2px #dbe7fb; }
+.upload-mode strong { display: block; font-size: 12px; }
+.upload-mode small { display: block; color: var(--muted); font-size: 11px; }
+.documents-here > summary { margin-bottom: 8px; color: var(--muted); font-size: 11px; font-weight: 650; cursor: pointer; }
+.documents-here[open] > summary { display: none; }
+@media (max-width: 560px) { .upload-mode { grid-template-columns: 1fr; } }

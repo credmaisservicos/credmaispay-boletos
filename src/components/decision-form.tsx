@@ -41,7 +41,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
   ],
 };
 
-export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today }: Props) {
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7 }: Props & { validDays?: number }) {
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -89,10 +89,12 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
             </dl>
           </> : <p>Confira valor, entrada, parcelas e taxa.</p>}
         </div>
-        <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, 7)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
+        <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
       </>}
 
       <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "O que a loja precisa enviar"}</label><textarea id="decision-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: extrato do mês mais recente legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      {actionType === "needs_information" && <fieldset className="weekday-picker"><legend>Documentos que a loja deve reenviar</legend>
+        {[["identity", "Identidade"], ["address", "Endereço"], ["bank_statement", "Extratos"], ["income", "Renda"], ["other", "Outro"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} /> {label}</label>)}</fieldset>}
       {actionType !== "approved" && <div className="reason-templates" aria-label="Modelos de motivo">{REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text.length > 44 ? `${text.slice(0, 42)}…` : text}</button>)}</div>}
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <button className={`button-primary decision-submit is-${actionType}`} type="submit" disabled={pending || (actionType === "approved" && (!quote || entryTooHigh))}>

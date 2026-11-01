@@ -3,7 +3,9 @@
  * The defaults below are used while no custom text is saved. Placeholders are replaced with plain
  * text; the e-mail is escaped and turned into paragraphs by the worker.
  */
-export type MessageKey = "email_reminder" | "email_overdue" | "whatsapp_reminder" | "whatsapp_overdue";
+export type MessageKey = "email_reminder" | "email_overdue" | "whatsapp_reminder" | "whatsapp_overdue"
+  | "email_overdue_2" | "whatsapp_overdue_2" | "email_overdue_3" | "whatsapp_overdue_3"
+  | "email_paid" | "whatsapp_paid" | "email_welcome" | "whatsapp_welcome";
 export type MessageTemplate = { subject: string | null; body: string };
 
 export const MESSAGE_KEYS: { key: MessageKey; channel: "email" | "whatsapp"; label: string; hint: string }[] = [
@@ -11,6 +13,14 @@ export const MESSAGE_KEYS: { key: MessageKey; channel: "email" | "whatsapp"; lab
   { key: "email_overdue", channel: "email", label: "E-mail: parcela em atraso", hint: "Enviado nos dias de atraso da régua de cobrança." },
   { key: "whatsapp_reminder", channel: "whatsapp", label: "WhatsApp: lembrete de vencimento", hint: "Enviado dias antes e no dia do vencimento." },
   { key: "whatsapp_overdue", channel: "whatsapp", label: "WhatsApp: parcela em atraso", hint: "Enviado nos dias de atraso da régua de cobrança." },
+  { key: "email_overdue_2", channel: "email", label: "E-mail: 2º lembrete de atraso", hint: "Segundo dia da régua de atraso (vazio = usa o texto de atraso)." },
+  { key: "whatsapp_overdue_2", channel: "whatsapp", label: "WhatsApp: 2º lembrete de atraso", hint: "Segundo dia da régua de atraso." },
+  { key: "email_overdue_3", channel: "email", label: "E-mail: último lembrete de atraso", hint: "Terceiro dia em diante da régua de atraso." },
+  { key: "whatsapp_overdue_3", channel: "whatsapp", label: "WhatsApp: último lembrete de atraso", hint: "Terceiro dia em diante da régua de atraso." },
+  { key: "email_paid", channel: "email", label: "E-mail: pagamento confirmado", hint: "Enviado quando uma parcela é paga." },
+  { key: "whatsapp_paid", channel: "whatsapp", label: "WhatsApp: pagamento confirmado", hint: "Enviado quando uma parcela é paga." },
+  { key: "email_welcome", channel: "email", label: "E-mail: boas-vindas com o carnê", hint: "Enviado ao concluir a venda, com o link do cliente." },
+  { key: "whatsapp_welcome", channel: "whatsapp", label: "WhatsApp: boas-vindas com o carnê", hint: "Enviado ao concluir a venda, com o link do cliente." },
 ];
 
 export const MESSAGE_PLACEHOLDERS = [
@@ -22,6 +32,9 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{link}}", label: "link do boleto" },
   { key: "{{linha_digitavel}}", label: "linha digitável (vazia se não houver)" },
   { key: "{{protocolo}}", label: "protocolo da compra" },
+  { key: "{{parcela}}", label: "parcela paga (confirmação)" },
+  { key: "{{loja}}", label: "loja (boas-vindas)" },
+  { key: "{{link_cliente}}", label: "link do carnê do cliente (boas-vindas)" },
 ] as const;
 
 export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
@@ -41,11 +54,43 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
     subject: null,
     body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: seu boleto de {{valor}} venceu em {{vencimento}} e ainda consta em aberto.\n\n{{encargos}}\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
+  email_overdue_2: {
+    subject: "Segundo aviso: parcela em atraso desde {{vencimento}}",
+    body: "Olá, {{nome}}.\n\nAinda não identificamos o pagamento da parcela que venceu em {{vencimento}}.\n\nValor atualizado hoje: {{valor_atualizado}}.\n\nLinha digitável: {{linha_digitavel}}\n\nSe precisar de ajuda para pagar, responda este e-mail. Protocolo: {{protocolo}}",
+  },
+  whatsapp_overdue_2: {
+    subject: null,
+    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nBoleto: {{link}}\n\nSe precisar de ajuda, responda esta mensagem. Protocolo: {{protocolo}}",
+  },
+  email_overdue_3: {
+    subject: "Último aviso antes da cobrança: parcela vencida em {{vencimento}}",
+    body: "Olá, {{nome}}.\n\nA parcela da sua compra está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nRegularize para evitar novos encargos. Se não conseguir pagar o valor todo, fale com a CredMaisPay: podemos propor um acordo.\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}",
+  },
+  whatsapp_overdue_3: {
+    subject: null,
+    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}} (atualizado hoje: {{valor_atualizado}}). Regularize para evitar novos encargos. Se não conseguir pagar tudo, responda: podemos propor um acordo.\n\nBoleto: {{link}}\n\nProtocolo: {{protocolo}}",
+  },
+  email_paid: {
+    subject: "Pagamento recebido: {{parcela}}",
+    body: "Olá, {{nome}}.\n\nRecebemos o pagamento da {{parcela}} da sua compra, no valor de {{valor}}. Obrigado!\n\nProtocolo: {{protocolo}}",
+  },
+  whatsapp_paid: {
+    subject: null,
+    body: "Olá, {{nome}}! Recebemos o pagamento da {{parcela}} da sua compra ({{valor}}). Obrigado! Protocolo: {{protocolo}}",
+  },
+  email_welcome: {
+    subject: "Seu carnê da compra na {{loja}}",
+    body: "Olá, {{nome}}.\n\nSua compra na {{loja}} foi aprovada no crediário CredMaisPay. Pelo link abaixo você vê as parcelas, os boletos e aceita o contrato:\n\n{{link_cliente}}\n\nEste link é pessoal. Protocolo: {{protocolo}}",
+  },
+  whatsapp_welcome: {
+    subject: null,
+    body: "Olá, {{nome}}! Sua compra na {{loja}} foi aprovada no crediário CredMaisPay.\n\nVeja suas parcelas, boletos e o contrato: {{link_cliente}}\n\nO link é pessoal, não compartilhe. Protocolo: {{protocolo}}",
+  },
 };
 
 export type MessageValues = {
   nome: string; valor: string; vencimento: string; valor_atualizado: string; encargos: string;
-  link: string; linha_digitavel: string; protocolo: string;
+  link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string;
 };
 
 /**
@@ -55,7 +100,7 @@ export type MessageValues = {
 export function renderMessage(text: string, values: MessageValues) {
   const lines = text.replace(/\r\n/g, "\n").split("\n").flatMap((line) => {
     const used = [...line.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1] as keyof MessageValues);
-    const filled = line.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => name in values ? values[name as keyof MessageValues] : whole);
+    const filled = line.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => name in values ? values[name as keyof MessageValues] ?? "" : whole);
     if (used.length && used.every((name) => name in values && !values[name])) return [];
     return [filled];
   });
@@ -67,5 +112,6 @@ export function sampleValues(): MessageValues {
     nome: "Maria", valor: "R$ 150,00", vencimento: "10 de dezembro de 2026", valor_atualizado: "R$ 153,15",
     encargos: "Após o vencimento incidem multa de 2,00% e juros de 1,00% ao mês. Valor atualizado hoje: R$ 153,15.",
     link: "https://boleto.exemplo/123", linha_digitavel: "00190.00009 01234.567890 12345.678901 1 23450000015000", protocolo: "CMP-2026-000123",
+    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc",
   };
 }

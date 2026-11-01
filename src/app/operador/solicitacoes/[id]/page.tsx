@@ -16,6 +16,7 @@ import { ContractCard, type SaleContract } from "@/components/billing/contract-c
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { AssignmentCard, ChecklistCard, NotesCard, ReopenCard } from "@/components/operator/analysis-tools";
 import { DocumentPreview } from "@/components/operator/document-preview";
+import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { flagDocument } from "@/app/actions/improvements";
 import { selectByIds } from "@/lib/queries/batch";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
@@ -106,6 +107,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const proposedFinanced = Number(application.proposed_sale_amount_cents) - Number(application.proposed_entry_cents);
   const overLimit = Boolean(creditLimit) && !sale && exposureCents + proposedFinanced > Number(creditLimit?.limit_cents ?? 0);
   const nextId = nextRows?.[0]?.id;
+  const { data: verifications } = await client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10);
+  // Re-sent documents: an active file that replaced an older version of the same type (and month).
+  const previousVersion = (document: { id: string; document_type: string; statement_month: string | null; created_at: string }) =>
+    (documents ?? []).filter((other) => !other.active && other.document_type === document.document_type && (document.document_type !== "bank_statement" || other.statement_month === document.statement_month) && other.created_at < document.created_at)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const { data: validitySettings } = await client.from("platform_settings").select("approval_valid_days").eq("singleton", true).maybeSingle();
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
@@ -220,6 +227,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
           <CollectionHistory contacts={contacts} />
         </section>}
+        {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
@@ -235,7 +243,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Começar análise</h2><p>Assuma este pedido para impedir que outro operador registre uma decisão ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-primary w-full" type="submit">Assumir análise</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {application.status === "in_review" && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} />}
+        {application.status === "in_review" && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} />}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
@@ -254,6 +262,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <span className="inline-actions !gap-2"><DocumentPreview id={document.id} mime={document.mime_type} /><a className="table-link !text-[11px]" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">Abrir</a></span>
               </div>
               {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
+              {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · <a className="table-link" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a></small> : null; })()}
               {canCredit && <details className="boleto-details"><summary className="cursor-pointer text-brand">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
                 <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
                   <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>

@@ -1,0 +1,62 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
+import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
+import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
+
+/** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
+export async function sendCustomerMessage({ phone, email, whatsappText, emailSubject, emailText, idempotencyKey }: {
+  phone?: string | null; email?: string | null; whatsappText: string; emailSubject: string; emailText: string; idempotencyKey: string;
+}) {
+  const result = { whatsapp: false, email: false };
+  const config = getEvolutionConfig();
+  const number = phone ? toWhatsAppNumber(phone) : null;
+  if (config && number) {
+    try {
+      if (await getConnectionState(config) === "open") { await sendText(config, number, whatsappText); result.whatsapp = true; }
+    } catch { logger.warn({}, "Customer WhatsApp message failed"); }
+  }
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+  if (apiKey && from && email) {
+    try {
+      const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto">${emailText.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST", signal: AbortSignal.timeout(15_000),
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ from, to: [email], subject: emailSubject.slice(0, 200), html }),
+      });
+      result.email = response.ok;
+    } catch { logger.warn({}, "Customer e-mail failed"); }
+  }
+  return result;
+}
+
+/**
+ * After the sale: creates the customer link (session of the store user, RLS + database checks) and
+ * sends the welcome message with it. Custom welcome texts are read through the same session only
+ * when the user may read them; otherwise the defaults are used.
+ */
+export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string) {
+  const { data: token } = await client.rpc("create_portal_link", { p_sale_id: saleId });
+  if (typeof token !== "string") return { whatsapp: false, email: false };
+  const { data: sale } = await client.from("sales").select("application_id, store_id").eq("id", saleId).maybeSingle();
+  const { data: application } = sale ? await client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
+  const [{ data: customer }, { data: store }, { data: custom }] = await Promise.all([
+    application ? client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+    sale ? client.from("stores").select("name").eq("id", sale.store_id).maybeSingle() : Promise.resolve({ data: null }),
+    client.from("message_templates").select("key, subject, body").in("key", ["email_welcome", "whatsapp_welcome"]),
+  ]);
+  if (!customer) return { whatsapp: false, email: false };
+  const template = (key: MessageKey) => ((custom ?? []) as { key: string; subject: string | null; body: string }[]).find((row) => row.key === key) ?? DEFAULT_MESSAGES[key];
+  const values: MessageValues = {
+    nome: customer.full_name.split(" ")[0] || "cliente", valor: "", vencimento: "", valor_atualizado: "", encargos: "", link: "", linha_digitavel: "",
+    protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: `${portalBase}/c/${token}`,
+  };
+  const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
+  return sendCustomerMessage({
+    phone: customer.phone, email: customer.email, idempotencyKey: `credmaispay-welcome-${saleId}`,
+    whatsappText: renderMessage(whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: renderMessage(email.body, values),
+  });
+}

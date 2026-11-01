@@ -94,6 +94,13 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
         <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{contract.body}</pre>
       </details>
       {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+      <p className="mt-2"><a className="table-link" href={`/c/${token}/contrato`}>Baixar o contrato em PDF</a></p>
+    </section>}
+
+    {paid.length > 0 && <section className="portal-card">
+      <h2>Pagamentos recebidos</h2>
+      <p>Total pago: <strong>{formatCents(paid.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong> em {paid.length} parcela(s). Obrigado!</p>
+      <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.amount_cents)}</p></li>)}</ul>
     </section>}
 
     {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && <section className="portal-card">

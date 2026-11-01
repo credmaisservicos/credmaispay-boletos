@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Referrer-Policy", value: "no-referrer" },
       ],
+    }, {
+      source: "/enviar/:token*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
     }];
   },
   experimental: {

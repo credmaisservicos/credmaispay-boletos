@@ -95,6 +95,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "document.flagged": "Documento marcado com problema",
   "user.mfa_reset": "Verificação em duas etapas redefinida",
   "store.registration_updated": "Cadastro da loja atualizado",
+  "customer.verified": "Cliente confirmou o código de verificação",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {

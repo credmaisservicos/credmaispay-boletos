@@ -1,0 +1,86 @@
+"use server";
+
+import { createHmac, randomInt } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const field = (formData: FormData, key: string) => {
+  const item = formData.get(key);
+  return typeof item === "string" ? item.trim() : "";
+};
+
+// Settings -------------------------------------------------------------------------------------------
+
+export async function saveApprovalValidity(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  const days = Number(field(formData, "approval_valid_days"));
+  const { error } = await context.client.rpc("set_approval_validity", { p_days: days });
+  if (error) redirect("/operador/configuracoes?erro=validade#validade");
+  revalidatePath("/operador/configuracoes");
+  redirect("/operador/configuracoes?validade=1#validade");
+}
+
+// Phone upload session (QR code) -----------------------------------------------------------------------
+
+export async function createUploadSession(): Promise<{ ok: boolean; url?: string; sessionId?: string; message?: string }> {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) return { ok: false, message: "Sessão expirada." };
+  const { data, error } = await context.client.rpc("create_upload_session");
+  if (error || !data?.token) return { ok: false, message: error?.code === "54000" ? "Muitos QR codes na última hora. Aguarde um pouco." : "Não foi possível gerar o QR code." };
+  const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
+  return { ok: true, url: `${base}/enviar/${data.token}`, sessionId: data.id };
+}
+
+// Customer verification by code ------------------------------------------------------------------------
+
+/** Code hash bound to the application with a server secret (the browser never sees or chooses it). */
+function codeHash(applicationId: string, code: string) {
+  const secret = process.env.CRON_SECRET ?? process.env.SUPABASE_SECRET_KEY ?? "";
+  return createHmac("sha256", secret).update(`${applicationId}:${code}`).digest("hex");
+}
+
+async function storeApplication(applicationId: string) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff", "operator"].includes(context.membership.role)) redirect("/acesso-negado");
+  const id = z.uuid().safeParse(applicationId);
+  if (!id.success) redirect("/inicio");
+  // Access proven with the user session (RLS): only the store of the application or an operator reads it.
+  const { data: application } = await context.client.from("applications").select("id, status, customer_id").eq("id", id.data).maybeSingle();
+  const back = context.membership.role === "operator" ? `/operador/solicitacoes/${id.data}` : `/loja/solicitacoes/${id.data}`;
+  if (!application) redirect(back);
+  const { data: customer } = await context.client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle();
+  return { context, application, customer, back };
+}
+
+export async function sendVerificationCode(formData: FormData) {
+  const { context, application, customer, back } = await storeApplication(field(formData, "application_id"));
+  if (!customer || !["approved", "sale_completed"].includes(application.status)) redirect(`${back}?erro=verificacao#verificacao`);
+  const admin = createSupabaseAdminClient();
+  if (!admin) redirect(`${back}?erro=verificacao#verificacao`);
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const phoneDigits = customer.phone.replace(/\D/g, "");
+  const hint = `celular final ${phoneDigits.slice(-4)}${customer.email ? ` e e-mail ${customer.email.replace(/^(.).*(@.*)$/, "$1***$2")}` : ""}`;
+  // Admin key only after the session check above: the code row must not be writable by the browser.
+  const { error } = await admin.rpc("start_customer_verification", { p_application_id: application.id, p_channel: "whatsapp", p_hint: hint, p_code_hash: codeHash(application.id, code), p_user_id: context.user.id });
+  if (error) redirect(`${back}?erro=${error.code === "54000" ? "verificacao-limite" : "verificacao"}#verificacao`);
+  const text = `CredMaisPay: seu código de confirmação é ${code}. Informe ao atendente da loja. Válido por 15 minutos. Se você não está fazendo uma compra, ignore.`;
+  const sent = await sendCustomerMessage({ phone: customer.phone, email: customer.email, whatsappText: text, emailSubject: "Seu código de confirmação CredMaisPay", emailText: text, idempotencyKey: `credmaispay-verify-${application.id}-${Date.now()}` });
+  if (!sent.whatsapp && !sent.email) redirect(`${back}?erro=verificacao-envio#verificacao`);
+  redirect(`${back}?codigo=${sent.whatsapp ? "whatsapp" : "email"}#verificacao`);
+}
+
+export async function confirmVerificationCode(formData: FormData) {
+  const { context, application, back } = await storeApplication(field(formData, "application_id"));
+  const code = field(formData, "code").replace(/\D/g, "");
+  if (!/^\d{6}$/.test(code)) redirect(`${back}?erro=codigo#verificacao`);
+  const admin = createSupabaseAdminClient();
+  if (!admin) redirect(`${back}?erro=verificacao#verificacao`);
+  const { data } = await admin.rpc("confirm_customer_verification", { p_application_id: application.id, p_code_hash: codeHash(application.id, code), p_user_id: context.user.id });
+  revalidatePath(back);
+  redirect(data === "verified" ? `${back}?verificado=1#verificacao` : `${back}?erro=${data === "expired" ? "codigo-expirado" : data === "locked" ? "codigo-bloqueado" : "codigo"}#verificacao`);
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
@@ -60,9 +61,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: false });
   }
 
-  const sent = await emailOperators(admin, jobProblems, queueProblems);
+  const [emailed, whatsapped] = await Promise.all([emailOperators(admin, jobProblems, queueProblems), whatsappOperators(admin, jobProblems, queueProblems)]);
+  const sent = emailed || whatsapped;
   await admin.rpc("record_heartbeat", { p_job: "alerta", p_ok: sent, p_error: sent ? null : "alert_email_failed", p_details: { signature, sent_at: sent ? new Date().toISOString() : previous?.details?.sent_at ?? null } });
   return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: sent });
+}
+
+/** Same alert by WhatsApp to the operator alert phones (Política de crédito → WhatsApp), when connected. */
+async function whatsappOperators(
+  admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
+  jobs: { label: string; problem: string }[],
+  queues: { label: string; count: number; action: string }[],
+) {
+  const config = getEvolutionConfig();
+  if (!config) return false;
+  try { if (await getConnectionState(config) !== "open") return false; } catch { return false; }
+  const { data: phonesRaw } = await admin.rpc("operator_alert_phones");
+  const phones = String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value));
+  if (!phones.length) return false;
+  const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
+  const text = ["Alerta CredMaisPay Boletos", ...jobs.map((item) => `• ${item.label}: ${item.problem}`), ...queues.map((item) => `• ${item.label}: ${item.count}. ${item.action}`), base ? `Abrir: ${base}/operador/saude` : ""].filter(Boolean).join("\n");
+  let ok = false;
+  for (const phone of phones) { try { await sendText(config, phone, text); ok = true; } catch { logger.warn({}, "Health alert WhatsApp failed"); } }
+  return ok;
 }
 
 async function emailOperators(

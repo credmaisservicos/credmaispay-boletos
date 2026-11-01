@@ -38,6 +38,18 @@ export default async function StoreHomePage() {
   const soldByMonth = sumBy((monthSales ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.sale_amount_cents), created_at: row.created_at })));
   const paidByMonth = sumBy((monthPayouts ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.amount_cents), created_at: row.created_at })));
 
+  const since90 = `${addDays(today, -90)}T00:00:00-03:00`;
+  const [{ data: decided }, { data: submittedApps }] = await Promise.all([
+    client.from("application_decisions").select("application_id, action, created_at").eq("store_id", storeId).gte("created_at", since90).order("created_at").limit(2000),
+    client.from("applications").select("id, submitted_at, created_at").eq("store_id", storeId).gte("created_at", since90).limit(2000),
+  ]);
+  const firstDecision = new Map<string, { action: string; at: string }>();
+  for (const row of decided ?? []) if (!firstDecision.has(row.application_id)) firstDecision.set(row.application_id, { action: row.action, at: row.created_at });
+  const finals = (decided ?? []).filter((row) => row.action !== "needs_information");
+  const approvedCount = finals.filter((row) => row.action === "approved").length;
+  const approvalRate = finals.length ? Math.round(approvedCount / finals.length * 100) : null;
+  const waits = (submittedApps ?? []).flatMap((app) => { const decision = firstDecision.get(app.id); return decision ? [(Date.parse(decision.at) - Date.parse(app.submitted_at ?? app.created_at)) / 60000] : []; }).filter((minutes) => minutes >= 0);
+  const avgWait = waits.length ? Math.round(waits.reduce((sum, value) => sum + value, 0) / waits.length) : null;
   const { data: lateRows } = await client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000);
   const lateSales = new Set((lateRows ?? []).map((row) => row.sale_id)).size;
 
@@ -80,6 +92,7 @@ export default async function StoreHomePage() {
       <Metric label="A receber" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
     </section>
 
+    {(approvalRate !== null || avgWait !== null) && <p className="page-footnote !mt-0 mb-3">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · resposta da análise em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
     {lateSales > 0 && <div className="info-banner" role="status">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <Link className="font-bold underline" href="/loja/clientes?filtro=atraso">Ver clientes</Link></div>}
     <div className="settings-columns mb-3">
       <section className="panel p-4"><MonthBars title="Vendas por mês" caption="Valor vendido no crediário · últimos 6 meses" points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>

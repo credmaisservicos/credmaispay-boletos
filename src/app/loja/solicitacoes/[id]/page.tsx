@@ -6,6 +6,7 @@ import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
 import { RatingCard } from "@/components/rating-card";
 import { WaitTimer } from "@/components/wait-timer";
+import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
@@ -21,12 +22,13 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string }>;
+  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireStore();
-  const [{ data: application }, { erro, cancelado, entrada, venda, enviada }] = await Promise.all([
+  const [{ data: application }, query] = await Promise.all([
+    // (query keeps every flag; the old names below come from it)
     client.from("applications").select("id, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
       .eq("id", id).maybeSingle(),
     searchParams,
@@ -38,7 +40,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("id", application.customer_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }),
-    client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
+    client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at")
       .eq("application_id", id).maybeSingle(),
@@ -46,6 +48,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
   ]);
   if (!customer) notFound();
+  const { erro, cancelado, entrada, venda, enviada } = query;
+  const { data: verifications } = await client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10);
   const [{ data: flags }, { data: rating }] = await Promise.all([
     client.from("document_reviews").select("document_id, issue").eq("application_id", id),
     client.from("application_ratings").select("rating, comment").eq("application_id", id).maybeSingle(),
@@ -101,6 +105,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {(flags ?? []).length > 0 && ["needs_information", "submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
+    {application.status === "needs_information" && ((decision?.requested_documents as string[] | undefined) ?? []).length > 0 && <div className="form-error" role="alert">Documentos pedidos: {((decision?.requested_documents as string[]) ?? []).map((group) => ({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group).join(", ")}.</div>}
     {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
 
     <div className="detail-main">
@@ -188,6 +193,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
         </section>}
 
+        {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />}
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
