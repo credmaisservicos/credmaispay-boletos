@@ -49,7 +49,9 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
             <dl>
               <div><dt>Beneficiário</dt><dd>{beneficiaryName}, administradora do crediário, por conta de {storeName}</dd></div>
               <div><dt>Pagador</dt><dd>{customerName}{customerCpf ? ` · CPF ${formatCpf(customerCpf)}` : ""}</dd></div>
-              <div><dt>Linha digitável</dt><dd className="stub-line">{paid ? "Parcela quitada" : item.digitable_line ?? "O boleto desta parcela é enviado pela CredMaisPay pelo WhatsApp/e-mail e fica no link do cliente."}</dd></div>
+              <div><dt>Linha digitável</dt>{paid ? <dd>Parcela quitada</dd>
+                : item.digitable_line ? <dd className="stub-line">{item.digitable_line}</dd>
+                : <dd>{qr ? "Escaneie o QR code ao lado para abrir o boleto desta parcela." : "O boleto desta parcela é enviado pela CredMaisPay por WhatsApp ou e-mail e fica no link do cliente."}</dd>}</div>
             </dl>
             {qr && !paid ? <div className="stub-qr" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code do boleto" /> : null}
           </div>
