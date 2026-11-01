@@ -272,7 +272,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .search-form input { width: 100%; max-width: 330px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; font-size: 11px; }
 .skip-link { position: absolute; left: 12px; top: -48px; z-index: 50; padding: 8px 14px; border-radius: 8px; background: var(--ink, #111); color: #fff; font-weight: 600; }
 .skip-link:focus { top: 12px; }
-.screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.screen-reader-only { position: absolute; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 @media (max-width: 1120px) {
   .content-grid { grid-template-columns: minmax(0, 1.25fr) minmax(280px, .9fr); }
@@ -1249,7 +1249,7 @@ details > summary { font-size: 11px; }
   .page-content table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .page-content .overflow-x-auto > table { display: table; }
   .page-content table:not(.overflow-x-auto > table) { min-width: 0 !important; width: auto; }
-  .dashboard-shell { overflow-x: clip; }
+  .dashboard-shell { position: relative; overflow-x: clip; }
   .chip-row { max-width: 100%; }
   .panel, .detail-card, .form-panel { max-width: 100%; }
   .page-heading { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; }
