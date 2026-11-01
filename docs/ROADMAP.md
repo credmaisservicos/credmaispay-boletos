@@ -14,6 +14,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Relatórios financeiros mensais e carteira por faixa de atraso, com CSV.
 - Portal do cliente final por link seguro (carnê, boletos, linha digitável, valor atualizado, Pix da entrada).
 - Renegociação de dívidas (acordos) preservando o repasse da loja.
+- Central de notificações, papéis da equipe do operador e contrato com aceite digital.
 
 ## Novos módulos
 
@@ -22,10 +23,10 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 3. Renegociação de dívidas com acordo e aprovação humana (feito, com lembretes, vencidas e carnê) (G).
 4. Juros e multa por atraso configuráveis (feito; aplicação no boleto depende do banco) (M).
 5. Portal do cliente final: carnê, segunda via e Pix por link seguro (feito; 2ª via com novo boleto depende do banco) (G).
-6. Contrato do crediário com aceite digital do cliente e registro de evidências (G).
+6. Contrato do crediário com aceite digital do cliente e registro de evidências (feito) (G).
 7. Relatórios financeiros: receita da CredMaisPay, inadimplência, carteira por loja (feito) (M).
-8. Central de notificações dentro do sistema (sininho) para loja e operador (M).
-9. Equipe do operador com papéis: analista, financeiro, administrador (M).
+8. Central de notificações dentro do sistema (sininho) para loja e operador (feito) (M).
+9. Equipe do operador com papéis: analista, financeiro, administrador (feito) (M).
 10. Lista de restrição interna de CPFs, marcada manualmente, com aviso na análise (M).
 11. Comunicação com o cliente: modelos de e-mail e WhatsApp editáveis pelo operador (M).
 12. Cobrança extrajudicial: fila de cobrança manual com tarefas e histórico de contato (G).
