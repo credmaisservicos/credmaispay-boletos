@@ -40,7 +40,7 @@ const empty = (r) => r.ok && Array.isArray(r.data) && r.data.length === 0;
 try {
   group("Contrato do cliente (minuta jurídica)");
   const admin = await makeOperator("admin", "admin"); const A = admin.session;
-  const storeId = (await rpc(A, "register_store", { p_data: { name: `Loja Teste QA ${tag}`, slug: `loja-teste-qa-${tag}`, person_type: "pj", cnpj: "11222333000181", legal_name: "Loja Teste QA Ltda", segment: "otica", responsible_name: "Maria QA", responsible_cpf: "52998224725", responsible_phone: "11988887777", phone: "1133334444", email: "loja@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data;
+  const storeId = (await rpc(A, "register_store", { p_data: { name: `Loja Teste QA ${tag}`, slug: `loja-teste-qa-${tag}`, person_type: "pj", cnpj: "11444777000161", legal_name: "Loja Teste QA Ltda", segment: "otica", responsible_name: "Maria QA", responsible_cpf: "52998224725", responsible_phone: "11988887777", phone: "1133334444", email: "loja@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data;
   const st = await makeUser("loja-admin");
   await rpc(A, "assign_store_membership", { p_user_id: st.id, p_store_id: storeId, p_role: "store_admin" });
   const S = st.session;
@@ -56,7 +56,7 @@ try {
   check("nenhum campo sem preencher", contract.length > 1000 && !contract.includes("{{"), contract.match(/\{\{\w+\}\}/)?.[0] ?? "");
   check("informa valor financiado, acréscimo e total a prazo", contract.includes("Valor parcelado: R$ 900,00") && contract.includes("Total a prazo (entrada + parcelas): R$"));
   check("informa taxa efetiva mensal e anual", /Taxa efetiva: \d+,\d{2}% ao mês \(\d+,\d{2}% ao ano\)/.test(contract), contract.match(/Taxa efetiva:[^\n]*/)?.[0] ?? "");
-  check("identifica loja com CNPJ e endereço", contract.includes("CNPJ 11.222.333/0001-81") && contract.includes("Praça da Sé"));
+  check("identifica loja com CNPJ e endereço", contract.includes("CNPJ 11.444.777/0001-61") && contract.includes("Praça da Sé"));
   check("identifica cliente com endereço", contract.includes("CEP 01001-000"));
   console.log("\n" + (contract.match(/2\. VALORES[\s\S]*?3\. PAGAMENTO/)?.[0] ?? ""));
 } catch (error) {
