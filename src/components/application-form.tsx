@@ -80,6 +80,14 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles(files), []);
   const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
   const requested = (group: string) => requestedDocuments.includes(group);
+  // Resubmission with specific documents requested: show only those (data sections stay collapsed).
+  const focus = resubmission && requestedDocuments.length > 0;
+  const showDoc = (group: string) => !focus || requested(group);
+  const phoneSlots = focus ? [
+    ...(requested("identity") ? ["identity"] : []), ...(requested("address") ? ["address"] : []),
+    ...(requested("bank_statement") ? ["bank_statement_1", "bank_statement_2", "bank_statement_3"] : []),
+    ...(requested("income") || requested("other") ? ["payslip"] : []),
+  ] : undefined;
   const formRef = useRef<HTMLFormElement>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
@@ -314,6 +322,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   return <form ref={formRef} className="application-form" onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
     {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste computador ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     <fieldset disabled={busy} className="application-fieldset">
+      <details open={!focus} className={focus ? "data-sections is-collapsible" : "data-sections"}>
+      <summary>Precisa corrigir algum dado do cliente ou da proposta? Abrir os campos</summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
@@ -370,18 +380,19 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         <p className="form-hint">O acréscimo incide sobre o valor integral da venda em cada parcela. A entrada reduz o saldo parcelado, mas não altera a base da taxa.</p>
         <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>
       </section>
+      </details>
 
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Máximo de 20 MB por arquivo."}</p></div></div>
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
-        <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} />
+        <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
         <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Arquivos do computador"}</summary><div className="documents-form-grid">
-          <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} />
-          <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} />
-          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
-          <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} />
-          <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} />
+          {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} />}
+          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} />}
+          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
+          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} />}
+          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} />}
         </div></details>
       </section>
 

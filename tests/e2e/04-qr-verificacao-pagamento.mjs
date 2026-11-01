@@ -81,6 +81,7 @@ try {
   check("loja não altera os documentos pedidos", !(await rpc(S, "set_requested_documents", { p_application_id: app.id, p_types: [] })).ok);
   const complement = await page(STORE_HOST, `/loja/solicitacoes/nova?retomar=${app.id}`, S);
   check("ficha de complemento destaca o que foi pedido", complement.text.includes("A análise pediu") && complement.text.includes("os três extratos") && complement.text.includes("Pedido pela análise"));
+  check("complemento mostra só os documentos pedidos", complement.text.includes("Precisa corrigir algum dado") && complement.text.includes('name="bank_statement_1"') && !complement.text.includes('name="identity"') && !complement.text.includes('name="address"'));
   const detailStore = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
   check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("Documentos pedidos"));
   check("administrador define validade padrão", (await rpc(A, "set_approval_validity", { p_days: 10 })).ok && !(await rpc(AN, "set_approval_validity", { p_days: 3 })).ok);

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Radio } from "lucide-react";
+import { Bell, CheckCheck, Radio, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 
@@ -36,7 +36,8 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [toast, setToast] = useState<InboxItem | null>(null);
+  // Stack of live pop-ups (newest on top, up to 3); each closes by itself after 8 s.
+  const [toasts, setToasts] = useState<InboxItem[]>([]);
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">("default");
 
   useEffect(() => {
@@ -67,7 +68,8 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           if (entry?.id) {
             setItems((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 12));
             if (!entry.read_at) setUnreadCount((count) => count + 1);
-            setToast(entry);
+            setToasts((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 3));
+            window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== entry.id)), 8000);
             // New request for the operator: short beep and a flashing tab title until the tab is focused.
             if (area === "operator" && entry.event_type === "application.submitted") alertNewRequest();
             if ("Notification" in window && Notification.permission === "granted") {
@@ -81,8 +83,6 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
                 router.push(notificationHref(entry, area));
               };
             }
-            if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => setToast(null), 7000);
           }
           router.refresh();
         })
@@ -110,7 +110,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       setUnreadCount((count) => Math.max(0, count - 1));
     }
     setOpen(false);
-    setToast(null);
+    setToasts((current) => current.filter((candidate) => candidate.id !== item.id));
     router.push(notificationHref(item, area));
   }
 
@@ -145,8 +145,10 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
     <span className={`live-indicator ${connected ? "is-live" : ""}`} title={connected ? "Atualização em tempo real ativa" : "Atualização em tempo real indisponível"}>
       <Radio size={13} /> {connected ? "Ao vivo" : "Conectando"}
     </span>
-    {toast && <button className="live-toast" type="button" onClick={() => void openNotification(toast)} role="status" aria-live="polite">
-      <span className="live-toast-dot" /><span>{notificationCopy(toast, area)}</span><small>Abrir</small>
-    </button>}
+    {toasts.length > 0 && <div className="live-toasts" role="status" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className="live-toast">
+      <span className="live-toast-dot" />
+      <button type="button" className="live-toast-body" onClick={() => void openNotification(toast)}><span>{notificationCopy(toast, area)}</span><small>Abrir</small></button>
+      <button type="button" className="live-toast-close" aria-label="Fechar aviso" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}><X size={14} /></button>
+    </div>)}</div>}
   </>;
 }

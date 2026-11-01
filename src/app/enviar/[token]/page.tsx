@@ -8,9 +8,10 @@ export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", r
 type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[] };
 
 /** Page opened on the phone from the QR code: take photos of the customer's documents. */
-export default async function PhoneUploadPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function PhoneUploadPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pedidos?: string }> }) {
   await connection();
   const { token } = await params;
+  const only = ((await searchParams).pedidos ?? "").split(",").filter((slot) => /^[a-z_0-9]{3,20}$/.test(slot));
   const config = getPublicSupabaseConfig();
   let info: SessionInfo | null = null;
   if (config && /^[A-Za-z0-9_-]{40,60}$/.test(token)) {
@@ -26,7 +27,7 @@ export default async function PhoneUploadPage({ params }: { params: Promise<{ to
       <h1>Enviar documentos</h1>
       {!info ? <p>Este QR code expirou ou não é válido. Peça para a loja gerar outro na tela da ficha.</p> : <>
         <p>Loja <strong>{info.store_name}</strong>. Tire a foto de cada documento com boa luz, sem cortes. As fotos aparecem na hora na ficha da loja.</p>
-        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} />
+        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} />
       </>}
     </section>
     <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredMaisPay. Este link vale 30 minutos. <a href="/privacidade">Política de privacidade</a></p>

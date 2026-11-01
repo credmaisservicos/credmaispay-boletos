@@ -140,7 +140,10 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
 
   if (existingCustomer) {
     customerId = existingCustomer.id;
-    const { error } = await client.from("customers").update(customerValues).eq("id", customerId);
+    // The CPF identifies the customer and is not updatable (column privilege): never send it here.
+    const { cpf: _cpf, ...updatable } = customerValues;
+    void _cpf;
+    const { error } = await client.from("customers").update(updatable).eq("id", customerId);
     if (error) return { ok: false, message: error.code === "55000" ? "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." : "Não foi possível atualizar os dados deste cliente." };
   } else {
     const { data: createdCustomer, error } = await client.from("customers")

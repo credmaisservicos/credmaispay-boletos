@@ -13,7 +13,7 @@ export type PhoneFile = { object_path: string; mime_type: string; file_size_byte
  * phone" (QR code). Photos taken on the phone show up here (polling the session files, readable only
  * by this store) and are used in place of the file fields at submit.
  */
-export function PhoneUploadPanel({ onFiles, onModeChange }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void }) {
+export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void; slots?: string[] }) {
   const [mode, setMode] = useState<"here" | "phone">("here");
   const [qr, setQr] = useState<string | null>(null);
   const [url, setUrl] = useState("");
@@ -29,9 +29,11 @@ export function PhoneUploadPanel({ onFiles, onModeChange }: { onFiles: (files: R
     const result = await createUploadSession();
     setBusy(false);
     if (!result.ok || !result.url || !result.sessionId) { setMessage(result.message ?? "Não foi possível gerar o QR code."); return; }
-    setUrl(result.url);
+    // When only some documents were requested, the phone shows only those.
+    const link = slots?.length ? `${result.url}?pedidos=${slots.join(",")}` : result.url;
+    setUrl(link);
     setSessionId(result.sessionId);
-    setQr(await QRCode.toDataURL(result.url, { margin: 1, width: 220 }));
+    setQr(await QRCode.toDataURL(link, { margin: 1, width: 220 }));
   }
 
   useEffect(() => {

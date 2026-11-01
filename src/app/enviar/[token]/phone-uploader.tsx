@@ -18,7 +18,8 @@ const ERRORS: Record<string, string> = {
 };
 
 /** One button per document: opens the camera, shrinks the photo and sends it. */
-export function PhoneUploader({ token, initial, expiresAt }: { token: string; initial: string[]; expiresAt: string }) {
+export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token: string; initial: string[]; expiresAt: string; only?: string[] }) {
+  const slots = only.length ? SLOTS.filter((item) => only.includes(item.slot)) : SLOTS;
   const [done, setDone] = useState<Set<string>>(new Set(initial));
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -43,7 +44,7 @@ export function PhoneUploader({ token, initial, expiresAt }: { token: string; in
   }
 
   return <div className="phone-upload">
-    <ul>{SLOTS.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
+    <ul>{slots.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
       <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {label}</span>
       <label className="button-secondary">
         {busy === slot ? <LoaderCircle size={14} className="spin" /> : done.has(slot) ? "Trocar" : "Tirar foto"}
@@ -51,6 +52,6 @@ export function PhoneUploader({ token, initial, expiresAt }: { token: string; in
       </label>
     </li>)}</ul>
     {message && <p className="form-error" role="alert">{message}</p>}
-    <p className="form-microcopy">{done.size} de {SLOTS.length} enviados · válido até {new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}. Quando terminar, a loja confere e envia a ficha.</p>
+    <p className="form-microcopy">{slots.filter((item) => done.has(item.slot)).length} de {slots.length} enviados · válido até {new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}. Quando terminar, a loja confere e envia a ficha.</p>
   </div>;
 }
