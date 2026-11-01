@@ -8,14 +8,14 @@ const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
 const call = async (key, name, body) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const t = await r.text(); let data = null; const startedAt = new Date().toISOString();
-try { data = t ? JSON.parse(t) : null; } catch { data = t; }
+  const t = await r.text(); let data = null; try { data = t ? JSON.parse(t) : null; } catch { data = t; }
   return { ok: r.ok, status: r.status, data };
 };
 const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
 console.log("\n## App do cliente");
+const startedAt = new Date().toISOString();
 try {
   for (const path of ["/cliente", "/cliente/manifest.webmanifest"]) {
     const r = await fetch(`${STORE}${path}`, { redirect: "manual" });
