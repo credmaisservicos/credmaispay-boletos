@@ -13,9 +13,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Leia `PRODUCT.md` e `docs/SETUP.md` antes de mudar fluxos de negócio ou provisionamento.
 - Preserve o isolamento multi-loja no Postgres com RLS. Toda nova tabela precisa de política e teste manual de acesso antes de produção.
 - Use `requireRole()` em páginas e valide papéis novamente em cada Server Action. Nunca confie no menu ou em um UUID recebido do browser como autorização.
-- Não use a chave secreta do Supabase no cliente. A chave admin serve apenas a convites, aos workers autenticados do cron, ao webhook assinado do banco CredMaisPay (`/api/webhooks/credmaispay`) e a gravar no banco o Pix criado pelo servidor (`src/lib/bank/*-charge.ts`), depois de confirmar o acesso com a sessão do usuário.
+- Não use a chave secreta do Supabase no cliente. A chave admin serve apenas a convites, aos workers autenticados do cron, ao webhook assinado do banco CredMaisPay (`/api/webhooks/credmaispay`) a gravar no banco o Pix criado pelo servidor (`src/lib/bank/*-charge.ts`) e a assinar a URL curta de documento (`/api/documentos/[id]`), sempre depois de confirmar o acesso com a sessão do usuário (e, no documento, registrar a auditoria).
 - Dinheiro é salvo em centavos inteiros. Percentuais ficam em basis points; a decisão guarda a taxa aplicada e o total exato das parcelas.
-- Documentos de crédito ficam no bucket privado. Só exiba arquivos pela rota de documento com autorização, URL assinada curta e evento de auditoria.
+- Documentos de crédito ficam no bucket privado. Só exiba arquivos pela rota de documento com autorização, URL assinada curta e evento de auditoria; documentos registrados não podem ser lidos direto do Storage.
 - Alterações de banco entram em migration. Não publique, migre o banco remoto nem execute operações no VPS sem instrução explícita do usuário.
 - Decisão de crédito sempre é humana. Não adicione pontuação automática, bloqueio ou consulta externa sem definir produto e contrato.
 - Use `pnpm lint`, `pnpm typecheck` e `pnpm build` para verificar alterações. Não crie nem execute testes automatizados sem pedido.

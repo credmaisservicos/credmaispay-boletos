@@ -7,8 +7,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export type StoreFeeChargeResult = "created" | "active" | "not_open" | "not_configured" | "failed";
 
 /**
- * Creates the CredMaisPay Pix charge for a store's monthly fee and attaches it to the fee. Runs under
- * the caller's session (store admin/staff of that store, or operator); the database re-checks access.
+ * Creates the CredMaisPay Pix charge for a store fee (setup or monthly). The fee is read with the
+ * caller's session (RLS proves access); only the server attaches the charge, with the service role.
  */
 export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string): Promise<StoreFeeChargeResult> {
   const config = getBankConfig();
@@ -41,6 +41,10 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
       p_fee_id: fee.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt,
     });
     if (error) {
+      if (error.code === "22023") {
+        const { data: current } = await client.from("store_fees").select("charge_id, charge_expires_at").eq("id", fee.id).maybeSingle();
+        if (current?.charge_id && current.charge_expires_at && new Date(current.charge_expires_at).getTime() > Date.now()) return "active";
+      }
       logger.error({ code: error.code, feeId }, "Failed to attach store fee charge");
       return "failed";
     }

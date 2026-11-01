@@ -111,6 +111,7 @@ export async function POST(request: Request) {
   // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
+  await removeOrphanUploads(admin);
 
   // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
   // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
@@ -163,6 +164,17 @@ export async function POST(request: Request) {
   }));
 
   return NextResponse.json({ claimed: jobs.length, sent: outcomes.filter((outcome) => outcome === "sent").length, failed: outcomes.filter((outcome) => outcome === "failed").length });
+}
+
+/** Deletes uploads never registered as documents (abandoned or duplicated submissions, older than a day). */
+async function removeOrphanUploads(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("orphan_document_objects", { p_limit: 100 });
+  if (error) { logger.error({ code: error.code }, "Failed to list orphan uploads"); return; }
+  const names = ((data ?? []) as { object_name: string }[]).map((row) => row.object_name);
+  if (!names.length) return;
+  const { error: removeError } = await admin.storage.from("application-documents").remove(names);
+  if (removeError) logger.error({ count: names.length }, "Failed to remove orphan uploads");
+  else logger.info({ count: names.length }, "Removed orphan uploads");
 }
 
 type OperatorAlert = {

@@ -19,7 +19,16 @@ type InitialValues = Partial<Record<
 >>;
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
-type Props = { initialRequestKey?: string; initialValues?: InitialValues; defaultPaymentRatesBps: Record<PaymentFrequency, number>; today: string };
+type Props = {
+  initialRequestKey?: string;
+  initialValues?: InitialValues;
+  defaultPaymentRatesBps: Record<PaymentFrequency, number>;
+  today: string;
+  /** CredMaisPay commission on the product, shown so the store sees what it receives. */
+  commissionRateBps?: number;
+  /** Resubmission after a request for information: documents already sent stay unless replaced. */
+  existingDocuments?: { label: string; detail?: string }[];
+};
 type ManifestDocument = {
   document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
   file_name: string;
@@ -53,7 +62,8 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today }: Props) {
+export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments }: Props) {
+  const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
   const errorRef = useRef<HTMLDivElement>(null);
@@ -108,23 +118,22 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     if (entryTooHigh) return fail("A entrada precisa ser menor que o valor da venda.", form.elements.namedItem("proposed_entry") as HTMLElement);
 
     const data = new FormData(form);
+    const hasFile = (key: string) => data.get(key) instanceof File && (data.get(key) as File).size > 0;
+    const statementKeys = ["bank_statement_1", "bank_statement_2", "bank_statement_3"];
+    const sendStatements = !resubmission || statementKeys.some(hasFile);
     const fileFields = [
-      { key: "identity", type: "identity" as const, month: null },
-      { key: "address", type: "address" as const, month: null },
-      { key: "bank_statement_1", type: "bank_statement" as const, month: `${String(data.get("bank_month_1"))}-01` },
-      { key: "bank_statement_2", type: "bank_statement" as const, month: `${String(data.get("bank_month_2"))}-01` },
-      { key: "bank_statement_3", type: "bank_statement" as const, month: `${String(data.get("bank_month_3"))}-01` },
-      ...(data.get("payslip") instanceof File && (data.get("payslip") as File).size > 0
-        ? [{ key: "payslip", type: "payslip" as const, month: null }]
-        : []),
-      ...(data.get("other_income") instanceof File && (data.get("other_income") as File).size > 0
-        ? [{ key: "other_income", type: "other_income" as const, month: null }]
-        : []),
+      ...(!resubmission || hasFile("identity") ? [{ key: "identity", type: "identity" as const, month: null }] : []),
+      ...(!resubmission || hasFile("address") ? [{ key: "address", type: "address" as const, month: null }] : []),
+      ...(sendStatements ? [1, 2, 3].map((number) => ({ key: `bank_statement_${number}`, type: "bank_statement" as const, month: `${String(data.get(`bank_month_${number}`))}-01` })) : []),
+      ...(hasFile("payslip") ? [{ key: "payslip", type: "payslip" as const, month: null }] : []),
+      ...(hasFile("other_income") ? [{ key: "other_income", type: "other_income" as const, month: null }] : []),
     ];
-    const bankMonths = ["bank_month_1", "bank_month_2", "bank_month_3"].map((key) => String(data.get(key)));
-    if (new Set(bankMonths).size !== 3) return fail("Escolha três meses diferentes para os extratos bancários.", form.elements.namedItem("bank_month_1") as HTMLElement);
-    const hasIncomeProof = ["payslip", "other_income"].some((key) => data.get(key) instanceof File && (data.get(key) as File).size > 0);
-    if (!hasIncomeProof) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
+    if (sendStatements) {
+      const bankMonths = ["bank_month_1", "bank_month_2", "bank_month_3"].map((key) => String(data.get(key)));
+      if (new Set(bankMonths).size !== 3) return fail("Escolha três meses diferentes para os extratos bancários.", form.elements.namedItem("bank_month_1") as HTMLElement);
+      if (resubmission && !statementKeys.every(hasFile)) return fail("Para trocar os extratos, anexe os três meses.", form.elements.namedItem(statementKeys.find((key) => !hasFile(key))!) as HTMLElement);
+    }
+    if (!resubmission && !hasFile("payslip") && !hasFile("other_income")) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
 
     const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File }[] = [];
     for (const slot of fileFields) {
@@ -220,8 +229,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         <div className="form-grid">
           <div className="form-field"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
           <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
-          <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} required /></div>
-          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={masked(maskPhone)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado para o lembrete de cobrança por WhatsApp.</small></div>
+          <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
+          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={masked(maskPhone)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" /></div>
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" /></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} inputMode="decimal" /></div>
@@ -262,8 +271,9 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
                 <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
                 <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
+                {commissionRateBps > 0 && <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>}
               </dl>
-              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais.</p>
+              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. A loja recebe em repasses, conforme o cliente paga a entrada e as parcelas à CredMaisPay.</p>
             </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
           </aside>
         </div>
@@ -272,11 +282,12 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       </section>
 
       <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>PDF, JPG ou PNG. Máximo de 20 MB por arquivo.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Máximo de 20 MB por arquivo."}</p></div></div>
+        {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         <div className="documents-form-grid">
-          <FileField name="identity" label="RG ou CNH" required />
-          <FileField name="address" label="Comprovante de endereço" required />
-          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
+          <FileField name="identity" label="RG ou CNH" required={!resubmission} />
+          <FileField name="address" label="Comprovante de endereço" required={!resubmission} />
+          {[1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={!resubmission} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
           <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." />
           <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." />
         </div>

@@ -15,11 +15,11 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Identidade da loja</p><h1>Dados da loja</h1><p>Essas informações identificam sua loja no carnê entregue ao cliente.</p></div></div>
-      {!canEdit && <div className="info-banner">Somente o responsável da loja pode alterar estes dados.</div>}
-      {query.salvo && <div className="info-banner">Dados da loja salvos. Os próximos carnês mostrarão as informações atualizadas.</div>}
-      {query.erro === "dados" && <div className="form-error mb-4">Confira os dados preenchidos, o e-mail, o CNPJ e a UF.</div>}
-      {query.erro === "logo" && <div className="form-error mb-4">A logo deve ser PNG, JPG ou WebP e ter até 2 MB.</div>}
-      {query.erro === "salvar" && <div className="form-error mb-4">Não foi possível salvar os dados da loja. Tente novamente.</div>}
+      {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja pode alterar estes dados.</div>}
+      {query.salvo && <div className="info-banner" role="status">Dados da loja salvos. Os próximos carnês mostrarão as informações atualizadas.</div>}
+      {query.erro === "dados" && <div className="form-error mb-4" role="alert">Confira os dados preenchidos, o e-mail, o CNPJ e a UF.</div>}
+      {query.erro === "logo" && <div className="form-error mb-4" role="alert">A logo deve ser PNG, JPG ou WebP e ter até 2 MB.</div>}
+      {query.erro === "salvar" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da loja. Tente novamente.</div>}
 
       <form action={saveStoreBillingProfile} className="store-profile-form">
         <section className="detail-card store-brand-card">

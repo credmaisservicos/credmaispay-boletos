@@ -21,6 +21,10 @@ export async function createEntryCharge(formData: FormData) {
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect(role === "operator" ? "/operador/fila" : "/loja/solicitacoes");
   const back = role === "operator" ? `/operador/solicitacoes/${applicationId.data}` : `/loja/solicitacoes/${applicationId.data}`;
+  if (role !== "operator") {
+    const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
+    if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
+  }
   const result = await issueEntryCharge(context.client, saleId.data);
   revalidatePath(back);
   redirect(result === "created" || result === "active" ? `${back}?entrada=1` : `${back}?erro=entrada-${result}`);

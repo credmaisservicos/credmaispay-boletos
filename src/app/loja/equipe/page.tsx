@@ -29,9 +29,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div></div>
-    {params.convite && <div className="info-banner">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
-    {params.atualizado && <div className="info-banner">Acesso atualizado.</div>}
-    {message && <div className="form-error mb-4">{message}</div>}
+    {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
+    {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
+    {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
     <div className="detail-main">
       <section className="panel">

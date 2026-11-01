@@ -2,13 +2,16 @@ import Link from "next/link";
 import { ApplicationForm } from "@/components/application-form";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
-import { todayInBrazil } from "@/lib/ui/labels";
+import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string }> }) {
   const { client } = await requireStore();
   const { retomar, cliente } = await searchParams;
   let initialRequestKey: string | undefined;
   let initialValues: Record<string, string> | undefined;
+  let resumeStatus: string | undefined;
+  let requestReason: string | undefined;
+  let existingDocuments: { label: string; detail?: string }[] | undefined;
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application } = await client.from("applications")
@@ -22,6 +25,20 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
         .maybeSingle();
       if (customer) {
         initialRequestKey = application.request_key;
+        resumeStatus = application.status;
+        if (application.status === "needs_information") {
+          const [{ data: decision }, { data: documents }] = await Promise.all([
+            client.from("application_decisions").select("reason").eq("application_id", application.id).eq("action", "needs_information")
+              .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+            client.from("application_documents").select("document_type, statement_month").eq("application_id", application.id).eq("active", true)
+              .order("document_type").order("statement_month"),
+          ]);
+          requestReason = decision?.reason ?? undefined;
+          existingDocuments = (documents ?? []).map((document) => ({
+            label: DOCUMENT_LABELS[document.document_type] ?? document.document_type,
+            detail: document.statement_month ? formatMonth(document.statement_month) : undefined,
+          }));
+        }
         initialValues = {
           full_name: customer.full_name,
           cpf: customer.cpf,
@@ -65,19 +82,22 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     }
   }
 
-  const { data: settings } = await client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle();
+  const { data: settings } = await client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle();
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> = settings ? {
     monthly: settings.default_addon_rate_bps,
     weekly: settings.default_weekly_rate_bps,
     fortnightly: settings.default_fortnightly_rate_bps,
   } : DEFAULT_PAYMENT_RATES_BPS;
 
+  const complementing = resumeStatus === "needs_information";
+  const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
   return <div className="page-content">
       <div className="page-heading">
-        <div><p className="eyebrow">{initialRequestKey ? "Complementar solicitação" : "Nova análise"}</p><h1>{initialRequestKey ? "Atualize a proposta" : initialValues?.full_name ? `Nova proposta para ${initialValues.full_name}` : "Cadastrar cliente"}</h1><p>Preencha a ficha e anexe os documentos. O operador recebe o pedido assim que o envio termina.</p></div>
+        <div><p className="eyebrow">{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1><p>{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha a ficha e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p></div>
         <Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="button-secondary">Cancelar</Link>
       </div>
-      {initialRequestKey && <div className="info-banner">Os dados salvos foram preenchidos para facilitar a atualização. Anexe novamente os documentos atuais; os arquivos anteriores ficam registrados no histórico.</div>}
-      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} />
+      {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
+      {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
+      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} />
     </div>;
 }

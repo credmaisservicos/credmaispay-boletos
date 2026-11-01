@@ -3,8 +3,7 @@ import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWar
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { loadApplicationRows } from "@/lib/queries/applications";
-import { selectByIds } from "@/lib/queries/batch";
+import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
 import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -21,19 +20,14 @@ export default async function StoreHomePage() {
     client.rpc("payout_summary", { p_store_id: storeId }),
     client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
-    client.from("store_fees").select("id, amount_cents").eq("store_id", storeId).eq("status", "open").lt("due_on", today),
+    client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
   ]);
 
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
-  const { data: approvals } = await selectByIds<{ application_id: string; valid_until: string; created_at: string }>(
-    client, "application_decisions", "application_id, valid_until, created_at", approvedIds, "application_id", { action: "approved" },
-  );
-  // Latest approval per application decides validity.
-  const validUntil = new Map<string, string>();
-  for (const approval of [...approvals].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
-    if (!validUntil.has(approval.application_id)) validUntil.set(approval.application_id, approval.valid_until);
-  }
+  const validUntil = await loadApprovalValidity(client, approvedIds);
 
+  const dueFees = lateFees.data ?? [];
+  const dueSetup = dueFees.find((fee) => fee.kind === "setup");
   const payoutRows = (payoutSummary.data ?? []) as { status: string; payout_count: number; amount_cents: number }[];
   const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const toReceive = payoutTotal(["pending", "processing", "failed"]);
@@ -45,7 +39,7 @@ export default async function StoreHomePage() {
   const actions = actionable.rows.flatMap((row): ActionItem[] => {
     const name = actionable.customers.get(row.customer_id) ?? "Cliente";
     if (row.status === "needs_information") {
-      return [{ row, name, tone: "info", title: "Operador pediu informações", href: `/loja/solicitacoes/nova?retomar=${row.id}`, cta: "Atualizar" }];
+      return [{ row, name, tone: "info", title: "Operador pediu informações", href: `/loja/solicitacoes/${row.id}`, cta: "Ver pedido" }];
     }
     const until = validUntil.get(row.id);
     if (!until || until < today) return [];
@@ -54,11 +48,12 @@ export default async function StoreHomePage() {
 
   return <div className="page-content">
     <div className="page-heading">
-      <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Propostas que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
+      <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Solicitações que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
       <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link>
     </div>
 
-    {(lateFees.data ?? []).length > 0 && <div className="form-error mb-4">Há {(lateFees.data ?? []).length} mensalidade(s) do sistema em atraso, no total de {formatCents((lateFees.data ?? []).reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
+    {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
+    {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
@@ -105,7 +100,7 @@ export default async function StoreHomePage() {
             return <li key={payout.id}>
               <span className="due-date">{formatDateTime(payout.created_at).slice(0, 5)}</span>
               <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : "Parcela"} · {sale?.protocol ?? ""}</small></span>
-              <span className="text-right"><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão" : status.label}</small></span>
+              <span className="text-right"><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</small></span>
             </li>;
           })}</ul>}
           <Link href="/loja/repasses" className="panel-more">Abrir repasses <ArrowRight size={13} /></Link>

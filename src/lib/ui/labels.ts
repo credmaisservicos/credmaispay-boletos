@@ -3,10 +3,10 @@ export const APPLICATION_STATUS_LABELS: Record<string, string> = {
   submitted: "Aguardando análise",
   in_review: "Em análise",
   needs_information: "Precisa de informação",
-  approved: "Aprovado",
-  rejected: "Recusado",
+  approved: "Aprovada",
+  rejected: "Recusada",
   sale_completed: "Venda concluída",
-  cancelled: "Cancelado",
+  cancelled: "Cancelada",
 };
 
 const APPLICATION_STATUS_CLASSES: Record<string, string> = {
@@ -41,10 +41,10 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
 };
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
-  "application.submitted": "Proposta enviada para análise",
+  "application.submitted": "Solicitação enviada para análise",
   "application.review_started": "Operador iniciou a análise",
-  "application.approved": "Proposta aprovada",
-  "application.rejected": "Proposta recusada",
+  "application.approved": "Solicitação aprovada",
+  "application.rejected": "Solicitação recusada",
   "application.needs_information": "Operador pediu informações",
   "sale.completed": "Venda concluída e parcelas criadas",
   "boleto.registered": "Boleto registrado em uma parcela",
@@ -60,6 +60,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "entry.paid": "Entrada paga à CredMaisPay",
   "installment.paid": "Parcela paga à CredMaisPay",
   "payment.amount_mismatch": "Pagamento com valor diferente (revisão)",
+  "payment.needs_review": "Pagamento em revisão pela CredMaisPay",
   "payout.retry_requested": "Reenvio de repasse solicitado",
   "application.cancelled": "Solicitação cancelada",
   "sale.cancelled": "Venda cancelada",

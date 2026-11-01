@@ -7,7 +7,7 @@ import { formatCents, formatDateTime, isFutureInstant } from "@/lib/ui/labels";
 export type EntrySale = {
   id: string;
   entry_cents: number;
-  entry_status: "not_required" | "pending" | "paid";
+  entry_status: "not_required" | "pending" | "paid" | "cancelled";
   entry_charge_id: string | null;
   entry_pix_copy_paste: string | null;
   entry_charge_expires_at: string | null;
@@ -24,6 +24,7 @@ const ERRORS: Record<string, string> = {
 /** `manual` (operator only) adds the manual write-off for an entry received outside the Pix charge. */
 export function EntryChargeCard({ sale, applicationId, error, manual }: { sale: EntrySale; applicationId: string; error?: string; manual?: { returnTo: string; today: string } }) {
   if (sale.entry_cents <= 0 || sale.entry_status === "not_required") return null;
+  if (sale.entry_status === "cancelled") return <section className="detail-card"><h2>Entrada · {formatCents(sale.entry_cents)}</h2><p className="status-explainer !m-0">Entrada cancelada junto com a venda. Nenhum Pix deve ser pago.</p></section>;
   const active = Boolean(sale.entry_charge_id && sale.entry_pix_copy_paste) && isFutureInstant(sale.entry_charge_expires_at);
 
   return <section className="detail-card">

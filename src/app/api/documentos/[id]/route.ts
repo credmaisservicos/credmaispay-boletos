@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const bucket = "application-documents";
 
@@ -18,7 +19,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { error: auditError } = await context.client.rpc("audit_document_access", { p_document_id: document.id });
   if (auditError) return new Response("Não foi possível registrar o acesso ao documento.", { status: 503 });
 
-  const { data: signed, error: signedError } = await context.client.storage.from(bucket)
+  // Access was proven by RLS (row read with the user session) and recorded above. Registered
+  // documents are not readable directly from Storage, so only the server signs the short URL.
+  const admin = createSupabaseAdminClient();
+  if (!admin) return new Response("Arquivo indisponível.", { status: 503 });
+  const { data: signed, error: signedError } = await admin.storage.from(bucket)
     .createSignedUrl(document.object_path, 60);
   if (signedError || !signed?.signedUrl) return new Response("Arquivo indisponível.", { status: 404 });
 

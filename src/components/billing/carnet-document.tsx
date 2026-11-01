@@ -138,9 +138,9 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </section>
 
       <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos em nome da CredMaisPay; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.</p>
-      {installments.some((item) => item.digitable_line) && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
+      {installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>
-        {installments.filter((item) => item.digitable_line).map((item) => <p key={item.id}><strong>Parcela {item.installment_number}:</strong> {item.digitable_line}</p>)}
+        {installments.filter((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled").map((item) => <p key={item.id}><strong>Parcela {item.installment_number}:</strong> {item.digitable_line}</p>)}
       </section>}
     </article>
   </div>;

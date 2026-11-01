@@ -34,18 +34,18 @@ export default async function StoreCustomerPage({ params }: { params: Promise<{ 
 
   return <div className="page-content">
     <div className="page-heading">
-      <div><p className="eyebrow">Ficha do cliente</p><h1>{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cliente desde {formatDateTime(customer.created_at)}</p></div>
+      <div><p className="eyebrow">Ficha do cliente</p><h1>{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cliente desde {formatDay(customer.created_at.slice(0, 10))}</p></div>
       <div className="inline-actions">
         <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
-        <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova proposta</Link>
+        <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>
       </div>
     </div>
 
     <div className="detail-main">
       <div>
         <section className="detail-card">
-          <h2>Propostas e compras</h2><p>{applications?.length ?? 0} proposta(s) nesta loja.</p>
-          {(applications ?? []).length === 0 && <p className="text-xs text-muted">Nenhuma proposta ainda.</p>}
+          <h2>Solicitações e compras</h2><p>{applications?.length ?? 0} solicitação(ões) nesta loja.</p>
+          {(applications ?? []).length === 0 && <p className="text-xs text-muted">Nenhuma solicitação ainda.</p>}
           {(applications ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[560px]">
             <thead><tr><th>Protocolo</th><th>Proposta</th><th>Status</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
             <tbody>{applications!.map((application) => {
@@ -63,7 +63,7 @@ export default async function StoreCustomerPage({ params }: { params: Promise<{ 
 
       <aside className="side-stack">
         <section className="detail-card">
-          <h2>Situação das parcelas</h2><p>Compras concluídas nesta loja.</p>
+          <h2>Situação das parcelas</h2><p>Compras concluídas nesta loja. A cobrança é feita pela CredMaisPay.</p>
           <div className="detail-data-grid">
             <Data label="Em aberto" value={`${formatCents(sum(open))} · ${open.length} parcela(s)`} />
             <Data label="Vencidas" value={overdue.length ? `${formatCents(sum(overdue))} · ${overdue.length} parcela(s)` : "Nenhuma"} />
@@ -72,7 +72,7 @@ export default async function StoreCustomerPage({ params }: { params: Promise<{ 
           </div>
         </section>
         <section className="detail-card">
-          <h2>Dados cadastrais</h2><p>Atualizados a cada nova proposta.</p>
+          <h2>Dados cadastrais</h2><p>Atualizados a cada nova solicitação.</p>
           <div className="detail-data-grid">
             <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
             <Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} /><Data label="Profissão" value={customer.occupation ?? "—"} />

@@ -18,21 +18,23 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data: fees, error }, { data: settings }, { data: store }] = await Promise.all([
-    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at, boleto_url, digitable_line, paid_at")
+    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at, boleto_url, digitable_line, paid_at, created_at")
       .eq("store_id", storeId).order("due_on", { ascending: false }).limit(36),
-    client.from("platform_settings").select("monthly_fee_cents, setup_fee_cents, trial_days").eq("singleton", true).maybeSingle(),
-    client.from("stores").select("created_at").eq("id", storeId).maybeSingle(),
+    client.from("platform_settings").select("monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days").eq("singleton", true).maybeSingle(),
+    client.from("stores").select("billing_start_on").eq("id", storeId).maybeSingle(),
   ]);
   const open = (fees ?? []).filter((fee) => fee.status === "open");
-  const billingStart = store?.created_at
-    ? addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at)), Number(settings?.trial_days ?? 30))
-    : null;
+  // Fixed at registration (stores.billing_start_on); later changes to the free period do not move it.
+  const billingStart: string | null = store?.billing_start_on ?? null;
+  const toBrazilDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  // Same rule as the database: blocked after due date (or charge creation, if later) + grace days.
+  const blockOn = (fee: { due_on: string; created_at: string }) => addDays([fee.due_on, toBrazilDay(fee.created_at)].sort().at(-1)!, Number(settings?.setup_block_days ?? 7) + 1);
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, setup de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${formatCents(Number(settings.monthly_fee_cents))} por mês` : ""}.</p></div></div>
-    {blocked && <div className="form-error mb-4"><strong>Loja bloqueada:</strong> o setup do sistema está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
-    {params.pix && <div className="info-banner">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
-    {params.erro && ERRORS[params.erro] && <div className="form-error mb-4">{ERRORS[params.erro]}</div>}
+    {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> o setup do sistema está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
+    {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
+    {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}
     {error && <ErrorNote>Não foi possível carregar as mensalidades.</ErrorNote>}
 
     {open.length === 0 && !error && <section className="detail-card mb-3"><p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem o setup e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p></section>}
@@ -41,7 +43,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       const pixActive = Boolean(fee.pix_copy_paste) && isFutureInstant(fee.charge_expires_at);
       return <section key={fee.id} className={`detail-card mb-3 ${overdue ? "fee-overdue" : "action-card"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p className="mt-1.5 text-[11px] text-muted">{formatCents(Number(fee.amount_cents))} · vence em {formatDay(fee.due_on)}{overdue ? " · em atraso" : ""}</p></div>
+          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p className="mt-1.5 text-[11px] text-muted">{formatCents(Number(fee.amount_cents))} · vence em {formatDay(fee.due_on)}{overdue ? " · em atraso" : ""}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-[11px] font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
           <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
         </div>
         <div className="fee-pay">

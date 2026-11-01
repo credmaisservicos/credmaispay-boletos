@@ -3,9 +3,12 @@ import { CarnetDocument, type CarnetCustomer, type CarnetInstallment, type Carne
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { requireRole } from "@/lib/auth/access";
+import { requireStore } from "@/lib/store/context";
 
 export default async function SaleCarnetPage({ params }: { params: Promise<{ saleId: string }> }) {
-  const { client, membership } = await requireRole(["operator", "store_admin", "store_staff"]);
+  const roleContext = await requireRole(["operator", "store_admin", "store_staff"]);
+  // Store users: same block rule as the store area (overdue setup redirects to the fee page).
+  const { client, membership } = roleContext.membership.role === "operator" ? roleContext : await requireStore();
   const { saleId } = await params;
 
   let saleQuery = client.from("sales")

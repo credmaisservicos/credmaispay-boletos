@@ -48,6 +48,10 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string): 
       p_expires_at: charge.expiresAt,
     });
     if (error) {
+      if (error.code === "22023") {
+        const { data: current } = await client.from("sales").select("entry_charge_id, entry_charge_expires_at").eq("id", sale.id).maybeSingle();
+        if (current?.entry_charge_id && current.entry_charge_expires_at && new Date(current.entry_charge_expires_at).getTime() > Date.now()) return "active";
+      }
       logger.error({ code: error.code, saleId }, "Failed to attach entry charge");
       return "failed";
     }

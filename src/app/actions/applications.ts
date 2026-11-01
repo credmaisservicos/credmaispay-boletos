@@ -8,6 +8,7 @@ import { findOrInviteUser } from "@/lib/auth/invite";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { isValidCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
@@ -30,7 +31,7 @@ const draftSchema = z.object({
   request_key: z.uuid(),
   full_name: z.string().trim().min(2).max(180),
   cpf: z.string().transform((value) => value.replace(/\D/g, "")).refine(validCpf, "Informe um CPF válido."),
-  birth_date: z.string().refine((value) => !Number.isNaN(Date.parse(value)), "Informe a data de nascimento."),
+  birth_date: z.iso.date("Informe a data de nascimento.").refine((value) => value >= "1900-01-01" && value < todayInBrazil(), "Informe uma data de nascimento válida."),
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 10 || value.length === 11, "Informe um telefone com DDD."),
   email: z.email(),
   postal_code: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 8, "Informe o CEP com 8 dígitos."),
@@ -47,7 +48,7 @@ const draftSchema = z.object({
   proposed_entry: z.string().transform((value) => value ? moneyToCents(value) : 0).refine((value) => Number.isFinite(value) && value >= 0, "Confira o valor da entrada."),
   proposed_installment_count: z.string().transform(Number).refine((value) => Number.isInteger(value) && value >= 1 && value <= 48, "Escolha de 1 a 48 parcelas."),
   proposed_payment_frequency: z.enum(PAYMENT_FREQUENCIES),
-  proposed_first_due_on: z.string().refine((value) => !Number.isNaN(Date.parse(value)), "Informe o vencimento da primeira parcela."),
+  proposed_first_due_on: z.iso.date("Informe o vencimento da primeira parcela.").refine((value) => value >= todayInBrazil(), "O primeiro vencimento precisa ser hoje ou depois."),
   sale_description: z.string().trim().max(240),
   customer_waiting: z.string().transform((input) => input === "yes"),
   consent: z.string().refine((input) => input === "yes", "Confirme que o cliente autorizou o uso dos dados para análise."),
@@ -139,7 +140,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (existingCustomer) {
     customerId = existingCustomer.id;
     const { error } = await client.from("customers").update(customerValues).eq("id", customerId);
-    if (error) return { ok: false, message: "Não foi possível atualizar os dados deste cliente." };
+    if (error) return { ok: false, message: error.code === "55000" ? "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." : "Não foi possível atualizar os dados deste cliente." };
   } else {
     const { data: createdCustomer, error } = await client.from("customers")
       .insert({ ...customerValues, store_id: storeId, created_by: context.user.id })
@@ -166,7 +167,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
 
   if (previous) {
     const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
-    if (error) return { ok: false, message: "Não foi possível atualizar a proposta. Tente novamente." };
+    if (error) return { ok: false, message: error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
     return { ok: true, applicationId: previous.id, storeId };
   }
 
@@ -193,21 +194,12 @@ export async function submitDraftApplication(applicationId: string, documents: u
     return { ok: false, message: "Sua sessão expirou. Entre novamente para enviar." };
   }
   const idResult = z.uuid().safeParse(applicationId);
-  const documentsResult = z.array(documentSchema).min(6).max(7).safeParse(documents);
+  const documentsResult = z.array(documentSchema).max(7).safeParse(documents);
   if (!idResult.success || !documentsResult.success) return { ok: false, message: "Os documentos enviados não passaram na validação. Revise os arquivos e tente novamente." };
 
   const prefix = `${context.membership.store_id}/${applicationId}/`;
   if (documentsResult.data.some((document) => !document.object_path.startsWith(prefix))) {
     return { ok: false, message: "Um documento não pertence a esta solicitação." };
-  }
-  const statements = documentsResult.data.filter((document) => document.document_type === "bank_statement");
-  const income = documentsResult.data.filter((document) => ["payslip", "other_income"].includes(document.document_type));
-  const months = new Set(statements.map((document) => document.statement_month));
-  if (documentsResult.data.filter((document) => document.document_type === "identity").length !== 1
-    || documentsResult.data.filter((document) => document.document_type === "address").length !== 1
-    || statements.length !== 3 || months.size !== 3 || income.length < 1
-    || documentsResult.data.some((document) => document.document_type === "bank_statement" && !/^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""))) {
-    return { ok: false, message: "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda." };
   }
 
   const { data: application } = await context.client.from("applications")
@@ -215,6 +207,23 @@ export async function submitDraftApplication(applicationId: string, documents: u
   if (application?.status === "submitted") return { ok: true };
   if (!application || !["draft", "needs_information"].includes(application.status)) {
     return { ok: false, message: "A solicitação não está disponível para envio." };
+  }
+
+  // First submission: the full set. Resubmission: only the replaced groups, each one complete;
+  // the database keeps the other active documents and checks the final set.
+  const list = documentsResult.data;
+  const count = (types: string[]) => list.filter((document) => types.includes(document.document_type)).length;
+  const statements = list.filter((document) => document.document_type === "bank_statement");
+  const months = new Set(statements.map((document) => document.statement_month));
+  const statementsOk = statements.length === 3 && months.size === 3
+    && statements.every((document) => /^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""));
+  const valid = application.status === "draft"
+    ? list.length >= 6 && count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
+    : count(["identity"]) <= 1 && count(["address"]) <= 1 && (statements.length === 0 || statementsOk) && count(["payslip", "other_income"]) <= 2;
+  if (!valid) {
+    return { ok: false, message: application.status === "draft"
+      ? "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."
+      : "Revise os documentos: para trocar os extratos, envie os três meses diferentes." };
   }
 
   const { error } = await context.client.rpc("submit_application", {

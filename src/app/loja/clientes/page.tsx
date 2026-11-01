@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, UserRound } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { searchTerm } from "@/lib/queries/applications";
 import { selectByIds } from "@/lib/queries/batch";
 import { requireStore } from "@/lib/store/context";
 import { formatCpf, formatDateTime } from "@/lib/ui/labels";
@@ -11,8 +12,12 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
-  const { data: customers, error } = await client.from("customers").select("id, full_name, cpf, phone, city, created_at")
+  let customerQuery = client.from("customers").select("id, full_name, cpf, phone, city, created_at")
     .eq("store_id", storeId).order("full_name", { ascending: true }).limit(1000);
+  // Search runs in the database so older customers are found beyond the first 1000.
+  const term = searchTerm(rawQuery);
+  if (term) customerQuery = customerQuery.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
+  const { data: customers, error } = await customerQuery;
   // Proposals of the listed customers only, in batches (responses are capped at max_rows).
   const { data: applications } = await selectByIds<{ customer_id: string; status: string; created_at: string }>(
     client, "applications", "customer_id, status, created_at", (customers ?? []).map((customer) => customer.id), "customer_id",
@@ -28,16 +33,17 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     || (digits.length >= 3 && customer.cpf.includes(digits)));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de propostas e compras.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja · até 1000 em ordem alfabética</p></div><span className="count-pill">{rows.length}</span></div>
       <form method="get" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="customer-search">Buscar por nome ou CPF</label>
         <input id="customer-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome ou CPF" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        {rawQuery && <Link className="button-secondary" href="/loja/clientes">Limpar</Link>}
       </form>
       {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">{q ? "Nenhum cliente corresponde à busca." : "Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira proposta."}</p>}
+      {!error && rows.length === 0 && <p className="empty-state">{q ? "Nenhum cliente corresponde à busca." : "Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira solicitação."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente</th><th>Contato</th><th>Propostas</th><th>Última proposta</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((customer) => {

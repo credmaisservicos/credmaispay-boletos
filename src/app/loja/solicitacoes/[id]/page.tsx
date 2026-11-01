@@ -8,7 +8,8 @@ import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-char
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
-import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
+import { addDays } from "@/lib/ui/dates";
+import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 
@@ -40,6 +41,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
+  const { data: feeSettings } = application.status === "approved"
+    ? await client.from("platform_settings").select("commission_rate_bps").eq("singleton", true).maybeSingle()
+    : { data: null };
   const { data: installments } = sale
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line")
       .eq("sale_id", sale.id).order("installment_number", { ascending: true })
@@ -67,15 +71,15 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
     {venda && <div className="info-banner" role="status">Venda concluída. As parcelas foram criadas; a entrada é cobrada pela CredMaisPay por Pix (código abaixo, quando disponível).</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
-    {cancelado && <div className="info-banner">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
-    {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
-    {erro === "venda" && <div className="form-error mb-4">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
-    {application.status === "needs_information" && <div className="info-banner">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Atualize os dados ou documentos e envie novamente.</div>}
+    {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
+    {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
+    {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
+    {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
 
     <div className="detail-main">
       <div>
         <section className="detail-card">
-          <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
+          <h2>Proposta enviada</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
             <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
             <Data label="Entrada proposta" value={formatCents(application.proposed_entry_cents)} />
@@ -84,7 +88,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </div>
           {decision && <div className="mt-5 border-t border-line pt-4">
             <h2>Resposta da análise</h2>
-            <p className="status-explainer">{decision.action === "approved" ? `Aprovado até ${formatDay(decision.valid_until)}.` : decision.action === "rejected" ? "Proposta recusada pelo operador." : "O operador pediu informações adicionais."}</p>
+            <p className="status-explainer">{decision.action === "approved" ? `Aprovada até ${formatDay(decision.valid_until)}.` : decision.action === "rejected" ? "Solicitação recusada. A decisão é da CredMaisPay; você pode enviar uma nova solicitação com outras condições." : "O operador pediu informações adicionais."}</p>
             {decision.action === "approved" && <div className="detail-data-grid mt-4">
               <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
               <Data label="Entrada aprovada" value={formatCents(decision.approved_entry_cents)} />
@@ -94,7 +98,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
             </div>}
             {decision.reason && <p className="decision-reason mt-3">{decision.reason}</p>}
-            {decision.action === "approved" && !approvalValid && application.status === "approved" && <p className="decision-reason mt-3">A validade da aprovação terminou. Solicite uma nova análise antes de concluir a venda.</p>}
+            {decision.action === "approved" && !approvalValid && application.status === "approved" && <p className="decision-reason mt-3">A validade da aprovação terminou e a venda não pode mais ser concluída com ela. Envie uma nova solicitação para este cliente.</p>}
           </div>}
         </section>
 
@@ -126,19 +130,24 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
       <aside className="side-stack">
         {application.status === "approved" && approvalValid && <section className="detail-card action-card">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria o calendário de parcelas e os lembretes de envio.</p>
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
+          {Number(feeSettings?.commission_rate_bps ?? 0) > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * Number(feeSettings!.commission_rate_bps) / 10000))} (venda − comissão de {(Number(feeSettings!.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
-            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><input id="first_due_on" name="first_due_on" type="date" defaultValue={dueDate} min={today} required /></div>
+            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><input id="first_due_on" name="first_due_on" type="date" defaultValue={dueDate} min={today} max={addDays(today, 90)} required aria-describedby="first_due_help" /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
             <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
           </form>
         </section>}
         {(application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
-          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar proposta"}</h2>
-          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe os documentos pedidos. A proposta volta para a fila do operador."}</p>
+          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
+          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
           <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
         </section>}
-        {application.status === "approved" && !approvalValid && <section className="detail-card"><p className="status-explainer !m-0">A aprovação expirou. Fale com a equipe CredMaisPay para revisar a proposta.</p></section>}
+        {((application.status === "approved" && !approvalValid) || application.status === "rejected") && <section className="detail-card action-card">
+          <h2>{application.status === "rejected" ? "Nova tentativa" : "Aprovação expirada"}</h2>
+          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
+          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
+        </section>}
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
 
@@ -146,7 +155,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
           <div className="documents-list-light">
             {activeDocuments.map((document) => <a key={document.id} className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
-              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></span>
+              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
               <small>Abrir</small>
             </a>)}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}

@@ -25,6 +25,8 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   ascending?: boolean;
   limit?: number;
   waitingFirst?: boolean;
+  /** Search in the database (not only in the loaded page): customer name, CPF digits or protocol. */
+  search?: string;
 } = {}) {
   let query = client.from("applications")
     .select("id, protocol, status, store_id, customer_id, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at")
@@ -33,6 +35,15 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   query = query.order("created_at", { ascending: options.ascending ?? false });
   if (options.storeId) query = query.eq("store_id", options.storeId);
   if (options.statuses?.length) query = query.in("status", options.statuses);
+  const term = searchTerm(options.search);
+  if (term) {
+    let customers = client.from("customers").select("id").limit(200);
+    if (options.storeId) customers = customers.eq("store_id", options.storeId);
+    customers = customers.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
+    const { data: matches } = await customers;
+    const ids = (matches ?? []).map((row) => row.id);
+    query = query.or(ids.length ? `protocol.ilike.*${term.text}*,customer_id.in.(${ids.join(",")})` : `protocol.ilike.*${term.text}*`);
+  }
   const { data, error } = await query;
   if (error || !data?.length) return { rows: (data ?? []) as ApplicationListRow[], customers: new Map<string, string>(), customerCpfs: new Map<string, string>(), stores: new Map<string, string>(), error };
 
@@ -50,4 +61,23 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
     stores: new Map(storeResult.data.map((row) => [row.id, row.name])),
     error: customerResult.error ?? storeResult.error,
   };
+}
+
+/** Latest approval validity (valid_until) per approved application. Expired approvals keep status "approved". */
+export async function loadApprovalValidity(client: SupabaseClient, applicationIds: string[]) {
+  const { data } = await selectByIds<{ application_id: string; valid_until: string; created_at: string }>(
+    client, "application_decisions", "application_id, valid_until, created_at", applicationIds, "application_id", { action: "approved" },
+  );
+  const validUntil = new Map<string, string>();
+  for (const approval of [...data].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+    if (!validUntil.has(approval.application_id)) validUntil.set(approval.application_id, approval.valid_until);
+  }
+  return validUntil;
+}
+
+/** Text safe to embed in a PostgREST `or` filter (no separators or wildcards from the user). */
+export function searchTerm(raw: string | undefined) {
+  const text = (raw ?? "").trim().slice(0, 100).replace(/[,()*%\\:."'[\]{}]/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return { text, digits: text.replace(/\D/g, "") };
 }
