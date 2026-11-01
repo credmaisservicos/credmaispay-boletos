@@ -4,13 +4,31 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
 import { previewRpc } from "@/lib/preview/rpc";
 import { PREVIEW_OPERATOR_ID, PREVIEW_STORE_ID, PREVIEW_TABLES, PREVIEW_USER_ID } from "@/lib/preview/fixtures";
+import { isPreviewAvailable, shouldUsePreview, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES } from "@/lib/preview/policy.mjs";
+
+export { PREVIEW_ROLE_COOKIE, PREVIEW_ROLES };
+export type PreviewRole = "store_admin" | "store_staff" | "operator";
 
 /**
- * Local front-end preview: active only in `next dev` when Supabase is not configured.
+ * Read-only preview: development without Supabase or production with its server flag and demo role.
  * Reads come from fictitious in-memory data; every write fails, so no action pretends to succeed.
  */
-export function isPreviewMode() {
-  return process.env.NODE_ENV === "development" && !getPublicSupabaseConfig();
+export function isPreviewEntryAvailable() {
+  return isPreviewAvailable({
+    nodeEnv: process.env.NODE_ENV,
+    supabaseConfigured: Boolean(getPublicSupabaseConfig()),
+    demoEnabled: process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true",
+  });
+}
+
+export async function isPreviewMode() {
+  const role = (await cookies()).get(PREVIEW_ROLE_COOKIE)?.value ?? null;
+  return shouldUsePreview({
+    nodeEnv: process.env.NODE_ENV,
+    supabaseConfigured: Boolean(getPublicSupabaseConfig()),
+    demoEnabled: process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true",
+    role,
+  });
 }
 
 type Row = Record<string, unknown>;
@@ -88,10 +106,6 @@ class PreviewQuery implements PromiseLike<unknown> {
     return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
   }
 }
-
-export const PREVIEW_ROLE_COOKIE = "cmp_preview_role";
-export const PREVIEW_ROLES = ["store_admin", "store_staff", "operator"] as const;
-export type PreviewRole = (typeof PREVIEW_ROLES)[number];
 
 export async function getPreviewRole(): Promise<PreviewRole> {
   const value = (await cookies()).get(PREVIEW_ROLE_COOKIE)?.value;

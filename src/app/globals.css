@@ -660,6 +660,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .preview-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .preview-strip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .preview-strip nav a { padding: 3px 8px; border: 1px solid #ecd8a8; border-radius: 999px; color: #785413; text-decoration: none; }
+.preview-strip > a { color: #785413; font-weight: 750; text-decoration: none; }
 .preview-strip nav a[aria-current="true"] { border-color: #785413; background: #785413; color: #fff; }
 .data-table tr.is-priority td { background: #fffaf0; }
 .data-table tr.is-priority td:first-child { box-shadow: inset 3px 0 0 var(--warn); }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/client";
 
-export function LoginForm() {
+export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,10 +47,11 @@ export function LoginForm() {
       <label htmlFor="password">Senha</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Sua senha" />
     </div>
-    <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured}>
+    <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured || previewOnly}>
       <LockKeyhole size={15} /> {busy ? "Entrando…" : "Entrar no sistema"} <ArrowRight size={15} />
     </button>
-    {!supabaseConfigured && <div className="auth-notice">O Supabase ainda não foi conectado. A prévia interativa abaixo usa apenas dados fictícios e não salva informações.</div>}
+    {previewOnly && <div className="auth-notice">Esta sessão é de demonstração. Use os acessos fictícios abaixo; o login real está desativado.</div>}
+    {!supabaseConfigured && !previewOnly && <div className="auth-notice">O Supabase ainda não foi conectado. A prévia interativa abaixo usa apenas dados fictícios e não salva informações.</div>}
     {message && <p className="auth-message" role="alert">{message}</p>}
   </form>;
 }

@@ -37,18 +37,18 @@
 - Modificar: `src/lib/auth/access.ts`
 - Modificar: `src/app/previa/route.ts`
 - Modificar: `src/proxy.ts`
-- Criar: `src/lib/preview/policy.ts`
+- Criar: `src/lib/preview/policy.mjs`
 - Criar: `tests/preview-policy.test.mjs`
 
 **Interfaces:** `isPreviewAvailable()` decide se a entrada pode aparecer; `shouldUsePreview({ nodeEnv, supabaseConfigured, demoEnabled, role })` decide se a requisição usa fixtures. `isPreviewMode()` passa a ser assíncrona e usa essa política. `/previa?papel=loja|funcionario|operador` inicia uma sessão demonstrativa; `/previa?sair=1` remove seus cookies.
 
-- [ ] Escrever testes da política: prévia local sem Supabase; produção com flag desligada; produção com flag ligada e papel válido; papel inválido.
-- [ ] Testar uma função pura de método HTTP: somente `GET`, `HEAD` e `OPTIONS` são seguros em sessão demo.
-- [ ] Rodar `pnpm test` e confirmar o caso de produção sem flag não habilita preview.
-- [ ] Implementar seleção de papel por cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; manter o fluxo local atual.
-- [ ] Incluir o papel `operador` na rota de entrada; manter cada host de painel capaz de criar sua própria sessão demonstrativa.
-- [ ] No proxy, responder `403` a `POST`, `PUT`, `PATCH` e `DELETE` quando o cookie de demo está ativo; não encaminhar essas requisições para Server Actions, APIs ou Supabase.
-- [ ] Rodar `pnpm test` e `pnpm typecheck`.
+- [x] Escrever testes da política: prévia local sem Supabase; produção com flag desligada; produção com flag ligada e papel válido; papel inválido.
+- [x] Testar uma função pura de método HTTP: somente `GET`, `HEAD` e `OPTIONS` são seguros em sessão demo.
+- [x] Rodar `pnpm test` e confirmar o caso de produção sem flag não habilita preview.
+- [x] Implementar seleção de papel por cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; manter o fluxo local atual.
+- [x] Incluir o papel `operador` na rota de entrada; manter cada host de painel capaz de criar sua própria sessão demonstrativa.
+- [x] No proxy, responder `403` a `POST`, `PUT`, `PATCH` e `DELETE` quando o cookie de demo está ativo; não encaminhar essas requisições para Server Actions, APIs ou Supabase.
+- [x] Rodar `pnpm test` e `pnpm typecheck`.
 
 ### Tarefa 2: Isolamento do cliente e interface
 
@@ -62,12 +62,12 @@
 
 **Interfaces:** a sessão de preview terá um marcador de navegador separado do cookie `HttpOnly`; `createSupabaseBrowserClient()` retorna `null` na demo. Os componentes que dependem do cliente exibem indisponibilidade clara e não tentam upload, MFA ou conexão Realtime.
 
-- [ ] Testar que o marcador impede a criação do cliente Supabase de navegador no modo demo.
-- [ ] Mostrar os atalhos de loja e operador somente em desenvolvimento sem Supabase ou quando `ENABLE_PRODUCTION_DEMO_PREVIEW=true`.
-- [ ] Em produção, apontar cada atalho ao host configurado correspondente (`STORE_HOST` ou `ADMIN_HOST`) e abrir a rota `/previa` com o papel correto.
-- [ ] Marcar os painéis com “DEMONSTRAÇÃO — dados fictícios; gravações e operações financeiras desativadas” e incluir saída da demo.
-- [ ] Verificar manualmente que a loja mostra os 8 clientes e 2 vendas fictícias e que o operador vê a fila e as 3 lojas de exemplo.
-- [ ] Rodar `pnpm exec eslint` nos arquivos alterados e `pnpm typecheck`.
+- [x] Testar que o marcador impede a criação do cliente Supabase de navegador no modo demo.
+- [x] Mostrar os atalhos de loja e operador somente em desenvolvimento sem Supabase ou quando `ENABLE_PRODUCTION_DEMO_PREVIEW=true`.
+- [x] Em produção, apontar cada atalho ao host configurado correspondente (`STORE_HOST` ou `ADMIN_HOST`) e abrir a rota `/previa` com o papel correto.
+- [x] Marcar os painéis com “DEMONSTRAÇÃO — dados fictícios; gravações e operações financeiras desativadas” e incluir saída da demo.
+- [x] Verificar manualmente que a loja mostra os 8 clientes e 2 vendas fictícias e que o operador vê a fila e as 3 lojas de exemplo.
+- [x] Rodar `pnpm lint` nos arquivos alterados e `pnpm typecheck`.
 
 ### Tarefa 3: Publicação e verificação de produção
 
@@ -75,10 +75,10 @@
 - Modificar: `.env.example`, `README.md` e `docs/SETUP.md`.
 - Release: somente os arquivos desta funcionalidade e dependências estritamente necessárias.
 
-- [ ] Documentar `ENABLE_PRODUCTION_DEMO_PREVIEW=false` como padrão, procedimento de habilitação, hosts de entrada e rollback pela remoção da flag.
+- [x] Documentar `ENABLE_PRODUCTION_DEMO_PREVIEW=false` como padrão, procedimento de habilitação, hosts de entrada e rollback pela remoção da flag.
 - [ ] Conferir que o workflow de build/lint/typecheck está verde e que o container foi gerado pelo GitHub Actions, sem compilar na VPS.
-- [ ] Conferir os hosts de produção configurados e que os links de cada papel iniciam a sessão no host de destino.
-- [ ] Fazer build de produção local com demo habilitada; verificar entrada, painéis, aviso fictício, isolamento entre lojas e bloqueio de `POST` sem usar dados reais.
+- [x] Conferir os hosts de produção configurados e que os links de cada papel iniciam a sessão no host de destino.
+- [x] Fazer build de produção local com demo habilitada; verificar entrada, painéis, aviso fictício, isolamento entre lojas e bloqueio de `POST` sem usar dados reais.
 - [ ] Ativar a flag no servidor e publicar a imagem pelo procedimento existente em `docs/SETUP.md`; não executar migrations.
 - [ ] Abrir os dois hosts de produção e confirmar o banner, os dados esperados, a ausência de erros e o bloqueio de gravações.
 - [ ] Reverter removendo a flag e reiniciando o app se qualquer verificação falhar.

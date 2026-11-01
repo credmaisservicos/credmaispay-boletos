@@ -26,6 +26,10 @@ Leia [docs/SETUP.md](docs/SETUP.md) antes de conectar o VPS. O guia cobre a migr
 
 As funções e a estrutura de banco ficam em `supabase/migrations/`. A migration inicial ativa RLS, cria o bucket privado dos documentos e restringe cada loja aos próprios registros.
 
+## Demonstração dos painéis
+
+Em produção, os atalhos para a loja e o operador só aparecem quando `ENABLE_PRODUCTION_DEMO_PREVIEW=true` está definido no servidor. Os endereços usam `STORE_HOST` e `ADMIN_HOST`. A demonstração lê somente fixtures fictícias em memória, expira após duas horas sem atividade e é somente leitura: APIs, gravações, documentos, cobranças, boletos, e-mail e WhatsApp ficam indisponíveis. Nenhuma conta nem registro de demonstração é criado no Supabase. Para desativar, remova a variável ou defina `false` e reinicie o app. O padrão é desligado.
+
 ## Fluxos implementados
 
 - Loja envia dados do cliente e RG/CNH, comprovante de endereço, três extratos e comprovantes de renda.

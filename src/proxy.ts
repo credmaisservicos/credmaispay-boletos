@@ -1,12 +1,39 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 
 export async function proxy(request: NextRequest) {
-  const panelRedirect = panelHostRedirect(request);
-  if (panelRedirect) return panelRedirect;
   const config = getPublicSupabaseConfig();
-  if (!config) return previewAreaRole(request);
+  const demoEnabled = process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true";
+  const localSandbox = process.env.NODE_ENV === "development" && !config;
+  const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
+  const previewActive = shouldUsePreview({
+    nodeEnv: process.env.NODE_ENV,
+    supabaseConfigured: Boolean(config),
+    demoEnabled,
+    role,
+  });
+  const clearDemoSessionCookies = process.env.NODE_ENV === "production"
+    && !previewActive
+    && (request.cookies.has(PREVIEW_ROLE_COOKIE) || request.cookies.has(PREVIEW_BROWSER_COOKIE));
+
+  // A demo cookie may only read the panel UI. Deny writes, APIs and customer/payment routes
+  // before they reach Server Actions, route handlers, Supabase or external providers.
+  if (previewActive && !isAllowedPreviewRequest(request.method, request.nextUrl.pathname, localSandbox)) {
+    return new NextResponse("A demonstração é somente leitura.", { status: isSafeMethod(request.method) ? 404 : 403 });
+  }
+
+  const panelRedirect = panelHostRedirect(request);
+  if (panelRedirect) return clearDemoCookies(panelRedirect, clearDemoSessionCookies);
+  if (localSandbox) {
+    const response = previewAreaRole(request);
+    return previewActive ? refreshDemoCookies(response, null) : response;
+  }
+  if (previewActive) {
+    return refreshDemoCookies(NextResponse.next({ request }), role);
+  }
+  if (!config) return clearDemoCookies(previewAreaRole(request), clearDemoSessionCookies);
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.publishableKey, {
@@ -21,6 +48,36 @@ export async function proxy(request: NextRequest) {
   });
 
   await supabase.auth.getClaims();
+  return clearDemoCookies(response, clearDemoSessionCookies);
+}
+
+function isSafeMethod(method: string) {
+  return ["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
+}
+
+function refreshDemoCookies(response: NextResponse, role: string | null) {
+  const options = { path: "/", maxAge: 60 * 60 * 2, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" };
+  if (role && PREVIEW_ROLES.includes(role)) response.cookies.set(PREVIEW_ROLE_COOKIE, role, { ...options, httpOnly: true });
+  response.cookies.set(PREVIEW_BROWSER_COOKIE, "1", options);
+  return response;
+}
+
+function clearDemoCookies(response: NextResponse, shouldClear: boolean) {
+  if (shouldClear) {
+    response.cookies.set(PREVIEW_ROLE_COOKIE, "", {
+      path: "/",
+      expires: new Date(0),
+      sameSite: "lax",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+    });
+    response.cookies.set(PREVIEW_BROWSER_COOKIE, "", {
+      path: "/",
+      expires: new Date(0),
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
   return response;
 }
 

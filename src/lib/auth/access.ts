@@ -14,7 +14,7 @@ export type Membership = {
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
-  if (isPreviewMode()) return await getPreviewAccessContext(previewRoles);
+  if (await isPreviewMode()) return await getPreviewAccessContext(previewRoles);
   const client = await createSupabaseServerClient();
   if (!client) return null;
 

@@ -10,6 +10,7 @@ Copie `.env.example` para `.env.local` no desenvolvimento e preencha:
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: chave publicável (ou chave anon do Supabase auto-hospedado).
 - `SUPABASE_SECRET_KEY`: chave secreta somente no servidor, usada para convidar usuários e processar notificações.
 - `APP_URL`: origem pública, por exemplo `https://boletos.credmaispay.com.br`.
+- `ENABLE_PRODUCTION_DEMO_PREVIEW`: mantenha `false`; use `true` somente no servidor para liberar a demonstração pública dos painéis. Não use prefixo `NEXT_PUBLIC_`.
 - `CRON_SECRET`: segredo aleatório longo para autorizar o cron.
 - `RESEND_API_KEY` e `RESEND_FROM_EMAIL`: envio de lembretes por e-mail.
 - `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`: envio por WhatsApp.
@@ -97,6 +98,7 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 - Cada endereço tem a própria sessão. Quem abre a área do outro painel é redirecionado ao endereço correto e entra lá.
 - `api.sejacredmais.com`: API do Supabase (Kong) do projeto `crediario`. Com o proxy do Cloudflare ligado, use SSL/TLS "Full" (depois "Full (strict)"); o Cloudflare repassa WebSocket e aceita uploads de até 100 MB.
 - Convites de usuários de loja abrem em `STORE_HOST`. Webhook do banco e crons podem usar qualquer um dos dois endereços; use `adminboletos`.
+- A página de entrada oferece a demonstração de loja em `STORE_HOST` e de operador em `ADMIN_HOST`, somente quando `ENABLE_PRODUCTION_DEMO_PREVIEW=true` estiver definido no servidor.
 - A imagem é compilada pelo GitHub Actions (`.github/workflows/docker.yml`) com as variáveis de repositório `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, e publicada em `ghcr.io/credmaisservicos/credmaispay-boletos`. Não compile na VPS.
 
 ## 10. Antes de produção
@@ -123,5 +125,13 @@ Emissão de boleto pela API: a rota `POST /v1/boleto/charges` só aparece no che
 git archive --format=tar HEAD | ssh credmais-vps "rm -rf /opt/crediario-boletos/src && mkdir -p /opt/crediario-boletos/src && tar -xm -C /opt/crediario-boletos/src && echo $(git rev-parse --short HEAD) > /opt/crediario-boletos/src/.commit"
 ssh credmais-vps /opt/crediario-boletos/deploy.sh
 ```
+
+### Demonstração pública, somente leitura
+
+Para liberar uma apresentação nos dois endereços de produção, defina `ENABLE_PRODUCTION_DEMO_PREVIEW=true` no arquivo `/opt/crediario-boletos/app.env` e reinicie o app pelo procedimento acima. Os atalhos aparecem na página de entrada e direcionam para a loja fictícia ou para o operador fictício no host correto. Cada sessão usa cookie host-only, expira após duas horas sem atividade e exibe uma faixa de demonstração.
+
+Os registros vêm apenas de `src/lib/preview/fixtures.ts`, em memória. Não crie contas, clientes ou documentos de demonstração no Supabase. O proxy bloqueia gravações, APIs e rotas do cliente; não são enviados e-mails ou mensagens, nem emitidos boletos ou repasses. Para encerrar a apresentação, remova a variável ou volte para `false` em `app.env` e reinicie o app. A flag fica desligada por padrão.
+
+Verifique `/entrar` em `https://adminboletos.sejacredmais.com` e em `https://crediario.sejacredmais.com`; os dois atalhos devem abrir seus respectivos painéis com dados fictícios e o aviso de somente leitura. A publicação da aplicação deve continuar vindo da imagem gerada pelo GitHub Actions, sem compilar na VPS.
 
 Migrations novas: copie para o servidor e aplique com `psql -v ON_ERROR_STOP=1 --single-transaction` no container `crediario_supabase-db-1`, depois de um `pg_dumpall` de backup. Registre o arquivo em `/root/crediario-deploy/applied.txt`.
