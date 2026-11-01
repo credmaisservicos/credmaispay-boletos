@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, ReceiptText, WalletCards } from "lucide-react";
+import { ArrowLeft, FileText, LifeBuoy, ReceiptText, WalletCards } from "lucide-react";
 import { completeSale } from "@/app/actions/applications";
 import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
@@ -81,7 +81,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <h1>{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <span>· cliente aguardando na loja</span>}</p>
       </div>
-      <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link>
+      <div className="inline-actions"><Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
+      <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link></div>
     </div>
 
     <StatusSteps status={application.status} />

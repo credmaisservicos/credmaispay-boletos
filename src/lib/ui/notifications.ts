@@ -26,6 +26,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "agreement.created": return "A CredMaisPay fez um acordo de renegociação com um cliente desta loja.";
     case "fee.created": return `${details.kind === "setup" ? "Setup do sistema" : "Mensalidade"} de ${money(details.amount_cents)} gerado(a). Pague em Mensalidade.`;
     case "sale.cancelled": return "Uma venda foi cancelada pela CredMaisPay.";
+    case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
     default: return "Há uma atualização para você.";
   }
 }

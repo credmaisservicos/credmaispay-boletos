@@ -1,0 +1,10 @@
+import { SupportInbox } from "@/components/support";
+import { requireStore } from "@/lib/store/context";
+
+// Reachable while the store is blocked for an overdue fee, so it can still talk to CredMaisPay.
+export default async function StoreSupportPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; solicitacao?: string }> }) {
+  const { client } = await requireStore(true);
+  const params = await searchParams;
+  const applicationId = params.solicitacao && /^[0-9a-f-]{36}$/i.test(params.solicitacao) ? params.solicitacao : undefined;
+  return <SupportInbox client={client} area="store" filter={params.filtro} error={params.erro} applicationId={applicationId} />;
+}

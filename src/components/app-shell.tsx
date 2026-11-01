@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Percent, Store, UserRound, Users, WalletCards } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 
@@ -23,7 +23,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
   const pathname = usePathname();
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   const items = area === "store" && blocked
-    ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }]
+    ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }]
     : area === "operator"
     ? [
       { href: "/operador/fila", label: "Fila de análise", icon: Home },
@@ -31,11 +31,13 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
       { href: "/operador/lojas", label: "Lojas", icon: Store },
       { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
       { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
-      { href: "/operador/vencidas", label: "Vencidas", icon: CalendarX2 },
+      { href: "/operador/vencidas", label: "Vencidas e cobrança", icon: CalendarX2 },
       { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
       { href: "/operador/repasses", label: "Repasses", icon: Banknote },
       { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
-      ...(operatorRole === "admin" ? [{ href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle }] : []),
+      { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
+      { href: "/operador/restricoes", label: "Restrições de CPF", icon: ShieldAlert },
+      ...(operatorRole === "admin" ? [{ href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle }, { href: "/operador/mensagens", label: "Mensagens ao cliente", icon: Mail }] : []),
       ...(operatorRole === "admin" ? [{ href: "/operador/configuracoes", label: "Política de crédito", icon: Percent }, { href: "/operador/equipe", label: "Equipe", icon: Users }] : []),
       { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
       { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
@@ -47,6 +49,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
       { href: "/loja/repasses", label: "Repasses", icon: Banknote },
       { href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt },
       { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
+      { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy },
       // Team management is for the store admin only; the page re-checks the role.
       ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }] : []),
     ];

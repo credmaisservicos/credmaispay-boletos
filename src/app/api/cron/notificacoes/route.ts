@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPolicy } from "@/lib/billing/late-charges";
 import { logger } from "@/lib/logger";
+import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 type NotificationJob = {
@@ -16,7 +17,7 @@ type NotificationJob = {
   boleto_url: string;
   digitable_line: string | null;
   protocol: string;
-  reminder_kind: "due" | "overdue_3" | "overdue_7";
+  reminder_kind: string;
 };
 
 function safeSecretMatch(received: string | null, expected: string) {
@@ -36,18 +37,33 @@ function formatDate(input: string) {
 
 const brazilToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 let policy: CollectionPolicy = readCollectionPolicy(null);
+let templates: Record<MessageKey, MessageTemplate> = { ...DEFAULT_MESSAGES };
 
-/** "vence em 10 de novembro" before or on the due date, "venceu em ..." for late reminders. */
-function dueSentence(job: NotificationJob) {
-  return job.due_on >= brazilToday() ? `vence em ${formatDate(job.due_on)}` : `venceu em ${formatDate(job.due_on)} e ainda consta em aberto`;
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+
+/** Template for the job: reminder up to the due date, overdue after it. */
+function messageFor(job: NotificationJob, channel: "email" | "whatsapp") {
+  const key = `${channel}_${job.due_on >= brazilToday() ? "reminder" : "overdue"}` as MessageKey;
+  const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
+  const values: MessageValues = {
+    nome: job.customer_name.split(" ")[0] || "cliente",
+    valor: money(job.amount_cents),
+    vencimento: formatDate(job.due_on),
+    valor_atualizado: money(job.amount_cents + Math.max(late, 0)),
+    encargos: lateSentence(job),
+    link: job.boleto_url,
+    linha_digitavel: job.digitable_line ?? "",
+    protocolo: job.protocol,
+  };
+  const template = templates[key];
+  return { subject: template.subject ? renderMessage(template.subject, values) : "", body: renderMessage(template.body, values) };
 }
 
 /** Late reminders show the policy and the amount updated to today (fine + interest). */
 function lateSentence(job: NotificationJob) {
   const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
   if (late <= 0) return "";
-  const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money.format((job.amount_cents + late) / 100)}.`;
+  return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money(job.amount_cents + late)}.`;
 }
 
 function formatPhone(input: string) {
@@ -61,11 +77,11 @@ async function deliverEmail(job: NotificationJob) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("resend_not_configured");
-  const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(job.amount_cents / 100);
-  const name = escapeHtml(job.customer_name.split(" ")[0] || "cliente");
   const url = new URL(job.boleto_url);
   if (url.protocol !== "https:") throw new Error("invalid_boleto_url");
-  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2><p>Olá, ${name}.</p><p>A parcela da sua compra <strong>${dueSentence(job)}</strong>.</p><p>Valor: <strong>${amount}</strong></p>${lateSentence(job) ? `<p>${escapeHtml(lateSentence(job))}</p>` : ""}<p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p>${job.digitable_line ? `<p>Linha digitável:<br><strong>${escapeHtml(job.digitable_line)}</strong></p>` : ""}<p>Protocolo: ${escapeHtml(job.protocol)}</p><p style="color:#6b7078;font-size:12px">Se você já pagou, desconsidere este lembrete.</p></div>`;
+  const message = messageFor(job, "email");
+  const paragraphs = message.body.split(/\n{2,}/).map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`).join("");
+  const html = `<div style="font-family:Arial,sans-serif;color:#18202a;line-height:1.6;max-width:600px;margin:auto"><h2 style="color:#0867f2">Lembrete de boleto CredMaisPay</h2>${paragraphs}<p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0867f2;color:#fff;text-decoration:none">Abrir boleto</a></p></div>`;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -73,7 +89,7 @@ async function deliverEmail(job: NotificationJob) {
     body: JSON.stringify({
       from,
       to: [job.customer_email],
-      subject: job.due_on >= brazilToday() ? `Lembrete: seu boleto vence em ${formatDate(job.due_on)}` : `Boleto em atraso: venceu em ${formatDate(job.due_on)}`,
+      subject: message.subject.slice(0, 200) || "Lembrete de boleto CredMaisPay",
       html,
     }),
   });
@@ -89,16 +105,7 @@ async function deliverWhatsApp(job: NotificationJob) {
   if (!baseUrl || !apiKey || !instance) throw new Error("evolution_not_configured");
   const boleto = new URL(job.boleto_url);
   if (boleto.protocol !== "https:") throw new Error("invalid_boleto_url");
-  const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(job.amount_cents / 100);
-  const message = [
-    `Olá, ${job.customer_name.split(" ")[0] || "cliente"}!`,
-    `Lembrete CredMaisPay: seu boleto de ${amount} ${dueSentence(job)}.`,
-    lateSentence(job),
-    `Acesse: ${boleto.toString()}`,
-    job.digitable_line ? `Linha digitável: ${job.digitable_line}` : "",
-    `Protocolo: ${job.protocol}`,
-    "Se você já pagou, desconsidere este lembrete.",
-  ].filter(Boolean).join("\n\n");
+  const message = messageFor(job, "whatsapp").body;
   const endpoint = `${baseUrl}/message/sendText/${encodeURIComponent(instance)}`;
   const response = await fetch(endpoint, {
     method: "POST",
@@ -144,6 +151,12 @@ export async function POST(request: Request) {
 
   const { data: settings } = await admin.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
   policy = readCollectionPolicy(settings);
+  // Custom templates saved by an admin replace the defaults key by key.
+  const { data: customTemplates } = await admin.from("message_templates").select("key, subject, body");
+  templates = { ...DEFAULT_MESSAGES };
+  for (const row of (customTemplates ?? []) as { key: MessageKey; subject: string | null; body: string }[]) {
+    if (row.key in templates) templates[row.key] = { subject: row.subject, body: row.body };
+  }
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");

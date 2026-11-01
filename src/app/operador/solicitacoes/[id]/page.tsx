@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock3, FileText, ReceiptText } from "lucide-react";
+import { ArrowLeft, Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
@@ -14,6 +14,7 @@ import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -23,7 +24,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -74,6 +75,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { data: portalLink } = sale
     ? await client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
+  // Internal CPF restriction (warning only; the decision stays with the analyst) and collection history.
+  const [{ data: restriction }, { data: contactRows }] = await Promise.all([
+    client.from("cpf_restrictions").select("reason, created_at").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
+    sale ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+  ]);
+  const contacts = (contactRows ?? []) as CollectionContact[];
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
@@ -98,6 +105,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     </div>
 
     <StatusSteps status={application.status} />
+    {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link" href="/operador/restricoes">Ver lista</Link></div>}
+    {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
+    {query.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
     {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Política de crédito; contratos aceitos não mudam).</div>}
@@ -172,6 +182,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
+        {sale && <section className="detail-card">
+          <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
+          {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
+          <CollectionHistory contacts={contacts} />
+        </section>}
         {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
       </div>
 
@@ -217,6 +232,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
         </section>
+        <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
         {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
       </aside>
     </div>

@@ -81,6 +81,10 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "operator.access_changed": "Acesso de operador alterado",
   "contract.accepted": "Contrato aceito pelo cliente",
   "contract.template_saved": "Modelo de contrato salvo",
+  "restriction.added": "CPF incluído na lista de restrição",
+  "restriction.removed": "CPF retirado da lista de restrição",
+  "collection.contact": "Contato de cobrança registrado",
+  "message.template_saved": "Modelo de mensagem alterado",
 };
 
 export const FEE_STATUS: Record<string, { label: string; tone: string }> = {

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { CollectionContactForm, contactSummary, type CollectionContact } from "@/components/billing/collection-contact";
+import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -18,8 +20,9 @@ const BUCKETS = [
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string }> }) {
-  const { client } = await requireOperator();
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string }> }) {
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data, error }, { data: summaryRows }, { data: settings }, { data: agreementOverdue }] = await Promise.all([
@@ -42,11 +45,15 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const overdueSummary = ((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
   const overdue = data ?? [];
   const sales = await loadSaleContexts(client, overdue.map((item) => item.sale_id));
-  const [{ data: stores }, { data: customers }, { data: jobs }] = await Promise.all([
+  const [{ data: stores }, { data: customers }, { data: jobs }, { data: contacts }] = await Promise.all([
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", overdue.map((item) => item.store_id)),
     selectByIds<{ id: string; phone: string; email: string }>(client, "customers", "id, phone, email", [...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : [])),
     selectByIds<{ installment_id: string; reminder_kind: string; status: string }>(client, "notification_jobs", "installment_id, reminder_kind, status", overdue.map((item) => item.id), "installment_id"),
+    selectByIds<CollectionContact>(client, "collection_contacts", "id, sale_id, installment_id, channel, outcome, promised_on, note, created_at", overdue.map((item) => item.sale_id), "sale_id"),
   ]);
+  // Latest manual collection contact per sale (queue column and the "promises due" metric).
+  const lastContact = new Map<string, CollectionContact>();
+  for (const contact of [...contacts].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!lastContact.has(contact.sale_id)) lastContact.set(contact.sale_id, contact);
   const storeName = new Map(stores.map((store) => [store.id, store.name]));
   const customerById = new Map(customers.map((customer) => [customer.id, customer]));
   const sentLate = new Set(jobs.filter((job) => job.reminder_kind !== "due" && job.status === "sent").map((job) => `${job.installment_id}:${job.reminder_kind}`));
@@ -59,6 +66,8 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const visible = searched.filter((row) => row.late >= bucket.min && row.late <= bucket.max);
   const totalCents = overdueSummary ? Number(overdueSummary.amount_cents) : rows.reduce((sum, row) => sum + row.item.amount_cents, 0);
   const totalCount = overdueSummary ? Number(overdueSummary.installment_count) : rows.length;
+  const promisesDue = [...new Set(rows.map((row) => row.item.sale_id))].filter((saleId) => { const contact = lastContact.get(saleId); return contact?.promised_on && contact.promised_on <= today; }).length;
+  const noContact = new Set(rows.filter((row) => !lastContact.has(row.item.sale_id)).map((row) => row.item.sale_id)).size;
   const customersLate = new Set(rows.map((row) => row.sale?.customerId).filter(Boolean)).size;
   const hrefFor = (key: string) => {
     const search = new URLSearchParams();
@@ -71,13 +80,15 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div></div>
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
+    {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
+    {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
+    {params.erro && params.erro !== "contato" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
 
     <section className="metric-grid" aria-label="Resumo das vencidas">
       <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
       <Metric label="Clientes em atraso" value={customersLate} note="com ao menos uma parcela" icon={<Users size={16} />} />
-      <Metric label="Até 7 dias" value={rows.filter((row) => row.late <= 7).length} note="régua automática em curso" icon={<CalendarX2 size={16} />} href={hrefFor("ate-7")} />
       <Metric label="Mais de 30 dias" value={rows.filter((row) => row.late > 30).length} note="contato manual" icon={<MessageCircle size={16} />} href={hrefFor("mais-30")} />
+      <Metric label="Promessas até hoje" value={promisesDue} note={`${noContact} venda(s) sem contato registrado`} icon={<CalendarX2 size={16} />} accent={promisesDue > 0} />
     </section>
 
     <section className="panel">
@@ -91,8 +102,8 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
       {error && <ErrorNote>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
-      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1160px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th>Lembretes de atraso</th><th>Contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1320px]">
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th>Lembretes de atraso</th><th>Contato</th><th>Último contato</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{visible.map(({ item, sale, late }) => {
           const customer = customerById.get(sale?.customerId ?? "");
           const phone = customer?.phone.replace(/\D/g, "") ?? "";
@@ -106,7 +117,8 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td className="font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>multa + juros</small></td>
             <td>{reminderDays.map((days) => <small key={days}>{days} dias: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : `em ${formatDay(addDays(item.due_on, days))}`}</small>)}</td>
             <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : "—"}<small>{customer?.email ?? ""}</small></td>
-            <td><ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} /></td>
+            <td>{lastContact.get(item.sale_id) ? <>{contactSummary(lastContact.get(item.sale_id)!)}<small>{formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))}</small></> : <span className="text-muted">Nenhum</span>}</td>
+            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} /></td>
           </tr>;
         })}</tbody>
       </table></div>}
@@ -130,6 +142,6 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         })}</tbody>
       </table></div>
     </section>}
-    <p className="page-footnote">Multa e juros por atraso ainda não foram definidos: o valor da parcela permanece o original. Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados.</p>
+    <p className="page-footnote">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; o repasse da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados. O histórico de contatos fica na tela da venda.</p>
   </div>;
 }
