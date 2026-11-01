@@ -12,6 +12,7 @@ import { readCollectionPolicy } from "@/lib/billing/late-charges";
 import { operatorCan } from "@/lib/operator/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
+import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -22,7 +23,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string }>;
+  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -52,6 +53,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const { data: contractRow } = sale
+    ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+    : { data: null };
   const canCredit = operatorCan(operatorMembership.operator_role ?? "admin", "credit");
   const canFinance = operatorCan(operatorMembership.operator_role ?? "admin", "finance");
   const { data: agreementRows } = sale
@@ -95,6 +99,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <StatusSteps status={application.status} />
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
+    {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
+    {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Política de crédito; contratos aceitos não mudam).</div>}
     {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; registre os boletos de cada parcela.</div>}
     {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
     {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido.</div>}
@@ -185,6 +191,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
+        {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
 
         <section className="detail-card">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>

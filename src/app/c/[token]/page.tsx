@@ -3,6 +3,7 @@ import Image from "next/image";
 import { connection } from "next/server";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
+import { ContractAcceptForm } from "./contract-form";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
 import { formatCents, formatDay } from "@/lib/ui/labels";
@@ -18,6 +19,20 @@ type PortalData = {
   support_phone: string; support_email: string; today: string; installments: PortalInstallment[];
   agreement: { total_cents: number; installment_count: number; installments: (PortalInstallment & { is_entry: boolean })[] } | null;
 };
+
+type PortalContract = { status: string; body: string; sha256: string; accepted_at: string | null; version: number };
+
+async function portalRpc<T>(name: string, token: string): Promise<T | null> {
+  const config = getPublicSupabaseConfig();
+  if (!config) return null;
+  const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_token: token }),
+  });
+  return response.ok ? (await response.json()) as T | null : null;
+}
 
 /** Public read by token (anon key + security definer RPC). No session, no admin key. */
 async function loadPortal(token: string): Promise<PortalData | null> {
@@ -41,6 +56,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
   await connection();
   const { token } = await params;
   const data = await loadPortal(token);
+  const contract = data ? await portalRpc<PortalContract>("portal_contract", token) : null;
 
   if (!data) return <main className="portal-page">
     <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
@@ -68,6 +84,17 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       </div>
       {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}
     </section>
+
+    {contract && contract.status !== "cancelled" && <section className="portal-card">
+      <h2>Contrato da compra</h2>
+      {contract.status === "accepted"
+        ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at!))}.</p>
+        : <p>Leia o termo e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+      <details open={contract.status !== "accepted"} className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand">Texto do contrato</summary>
+        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{contract.body}</pre>
+      </details>
+      {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+    </section>}
 
     {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && <section className="portal-card">
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>

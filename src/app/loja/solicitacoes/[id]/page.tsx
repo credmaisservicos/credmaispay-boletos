@@ -7,6 +7,7 @@ import { CancelForm } from "@/components/cancel-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
+import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -51,6 +52,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
+  const { data: contractRow } = sale
+    ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+    : { data: null };
   const { data: agreementRows } = sale
     ? await client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
       .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
@@ -166,6 +170,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
+        {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
