@@ -85,7 +85,8 @@ try {
   const formBody = await form.json().catch(() => ({}));
   check("cliente envia a ficha online", form.ok && /\/enviar\/[A-Za-z0-9_-]{43}$/.test(formBody.upload_url ?? ""), `HTTP ${form.status}`);
   check("ficha sem autorização recusada", !(await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: "390.533.447-05", phone: "11988887777", consent: false }) })).ok);
-  check("anônimo não lê as fichas", empty(await call("GET", "/rest/v1/pre_applications?select=id")));
+  const anonForms = await call("GET", "/rest/v1/pre_applications?select=id");
+  check("anônimo não lê as fichas", !anonForms.ok || empty(anonForms), `HTTP ${anonForms.status}`);
   const forms = (await get(S, "pre_applications?select=id,amount_cents,status")).data ?? [];
   check("loja recebe a ficha com o valor em centavos", forms.length === 1 && Number(forms[0].amount_cents) === 50000);
   check("loja recebe aviso da ficha", ((await get(S, "user_notifications?select=event_type&event_type=eq.pre_application.received")).data ?? []).length === 1);
