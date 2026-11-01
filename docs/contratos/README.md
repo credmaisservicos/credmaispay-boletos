@@ -53,16 +53,13 @@ Multa (até 2%, CDC art. 52 §1º) e juros de mora (1% ao mês) já estão dentr
 
 | Exigência | Base legal | Na minuta 01 |
 |---|---|---|
-| Preço à vista, valor financiado, taxa efetiva mensal e anual, total a prazo, número e periodicidade das parcelas | CDC art. 52; art. 54-B | Cláusula 2 (preenchida pelo sistema) |
-| Multa até 2% | CDC art. 52 §1º | Cláusula 5 |
-| Pagamento antecipado com redução proporcional de juros | CDC art. 52 §2º | Cláusula 6 |
-| Destaque das cláusulas que limitam direitos; letra legível (mín. corpo 12) | CDC art. 54 §§3º e 4º | Cláusulas em CAIXA ALTA e PDF em fonte 10–12 (rever) |
-| Nome e endereço do fornecedor e do intermediário | CDC art. 54-B, V | Cabeçalho |
-| Cópia do contrato ao consumidor | CDC art. 54-D, III | PDF no portal do cliente |
-| Cobrança sem constrangimento | CDC art. 42 | Cláusula 7 |
-| Avisar antes de negativar | CDC art. 43 §2º; Súmula 359 STJ | Cláusula 8 |
-| Arrependimento em 7 dias quando a venda for fora da loja | CDC art. 49 | Cláusula 9 |
-| Tratamento de dados com base legal e finalidade | LGPD arts. 7º e 9º | Cláusula 11 e minuta 04 |
+| Preço à vista, valor parcelado, taxa efetiva mensal e anual, total a prazo, número e periodicidade das parcelas | CDC art. 52; art. 54-B | Item 2 (preenchido pelo sistema) |
+| Nome, documento e endereço da loja e da administradora | CDC art. 54-B, V | Cabeçalho |
+| Multa até 2%, cobrança sem constrangimento, aviso antes de negativar | CDC arts. 52 §1º, 42 e 43 §2º | Item 4 |
+| Quitação antecipada com desconto proporcional | CDC art. 52 §2º | Item 5 |
+| Arrependimento em 7 dias fora da loja | CDC art. 49 | Item 6 |
+| Dados pessoais com finalidade e base legal | LGPD arts. 7º e 9º | Item 7 e minuta 04 |
+| Cópia do contrato ao consumidor | CDC art. 54-D, III | Item 8 (PDF no link do cliente) |
 
 ## Validade do aceite eletrônico
 

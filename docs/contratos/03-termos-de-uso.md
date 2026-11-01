@@ -1,47 +1,15 @@
-# 03 — Termos de uso da plataforma CredMaisPay Boletos
+# 03 — Termos de uso
 
-> Minuta para revisão jurídica. Publicar com link no login dos painéis e no portal do cliente.
+> Minuta simples para revisão jurídica. Link no login dos painéis e no portal do cliente.
 
-**Última atualização:** [data]
+**TERMOS DE USO — CredMaisPay Boletos** ([razão social], CNPJ [ ])
 
-## 1. Quem somos
-A plataforma CredMaisPay Boletos é operada por [RAZÃO SOCIAL], CNPJ [ ] ("CREDMAISPAY"). Ela permite que lojas parceiras vendam no crediário, que a equipe da CREDMAISPAY analise as propostas e administre a cobrança, e que clientes acompanhem suas compras.
-
-## 2. Quem pode usar
-2.1. **Lojas parceiras**: pessoas indicadas pela loja que assinou o contrato de parceria, com conta pessoal criada por convite.
-2.2. **Equipe CREDMAISPAY**: operadores com papel definido (administrador, analista ou financeiro).
-2.3. **Clientes**: pelo link pessoal recebido após a compra, sem necessidade de senha.
-
-## 3. Conta e segurança
-3.1. A conta é pessoal e intransferível. Não compartilhe senha nem código de verificação.
-3.2. Recomendamos (e podemos exigir) a verificação em duas etapas.
-3.3. O link do cliente é pessoal: quem tiver o link vê as parcelas daquela compra. Não o encaminhe a terceiros. Peça um novo link se suspeitar de acesso indevido; o anterior deixa de funcionar.
-3.4. Avise imediatamente a CREDMAISPAY sobre qualquer uso não autorizado.
-
-## 4. Regras de uso
-É proibido: enviar documentos falsos ou de terceiros; cadastrar vendas que não existem; tentar acessar dados de outra loja ou cliente; usar robôs ou copiar dados em massa; tentar burlar controles de segurança; usar a plataforma para cobrança abusiva ou constrangedora.
-
-## 5. Registros e auditoria
-5.1. A plataforma registra ações relevantes (envio de propostas, decisões, acesso a documentos, pagamentos, alterações de cadastro) com data, hora e usuário, para segurança, prevenção a fraudes e prova.
-5.2. Aceites eletrônicos registram nome, data, hora, IP, navegador e o código de integridade do texto aceito.
-
-## 6. Disponibilidade
-A plataforma pode ficar indisponível por manutenção (avisada no topo dos painéis sempre que possível) ou por falhas de terceiros (internet, banco, provedores de mensagem). Fazemos cópias de segurança diárias.
-
-## 7. Comunicações
-A plataforma envia avisos por e-mail, WhatsApp e notificações no sistema: lembretes de vencimento, confirmações de pagamento, códigos de verificação e avisos operacionais.
-
-## 8. Propriedade intelectual
-O software, a marca e o conteúdo da plataforma pertencem à CREDMAISPAY. O uso é licenciado somente para as finalidades destes termos.
-
-## 9. Privacidade
-O tratamento de dados pessoais segue a [Política de Privacidade](04-politica-de-privacidade.md).
-
-## 10. Suspensão
-Podemos suspender acessos em caso de violação destes termos, fraude, ordem judicial ou risco à segurança, com aviso ao responsável pela conta sempre que possível.
-
-## 11. Alterações
-Estes termos podem mudar. Mudanças relevantes serão avisadas com antecedência nos painéis.
-
-## 12. Contato e foro
-Atendimento: [telefone] · [e-mail]. Foro do domicílio do consumidor, para clientes; da sede da CREDMAISPAY, para lojas.
+1. **Uso.** Lojas parceiras e a equipe CredMaisPay usam com conta pessoal; clientes acompanham a compra pelo link pessoal.
+2. **Segurança.** Não compartilhe senha, código de verificação ou o link do cliente. Avise a CredMaisPay se suspeitar de acesso indevido.
+3. **Proibido.** Documentos falsos, vendas que não existem, tentar ver dados de outra loja ou cliente, copiar dados em massa, cobrança abusiva.
+4. **Registros.** O sistema registra as ações importantes (propostas, decisões, documentos abertos, pagamentos, aceites) para segurança e prova.
+5. **Avisos.** O sistema envia mensagens por e-mail, WhatsApp e notificações.
+6. **Disponibilidade.** Pode haver pausas para manutenção, avisadas no topo dos painéis sempre que possível.
+7. **Suspensão.** Contas podem ser suspensas por fraude, uso indevido ou ordem judicial.
+8. **Privacidade.** Segue a Política de Privacidade.
+9. **Contato.** [telefone] · [e-mail].
