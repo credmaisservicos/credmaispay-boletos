@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import { CarnetStubs } from "@/components/billing/carnet-stubs";
 import { PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { todayInBrazil } from "@/lib/ui/labels";
 
@@ -23,6 +24,7 @@ export type CarnetCustomer = {
   full_name: string;
   protocol: string;
   sale_description: string | null;
+  cpf?: string | null;
 };
 
 export type CarnetStoreProfile = {
@@ -63,6 +65,8 @@ type CarnetDocumentProps = {
   /** Fine and monthly interest after the due date, in basis points. */
   latePolicy?: { lateFeeBps: number; lateInterestMonthlyBps: number } | null;
   /** Active or paid renegotiation that replaced some installments. */
+  /** QR codes (SVG) of the boletos, by installment id, generated on the server. */
+  qrSvgs?: Record<string, string>;
   agreement?: { total_cents: number; installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; boleto_url: string | null; digitable_line: string | null }[] } | null;
 };
 
@@ -70,7 +74,7 @@ const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 
-export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy, agreement }: CarnetDocumentProps) {
+export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy, agreement, qrSvgs }: CarnetDocumentProps) {
   const financedPrincipal = sale.sale_amount_cents - sale.entry_cents;
   const addonCents = Math.max(0, sale.total_installments_cents - financedPrincipal);
   const feePerInstallmentCents = Math.round(sale.sale_amount_cents * sale.addon_rate_bps / 10000);
@@ -85,13 +89,18 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
     {demo && <div className="info-banner no-print"><strong>Prévia demonstrativa:</strong> os dados abaixo são fictícios e os boletos não são reais.</div>}
 
     <article className="carnet-document">
-      <header className="carnet-header">
-        <div>
+      <div className="carnet-brandbar">
+        <Image className="carnet-credmais-logo" src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
+        <div className="carnet-store-brand">
           {storeProfile?.logo_url
             ? <Image className="carnet-brand" src={storeProfile.logo_url} alt={`Logo de ${storeName}`} width={320} height={120} unoptimized />
             : <div className="carnet-store-mark" aria-label={`Loja ${storeName}`}>{storeName.slice(0, 2).toUpperCase()}</div>}
-          <p className="carnet-platform-label">CredMaisPay · Crediário</p>
-          <p className="eyebrow">Carnê digital</p>
+          <span>{storeName}</span>
+        </div>
+      </div>
+      <header className="carnet-header">
+        <div>
+          <p className="eyebrow">Carnê de pagamento · crediário</p>
           <h1>Parcelas da sua compra</h1>
           <p className="carnet-subtitle">Confira os valores, vencimentos e boletos desta venda. Modalidade {PAYMENT_FREQUENCY_LABELS[sale.payment_frequency].toLocaleLowerCase("pt-BR")}.</p>
         </div>
@@ -127,7 +136,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
 
       <div className="carnet-total"><span>Total da compra com entrada</span><strong>{currency.format(totalSaleCents / 100)}</strong></div>
 
-      <section className="carnet-installments" aria-labelledby="carnet-installments-title">
+      <section className="carnet-installments print-hide" aria-labelledby="carnet-installments-title">
         <div className="carnet-section-heading">
           <div><p className="eyebrow">Seu calendário</p><h2 id="carnet-installments-title">Parcelas e vencimentos</h2></div>
           <span className="count-pill">{installments.length} parcelas</span>
@@ -158,6 +167,8 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
         <p>As parcelas marcadas como renegociadas foram substituídas por estas:</p>
         {agreement.installments.map((item) => <p key={item.id}><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong> · vence {new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${item.due_on}T12:00:00Z`))} · {currency.format(item.amount_cents / 100)} · {item.status === "paid" ? "paga" : item.status === "cancelled" ? "cancelada" : "em aberto"}{item.status === "open" && item.digitable_line ? ` · linha digitável: ${item.digitable_line}` : ""}</p>)}
       </section>}
+      <CarnetStubs installments={installments} installmentCount={sale.installment_count} storeName={storeName} customerName={customer.full_name} customerCpf={customer.cpf}
+        protocol={customer.protocol} beneficiaryName={beneficiary?.legal_name || "CredMaisPay"} latePolicy={latePolicy} qrSvgs={qrSvgs} />
       <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos pela CredMaisPay, administradora do crediário, em nome da loja vendedora; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
       {installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>

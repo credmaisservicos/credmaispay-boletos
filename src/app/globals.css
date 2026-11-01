@@ -997,3 +997,59 @@ details > summary { font-size: 11px; }
 .live-toast-close { display: grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #b8c0ca; cursor: pointer; }
 .live-toast-close:hover { background: rgb(255 255 255 / 10%); color: #fff; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Carnet: brand bar and payment slips (stubs), designed for A4 printing (4 slips per page). */
+.carnet-brandbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--brand); }
+.carnet-credmais-logo { width: 190px; height: auto; }
+.carnet-store-brand { display: flex; align-items: center; gap: 10px; text-align: right; }
+.carnet-store-brand .carnet-brand { max-width: 140px; max-height: 50px; margin: 0; }
+.carnet-store-brand .carnet-store-mark { width: 44px; height: 40px; margin: 0; font-size: 15px; border-radius: 10px; }
+.carnet-store-brand span { font-size: 13px; font-weight: 700; }
+.carnet-stubs { display: grid; gap: 0; }
+.carnet-stubs > .carnet-section-heading { margin-bottom: 10px; }
+.carnet-stub { position: relative; display: grid; grid-template-columns: 30% 70%; min-height: 62mm; border: 1px solid #c9d2de; border-bottom: 0; background: #fff; color: #111; font-size: 10.5px; }
+.carnet-stub:last-of-type { border-bottom: 1px solid #c9d2de; }
+.carnet-stub + .carnet-stub { border-top: 1.5px dashed #9aa6b5; }
+.carnet-stub.is-paid { opacity: .55; }
+.stub-cut { position: absolute; top: -8px; left: -2px; color: #7d8896; background: #fff; line-height: 1; }
+.carnet-stub:first-of-type .stub-cut { display: none; }
+.stub-receipt { display: grid; align-content: start; gap: 5px; padding: 10px 12px; border-right: 1.5px dashed #9aa6b5; }
+.stub-receipt .stub-logo { width: 96px; height: auto; }
+.stub-caption { margin: 0; color: #5f6773; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.carnet-stub dl { display: grid; gap: 4px; margin: 0; }
+.carnet-stub dt { color: #5f6773; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.carnet-stub dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.stub-amount { font-size: 13px; }
+.stub-paid { margin: 4px 0 0; padding-top: 6px; border-top: 1px solid #e3e8ef; color: #5f6773; font-size: 9.5px; }
+.carnet-stub.is-paid .stub-paid { color: var(--good); font-weight: 800; letter-spacing: .1em; }
+.stub-payment { display: grid; grid-template-rows: auto 1fr auto; }
+.stub-payment header { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 0; border-bottom: 1px solid #c9d2de; }
+.stub-payment header .stub-logo { width: 120px; height: auto; margin: 8px 12px; }
+.stub-key { display: grid; gap: 2px; padding: 7px 12px; border-left: 1px solid #c9d2de; }
+.stub-key span { color: #5f6773; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.stub-key strong { font-size: 12px; white-space: nowrap; }
+.stub-key.is-amount { background: #eef4fc; }
+.stub-key.is-amount strong { font-size: 14px; color: #0b3f8f; }
+.stub-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 12px; }
+.stub-line { font-family: ui-monospace, "Courier New", monospace; font-size: 11px; letter-spacing: .02em; }
+.stub-qr { width: 25mm; height: 25mm; }
+.stub-qr svg { width: 100%; height: 100%; }
+.stub-payment footer { padding: 5px 12px; border-top: 1px solid #e3e8ef; color: #5f6773; font-size: 8.5px; }
+@media (max-width: 700px) {
+  .carnet-stub { grid-template-columns: 1fr; }
+  .stub-receipt { border-right: 0; border-bottom: 1.5px dashed #9aa6b5; }
+  .stub-payment header { grid-template-columns: 1fr 1fr 1fr; }
+  .stub-payment header .stub-logo { grid-column: 1 / -1; }
+}
+@media print {
+  .print-hide { display: none !important; }
+  .carnet-document { gap: 8px !important; }
+  .carnet-brandbar, .stub-key.is-amount, .carnet-total { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .carnet-header { padding-bottom: 6px !important; }
+  .carnet-header h1 { font-size: 18px !important; }
+  .carnet-subtitle { font-size: 10px !important; }
+  .carnet-summary-item { padding: 6px !important; }
+  .carnet-stubs { break-before: auto; }
+  .carnet-stub { min-height: 63mm; break-inside: avoid; page-break-inside: avoid; }
+  .carnet-note { font-size: 8.5px !important; }
+}

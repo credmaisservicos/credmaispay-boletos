@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { CarnetDocument, type CarnetBeneficiary, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
@@ -37,10 +38,16 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
   if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
 
   const { data: customer, error: customerError } = await client.from("customers")
-    .select("full_name").eq("id", application.customer_id).eq("store_id", sale.store_id).maybeSingle();
+    .select("full_name, cpf").eq("id", application.customer_id).eq("store_id", sale.store_id).maybeSingle();
   if (customerError || !customer) notFound();
 
   const area = membership.role === "operator" ? "operator" : "store";
+  // QR code of each issued boleto (SVG rendered on the server, printed on the payment slips).
+  const qrSvgs: Record<string, string> = {};
+  for (const item of installments ?? []) {
+    if (item.status === "paid" || item.status === "cancelled" || !item.boleto_url?.startsWith("https://")) continue;
+    try { qrSvgs[item.id] = await QRCode.toString(item.boleto_url, { type: "svg", margin: 0, width: 96, errorCorrectionLevel: "M" }); } catch { /* slip without QR */ }
+  }
   const backHref = area === "operator" ? `/operador/solicitacoes/${sale.application_id}` : `/loja/solicitacoes/${sale.application_id}`;
   const logoUrl = store.logo_path ? client.storage.from("store-logos").getPublicUrl(store.logo_path).data.publicUrl : null;
   const storeProfile = { ...store, logo_url: logoUrl } as CarnetStoreProfile;
@@ -55,7 +62,8 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
       <div className={`carnet-page ${pocket ? "carnet-pocket" : ""}`}>
         <CarnetDocument
           sale={sale as CarnetSale}
-          customer={{ full_name: customer.full_name, protocol: application.protocol, sale_description: application.sale_description } as CarnetCustomer}
+          customer={{ full_name: customer.full_name, cpf: customer.cpf, protocol: application.protocol, sale_description: application.sale_description } as CarnetCustomer}
+          qrSvgs={qrSvgs}
           storeName={store.name}
           storeProfile={storeProfile}
           installments={(installments ?? []) as CarnetInstallment[]}
