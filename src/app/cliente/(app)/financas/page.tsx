@@ -1,4 +1,4 @@
-import { loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { BudgetCalculator } from "./budget-calculator";
 
 const TIPS = [
@@ -12,7 +12,7 @@ const TIPS = [
 
 /** Simple budget calculator and money tips (information only). */
 export default async function CustomerFinancePage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const monthly = openItems(overview).filter((item) => item.due_on.slice(0, 7) === overview.today.slice(0, 7)).reduce((sum, item) => sum + Number(item.amount_cents), 0);
   return <>
     <h1 className="capp-title">Organize suas finanças</h1>

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
@@ -52,6 +53,13 @@ export const loadCustomerOverview = cache(async () => {
   if (!token) return null;
   return customerRpc<CustomerOverview>("customer_overview", { p_token: token });
 });
+
+/** For app pages: the layout redirects without a session, but pages render in parallel, so they redirect too. */
+export async function requireCustomerOverview() {
+  const overview = await loadCustomerOverview();
+  if (!overview) redirect("/cliente");
+  return overview;
+}
 
 export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null };
 

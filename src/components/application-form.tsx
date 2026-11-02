@@ -273,7 +273,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     } catch {
       setProgress("");
       setBusy(false);
-      return fail("A conexão foi interrompida ao salvar. Revise os dados e tente novamente.");
+      return fail("Não foi possível falar com o servidor. O sistema pode ter sido atualizado: recarregue a página (os dados digitados ficam salvos) e envie de novo.");
     }
     if (!draft.ok || !draft.applicationId || !draft.storeId) {
       setProgress("");

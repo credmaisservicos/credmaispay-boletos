@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell, CheckCircle2, FileSignature, Headset, Megaphone, ShoppingBag } from "lucide-react";
-import { customerRpc, customerToken, loadCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
 
 type Announcement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
@@ -8,7 +8,7 @@ type Event = { key: string; at: string; icon: typeof Bell; title: string; text: 
 
 /** Notification center: announcements from CredMaisPay and the latest events of the customer's purchases. */
 export default async function CustomerNoticesPage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const token = (await customerToken())!;
   const announcements = (await customerRpc<Announcement[]>("customer_announcements_list", { p_token: token })) ?? [];
   const events: Event[] = [

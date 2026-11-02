@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, ShoppingBag, Store } from "lucide-react";
-import { loadCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
+import { requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
 
 const openOf = (purchase: CustomerPurchase) => purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
@@ -8,7 +8,7 @@ const isDone = (purchase: CustomerPurchase) => openOf(purchase).length === 0 && 
 
 /** Every purchase of the customer, in all stores: open ones first, paid-off ones in their own section. */
 export default async function CustomerPurchasesPage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const done = overview.purchases.filter(isDone);
   const active = overview.purchases.filter((purchase) => !isDone(purchase));
   const card = (purchase: CustomerPurchase) => {

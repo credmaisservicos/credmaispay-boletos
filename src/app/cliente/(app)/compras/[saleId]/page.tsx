@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
-import { customerRpc, customerToken, loadCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, daysLate, localDay, money } from "../../format";
 import { PayCard } from "../../pay-card";
@@ -15,7 +15,7 @@ const addMonths = (day: string, months: number) => { const date = new Date(`${da
 export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string }> }) {
   const { saleId } = await params;
   const { avaliacao: rated, naoreconheco: unrecognized } = await searchParams;
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
   const paid = purchase.installments.filter((item) => item.status === "paid");

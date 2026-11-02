@@ -1,11 +1,11 @@
 import { CalendarDays } from "lucide-react";
-import { loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
 import { PaymentHistory } from "./payment-history";
 
 /** Due-date calendar and payment history of the customer (installments, agreement installments and entries). */
 export default async function CustomerPaymentsPage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const payments = overview.purchases.flatMap((purchase) => [
     ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ key: `${purchase.sale_id}-e`, at: purchase.created_at, label: "Entrada", saleId: purchase.sale_id, product: purchase.product, cents: purchase.entry_cents }] : []),
     ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-${item.number}`, at: item.paid_at!, label: `Parcela ${item.number}/${purchase.installment_count}`, saleId: purchase.sale_id, product: purchase.product, cents: item.paid_amount_cents ?? item.amount_cents })),

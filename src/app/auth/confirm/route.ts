@@ -5,24 +5,47 @@ import { publicOrigin } from "@/lib/public-origin";
 
 const allowedEmailTypes = new Set<EmailOtpType>(["invite", "signup", "email", "recovery", "magiclink"]);
 
+/**
+ * GET never spends a one-time e-mail token: mail scanners and link previews open links before the person does,
+ * and a second click would land on "link already used". It sends to /auth/confirmar, whose button POSTs here.
+ * The PKCE `code` flow still exchanges on GET (it is bound to this browser's verifier cookie).
+ */
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
+  const origin = publicOrigin(request);
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const code = url.searchParams.get("code");
-  const origin = publicOrigin(request);
+  if (tokenHash && type && allowedEmailTypes.has(type)) {
+    const next = new URL("/auth/confirmar", origin);
+    next.searchParams.set("token_hash", tokenHash);
+    next.searchParams.set("type", type);
+    return NextResponse.redirect(next);
+  }
   const client = await createSupabaseServerClient();
   if (!client) return NextResponse.redirect(new URL("/entrar?erro=configuracao", origin));
-
-  let error: { message: string } | null = null;
-  if (tokenHash && type && allowedEmailTypes.has(type)) {
-    ({ error } = await client.auth.verifyOtp({ token_hash: tokenHash, type }));
-  } else if (code) {
-    ({ error } = await client.auth.exchangeCodeForSession(code));
-  } else {
-    error = { message: "invalid confirmation link" };
-  }
-
+  if (!code) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin));
+  const { error } = await client.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin));
   return NextResponse.redirect(new URL("/definir-senha", origin));
+}
+
+/** The person pressed "Continuar": spend the token now. If it was already used here, the session is already open. */
+export async function POST(request: NextRequest) {
+  const origin = publicOrigin(request);
+  const sender = request.headers.get("origin");
+  if (sender && sender !== origin.replace(/\/+$/, "")) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
+  const client = await createSupabaseServerClient();
+  if (!client) return NextResponse.redirect(new URL("/entrar?erro=configuracao", origin), 303);
+  const form = await request.formData().catch(() => null);
+  const tokenHash = String(form?.get("token_hash") ?? "");
+  const type = String(form?.get("type") ?? "") as EmailOtpType;
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(tokenHash) || !allowedEmailTypes.has(type)) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
+
+  const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
+  if (error) {
+    const { data } = await client.auth.getUser();
+    if (!data.user) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
+  }
+  return NextResponse.redirect(new URL("/definir-senha", origin), 303);
 }

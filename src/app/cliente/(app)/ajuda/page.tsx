@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { customerRpc, loadCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, requireCustomerOverview } from "@/lib/customer/session";
 import { BoletoCheck } from "./boleto-check";
 import { FaqSearch } from "./faq-search";
 
@@ -27,7 +27,7 @@ const SCAMS = [
 
 /** Help center: FAQ, scam alerts and a check that a boleto code really belongs to the customer. */
 export default async function CustomerHelpPage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const support = await customerRpc<{ phone: string | null; email: string | null; hours_start: number; hours_end: number; hours_days: number[] }>("public_support_info", {});
   const days = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const phone = (support?.phone ?? "").replace(/\D/g, "");

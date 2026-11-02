@@ -26,7 +26,8 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
     setMode("phone"); onModeChange?.("phone");
     if (sessionId) return;
     setBusy(true); setMessage("");
-    const result = await createUploadSession();
+    // A page opened before a new version was published can no longer call the server: ask for a reload.
+    const result = await createUploadSession().catch(() => ({ ok: false, url: "", sessionId: "", message: "O sistema foi atualizado ou a conexão caiu. Recarregue a página e tente de novo." }));
     setBusy(false);
     if (!result.ok || !result.url || !result.sessionId) { setMessage(result.message ?? "Não foi possível gerar o QR code."); return; }
     // When only some documents were requested, the phone shows only those.

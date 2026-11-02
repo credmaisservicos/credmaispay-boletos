@@ -1,5 +1,5 @@
 import { MessageCircle, Phone } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { requireCustomerOverview } from "@/lib/customer/session";
 import { createCustomerRequest } from "./actions";
 import { requestFeedback } from "@/app/actions/wave2";
 import { dayLong, KIND_LABELS, localDay } from "../format";
@@ -8,7 +8,7 @@ const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (míni
 
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
 export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string }> }) {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const params = await searchParams;
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>

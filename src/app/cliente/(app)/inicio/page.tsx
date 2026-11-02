@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
-import { customerRpc, customerToken, loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { customerRpc, customerToken, requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
 import { daysLate, dayShort, money } from "../format";
@@ -8,7 +8,7 @@ import { PayCard } from "../pay-card";
 
 /** Customer home: balance, what to pay first, everything payable now, quick actions and purchases. */
 export default async function CustomerHomePage({ searchParams }: { searchParams: Promise<{ acordo?: string }> }) {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const token = (await customerToken())!;
   const answered = (await searchParams).acordo;
   const announcements = (await customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token })) ?? [];

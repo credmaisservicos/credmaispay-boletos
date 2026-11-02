@@ -1,11 +1,11 @@
 import { CalendarPlus, FileCheck2, Receipt } from "lucide-react";
-import { loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { DocSearch, type DocGroup } from "./doc-search";
 
 /** All of the customer's documents: contracts, receipts, payoff statements, yearly statement, calendar. */
 export default async function CustomerDocumentsPage() {
-  const overview = (await loadCustomerOverview())!;
+  const overview = await requireCustomerOverview();
   const years = [...new Set(overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => item.paid_at!.slice(0, 4))))].sort().reverse();
   const nothingDue = overview.purchases.some((purchase) => purchase.status !== "cancelled") && openItems(overview).length === 0;
   const groups: DocGroup[] = overview.purchases.map((purchase) => {
