@@ -114,7 +114,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Solicitações que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/tv">Painel para TV</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
+      <div className="inline-actions"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}

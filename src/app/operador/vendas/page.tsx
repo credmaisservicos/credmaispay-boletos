@@ -29,8 +29,8 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
         <select id="sales-store" name="loja" defaultValue={filters.loja ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="sales-status">Situação</label>
         <select id="sales-status" name="status" defaultValue={filters.status ?? ""}><option value="">Ativas e canceladas</option><option value="active">Ativas</option><option value="cancelled">Canceladas</option></select>
-        <label className="screen-reader-only" htmlFor="sales-from">De</label><input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} />
-        <label className="screen-reader-only" htmlFor="sales-to">Até</label><input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} />
+        <label className="date-field"><span>De</span><input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} /></label>
+        <label className="date-field"><span>Até</span><input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
         {params.toString() && <Link className="table-link" href="/operador/vendas">Limpar</Link>}
       </form>

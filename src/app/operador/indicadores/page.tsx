@@ -48,7 +48,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/operador/tv">Painel para TV</Link></div></div>
+      <div className="inline-actions"><Link className="button-secondary tv-link" href="/operador/tv">Painel para TV</Link></div></div>
     <FilterChips active={String(days)} items={[{ key: "7", label: "7 dias", href: "/operador/indicadores?dias=7" }, { key: "30", label: "30 dias", href: "/operador/indicadores" }, { key: "90", label: "90 dias", href: "/operador/indicadores?dias=90" }]} />
     <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : " · defina a meta em Fechamento do mês"}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>
     {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>

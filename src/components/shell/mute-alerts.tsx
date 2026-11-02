@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellOff } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 
 const isFuture = (instant: number) => instant > Date.now();
 
@@ -20,5 +20,5 @@ export function MuteAlerts() {
     setUntil(next);
     try { window.localStorage.setItem("cmp-mute-until", String(next)); } catch { /* storage blocked */ }
   };
-  return <button type="button" className="button-secondary" onClick={toggle} aria-pressed={active} title={active ? "Alertas silenciados por 1 hora. Toque para reativar." : "Silenciar alertas por 1 hora"} aria-label={active ? "Reativar alertas" : "Silenciar alertas por 1 hora"}>{active ? <BellOff size={16} /> : <Bell size={16} />}</button>;
+  return <button type="button" className="button-secondary" onClick={toggle} aria-pressed={active} title={active ? "Alertas silenciados por 1 hora. Toque para reativar." : "Silenciar alertas por 1 hora"} aria-label={active ? "Reativar alertas" : "Silenciar alertas por 1 hora"}>{active ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>;
 }

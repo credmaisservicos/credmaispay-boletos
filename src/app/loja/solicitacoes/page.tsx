@@ -94,8 +94,8 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
-        <label className="screen-reader-only" htmlFor="store-from">Criadas a partir de</label><input id="store-from" name="de" type="date" defaultValue={from} title="Criadas a partir de" />
-        <label className="screen-reader-only" htmlFor="store-to">Criadas até</label><input id="store-to" name="ate" type="date" defaultValue={to} title="Criadas até" />
+        <label className="date-field" title="Criadas a partir de"><span>De</span><input id="store-from" name="de" type="date" defaultValue={from} /></label>
+        <label className="date-field" title="Criadas até"><span>Até</span><input id="store-to" name="ate" type="date" defaultValue={to} /></label>
         <label className="screen-reader-only" htmlFor="store-min">Valor mínimo</label><input id="store-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
         <label className="screen-reader-only" htmlFor="store-max">Valor máximo</label><input id="store-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
         <label className="screen-reader-only" htmlFor="store-who">Quem cadastrou</label>

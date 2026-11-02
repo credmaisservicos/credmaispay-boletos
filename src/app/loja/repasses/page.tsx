@@ -76,10 +76,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         <select id="payout-status" name="status" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
         <label className="screen-reader-only" htmlFor="payout-source">Origem</label>
         <select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-        <label className="screen-reader-only" htmlFor="payout-from">Gerado a partir de</label>
-        <input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} title="Gerado a partir de" />
-        <label className="screen-reader-only" htmlFor="payout-to">Gerado até</label>
-        <input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} title="Gerado até" />
+        <label className="date-field" title="Gerado a partir de"><span>De</span><input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} /></label>
+        <label className="date-field" title="Gerado até"><span>Até</span><input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} /></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
         {filtering && <Link className="button-secondary" href="/loja/repasses">Limpar</Link>}
       </form>

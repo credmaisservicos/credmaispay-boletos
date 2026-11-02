@@ -4,11 +4,12 @@ import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
 import { requireStore } from "@/lib/store/context";
 import { loadPlatformNotice } from "@/lib/notice";
+import { loadStoreCounts } from "@/lib/nav-counts";
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const { storeName, membership, blocked, client } = await requireStore(true);
-  const notice = await loadPlatformNotice(client);
-  return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice}>
+  const { storeName, storeId, membership, blocked, client } = await requireStore(true);
+  const [notice, counts] = await Promise.all([loadPlatformNotice(client), blocked ? {} : loadStoreCounts(client, storeId)]);
+  return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice} counts={counts}>
     <PreviewStrip area="store" />
     <ConnectionNotice />
     {children}

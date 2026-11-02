@@ -4,7 +4,7 @@ import { storeCan } from "@/lib/store/permissions";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, AlarmClock, Images, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -12,7 +12,7 @@ import { TopbarTools } from "@/components/shell/topbar-tools";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
 
-export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null }: {
+export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts = {} }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
@@ -25,10 +25,15 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   operatorRole?: string | null;
   /** Maintenance or service notice set by an admin (shown on every page until it expires). */
   notice?: string | null;
+  /** Pending items per page href, shown as badges on the menu and the tabs. */
+  counts?: Record<string, number>;
 }) {
   const pathname = usePathname();
   // Mobile: the sidebar becomes a drawer opened from the top bar or the bottom bar.
   const [menuOpen, setMenuOpen] = useState(false);
+  // Phones: the module tab bar scrolls sideways; keep the open tab in view.
+  const tabBarRef = useRef<HTMLElement>(null);
+  useEffect(() => { tabBarRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pathname]);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   type Item = { href: string; label: string; icon: typeof Home };
   type Tab = { href: string; label: string; admin?: boolean };
@@ -105,6 +110,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] },
     ];
 
+  const badge = (n: number) => n > 0 ? <span className="nav-count" aria-label={`${n} pendente(s)`}>{n > 99 ? "99+" : n}</span> : null;
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
@@ -131,7 +137,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {groups.map((group) => <div key={group.label} className="grid gap-px">
             <span className="sidebar-group-label">{group.label}</span>
             {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
-              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span></Link>;
+              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0))}</Link>;
             })}
           </div>)}
           <span className="rail-spacer" />
@@ -148,8 +154,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
-          {current && current.item.tabs.length > 1 && <nav className="module-tabs" aria-label={current.item.label}>
-            {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}</Link>)}
+          {current && current.item.tabs.length > 1 && <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
+            {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}{badge(counts[tab.href] ?? 0)}</Link>)}
           </nav>}
           {children}
         </main>

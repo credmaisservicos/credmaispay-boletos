@@ -1699,3 +1699,20 @@ html[data-font="large"] .capp :is(p, small, span, label, li, strong) { font-size
 html[data-theme="dark"] .module-tabs a:not([aria-current="page"]) { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
 html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #2b3a52; border-color: #2b3a52; color: #fff; }
 @media print { .module-tabs { display: none; } }
+/* Pending-item badges on menu entries and module tabs. */
+.nav-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: auto; padding: 0 5px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 750; line-height: 1; }
+.module-tabs .nav-count { margin-left: 6px; }
+.module-tabs a[aria-current="page"] .nav-count { background: #fff; color: var(--ink); }
+.rail-button > .nav-count { flex: none; overflow: visible; }
+/* Date filters with a visible "De"/"Até" (a bare date field reads as dd/mm/aaaa twice on phones). */
+.date-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.date-field > span { flex: none; color: #6b7280; font-size: 11px; font-weight: 650; }
+.date-field > input { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .tv-link { display: none !important; } }
+/* Touch: filters, fields and table links at least ~40px tall. */
+@media (max-width: 480px), (pointer: coarse) {
+  .filter-chip { min-height: 38px; }
+  .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: 40px; }
+  .table-link, .row-title { display: inline-block; padding-block: 7px; }
+  .info-banner a { display: inline-block; padding-block: 6px; }
+}

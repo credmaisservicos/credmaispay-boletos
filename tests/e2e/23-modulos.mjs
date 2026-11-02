@@ -66,6 +66,14 @@ try {
   const storeMenu = sidebar(await page(STORE_HOST, "/loja", sa));
   check("menu da loja sem itens duplicados", !storeMenu.includes('href="/loja/fichas"') && !storeMenu.includes('href="/loja/recompra"') && !storeMenu.includes('href="/loja/treinamento"') && storeMenu.includes("Recebimentos"));
   check("solicitação nova sem abas", !tabBar(await page(STORE_HOST, "/loja/solicitacoes/nova", sa)));
+
+  // Pending counts on the menu and the tabs; visible date labels.
+  await service("POST", "/rest/v1/pre_applications", [1, 2].map((i) => ({ store_id: store.id, full_name: `Cliente QA ${i}`, cpf: `0000000000${i}`, phone: "11999999999", consent_at: new Date().toISOString() })), { Prefer: "return=minimal" });
+  const formsPage = await page(STORE_HOST, "/loja/fichas", sa);
+  check("contador de fichas na aba", /href="\/loja\/fichas">Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)) || /Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)), tabBar(formsPage).slice(0, 400));
+  check("contador de fichas no menu", /Solicitações<\/span><span class="nav-count"[^>]*>2</.test(sidebar(formsPage)));
+  check("datas com rótulo visível", (await page(STORE_HOST, "/loja/solicitacoes", sa)).includes('<span>De</span><input id="store-from"'));
+  check("operador vê contadores sem erro", !(await page(ADMIN_HOST, "/operador/caixa", op)).includes("Não foi possível carregar esta tela"));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 }
