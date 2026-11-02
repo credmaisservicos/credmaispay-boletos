@@ -5,13 +5,15 @@ import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
-import { APPLICATION_STATUS_LABELS, formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { hideCpf } from "@/lib/ui/masks";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
   { key: "acao", label: "Precisa de ação", statuses: ["needs_information", "approved"] },
   { key: "andamento", label: "Em análise", statuses: ["submitted", "in_review"] },
   { key: "vendidas", label: "Vendas concluídas", statuses: ["sale_completed"] },
+  { key: "contrato", label: "Aguardando aceite do contrato", statuses: ["sale_completed"] },
   { key: "expiradas", label: "Aprovação expirada", statuses: ["expired"] },
   { key: "recusadas", label: "Recusadas", statuses: ["rejected"] },
   { key: "canceladas", label: "Canceladas", statuses: ["cancelled"] },
@@ -53,7 +55,16 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   const filtered = matchesQuery.filter((row) => (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
     && (minCents === null || Number(row.proposed_sale_amount_cents) >= minCents) && (maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents));
-  const grouped = group.statuses ? filtered.filter((row) => group.statuses!.includes(statusOf(row))) : filtered;
+  // Entry and contract status of completed sales (shown in the list; the "contrato" filter needs all of them).
+  const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "id, application_id, entry_cents, entry_status", filtered.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+  const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
+  const { data: contractRows } = await selectByIds<{ sale_id: string; status: string }>(client, "sale_contracts", "sale_id, status", saleRows.map((row) => row.id), "sale_id");
+  const contractBySale = new Map(contractRows.map((row) => [row.sale_id, row.status]));
+  const contractOf = (id: string) => { const sale = entryByApp.get(id); return sale ? contractBySale.get(sale.id) : undefined; };
+  const inGroup = (item: { key: string; statuses: string[] | null }, row: (typeof filtered)[number]) => item.key === "contrato"
+    ? row.status === "sale_completed" && contractOf(row.id) === "pending"
+    : !item.statuses || item.statuses.includes(statusOf(row));
+  const grouped = filtered.filter((row) => inGroup(group, row));
   const allRows = [...grouped].sort((a, b) => order === "valor" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents)
     : order === "antigas" ? a.created_at.localeCompare(b.created_at)
       : order === "cliente" ? (result.customers.get(a.customer_id) ?? "").localeCompare(result.customers.get(b.customer_id) ?? "", "pt-BR")
@@ -62,9 +73,6 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const pages = Math.max(1, Math.ceil(allRows.length / PAGE));
   const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
   const rows = allRows.slice((page - 1) * PAGE, page * PAGE);
-  // Entry status of completed sales (shown in the list).
-  const { data: saleRows } = await selectByIds<{ application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "application_id, entry_cents, entry_status", rows.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
-  const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
   const daysLeft = (id: string) => { const until = validUntil.get(id); return until ? Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null; };
   const hrefFor = (key: string, withQuery = true) => {
     const search = new URLSearchParams();
@@ -99,7 +107,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       </form>
       <FilterChips active={group.key} items={GROUPS.map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),
-        count: item.statuses ? filtered.filter((row) => item.statuses!.includes(statusOf(row))).length : filtered.length,
+        count: filtered.filter((row) => inGroup(item, row)).length,
       }))} />
       {result.error && <ErrorNote>Falha ao carregar solicitações. Atualize a página.</ErrorNote>}
       {!result.error && rows.length === 0 && <p className="empty-state">{q ? "Nenhuma solicitação corresponde à busca." : "Nenhuma solicitação neste filtro."}</p>}
@@ -118,11 +126,12 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
               : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
           return <tr key={row.id}>
-            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${formatCpf(cpf)}` : ""}</small></td>
+            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} />}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
-              {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}</td>
+              {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}
+              {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
             <td className="text-right"><Link href={action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{action.label}</Link></td>
           </tr>;

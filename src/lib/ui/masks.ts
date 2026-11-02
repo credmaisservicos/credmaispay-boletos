@@ -23,3 +23,15 @@ export function formatBytes(size: number) {
   if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
   return `${(size / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
+
+/** CPF for lists: only the middle digits (***.456.789-**). Detail pages show the full value. */
+export function hideCpf(value: string) {
+  const d = digits(value, 11);
+  return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "***";
+}
+
+/** Phone for lists: DDD and the last four digits ((11) *****-1234). */
+export function hidePhone(value: string) {
+  const d = digits(value, 11);
+  return d.length >= 10 ? `(${d.slice(0, 2)}) *****-${d.slice(-4)}` : value ? "****" : "";
+}

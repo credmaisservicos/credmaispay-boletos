@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { ErrorNote } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { selectByIds } from "@/lib/queries/batch";
+import { todayInBrazil } from "@/lib/ui/labels";
+
+const STATUS: Record<string, string> = { open: "Aberto", answered: "Respondido", closed: "Encerrado" };
+const DAYS = 30;
+
+const duration = (ms: number | null) => {
+  if (ms === null) return "—";
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 48 * 60) return `${(Math.round(minutes / 6) / 10).toString().replace(".", ",")} h`;
+  return `${(Math.round(minutes / 144) / 10).toString().replace(".", ",")} dias`;
+};
+const average = (values: number[]) => values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
+
+type Agent = { requests: number; requestTimes: number[]; tickets: number; ticketTimes: number[] };
+
+/** Customer-app requests and store support tickets of the last 30 days: status counts and response times, overall and per operator. */
+export default async function ServiceReportPage() {
+  const { client } = await requireOperator();
+  const since = `${todayInBrazil(-DAYS)}T00:00:00-03:00`;
+  const [{ data: requests, error: requestsError }, { data: tickets, error: ticketsError }, { data: team }] = await Promise.all([
+    client.from("customer_requests").select("id, status, created_at, responded_at, responded_by").gte("created_at", since).limit(5000),
+    client.from("support_tickets").select("id, status, created_at, opened_by_operator").gte("created_at", since).limit(5000),
+    client.rpc("operator_team"), // admin only; other roles see a short id instead of the e-mail
+  ]);
+  const storeTickets = (tickets ?? []).filter((row) => !row.opened_by_operator);
+  const { data: messages, error: messagesError } = await selectByIds<{ ticket_id: string; author_id: string | null; created_at: string }>(client, "support_messages", "ticket_id, author_id, created_at", storeTickets.map((row) => row.id), "ticket_id", { from_operator: "true" });
+  const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  const agentName = (id: string) => emailById.get(id) ?? `Operador …${id.slice(-6)}`;
+
+  const agents = new Map<string, Agent>();
+  const agent = (id: string) => agents.get(id) ?? agents.set(id, { requests: 0, requestTimes: [], tickets: 0, ticketTimes: [] }).get(id)!;
+  const requestTimes: number[] = [];
+  for (const row of requests ?? []) {
+    if (!row.responded_at) continue;
+    const ms = Date.parse(row.responded_at) - Date.parse(row.created_at);
+    requestTimes.push(ms);
+    if (row.responded_by) { const entry = agent(row.responded_by); entry.requests += 1; entry.requestTimes.push(ms); }
+  }
+  const firstReply = new Map<string, { author_id: string | null; created_at: string }>();
+  for (const message of messages) {
+    const current = firstReply.get(message.ticket_id);
+    if (!current || message.created_at < current.created_at) firstReply.set(message.ticket_id, message);
+  }
+  const ticketTimes: number[] = [];
+  for (const ticket of storeTickets) {
+    const reply = firstReply.get(ticket.id);
+    if (!reply) continue;
+    const ms = Date.parse(reply.created_at) - Date.parse(ticket.created_at);
+    ticketTimes.push(ms);
+    if (reply.author_id) { const entry = agent(reply.author_id); entry.tickets += 1; entry.ticketTimes.push(ms); }
+  }
+  const count = (rows: { status: string }[] | null, status: string) => (rows ?? []).filter((row) => row.status === status).length;
+  const summary = [
+    { label: "Pedidos do app do cliente", rows: requests, avg: average(requestTimes), answered: requestTimes.length, note: "tempo até a resposta registrada mais recente" },
+    { label: "Suporte das lojas", rows: tickets, avg: average(ticketTimes), answered: ticketTimes.length, note: "tempo até a 1ª mensagem do operador (chamados abertos pela loja)" },
+  ];
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Atendimentos</h1><p>Pedidos dos clientes e chamados de suporte das lojas abertos nos últimos {DAYS} dias.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios">Relatórios financeiros</Link></div></div>
+    {(requestsError || ticketsError || messagesError) && <ErrorNote>Não foi possível carregar todos os atendimentos.</ErrorNote>}
+
+    <section className="panel mb-3">
+      <div className="panel-header"><div><h2>Por situação</h2><p>Quantidade aberta em cada canal e tempo médio de resposta</p></div></div>
+      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[760px]">
+        <thead><tr><th>Canal</th><th>Total</th>{Object.values(STATUS).map((label) => <th key={label}>{label}</th>)}<th>Tempo médio de resposta</th></tr></thead>
+        <tbody>{summary.map((row) => <tr key={row.label}>
+          <td className="font-semibold">{row.label}<small>{row.note}</small></td>
+          <td>{row.rows?.length ?? 0}</td>
+          {Object.keys(STATUS).map((status) => <td key={status}>{count(row.rows, status)}</td>)}
+          <td className="font-bold">{duration(row.avg)}<small>{row.answered} respondido(s)</small></td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Por operador</h2><p>Quem respondeu cada pedido e quem deu a primeira resposta em cada chamado</p></div></div>
+      {agents.size === 0 ? <p className="empty-state">Nenhuma resposta de operador no período.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
+        <thead><tr><th>Operador</th><th>Pedidos respondidos</th><th>Tempo médio (pedidos)</th><th>Chamados (1ª resposta)</th><th>Tempo médio (chamados)</th></tr></thead>
+        <tbody>{[...agents.entries()].sort((a, b) => (b[1].requests + b[1].tickets) - (a[1].requests + a[1].tickets)).map(([id, row]) => <tr key={id}>
+          <td className="font-semibold">{agentName(id)}</td>
+          <td>{row.requests}</td><td>{duration(average(row.requestTimes))}</td>
+          <td>{row.tickets}</td><td>{duration(average(row.ticketTimes))}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </section>
+    <p className="page-footnote">Até 5.000 registros por canal. O nome do operador aparece só para administradores; os demais veem o final do identificador.</p>
+  </div>;
+}

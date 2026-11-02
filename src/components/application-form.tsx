@@ -122,6 +122,13 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     quote = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count, rateBps });
   } catch { /* Inputs are incomplete while the store fills the form. */ }
   const entryTooHigh = saleAmountCents > 0 && entryAmountCents >= saleAmountCents;
+  // Informative only: entry that keeps the installment (as a monthly amount) within 30% of the declared income.
+  const [income, setIncome] = useState(initialValues.monthly_income ?? "");
+  const incomeCents = Math.round(Number(income || "0") * 100);
+  const perMonth = { monthly: 1, fortnightly: 26 / 12, weekly: 52 / 12 }[paymentFrequency];
+  const maxInstallmentCents = Math.floor(incomeCents * 0.3 / perMonth);
+  // installment = ceil((sale - entry + surcharge × n) / n) <= max  <=>  entry >= sale + surcharge × n - max × n
+  const entryForIncome = quote && incomeCents > 0 ? Math.max(0, saleAmountCents + quote.surchargePerInstallmentCents * count - maxInstallmentCents * count) : null;
 
   useEffect(() => {
     // Older versions kept the draft key in sessionStorage, which could reuse another customer's draft.
@@ -164,6 +171,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       if (saved.values.proposed_sale_amount) setSaleAmount(saved.values.proposed_sale_amount);
       if (saved.values.proposed_entry) setEntryAmount(saved.values.proposed_entry);
       if (saved.values.proposed_installment_count) setInstallmentCount(saved.values.proposed_installment_count);
+      if (saved.values.monthly_income) setIncome(saved.values.monthly_income);
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
@@ -350,7 +358,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
           <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); }}>{emailHint}</button>?</small>}</div>
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
-          <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} inputMode="decimal" /></div>
+          <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
         </div>
       </section>
 
@@ -403,6 +411,11 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
               <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(48, count + 3)])].map((option) => {
                 try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => setInstallmentCount(String(option))}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
               })}</div>
+              {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
+                ? "A parcela cabe em até 30% da renda informada."
+                : entryForIncome < saleAmountCents
+                  ? `Entrada sugerida para a parcela caber em 30% da renda: ${currency.format(entryForIncome / 100)} (só uma referência; a análise é do operador).`
+                  : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
               <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. A loja recebe em repasses, conforme o cliente paga a entrada e as parcelas à CredMaisPay.</p>
             </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
           </aside>

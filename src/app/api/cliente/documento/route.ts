@@ -1,4 +1,4 @@
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { loadCustomerOverview, openItems } from "@/lib/customer/session";
 import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
@@ -7,7 +7,8 @@ const cpfText = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1
 
 /**
  * Customer documents generated from the customer's own data (session checked by the database):
- * payment receipt, payoff statement ("nada consta" of the purchase) and the yearly statement.
+ * payment receipt, payoff statement ("nada consta" of the purchase), "nada consta" of every purchase
+ * and the yearly statement.
  */
 export async function GET(request: Request) {
   const overview = await loadCustomerOverview();
@@ -42,6 +43,16 @@ export async function GET(request: Request) {
       body: `Declaramos, para os devidos fins, que ${overview.name}, CPF ${cpfText(overview.cpf)}, quitou integralmente a compra "${purchase.product}" realizada na ${purchase.store} em ${day(purchase.created_at)}, protocolo ${purchase.protocol}, no crediário administrado pela ${support}.\n\nParcelas pagas: ${purchase.installment_count}\nTotal pago nas parcelas: ${money(paid)}\n\nNada mais é devido em relação a esta compra.`,
       footer,
     }), `quitacao-${purchase.protocol}.pdf`);
+  }
+
+  if (kind === "nada-consta") {
+    const purchases = overview.purchases.filter((purchase) => purchase.status !== "cancelled");
+    if (!purchases.length || openItems(overview).length) return new Response("A declaração de nada consta fica disponível quando todas as compras estiverem quitadas.", { status: 409 });
+    return respond(textPdf({
+      title: "Declaração de nada consta",
+      body: `Declaramos, para os devidos fins, que até a data de emissão deste documento não constam valores em aberto em nome de ${overview.name}, CPF ${cpfText(overview.cpf)}, no crediário administrado pela ${support}.\n\nCompras quitadas:\n${purchases.map((purchase) => `${purchase.protocol}  ${purchase.product}  ${purchase.store}  ${day(purchase.created_at)}`).join("\n")}\n\nNada mais é devido em relação a estas compras.`,
+      footer,
+    }), "nada-consta.pdf");
   }
 
   if (kind === "extrato") {

@@ -47,6 +47,16 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   const storeName = new Map(storeRows.map((store) => [store.id, store.name]));
   const { data: applications } = await selectByIds<{ id: string; protocol: string }>(client, "applications", "id, protocol", tickets.flatMap((ticket) => ticket.application_id ? [ticket.application_id] : []));
   const protocol = new Map(applications.map((row) => [row.id, row.protocol]));
+  // First CredMaisPay reply of each store-opened ticket: shown as "respondido em X".
+  const { data: operatorReplies } = await selectByIds<{ ticket_id: string; created_at: string }>(client, "support_messages", "ticket_id, created_at", tickets.filter((ticket) => !ticket.opened_by_operator).map((ticket) => ticket.id), "ticket_id", { from_operator: "true" });
+  const firstReply = new Map<string, string>();
+  for (const reply of operatorReplies) if (!firstReply.has(reply.ticket_id) || reply.created_at < firstReply.get(reply.ticket_id)!) firstReply.set(reply.ticket_id, reply.created_at);
+  const replyTime = (ticket: Ticket) => {
+    const at = firstReply.get(ticket.id);
+    if (!at) return "";
+    const minutes = Math.max(0, Math.round((Date.parse(at) - Date.parse(ticket.created_at)) / 60000));
+    return ` · respondido em ${minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} dia(s)`}`;
+  };
   const waiting = tickets.filter((ticket) => ticket.status === (area === "operator" ? "open" : "answered")).length;
   const base = `${prefix(area)}/suporte`;
 
@@ -63,7 +73,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
         <ul className="action-list">{tickets.map((ticket) => <li key={ticket.id} className={`action-item ${ticket.status === "closed" ? "is-expired" : ticket.status === (area === "operator" ? "open" : "answered") ? "is-info" : ""}`}>
           <div className="min-w-0"><strong>{ticket.subject}</strong>
             <small>{area === "operator" ? `${storeName.get(ticket.store_id) ?? "Loja"} · ` : ""}{ticket.application_id ? `Solicitação ${protocol.get(ticket.application_id) ?? ""} · ` : ""}última mensagem {formatDateTime(ticket.last_message_at)}</small>
-            <small><TicketStatus status={ticket.status} area={area} /></small></div>
+            <small><TicketStatus status={ticket.status} area={area} />{replyTime(ticket)}</small></div>
           <Link href={`${base}/${ticket.id}`} className="button-secondary shrink-0">Abrir</Link>
         </li>)}</ul>
       </section>

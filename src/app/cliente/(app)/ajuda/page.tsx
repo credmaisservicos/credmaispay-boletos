@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { customerRpc, loadCustomerOverview } from "@/lib/customer/session";
 import { BoletoCheck } from "./boleto-check";
+import { FaqSearch } from "./faq-search";
 
 const FAQ: [string, string][] = [
   ["Como pago minha parcela?", "Em Início ou na compra, toque em “Copiar código do boleto” e pague no app do seu banco, internet banking ou lotérica. Também pode abrir o boleto em PDF."],
@@ -30,6 +31,7 @@ export default async function CustomerHelpPage() {
   const support = await customerRpc<{ phone: string | null; email: string | null; hours_start: number; hours_end: number; hours_days: number[] }>("public_support_info", {});
   const days = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const phone = (support?.phone ?? "").replace(/\D/g, "");
+  const host = process.env.STORE_HOST?.toLowerCase();
   const lines = overview.purchases.flatMap((purchase) => [
     ...purchase.installments.flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Parcela ${item.number} · ${purchase.product}`, status: item.status }] : []),
     ...(purchase.agreement?.installments ?? []).flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Acordo ${item.number} · ${purchase.product}`, status: item.status }] : []),
@@ -46,9 +48,19 @@ export default async function CustomerHelpPage() {
       <ul className="capp-bullets">{SCAMS.map((text) => <li key={text}>{text}</li>)}</ul>
       <Link className="capp-button is-secondary" href="/cliente/atendimento?assunto=golpe">Avisar sobre um golpe</Link>
     </section>
+    <section className="capp-card">
+      <div className="capp-card-head"><ShieldCheck size={18} /><h2>Como reconhecer o link oficial</h2></div>
+      {host && <p className="capp-muted">O app oficial fica somente em <strong>https://{host}/cliente</strong>. Confira esse endereço na barra do navegador antes de digitar seu CPF ou código de acesso.</p>}
+      <ul className="capp-bullets">
+        <li>O endereço começa com <strong>https://</strong> e o nome termina exatamente {host ? <>em <strong>{host}</strong></> : "no domínio oficial da CredMaisPay"}, sem letras trocadas ou palavras a mais.</li>
+        {host && <li>Endereços como “{host}.site.com” ou “{host.replace(".", "-")}.com”, ou com hífens e números extras, são falsos.</li>}
+        <li>Links encurtados ou enviados por números desconhecidos podem levar a páginas falsas. Prefira abrir o app pelo ícone instalado no celular.</li>
+        <li>A CredMaisPay nunca pede senha do banco, cartão ou pagamento por Pix a pessoa física.</li>
+      </ul>
+    </section>
     <section className="capp-section">
       <div className="capp-section-head"><h2>Perguntas frequentes</h2></div>
-      {FAQ.map(([question, answer]) => <details key={question} className="capp-faq"><summary>{question}</summary><p>{answer}</p></details>)}
+      <FaqSearch items={FAQ} />
     </section>
     <section className="capp-card">
       <h2 className="capp-form-title">Fale com a CredMaisPay</h2>

@@ -1,14 +1,15 @@
-import { CheckCircle2 } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { CalendarDays } from "lucide-react";
+import { loadCustomerOverview, openItems } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
+import { PaymentHistory } from "./payment-history";
 
-/** Payment history of the customer (installments, agreement installments and entries). */
+/** Due-date calendar and payment history of the customer (installments, agreement installments and entries). */
 export default async function CustomerPaymentsPage() {
   const overview = (await loadCustomerOverview())!;
   const payments = overview.purchases.flatMap((purchase) => [
-    ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ key: `${purchase.sale_id}-e`, at: purchase.created_at, label: "Entrada", product: purchase.product, cents: purchase.entry_cents }] : []),
-    ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-${item.number}`, at: item.paid_at!, label: `Parcela ${item.number}/${purchase.installment_count}`, product: purchase.product, cents: item.paid_amount_cents ?? item.amount_cents })),
-    ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-a${item.number}`, at: item.paid_at!, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, product: purchase.product, cents: item.amount_cents })),
+    ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ key: `${purchase.sale_id}-e`, at: purchase.created_at, label: "Entrada", saleId: purchase.sale_id, product: purchase.product, cents: purchase.entry_cents }] : []),
+    ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-${item.number}`, at: item.paid_at!, label: `Parcela ${item.number}/${purchase.installment_count}`, saleId: purchase.sale_id, product: purchase.product, cents: item.paid_amount_cents ?? item.amount_cents })),
+    ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-a${item.number}`, at: item.paid_at!, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, saleId: purchase.sale_id, product: purchase.product, cents: item.amount_cents })),
   ]).sort((a, b) => b.at.localeCompare(a.at));
   const total = payments.reduce((sum, item) => sum + Number(item.cents), 0);
   const monthTotals = new Map<string, number>();
@@ -24,8 +25,24 @@ export default async function CustomerPaymentsPage() {
     { done: overview.purchases.some((purchase) => purchase.status !== "cancelled" && purchase.installments.every((item) => item.status === "paid" || item.status === "cancelled")), label: "Compra quitada" },
     { done: paidInstallments.length > 0 && onTime === paidInstallments.length, label: "Sempre em dia" },
   ];
+  const dueByMonth = new Map<string, ReturnType<typeof openItems>>();
+  for (const item of openItems(overview)) dueByMonth.set(item.due_on.slice(0, 7), [...(dueByMonth.get(item.due_on.slice(0, 7)) ?? []), item]);
+  const monthName = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
+  const purchases = overview.purchases.filter((purchase) => payments.some((item) => item.saleId === purchase.sale_id)).map((purchase) => ({ id: purchase.sale_id, product: purchase.product }));
   return <>
     <h1 className="capp-title">Pagamentos</h1>
+    <section className="capp-card">
+      <div className="capp-card-head"><CalendarDays size={18} /><h2>Calendário de vencimentos</h2></div>
+      {dueByMonth.size === 0 ? <p className="capp-muted">Nenhuma parcela a vencer.</p> : [...dueByMonth.entries()].map(([month, items]) => <div key={month} className="capp-list">
+        <div className="capp-split"><strong>{monthName(month)}</strong><span>{money(items.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</span></div>
+        {items.map((item) => <div key={item.key} className="capp-row">
+          <span className="capp-row-icon"><CalendarDays size={18} /></span>
+          <span className="capp-row-main"><strong>{dayLong(item.due_on)}</strong><small>{item.label} · {item.purchase.product}</small></span>
+          <span className="capp-split">{item.late && <span className="capp-pill is-bad">Em atraso</span>}<strong>{money(item.amount_cents)}</strong></span>
+        </div>)}
+      </div>)}
+      <a className="capp-button is-secondary" href="/api/cliente/calendario">Adicionar à agenda do celular</a>
+    </section>
     <section className="capp-hero is-good"><span>Total pago</span><strong>{money(total)}</strong><small>{payments.length} pagamento(s) registrado(s)</small></section>
     {payments.length > 0 && <section className="capp-card">
       <h2 className="capp-form-title">Pagamentos por mês</h2>
@@ -37,11 +54,7 @@ export default async function CustomerPaymentsPage() {
       <div className="capp-progress is-large"><span style={{ width: `${Math.round(onTime / paidInstallments.length * 100)}%` }} /></div>
       <div className="capp-badges">{badges.map((badge) => <span key={badge.label} className={badge.done ? "is-done" : ""}>{badge.done ? "🏅" : "🔒"} {badge.label}</span>)}</div>
     </section>}
-    {payments.length === 0 && <p className="capp-muted">Nenhum pagamento registrado ainda.</p>}
-    <div className="capp-list">{payments.map((item) => <div key={item.key} className="capp-row">
-      <span className="capp-row-icon is-good"><CheckCircle2 size={18} /></span>
-      <span className="capp-row-main"><strong>{item.label}</strong><small>{item.product} · {dayLong(localDay(item.at))}</small></span>
-      <strong>{money(item.cents)}</strong>
-    </div>)}</div>
+    {payments.length === 0 ? <p className="capp-muted">Nenhum pagamento registrado ainda.</p>
+      : <PaymentHistory payments={payments.map(({ at, ...item }) => ({ ...item, day: localDay(at) }))} purchases={purchases} today={overview.today} />}
   </>;
 }

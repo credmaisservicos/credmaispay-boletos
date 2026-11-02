@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -5,6 +6,15 @@ import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 import { selectByIds } from "@/lib/queries/batch";
+
+/** Fixed standard provision rate per overdue bucket (basis points). Informative estimate, not an accounting rule. */
+const PROVISION_BUCKETS = [
+  { label: "1–30 dias", min: 1, max: 30, bps: 300 },
+  { label: "31–60 dias", min: 31, max: 60, bps: 1000 },
+  { label: "61–90 dias", min: 61, max: 90, bps: 3000 },
+  { label: "91–180 dias", min: 91, max: 180, bps: 5000 },
+  { label: "Mais de 180 dias", min: 181, max: Infinity, bps: 10_000 },
+];
 
 export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
   const { client } = await requireOperator();
@@ -49,9 +59,25 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   }
   cohorts.sort((a, b) => b.month.localeCompare(a.month));
 
+  // Bad-debt provision (informative): open overdue installments by days late, paged by what the API actually returns (max_rows).
+  const overdueOpen: { amount_cents: number; due_on: string }[] = [];
+  let provisionError = false;
+  for (let offset = 0; offset < 50_000;) {
+    const { data, error } = await client.from("installments").select("id, amount_cents, due_on").lt("due_on", today).not("status", "in", "(paid,cancelled)").order("id").range(offset, offset + 999);
+    if (error) { provisionError = true; break; }
+    if (!data?.length) break;
+    overdueOpen.push(...data);
+    offset += data.length;
+  }
+  const provision = PROVISION_BUCKETS.map((bucket) => {
+    const items = overdueOpen.filter((item) => { const days = daysLate(item.due_on); return days >= bucket.min && days <= bucket.max; });
+    const amount = items.reduce((total, item) => total + Number(item.amount_cents), 0);
+    return { ...bucket, count: items.length, amount, provision: Math.round(amount * bucket.bps / 10_000) };
+  });
+
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Relatórios financeiros</h1><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p></div>
-      <a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios/atendimentos">Atendimentos</Link><a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div></div>
     <FilterChips active={period.key} items={REPORT_PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/relatorios?periodo=${item.key}` }))} />
     {(monthError || agingError) && <ErrorNote>Não foi possível carregar os relatórios.</ErrorNote>}
 
@@ -115,6 +141,18 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
             <td className="font-bold">{pct(overdue, overdue + row.current_cents)}</td>
           </tr>;
         })}</tbody>
+      </table></div>}
+    </section>
+
+    <section className="panel mt-3">
+      <div className="panel-header"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto · não é lançamento contábil</p></div></div>
+      {provisionError ? <ErrorNote>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
+        <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
+        <tbody>{provision.map((row) => <tr key={row.label}>
+          <td className="font-semibold">{row.label}</td><td>{row.count}</td><td>{formatCents(row.amount)}</td><td>{row.bps / 100}%</td><td>{formatCents(row.provision)}</td>
+        </tr>)}
+          <tr className="font-bold"><td>Total</td><td>{overdueOpen.length}</td><td>{formatCents(provision.reduce((total, row) => total + row.amount, 0))}</td><td /><td>{formatCents(provision.reduce((total, row) => total + row.provision, 0))}</td></tr>
+        </tbody>
       </table></div>}
     </section>
     <p className="page-footnote">Receita CredMaisPay = valores recebidos dos clientes (entradas e parcelas, com multa e juros) − repasses gerados às lojas + mensalidades e setup pagos. Inclui o acréscimo das parcelas, a comissão sobre o produto e os encargos de atraso. Valores das parcelas em aberto sem encargos.</p>

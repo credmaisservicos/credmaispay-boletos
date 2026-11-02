@@ -1,11 +1,25 @@
-import { CalendarPlus, FileCheck2, FileText, Receipt } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { CalendarPlus, FileCheck2, Receipt } from "lucide-react";
+import { loadCustomerOverview, openItems } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
+import { DocSearch, type DocGroup } from "./doc-search";
 
 /** All of the customer's documents: contracts, receipts, payoff statements, yearly statement, calendar. */
 export default async function CustomerDocumentsPage() {
   const overview = (await loadCustomerOverview())!;
   const years = [...new Set(overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => item.paid_at!.slice(0, 4))))].sort().reverse();
+  const nothingDue = overview.purchases.some((purchase) => purchase.status !== "cancelled") && openItems(overview).length === 0;
+  const groups: DocGroup[] = overview.purchases.map((purchase) => {
+    const paid = purchase.installments.filter((item) => item.status === "paid");
+    const done = purchase.status !== "cancelled" && purchase.installments.every((item) => item.status === "paid" || item.status === "cancelled" || item.renegotiated) && !(purchase.agreement?.installments ?? []).some((item) => item.status === "open");
+    return {
+      id: purchase.sale_id, title: purchase.product, meta: `${purchase.store} · protocolo ${purchase.protocol} · ${dayLong(localDay(purchase.created_at))}`,
+      docs: [
+        ...(purchase.contract ? [{ href: `/api/cliente/contrato/${purchase.sale_id}`, label: "Contrato (PDF)", kind: "contract" as const }] : []),
+        ...(done ? [{ href: `/api/cliente/documento?tipo=quitacao&compra=${purchase.sale_id}`, label: "Declaração de quitação", kind: "payoff" as const }] : []),
+        ...paid.map((item) => ({ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&parcela=${item.number}`, label: `Recibo da parcela ${item.number}`, kind: "receipt" as const })),
+      ],
+    };
+  });
   return <>
     <h1 className="capp-title">Meus documentos</h1>
     <section className="capp-card">
@@ -18,19 +32,11 @@ export default async function CustomerDocumentsPage() {
       <p className="capp-muted">Todos os pagamentos do ano, para seu controle e o imposto de renda.</p>
       {years.length ? <div className="capp-chips">{years.map((year) => <a key={year} className="capp-chip" href={`/api/cliente/documento?tipo=extrato&ano=${year}`}>{year}</a>)}</div> : <p className="capp-muted">Nenhum pagamento registrado ainda.</p>}
     </section>
-    {overview.purchases.map((purchase) => {
-      const paid = purchase.installments.filter((item) => item.status === "paid");
-      const done = purchase.status !== "cancelled" && purchase.installments.every((item) => item.status === "paid" || item.status === "cancelled" || item.renegotiated) && !(purchase.agreement?.installments ?? []).some((item) => item.status === "open");
-      return <section key={purchase.sale_id} className="capp-card">
-        <div className="capp-card-head"><FileText size={18} /><h2>{purchase.product}</h2></div>
-        <p className="capp-muted">{purchase.store} · protocolo {purchase.protocol} · {dayLong(localDay(purchase.created_at))}</p>
-        <div className="capp-doc-list">
-          {purchase.contract && <a href={`/api/cliente/contrato/${purchase.sale_id}`}><FileText size={16} /> Contrato (PDF)</a>}
-          {done && <a href={`/api/cliente/documento?tipo=quitacao&compra=${purchase.sale_id}`}><FileCheck2 size={16} /> Declaração de quitação</a>}
-          {paid.map((item) => <a key={item.number} href={`/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&parcela=${item.number}`}><Receipt size={16} /> Recibo da parcela {item.number}</a>)}
-        </div>
-        {!paid.length && !purchase.contract && <p className="capp-muted">Os documentos aparecem aqui conforme você paga.</p>}
-      </section>;
-    })}
+    {nothingDue && <section className="capp-card">
+      <div className="capp-card-head"><FileCheck2 size={18} /><h2>Declaração de nada consta</h2></div>
+      <p className="capp-muted">Todas as suas compras estão quitadas. Baixe a declaração de que não há valores em aberto no crediário.</p>
+      <a className="capp-button is-secondary" href="/api/cliente/documento?tipo=nada-consta">Baixar declaração</a>
+    </section>}
+    <DocSearch groups={groups} />
   </>;
 }

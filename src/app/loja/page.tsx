@@ -76,6 +76,17 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const { data: lateRows } = await client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000);
   const lateSales = new Set((lateRows ?? []).map((row) => row.sale_id)).size;
 
+  // "Today" widgets: since midnight in Brazil, as on the TV panel.
+  const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
+  const [todayApps, todayApprovals, todaySales, todayPayouts] = await Promise.all([
+    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).gte("submitted_at", todayStart),
+    client.from("application_decisions").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("action", "approved").gte("created_at", todayStart),
+    client.from("sales").select("sale_amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(500),
+    client.from("store_payouts").select("amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(1000),
+  ]);
+  const todaySoldCents = (todaySales.data ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
+  const todayPaidCents = (todayPayouts.data ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
   const validUntil = await loadApprovalValidity(client, approvedIds);
 
@@ -119,6 +130,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     {salesDrop && <Link href="/loja/relatorios" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). Veja os clientes para nova compra e os materiais de divulgação.</Link>}
     {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
+    <section className="metric-grid" aria-label="Hoje na loja">
+      <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
+      <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
+      <Metric label="Vendas hoje" value={(todaySales.data ?? []).length} note={formatCents(todaySoldCents)} icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
+      <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${(todayPayouts.data ?? []).length} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />
+    </section>
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
