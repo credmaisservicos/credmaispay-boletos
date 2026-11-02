@@ -26,7 +26,7 @@ const sidebar = (html) => html.match(/<nav class="sidebar-nav"[\s\S]*?<\/nav>/)?
 console.log("\n## Módulos do menu");
 try {
   const op = await makeUser("mod-op", { role: "operator", operator_role: "admin" });
-  const analyst = await makeUser("mod-an", { role: "operator", operator_role: "credit" });
+  const analyst = await makeUser("mod-an", { role: "operator", operator_role: "analyst" });
   const store = (await service("POST", "/rest/v1/stores", { name: `Loja Teste QA ${tag}`, slug: `loja-teste-qa-mod-${tag}` }, { Prefer: "return=representation" })).data[0];
   const sa = await makeUser("mod-sa", { role: "store_admin", store_id: store.id });
 
@@ -39,15 +39,17 @@ try {
     ["/operador/seguranca", ["/operador/auditoria"], "/operador/seguranca"],
   ]) {
     const bar = tabBar(await page(ADMIN_HOST, path, op));
-    check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`href="${currentHref}" aria-current="page"`), bar.slice(0, 300));
+    check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`aria-current="page" href="${currentHref}"`), bar.slice(0, 300));
   }
   const opMenu = sidebar(await page(ADMIN_HOST, "/operador/fila", op));
   check("menu do operador sem itens duplicados", !opMenu.includes('href="/operador/analise"') && !opMenu.includes('href="/operador/vencidas"') && !opMenu.includes('href="/operador/indicadores"') && opMenu.includes("Cobrança"));
   check("menu do operador mais curto", (opMenu.match(/class="rail-button"/g) ?? []).length <= 26, String((opMenu.match(/class="rail-button"/g) ?? []).length));
   // Analyst: admin-only tabs hidden, module still reachable.
+  const anMenu = sidebar(await page(ADMIN_HOST, "/operador/fila", analyst));
+  check("analista entra no painel", anMenu.includes(`href="/operador/fila"`));
   const anBar = tabBar(await page(ADMIN_HOST, "/operador/respostas", analyst));
   check("analista não vê abas de admin", !anBar.includes('href="/operador/whatsapp"') && !anBar.includes('href="/operador/mensagens"'));
-  check("analista vê feriados no menu", sidebar(await page(ADMIN_HOST, "/operador/fila", analyst)).includes('href="/operador/feriados"'));
+  check("analista vê feriados no menu", anMenu.includes('href="/operador/feriados"'));
 
   // Store.
   for (const [path, tabs] of [
@@ -59,7 +61,7 @@ try {
     ["/loja/treinamento", ["/loja/ajuda"]],
   ]) {
     const bar = tabBar(await page(STORE_HOST, path, sa));
-    check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`href="${path}" aria-current="page"`), bar.slice(0, 300));
+    check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`aria-current="page" href="${path}"`), bar.slice(0, 300));
   }
   const storeMenu = sidebar(await page(STORE_HOST, "/loja", sa));
   check("menu da loja sem itens duplicados", !storeMenu.includes('href="/loja/fichas"') && !storeMenu.includes('href="/loja/recompra"') && !storeMenu.includes('href="/loja/treinamento"') && storeMenu.includes("Recebimentos"));
