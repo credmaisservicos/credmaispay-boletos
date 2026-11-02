@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SimulatorWidget, type SimulationRates } from "@/components/simulator-widget";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: "Simule seu crediário · CredMaisPay", robots: { index: false, follow: false } };
 
@@ -15,7 +15,7 @@ export default async function PublicSimulatorPage({ params }: { params: Promise<
   const config = getPublicSupabaseConfig();
   if (!config || !/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
   const rpc = async <T,>(name: string, body: object) => {
-    const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await serverFetch(`${config.url}/rest/v1/rpc/${name}`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return response.ok ? await response.json() as T : null;
   };
   const [store, rates] = await Promise.all([rpc<{ name: string } | null>("public_store_page", { p_slug: slug }), rpc<SimulationRates>("public_simulation_rates", {})]);

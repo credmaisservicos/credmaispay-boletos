@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { ContractAcceptForm } from "./contract-form";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
@@ -25,7 +25,7 @@ type PortalContract = { status: string; body: string; sha256: string; accepted_a
 async function portalRpc<T>(name: string, token: string): Promise<T | null> {
   const config = getPublicSupabaseConfig();
   if (!config) return null;
-  const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
+  const response = await serverFetch(`${config.url}/rest/v1/rpc/${name}`, {
     method: "POST",
     cache: "no-store",
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
@@ -39,7 +39,7 @@ async function loadPortal(token: string): Promise<PortalData | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const config = getPublicSupabaseConfig();
   if (!config) return null;
-  const response = await fetch(`${config.url}/rest/v1/rpc/portal_view`, {
+  const response = await serverFetch(`${config.url}/rest/v1/rpc/portal_view`, {
     method: "POST",
     cache: "no-store",
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },

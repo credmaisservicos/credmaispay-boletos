@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { PhoneUploader } from "./phone-uploader";
 
 export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", robots: { index: false, follow: false } };
@@ -15,7 +15,7 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
   const config = getPublicSupabaseConfig();
   let info: SessionInfo | null = null;
   if (config && /^[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    const response = await fetch(`${config.url}/rest/v1/rpc/upload_session_info`, {
+    const response = await serverFetch(`${config.url}/rest/v1/rpc/upload_session_info`, {
       method: "POST", cache: "no-store",
       headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_token: token }),

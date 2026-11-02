@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
     }];
   },
   experimental: {
+    // Revisiting a page (tabs, back/forward) within 30 s is instant; actions with revalidatePath and the live refresh still clear it.
+    staleTimes: { dynamic: 30 },
     serverActions: {
       bodySizeLimit: "3mb",
     },

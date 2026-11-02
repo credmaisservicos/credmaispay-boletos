@@ -10,7 +10,9 @@ import { storeCan, type StoreCapability } from "@/lib/store/permissions";
  * on the layout) so every route validates the role on its own. A store blocked for an overdue setup
  * fee is redirected to the fee page unless the caller passes allowWhenBlocked.
  */
-export const requireStore = cache(async (allowWhenBlocked = false) => {
+// One auth check and store lookup per request, whatever allowWhenBlocked the layout and the page pass
+// (cache() keys on arguments, so the flag stays outside).
+const loadStore = cache(async () => {
   const context = await requireRole(["store_admin", "store_staff"]);
   const storeId = context.membership.store_id!;
   const [{ data: store }, { data: blocked }] = await Promise.all([
@@ -21,9 +23,14 @@ export const requireStore = cache(async (allowWhenBlocked = false) => {
   // The database also refuses new customers, proposals and sales for a blocked store.
   // Pages call requireStore() and are blocked; only the layout, the fee page and the account page
   // pass allowWhenBlocked.
-  if (blocked === true && !allowWhenBlocked) redirect("/loja/mensalidade?bloqueado=1");
   return { ...context, storeId, storeName: store?.name ?? "Loja", blocked: blocked === true };
 });
+
+export async function requireStore(allowWhenBlocked = false) {
+  const context = await loadStore();
+  if (context.blocked && !allowWhenBlocked) redirect("/loja/mensalidade?bloqueado=1");
+  return context;
+}
 
 /** Store context for pages limited by the staff profile (the database applies the same rule to sales and payouts). */
 export async function requireStoreCan(capability: StoreCapability, allowWhenBlocked = false) {

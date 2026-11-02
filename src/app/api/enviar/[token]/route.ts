@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const SLOTS = ["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip", "other_income"];
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const config = getPublicSupabaseConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  const anon = createClient(config.url, config.publishableKey, { auth: { persistSession: false } });
+  const anon = createClient(config.url, config.publishableKey, { auth: { persistSession: false }, global: { fetch: serverFetch } });
   const { data: session } = await anon.rpc("upload_session_info", { p_token: token });
   if (!session?.session_id) return NextResponse.json({ error: "expired" }, { status: 410 });
 

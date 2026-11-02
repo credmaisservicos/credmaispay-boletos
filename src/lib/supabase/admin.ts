@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { getServerSupabaseConfig } from "@/lib/supabase/env";
+import { getServerSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 
 export function createSupabaseAdminClient() {
   const config = getServerSupabaseConfig();
@@ -8,5 +8,6 @@ export function createSupabaseAdminClient() {
 
   return createClient(config.url, config.secretKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: serverFetch },
   });
 }

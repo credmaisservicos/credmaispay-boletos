@@ -1,4 +1,4 @@
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { contractPdfResponse } from "@/lib/contracts/pdf";
 
 /** Customer downloads the contract from the portal link (token checked by the database). */
@@ -6,7 +6,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const { token } = await params;
   const config = getPublicSupabaseConfig();
   if (!config || !/^[A-Za-z0-9_-]{43}$/.test(token)) return new Response("Link inválido.", { status: 404 });
-  const response = await fetch(`${config.url}/rest/v1/rpc/portal_contract`, {
+  const response = await serverFetch(`${config.url}/rest/v1/rpc/portal_contract`, {
     method: "POST", cache: "no-store",
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ p_token: token }),

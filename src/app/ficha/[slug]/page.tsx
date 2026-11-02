@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Store } from "lucide-react";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { SelfServiceForm } from "./self-service-form";
 
 export const metadata: Metadata = { title: "Ficha do crediário · CredMaisPay", robots: { index: false, follow: false } };
@@ -17,14 +17,14 @@ export default async function SelfServicePage({ params, searchParams }: { params
   const ref = ((await searchParams).ref ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
   const config = getPublicSupabaseConfig();
   if (!config || !/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
-  const response = await fetch(`${config.url}/rest/v1/rpc/public_store_page`, {
+  const response = await serverFetch(`${config.url}/rest/v1/rpc/public_store_page`, {
     method: "POST", cache: "no-store",
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ p_slug: slug }),
   });
   const store = response.ok ? await response.json() as StorePage | null : null;
   if (!store) notFound();
-  const rpc = (name: string, body: object) => fetch(`${config.url}/rest/v1/rpc/${name}`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const rpc = (name: string, body: object) => serverFetch(`${config.url}/rest/v1/rpc/${name}`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const [, productResponse] = await Promise.all([rpc("public_store_visit", { p_slug: slug, p_source: ref }), rpc("public_store_products", { p_slug: slug })]);
   const products = productResponse.ok ? await productResponse.json() as { name: string; price_cents: number }[] : [];
   const phone = (store.whatsapp ?? "").replace(/\D/g, "");

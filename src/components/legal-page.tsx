@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 
 export type LegalInfo = { legal_name: string | null; cnpj: string | null; phone: string | null; email: string | null };
 
@@ -11,7 +11,7 @@ export async function loadLegalInfo(): Promise<LegalInfo> {
   const config = getPublicSupabaseConfig();
   if (!config) return empty;
   try {
-    const response = await fetch(`${config.url}/rest/v1/rpc/public_legal_info`, {
+    const response = await serverFetch(`${config.url}/rest/v1/rpc/public_legal_info`, {
       method: "POST", cache: "no-store",
       headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
       body: "{}",

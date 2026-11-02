@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { MapPin } from "lucide-react";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 
 export const metadata: Metadata = { title: "Lojas parceiras · CredMaisPay" };
@@ -14,7 +14,7 @@ type Partner = { name: string; city: string | null; state: string | null; segmen
 export default async function PublicStoresPage() {
   await connection();
   const config = getPublicSupabaseConfig();
-  const response = config ? await fetch(`${config.url}/rest/v1/rpc/public_partner_stores`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: "{}" }) : null;
+  const response = config ? await serverFetch(`${config.url}/rest/v1/rpc/public_partner_stores`, { method: "POST", cache: "no-store", headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" }, body: "{}" }) : null;
   const stores = response?.ok ? await response.json() as Partner[] : [];
   return <main className="capp capp-public">
     <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /><Link className="capp-link-button" href="/cliente">Entrar</Link></header>

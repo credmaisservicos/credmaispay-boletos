@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getPublicSupabaseConfig } from "@/lib/supabase/env";
+import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
 export const CUSTOMER_COOKIE = "cmp_cliente";
@@ -23,7 +23,7 @@ export async function customerToken() {
 export async function customerRpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
   const config = getPublicSupabaseConfig();
   if (!config) return null;
-  const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
+  const response = await serverFetch(`${config.url}/rest/v1/rpc/${name}`, {
     method: "POST", cache: "no-store",
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(args),
