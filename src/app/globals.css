@@ -1713,6 +1713,6 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #2b3a5
 @media (max-width: 480px), (pointer: coarse) {
   .filter-chip { min-height: 38px; }
   .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: 40px; }
-  .table-link, .row-title { display: inline-block; padding-block: 7px; }
-  .info-banner a { display: inline-block; padding-block: 6px; }
+  .table-link, .row-title { display: inline-block; padding-block: 9px; }
+  .info-banner a { display: inline-block; padding-block: 8px; }
 }
