@@ -28,7 +28,6 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const to = params.ate && /^\d{4}-\d{2}-\d{2}$/.test(params.ate) ? params.ate : "";
   const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
   const person = params.pessoa && /^[0-9a-f-]{36}$/i.test(params.pessoa) ? params.pessoa : "";
-  const { data: team } = await client.rpc("operator_team");
 
   let query = client.from("audit_events").select("id, store_id, application_id, actor_id, event_type, details, created_at", { count: "exact" });
   if (storeId) query = query.eq("store_id", storeId);
@@ -36,10 +35,11 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   if (person) query = query.eq("actor_id", person);
   if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
   if (to) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
-  const [{ data: events, count, error }, { data: stores }, { data: emails }] = await Promise.all([
+  const [{ data: events, count, error }, { data: stores }, { data: emails }, { data: team }] = await Promise.all([
     query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
     storeId ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
+    client.rpc("operator_team"),
   ]);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));

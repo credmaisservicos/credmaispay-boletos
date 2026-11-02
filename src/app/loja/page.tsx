@@ -19,25 +19,35 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const { client, storeId, user } = await requireStore();
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
-  const [{ data: announcements }, { data: announcementReads }] = await Promise.all([
+  const sixMonthsAgo = `${addDays(today, -185).slice(0, 7)}-01`;
+  const since90 = `${addDays(today, -90)}T00:00:00-03:00`;
+  const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
+  // Every independent read in one parallel round trip (they were 10 sequential waves).
+  const [
+    [{ data: announcements }, { data: announcementReads }],
+    [{ data: storeInsights }, { data: benchmarkData }],
+    [{ data: terms }, { data: lastNps }],
+    { data: pinned },
+    { count: newForms },
+    [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees],
+    [{ data: monthSales }, { data: monthPayouts }],
+    [{ data: decided }, { data: submittedApps }],
+    { data: lateRows },
+    [todayApps, todayApprovals, todaySales, todayPayouts],
+  ] = await Promise.all([
+   Promise.all([
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
     client.from("store_announcement_reads").select("announcement_id").eq("user_id", user.id),
-  ]);
-  const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
-  const [{ data: storeInsights }, { data: benchmarkData }] = await Promise.all([client.rpc("store_insights", { p_days: 30 }), client.rpc("store_benchmarks")]);
-  const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
-  const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
-  const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
-  const [{ data: terms }, { data: lastNps }] = await Promise.all([
+   ]),
+   Promise.all([client.rpc("store_insights", { p_days: 30 }), client.rpc("store_benchmarks")]),
+   Promise.all([
     client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
     client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  const askNps = !lastNps || olderThanDays(lastNps.created_at, 90);
-  const { data: pinned } = await client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const { count: newForms } = await client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new");
-
-  // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
-  const [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees] = await Promise.all([
+   ]),
+   client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+   client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new"),
+   // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
+   Promise.all([
     loadApplicationRows(client, { storeId, limit: 8, ascending: false }),
     loadApplicationRows(client, { storeId, limit: 200, ascending: false, statuses: ["needs_information", "approved"] }),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
@@ -46,14 +56,31 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
     client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
-  ]);
-
-  // Last 6 months: sales (sold value) and payouts generated, for the two charts.
-  const sixMonthsAgo = `${addDays(today, -185).slice(0, 7)}-01`;
-  const [{ data: monthSales }, { data: monthPayouts }] = await Promise.all([
+   ]),
+   // Last 6 months: sales (sold value) and payouts generated, for the two charts.
+   Promise.all([
     client.from("sales").select("sale_amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(5000),
     client.from("store_payouts").select("amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(10000),
+   ]),
+   Promise.all([
+    client.from("application_decisions").select("application_id, action, created_at").eq("store_id", storeId).gte("created_at", since90).order("created_at").limit(2000),
+    client.from("applications").select("id, submitted_at, created_at").eq("store_id", storeId).gte("created_at", since90).limit(2000),
+   ]),
+   client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000),
+   // "Today" widgets: since midnight in Brazil, as on the TV panel.
+   Promise.all([
+    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).gte("submitted_at", todayStart),
+    client.from("application_decisions").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("action", "approved").gte("created_at", todayStart),
+    client.from("sales").select("sale_amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(500),
+    client.from("store_payouts").select("amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(1000),
+   ]),
   ]);
+  const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
+  const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
+  const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
+  const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
+  const askNps = !lastNps || olderThanDays(lastNps.created_at, 90);
+
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
   const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 7);
   const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(".", "");
@@ -61,11 +88,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const soldByMonth = sumBy((monthSales ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.sale_amount_cents), created_at: row.created_at })));
   const paidByMonth = sumBy((monthPayouts ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.amount_cents), created_at: row.created_at })));
 
-  const since90 = `${addDays(today, -90)}T00:00:00-03:00`;
-  const [{ data: decided }, { data: submittedApps }] = await Promise.all([
-    client.from("application_decisions").select("application_id, action, created_at").eq("store_id", storeId).gte("created_at", since90).order("created_at").limit(2000),
-    client.from("applications").select("id, submitted_at, created_at").eq("store_id", storeId).gte("created_at", since90).limit(2000),
-  ]);
   const firstDecision = new Map<string, { action: string; at: string }>();
   for (const row of decided ?? []) if (!firstDecision.has(row.application_id)) firstDecision.set(row.application_id, { action: row.action, at: row.created_at });
   const finals = (decided ?? []).filter((row) => row.action !== "needs_information");
@@ -73,22 +95,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const approvalRate = finals.length ? Math.round(approvedCount / finals.length * 100) : null;
   const waits = (submittedApps ?? []).flatMap((app) => { const decision = firstDecision.get(app.id); return decision ? [(Date.parse(decision.at) - Date.parse(app.submitted_at ?? app.created_at)) / 60000] : []; }).filter((minutes) => minutes >= 0);
   const avgWait = waits.length ? Math.round(waits.reduce((sum, value) => sum + value, 0) / waits.length) : null;
-  const { data: lateRows } = await client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000);
   const lateSales = new Set((lateRows ?? []).map((row) => row.sale_id)).size;
 
-  // "Today" widgets: since midnight in Brazil, as on the TV panel.
-  const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
-  const [todayApps, todayApprovals, todaySales, todayPayouts] = await Promise.all([
-    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).gte("submitted_at", todayStart),
-    client.from("application_decisions").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("action", "approved").gte("created_at", todayStart),
-    client.from("sales").select("sale_amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(500),
-    client.from("store_payouts").select("amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(1000),
-  ]);
   const todaySoldCents = (todaySales.data ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
   const todayPaidCents = (todayPayouts.data ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
 
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
-  const validUntil = await loadApprovalValidity(client, approvedIds);
 
   const dueFees = lateFees.data ?? [];
   const dueSetup = dueFees.find((fee) => fee.kind === "setup");
@@ -96,7 +108,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const toReceive = payoutTotal(["pending", "processing", "failed"]);
   const payouts = recentPayouts.data ?? [];
-  const saleContexts = await loadSaleContexts(client, payouts.map((item) => item.sale_id));
+  const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, payouts.map((item) => item.sale_id))]);
 
   // Expired approvals keep status "approved" forever; they are not actionable and stay out of this list.
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
