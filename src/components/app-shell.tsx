@@ -67,6 +67,7 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
         { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
         { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
+        { href: "/operador/relatorios/montar", label: "Montar relatório", icon: FileText },
         { href: "/operador/safra", label: "Inadimplência por safra", icon: Layers },
         { href: "/operador/indicadores", label: "Indicadores", icon: BarChart3 },
       ] },

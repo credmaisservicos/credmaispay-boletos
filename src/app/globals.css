@@ -1685,3 +1685,7 @@ html[data-font="large"] .capp :is(p, small, span, label, li, strong) { font-size
 .capp-notice.is-aviso { background: #fff8e8; color: #8a5300; border-color: #fbe2a8; }
 .capp-notice.is-promo { background: #e8f8ef; color: #136c43; border-color: #c4ecd5; }
 .capp-notice-link { text-decoration: none; }
+
+/* Wave 6: counter signature */
+.signature-canvas { width: 100%; max-width: 600px; aspect-ratio: 3 / 1; border: 1px dashed var(--line, #c9ced6); border-radius: 12px; background: #fff; touch-action: none; cursor: crosshair; }
+.signature-image { max-width: 100%; width: 360px; border: 1px solid var(--line, #e2e5ea); border-radius: 10px; background: #fff; margin-top: 8px; }

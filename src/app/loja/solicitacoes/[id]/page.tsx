@@ -1,3 +1,4 @@
+import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileText, LifeBuoy, ReceiptText, WalletCards } from "lucide-react";
@@ -220,6 +221,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
+        {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
         {sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
         {sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
