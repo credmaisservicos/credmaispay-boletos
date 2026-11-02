@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Activity, AlarmClock, Images, Star, Inbox, Layers, MessageSquareText, PhoneCall, ScanSearch, CalendarClock, ClipboardList, Megaphone, Package, Search, Sparkles, Trophy, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, BarChart3, Building2, CalendarX2, MessageCircle, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users, WalletCards } from "lucide-react";
+import { Activity, AlarmClock, Images, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -31,102 +31,84 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const [menuOpen, setMenuOpen] = useState(false);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   type Item = { href: string; label: string; icon: typeof Home };
-  const isAdmin = operatorRole === "admin";
-  const groups: { label: string; items: Item[] }[] = area === "store" && blocked
-    ? [{ label: "Acesso limitado", items: [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] }]
+  type Tab = { href: string; label: string; admin?: boolean };
+  /** A menu entry; with several tabs it is a module whose pages share a tab bar (each page keeps its URL and role checks). */
+  type Module = Item & { tabs: Tab[] };
+  const canAdmin = area === "operator" ? operatorRole === "admin" : role === "store_admin";
+  const mod = (label: string, icon: typeof Home, ...all: Tab[]): Module[] => {
+    const tabs = all.filter((tab) => !tab.admin || canAdmin);
+    return tabs.length ? [{ href: tabs[0].href, label, icon, tabs }] : [];
+  };
+  const page = (href: string, label: string, icon: typeof Home, admin = false) => mod(label, icon, { href, label, admin });
+  const groups: { label: string; items: Module[] }[] = area === "store" && blocked
+    ? [{ label: "Acesso limitado", items: [...page("/loja/mensalidade", "Mensalidade", Receipt), ...page("/loja/suporte", "Suporte", LifeBuoy)] }]
     : area === "operator"
     ? [
       { label: "Hoje", items: [
-        { href: "/operador/caixa", label: "Caixa de entrada", icon: Inbox },
-        { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock },
+        ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/tarefas", label: "Lembretes" }),
       ] },
       { label: "Análise de crédito", items: [
-        { href: "/operador/fila", label: "Fila de análise", icon: Home },
-        { href: "/operador/analise", label: "Modo análise", icon: ScanSearch },
-        { href: "/operador/solicitacoes", label: "Solicitações", icon: FileText },
-        { href: "/operador/restricoes", label: "Restrições de CPF", icon: ShieldAlert },
+        ...mod("Solicitações", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/analise", label: "Analisar em sequência" }, { href: "/operador/solicitacoes", label: "Todas" }),
+        ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
       ] },
       { label: "Cobrança e financeiro", items: [
-        { href: "/operador/cobranca-hoje", label: "Cobrança do dia", icon: PhoneCall },
-        { href: "/operador/vencidas", label: "Vencidas e cobrança", icon: CalendarX2 },
-        { href: "/operador/cobrancas", label: "Cobranças", icon: WalletCards },
-        { href: "/operador/repasses", label: "Repasses", icon: Banknote },
-        { href: "/operador/cancelamentos", label: "Cancelamentos", icon: Undo2 },
-        { href: "/operador/mensalidades", label: "Mensalidades", icon: Receipt },
-        { href: "/operador/fechamento", label: "Fechamento do mês", icon: ScrollText },
+        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Todas" }, { href: "/operador/cobrancas/lembretes", label: "Lembretes" }),
+        ...page("/operador/repasses", "Repasses", Banknote),
+        ...page("/operador/cancelamentos", "Cancelamentos", Undo2),
+        ...page("/operador/mensalidades", "Mensalidades", Receipt),
+        ...page("/operador/fechamento", "Fechamento do mês", ScrollText),
       ] },
       { label: "Lojas e resultados", items: [
-        { href: "/operador/vendas", label: "Vendas", icon: ShoppingBag },
-        { href: "/operador/contratos", label: "Contratos pendentes", icon: FileText },
-        { href: "/operador/clientes", label: "Clientes", icon: UserRound },
-        { href: "/operador/lojas", label: "Lojas", icon: Store },
-        { href: "/operador/saude-lojas", label: "Saúde das lojas", icon: Activity },
-        { href: "/operador/comunicados", label: "Comunicados", icon: Megaphone },
-        { href: "/operador/materiais", label: "Materiais de divulgação", icon: Images },
-        { href: "/operador/atendimentos", label: "Atendimento ao cliente", icon: Headset },
-        { href: "/operador/avisos-clientes", label: "Avisos no app do cliente", icon: Megaphone },
-        { href: "/operador/contatos-invalidos", label: "Contatos inválidos", icon: PhoneCall },
-        { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos", icon: Users },
-        { href: "/operador/suporte", label: "Suporte", icon: LifeBuoy },
-        { href: "/operador/painel", label: "Painel gerencial", icon: BarChart3 },
-        { href: "/operador/relatorios", label: "Relatórios", icon: LineChart },
-        { href: "/operador/relatorios/montar", label: "Montar relatório", icon: FileText },
-        { href: "/operador/safra", label: "Inadimplência por safra", icon: Layers },
-        { href: "/operador/indicadores", label: "Indicadores", icon: BarChart3 },
+        ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }),
+        ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
+        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }),
+        ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
+        ...page("/operador/materiais", "Materiais de divulgação", Images),
+        ...page("/operador/atendimentos", "Atendimento ao cliente", Headset),
+        ...page("/operador/suporte", "Suporte às lojas", LifeBuoy),
+        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
       { label: "Sistema", items: [
-        ...(isAdmin ? [
-          { href: "/operador/configuracoes", label: "Política de crédito", icon: Percent },
-          { href: "/operador/mensagens", label: "Mensagens ao cliente", icon: Mail },
-          { href: "/operador/whatsapp", label: "WhatsApp", icon: MessageCircle },
-          { href: "/operador/equipe", label: "Equipe", icon: Users },
-        ] : []),
-        { href: "/operador/respostas", label: "Respostas prontas", icon: MessageSquareText },
-        { href: "/operador/avaliacoes", label: "Avaliações", icon: Star },
-        { href: "/operador/feriados", label: "Feriados", icon: CalendarX2 },
-        { href: "/operador/lgpd", label: "LGPD", icon: ShieldAlert },
-        { href: "/operador/auditoria", label: "Auditoria", icon: ScrollText },
-        { href: "/operador/seguranca", label: "Segurança", icon: ShieldAlert },
-        { href: "/operador/ajuda", label: "Ajuda", icon: CircleHelp },
-        { href: "/operador/saude", label: "Saúde do sistema", icon: Activity },
+        ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Política de crédito", admin: true }, { href: "/operador/feriados", label: "Feriados" }),
+        ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
+        ...page("/operador/equipe", "Equipe", Users, true),
+        ...page("/operador/avaliacoes", "Avaliações", Star),
+        ...page("/operador/lgpd", "LGPD", ShieldAlert),
+        ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }),
+        ...page("/operador/ajuda", "Ajuda", CircleHelp),
+        ...page("/operador/saude", "Saúde do sistema", Activity),
       ] },
     ]
     : [
       { label: "Vendas", items: [
-        { href: "/loja", label: "Visão geral", icon: Home },
-        { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
-        { href: "/loja/fichas", label: "Fichas recebidas", icon: ClipboardList },
-        { href: "/loja/consulta", label: "Consultar CPF", icon: Search },
-        { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-        { href: "/loja/recompra", label: "Clientes para nova compra", icon: Sparkles },
-        { href: "/loja/produtos", label: "Produtos e planos", icon: Package },
-        { href: "/loja/simulador", label: "Simulador", icon: Calculator },
+        ...page("/loja", "Visão geral", Home),
+        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, { href: "/loja/consulta", label: "Consultar CPF" }),
+        ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
+        ...page("/loja/produtos", "Produtos e planos", Package),
+        ...mod("Simulador e etiquetas", Calculator, { href: "/loja/simulador", label: "Simulador" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
-        { href: "/loja/recebiveis", label: "Recebíveis", icon: CalendarClock },
-        { href: "/loja/repasses", label: "Repasses", icon: Banknote },
-        { href: "/loja/relatorios", label: "Saúde da carteira", icon: LineChart },
-        { href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt },
+        ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }),
+        ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
+        ...page("/loja/mensalidade", "Mensalidade", Receipt),
       ] }]),
       { label: "Loja", items: [
-        { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
-        { href: "/loja/divulgacao", label: "Link e cartaz", icon: Megaphone },
-        { href: "/loja/materiais", label: "Materiais de divulgação", icon: Images },
-        { href: "/loja/etiquetas", label: "Etiquetas e simulador", icon: Percent },
-        { href: "/loja/avaliacoes", label: "Avaliações", icon: Star },
-        { href: "/loja/mural", label: "Mural da equipe", icon: MessageSquareText },
-        { href: "/loja/treinamento", label: "Treinamento", icon: CircleHelp },
-        { href: "/loja/novidades", label: "Novidades", icon: Sparkles },
-        { href: "/loja/comunicados", label: "Comunicados", icon: Mail },
+        ...page("/loja/perfil", "Dados da loja", Building2),
+        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }),
+        ...page("/loja/avaliacoes", "Avaliações", Star),
+        ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         // Team management is for the store admin only; the page re-checks the role.
-        ...(role === "store_admin" ? [{ href: "/loja/equipe", label: "Equipe", icon: Users }, { href: "/loja/desempenho", label: "Desempenho", icon: Trophy }] : []),
-        { href: "/loja/historico", label: "Histórico", icon: History },
-        { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy },
-        { href: "/loja/ajuda", label: "Como funciona", icon: CircleHelp },
+        ...page("/loja/equipe", "Equipe", Users, true),
+        ...page("/loja/historico", "Histórico", History),
+        ...page("/loja/suporte", "Suporte", LifeBuoy),
+        ...mod("Ajuda", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/treinamento", label: "Treinamento" }),
       ] },
     ];
 
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
+  // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
+  const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
+    .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
   const tabs: Item[] = blocked ? [] : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
     : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText }, { href: "/loja/clientes", label: "Clientes", icon: UserRound }, { href: "/loja/repasses", label: "Repasses", icon: Banknote }];
@@ -148,9 +130,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {area === "store" && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={15} /><span>Nova solicitação</span></Link>}
           {groups.map((group) => <div key={group.label} className="grid gap-px">
             <span className="sidebar-group-label">{group.label}</span>
-            {group.items.map(({ href, label, icon: Icon }) => {
-              const active = isActive(href);
-              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span></Link>;
+            {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
+              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span></Link>;
             })}
           </div>)}
           <span className="rail-spacer" />
@@ -166,7 +147,12 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <div className="topbar-actions">{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
-        <main id="conteudo" tabIndex={-1}>{children}</main>
+        <main id="conteudo" tabIndex={-1}>
+          {current && current.item.tabs.length > 1 && <nav className="module-tabs" aria-label={current.item.label}>
+            {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}</Link>)}
+          </nav>}
+          {children}
+        </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos">
         {tabs.slice(0, 2).map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
