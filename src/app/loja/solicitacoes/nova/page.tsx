@@ -3,11 +3,11 @@ import { ApplicationForm } from "@/components/application-form";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import type { PhoneFile } from "@/components/phone-upload-panel";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string }> }) {
-  const { client } = await requireStore();
+  const { client } = await requireStoreCan("vender");
   const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha } = await searchParams;
   let initialPhoneFiles: Record<string, PhoneFile> | undefined;
   let fromFicha: string | undefined;

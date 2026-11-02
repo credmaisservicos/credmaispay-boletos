@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { storeCan } from "@/lib/store/permissions";
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const escape = (text: string) => text.replace(/[<>&]/g, " ");
@@ -6,7 +7,7 @@ const escape = (text: string) => text.replace(/[<>&]/g, " ");
 /** Completed payouts of the store as an OFX statement (imports into banks and accounting software). */
 export async function GET() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) return new Response("Acesso negado.", { status: 403 });
   const { data, error } = await context.client.from("store_payouts").select("id, amount_cents, source, completed_at, created_at").eq("status", "completed").order("completed_at", { ascending: true }).limit(5000);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = data ?? [];

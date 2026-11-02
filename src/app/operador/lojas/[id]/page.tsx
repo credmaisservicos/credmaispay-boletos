@@ -1,4 +1,5 @@
 import { saveOnboarding } from "@/app/actions/wave3";
+import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, UserPlus } from "lucide-react";
@@ -20,7 +21,7 @@ import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -43,12 +44,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
   const fmtCnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
-  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }] = await Promise.all([
+  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }, { data: branchRows }] = await Promise.all([
     client.from("store_onboarding").select("items, notes, updated_at").eq("store_id", id).maybeSingle(),
     client.from("store_training").select("user_id, module").eq("store_id", id),
     client.from("staff_terms").select("user_id").eq("store_id", id),
     client.from("store_nps").select("score, comment, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(5),
+    client.rpc("branch_links_for_store", { p_store_id: id }),
   ]);
+  const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
+  const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
   const [{ data: controls }, { data: sales }, { data: payouts }, { data: blockHistory }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
     client.from("sales").select("id, status, sale_amount_cents").eq("store_id", id).limit(5000),
@@ -160,6 +164,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <button className="button-secondary" type="submit">Salvar checklist</button>
             </form>
             <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
+          </section>
+          <section className="detail-card" id="filiais">
+            <h2>Filiais e acessos de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
+            {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
+            <ul className="action-list">{branchLinks.map((link) => <li key={link.user_id} className="action-item"><div className="min-w-0"><strong>{link.email}</strong><small>{link.role === "store_admin" ? "Responsável" : "Funcionário"} · usando agora: {link.current_store ?? "—"}</small></div>
+              <form action={revokeBranchAccess}><input type="hidden" name="store_id" value={id} /><input type="hidden" name="user_id" value={link.user_id} /><button className="table-link" type="submit">Remover</button></form></li>)}</ul>
+            <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
+              <input name="email" type="email" required placeholder="E-mail do usuário de outra loja" aria-label="E-mail" />
+              <select name="role" defaultValue="store_admin" aria-label="Papel nesta loja"><option value="store_admin">Responsável</option><option value="store_staff">Funcionário</option></select>
+              <button className="button-secondary" type="submit">Liberar acesso</button></form>
           </section>
           <section className="detail-card" id="notas">
             <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>

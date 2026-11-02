@@ -9,6 +9,8 @@ export type Membership = {
   active: boolean;
   /** Operators only: admin, analyst or finance (see lib/operator/permissions). */
   operator_role?: "admin" | "analyst" | "finance" | null;
+  /** Store staff only: gerente, vendedor or caixa (null = gerente). See lib/store/permissions. */
+  staff_profile?: "gerente" | "vendedor" | "caixa" | null;
 };
 
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
@@ -31,7 +33,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
 
   const { data: membership, error: membershipError } = await client
     .from("user_memberships")
-    .select("role, store_id, active, operator_role")
+    .select("role, store_id, active, operator_role, staff_profile")
     .eq("user_id", user.id)
     .maybeSingle();
 

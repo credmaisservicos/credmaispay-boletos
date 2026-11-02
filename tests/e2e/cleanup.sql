@@ -70,6 +70,7 @@ delete from public.audit_events where store_id in (select id from qa_stores) or 
 delete from public.applications where store_id in (select id from qa_stores);
 delete from public.customers where store_id in (select id from qa_stores);
 delete from public.store_fees where store_id in (select id from qa_stores);
+delete from public.store_branch_access where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.user_memberships where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.stores where id in (select id from qa_stores);
 delete from auth.users where id in (select id from qa_users);

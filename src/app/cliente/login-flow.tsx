@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, MessageCircle } from "lucide-react";
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
+import { Fingerprint, LoaderCircle, MessageCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 
 const ERRORS: Record<string, string> = {
@@ -28,6 +29,23 @@ export function LoginFlow() {
     setStep("code");
   }
 
+  async function passkey() {
+    if (!browserSupportsWebAuthn()) { setMessage("Este aparelho não aceita entrar com biometria. Use o código."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const options = await (await fetch("/api/cliente/biometria", { cache: "no-store" })).json();
+      if (options.error) throw new Error(options.error);
+      const response = await startAuthentication({ optionsJSON: options });
+      const data = await (await fetch("/api/cliente/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) })).json() as { ok?: boolean };
+      if (!data.ok) throw new Error("invalid");
+      router.replace("/cliente/inicio");
+      router.refresh();
+    } catch (error) {
+      setBusy(false);
+      setMessage(error instanceof Error && error.name === "NotAllowedError" ? "Biometria cancelada." : "Não foi possível entrar com biometria. Use o código e ative de novo em Segurança.");
+    }
+  }
+
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code") ?? "");
@@ -44,6 +62,7 @@ export function LoginFlow() {
       <label htmlFor="cliente-cpf">Seu CPF</label>
       <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
+      <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
       <p className="capp-hint">Ainda não é cliente? <a className="table-link" href="/lojas">Veja as lojas parceiras</a></p>
       {message && <p className="form-error" role="alert">{message}</p>}

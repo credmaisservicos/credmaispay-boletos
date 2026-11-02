@@ -7,7 +7,7 @@ import { loadPlatformNotice } from "@/lib/notice";
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const { storeName, membership, blocked, client } = await requireStore(true);
   const notice = await loadPlatformNotice(client);
-  return <AppShell area="store" storeName={storeName} role={membership.role} blocked={blocked} notice={notice}>
+  return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice}>
     <PreviewStrip area="store" />
     {children}
   </AppShell>;

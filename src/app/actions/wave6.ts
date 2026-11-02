@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 
@@ -18,4 +19,47 @@ export async function registerCounterSignature(saleId: string, path: string, sig
   const { data: row } = await context.client.from("sales").select("application_id").eq("id", sale.data).maybeSingle();
   if (row) revalidatePath(`/loja/solicitacoes/${row.application_id}`);
   return { ok: true };
+}
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+
+// ---- Branches: the operator links a store user to another store; the user switches between them ----
+async function operatorContext() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+export async function grantBranchAccess(formData: FormData) {
+  const context = await operatorContext();
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  if (!storeId.success) redirect("/operador/lojas");
+  const back = `/operador/lojas/${storeId.data}`;
+  const email = z.email().safeParse(field(formData, "email"));
+  const role = field(formData, "role") === "store_admin" ? "store_admin" : "store_staff";
+  if (!email.success) redirect(`${back}?filial=email#filiais`);
+  const { data, error } = await context.client.rpc("grant_branch_access", { p_email: email.data, p_store_id: storeId.data, p_role: role });
+  revalidatePath(back);
+  redirect(`${back}?filial=${error ? "erro" : data === "ok" ? "ok" : String(data)}#filiais`);
+}
+
+export async function revokeBranchAccess(formData: FormData) {
+  const context = await operatorContext();
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!storeId.success || !userId.success) redirect("/operador/lojas");
+  const { data } = await context.client.rpc("revoke_branch_access", { p_user_id: userId.data, p_store_id: storeId.data });
+  revalidatePath(`/operador/lojas/${storeId.data}`);
+  redirect(`/operador/lojas/${storeId.data}?filial=${data === "ok" ? "removida" : "ativa"}#filiais`);
+}
+
+export async function switchStore(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/entrar");
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  if (!storeId.success) redirect("/loja/conta");
+  const { data } = await context.client.rpc("switch_store", { p_store_id: storeId.data });
+  if (data !== "ok") redirect("/loja/conta?filial=erro");
+  revalidatePath("/loja", "layout");
+  redirect("/loja");
 }

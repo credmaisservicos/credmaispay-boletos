@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/access";
+import { storeCan, type StoreCapability } from "@/lib/store/permissions";
 
 /**
  * Store-area access context, deduplicated per request so the layout and the page
@@ -23,3 +24,10 @@ export const requireStore = cache(async (allowWhenBlocked = false) => {
   if (blocked === true && !allowWhenBlocked) redirect("/loja/mensalidade?bloqueado=1");
   return { ...context, storeId, storeName: store?.name ?? "Loja", blocked: blocked === true };
 });
+
+/** Store context for pages limited by the staff profile (the database applies the same rule to sales and payouts). */
+export async function requireStoreCan(capability: StoreCapability, allowWhenBlocked = false) {
+  const context = await requireStore(allowWhenBlocked);
+  if (!storeCan(context.membership, capability)) redirect("/loja?permissao=1");
+  return context;
+}

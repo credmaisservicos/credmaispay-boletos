@@ -2,7 +2,7 @@ import { CheckCircle2, QrCode, ReceiptText } from "lucide-react";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorNote } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant, todayInBrazil } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
 
@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 
 /** Store view of the monthly fee CredMaisPay charges for using the system. */
 export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
-  const { client, storeId, blocked } = await requireStore(true);
+  const { client, storeId, blocked } = await requireStoreCan("financeiro", true);
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data: fees, error }, { data: settings }, { data: store }] = await Promise.all([

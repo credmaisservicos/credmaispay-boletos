@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { formatCents } from "@/lib/ui/labels";
 
 type Period = { offset: number; submitted: number; approved: number; rejected: number; sales: number; sales_cents: number; avg_minutes: number | null };
@@ -20,7 +20,7 @@ function Delta({ now, before, better = "up", format = (value: number) => String(
 
 /** Store portfolio health: approvals, analysis time, sales and delinquency compared with the previous period. */
 export default async function StoreReportsPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
-  const { client } = await requireStore();
+  const { client } = await requireStoreCan("financeiro");
   const requested = (await searchParams).dias;
   const days = ["30", "90", "180"].includes(requested ?? "") ? Number(requested) : 30;
   const [{ data, error }, { data: insightData }, { data: benchData }] = await Promise.all([

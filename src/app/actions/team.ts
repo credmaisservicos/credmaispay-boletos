@@ -54,6 +54,18 @@ export async function resendStaffInvite(formData: FormData) {
 }
 
 /** Store admin activates or deactivates a staff member of their own store (never an admin). */
+/** Store admin sets the staff profile (gerente, vendedor, caixa); the database enforces it. */
+export async function setStaffProfile(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  const profile = field(formData, "profile");
+  if (!userId.success || !["gerente", "vendedor", "caixa"].includes(profile)) redirect("/loja/equipe?erro=usuario");
+  const { error } = await context.client.rpc("set_store_staff_profile", { p_user_id: userId.data, p_profile: profile });
+  if (error) redirect("/loja/equipe?erro=usuario");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?atualizado=1");
+}
+
 export async function setStaffActive(formData: FormData) {
   const context = await requireStoreAdmin();
   const userId = z.uuid().safeParse(field(formData, "user_id"));

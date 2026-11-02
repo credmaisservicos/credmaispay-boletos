@@ -15,8 +15,9 @@ import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } 
 /** True when the instant is older than `days` days. */
 const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
 
-export default async function StoreHomePage() {
+export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
   const { client, storeId, user } = await requireStore();
+  const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
   const [{ data: announcements }, { data: announcementReads }] = await Promise.all([
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
@@ -105,6 +106,7 @@ export default async function StoreHomePage() {
       <div className="inline-actions"><Link className="button-secondary" href="/loja/tv">Painel para TV</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
 
+    {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
     {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}

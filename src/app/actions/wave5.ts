@@ -72,6 +72,14 @@ export async function deleteCustomerAnnouncement(formData: FormData) {
 }
 
 // ---- Customer: contact preferences --------------------------------------------------------------
+export async function removePasskey(formData: FormData) {
+  const token = await customerToken();
+  if (!token) redirect("/cliente");
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (id.success) await customerRpc<string>("customer_passkey_remove", { p_token: token, p_id: id.data });
+  redirect("/cliente/seguranca?biometria=removida");
+}
+
 export async function setContactPreference(formData: FormData) {
   const token = await customerToken();
   if (!token) redirect("/cliente");

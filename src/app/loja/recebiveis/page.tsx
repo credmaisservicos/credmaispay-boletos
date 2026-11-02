@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, Download, Wallet } from "lucide-react";
 import { ErrorNote, Metric } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { formatCents } from "@/lib/ui/labels";
 
 type Row = { month: string; late: boolean; cents: number; items: number };
@@ -9,7 +9,7 @@ const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: 
 
 /** What the store receives month by month if customers pay (net of the CredMaisPay commission). */
 export default async function StoreReceivablesPage() {
-  const { client } = await requireStore();
+  const { client } = await requireStoreCan("financeiro");
   const [{ data, error }, { data: paid }, { data: benchData }] = await Promise.all([
     client.rpc("store_benchmarks"),
     client.rpc("store_receivables_calendar"),

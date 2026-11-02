@@ -4,11 +4,11 @@ import { ErrorNote, Metric } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { PAYOUT_FILTERS, loadStorePayouts, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string }> }) {
-  const { client, storeId } = await requireStore();
+  const { client, storeId } = await requireStoreCan("financeiro");
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = (params.q ?? "").trim().slice(0, 100);

@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BarChart3, EyeOff, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
-import { inviteStaffMember, resendStaffInvite, setStaffActive } from "@/app/actions/team";
+import { inviteStaffMember, resendStaffInvite, setStaffActive, setStaffProfile } from "@/app/actions/team";
+import { STAFF_PROFILES } from "@/lib/store/permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -23,7 +24,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
   const [{ data: members, error }, { data: emails }, params, { data: storeRow }] = await Promise.all([
-    client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", storeId).order("created_at", { ascending: true }),
+    client.from("user_memberships").select("user_id, role, active, created_at, staff_profile").eq("store_id", storeId).order("created_at", { ascending: true }),
     client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
     client.from("stores").select("staff_sees_own_only").eq("id", storeId).maybeSingle(),
@@ -51,6 +52,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const pending = Boolean(access) && !access?.last_sign_in_at;
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
               <div className="min-w-0"><strong>{access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong><small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {!member.active ? "acesso desativado" : pending ? "convite pendente (ainda não entrou)" : `último acesso ${formatDateTime(access!.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+                {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
+                  <select name="profile" defaultValue={member.staff_profile ?? "gerente"} aria-label="Perfil de acesso">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+                  <button className="table-link" type="submit">Salvar perfil</button></form>}
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><button className="table-link" type="submit">Reenviar convite</button></form>}</div>
               {member.role === "store_staff" && !self && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" />
@@ -66,7 +70,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
           <button className="button-primary" type="submit">Enviar convite</button>
         </form>
-        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja.</p>
+        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê repasses nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
       </section>
 
       <section className="detail-card">

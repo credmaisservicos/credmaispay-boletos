@@ -1,5 +1,6 @@
 "use client";
 
+import { storeCan } from "@/lib/store/permissions";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,11 +12,13 @@ import { TopbarTools } from "@/components/shell/topbar-tools";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
 
-export function AppShell({ children, area, storeName, role, blocked = false, operatorRole = "admin", notice = null }: {
+export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
   role?: keyof typeof ROLE_LABELS;
+  /** Store staff profile: hides the sections the profile can't use (pages and database re-check). */
+  staffProfile?: string | null;
   /** Store blocked for overdue setup: only the fee page is reachable (the context redirects the rest). */
   blocked?: boolean;
   /** Operator role: admin-only entries are hidden for analysts and finance. */
@@ -98,12 +101,12 @@ export function AppShell({ children, area, storeName, role, blocked = false, ope
         { href: "/loja/produtos", label: "Produtos e planos", icon: Package },
         { href: "/loja/simulador", label: "Simulador", icon: Calculator },
       ] },
-      { label: "Financeiro", items: [
+      ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
         { href: "/loja/recebiveis", label: "Recebíveis", icon: CalendarClock },
         { href: "/loja/repasses", label: "Repasses", icon: Banknote },
         { href: "/loja/relatorios", label: "Saúde da carteira", icon: LineChart },
         { href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt },
-      ] },
+      ] }]),
       { label: "Loja", items: [
         { href: "/loja/perfil", label: "Dados da loja", icon: Building2 },
         { href: "/loja/divulgacao", label: "Link e cartaz", icon: Megaphone },

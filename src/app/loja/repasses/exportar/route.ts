@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { storeCan } from "@/lib/store/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
@@ -15,7 +16,7 @@ const cell = (value: string) => {
 /** CSV of the store's own payouts with the same filters as the page (session + RLS scoped). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const storeId = context.membership.store_id;

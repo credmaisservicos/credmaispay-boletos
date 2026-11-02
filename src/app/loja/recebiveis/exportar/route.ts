@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { storeCan } from "@/lib/store/permissions";
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T12:00:00Z`));
@@ -6,7 +7,7 @@ const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: 
 /** CSV of the receivables calendar (store session; the database computes the store's own values). */
 export async function GET() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
