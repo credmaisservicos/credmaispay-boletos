@@ -129,7 +129,10 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   const { data: productRows } = await client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200);
   const products = (productRows ?? []).map((row) => ({ ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency }));
-  const { data: settings } = await client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle();
+  const [{ data: settings }, { data: storeFees }] = await Promise.all([
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
+  ]);
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> = settings ? {
     monthly: settings.default_addon_rate_bps,
     weekly: settings.default_weekly_rate_bps,
@@ -147,6 +150,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       <QueuePauseNotice client={client} />
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
-      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
+      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }

@@ -66,6 +66,17 @@ export async function setStaffProfile(formData: FormData) {
   redirect("/loja/equipe?atualizado=1");
 }
 
+/** Store admin signs a member of their own store out of every device; the database checks the store. */
+export async function endMemberSessions(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
+  const { error } = await context.client.rpc("end_user_sessions", { p_user_id: userId.data });
+  if (error) redirect("/loja/equipe?erro=sessoes");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?sessoes=1");
+}
+
 export async function setStaffActive(formData: FormData) {
   const context = await requireStoreAdmin();
   const userId = z.uuid().safeParse(field(formData, "user_id"));

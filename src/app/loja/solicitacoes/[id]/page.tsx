@@ -28,6 +28,8 @@ import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDate
 /** Customer code confirmed in the last 24 hours (enables the contract acceptance at the counter). */
 const verifiedWithinDay = (dates: (string | null)[]) => dates.some((date) => date !== null && Date.parse(date) > Date.now() - 24 * 3600_000);
 
+type DocumentAccess = { accessed_at: string; document_type: string | null; actor: string; actor_kind: string };
+
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
@@ -76,8 +78,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
-  const { data: feeSettings } = await client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  const [{ data: feeSettings }, { data: storeFees }, { data: documentAccess }] = await Promise.all([
+    client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
+    client.rpc("application_document_access", { p_application_id: id }),
+  ]);
   const policy = readCollectionPolicy(feeSettings);
+  // The store's own commission (per-store terms) wins over the platform default.
+  const commissionBps = Number(storeFees?.commission_rate_bps ?? feeSettings?.commission_rate_bps ?? 0);
   const { data: installments } = sale
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
       .eq("sale_id", sale.id).order("installment_number", { ascending: true })
@@ -199,7 +207,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <aside className="side-stack">
         {application.status === "approved" && approvalValid && <section className="detail-card action-card">
           <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
-          {Number(feeSettings?.commission_rate_bps ?? 0) > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * Number(feeSettings!.commission_rate_bps) / 10000))} (venda − comissão de {(Number(feeSettings!.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
+          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
             <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
@@ -243,6 +251,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
             </a>)}</div>
           </details>}
+        </section>
+
+        <section className="detail-card">
+          <h2>Acessos aos documentos</h2><p>Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
+          {((documentAccess ?? []) as DocumentAccess[]).length === 0 && <p className="text-xs text-muted">Nenhum acesso registrado.</p>}
+          <ol className="timeline">
+            {((documentAccess ?? []) as DocumentAccess[]).map((row, index) => <li key={index}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}
+          </ol>
         </section>
 
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">

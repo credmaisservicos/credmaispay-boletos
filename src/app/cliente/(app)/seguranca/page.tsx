@@ -1,21 +1,29 @@
-import { Bell, Download, Fingerprint, LogOut, Smartphone } from "lucide-react";
+import { Bell, Download, Fingerprint, LogOut, Scale, Smartphone } from "lucide-react";
 import { logoutOtherDevices } from "@/app/actions/wave2";
 import { removePasskey, setContactPreference } from "@/app/actions/wave5";
 import { EnablePasskey } from "./passkeys";
+import { requestLgpd } from "./actions";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean };
+type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
+const LGPD_KINDS: Record<string, string> = { acesso: "Acesso aos meus dados", correcao: "Correção de dados", exclusao: "Exclusão dos meus dados", revogacao: "Revogação de consentimento" };
+const LGPD_RESULTS: Record<string, string> = {
+  ok: "Pedido enviado. A CredMaisPay responde em até 15 dias.", exists: "Você já tem um pedido desse tipo em andamento.",
+  too_many: "Muitos pedidos hoje. Tente amanhã.", invalid: "Não foi possível enviar. Confira os dados e tente de novo.",
+};
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
-export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string }> }) {
+export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string }> }) {
   const token = (await customerToken())!;
   const sessions = (await customerRpc<Session[]>("customer_sessions_list", { p_token: token })) ?? [];
   const query = await searchParams;
   const signedOut = query.saiu;
   const passkeys = (await customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token })) ?? [];
   const prefs = await customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token });
+  const lgpdRequests = (await customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token })) ?? [];
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
     {signedOut && <p className="capp-toast is-good" role="status">Os outros aparelhos foram desconectados.</p>}
@@ -53,8 +61,25 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     </section>}
     <section className="capp-card">
       <div className="capp-card-head"><Download size={18} /><h2>Meus dados (LGPD)</h2></div>
-      <p className="capp-muted">Baixe uma cópia dos seus dados: cadastro, compras, parcelas, pedidos e avaliações. Para corrigir ou pedir exclusão, use o Atendimento.</p>
+      <p className="capp-muted">Baixe uma cópia dos seus dados: cadastro, compras, parcelas, pedidos e avaliações. Para corrigir ou pedir exclusão, use Seus direitos (LGPD), logo abaixo.</p>
       <a className="capp-button is-secondary" href="/api/cliente/meus-dados">Baixar meus dados</a>
+    </section>
+    <section className="capp-card" id="lgpd">
+      <div className="capp-card-head"><Scale size={18} /><h2>Seus direitos (LGPD)</h2></div>
+      <p className="capp-muted">Peça acesso aos seus dados, a correção de algo errado, a exclusão ou a revogação de um consentimento. A CredMaisPay responde em até 15 dias.</p>
+      <p className="capp-muted">Exclusão: os dados ficam guardados enquanto houver pagamentos em aberto e pelo prazo de guarda exigido por lei. Depois disso, os seus dados pessoais são anonimizados.</p>
+      {query.lgpd && <p className={`capp-toast ${query.lgpd === "ok" ? "is-good" : "is-bad"}`} role={query.lgpd === "ok" ? "status" : "alert"}>{LGPD_RESULTS[query.lgpd] ?? LGPD_RESULTS.invalid}</p>}
+      <form action={requestLgpd} className="capp-form">
+        <label htmlFor="lgpd-kind">O que você quer pedir?</label>
+        <select id="lgpd-kind" name="kind" defaultValue="acesso">{Object.entries(LGPD_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <label htmlFor="lgpd-note">Detalhes (opcional)</label>
+        <textarea id="lgpd-note" name="note" rows={3} maxLength={2000} placeholder="Ex.: meu endereço está errado no cadastro." />
+        <button className="capp-button is-secondary" type="submit">Enviar pedido</button>
+      </form>
+      {lgpdRequests.length > 0 && <div className="capp-list">{lgpdRequests.map((item) => <div key={item.id} className="capp-row">
+        <span className="capp-row-main"><strong>{LGPD_KINDS[item.kind] ?? item.kind}</strong><small>{dayLong(localDay(item.created_at))}{item.status === "open" ? ` · prazo: ${item.due_on.split("-").reverse().slice(0, 2).join("/")}` : item.resolution ? ` · ${item.resolution}` : ""}</small></span>
+        <span className={`capp-pill ${item.status === "open" ? "is-info" : item.status === "done" ? "is-good" : "is-bad"}`}>{item.status === "open" ? "Em andamento" : item.status === "done" ? "Concluído" : "Negado"}</span>
+      </div>)}</div>}
     </section>
   </>;
 }

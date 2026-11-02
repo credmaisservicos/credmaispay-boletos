@@ -51,6 +51,35 @@ export async function loadOperatorCustomers(client: SupabaseClient, raw: string)
   return { rows: [...byCpf.values()], storeName, error };
 }
 
+export type CpfLink = { id: string; cpf_a: string; cpf_b: string; reason: string; created_at: string; other: string; open: number; overdue: number };
+
+/**
+ * CPF identity links of one CPF (same person, another CPF) with the other CPF's open and overdue
+ * balances, computed with the same rules as loadOperatorCustomers (operator session, RLS).
+ */
+export async function loadCpfLinks(client: SupabaseClient, cpf: string): Promise<CpfLink[]> {
+  if (!/^\d{11}$/.test(cpf)) return [];
+  const today = todayInBrazil();
+  const { data: links } = await client.from("cpf_identity_links").select("id, cpf_a, cpf_b, reason, created_at").or(`cpf_a.eq.${cpf},cpf_b.eq.${cpf}`).order("created_at", { ascending: false }).limit(50);
+  const rows = (links ?? []).map((link) => ({ ...link, other: link.cpf_a === cpf ? link.cpf_b : link.cpf_a, open: 0, overdue: 0 }) as CpfLink);
+  if (!rows.length) return rows;
+  const { data: customers } = await selectByIds<{ id: string; cpf: string }>(client, "customers", "id, cpf", rows.map((row) => row.other), "cpf");
+  const { data: apps } = await selectByIds<{ id: string; customer_id: string; status: string }>(client, "applications", "id, customer_id, status", customers.map((row) => row.id), "customer_id");
+  const { data: sales } = await selectByIds<{ id: string; application_id: string; status: string }>(client, "sales", "id, application_id, status", apps.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+  const { data: installments } = await selectByIds<{ sale_id: string; amount_cents: number; due_on: string; status: string }>(client, "installments", "sale_id, amount_cents, due_on, status", sales.filter((row) => row.status === "active" || row.status === "paid").map((row) => row.id), "sale_id");
+  const cpfOfCustomer = new Map(customers.map((row) => [row.id, row.cpf]));
+  const cpfOfApp = new Map(apps.map((row) => [row.id, cpfOfCustomer.get(row.customer_id)]));
+  const cpfOfSale = new Map(sales.map((row) => [row.id, cpfOfApp.get(row.application_id)]));
+  for (const item of installments) {
+    if (item.status === "paid" || item.status === "cancelled") continue;
+    for (const row of rows) if (row.other === cpfOfSale.get(item.sale_id)) {
+      row.open += Number(item.amount_cents);
+      if (item.due_on < today) row.overdue += Number(item.amount_cents);
+    }
+  }
+  return rows;
+}
+
 /** Applies one of CUSTOMER_FILTERS; birthdays are sorted by day of the month. */
 export function filterOperatorCustomers(rows: OperatorCustomer[], filter: string | undefined) {
   if (filter === "atraso") return rows.filter((row) => row.overdue > 0);

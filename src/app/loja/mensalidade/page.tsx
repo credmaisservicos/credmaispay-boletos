@@ -17,12 +17,15 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   const { client, storeId, blocked } = await requireStoreCan("financeiro", true);
   const params = await searchParams;
   const today = todayInBrazil();
-  const [{ data: fees, error }, { data: settings }, { data: store }] = await Promise.all([
+  const [{ data: fees, error }, { data: settings }, { data: store }, { data: storeFees }] = await Promise.all([
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at, boleto_url, digitable_line, paid_at, created_at")
       .eq("store_id", storeId).order("due_on", { ascending: false }).limit(36),
     client.from("platform_settings").select("monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days").eq("singleton", true).maybeSingle(),
     client.from("stores").select("billing_start_on").eq("id", storeId).maybeSingle(),
+    client.rpc("store_effective_fees").maybeSingle<{ monthly_fee_cents: number | null }>(),
   ]);
+  // The store's own monthly fee wins over the platform default (0 = exempt).
+  const monthlyFeeCents = Number(storeFees?.monthly_fee_cents ?? settings?.monthly_fee_cents ?? 0);
   const open = (fees ?? []).filter((fee) => fee.status === "open");
   // Fixed at registration (stores.billing_start_on); later changes to the free period do not move it.
   const billingStart: string | null = store?.billing_start_on ?? null;
@@ -31,7 +34,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   const blockOn = (fee: { due_on: string; created_at: string }) => addDays([fee.due_on, toBrazilDay(fee.created_at)].sort().at(-1)!, Number(settings?.setup_block_days ?? 7) + 1);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, setup de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${formatCents(Number(settings.monthly_fee_cents))} por mês` : ""}.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, setup de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p></div></div>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> o setup do sistema está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}

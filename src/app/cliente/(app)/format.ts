@@ -6,4 +6,5 @@ export const daysLate = (due: string, today: string) => Math.round((Date.parse(`
 export const KIND_LABELS: Record<string, string> = {
   renegociacao: "Renegociar parcelas", segunda_via: "Segunda via de boleto", atualizar_dados: "Atualizar meus dados", duvida: "Dúvida", outro: "Outro assunto",
   mudar_vencimento: "Mudar o dia de vencimento", cancelamento: "Cancelamento ou devolução", comprovante: "Enviar comprovante de pagamento", golpe: "Avisar sobre golpe",
+  nao_reconheco: "Não reconheço esta compra",
 };

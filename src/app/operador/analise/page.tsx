@@ -7,6 +7,7 @@ import { DocumentViewer, type ViewerDocument } from "@/components/operator/docum
 import { ApplicationStatus } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { DOCUMENT_LABELS, formatCents, formatCpf, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
@@ -43,6 +44,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     client.rpc("application_attention_signals", { p_application_id: application.id }),
     client.from("application_decisions").select("action, reason, created_at").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const linkedLate = customer ? (await loadCpfLinks(client, customer.cpf)).filter((link) => link.overdue > 0) : [];
   const flagOf = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const viewerDocuments: ViewerDocument[] = (documents ?? []).map((document) => ({
     id: document.id, mime: document.mime_type,
@@ -63,6 +65,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       </div>
     </div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
+    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
     <div className="analysis-grid">
       <DocumentViewer documents={viewerDocuments} />

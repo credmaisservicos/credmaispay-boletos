@@ -6,6 +6,8 @@ import { ArrowLeft, UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
+import { endUserSessions, saveStoreFees } from "@/app/actions/compliance";
+import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
@@ -21,20 +23,21 @@ import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
   const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type").eq("id", id).maybeSingle(),
+    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
     searchParams,
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: true }).limit(24),
-    client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_billing_block", { p_store_id: id }),
   ]);
   if (!store) notFound();
@@ -109,6 +112,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       </section>
       {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo ciclo do cron.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
+      {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
+      {query.erro === "condicoes" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%, até duas casas) e a mensalidade em reais. Deixe vazio para usar o padrão.</div>}
+      {query.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
+      {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
 
       <div className="detail-main store-detail-layout">
         <div className="grid gap-3">
@@ -132,6 +139,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
               <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : "Desativado"}</span>
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
+              {canAdmin && membership.active && <ConfirmAction action={endUserSessions} hidden={{ user_id: membership.user_id, return_to: `/operador/lojas/${store.id}` }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}
             </div>)}</div>
           </section>
           {registration && <section className="detail-card">
@@ -202,6 +210,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               </div> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
             </>}
             <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block">Ver todas as mensalidades da loja</a>
+          </section>
+          <section className="detail-card" id="condicoes">
+            <h2>Condições desta loja</h2>
+            <p>Em uso: comissão de {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)} e mensalidade de {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))}{store.monthly_fee_since ? ` (desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)} e {formatCents(Number(billing?.monthly_fee_cents ?? 0))}.</p>
+            {canAdmin ? <form action={saveStoreFees} className="decision-form">
+              <input type="hidden" name="store_id" value={store.id} />
+              <div className="form-field"><label htmlFor="store-commission">Comissão (%)</label><div className="percent-input"><input id="store-commission" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={store.commission_rate_bps == null ? "" : (store.commission_rate_bps / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.commission_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><span>%</span></div><small className="form-microcopy">Vazio = padrão da plataforma. Vale para as próximas vendas.</small></div>
+              <div className="form-field"><label htmlFor="store-monthly-fee">Mensalidade (R$)</label><input id="store-monthly-fee" name="monthly_fee" inputMode="decimal" defaultValue={store.monthly_fee_cents == null ? "" : (Number(store.monthly_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.monthly_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão; 0 = isenta. Vale a partir de hoje.</small></div>
+              <button className="button-primary" type="submit">Salvar condições</button>
+            </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
           </section>
           <section className="detail-card">
             <h2>Conta de recebimento dos repasses</h2>

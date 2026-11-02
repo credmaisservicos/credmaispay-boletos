@@ -30,6 +30,8 @@ delete from public.marketing_materials where created_by in (select id from qa_us
 delete from public.sale_signatures where store_id in (select id from qa_stores);
 delete from public.reply_templates where created_by in (select id from qa_users);
 delete from public.lgpd_requests where created_by in (select id from qa_users);
+delete from public.security_events where actor_id in (select id from qa_users) or target_user_id in (select id from qa_users) or store_id in (select id from qa_stores);
+delete from public.cpf_identity_links where created_by in (select id from qa_users);
 delete from public.store_announcement_reads where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.store_announcements where created_by in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.pre_applications where store_id in (select id from qa_stores);

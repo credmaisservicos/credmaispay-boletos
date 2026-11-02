@@ -63,7 +63,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const overdueOpen: { amount_cents: number; due_on: string }[] = [];
   let provisionError = false;
   for (let offset = 0; offset < 50_000;) {
-    const { data, error } = await client.from("installments").select("id, amount_cents, due_on").lt("due_on", today).not("status", "in", "(paid,cancelled)").order("id").range(offset, offset + 999);
+    const { data, error } = await client.from("installments").select("id, amount_cents, due_on").lt("due_on", today).not("status", "in", "(paid,cancelled)").is("written_off_at", null).order("id").range(offset, offset + 999);
     if (error) { provisionError = true; break; }
     if (!data?.length) break;
     overdueOpen.push(...data);
@@ -145,7 +145,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section>
 
     <section className="panel mt-3">
-      <div className="panel-header"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto · não é lançamento contábil</p></div></div>
+      <div className="panel-header"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto (sem as baixadas como perda) · não é lançamento contábil</p></div></div>
       {provisionError ? <ErrorNote>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
         <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
         <tbody>{provision.map((row) => <tr key={row.label}>

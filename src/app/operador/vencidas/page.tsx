@@ -2,6 +2,8 @@ import Link from "next/link";
 import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { writeOffInstallment } from "@/app/actions/compliance";
+import { CancelForm } from "@/components/cancel-form";
 import { CollectionContactForm, contactSummary, type CollectionContact } from "@/components/billing/collection-contact";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -20,14 +22,14 @@ const BUCKETS = [
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string }> }) {
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data, error }, { data: summaryRows }, { data: settings }, { data: agreementOverdue }] = await Promise.all([
     client.from("installments")
-      .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url")
+      .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, written_off_at")
       .not("status", "in", "(paid,cancelled)").lt("due_on", today)
       .order("due_on", { ascending: true }).limit(1000),
     // Total across all stores, aggregated in the database (the list itself is capped).
@@ -85,7 +87,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
-    {params.erro && params.erro !== "contato" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
+    {params.perda && <div className="info-banner" role="status">Parcela baixada como perda. Ela continua na cobrança; um pagamento depois conta como perda recuperada.</div>}
+    {params.erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está vencida há 90 dias ou mais.</div>}
+    {params.erro && params.erro !== "contato" && params.erro !== "perda" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
 
     <section className="metric-grid" aria-label="Resumo das vencidas">
       <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
@@ -121,11 +125,11 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
           const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
           return <tr key={item.id} className={late > 30 ? "is-priority" : ""}>
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
-            <td><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small></td>
+            <td><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small>{item.written_off_at && <span className="status-pill status-declined">baixada como perda</span>}</td>
             <td className="font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
             <td>{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
             <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
-            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} /></td>
+            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} />{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" confirm={false} />}</td>
           </tr>;
         })}</tbody>
       </table></div>}

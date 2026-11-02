@@ -144,6 +144,9 @@ export async function POST(request: Request) {
   // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
+  // LGPD requests near or past the legal deadline alert operator admins once a day.
+  const { error: lgpdError } = await admin.rpc("notify_lgpd_due");
+  if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
   await removeOrphanUploads(admin);
 
   // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders

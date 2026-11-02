@@ -7,13 +7,14 @@ import { dayLong, daysLate, localDay, money } from "../../format";
 import { PayCard } from "../../pay-card";
 import { ListenContract } from "../../listen-contract";
 import { ratePurchase } from "@/app/actions/wave2";
+import { reportUnrecognizedPurchase } from "../../atendimento/actions";
 
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string }> }) {
   const { saleId } = await params;
-  const rated = (await searchParams).avaliacao;
+  const { avaliacao: rated, naoreconheco: unrecognized } = await searchParams;
   const overview = (await loadCustomerOverview())!;
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
@@ -124,6 +125,20 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         <button className="capp-button is-secondary" type="submit">Enviar avaliação</button>
       </form>}
     </section>}
+    <section id="nao-reconheco">
+      {unrecognized === "ok"
+        ? <p className="capp-toast is-good" role="status">Recebemos o seu aviso. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>
+        : <details className="capp-faq" open={Boolean(unrecognized)}><summary>Não reconheço esta compra</summary>
+          {unrecognized && <p className="capp-toast is-bad" role="alert">{unrecognized === "too_many" ? "Muitos pedidos hoje. Aguarde o nosso contato." : "Explique em poucas palavras (mínimo 3 letras)."}</p>}
+          <form action={reportUnrecognizedPurchase} className="capp-form">
+            <input type="hidden" name="sale_id" value={purchase.sale_id} />
+            <p className="capp-muted">Se você não fez esta compra, avise a CredMaisPay. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>
+            <label htmlFor="unrecognized-message">O que aconteceu?</label>
+            <textarea id="unrecognized-message" name="message" rows={3} required minLength={3} maxLength={2000} placeholder="Ex.: não comprei nada nessa loja." />
+            <button className="capp-button is-secondary" type="submit">Confirmar: não reconheço esta compra</button>
+          </form>
+        </details>}
+    </section>
     <Link href={`/cliente/atendimento?compra=${purchase.sale_id}`} className="capp-row"><span className="capp-row-icon"><Headset size={18} /></span><span className="capp-row-main"><strong>Precisa de ajuda com esta compra?</strong><small>Renegociar, segunda via ou tirar uma dúvida</small></span><ChevronRight size={18} /></Link>
   </>;
 }

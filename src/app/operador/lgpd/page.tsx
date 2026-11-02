@@ -1,26 +1,43 @@
 import { Download, ShieldCheck } from "lucide-react";
 import { createLgpdRequest, resolveLgpdRequest } from "@/app/actions/operator-tools";
+import { anonymizeCustomer } from "@/app/actions/compliance";
+import { ConfirmAction } from "@/components/confirm-action";
+import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
 const KINDS: Record<string, string> = { acesso: "Acesso aos dados", correcao: "Correção", exclusao: "Exclusão", portabilidade: "Portabilidade", revogacao: "Revogação do consentimento", outro: "Outro" };
 
 /** Data subject requests (LGPD art. 18): register, export the customer's data and record the answer. */
-export default async function LgpdPage({ searchParams }: { searchParams: Promise<{ cpf?: string; filtro?: string; registrado?: string; resolvido?: string; erro?: string }> }) {
-  const { client } = await requireOperator();
+export default async function LgpdPage({ searchParams }: { searchParams: Promise<{ cpf?: string; filtro?: string; registrado?: string; resolvido?: string; erro?: string; anonimizacao?: string }> }) {
+  const { client, membership } = await requireOperator();
+  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const today = todayInBrazil();
   const params = await searchParams;
   const cpf = (params.cpf ?? "").replace(/\D/g, "");
   const filter = params.filtro === "todos" ? "todos" : "abertos";
-  let query = client.from("lgpd_requests").select("id, cpf, kind, channel, note, status, resolution, created_at, resolved_at").order("created_at", { ascending: false }).limit(200);
-  if (filter === "abertos") query = query.eq("status", "open");
-  const { data } = await query;
+  let query = client.from("lgpd_requests").select("id, cpf, kind, channel, note, status, resolution, created_at, resolved_at, source, due_on").limit(200);
+  // Open requests: closest legal deadline first.
+  query = filter === "abertos" ? query.eq("status", "open").order("due_on", { ascending: true }) : query.order("created_at", { ascending: false });
+  const [{ data }, { data: settings }] = await Promise.all([query, client.from("platform_settings").select("lgpd_retention_years").eq("singleton", true).maybeSingle()]);
+  const anonymizeMessages: Record<string, string> = {
+    ok: "Dados pessoais anonimizados. O CPF e os registros financeiros obrigatórios foram mantidos.",
+    open_debt: "Não foi possível anonimizar: há parcelas ou acordo em aberto.",
+    in_progress: "Não foi possível anonimizar: há solicitação em andamento.",
+    retention: `Não foi possível anonimizar: ainda no prazo legal de guarda de ${settings?.lgpd_retention_years ?? 5} anos.`,
+    not_found: "Não há cadastro com este CPF.",
+    invalid: "CPF inválido.",
+  };
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Privacidade</p><h1>Pedidos do titular (LGPD)</h1><p>Registre pedidos de acesso, correção, exclusão ou portabilidade, exporte os dados do CPF e anote a resposta. O prazo de resposta da LGPD é de até 15 dias.</p></div></div>
     {params.registrado && <div className="info-banner" role="status">Pedido registrado.</div>}
     {params.resolvido && <div className="info-banner" role="status">Pedido encerrado.</div>}
     {params.erro && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
+    {params.anonimizacao && (params.anonimizacao === "ok" ? <div className="info-banner" role="status">{anonymizeMessages.ok}</div> : <ErrorNote>{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</ErrorNote>)}
     <div className="settings-columns">
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div><h2>Novo pedido</h2><p>Confirme a identidade do titular antes de entregar qualquer dado.</p></div></div>
@@ -44,8 +61,8 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     </div>
     <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: "/operador/lgpd" }, { key: "todos", label: "Todos", href: "/operador/lgpd?filtro=todos" }]} />
     {(data ?? []).length === 0 ? <p className="empty-state">Nenhum pedido neste filtro.</p> : <div className="grid gap-3">{(data ?? []).map((row) => <section key={row.id} className="detail-card">
-      <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>{KINDS[row.kind] ?? row.kind} · CPF {formatCpf(row.cpf)}</h2><p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)}{row.channel ? ` · ${row.channel}` : ""}</p></div>
-        <span className={`status-pill ${row.status === "open" ? "status-pending" : row.status === "done" ? "status-approved" : "status-rejected"}`}>{row.status === "open" ? "Em aberto" : row.status === "done" ? "Atendido" : "Negado"}</span></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>{KINDS[row.kind] ?? row.kind} · CPF {formatCpf(row.cpf)}</h2><p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)} · {row.source === "cliente" ? "pelo cliente (app)" : "pelo operador"}{row.channel ? ` · ${row.channel}` : ""} · prazo {formatDay(row.due_on)}</p></div>
+        <span className="inline-actions !gap-1">{row.status === "open" && (row.due_on < today ? <span className="status-pill status-declined">Atrasado</span> : <span className={`status-pill ${daysBetween(today, row.due_on) <= 3 ? "status-pending" : "status-review"}`}>{row.due_on === today ? "Vence hoje" : `Vence em ${daysBetween(today, row.due_on)} dia(s)`}</span>)}<span className={`status-pill ${row.status === "open" ? "status-pending" : row.status === "done" ? "status-approved" : "status-declined"}`}>{row.status === "open" ? "Em aberto" : row.status === "done" ? "Atendido" : "Negado"}</span></span></div>
       {row.note && <p className="decision-reason mt-2">{row.note}</p>}
       {row.resolution && <p className="status-explainer">Resposta: {row.resolution}</p>}
       {row.status === "open" && <form action={resolveLgpdRequest} className="decision-form mt-2">
@@ -53,6 +70,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         <div className="form-field"><label htmlFor={`res-${row.id}`}>Resposta dada ao titular</label><textarea id={`res-${row.id}`} name="resolution" rows={2} maxLength={2000} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit" name="status" value="done">Marcar como atendido</button><button className="button-secondary" type="submit" name="status" value="denied">Negado (com base legal)</button></div>
       </form>}
+      {row.status === "open" && row.kind === "exclusao" && canAdmin && <div className="mt-2"><ConfirmAction action={anonymizeCustomer} hidden={{ cpf: row.cpf, request_id: row.id }} label="Anonimizar dados" warning="Remove nome, contatos, endereço, referências e sessões do app deste CPF em todas as lojas. O CPF e os registros financeiros obrigatórios ficam. Não pode ser desfeito." confirmLabel="Confirmo a anonimização" /></div>}
     </section>)}</div>}
   </div>;
 }

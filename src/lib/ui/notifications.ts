@@ -13,6 +13,13 @@ const money = (value: unknown) => typeof value === "number" || typeof value === 
   ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value) / 100)
   : "";
 
+const LGPD_KINDS: Record<string, string> = { acesso: "acesso", correcao: "correção", exclusao: "exclusão", revogacao: "revogação de consentimento" };
+const SENSITIVE_ACTIONS: Record<string, string> = {
+  "installment.paid_manual": "baixa manual de parcela", "installment.cancelled": "parcela cancelada", "installment.written_off": "baixa como perda",
+  "store.fees_changed": "condições da loja alteradas", "settings.changed": "configurações alteradas", "sessions.ended": "sessões encerradas",
+  "lgpd.anonymized": "dados de cliente anonimizados",
+};
+
 export function notificationText(item: Pick<NotificationItem, "event_type" | "details">, area: "operator" | "store") {
   const details = item.details ?? {};
   switch (item.event_type) {
@@ -43,6 +50,10 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;
     case "task.due": return `Lembrete: ${typeof details.title === "string" ? details.title : "você tem uma tarefa agora"}.`;
     case "customer.request": return `Cliente pediu atendimento pelo app${typeof details.kind === "string" ? ` (${details.kind.replace("_", " ")})` : ""}. Responda em Atendimento ao cliente.`;
+    case "lgpd.request": return `Novo pedido LGPD pelo app (${LGPD_KINDS[String(details.kind)] ?? "pedido"})${typeof details.name === "string" ? ` de ${details.name}` : ""}. Responda dentro do prazo em LGPD.`;
+    case "lgpd.due": return `Pedido LGPD (${LGPD_KINDS[String(details.kind)] ?? "pedido"}) ${details.overdue ? "atrasado" : "vence em breve"}${typeof details.due_on === "string" ? `: prazo ${details.due_on.split("-").reverse().join("/")}` : ""}.`;
+    case "sensitive.action": return `Ação sensível: ${SENSITIVE_ACTIONS[String(details.action)] ?? String(details.action ?? "alteração")}. Confira em Segurança.`;
+    case "customer.unrecognized": return `Cliente não reconhece uma compra${typeof details.name === "string" ? ` (${details.name})` : ""} — verificar fraude em Atendimento ao cliente.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
     default: return "Há uma atualização para você.";

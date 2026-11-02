@@ -11,9 +11,11 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
   const current = todayInBrazil().slice(0, 7);
   const requested = (await searchParams).mes;
   const month = requested && /^\d{4}-\d{2}$/.test(requested) ? requested : current;
-  const [{ data, error }, { data: byStore }, { data: forecast }, { data: goalRow }] = await Promise.all([client.rpc("monthly_closing", { p_month: `${month}-01` }), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }), client.rpc("operator_cash_forecast"), client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle()]);
+  const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const [{ data: writeOffRows }, { data, error }, { data: byStore }, { data: forecast }, { data: goalRow }] = await Promise.all([client.rpc("write_off_summary", { p_from: `${month}-01`, p_to: lastDay }),client.rpc("monthly_closing", { p_month: `${month}-01` }), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }), client.rpc("operator_cash_forecast"), client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle()]);
   const cash = (forecast ?? []) as { month: string; installments_cents: number; agreements_cents: number; overdue_cents: number }[];
   const closing = data as Closing | null;
+  const writeOff = ((writeOffRows ?? []) as { written_off_count: number; written_off_cents: number; open_cents: number; recovered_count: number; recovered_cents: number }[])[0];
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
   return <div className="page-content">
@@ -28,6 +30,14 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
           <th scope="row">{name.trim()}</th><td className={cents < 0 ? "is-negative" : ""}>{formatCents(cents)}</td><td><small>{note ?? ""}</small></td>
         </tr>)}
       </tbody></table></section>}
+    {writeOff && <section className="panel mt-3">
+      <div className="panel-header"><div><h2>Perdas (baixas contábeis)</h2><p>Parcelas vencidas há 90 dias ou mais marcadas como perda. A dívida continua em aberto e pode ser cobrada.</p></div></div>
+      <table className="closing-table"><tbody>
+        <tr><th scope="row">Baixado como perda no mês</th><td>{formatCents(Number(writeOff.written_off_cents))}</td><td><small>{Number(writeOff.written_off_count)} parcela(s)</small></td></tr>
+        <tr><th scope="row">Perdas ainda em aberto (todas)</th><td>{formatCents(Number(writeOff.open_cents))}</td><td><small>saldo atual das parcelas baixadas e não pagas</small></td></tr>
+        <tr><th scope="row">Recuperado após a baixa no mês</th><td>{formatCents(Number(writeOff.recovered_cents))}</td><td><small>{Number(writeOff.recovered_count)} parcela(s) paga(s) depois da baixa</small></td></tr>
+      </tbody></table>
+    </section>}
     {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Resultado por loja</h2><p>Recebido, repassado, comissão e mensalidade de cada loja no mês</p></div></div>
       <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]"><thead><tr><th>Loja</th><th>Recebido</th><th>Repasses</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>

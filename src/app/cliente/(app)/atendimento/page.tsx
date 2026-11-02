@@ -23,7 +23,7 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
       <div className="capp-card-head"><MessageCircle size={18} /><h2>Novo pedido</h2></div>
       <form action={createCustomerRequest} className="capp-form">
         <label htmlFor="req-kind">Assunto</label>
-        <select id="req-kind" name="kind" defaultValue={params.assunto && params.assunto in KIND_LABELS ? params.assunto : selected ? "renegociacao" : "duvida"}>{Object.entries(KIND_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <select id="req-kind" name="kind" defaultValue={params.assunto && params.assunto in KIND_LABELS ? params.assunto : selected ? "renegociacao" : "duvida"}>{Object.entries(KIND_LABELS).filter(([key]) => key !== "nao_reconheco").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
         <label htmlFor="req-sale">Compra (opcional)</label>
         <select id="req-sale" name="sale_id" defaultValue={selected}><option value="">Nenhuma em especial</option>{overview.purchases.map((purchase) => <option key={purchase.sale_id} value={purchase.sale_id}>{purchase.product} · {purchase.store}</option>)}</select>
         <label htmlFor="req-message">Mensagem</label>

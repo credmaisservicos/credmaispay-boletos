@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BarChart3, EyeOff, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
-import { inviteStaffMember, resendStaffInvite, setStaffActive, setStaffProfile } from "@/app/actions/team";
+import { endMemberSessions, inviteStaffMember, resendStaffInvite, setStaffActive, setStaffProfile } from "@/app/actions/team";
 import { STAFF_PROFILES } from "@/lib/store/permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
@@ -17,9 +17,10 @@ const MESSAGES: Record<string, string> = {
   "outra-loja": "Não foi possível adicionar esta pessoa. Confira o e-mail ou procure a CredMaisPay.",
   usuario: "Não foi possível alterar o acesso desta pessoa.",
   reenvio: "Só é possível reenviar o convite para funcionários ativos que ainda não entraram.",
+  sessoes: "Não foi possível encerrar as sessões desta pessoa.",
 };
 
-export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string }> }) {
+export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string; sessoes?: string }> }) {
   const { client, storeId, membership, user } = await requireStore();
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
@@ -39,6 +40,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
+    {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo.</div>}
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
     <div className="detail-main">
@@ -56,9 +58,10 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                   <select name="profile" defaultValue={member.staff_profile ?? "gerente"} aria-label="Perfil de acesso">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
                   <button className="table-link" type="submit">Salvar perfil</button></form>}
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><button className="table-link" type="submit">Reenviar convite</button></form>}</div>
-              {member.role === "store_staff" && !self && (member.active
+              {!self && <div className="inline-actions shrink-0"><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
+              {member.role === "store_staff" && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" />
-                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}
+                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}</div>}
             </li>;
           })}
         </ul>

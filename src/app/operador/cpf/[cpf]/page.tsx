@@ -1,4 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { linkCpf, unlinkCpf } from "@/app/actions/compliance";
+import { ConfirmAction } from "@/components/confirm-action";
+import { loadCpfLinks } from "@/lib/operator/customers";
 import { ShieldAlert } from "lucide-react";
 import { setCreditLimit } from "@/app/actions/improvements";
 import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
@@ -9,7 +13,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
 /** Read-only view of one CPF across every store: requests, sales, open balance and restrictions. */
-export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; erro?: string; nota?: string; etiquetas?: string }> }) {
+export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
   if (cpf.length !== 11) notFound();
@@ -32,6 +36,8 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const name = customers?.[0]?.full_name ?? "CPF sem cadastro";
   const back = `/operador/cpf/${cpf}`;
+  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const links = await loadCpfLinks(client, cpf);
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Ficha do cliente · todas as lojas</p><h1>{name}</h1><p>{formatCpf(cpf)} · somente leitura. A decisão de crédito continua manual em cada solicitação.</p></div></div>
@@ -78,6 +84,22 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           </form> : <p className="status-explainer">Somente analistas e administradores definem limites.</p>}
         </section>
     </div>
+    <section className="detail-card mb-3" id="mesma-pessoa">
+      <h2>Mesma pessoa (outros CPFs)</h2><p>CPFs marcados pela equipe como da mesma pessoa. A dívida de um aparece na análise do outro; é um aviso, a decisão continua manual.</p>
+      {query.vinculo && <p className="info-banner" role="status">{query.vinculo === "removido" ? "Vínculo removido." : "Vínculo registrado."}</p>}
+      {query.erro?.startsWith("vinculo") && <p className="form-error" role="alert">{query.erro === "vinculo-duplicado" ? "Esses CPFs já estão vinculados." : "Não foi possível salvar. Confira o CPF (11 dígitos, diferente deste) e o motivo (3 a 300 caracteres)."}</p>}
+      {links.length === 0 ? <p className="status-explainer">Nenhum outro CPF vinculado.</p> : <ul className="action-list">{links.map((link) => <li key={link.id} className={`action-item ${link.overdue > 0 ? "is-danger" : ""}`}>
+        <div className="min-w-0"><Link className="row-title" href={`/operador/cpf/${link.other}`}>CPF {formatCpf(link.other)}</Link>
+          <small>Em aberto {formatCents(link.open)} · vencido {formatCents(link.overdue)} · {link.reason} · {formatDateTime(link.created_at)}</small></div>
+        {canAdmin && <ConfirmAction action={unlinkCpf} hidden={{ id: link.id, cpf }} label="Desvincular" warning="Os dois CPFs deixam de ser tratados como a mesma pessoa." confirmLabel="Confirmo a remoção do vínculo" />}
+      </li>)}</ul>}
+      {canCredit && <form action={linkCpf} className="decision-form mt-2">
+        <input type="hidden" name="cpf" value={cpf} />
+        <div className="form-field"><label htmlFor="link-cpf">Outro CPF da mesma pessoa</label><input id="link-cpf" name="other_cpf" inputMode="numeric" required placeholder="000.000.000-00" /></div>
+        <div className="form-field"><label htmlFor="link-reason">Motivo</label><input id="link-reason" name="reason" required minLength={3} maxLength={300} placeholder="Ex.: mesmo telefone e endereço, documento conferido" /></div>
+        <div><button className="button-secondary" type="submit">Vincular CPF</button></div>
+      </form>}
+    </section>
     <CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} />
   </div>;
 }

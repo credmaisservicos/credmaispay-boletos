@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
+import { writeOffInstallment } from "@/app/actions/compliance";
+import { loadCpfLinks } from "@/lib/operator/customers";
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
@@ -35,7 +37,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string }>;
+  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -69,7 +71,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   if (!customer) notFound();
   const decision = decisions?.[0];
   const { data: installments } = sale
-    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id").eq("sale_id", sale.id).order("installment_number", { ascending: true })
+    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
   const { data: contractRow } = sale
@@ -99,6 +101,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     sale ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
   ]);
   const contacts = (contactRows ?? []) as CollectionContact[];
+  const writeOffCutoff = addDays(today, -90);
+  const [linkedLate, { data: documentAccess }] = await Promise.all([
+    loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
+    client.rpc("application_document_access", { p_application_id: id }),
+  ]);
   // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
   const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditLimit }, { data: nextRows }, { data: sameCpf }] = await Promise.all([
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
@@ -151,7 +158,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <StatusSteps status={application.status} />
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link" href="/operador/restricoes">Ver lista</Link></div>}
+    {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
+    {query.perda && <div className="info-banner" role="status">Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada.</div>}
+    {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
     {overLimit && <div className="form-error" role="alert">Acima do limite manual do CPF: saldo em aberto {formatCents(exposureCents)} + valor financiado proposto {formatCents(proposedFinanced)} passam de {formatCents(Number(creditLimit?.limit_cents ?? 0))}{creditLimit?.reason ? ` (${creditLimit.reason})` : ""}. É um aviso; a decisão é sua.</div>}
     {query.atribuida && <div className="info-banner" role="status">Atribuição atualizada.</div>}
     {query.checklist && <div className="info-banner" role="status">Checklist salvo.</div>}
@@ -225,9 +235,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td>{item.installment_number}/{sale.installment_count}</td>
                 <td>{formatDay(item.due_on)}</td>
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
-                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}</td>
+                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
                 <td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : <span className="text-muted">—</span>}</td>
-                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" /></div>}</td>
+                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" confirm={false} />}</div>}</td>
               </tr>;
             })}
           </tbody></table></div>
@@ -308,6 +318,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
             </a>)}</div>
           </details>}
+        </section>
+
+        <section className="detail-card">
+          <h2>Acessos aos documentos</h2><p>Quem abriu cada documento desta solicitação (últimos 200).</p>
+          {((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).length === 0 ? <p className="text-xs text-muted">Nenhum acesso registrado.</p>
+            : <ol className="timeline">{((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).map((row, index) => <li key={`${row.accessed_at}-${index}`}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}</ol>}
         </section>
 
         <section className="detail-card">

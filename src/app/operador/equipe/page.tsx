@@ -1,6 +1,7 @@
 import { ShieldCheck, UserPlus } from "lucide-react";
 import { inviteOperator, setOperatorAccess } from "@/app/actions/operator-team";
 import { resetUserMfa } from "@/app/actions/improvements";
+import { endUserSessions } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -14,12 +15,13 @@ const MESSAGES: Record<string, string> = {
   convite: "Não foi possível adicionar esta pessoa.",
   loja: "Este e-mail já é usuário de uma loja. Use outro e-mail para o operador.",
   "ultimo-admin": "É preciso manter pelo menos um administrador ativo.",
+  sessoes: "Não foi possível encerrar as sessões.",
   alterar: "Não foi possível alterar o acesso.",
 };
 
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
 
-export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string }> }) {
+export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string }> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.rpc("operator_team"), searchParams]);
   const members = (data ?? []) as Member[];
@@ -34,6 +36,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     {params.convite && <div className="info-banner" role="status">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
     {params["2fa"] && <div className="info-banner" role="status">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</div>}
+    {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
     {error && <ErrorNote>Não foi possível carregar a equipe.</ErrorNote>}
 
@@ -47,7 +50,8 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
               <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{member.mfa_enabled ? " · 2FA ativa" : " · sem 2FA"}</small>
               {(sessions.get(member.user_id) ?? []).length > 0 && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand">Acessos recentes</summary>
                 <ul className="mt-1 grid gap-0.5 text-[11px] text-muted">{(sessions.get(member.user_id) ?? []).map((session, index) => <li key={index}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}
-              {member.mfa_enabled && !self && <div className="mt-1"><ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" /></div>}</div>
+              {member.mfa_enabled && !self && <div className="mt-1"><ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" /></div>}
+              {!self && (sessions.get(member.user_id) ?? []).length > 0 && <div className="mt-1"><ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" /></div>}</div>
             <form action={setOperatorAccess} className="inline-actions shrink-0">
               <input type="hidden" name="user_id" value={member.user_id} />
               <label className="screen-reader-only" htmlFor={`role-${member.user_id}`}>Papel</label>
