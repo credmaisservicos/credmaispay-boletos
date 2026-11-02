@@ -29,6 +29,8 @@ const makeCpf = () => {
 };
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const status = async (host, path, s) => (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) }, redirect: "manual" })).status;
+// A redirect thrown while the page streams arrives as 200 with a meta refresh to the target.
+const redirected = async (host, path, s, target) => { const r = await fetch(`${host}${path}`, { headers: { cookie: cookie(s) }, redirect: "manual" }); if (r.status === 307) return (r.headers.get("location") ?? "").includes(target); const text = r.status === 200 ? await r.text() : ""; return /http-equiv="refresh"/.test(text) && text.includes(target); };
 const newApp = (s, storeId, userId, customerId) => post(s, "applications", { store_id: storeId, created_by: userId, customer_id: customerId, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() });
 
 console.log("\n## Perfis, filiais e biometria");
@@ -58,10 +60,10 @@ try {
     check("caixa vê repasses", ((await call("GET", `/rest/v1/store_payouts?store_id=eq.${storeId}&select=id`, { token: cashier.session.access_token })).data ?? []).length === 1);
     check("vendedor não vê repasses", ((await call("GET", `/rest/v1/store_payouts?store_id=eq.${storeId}&select=id`, { token: seller.session.access_token })).data ?? []).length === 0);
   }
-  check("vendedor barrado em /loja/repasses", (await status(STORE_HOST, "/loja/repasses", seller.session)) === 307);
+  check("vendedor barrado em /loja/repasses", await redirected(STORE_HOST, "/loja/repasses", seller.session, "permissao=1"));
   check("vendedor barrado no OFX", (await status(STORE_HOST, "/loja/repasses/ofx", seller.session)) === 403);
-  check("caixa barrado em nova solicitação", (await status(STORE_HOST, "/loja/solicitacoes/nova", cashier.session)) === 307);
-  check("caixa abre /loja/repasses", (await status(STORE_HOST, "/loja/repasses", cashier.session)) === 200);
+  check("caixa barrado em nova solicitação", await redirected(STORE_HOST, "/loja/solicitacoes/nova", cashier.session, "permissao=1"));
+  check("caixa abre /loja/repasses", !(await redirected(STORE_HOST, "/loja/repasses", cashier.session, "permissao=1")) && (await status(STORE_HOST, "/loja/repasses", cashier.session)) === 200);
   check("responsável abre a equipe", (await status(STORE_HOST, "/loja/equipe", S)) === 200);
 
   // Branches
