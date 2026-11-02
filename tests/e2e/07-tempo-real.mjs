@@ -26,7 +26,9 @@ try {
     ws.send(JSON.stringify({ topic: `realtime:qa-${tag}`, event: "phx_join", ref: "1", payload: { config: { postgres_changes: [{ event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}` }] }, access_token: session.access_token } }));
     const joined = await new Promise((resolve) => { const started = Date.now(); const timer = setInterval(() => { const reply = messages.find((m) => m.event === "phx_reply" && m.ref === "1"); if (reply || Date.now() - started > 8000) { clearInterval(timer); resolve(reply?.payload?.status === "ok"); } }, 100); });
     check("inscrição nas notificações do usuário aceita", joined);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // A cold tenant needs a few seconds before postgres_changes is live: wait for its "Subscribed" system message.
+    const ready = await new Promise((resolve) => { const started = Date.now(); const timer = setInterval(() => { const hit = messages.find((m) => m.event === "system" && m.payload?.extension === "postgres_changes"); if (hit || Date.now() - started > 20000) { clearInterval(timer); resolve(hit?.payload?.status === "ok"); } }, 100); });
+    check("assinatura do banco confirmada", ready);
     const started = Date.now();
     await service("POST", "/rest/v1/user_notifications", { user_id: user.id, store_id: store.id, event_type: "upload.received", details: { slot: "identity" } }, { Prefer: "return=minimal" });
     const delivered = await new Promise((resolve) => { const timer = setInterval(() => { const hit = messages.find((m) => m.event === "postgres_changes"); if (hit || Date.now() - started > 10000) { clearInterval(timer); resolve(hit ? Date.now() - started : null); } }, 100); });
