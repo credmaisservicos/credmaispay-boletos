@@ -8,22 +8,27 @@ import { STORE_SEGMENTS } from "@/lib/store/registration";
 /** CredMaisPay publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
 export default async function OperatorMaterialsPage() {
   const { client } = await requireOperator();
-  const { data } = await client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, active, audience, segment, created_at").order("created_at", { ascending: false }).limit(200);
-  const materials = (data ?? []) as Material[];
+  const [{ data }, { data: storeRows }] = await Promise.all([
+    client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, active, audience, segment, store_id, created_at").order("created_at", { ascending: false }).limit(200),
+    client.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(1000),
+  ]);
+  const materials = (data ?? []) as (Material & { store_id: string | null })[];
+  const stores = storeRows ?? [];
+  const storeName = new Map(stores.map((store) => [store.id, store.name]));
   const bucket = client.storage.from("marketing-materials");
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Materiais de divulgação</h1><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p></div></div>
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><ImagePlus size={15} /></span><div><h2>Novo material</h2><p>Os arquivos ficam públicos (são propaganda): não envie nada com dados de clientes.</p></div></div>
-      <MaterialUpload segments={Object.entries(STORE_SEGMENTS)} />
+      <MaterialUpload segments={Object.entries(STORE_SEGMENTS)} stores={stores} />
     </section>
     <h2 className="section-title mt-4">Publicados</h2>
     {materials.length === 0 ? <p className="empty-state">Nenhum material publicado ainda.</p> : <div className="material-grid">{materials.map((material) => <MaterialCard key={material.id} material={material}
       url={bucket.getPublicUrl(material.object_path).data.publicUrl}
       downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl}
       footer={<div className="material-admin">
-        <small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : "Todas as lojas"}{material.active ? "" : " · desativado"}</small>
+        <small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : material.audience === "store" ? `Só ${storeName.get(material.store_id ?? "") ?? "uma loja"}` : "Todas as lojas"}{material.active ? "" : " · desativado"}</small>
         <form action={setMaterialActive}><input type="hidden" name="id" value={material.id} /><input type="hidden" name="active" value={material.active ? "false" : "true"} /><button className="table-link" type="submit">{material.active ? "Desativar" : "Reativar"}</button></form>
       </div>} />)}</div>}
   </div>;

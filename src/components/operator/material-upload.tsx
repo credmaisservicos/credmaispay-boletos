@@ -10,7 +10,7 @@ const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg",
 const MAX = 25 * 1024 * 1024;
 
 /** Operator uploads a banner/poster/post/video; the file goes straight to the public materials bucket. */
-export function MaterialUpload({ segments }: { segments: [string, string][] }) {
+export function MaterialUpload({ segments, stores }: { segments: [string, string][]; stores: { id: string; name: string }[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,8 +47,9 @@ export function MaterialUpload({ segments }: { segments: [string, string][] }) {
     <div className="form-grid">
       <div className="form-field"><label htmlFor="mat-title">Título</label><input id="mat-title" name="title" required minLength={3} maxLength={120} placeholder="Ex.: Banner Black Friday no carnê" /></div>
       <div className="form-field"><label htmlFor="mat-kind">Tipo</label><select id="mat-kind" name="kind" defaultValue="banner"><option value="banner">Banner</option><option value="cartaz">Cartaz para imprimir</option><option value="post">Post (feed)</option><option value="story">Story / Status</option><option value="video">Vídeo</option><option value="promocao">Promoção</option><option value="outro">Outro</option></select></div>
-      <div className="form-field"><label htmlFor="mat-audience">Para quais lojas</label><select id="mat-audience" name="audience" defaultValue="all"><option value="all">Todas</option><option value="segment">Um segmento</option></select></div>
+      <div className="form-field"><label htmlFor="mat-audience">Para quais lojas</label><select id="mat-audience" name="audience" defaultValue="all"><option value="all">Todas</option><option value="segment">Um segmento</option><option value="store">Uma loja</option></select></div>
       <div className="form-field"><label htmlFor="mat-segment">Segmento (se escolhido)</label><select id="mat-segment" name="segment" defaultValue=""><option value="">—</option>{segments.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+      <div className="form-field"><label htmlFor="mat-store">Loja (se escolhida)</label><select id="mat-store" name="store_id" defaultValue=""><option value="">—</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
       <div className="form-field"><label htmlFor="mat-start">Disponível a partir de (opcional)</label><input id="mat-start" name="starts_on" type="date" /></div>
       <div className="form-field"><label htmlFor="mat-end">Válido até (opcional)</label><input id="mat-end" name="ends_on" type="date" /></div>
     </div>

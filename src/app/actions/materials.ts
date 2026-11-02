@@ -23,19 +23,21 @@ export async function publishMaterial(formData: FormData): Promise<{ ok: boolean
     object_path: z.string().regex(/^materiais\/[0-9a-f-]{36}\.(png|jpg|webp|pdf|mp4)$/),
     mime_type: z.enum(["image/png", "image/jpeg", "image/webp", "application/pdf", "video/mp4"]),
     size: z.number().int().min(1).max(26_214_400),
-    audience: z.enum(["all", "segment"]),
+    audience: z.enum(["all", "segment", "store"]),
   }).safeParse({
     title: field(formData, "title"), kind: field(formData, "kind"), object_path: field(formData, "object_path"),
     mime_type: field(formData, "mime_type"), size: Number(field(formData, "size")), audience: field(formData, "audience"),
   });
   const segment = field(formData, "segment") || null;
-  if (!parsed.success || (parsed.data.audience === "segment" && !segment)) return { ok: false, message: "Confira o título, o tipo e o público (escolha o segmento)." };
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  if (!parsed.success || (parsed.data.audience === "segment" && !segment) || (parsed.data.audience === "store" && !storeId.success)) return { ok: false, message: "Confira o título, o tipo e o público (escolha o segmento ou a loja)." };
   const startsOn = date(field(formData, "starts_on")), endsOn = date(field(formData, "ends_on"));
   if (startsOn && endsOn && endsOn < startsOn) return { ok: false, message: "A data final deve ser depois da inicial." };
   const { error } = await context.client.rpc("publish_marketing_material", {
     p_title: parsed.data.title, p_description: field(formData, "description").slice(0, 1000), p_kind: parsed.data.kind,
     p_object_path: parsed.data.object_path, p_mime: parsed.data.mime_type, p_size: parsed.data.size,
     p_audience: parsed.data.audience, p_segment: segment, p_starts_on: startsOn, p_ends_on: endsOn, p_caption: field(formData, "caption").slice(0, 2000),
+    p_store_id: parsed.data.audience === "store" && storeId.success ? storeId.data : null,
   });
   if (error) return { ok: false, message: "Não foi possível publicar o material." };
   revalidatePath("/operador/materiais");
