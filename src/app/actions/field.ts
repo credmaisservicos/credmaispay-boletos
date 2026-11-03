@@ -1,0 +1,119 @@
+"use server";
+
+import { createHash, randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { findOrInviteUser } from "@/lib/auth/invite";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { operatorCan } from "@/lib/operator/permissions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { parseMoneyCents } from "@/lib/ui/money";
+
+const field = (formData: FormData, key: string) => {
+  const item = formData.get(key);
+  return typeof item === "string" ? item.trim() : "";
+};
+const cents = (value: string) => {
+  if (!value) return "";
+  const parsed = parseMoneyCents(value);
+  return Number.isFinite(parsed) && parsed > 0 ? String(parsed) : "";
+};
+/** "5" or "2,5" (percent) to basis points; NaN when invalid. */
+const percentBps = (value: string) => {
+  const match = /^(\d{1,2})(?:[.,](\d{1,2}))?$/.exec(value || "0");
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
+};
+
+const formSchema = z.object({
+  store: z.string().regex(/^[a-z0-9-]{2,80}$/),
+  full_name: z.string().min(5).max(180).refine((value) => value.includes(" ")),
+  cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")),
+  phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
+  email: z.email().max(254).or(z.literal("")),
+});
+
+/** Field agent sends the credit form for a customer to a partner store. The database checks the agent, store, CPF and limits. */
+export async function submitFieldForm(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
+  const parsed = formSchema.safeParse({
+    store: field(formData, "store"), full_name: field(formData, "full_name"), cpf: field(formData, "cpf"),
+    birth_date: field(formData, "birth_date"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase(),
+  });
+  if (!parsed.success) redirect(`/rua/nova?erro=${encodeURIComponent(String(parsed.error.issues[0]?.path[0] ?? "dados"))}`);
+  if (field(formData, "consent") !== "yes") redirect("/rua/nova?erro=consent");
+  const data = parsed.data;
+  const token = randomBytes(32).toString("base64url");
+  const { data: result, error } = await context.client.rpc("submit_field_pre_application", {
+    p_slug: data.store,
+    p_token_hash: createHash("sha256").update(token).digest("hex"),
+    p_data: {
+      consent: true, full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date, phone: data.phone, email: data.email,
+      postal_code: field(formData, "postal_code").slice(0, 12), address_line: field(formData, "address_line").slice(0, 180),
+      address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
+      neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
+      state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
+      occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: cents(field(formData, "monthly_income")),
+      product: field(formData, "product").slice(0, 200), amount_cents: cents(field(formData, "amount")),
+    },
+  });
+  if (error) redirect("/rua/nova?erro=envio");
+  const outcome = result as { id?: string; error?: string; store_name?: string };
+  if (outcome.error || !outcome.id) redirect(`/rua/nova?erro=${outcome.error ?? "envio"}`);
+  const first = data.full_name.split(" ")[0];
+  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
+  // Automated tests use names ending in "QA": never message them.
+  if (!/QA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  revalidatePath("/rua");
+  redirect(`/rua/nova?ok=${encodeURIComponent(first)}&loja=${encodeURIComponent(outcome.store_name ?? "")}&fotos=${token}`);
+}
+
+async function requireOperatorWith(permission: "admin" | "finance") {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+  return context;
+}
+
+/** Admin adds (invites by e-mail) or changes a coordinator or seller. The database re-checks admin. */
+export async function saveFieldAgent(formData: FormData) {
+  const context = await requireOperatorWith("admin");
+  const kind = z.enum(["coordinator", "seller"]).safeParse(field(formData, "kind"));
+  const rate = percentBps(field(formData, "rate").replace("%", ""));
+  const override = percentBps(field(formData, "override").replace("%", ""));
+  const name = field(formData, "full_name");
+  const coordinator = field(formData, "coordinator_id");
+  if (!kind.success || !Number.isFinite(rate) || rate > 3000 || !Number.isFinite(override) || override > 3000 || name.length < 3 || name.length > 120
+    || (kind.data === "seller" && !z.uuid().safeParse(coordinator).success)) redirect("/operador/rua?erro=dados");
+  let userId = field(formData, "user_id");
+  if (!z.uuid().safeParse(userId).success) {
+    const email = z.email().safeParse(field(formData, "email").toLowerCase());
+    if (!email.success) redirect("/operador/rua?erro=dados");
+    const admin = createSupabaseAdminClient();
+    if (!admin) redirect("/operador/rua?erro=configuracao");
+    const invited = await findOrInviteUser(admin, email.data, "store");
+    if (!invited.ok) redirect(`/operador/rua?erro=${invited.reason === "email" ? "envio" : "convite"}`);
+    userId = invited.userId;
+  }
+  const { error } = await context.client.rpc("set_field_agent", {
+    p_user_id: userId, p_kind: kind.data, p_coordinator_id: kind.data === "seller" ? coordinator : null, p_full_name: name,
+    p_phone: field(formData, "phone"), p_rate_bps: rate, p_override_bps: kind.data === "coordinator" ? override : 0,
+    p_active: field(formData, "active") !== "false",
+  });
+  if (error) redirect(`/operador/rua?erro=${error.message.includes("another panel") ? "outro-painel" : error.message.includes("team change") ? "equipe" : "salvar"}`);
+  revalidatePath("/operador/rua");
+  redirect("/operador/rua?salvo=1");
+}
+
+/** Finance marks every pending commission of an agent as paid (after paying outside the system). */
+export async function payFieldCommissions(formData: FormData) {
+  const context = await requireOperatorWith("finance");
+  const agent = z.uuid().safeParse(field(formData, "agent_id"));
+  if (!agent.success || field(formData, "confirm") !== "yes") redirect("/operador/rua?erro=confirmar");
+  const { error } = await context.client.rpc("pay_field_commissions", { p_agent_id: agent.data });
+  if (error) redirect("/operador/rua?erro=pagar");
+  revalidatePath("/operador/rua");
+  redirect("/operador/rua?pago=1");
+}

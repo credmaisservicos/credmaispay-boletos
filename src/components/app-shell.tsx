@@ -10,7 +10,7 @@ import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
 
-const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" } as const;
+const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
 export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts = {} }: {
   children: ReactNode;
@@ -68,6 +68,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
+        ...page("/operador/rua", "Equipe de rua", Users),
         ...page("/operador/materiais", "Materiais de divulgação", Images),
         ...page("/operador/atendimentos", "Atendimento ao cliente", Headset),
         ...page("/operador/suporte", "Suporte às lojas", LifeBuoy),

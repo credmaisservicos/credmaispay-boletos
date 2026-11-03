@@ -4,6 +4,11 @@ create temp table qa_users as select id from auth.users where email like 'qa-%@e
 update public.platform_settings
 set updated_by = (select m.user_id from public.user_memberships m where m.role = 'operator' and m.active and m.user_id not in (select id from qa_users) order by m.created_at limit 1)
 where updated_by in (select id from qa_users);
+delete from public.field_commissions where agent_id in (select id from qa_users) or sale_id in (select id from public.sales where store_id in (select id from qa_stores));
+update public.applications set field_agent_id = null where field_agent_id in (select id from qa_users);
+update public.pre_applications set field_agent_id = null where field_agent_id in (select id from qa_users);
+delete from public.field_agents where user_id in (select id from qa_users) and kind = 'seller';
+delete from public.field_agents where user_id in (select id from qa_users);
 delete from public.customer_portal_links where store_id in (select id from qa_stores);
 delete from public.collection_contacts where store_id in (select id from qa_stores);
 delete from public.operator_tasks where created_by in (select id from qa_users) or application_id in (select id from public.applications where store_id in (select id from qa_stores));

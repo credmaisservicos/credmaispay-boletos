@@ -1,0 +1,23 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { LogOut } from "lucide-react";
+import { signOut } from "@/app/actions/auth";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { requireRole } from "@/lib/auth/access";
+
+export const metadata: Metadata = { title: "Equipe de rua · CredMaisPay", robots: { index: false, follow: false } };
+export const viewport: Viewport = { themeColor: "#0867f2" };
+
+/** Street team panel (coordinators and sellers), made for the phone. */
+export default async function FieldLayout({ children }: { children: ReactNode }) {
+  await requireRole(["field_agent"]);
+  return <div className="capp">
+    <header className="capp-top">
+      <Link href="/rua"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></Link>
+      <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><form action={signOut}><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
+    </header>
+    <main className="capp-main">{children}</main>
+  </div>;
+}

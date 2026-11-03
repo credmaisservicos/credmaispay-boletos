@@ -99,7 +99,7 @@ function panelHostRedirect(request: NextRequest) {
     if (pathname === "/operador" || pathname.startsWith("/operador/")) return to(adminHost, `${pathname}${search}`);
     if (pathname === "/") return to(storeHost, "/loja");
   } else if (host === adminHost) {
-    if (pathname === "/loja" || pathname.startsWith("/loja/")) return to(storeHost, `${pathname}${search}`);
+    if (pathname === "/loja" || pathname.startsWith("/loja/") || pathname === "/rua" || pathname.startsWith("/rua/")) return to(storeHost, `${pathname}${search}`);
     if (pathname === "/") return to(adminHost, "/operador/fila");
   }
   return null;

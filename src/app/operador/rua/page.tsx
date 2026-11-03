@@ -1,0 +1,93 @@
+import { UserPlus } from "lucide-react";
+import { payFieldCommissions, saveFieldAgent } from "@/app/actions/field";
+import { ErrorNote } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
+import { formatCents } from "@/lib/ui/labels";
+
+const MESSAGES: Record<string, string> = {
+  dados: "Confira nome, e-mail, comissão (até 30%) e coordenador.",
+  configuracao: "Convites não estão disponíveis no momento.",
+  envio: "Não foi possível enviar o convite por e-mail. Tente novamente.",
+  convite: "Não foi possível adicionar esta pessoa.",
+  "outro-painel": "Este e-mail já é de um operador ou de uma loja. Use outro e-mail.",
+  equipe: "Não dá para trocar entre coordenador e vendedor quem já tem equipe ou coordenador. Cadastre com outro e-mail.",
+  salvar: "Não foi possível salvar.",
+  confirmar: "Marque a confirmação do pagamento.",
+  pagar: "Não foi possível marcar as comissões como pagas.",
+};
+
+type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordinator_id: string | null; phone: string | null; active: boolean; rate_bps: number; override_bps: number; forms_month: number; sales_month: number; sales_month_cents: number; pending_cents: number; late_customers: number };
+const pct = (bps: number) => (bps / 100).toLocaleString("pt-BR");
+
+/** Street team: coordinators and their sellers, month numbers and commissions. Admin edits, finance pays. */
+export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string }> }) {
+  const { client, membership } = await requireOperator();
+  const role = membership.operator_role ?? "admin";
+  const canAdmin = operatorCan(role, "admin"), canPay = operatorCan(role, "finance");
+  const [{ data, error }, params] = await Promise.all([client.rpc("operator_field_summary"), searchParams]);
+  const agents = (data ?? []) as Agent[];
+  const coordinators = agents.filter((agent) => agent.kind === "coordinator");
+  const totals = agents.reduce((sum, agent) => ({ forms: sum.forms + Number(agent.forms_month), sales: sum.sales + Number(agent.sales_month), cents: sum.cents + Number(agent.sales_month_cents), pending: sum.pending + Number(agent.pending_cents) }), { forms: 0, sales: 0, cents: 0, pending: 0 });
+
+  const row = (agent: Agent) => <li key={agent.id} className={`action-item ${agent.active ? "is-approved" : "is-expired"}`}>
+    <div className="min-w-0"><strong>{agent.name}{agent.kind === "coordinator" ? " · Coordenador" : ""}{agent.active ? "" : " (inativo)"}</strong>
+      <small>Este mês: {agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe` : ""}</small>
+      <small>A pagar: <strong>{formatCents(Number(agent.pending_cents))}</strong>{Number(agent.late_customers) > 0 ? ` · ${agent.late_customers} cliente(s) em atraso` : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
+      {canAdmin && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand">Alterar</summary>
+        <form action={saveFieldAgent} className="inline-actions mt-1 flex-wrap">
+          <input type="hidden" name="user_id" value={agent.id} /><input type="hidden" name="kind" value={agent.kind} /><input type="hidden" name="coordinator_id" value={agent.coordinator_id ?? ""} />
+          <input name="full_name" defaultValue={agent.name} required aria-label="Nome" />
+          <input name="phone" defaultValue={agent.phone ?? ""} aria-label="Celular" placeholder="Celular" />
+          <input name="rate" defaultValue={pct(agent.rate_bps)} aria-label="Comissão (%)" className="w-20" />
+          {agent.kind === "coordinator" && <input name="override" defaultValue={pct(agent.override_bps)} aria-label="Comissão sobre a equipe (%)" className="w-20" />}
+          <select name="active" defaultValue={String(agent.active)} aria-label="Situação"><option value="true">Ativo</option><option value="false">Desativado</option></select>
+          <button className="button-secondary" type="submit">Salvar</button>
+        </form></details>}
+    </div>
+    {canPay && Number(agent.pending_cents) > 0 && <form action={payFieldCommissions} className="inline-actions shrink-0">
+      <input type="hidden" name="agent_id" value={agent.id} />
+      <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Paguei {formatCents(Number(agent.pending_cents))}</label>
+      <button className="button-secondary" type="submit">Marcar como pago</button>
+    </form>}
+  </li>;
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Lojas e resultados</p><h1>Equipe de rua</h1><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p></div></div>
+    {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
+    {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
+    {error && <ErrorNote>Não foi possível carregar a equipe de rua.</ErrorNote>}
+    <div className="metric-grid mb-4">
+      <div className="metric-card"><span>Fichas no mês</span><strong>{totals.forms}</strong></div>
+      <div className="metric-card"><span>Vendas no mês</span><strong>{totals.sales}</strong></div>
+      <div className="metric-card"><span>Valor vendido</span><strong>{formatCents(totals.cents)}</strong></div>
+      <div className="metric-card"><span>Comissão a pagar</span><strong>{formatCents(totals.pending)}</strong></div>
+    </div>
+
+    <div className="detail-main">
+      <section className="panel">
+        <div className="panel-header"><div><h2>Equipes</h2><p>A comissão é calculada sobre o valor de cada venda feita. Venda cancelada cancela a comissão ainda não paga.</p></div><span className="count-pill">{agents.length}</span></div>
+        {agents.length === 0 && <p className="status-explainer">Nenhuma equipe ainda. Comece cadastrando um coordenador.</p>}
+        {coordinators.map((coordinator) => <div key={coordinator.id} className="mb-3">
+          <ul className="action-list">{row(coordinator)}{agents.filter((agent) => agent.coordinator_id === coordinator.id).map(row)}</ul>
+        </div>)}
+      </section>
+
+      {canAdmin ? <section className="detail-card">
+        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Adicionar pessoa</h2><p>O e-mail não pode ser de operador nem de loja.</p></div></div>
+        <form action={saveFieldAgent} className="decision-form">
+          <div className="form-field"><label htmlFor="fa-kind">Função</label><select id="fa-kind" name="kind" defaultValue={coordinators.length ? "seller" : "coordinator"}><option value="coordinator">Coordenador</option><option value="seller">Vendedor</option></select></div>
+          <div className="form-field"><label htmlFor="fa-coord">Coordenador (para vendedor)</label><select id="fa-coord" name="coordinator_id" defaultValue=""><option value="">—</option>{coordinators.map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.name}</option>)}</select></div>
+          <div className="form-field"><label htmlFor="fa-name">Nome</label><input id="fa-name" name="full_name" required minLength={3} maxLength={120} /></div>
+          <div className="form-field"><label htmlFor="fa-email">E-mail</label><input id="fa-email" name="email" type="email" required autoComplete="off" /></div>
+          <div className="form-field"><label htmlFor="fa-phone">Celular</label><input id="fa-phone" name="phone" inputMode="tel" /></div>
+          <div className="form-field"><label htmlFor="fa-rate">Comissão por venda (%)</label><input id="fa-rate" name="rate" inputMode="decimal" defaultValue="0" required /></div>
+          <div className="form-field"><label htmlFor="fa-override">Comissão sobre a equipe (%, só coordenador)</label><input id="fa-override" name="override" inputMode="decimal" defaultValue="0" /></div>
+          <button className="button-primary" type="submit">Adicionar</button>
+        </form>
+        <p className="status-explainer">A ficha que o vendedor envia vai para a loja escolhida. A venda conta para ele quando a loja abre o pedido do mesmo CPF em até 30 dias.</p>
+      </section> : <p className="status-explainer">Só administradores cadastram ou alteram a equipe de rua{canPay ? "" : "; só o financeiro marca comissões como pagas"}.</p>}
+    </div>
+  </div>;
+}

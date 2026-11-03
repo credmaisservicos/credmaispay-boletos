@@ -4,7 +4,7 @@ import { getPreviewAccessContext, isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type Membership = {
-  role: "operator" | "store_admin" | "store_staff";
+  role: "operator" | "store_admin" | "store_staff" | "field_agent";
   store_id: string | null;
   active: boolean;
   /** Operators only: admin, analyst or finance (see lib/operator/permissions). */
@@ -16,7 +16,7 @@ export type Membership = {
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
-  if (await isPreviewMode()) return await getPreviewAccessContext(previewRoles);
+  if (await isPreviewMode()) return await getPreviewAccessContext(previewRoles?.filter((role) => role !== "field_agent"));
   const client = await createSupabaseServerClient();
   if (!client) return null;
 
