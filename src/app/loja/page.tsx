@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Calculator, CheckCircle2, Clock3, FilePlus2, Repeat, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { CpfLookup } from "@/components/store/cpf-lookup";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
@@ -10,6 +10,7 @@ import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 /** True when the instant is older than `days` days. */
@@ -34,6 +35,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     [{ data: decided }, { data: submittedApps }],
     { data: lateRows },
     [todayApps, todayApprovals, todaySales, todayPayouts],
+    { data: repurchase },
   ] = await Promise.all([
    Promise.all([
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
@@ -74,12 +76,16 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("sales").select("sale_amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(500),
     client.from("store_payouts").select("amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(1000),
    ]),
+   client.rpc("store_repurchase_candidates"),
   ]);
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
   const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
   const askNps = membership.role === "store_admin" && (!lastNps || olderThanDays(lastNps.created_at, 90));
+  // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
+  const seesMoney = storeCan(membership, "financeiro");
+  const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
   const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 7);
@@ -123,26 +129,31 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     return [{ row, name, tone: "approved", title: `Aprovada · conclua até ${formatDay(until)}${left <= 2 ? (left === 0 ? " (vence hoje!)" : ` (faltam ${left} dia(s))`) : ""}`, href: `/loja/solicitacoes/${row.id}`, cta: "Concluir venda" }];
   });
 
+  // Notices in priority order (the approvals about to expire are already in "Precisa da sua ação").
+  const notices = [
+    dueSetup && <div key="setup" className="form-error mb-3" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>,
+    !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error mb-3" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>,
+    Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>,
+    unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
+    lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
+    salesDrop && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
+    pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
+  ].filter(Boolean);
+
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Solicitações que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
-      <div className="inline-actions"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
+      <div className="inline-actions flex-wrap"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-secondary" href="/loja/simulador"><Calculator size={15} /> Simular parcelas</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-    {dueSetup && <div className="form-error mb-4" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
-    {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
-    {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}
-    {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
+    {notices.slice(0, 3)}
+    {notices.length > 3 && <details className="mb-3"><summary className="table-link cursor-pointer">Ver mais {notices.length - 3} aviso(s)</summary><div className="mt-2">{notices.slice(3)}</div></details>}
     {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
     {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><strong>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</strong><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div><input name="comment" maxLength={1000} placeholder="Comentário (opcional)" /><button className="button-secondary" type="submit">Enviar</button></form>}
     <QueuePauseNotice client={client} />
-    {bench && Number(bench.approvals_expiring) > 0 && <Link href="/loja/solicitacoes?status=acao" className="form-error home-forms-banner">{Number(bench.approvals_expiring)} aprovação(ões) vencem nos próximos 3 dias. Conclua as vendas antes disso.</Link>}
-    {salesDrop && <Link href="/loja/relatorios" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). Veja os clientes para nova compra e os materiais de divulgação.</Link>}
-    {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
-    <div className="inline-actions mb-4 flex-wrap"><Link className="button-primary" href="/loja/simulador">Simular parcelas (sem documentos)</Link><Link className="button-secondary" href="/loja/solicitacoes/nova">Nova solicitação</Link></div>
     <section className="panel mb-3">
       <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
       {actions.length === 0
@@ -153,23 +164,23 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         </li>)}</ul>}
       {actions.length > 6 && <Link href="/loja/solicitacoes?status=acao" className="panel-more">Ver as {actions.length} pendências <ArrowRight size={13} /></Link>}
     </section>
+    {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner mb-3"><Repeat size={15} className="mr-1 inline" />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
     <section className="metric-grid" aria-label="Hoje na loja">
       <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
       <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
       <Metric label="Vendas hoje" value={(todaySales.data ?? []).length} note={formatCents(todaySoldCents)} icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${(todayPayouts.data ?? []).length} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />
+      {seesMoney && <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${(todayPayouts.data ?? []).length} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />}
     </section>
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
       <Metric label="Vendas concluídas" value={completed.count ?? 0} note="no crediário CredMaisPay" icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      <Metric label="Liberado, aguardando envio" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
+      {seesMoney && <Metric label="Liberado, aguardando envio" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />}
     </section>
 
     {(approvalRate !== null || avgWait !== null) && <p className="page-footnote !mt-0 mb-3">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · resposta da análise em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-    {lateSales > 0 && <div className="info-banner" role="status">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <Link className="font-bold underline" href="/loja/clientes?filtro=atraso">Ver clientes</Link></div>}
     <div className="settings-columns mb-3">
       <section className="panel p-4"><MonthBars title="Vendas por mês" caption="Valor vendido no crediário · últimos 6 meses" points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
-      <section className="panel p-4"><MonthBars title="Repasses por mês" caption="Gerados quando o cliente paga · últimos 6 meses" points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
+      {seesMoney && <section className="panel p-4"><MonthBars title="Repasses por mês" caption="Gerados quando o cliente paga · últimos 6 meses" points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>}
     </div>
 
     <div className="content-grid">
@@ -189,7 +200,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         </table></div>}
       </section>
 
-      <div className="side-stack">
+      {seesMoney && <div className="side-stack">
         <section className="panel">
           <div className="panel-header"><div><h2>Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay</p></div><Banknote size={16} className="text-muted" /></div>
           {recentPayouts.error && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
@@ -205,7 +216,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
           })}</ul>}
           <Link href="/loja/repasses" className="panel-more">Abrir repasses <ArrowRight size={13} /></Link>
         </section>
-      </div>
+      </div>}
     </div>
   </div>;
 }
