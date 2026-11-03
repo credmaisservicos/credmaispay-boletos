@@ -64,7 +64,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
         <tbody>{rows.map((row) => {
           const cpf = result.customerCpfs.get(row.customer_id);
           return <tr key={row.id}>
-            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${formatCpf(cpf)}` : ""}</small></td>
+            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${formatCpf(cpf)}` : ""}</small><small className="md:!hidden">{result.stores.get(row.store_id) ?? "Loja"} · <strong>{formatCents(row.proposed_sale_amount_cents)}</strong></small><span className="md:!hidden"><ApplicationStatus status={row.status} /></span></td>
             <td><Link href={`/operador/lojas/${row.store_id}`} className="text-muted underline-offset-2 hover:underline">{result.stores.get(row.store_id) ?? "Loja"}</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>

@@ -8,6 +8,7 @@ import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { selectByIds } from "@/lib/queries/batch";
 
 /** Minutes since an instant (server render). */
@@ -33,11 +34,19 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
   const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
     || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
-  const [{ data: assignments }, { data: settings }, { data: storeList }] = await Promise.all([
+  const [{ data: assignments }, { data: settings }, { data: storeList }, { data: aiReviews }] = await Promise.all([
     selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
     client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes, queue_paused_until, queue_pause_message").eq("singleton", true).maybeSingle(),
     client.from("stores").select("id, name").order("name").limit(500),
+    selectByIds<{ application_id: string; recommendation: string }>(client, "application_ai_reviews", "application_id, recommendation", rows.map((row) => row.id), "application_id"),
   ]);
+  // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
+  const AI_TAG: Record<string, { label: string; className: string }> = {
+    approve: { label: "IA: aprovar", className: "!bg-[var(--good-soft)] !text-[var(--good)]" },
+    reject: { label: "IA: recusar", className: "!bg-[var(--bad-soft)] !text-[var(--bad)]" },
+    request_info: { label: "IA: pedir informação", className: "!bg-[var(--warn-soft)] !text-[var(--warn)]" },
+  };
+  const aiOf = new Map(aiReviews.map((row) => [row.application_id, row.recommendation]));
   const assignedTo = new Map(assignments.map((row) => [row.application_id, row.user_id]));
   // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -46,7 +55,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const pausedUntil = settings?.queue_paused_until && isFuture(settings.queue_paused_until) ? new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(settings.queue_paused_until)) : null;
   const { data: stats } = await client.rpc("analyst_stats");
   const lateIds = new Set(rows.filter((row) => row.status === "submitted" && minutesSince(row.submitted_at ?? row.created_at) > target).map((row) => row.id));
-  const toCents = (value: string | undefined) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
+  const toCents = (value: string | undefined) => { const cents = value ? parseMoneyCents(value) : Number.NaN; return Number.isFinite(cents) ? cents : null; };
   const minCents = toCents(params.min), maxCents = toCents(params.max);
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
@@ -97,12 +106,14 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
         <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas)}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
         <label className="screen-reader-only" htmlFor="queue-store">Loja</label>
         <select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="queue-min">Valor mínimo</label><input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
         <label className="screen-reader-only" htmlFor="queue-max">Valor máximo</label><input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
         <label className="inline-flex items-center gap-1 text-[11px]"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
-        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
+        <button className="button-secondary" type="submit">Aplicar</button></div></details>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
       {error && <ErrorNote>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
@@ -113,7 +124,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           const inStore = row.customer_waiting && row.status === "submitted";
           const since = row.submitted_at ?? row.created_at;
           return <tr key={row.id} className={inStore ? "is-priority" : ""}>
-            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}{assignedTo.has(row.id) && <span className="priority-tag !bg-[#eef4fc] !text-[#1757b9]">{assignedTo.get(row.id) === user.id ? "Com você" : "Atribuída"}</span>}</small></td>
+            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}{assignedTo.has(row.id) && <span className="priority-tag !bg-[#eef4fc] !text-[#1757b9]">{assignedTo.get(row.id) === user.id ? "Com você" : "Atribuída"}</span>}{AI_TAG[aiOf.get(row.id) ?? ""] && <span className={`priority-tag ${AI_TAG[aiOf.get(row.id)!].className}`}>{AI_TAG[aiOf.get(row.id)!].label}</span>}</small>
+              <small className="md:!hidden">{stores.get(row.store_id) ?? "Loja"} · <strong>{formatCents(row.proposed_sale_amount_cents)}</strong> · {waitLabel(since)}</small>
+              <Link href={`/operador/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{row.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
             <td className="text-muted">{stores.get(row.store_id) ?? "Loja"}</td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.sale_description || "Venda parcelada"} · {row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>
