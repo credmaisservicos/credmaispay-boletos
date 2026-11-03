@@ -30,8 +30,13 @@ export async function inviteStaffMember(formData: FormData) {
   if (!invited.ok) redirect(`/loja/equipe?erro=${invited.reason === "email" ? "envio" : "convite"}`);
   const { error } = await context.client.rpc("assign_store_staff", { p_user_id: invited.userId });
   if (error) redirect(`/loja/equipe?erro=${error.code === "23505" ? "outra-loja" : "convite"}`);
+  // Profile chosen in the invite (never default to full access) and the person's name.
+  const profile = z.enum(["gerente", "vendedor", "caixa"]).safeParse(field(formData, "profile"));
+  const { error: profileError } = await context.client.rpc("set_store_staff_profile", { p_user_id: invited.userId, p_profile: profile.success ? profile.data : "vendedor" });
+  const name = field(formData, "name");
+  const { error: nameError } = name ? await context.client.rpc("set_member_display_name", { p_user_id: invited.userId, p_name: name }) : { error: null };
   revalidatePath("/loja/equipe");
-  redirect("/loja/equipe?convite=1");
+  redirect(profileError || nameError ? "/loja/equipe?convite=1&erro=perfil" : "/loja/equipe?convite=1");
 }
 
 /** Store admin resends the invite e-mail to a staff member of their own store who never signed in. */
@@ -83,6 +88,17 @@ export async function setStaffActive(formData: FormData) {
   if (!userId.success) redirect("/loja/equipe?erro=usuario");
   const { error } = await context.client.rpc("set_store_staff_active", { p_user_id: userId.data, p_active: field(formData, "active") === "true" });
   if (error) redirect("/loja/equipe?erro=usuario");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?atualizado=1");
+}
+
+/** Store admin names a member of their own store (or a member names themself). The database checks the store. */
+export async function setMemberName(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!userId.success) redirect("/loja/equipe?erro=usuario");
+  const { error } = await context.client.rpc("set_member_display_name", { p_user_id: userId.data, p_name: field(formData, "name") });
+  if (error) redirect("/loja/equipe?erro=nome");
   revalidatePath("/loja/equipe");
   redirect("/loja/equipe?atualizado=1");
 }
