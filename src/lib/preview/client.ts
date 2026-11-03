@@ -38,6 +38,11 @@ export async function isPreviewMode() {
 type Row = Record<string, unknown>;
 type Filter = (row: Row) => boolean;
 const PREVIEW_ERROR = { message: "Pré-visualização local: gravação desativada.", code: "PREVIEW" };
+/** SQL LIKE with % or * (PostgREST) as the wildcard. */
+const likeTest = (column: string, pattern: string, ignoreCase: boolean): Filter => {
+  const regex = new RegExp(`^${pattern.split(/[*%]/).map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, ignoreCase ? "i" : "");
+  return (row) => regex.test(String(row[column] ?? ""));
+};
 
 class PreviewQuery implements PromiseLike<unknown> {
   private filters: Filter[] = [];
@@ -57,7 +62,8 @@ class PreviewQuery implements PromiseLike<unknown> {
     this.head = Boolean(options?.head);
     return this;
   }
-  eq(column: string, value: unknown) { this.filters.push((row) => row[column] === value); return this; }
+  // PostgREST compares as text, so eq("flag", "true") matches a boolean column.
+  eq(column: string, value: unknown) { this.filters.push((row) => row[column] === value || (row[column] != null && String(row[column]) === String(value))); return this; }
   neq(column: string, value: unknown) { this.filters.push((row) => row[column] !== value); return this; }
   in(column: string, values: unknown[]) { this.filters.push((row) => values.includes(row[column])); return this; }
   lte(column: string, value: string) { this.filters.push((row) => String(row[column]) <= value); return this; }
@@ -72,6 +78,18 @@ class PreviewQuery implements PromiseLike<unknown> {
     } else if (operator === "is") {
       this.filters.push((row) => (row[column] ?? null) !== (value === "null" ? null : value));
     }
+    return this;
+  }
+  like(column: string, pattern: string) { this.filters.push(likeTest(column, pattern, false)); return this; }
+  ilike(column: string, pattern: string) { this.filters.push(likeTest(column, pattern, true)); return this; }
+  /** PostgREST "a.eq.x,b.ilike.*y*" filters (eq, like, ilike); values must not contain commas. */
+  or(expression: string) {
+    const tests = expression.split(",").map((part) => {
+      const [column, operator, ...rest] = part.split(".");
+      const value = rest.join(".");
+      return operator === "eq" ? (row: Row) => String(row[column] ?? "") === value : likeTest(column, value, operator === "ilike");
+    });
+    this.filters.push((row) => tests.some((test) => test(row)));
     return this;
   }
   order(column: string, options?: { ascending?: boolean }) { this.sorts.push({ column, ascending: options?.ascending ?? true }); return this; }
@@ -119,10 +137,13 @@ export async function getPreviewRole(): Promise<PreviewRole> {
 function createPreviewClient(scope: string | null, user: User) {
   return {
     from: (table: string) => new PreviewQuery(table, scope),
-    rpc: async (name: string, args?: Record<string, unknown>) => {
+    rpc: (name: string, args?: Record<string, unknown>) => {
       // Read-only RPCs return fictitious data; every other RPC is a write and fails.
       const result = previewRpc(name, args ?? {}, scope);
-      return result ? { data: result.data, error: null } : { data: null, error: PREVIEW_ERROR };
+      const response = result ? { data: result.data, error: null } : { data: null, error: PREVIEW_ERROR };
+      // Like the real builder: awaitable, or narrowed to one row with maybeSingle()/single().
+      const one = async () => ({ ...response, data: Array.isArray(response.data) ? response.data[0] ?? null : response.data });
+      return Object.assign(Promise.resolve(response), { maybeSingle: one, single: one });
     },
     auth: {
       getUser: async () => ({ data: { user }, error: null }),
@@ -130,7 +151,8 @@ function createPreviewClient(scope: string | null, user: User) {
     },
     storage: {
       from: () => ({
-        getPublicUrl: () => ({ data: { publicUrl: "" } }),
+        // Fictitious materials have no file: images show the brand logo, other files open nothing.
+        getPublicUrl: (path: string) => ({ data: { publicUrl: /\.(png|jpg|webp)$/.test(path) ? "/brand/credmaispay.png" : "" } }),
         createSignedUrl: async () => ({ data: null, error: PREVIEW_ERROR }),
         createSignedUploadUrl: async () => ({ data: null, error: PREVIEW_ERROR }),
         upload: async () => ({ data: null, error: PREVIEW_ERROR }),
