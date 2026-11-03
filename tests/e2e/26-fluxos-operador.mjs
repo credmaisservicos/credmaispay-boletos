@@ -64,7 +64,7 @@ try {
 
   // Agreement proposal priced by the database.
   const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: app.id, created_by: st.id, sale_amount_cents: 60000, entry_cents: 0, installment_count: 3, installment_cents: 20000, total_installments_cents: 60000, pricing_version: 0, status: "active" })).data?.[0];
-  const inst = (await service("POST", "/rest/v1/installments", [1, 2, 3].map((n) => ({ store_id: storeId, sale_id: sale?.id, installment_number: n, due_on: day(-60 + n * 30), amount_cents: 20000, status: "pending" })))).data;
+  const inst = (await service("POST", "/rest/v1/installments", [1, 2, 3].map((n) => ({ store_id: storeId, sale_id: sale?.id, installment_number: n, due_on: day(-60 + n * 30), amount_cents: 20000, status: "issued" })))).data;
   const late = inst.filter((row) => row.due_on < day(0)).map((row) => row.id);
   const proposal = await rpc(fin.session, "create_agreement_proposal", { p_sale_id: sale.id, p_installment_ids: late, p_discount_bps: 0, p_entry_cents: 0, p_installment_count: 2, p_first_due_on: day(10), p_total_cents: 1, p_part_cents: 1, p_note: null });
   const saved = (await service("GET", `/rest/v1/agreement_proposals?id=eq.${proposal.data}&select=total_cents,part_cents`)).data?.[0];
