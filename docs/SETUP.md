@@ -135,6 +135,8 @@ O artefato é privado e expira em um dia. Nunca publique a imagem nem grave toke
 
 Para liberar uma apresentação nos dois endereços de produção, defina `ENABLE_PRODUCTION_DEMO_PREVIEW=true` no arquivo `/opt/crediario-boletos/app.env` e reinicie o app pelo procedimento acima. Os atalhos aparecem na página de entrada e direcionam para a loja fictícia ou para o operador fictício no host correto. Cada sessão usa cookie host-only, expira após duas horas sem atividade e exibe uma faixa de demonstração.
 
+Link de demonstração para uma loja: em Operador > Link de demonstração, gere um link assinado (1, 3 ou 7 dias) e envie. Ele abre só o painel da loja, somente leitura, naquele navegador, sem precisar ligar a flag. A assinatura usa `DEMO_LINK_SECRET` (ou, sem ela, uma chave derivada de `SUPABASE_SECRET_KEY`); trocar `DEMO_LINK_SECRET` invalida todos os links já enviados.
+
 Os registros vêm apenas de `src/lib/preview/fixtures.ts`, em memória. Não crie contas, clientes ou documentos de demonstração no Supabase. O proxy bloqueia gravações, APIs e rotas do cliente; não são enviados e-mails ou mensagens, nem emitidos boletos ou repasses. Para encerrar a apresentação, remova a variável ou volte para `false` em `app.env` e reinicie o app. A flag fica desligada por padrão.
 
 Verifique `/entrar` em `https://adminboletos.sejacredmais.com` e em `https://crediario.sejacredmais.com`; os dois atalhos devem abrir seus respectivos painéis com dados fictícios e o aviso de somente leitura. A publicação da aplicação deve continuar vindo da imagem gerada pelo GitHub Actions, sem compilar na VPS.

@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
 import { previewRpc } from "@/lib/preview/rpc";
 import { PREVIEW_OPERATOR_ID, PREVIEW_STORE_ID, PREVIEW_TABLES, PREVIEW_USER_ID } from "@/lib/preview/fixtures";
+import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isPreviewAvailable, shouldUsePreview, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES } from "@/lib/preview/policy.mjs";
 
 export { PREVIEW_ROLE_COOKIE, PREVIEW_ROLES };
@@ -22,11 +23,14 @@ export function isPreviewEntryAvailable() {
 }
 
 export async function isPreviewMode() {
-  const role = (await cookies()).get(PREVIEW_ROLE_COOKIE)?.value ?? null;
+  const jar = await cookies();
+  const role = jar.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
+  // Same rule as the proxy: a signed demo link opens the store preview only.
+  const demoPass = role !== "operator" && demoTokenSecondsLeft(jar.get(DEMO_PASS_COOKIE)?.value) > 0;
   return shouldUsePreview({
     nodeEnv: process.env.NODE_ENV,
     supabaseConfigured: Boolean(getPublicSupabaseConfig()),
-    demoEnabled: process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true",
+    demoEnabled: process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true" || demoPass,
     role,
   });
 }

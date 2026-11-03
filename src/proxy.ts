@@ -1,13 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 
 export async function proxy(request: NextRequest) {
   const config = getPublicSupabaseConfig();
-  const demoEnabled = process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true";
   const localSandbox = process.env.NODE_ENV === "development" && !config;
   const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
+  // A signed demo link (operator > Link de demonstração) turns the store preview on for this browser only.
+  const demoPass = role !== "operator" && demoTokenSecondsLeft(request.cookies.get(DEMO_PASS_COOKIE)?.value) > 0;
+  const demoEnabled = process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true" || demoPass;
   const previewActive = shouldUsePreview({
     nodeEnv: process.env.NODE_ENV,
     supabaseConfigured: Boolean(config),
@@ -16,7 +19,7 @@ export async function proxy(request: NextRequest) {
   });
   const clearDemoSessionCookies = process.env.NODE_ENV === "production"
     && !previewActive
-    && (request.cookies.has(PREVIEW_ROLE_COOKIE) || request.cookies.has(PREVIEW_BROWSER_COOKIE));
+    && (request.cookies.has(PREVIEW_ROLE_COOKIE) || request.cookies.has(PREVIEW_BROWSER_COOKIE) || request.cookies.has(DEMO_PASS_COOKIE));
 
   // A demo cookie may only read the panel UI. Deny writes, APIs and customer/payment routes
   // before they reach Server Actions, route handlers, Supabase or external providers.
@@ -72,6 +75,7 @@ function clearDemoCookies(response: NextResponse, shouldClear: boolean) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
     });
+    response.cookies.set(DEMO_PASS_COOKIE, "", { path: "/", expires: new Date(0), sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
     response.cookies.set(PREVIEW_BROWSER_COOKIE, "", {
       path: "/",
       expires: new Date(0),
