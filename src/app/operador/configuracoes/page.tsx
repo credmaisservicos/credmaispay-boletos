@@ -7,6 +7,7 @@ import { saveApprovalValidity, saveAutoApproval } from "@/app/actions/flow";
 import { saveAgreementMaxDiscount } from "@/app/actions/compliance";
 import { CONTRACT_PLACEHOLDERS, DEFAULT_CONTRACT_TEMPLATE } from "@/lib/contracts/template";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { BureauSettingsSection } from "@/components/operator/bureau-settings";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
@@ -14,7 +15,7 @@ const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 const changeValue = (value: unknown) => value === null || value === undefined || value === "" ? "vazio" : typeof value === "object" ? JSON.stringify(value) : String(value);
 
-export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string; contrato?: string; aviso?: string; horario?: string; validade?: string; desconto?: string; automatica?: string }> }) {
+export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string; contrato?: string; aviso?: string; horario?: string; validade?: string; desconto?: string; automatica?: string; bureau?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const [{ data: settings }, params, { data: templates }, { data: changes }, { data: team }] = await Promise.all([
     client.from("platform_settings").select("auto_approve_enabled, auto_approve_max_cents, auto_approve_min_paid, agreement_max_discount_bps, approval_valid_days, notice_text, notice_until, hours_start, hours_end, hours_days, require_operator_mfa, default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days, updated_at").eq("singleton", true).maybeSingle(),
@@ -35,7 +36,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Configurações</h1><p>Taxas, cobrança, contrato e avisos. Cada quadro salva separado.</p></div></div>
     <nav className="inline-actions mb-3" aria-label="Seções das configurações">
-      {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="table-link" href={`#${id}`}>{label}</a>)}
+      {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["bureau", "Consultas de crédito"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="table-link" href={`#${id}`}>{label}</a>)}
     </nav>
     {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
@@ -56,7 +57,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.erro === "desconto" && <div className="form-error" role="alert">Informe um percentual entre 0% e 100%, com até duas casas decimais.</div>}
     {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
-    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica", "bureau"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <div className="detail-main mb-3">
       <section className="detail-card" id="taxas">
@@ -151,6 +152,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar desconto máximo</button></div>
       </form>
     </section>
+    <BureauSettingsSection client={client} saved={Boolean(params.bureau)} error={params.erro === "bureau"} />
     <section className="detail-card" id="aviso">
       <div className="form-panel-heading"><span className="form-step"><Megaphone size={15} /></span><div><h2>Aviso nos painéis</h2><p>Manutenção programada, feriado ou instabilidade do banco. Aparece no topo para lojas e operadores.</p></div></div>
       <form action={savePlatformNotice} className="decision-form">

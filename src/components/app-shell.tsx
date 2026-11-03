@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -55,6 +55,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       { label: "Análise de crédito", items: [
         ...mod("Solicitações", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/analise", label: "Analisar em sequência" }, { href: "/operador/solicitacoes", label: "Todas" }),
         ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
+        ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
       ] },
       { label: "Cobrança e financeiro", items: [
         ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Todas" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
@@ -86,6 +87,11 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/loja", "Visão geral", Home),
         ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, { href: "/loja/consulta", label: "Consultar CPF" }),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
+        // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
+        ...mod("Consultas de crédito", SearchCheck,
+          ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
+          ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
+          { href: "/loja/consultas/historico", label: "Histórico" }, { href: "/loja/consultas/precos", label: "Preços" }),
         // Quick quote for the customer at the counter: no CPF or documents.
         ...page("/loja/simulador", "Simular parcelas", Calculator),
         ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, { href: "/loja/produtos/estoque", label: "Estoque" }),

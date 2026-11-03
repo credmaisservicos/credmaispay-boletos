@@ -1,0 +1,32 @@
+import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Save, SearchCheck } from "lucide-react";
+import { saveBureauSettings } from "@/app/actions/bureau";
+import { bureauStorePrice } from "@/lib/bureau/items";
+import { formatCents } from "@/lib/ui/labels";
+
+/** Admin settings of the credit-bureau consultations (markup per item, store switch, default items for the analysis). */
+export async function BureauSettingsSection({ client, saved, error }: { client: SupabaseClient; saved: boolean; error: boolean }) {
+  const [{ data: settings }, { data: items }] = await Promise.all([
+    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items").eq("singleton", true).maybeSingle(),
+    client.from("bureau_items").select("code, name, price_cents, documents").eq("active", true).order("price_cents"),
+  ]);
+  const markup = Number(settings?.bureau_markup_bps ?? 5000);
+  const defaults: string[] = settings?.bureau_default_items ?? [];
+  return <section className="detail-card" id="bureau">
+    <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consultas de crédito (bureau)</h2><p>Preço da loja = preço do provedor + margem, por item. Consultas da análise são pagas pela CredMaisPay, sem margem. <Link className="table-link" href="/operador/consultas">Ver consultas e saldos</Link></p></div></div>
+    {saved && <div className="info-banner" role="status">Configuração das consultas salva.</div>}
+    {error && <div className="form-error" role="alert">Use uma margem de 0% a 500% e itens de CPF do catálogo.</div>}
+    <form action={saveBureauSettings} className="decision-form">
+      <div className="form-field"><label htmlFor="bureau-markup">Margem sobre o preço do provedor</label><div className="percent-input"><input id="bureau-markup" name="markup_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={(markup / 100).toFixed(2).replace(".", ",")} required /><span>%</span></div>
+        <small className="form-microcopy">Ex.: item de R$ 1,80 sai para a loja por {formatCents(bureauStorePrice(180, markup))}.</small></div>
+      <label className="cancel-confirm"><input type="checkbox" name="store_enabled" defaultChecked={settings?.bureau_store_enabled !== false} /> Ferramenta de consultas ativa para as lojas</label>
+      <fieldset className="grid gap-1"><legend className="text-[13px] font-bold">Itens marcados por padrão na análise</legend>
+        {(items ?? []).filter((item) => (item.documents as string[]).includes("cpf")).map((item) => <label key={item.code} className="cancel-confirm">
+          <input type="checkbox" name="items" value={item.code} defaultChecked={defaults.includes(item.code)} /> {item.name} <small className="text-muted">{formatCents(Number(item.price_cents))}</small>
+        </label>)}
+      </fieldset>
+      <div><button className="button-primary" type="submit"><Save size={14} /> Salvar consultas</button></div>
+    </form>
+  </section>;
+}

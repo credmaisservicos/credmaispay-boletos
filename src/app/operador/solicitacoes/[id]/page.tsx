@@ -32,6 +32,7 @@ import { ApplicationChat, type ApplicationMessage } from "@/components/applicati
 import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
+import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
@@ -41,7 +42,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string }>;
+  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -298,6 +299,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
         <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} />
+        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
         {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}

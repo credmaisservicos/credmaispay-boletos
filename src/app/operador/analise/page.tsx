@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-re
 import { startApplicationReview } from "@/app/actions/applications";
 import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
+import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { DocumentViewer, type ViewerDocument } from "@/components/operator/document-viewer";
@@ -15,7 +16,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { DOCUMENT_LABELS, formatCents, formatCpf, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 /** Analysis mode: documents on the left, data, aids and decision on the right; "next" goes down the queue. */
-export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string }> }) {
+export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const params = await searchParams;
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
@@ -106,6 +107,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         </section>
         <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} />
+        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
         {application.status === "submitted" && !takenByOther && (canCredit
           ? <form action={startApplicationReview} className="detail-card"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="mode" value="analise" /><button className="button-primary w-full" type="submit">Assumir e analisar</button></form>

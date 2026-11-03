@@ -18,6 +18,7 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
   backup: { label: "Backup diário do banco", maxAgeMinutes: 26 * 60 },
   saude: { label: "Verificação de saúde", maxAgeMinutes: 30 },
   analise_ia: { label: "Parecer da IA nas fichas", maxAgeMinutes: 10, optional: true },
+  bureau: { label: "Consultas de crédito (bureau)", maxAgeMinutes: 10, optional: true },
 };
 
 export type Heartbeat = { job: string; last_run_at: string; last_ok_at: string | null; last_error: string | null; details: Record<string, unknown> };

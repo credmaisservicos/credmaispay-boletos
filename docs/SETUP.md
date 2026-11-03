@@ -13,6 +13,7 @@ Copie `.env.example` para `.env.local` no desenvolvimento e preencha:
 - `ENABLE_PRODUCTION_DEMO_PREVIEW`: mantenha `false`; use `true` somente no servidor para liberar a demonstração pública dos painéis. Não use prefixo `NEXT_PUBLIC_`.
 - `CRON_SECRET`: segredo aleatório longo para autorizar o cron.
 - `ANTHROPIC_API_KEY` (opcional): chave da API da Anthropic para o parecer da IA nas fichas. Sem ela, o cron `/api/cron/analise-ia` não roda e nada muda na análise.
+- `ECREDPRO_API_KEY` (opcional): chave da API ecredpro (cred-pro.com) para as consultas de crédito da loja e da análise. `cpk_test_...` usa o sandbox (dados fictícios, sem cobrança). Sem ela, as telas mostram "Consulta indisponível", nada é debitado e o cron `/api/cron/bureau` não roda.
 - `RESEND_API_KEY` e `RESEND_FROM_EMAIL`: envio de lembretes por e-mail.
 - `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`: envio por WhatsApp.
 

@@ -1,0 +1,119 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { issueStoreCreditTopupCharge } from "@/lib/bank/store-credit-charge";
+import { bureauConfigured } from "@/lib/bureau/ecredpro";
+import { refreshOwnConsultation, submitConsultation, syncBureauCatalog } from "@/lib/bureau/run";
+import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
+import { parseMoneyCents } from "@/lib/ui/money";
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+const items = (formData: FormData) => formData.getAll("items").filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
+/** Database error messages raised on purpose (start_*_consultation) become the page error codes. */
+const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido"];
+const errorCode = (message: string | undefined) => KNOWN.find((code) => message?.includes(code)) ?? "falha";
+
+async function storeContext() {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) redirect("/entrar");
+  return { ...context, membership: context.membership };
+}
+async function operatorContext(permission: "credit" | "admin") {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/operador/fila?sem-permissao=1");
+  return context;
+}
+
+/** Store runs a paid consultation: the database validates, checks consent and debits before the provider is called. */
+export async function runStoreConsultation(formData: FormData) {
+  const context = await storeContext();
+  if (!storeCan(context.membership, "vender")) redirect("/loja?permissao=1");
+  if (!bureauConfigured()) redirect("/loja/consultas?erro=indisponivel");
+  const { data: id, error } = await context.client.rpc("start_store_consultation", {
+    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null, p_consent: formData.get("consent") === "on",
+  });
+  if (error || typeof id !== "string") redirect(`/loja/consultas?erro=${errorCode(error?.message)}`);
+  const sent = await submitConsultation(id);
+  revalidatePath("/loja/consultas");
+  if (!sent.ok) redirect(`/loja/consultas/${id}?erro=${sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`);
+  redirect(`/loja/consultas/${id}`);
+}
+
+/** Store admin or finance: Pix to add balance (minimum R$ 50). The webhook credits it once. */
+export async function createStoreCreditTopup(formData: FormData) {
+  const context = await storeContext();
+  if (!storeCan(context.membership, "financeiro")) redirect("/loja?permissao=1");
+  const amount = parseMoneyCents(field(formData, "amount"));
+  if (!Number.isInteger(amount) || amount < 5000 || amount > 1_000_000) redirect("/loja/consultas/recarga?erro=valor");
+  const result = await issueStoreCreditTopupCharge(context.client, amount);
+  revalidatePath("/loja/consultas/recarga");
+  redirect(result === "created" ? "/loja/consultas/recarga?pix=1" : `/loja/consultas/recarga?erro=${result}`);
+}
+
+/** Called by the pending-consultation poller. Access is proven by reading the row with the session. */
+export async function refreshBureauConsultation(id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const context = await getAccessContext();
+  if (!context?.membership?.active) return null;
+  return refreshOwnConsultation(context.client, id);
+}
+
+/** Operator (credit) pulls the application's customer CPF, paid by CredMaisPay. The CPF never comes from the browser. */
+export async function pullOperatorConsultation(formData: FormData) {
+  const context = await operatorContext("credit");
+  const applicationId = z.uuid().safeParse(field(formData, "application_id"));
+  const back = field(formData, "back") === "analise" ? `/operador/analise?id=${applicationId.data ?? ""}` : `/operador/solicitacoes/${applicationId.data ?? ""}`;
+  const sep = back.includes("?") ? "&" : "?";
+  if (!applicationId.success) redirect("/operador/fila");
+  if (!bureauConfigured()) redirect(`${back}${sep}bureau=indisponivel#bureau`);
+  const { data: id, error } = await context.client.rpc("start_operator_consultation", { p_application_id: applicationId.data, p_items: items(formData) });
+  if (error || typeof id !== "string") redirect(`${back}${sep}bureau=${errorCode(error?.message)}#bureau`);
+  const sent = await submitConsultation(id);
+  revalidatePath(back.split("?")[0]);
+  redirect(`${back}${sep}bureau=${sent.ok ? "ok" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}#bureau`);
+}
+
+const percentToBps = (value: string) => {
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
+};
+
+/** Admin: markup per item, default items for the analysis and the store switch. */
+export async function saveBureauSettings(formData: FormData) {
+  const context = await operatorContext("admin");
+  const markup = percentToBps(field(formData, "markup_percent"));
+  if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes?erro=bureau#bureau");
+  const { error } = await context.client.rpc("set_bureau_settings", { p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: items(formData) });
+  if (error) redirect("/operador/configuracoes?erro=bureau#bureau");
+  revalidatePath("/operador/configuracoes");
+  redirect("/operador/configuracoes?bureau=1#bureau");
+}
+
+/** Admin: fetch the provider catalog now (prices). */
+export async function refreshBureauCatalog() {
+  const context = await operatorContext("admin");
+  const result = await syncBureauCatalog(context.client, true);
+  revalidatePath("/operador/consultas");
+  redirect(`/operador/consultas?catalogo=${result}`);
+}
+
+/** Admin: manual balance adjustment with reason (audited in the database). */
+export async function adjustStoreCredit(formData: FormData) {
+  const context = await operatorContext("admin");
+  const store = z.uuid().safeParse(field(formData, "store_id"));
+  const raw = field(formData, "amount");
+  const negative = raw.startsWith("-");
+  const cents = parseMoneyCents(raw.replace(/^-/, ""));
+  const reason = field(formData, "reason");
+  if (!store.success || !Number.isInteger(cents) || cents <= 0 || reason.length < 3 || reason.length > 300) redirect("/operador/consultas?erro=ajuste");
+  const { error } = await context.client.rpc("adjust_store_credit", { p_store_id: store.data, p_amount_cents: negative ? -cents : cents, p_reason: reason });
+  if (error) redirect(`/operador/consultas?erro=${error.message?.includes("saldo_insuficiente") ? "ajuste-saldo" : "ajuste"}`);
+  revalidatePath("/operador/consultas");
+  redirect("/operador/consultas?ajuste=1");
+}

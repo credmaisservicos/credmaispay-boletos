@@ -44,6 +44,7 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
         <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={14} /> Nova solicitação</Link>
         {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
         {!result.restricted && <Link className="button-secondary" href="/loja/simulador">Simular parcelas</Link>}
+        <Link className="button-secondary" href={`/loja/consultas?documento=${result.cpf}`}>Consulta de crédito (SPC/Serasa)</Link>
       </div>
       <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
     </div>}
