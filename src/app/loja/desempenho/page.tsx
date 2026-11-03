@@ -8,6 +8,8 @@ import { requireStore } from "@/lib/store/context";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
 type Row = { user_id: string; email: string; role: string; applications: number; approved: number; rejected: number; sales: number; sales_cents: number };
+/** The part before the @: staff accounts have no name field. */
+const personName = (email: string) => email.includes("@") ? email.split("@")[0] : email;
 const PERIODS = [
   { key: "mes", label: "Este mês" }, { key: "30", label: "30 dias" }, { key: "90", label: "90 dias" }, { key: "anterior", label: "Mês passado" },
 ];
@@ -53,7 +55,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
         {[{ user_id: null as string | null, email: "Loja (total)" }, ...rows.map((row) => ({ user_id: row.user_id as string | null, email: row.email }))].map((person) => {
           const goal = goalOf(person.user_id);
           return <li key={person.user_id ?? "loja"}>
-            <div className="goal-head"><strong>{person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
+            <div className="goal-head"><strong>{person.user_id ? personName(person.email) : person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
             <div className="progress-line"><span style={{ width: `${pct(goal)}%` }} /></div>
             <form action={saveGoal} className="goal-form">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<input name="target" inputMode="decimal" placeholder="Meta em R$" defaultValue={goal ? (Number(goal.target_cents) / 100).toFixed(2).replace(".", ",") : ""} /><button className="button-secondary" type="submit">Salvar</button></form>
             {goal && <details className="mt-1"><summary className="table-link cursor-pointer">Remover meta</summary><form action={deleteGoal} className="mt-1">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<button className="table-link" type="submit">Confirmar exclusão</button></form></details>}
@@ -65,14 +67,15 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     {error && <ErrorNote>Não foi possível carregar o desempenho.</ErrorNote>}
     <section className="panel">
       <div className="panel-header"><div><h2>Ranking</h2><p>{from.split("-").reverse().join("/")} a {to.split("-").reverse().join("/")} · total vendido {formatCents(total)}</p></div></div>
-      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]"><thead><tr><th>Vendedor</th><th>Enviadas</th><th>Aprovadas</th><th>Recusadas</th><th>Taxa de aprovação</th><th>Vendas</th><th>Valor vendido</th></tr></thead><tbody>
+      {rows.length === 0 && !error && <p className="empty-state">Nenhuma solicitação enviada neste período. Os vendedores aparecem aqui assim que enviarem pedidos.</p>}
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]"><thead><tr><th>Vendedor</th><th>Enviadas</th><th>Aprovadas</th><th>Recusadas</th><th>Taxa de aprovação</th><th>Vendas</th><th>Valor vendido</th></tr></thead><tbody>
         {rows.map((row, index) => <tr key={row.user_id}>
-          <td><strong>{index === 0 && row.sales_cents > 0 ? <Trophy size={13} className="mr-1 inline text-[#c58a00]" /> : null}{row.email}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}</small></td>
+          <td><strong title={row.email}>{index === 0 && row.sales_cents > 0 ? <Trophy size={13} className="mr-1 inline text-[#c58a00]" /> : null}{personName(row.email)}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}</small><small className="md:!hidden"><strong>{formatCents(row.sales_cents)}</strong> · {row.sales} venda(s)</small></td>
           <td>{row.applications}</td><td>{row.approved}</td><td>{row.rejected}</td>
           <td>{row.approved + row.rejected ? `${Math.round(row.approved / (row.approved + row.rejected) * 100)}%` : "—"}</td>
           <td>{row.sales}</td><td className="font-bold">{formatCents(row.sales_cents)}</td>
         </tr>)}
-      </tbody></table></div>
+      </tbody></table></div>}
     </section>
   </div>;
 }
