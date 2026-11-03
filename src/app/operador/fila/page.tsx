@@ -5,6 +5,7 @@ import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { selectByIds } from "@/lib/queries/batch";
@@ -23,7 +24,8 @@ const FILTERS = [
 ];
 
 export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
-  const { client, user } = await requireOperator();
+  const { client, user, membership } = await requireOperator();
+  const role = membership.operator_role ?? "admin";
   const params = await searchParams;
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
   const { customers, stores, error } = loaded;
@@ -78,6 +80,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
+    {params.erro === "meta" && <div className="form-error mb-4" role="alert">Não foi possível salvar a meta (use de 5 a 1440 minutos; só administradores).</div>}
+    {params.erro === "pausa" && <div className="form-error mb-4" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}
     {pausedUntil && <div className="form-error mb-4" role="status">Fila pausada até {pausedUntil}. As lojas veem o aviso{settings?.queue_pause_message ? `: “${settings.queue_pause_message}”` : ""}.</div>}
     {stats && <p className="analyst-stats">Suas análises: <strong>{Number(stats.today)}</strong> hoje · <strong>{Number(stats.week)}</strong> em 7 dias{stats.avg_minutes_week !== null ? <> · tempo médio de resposta <strong>{Number(stats.avg_minutes_week)} min</strong></> : null}</p>}
     {lateIds.size > 0 && <div className="form-error mb-4" role="alert">{lateIds.size} solicitação(ões) passaram da meta de {target} min sem resposta{rows.some((row) => lateIds.has(row.id) && row.customer_waiting) ? ", com cliente esperando na loja" : ""}.</div>}
@@ -119,17 +123,17 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         })}</tbody>
       </table></div>}
     </section>
-    <form action={setQueuePause} className="detail-card target-form mt-3">
+    {operatorCan(role, "credit") && <form action={setQueuePause} className="detail-card target-form mt-3">
       <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
       <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
       <input name="message" maxLength={200} placeholder="Motivo (ex.: almoço)" />
       <button className="button-secondary" type="submit">Aplicar</button>
-    </form>
-    <form action={saveResponseTarget} className="detail-card target-form mt-3">
+    </form>}
+    {operatorCan(role, "admin") && <form action={saveResponseTarget} className="detail-card target-form mt-3">
       <label htmlFor="response-target">Meta de tempo de resposta (minutos)</label>
       <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />
       <button className="button-secondary" type="submit">Salvar meta</button>
       <small className="text-muted">Pedidos sem resposta depois desse tempo ficam destacados na fila.</small>
-    </form>
+    </form>}
   </div>;
 }

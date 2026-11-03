@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Undo2 } from "lucide-react";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -42,11 +43,16 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         </div>
         <p className="decision-reason mt-2">{row.reason}</p>
         {row.decision_note && <p className="status-explainer">Nota: {row.decision_note}</p>}
-        {row.status === "pending" && <form action={decideSaleCancellation} className="decision-form mt-2">
-          <input type="hidden" name="id" value={row.id} />
-          <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
-          <div className="inline-actions"><button className="button-primary" type="submit" name="approve" value="true">Aprovar e cancelar a venda</button><button className="button-secondary" type="submit" name="approve" value="false">Recusar</button></div>
-        </form>}
+        {row.status === "pending" && <div className="mt-2 grid gap-2">
+          <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
+            <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
+          </ConfirmAction>
+          <form action={decideSaleCancellation} className="decision-form">
+            <input type="hidden" name="id" value={row.id} /><input type="hidden" name="approve" value="false" />
+            <div className="form-field"><label htmlFor={`deny-${row.id}`}>Motivo da recusa para a loja (opcional)</label><input id={`deny-${row.id}`} name="note" maxLength={500} /></div>
+            <div><button className="button-secondary" type="submit">Recusar</button></div>
+          </form>
+        </div>}
       </section>;
     })}</div>
   </div>;

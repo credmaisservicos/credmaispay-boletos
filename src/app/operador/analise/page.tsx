@@ -10,19 +10,25 @@ import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
+import { selectByIds } from "@/lib/queries/batch";
 import { DOCUMENT_LABELS, formatCents, formatCpf, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 /** Analysis mode: documents on the left, data, aids and decision on the right; "next" goes down the queue. */
 export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string }> }) {
-  const { client, membership } = await requireOperator();
+  const { client, membership, user } = await requireOperator();
   const params = await searchParams;
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const isAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
 
   // Queue order: my reviews in progress first, then customers waiting in the store, then the oldest.
+  // Applications another analyst took stay with them (they only open here by direct link).
   const { data: queue } = await client.from("applications").select("id, status, customer_waiting, submitted_at")
     .in("status", ["in_review", "submitted"]).order("submitted_at", { ascending: true }).limit(300);
-  const ordered = [...(queue ?? [])].sort((a, b) => (a.status === "in_review" ? 0 : a.customer_waiting ? 1 : 2) - (b.status === "in_review" ? 0 : b.customer_waiting ? 1 : 2)
-    || String(a.submitted_at).localeCompare(String(b.submitted_at)));
+  const { data: assignments } = await selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", (queue ?? []).map((row) => row.id), "application_id");
+  const assignee = new Map(assignments.map((row) => [row.application_id, row.user_id]));
+  const rank = (row: { status: string; customer_waiting: boolean }) => row.status === "in_review" ? 0 : row.customer_waiting ? 1 : 2;
+  const ordered = [...(queue ?? [])].filter((row) => !assignee.has(row.id) || assignee.get(row.id) === user.id)
+    .sort((a, b) => rank(a) - rank(b) || String(a.submitted_at).localeCompare(String(b.submitted_at)));
   const requested = params.id && /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : null;
   const currentId = requested ?? ordered.find((row) => row.id !== params.feito)?.id ?? null;
   const nextId = ordered.find((row) => row.id !== currentId && row.id !== params.feito)?.id ?? null;
@@ -46,7 +52,12 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     client.from("application_decisions").select("action, reason, created_at").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at").eq("application_id", application.id).maybeSingle(),
   ]);
-  const linkedLate = customer ? (await loadCpfLinks(client, customer.cpf)).filter((link) => link.overdue > 0) : [];
+  const [linkedLate, { data: restriction }, { data: creditLimit }] = customer ? await Promise.all([
+    loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
+    client.from("cpf_restrictions").select("reason").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
+    client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
+  ]) : [[], { data: null }, { data: null }];
+  const takenByOther = assignee.has(application.id) && assignee.get(application.id) !== user.id && !isAdmin;
   const flagOf = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const viewerDocuments: ViewerDocument[] = (documents ?? []).map((document) => ({
     id: document.id, mime: document.mime_type,
@@ -67,6 +78,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       </div>
     </div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
+    {restriction && <div className="form-error" role="alert"><strong>CPF na lista de restrição da CredMaisPay:</strong> {restriction.reason}. É um aviso; a decisão é sua.</div>}
+    {creditLimit && <div className="info-banner" role="status">Limite manual deste CPF: <strong>{formatCents(Number(creditLimit.limit_cents))}</strong>{creditLimit.reason ? ` · ${creditLimit.reason}` : ""}.</div>}
+    {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
     {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
     <div className="analysis-grid">
@@ -87,14 +101,14 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           </dl>
           {application.sale_description && <p className="status-explainer">Produto: {application.sale_description}</p>}
           {application.store_notes && <p className="status-explainer">Nota da loja: {application.store_notes}</p>}
-          {lastDecision && <p className="status-explainer">Última decisão: {lastDecision.action === "needs_information" ? "pedido de informações" : lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
+          {lastDecision && <p className="status-explainer">Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
         </section>
         <AiReviewCard review={aiReview as AiReview | null} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
-        {application.status === "submitted" && (canCredit
+        {application.status === "submitted" && !takenByOther && (canCredit
           ? <form action={startApplicationReview} className="detail-card"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="mode" value="analise" /><button className="button-primary w-full" type="submit">Assumir e analisar</button></form>
           : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>)}
-        {application.status === "in_review" && canCredit && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} />}
+        {application.status === "in_review" && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} />}
         {!["submitted", "in_review"].includes(application.status) && <p className="status-explainer">Esta solicitação não está na fila de análise.</p>}
       </div>
     </div>

@@ -3,7 +3,7 @@ import { Download, Search, UserRound } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { CUSTOMER_FILTERS, ON_TIME_MIN, filterOperatorCustomers, isGoodPayer, loadOperatorCustomers } from "@/lib/operator/customers";
+import { CUSTOMER_FILTERS, ON_TIME_MIN, isGoodPayer, loadOperatorCustomers } from "@/lib/operator/customers";
 import { formatCents, formatCpf } from "@/lib/ui/labels";
 
 const PAGE = 50;
@@ -15,11 +15,9 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const params = await searchParams;
   const raw = (params.q ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 100);
   const filter = params.filtro && params.filtro in CUSTOMER_FILTERS ? params.filtro : "";
-  const { rows: customers, storeName, error } = await loadOperatorCustomers(client, raw);
-  const all = filterOperatorCustomers(customers, filter);
-  const pages = Math.max(1, Math.ceil(all.length / PAGE));
-  const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
-  const rows = all.slice((page - 1) * PAGE, page * PAGE);
+  const page = Math.max(1, Math.floor(Number(params.pagina)) || 1);
+  const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE);
+  const pages = Math.max(1, Math.ceil(total / PAGE));
   const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
 
   return <div className="page-content">
@@ -50,7 +48,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
           <td className="text-right"><Link className="table-link" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link></td>
         </tr>)}</tbody>
       </table></div>}
-      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages} · {all.length} cliente(s)</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages} · {total} cliente(s)</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
     </section>
   </div>;
 }

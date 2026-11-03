@@ -220,6 +220,8 @@ export async function resolveLgpdRequest(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "id"));
   const status = field(formData, "status");
   if (!id.success || !["done", "denied"].includes(status)) redirect("/operador/lgpd?erro=1");
+  // Denying a data-subject request needs the confirmation box and a written answer.
+  if (status === "denied" && (field(formData, "confirm") !== "yes" || field(formData, "resolution").length < 10)) redirect("/operador/lgpd?erro=negar");
   const { error } = await context.client.from("lgpd_requests").update({ status, resolution: field(formData, "resolution").slice(0, 2000) || null, resolved_at: new Date().toISOString() }).eq("id", id.data);
   if (error) redirect("/operador/lgpd?erro=1");
   revalidatePath("/operador/lgpd");

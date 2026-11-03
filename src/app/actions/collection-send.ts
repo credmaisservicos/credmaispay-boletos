@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { operatorCan } from "@/lib/operator/permissions";
 
 type Context = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -66,6 +67,8 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
 async function operator() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  // Collection messages go to customers: finance or admin, checked before anything is sent.
+  if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/operador/cobranca-hoje?cobranca=permissao");
   return context;
 }
 

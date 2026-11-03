@@ -4,6 +4,7 @@ import { sendWelcome } from "@/lib/messages/welcome";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { operatorCan } from "@/lib/operator/permissions";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
@@ -317,7 +318,8 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     p_approved_addon_rate_bps: addonRateBps,
     p_valid_until: validUntil,
   });
-  if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila." : "Não foi possível salvar a decisão." };
+  if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
+    : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir." : "Não foi possível salvar a decisão." };
   if (action.data === "needs_information") {
     // Which documents the store must send again (the store form opens only those).
     const requested = formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item));
@@ -498,6 +500,8 @@ export async function createStore(formData: FormData) {
 export async function inviteStoreMember(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  // Checked before the admin key creates or invites anyone.
+  if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const storeId = z.uuid().safeParse(value(formData, "store_id"));
   const email = z.email().safeParse(value(formData, "email").trim().toLowerCase());
   const role = z.enum(["store_admin", "store_staff"]).safeParse(value(formData, "role"));

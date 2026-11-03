@@ -5,6 +5,7 @@ import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ErrorNote, Metric } from "@/components/ui";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 type Row = { sale_id: string; application_id: string; store_name: string; customer_name: string; phone: string; overdue_cents: number; overdue_count: number; max_days_late: number; last_contact_at: string | null; promised_on: string | null; broken_promise: boolean; priority: number };
@@ -12,7 +13,8 @@ type Installment = { id: string; sale_id: string; installment_number: number; du
 
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
 export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canSend = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data, error }, { data: policyRow }] = await Promise.all([
@@ -36,6 +38,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.cobranca === "falhou" && <ErrorNote>Não foi enviada: {params.motivo}.</ErrorNote>}
     {params.cobranca === "lote" && <div className="info-banner" role="status">Cobrança enviada para {params.enviadas} de {params.total} cliente(s) sem contato hoje.</div>}
     {params.cobranca === "erro" && <ErrorNote>Escolha WhatsApp e/ou e-mail.</ErrorNote>}
+    {params.cobranca === "permissao" && <ErrorNote>Só o financeiro ou um administrador envia cobrança ao cliente.</ErrorNote>}
     {params.baixa && <div className="info-banner" role="status">Baixa registrada. O repasse da loja foi gerado.</div>}
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje).</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo">
@@ -43,10 +46,11 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       <Metric label="Em atraso" value={formatCents(total)} note="soma das parcelas vencidas" icon={<PhoneCall size={16} />} />
       <Metric label="Promessas quebradas" value={broken} note="combinaram e não pagaram" icon={<PhoneCall size={16} />} accent={broken > 0} />
     </section>
-    {rows.length > 0 && <form action={sendCollectionToAll} className="detail-card bulk-collect">
+    {rows.length > 0 && canSend && <form action={sendCollectionToAll} className="detail-card bulk-collect">
       <strong><Send size={15} className="mr-1 inline" />Cobrar todos que ainda não foram contatados hoje</strong>
       <label><input type="checkbox" name="channel" value="whatsapp" defaultChecked /> WhatsApp</label>
       <label><input type="checkbox" name="channel" value="email" defaultChecked /> E-mail</label>
+      <label><input type="checkbox" required /> Confirmo o envio para até {Math.min(40, rows.length)} cliente(s)</label>
       <button className="button-primary" type="submit">Enviar cobrança (até 40)</button>
       <small className="text-muted">Mensagem com as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</small>
     </form>}

@@ -121,7 +121,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         <div className="grid gap-3">
           <section className="detail-card">
             <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Uma conta só pode pertencer a uma loja.</p></div></div>
-            {!store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
+            {!canAdmin ? <p className="status-explainer">Só administradores convidam usuários.</p> : !store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="member-email">E-mail da pessoa</label><input id="member-email" name="email" type="email" required placeholder="pessoa@sualoja.com.br" /></div>
               <div className="form-field"><label htmlFor="member-role">Acesso</label><select id="member-role" name="role" defaultValue="store_admin"><option value="store_admin">Responsável da loja</option><option value="store_staff">Funcionário</option></select></div>
@@ -224,13 +224,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           <section className="detail-card">
             <h2>Conta de recebimento dos repasses</h2>
             <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
-            <form action={setStorePayoutDestination} className="decision-form">
+            {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="payout-method">Forma de repasse</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Transferência para conta CredMaisPay da loja</option><option value="pix">Pix para a chave da loja</option></select></div>
               <div className="form-field"><label htmlFor="payout-destination">Conta (@apelido ou ID) ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
               <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>
+              <label className="cancel-confirm"><input type="checkbox" required /> Conferi a conta com a loja. Os próximos repasses vão para ela{store.payout_destination ? ` (hoje: ${store.payout_destination})` : ""}.</label>
               <button className="button-primary" type="submit">Salvar conta de recebimento</button>
-            </form>
+            </form>}
           </section>
           {(blocked === true || unblockActive) && <section className={`detail-card ${unblockActive ? "" : "action-card"}`}>
             <h2>Bloqueio por setup em atraso</h2>

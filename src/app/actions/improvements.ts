@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 
@@ -131,10 +132,9 @@ export async function setCreditLimit(formData: FormData) {
   const context = await operator("credit");
   const back = field(formData, "return_to").startsWith("/operador/") ? field(formData, "return_to") : "/operador/fila";
   const remove = field(formData, "remove") === "1";
-  const raw = field(formData, "limit").replace(/\./g, "").replace(",", ".");
-  const value = Number(raw);
-  if (!remove && (!/^\d{1,9}(\.\d{1,2})?$/.test(raw) || !Number.isFinite(value))) redirect(withParam(back, "erro=limite"));
-  const { error } = await context.client.rpc("set_cpf_credit_limit", { p_cpf: field(formData, "cpf"), p_limit_cents: remove ? null : Math.round(value * 100), p_reason: field(formData, "reason").slice(0, 300) });
+  const cents = parseMoneyCents(field(formData, "limit"));
+  if (!remove && !Number.isSafeInteger(cents)) redirect(withParam(back, "erro=limite"));
+  const { error } = await context.client.rpc("set_cpf_credit_limit", { p_cpf: field(formData, "cpf"), p_limit_cents: remove ? null : cents, p_reason: field(formData, "reason").slice(0, 300) });
   if (error) redirect(withParam(back, "erro=limite"));
   revalidatePath(back.split("?")[0]);
   redirect(withParam(back, "limite=1"));

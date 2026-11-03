@@ -36,7 +36,8 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     <div className="page-heading"><div><p className="eyebrow">Privacidade</p><h1>Pedidos do titular (LGPD)</h1><p>Registre pedidos de acesso, correção, exclusão ou portabilidade, exporte os dados do CPF e anote a resposta. O prazo de resposta da LGPD é de até 15 dias.</p></div></div>
     {params.registrado && <div className="info-banner" role="status">Pedido registrado.</div>}
     {params.resolvido && <div className="info-banner" role="status">Pedido encerrado.</div>}
-    {params.erro && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
+    {params.erro === "negar" && <ErrorNote>Para negar, marque a confirmação e escreva a resposta com a base legal (10+ caracteres).</ErrorNote>}
+    {params.erro && params.erro !== "negar" && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
     {params.anonimizacao && (params.anonimizacao === "ok" ? <div className="info-banner" role="status">{anonymizeMessages.ok}</div> : <ErrorNote>{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</ErrorNote>)}
     <div className="settings-columns">
       <section className="detail-card">
@@ -68,6 +69,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
       {row.status === "open" && <form action={resolveLgpdRequest} className="decision-form mt-2">
         <input type="hidden" name="id" value={row.id} />
         <div className="form-field"><label htmlFor={`res-${row.id}`}>Resposta dada ao titular</label><textarea id={`res-${row.id}`} name="resolution" rows={2} maxLength={2000} /></div>
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" /> Para negar: confirmo que há base legal e que ela está na resposta</label>
         <div className="inline-actions"><button className="button-primary" type="submit" name="status" value="done">Marcar como atendido</button><button className="button-secondary" type="submit" name="status" value="denied">Negado (com base legal)</button></div>
       </form>}
       {row.status === "open" && row.kind === "exclusao" && canAdmin && <div className="mt-2"><ConfirmAction action={anonymizeCustomer} hidden={{ cpf: row.cpf, request_id: row.id }} label="Anonimizar dados" warning="Remove nome, contatos, endereço, referências e sessões do app deste CPF em todas as lojas. O CPF e os registros financeiros obrigatórios ficam. Não pode ser desfeito." confirmLabel="Confirmo a anonimização" /></div>}

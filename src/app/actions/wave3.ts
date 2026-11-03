@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
 import { validCpf } from "@/lib/validation/cpf";
 
@@ -71,16 +72,19 @@ export async function saveOnboarding(formData: FormData) {
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
   if (!storeId.success) redirect("/operador/lojas");
   const items = Object.fromEntries(["contrato", "documentos", "dados_bancarios", "treinamento", "material", "visita"].map((key) => [key, formData.get(`item_${key}`) === "yes"]));
-  await context.client.from("store_onboarding").upsert({ store_id: storeId.data, items, notes: field(formData, "notes").slice(0, 2000) || null, updated_by: context.user.id, updated_at: new Date().toISOString() });
+  const { error } = await context.client.from("store_onboarding").upsert({ store_id: storeId.data, items, notes: field(formData, "notes").slice(0, 2000) || null, updated_by: context.user.id, updated_at: new Date().toISOString() });
+  if (error) redirect(`/operador/lojas/${storeId.data}?erro=credenciamento`);
   revalidatePath(`/operador/lojas/${storeId.data}`);
   redirect(`/operador/lojas/${storeId.data}?credenciamento=1`);
 }
 
 export async function setOperationGoal(formData: FormData) {
   const context = await operator();
-  const value = Number(field(formData, "goal").replace(/\./g, "").replace(",", "."));
-  const cents = Number.isFinite(value) && value > 0 ? Math.round(value * 100) : 0;
-  await context.client.rpc("set_operation_goal", { p_cents: cents });
+  const raw = field(formData, "goal");
+  const cents = raw ? parseMoneyCents(raw) : 0;
+  if (!Number.isSafeInteger(cents)) redirect("/operador/fechamento?erro=meta");
+  const { error } = await context.client.rpc("set_operation_goal", { p_cents: cents });
+  if (error) redirect("/operador/fechamento?erro=meta");
   revalidatePath("/operador/fechamento");
   revalidatePath("/operador/indicadores");
   redirect("/operador/fechamento?meta=1");
