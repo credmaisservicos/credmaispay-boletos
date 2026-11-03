@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
-const cents = (value: string) => { const number = Number(value.replace(/\./g, "").replace(",", ".")); return Number.isFinite(number) ? Math.round(number * 100) : NaN; };
+const cents = parseMoneyCents;
 /** Only relative paths of the user's own panel (never an external URL). */
 const back = (formData: FormData, fallback: string) => { const value = field(formData, "back"); return /^\/(loja|operador)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback; };
 

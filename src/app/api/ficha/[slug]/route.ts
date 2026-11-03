@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicOrigin } from "@/lib/public-origin";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 const optional = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 const schema = z.object({
@@ -19,8 +20,8 @@ const schema = z.object({
 });
 const toCents = (value?: string) => {
   if (!value) return "";
-  const number = Number(value.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(number) && number > 0 ? String(Math.round(number * 100)) : "";
+  const cents = parseMoneyCents(value);
+  return Number.isFinite(cents) && cents > 0 ? String(cents) : "";
 };
 
 /**

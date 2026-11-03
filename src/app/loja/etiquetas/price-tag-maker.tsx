@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { calculateInstallmentTerms, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 type Product = { name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: string };
 type Tag = { name: string; priceCents: number; entryCents: number; count: number; frequency: PaymentFrequency };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
-const toCents = (value: string) => { const number = Number(value.replace(/\./g, "").replace(",", ".")); return Number.isFinite(number) ? Math.round(number * 100) : 0; };
+const toCents = (value: string) => { const cents = parseMoneyCents(value); return Number.isFinite(cents) ? cents : 0; };
 const UNIT: Record<PaymentFrequency, string> = { monthly: "", fortnightly: " quinzenais", weekly: " semanais" };
 
 /** Builds price tags (several per A4 sheet) or one big poster with the installment price. */

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
-const toCents = (value: string) => { const number = Number(value.replace(/\./g, "").replace(",", ".")); return Number.isFinite(number) ? Math.round(number * 100) : 0; };
+const toCents = (value: string) => { const cents = parseMoneyCents(value); return Number.isFinite(cents) ? cents : 0; };
 
 /** Budget: income minus fixed costs and the installments of this month (calculated on the device). */
 export function BudgetCalculator({ installmentsCents }: { installmentsCents: number }) {
