@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2, QrCode, ReceiptText } from "lucide-react";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { CopyButton } from "@/components/copy-button";
@@ -54,6 +55,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <label htmlFor={`fee-pix-${fee.id}`}>Pix copia e cola</label>
             <textarea id={`fee-pix-${fee.id}`} readOnly value={fee.pix_copy_paste!} rows={3} />
             <div className="inline-actions"><CopyButton value={fee.pix_copy_paste!} label="Copiar código Pix" /><small className="text-muted">Válido até {formatDateTime(fee.charge_expires_at!)}</small></div>
+            <small className="text-muted">Abra o app do banco, entre em Pix › Pix copia e cola e cole o código. A baixa é automática.</small>
           </div> : <form action={createStoreFeeCharge}>
             <input type="hidden" name="fee_id" value={fee.id} />
             <button className="button-primary" type="submit"><QrCode size={14} /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</button>
@@ -63,6 +65,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       </section>;
     })}
 
+    <p className="mb-3 text-[13px]">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico</h2><p>Últimos 36 meses</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
       {(fees ?? []).length === 0 && !error && <p className="empty-state">Nenhuma cobrança ainda. Taxa de adesão e mensalidade começam no fim do período grátis.</p>}

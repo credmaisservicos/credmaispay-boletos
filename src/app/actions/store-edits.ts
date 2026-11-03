@@ -133,3 +133,14 @@ export async function withdrawSaleCancellation(formData: FormData) {
   revalidatePath(back.split("?")[0]);
   redirect(flag(back, "pedido=desistiu"));
 }
+
+/** Store admin sets the WhatsApp shown on the public form page. The database re-checks the role and the number. */
+export async function saveStoreWhatsapp(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+  const value = formData.get("whatsapp");
+  const { error } = await context.client.rpc("set_store_whatsapp", { p_whatsapp: typeof value === "string" ? value : "" });
+  if (error) redirect("/loja/perfil?erro=whatsapp");
+  revalidatePath("/loja/perfil");
+  redirect("/loja/perfil?whatsapp=1");
+}
