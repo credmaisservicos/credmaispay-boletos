@@ -6,6 +6,7 @@ import { BillingTabs } from "@/components/billing/billing-tabs";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
@@ -31,7 +32,8 @@ const FILTERS: {
 
 /** CredMaisPay (the operator) bills every store's installments: boletos, write-offs and reminders. */
 export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const today = todayInBrazil();
   const week = todayInBrazil(7);
   const params = await searchParams;
@@ -125,7 +127,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
             <td><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
             <td>{href ? <a href={href} target="_blank" rel="noreferrer" className="table-link">Abrir boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : "—"}</td>
-            <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} />}</td>
+            <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} /> : <span className="text-muted">Em aberto</span>}</td>
           </tr>;
         })}
       </tbody></table></div>}

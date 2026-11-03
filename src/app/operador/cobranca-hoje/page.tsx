@@ -85,7 +85,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
             const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, policy);
             return <li key={item.id}>
               <span><strong>Parcela {item.installment_number}</strong> · venceu {formatDay(item.due_on)} · {formatCents(Number(item.amount_cents))} (hoje {formatCents(updated)}){item.boleto_url ? <> · <a className="table-link" href={item.boleto_url} target="_blank" rel="noreferrer">boleto</a></> : " · sem boleto"}</span>
-              <ManualPaymentForm kind="installment" id={item.id} returnTo="/operador/cobranca-hoje" today={today} updatedCents={updated} />
+              {canSend && <ManualPaymentForm kind="installment" id={item.id} returnTo="/operador/cobranca-hoje" today={today} updatedCents={updated} />}
             </li>;
           })}</ul>
           <div className="inline-actions mt-2">
