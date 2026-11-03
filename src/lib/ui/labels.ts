@@ -9,6 +9,12 @@ export const APPLICATION_STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelada",
 };
 
+/** Store panel wording: "sua vez" means the store's turn, so it never reaches the operator panel. */
+export const STORE_APPLICATION_STATUS_LABELS: Record<string, string> = {
+  ...APPLICATION_STATUS_LABELS,
+  needs_information: "Falta informação (sua vez)",
+};
+
 const APPLICATION_STATUS_CLASSES: Record<string, string> = {
   draft: "status-review",
   submitted: "status-pending",
@@ -113,7 +119,7 @@ export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Title of a store fee: the setup charge, or the monthly fee identified by its period start date. */
-export const feeTitle = (kind: string, periodStart: string) => kind === "setup" ? "Setup do sistema" : `Mensalidade de ${formatDay(periodStart)}`;
+export const feeTitle = (kind: string, periodStart: string) => kind === "setup" ? "Taxa de adesão" : `Mensalidade de ${formatDay(periodStart)}`;
 
 /** "outubro de 2026" for a YYYY-MM-01 reference month. */
 export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
@@ -123,6 +129,12 @@ export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   processing: { label: "Em processamento", tone: "status-review" },
   completed: { label: "Repassado", tone: "status-approved" },
   failed: { label: "Falhou", tone: "status-declined" },
+};
+
+/** Store panel wording ("sua conta" is the store's account). */
+export const STORE_PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
+  ...PAYOUT_STATUS,
+  processing: { label: "Enviando para sua conta", tone: "status-review" },
 };
 
 /** Short relative age such as "há 25 min", for queue waiting time. */

@@ -118,16 +118,16 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <div>
         <p className="eyebrow">Solicitação {application.protocol}</p>
         <h1>{customer.full_name}</h1>
-        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
+        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} store /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions">{sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={14} /> Resumo e recibo</Link>}<Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
       <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link></div>
     </div>
 
-    <StatusSteps status={application.status} />
+    <StatusSteps status={application.status} store />
 
     {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
-    {venda && <div className="info-banner" role="status">Venda concluída. As parcelas foram criadas; a entrada é cobrada pela CredMaisPay por Pix (código abaixo, quando disponível).</div>}
+    {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">envie o Pix da entrada</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
@@ -139,6 +139,28 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {(flags ?? []).length > 0 && ["needs_information", "submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
     {application.status === "needs_information" && ((decision?.requested_documents as string[] | undefined) ?? []).length > 0 && <div className="form-error" role="alert">Documentos pedidos: {((decision?.requested_documents as string[]) ?? []).map((group) => ({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group).join(", ")}.</div>}
     {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
+
+    <div className="mb-3">
+        {application.status === "approved" && approvalValid && <section className="detail-card action-card">
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
+          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
+          <form action={completeSale} className="sale-completion">
+            <input type="hidden" name="application_id" value={application.id} />
+            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
+            <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
+          </form>
+        </section>}
+        {(application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
+          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
+          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
+          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
+        </section>}
+        {((application.status === "approved" && !approvalValid) || application.status === "rejected") && <section className="detail-card action-card">
+          <h2>{application.status === "rejected" ? "Nova tentativa" : "Aprovação expirada"}</h2>
+          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
+          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
+        </section>}
+    </div>
 
     <div className="detail-main">
       <div>
@@ -205,40 +227,20 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </div>
 
       <aside className="side-stack">
-        {application.status === "approved" && approvalValid && <section className="detail-card action-card">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
-          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
-          <form action={completeSale} className="sale-completion">
-            <input type="hidden" name="application_id" value={application.id} />
-            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
-            <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
-          </form>
-        </section>}
-        {(application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
-          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
-          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
-          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
-        </section>}
-        {((application.status === "approved" && !approvalValid) || application.status === "rejected") && <section className="detail-card action-card">
-          <h2>{application.status === "rejected" ? "Nova tentativa" : "Aprovação expirada"}</h2>
-          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
-          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
-        </section>}
-
         {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />}
-        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} />}
-        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
-        {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
-        {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
         {sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
+        {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} /></div>}
         {sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
+        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
+        {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
+        {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
+        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><select name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
-        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} />}
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
         <section className="detail-card">
-          <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.</p>
+          <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.</p>
           <div className="documents-list-light">
             {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
@@ -253,21 +255,21 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </details>}
         </section>
 
-        <section className="detail-card">
-          <h2>Acessos aos documentos</h2><p>Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
+        <details className="detail-card">
+          <summary className="cursor-pointer"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
           {((documentAccess ?? []) as DocumentAccess[]).length === 0 && <p className="text-xs text-muted">Nenhum acesso registrado.</p>}
           <ol className="timeline">
             {((documentAccess ?? []) as DocumentAccess[]).map((row, index) => <li key={index}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}
           </ol>
-        </section>
+        </details>
 
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Cliente comprou à vista", "Dados enviados com erro", "Produto indisponível", "Condições não atenderam o cliente"]} />
         </section>}
 
         {decision && <RatingCard applicationId={application.id} rating={rating ?? null} />}
-        <section className="detail-card">
-          <h2>Histórico</h2><p>Eventos registrados desta solicitação.</p>
+        <details className="detail-card">
+          <summary className="cursor-pointer"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Eventos registrados desta solicitação.</p>
           {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}
           <ol className="timeline">
             {(events ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}
@@ -275,7 +277,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">Decisões anteriores</summary>
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
-        </section>
+        </details>
       </aside>
     </div>
   </div>;

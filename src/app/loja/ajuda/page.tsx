@@ -23,7 +23,7 @@ export default async function StoreHelpPage() {
       { q: "Quem cobra o cliente?", a: "A CredMaisPay, em nome dela: boletos, lembretes e cobrança dos atrasos. A loja não cobra." },
       { q: "Quanto a loja recebe?", a: `A entrada e o valor do produto (sem o acréscimo das parcelas), menos a comissão de ${commission}, conforme o cliente paga.`, href: "/loja/repasses", link: "Repasses" },
       { q: "Multa e juros", a: "Ficam com a CredMaisPay e não mudam o seu repasse." },
-      { q: "Mensalidade", a: `Depois de ${settings?.trial_days ?? 30} dias grátis: setup de ${formatCents(Number(settings?.setup_fee_cents ?? 9990))} e ${monthlyFeeCents > 0 ? `mensalidade de ${formatCents(monthlyFeeCents)}` : "sem mensalidade"}.`, href: "/loja/mensalidade", link: "Mensalidade" },
+      { q: "Mensalidade", a: `Depois de ${settings?.trial_days ?? 30} dias grátis: taxa de adesão de ${formatCents(Number(settings?.setup_fee_cents ?? 9990))} e ${monthlyFeeCents > 0 ? `mensalidade de ${formatCents(monthlyFeeCents)}` : "sem mensalidade"}.`, href: "/loja/mensalidade", link: "Mensalidade" },
     ] },
     { title: "Dúvidas e suporte", items: [
       { q: "Falar com a CredMaisPay", a: "Abra um chamado (também pela tela da solicitação).", href: "/loja/suporte", link: "Suporte" },

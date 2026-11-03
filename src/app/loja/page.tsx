@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, MessageSquareWarning, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, CheckCircle2, Clock3, FilePlus2, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { CpfLookup } from "@/components/store/cpf-lookup";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
@@ -10,13 +10,13 @@ import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
-import { PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 /** True when the instant is older than `days` days. */
 const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
-  const { client, storeId, user } = await requireStore();
+  const { client, storeId, user, membership } = await requireStore();
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
   const sixMonthsAgo = `${addDays(today, -185).slice(0, 7)}-01`;
@@ -79,7 +79,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
   const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
-  const askNps = !lastNps || olderThanDays(lastNps.created_at, 90);
+  const askNps = membership.role === "store_admin" && (!lastNps || olderThanDays(lastNps.created_at, 90));
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
   const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 7);
@@ -130,7 +130,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-    {dueSetup && <div className="form-error mb-4" role="alert">O setup do sistema venceu em {formatDay(dueSetup.due_on)}. Se não for pago, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
+    {dueSetup && <div className="form-error mb-4" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {!dueSetup && dueFees.length > 0 && <div className="form-error mb-4" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>}
     {unread.length > 0 && <Link href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>}
     {Boolean(newForms) && <Link href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>}
@@ -142,6 +142,16 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     {salesDrop && <Link href="/loja/relatorios" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). Veja os clientes para nova compra e os materiais de divulgação.</Link>}
     {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
+    <section className="panel mb-3">
+      <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
+      {actions.length === 0
+        ? <p className="side-empty"><CheckCircle2 size={15} /> Nada pendente para a loja agora.</p>
+        : <ul className="action-list">{actions.slice(0, 6).map(({ row, name, tone, title, href, cta }) => <li key={row.id} className={`action-item is-${tone}`}>
+          <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{row.protocol} · {formatCents(row.proposed_sale_amount_cents)}</small></div>
+          <Link href={href} className="button-secondary shrink-0">{cta}</Link>
+        </li>)}</ul>}
+      {actions.length > 6 && <Link href="/loja/solicitacoes?status=acao" className="panel-more">Ver as {actions.length} pendências <ArrowRight size={13} /></Link>}
+    </section>
     <section className="metric-grid" aria-label="Hoje na loja">
       <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
       <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
@@ -149,10 +159,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${(todayPayouts.data ?? []).length} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />
     </section>
     <section className="metric-grid" aria-label="Resumo da loja">
-      <Metric label="Aguardando sua ação" value={actions.length} note="aprovadas ou com pendência" icon={<MessageSquareWarning size={16} />} accent={actions.length > 0} href="/loja/solicitacoes?status=acao" />
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
       <Metric label="Vendas concluídas" value={completed.count ?? 0} note="no crediário CredMaisPay" icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      <Metric label="A receber" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
+      <Metric label="Liberado, aguardando envio" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />
     </section>
 
     {(approvalRate !== null || avgWait !== null) && <p className="page-footnote !mt-0 mb-3">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · resposta da análise em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
@@ -170,9 +179,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
           <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
           <tbody>{recent.rows.map((row) => <tr key={row.id}>
-            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}{row.customer_waiting && row.status === "submitted" ? " · cliente na loja" : ""}</small></td>
+            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}{row.customer_waiting && row.status === "submitted" ? " · cliente na loja" : ""}</small><Link href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td><ApplicationStatus status={row.status} /></td>
+            <td><ApplicationStatus status={row.status} store /></td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
             <td className="text-right"><Link href={`/loja/solicitacoes/${row.id}`} className="table-link">Abrir</Link></td>
           </tr>)}</tbody>
@@ -181,23 +190,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
       <div className="side-stack">
         <section className="panel">
-          <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
-          {actions.length === 0
-            ? <p className="side-empty"><CheckCircle2 size={15} /> Nada pendente para a loja agora.</p>
-            : <ul className="action-list">{actions.slice(0, 6).map(({ row, name, tone, title, href, cta }) => <li key={row.id} className={`action-item is-${tone}`}>
-              <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{row.protocol} · {formatCents(row.proposed_sale_amount_cents)}</small></div>
-              <Link href={href} className="button-secondary shrink-0">{cta}</Link>
-            </li>)}</ul>}
-          {actions.length > 6 && <Link href="/loja/solicitacoes?status=acao" className="panel-more">Ver as {actions.length} pendências <ArrowRight size={13} /></Link>}
-        </section>
-
-        <section className="panel">
           <div className="panel-header"><div><h2>Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay</p></div><Banknote size={16} className="text-muted" /></div>
           {recentPayouts.error && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
           {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={15} /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
           {payouts.length > 0 && <ul className="due-list">{payouts.map((payout) => {
             const sale = saleContexts.get(payout.sale_id);
-            const status = PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+            const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
             return <li key={payout.id}>
               <span className="due-date">{formatDateTime(payout.created_at).slice(0, 5)}</span>
               <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"} · {sale?.protocol ?? ""}</small></span>

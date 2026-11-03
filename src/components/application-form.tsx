@@ -210,6 +210,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     leaving.current = false;
     setMessage(text);
     if (field) {
+      // The field may sit in a collapsed section (e.g. "Mudar os meses").
+      field.closest("details")?.setAttribute("open", "");
       field.scrollIntoView({ behavior: "smooth", block: "center" });
       field.focus({ preventScroll: true });
     } else {
@@ -345,7 +347,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
 
   return <form ref={formRef} className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
-    {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste computador ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
+    {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste aparelho ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     <fieldset disabled={busy} className="application-fieldset">
       <details open={!focus} className={focus ? "data-sections is-collapsible" : "data-sections"}>
       <summary>Precisa corrigir algum dado do cliente ou da proposta? Abrir os campos</summary>
@@ -394,7 +396,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
             <div className="form-field"><label htmlFor="proposed_entry">Entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" aria-invalid={entryTooHigh || undefined} />{entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
             <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: 48 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
             <div className="form-field"><label htmlFor="proposed_payment_frequency">Frequência de pagamento</label><select id="proposed_payment_frequency" name="proposed_payment_frequency" value={paymentFrequency} onChange={(event) => setPaymentFrequency(event.target.value as PaymentFrequency)} required>
-              {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]} · {(defaultPaymentRatesBps[frequency] / 100).toFixed(2).replace(".", ",")}%</option>)}
+              {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}
             </select></div>
             <div className="form-field"><label htmlFor="proposed_first_due_on">Vencimento da primeira parcela</label><input id="proposed_first_due_on" name="proposed_first_due_on" type="date" defaultValue={v("proposed_first_due_on", addDays(today, 30))} min={today} required /></div>
           </div>
@@ -402,12 +404,14 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
             <small>Estimativa da proposta</small>
             {quote ? <>
               <strong>{count} × {currency.format(quote.installmentCents / 100)}</strong>
-              <dl>
+              {commissionRateBps > 0 && <dl>
+                <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>
+              </dl>}
+              <details><summary className="cursor-pointer">Ver cálculo</summary><dl>
                 <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
                 <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
-                {commissionRateBps > 0 && <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>}
-              </dl>
+              </dl></details>
               <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(48, count + 3)])].map((option) => {
                 try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => setInstallmentCount(String(option))}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
               })}</div>
@@ -420,7 +424,6 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
             </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
           </aside>
         </div>
-        <p className="form-hint">O acréscimo incide sobre o valor integral da venda em cada parcela. A entrada reduz o saldo parcelado, mas não altera a base da taxa.</p>
         <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>
       </section>
       </details>
@@ -430,10 +433,16 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
-        <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Arquivos do computador"}</summary><div className="documents-form-grid">
+        <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} />}
           {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} />}
-          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} month={{ name: `bank_month_${number}`, defaultValue: monthBefore(today, number), max: monthBefore(today, 0) }} />)}
+          {showDoc("bank_statement") && <div className="form-microcopy" style={{ gridColumn: "1 / -1" }}>
+            <p>Extratos dos últimos 3 meses ({[1, 2, 3].map((number) => monthLabel(monthBefore(today, number))).join(", ")}). Se um único PDF tiver os 3 meses, anexe o mesmo arquivo nos três campos.</p>
+            <details><summary className="cursor-pointer font-semibold">Mudar os meses</summary><div className="inline-actions mt-2">
+              {[1, 2, 3].map((number) => <label key={number}>Extrato {number} <input className="month-input" aria-label={`Mês do extrato bancário ${number}`} type="month" name={`bank_month_${number}`} defaultValue={monthBefore(today, number)} max={monthBefore(today, 0)} required /></label>)}
+            </div></details>
+          </div>}
+          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} />)}
           {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} />}
           {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} />}
         </div></details>
@@ -494,7 +503,10 @@ async function checkPhoto(file: File) {
   } catch { return ""; }
 }
 
-function FileField({ name, label, required = false, hint, month, phone = false, highlight = false }: {
+/** "outubro de 2026" for a YYYY-MM month (UTC, so server and browser render the same text). */
+const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
+
+function FileField({ name, label, required = false, hint, phone = false, highlight = false }: {
   name: string;
   label: string;
   required?: boolean;
@@ -503,7 +515,6 @@ function FileField({ name, label, required = false, hint, month, phone = false, 
   phone?: boolean;
   /** Requested by the analyst in the last decision. */
   highlight?: boolean;
-  month?: { name: string; defaultValue: string; max: string };
 }) {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
@@ -523,7 +534,6 @@ function FileField({ name, label, required = false, hint, month, phone = false, 
 
   return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""}`}>
     <label className="upload-label" htmlFor={name}>{label}<span>{highlight ? "Pedido pela análise. " : ""}{phone && !file ? "Recebido pelo celular (pode trocar aqui)." : required ? "Obrigatório." : hint ?? "Opcional."}</span></label>
-    {month && <input className="month-input" aria-label={`Mês do ${label.toLowerCase()}`} type="month" name={month.name} defaultValue={month.defaultValue} max={month.max} required />}
     <input id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
     <span id={`${name}-status`} className="upload-status" aria-live="polite">
       {quality && <small className="field-warning">{quality}</small>}

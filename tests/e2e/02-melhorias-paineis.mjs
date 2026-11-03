@@ -139,7 +139,7 @@ try {
     [ADMIN_HOST, "/operador/saude", A, "Histórico de falhas"], [ADMIN_HOST, "/operador/notificacoes?filtro=nao-lidas", A, "Não lidas"], [ADMIN_HOST, "/operador/vencidas", FI, "Exportar CSV"],
     [STORE_HOST, "/loja/simulador", S, "Parcelas possíveis"], [STORE_HOST, "/loja/busca?q=Joana", S, app.protocol], [STORE_HOST, "/loja/historico", S, "Histórico da loja"],
     [STORE_HOST, "/loja/ajuda", S, "Como funciona"], [STORE_HOST, "/loja/solicitacoes?min=100&max=2000", S, "Exportar CSV"], [STORE_HOST, "/loja/clientes?filtro=recorrentes", S, "Recorrentes"],
-    [STORE_HOST, "/loja", S, "Vendas por mês"], [STORE_HOST, "/loja/repasses", S, "Previsão por mês"], [STORE_HOST, "/loja/solicitacoes/nova?valor=1500.00&parcelas=5", S, "1500"],
+    [STORE_HOST, "/loja", S, "Vendas por mês"], [STORE_HOST, "/loja/repasses", S, "Ver quanto vou receber nos próximos meses"], [STORE_HOST, "/loja/solicitacoes/nova?valor=1500.00&parcelas=5", S, "1500"],
   ]) {
     const r = await page(host, path, session);
     check(`abre ${path}`, r.status === 200 && !r.broken && !r.redirected && r.text.includes(mustHave), `HTTP ${r.status}${r.broken ? " erro" : ""}${r.redirected ? " redirecionou" : ""}${r.text.includes(mustHave) ? "" : ` sem “${mustHave}”`}`);

@@ -34,13 +34,13 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   const blockOn = (fee: { due_on: string; created_at: string }) => addDays([fee.due_on, toBrazilDay(fee.created_at)].sort().at(-1)!, Number(settings?.setup_block_days ?? 7) + 1);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, setup de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p></div></div>
-    {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> o setup do sistema está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, taxa de adesão de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p></div></div>
+    {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}
     {error && <ErrorNote>Não foi possível carregar as mensalidades.</ErrorNote>}
 
-    {open.length === 0 && !error && <section className="detail-card mb-3"><p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem o setup e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p></section>}
+    {open.length === 0 && !error && <section className="detail-card mb-3"><p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem a taxa de adesão e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p></section>}
     {open.map((fee) => {
       const overdue = fee.due_on < today;
       const pixActive = Boolean(fee.pix_copy_paste) && isFutureInstant(fee.charge_expires_at);
@@ -65,7 +65,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
 
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico</h2><p>Últimos 36 meses</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
-      {(fees ?? []).length === 0 && !error && <p className="empty-state">Nenhuma cobrança ainda. Setup e mensalidade começam no fim do período grátis.</p>}
+      {(fees ?? []).length === 0 && !error && <p className="empty-state">Nenhuma cobrança ainda. Taxa de adesão e mensalidade começam no fim do período grátis.</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[560px]">
         <thead><tr><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pago em</th></tr></thead>
         <tbody>{fees!.map((fee) => {

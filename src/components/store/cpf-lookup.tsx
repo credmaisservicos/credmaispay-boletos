@@ -42,7 +42,7 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
       </dl>}
       <div className="inline-actions">
         <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={14} /> Nova solicitação</Link>
-        {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver ficha do cliente</Link>}
+        {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
       </div>
       <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
     </div>}

@@ -143,7 +143,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
   return <div className="page-content">
       <div className="page-heading">
-        <div><p className="eyebrow">{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1><p>{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha a ficha e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p></div>
+        <div><p className="eyebrow">{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1><p>{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha os dados do cliente e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p></div>
         <Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="button-secondary">Cancelar</Link>
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}

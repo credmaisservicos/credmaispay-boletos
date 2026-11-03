@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Search, UserRound } from "lucide-react";
+import { Download, FilePlus2, Search, UserRound } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { searchTerm } from "@/lib/queries/applications";
 import { selectByIds } from "@/lib/queries/batch";
@@ -20,7 +20,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     .eq("store_id", storeId).order("full_name", { ascending: true }).limit(1000);
   // Search runs in the database so older customers are found beyond the first 1000.
   const term = searchTerm(rawQuery);
-  if (term) customerQuery = customerQuery.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
+  if (term) customerQuery = customerQuery.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*,phone.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
   const { data: customers, error } = await customerQuery;
   // Proposals of the listed customers only, in batches (responses are capped at max_rows).
   const { data: applications } = await selectByIds<{ id: string; customer_id: string; status: string; created_at: string }>(
@@ -54,7 +54,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   }
   const matched = (customers ?? []).filter((customer) => !q
     || customer.full_name.toLocaleLowerCase("pt-BR").includes(q)
-    || (digits.length >= 3 && customer.cpf.includes(digits)))
+    || (digits.length >= 3 && (customer.cpf.includes(digits) || customer.phone.includes(digits))))
     .filter((customer) => params.filtro === "atraso" ? late.has(customer.id) : params.filtro === "recorrentes" ? (purchases.get(customer.id) ?? 0) >= 2
       : params.filtro === "aniversario" ? customer.birth_date?.slice(5, 7) === today.slice(5, 7)
         : params.filtro === "inativos" ? (latest.get(customer.id)?.created_at ?? customer.created_at) < sixMonthsAgo(today) : true)
@@ -71,8 +71,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja · até 1000 em ordem alfabética</p></div><span className="count-pill">{matched.length}</span></div>
       <form method="get" className="search-form" role="search">
-        <label className="screen-reader-only" htmlFor="customer-search">Buscar por nome ou CPF</label>
-        <input id="customer-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome ou CPF" />
+        <label className="screen-reader-only" htmlFor="customer-search">Buscar por nome, CPF ou celular</label>
+        <input id="customer-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF ou celular" />
         {params.filtro && <input type="hidden" name="filtro" value={params.filtro} />}
         <label className="screen-reader-only" htmlFor="customer-neighborhood">Bairro</label>
         <select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select>
@@ -84,17 +84,19 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{late.size}</span></Link><Link className="filter-chip" href={link({ filtro: "aniversario", pagina: "" })} aria-current={params.filtro === "aniversario" ? "true" : undefined}>Aniversariantes do mês</Link><Link className="filter-chip" href={link({ filtro: "inativos", pagina: "" })} aria-current={params.filtro === "inativos" ? "true" : undefined}>Sem compra há 6 meses</Link></nav>
       {(params.filtro === "aniversario" || params.filtro === "inativos") && <p className="status-explainer px-4">{params.filtro === "aniversario" ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
       {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">{q ? "Nenhum cliente corresponde à busca." : "Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira solicitação."}</p>}
+      {!error && rows.length === 0 && (q
+        ? <div className="empty-state"><p>Nenhum cliente encontrado. Se for a primeira compra, faça uma nova solicitação.</p><Link href="/loja/solicitacoes/nova" className="button-primary mt-4"><FilePlus2 size={14} /> Nova solicitação</Link></div>
+        : <p className="empty-state">Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira solicitação.</p>)}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente</th><th>Contato</th><th>Propostas</th><th>Última proposta</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((customer) => {
           const info = latest.get(customer.id);
           return <tr key={customer.id}>
-            <td><Link href={`/loja/clientes/${customer.id}`} className="row-title"><UserRound size={12} className="mr-1 inline" />{customer.full_name}</Link><small>CPF {hideCpf(customer.cpf)}{spent.get(customer.id) ? ` · comprou ${formatCents(spent.get(customer.id)!)}` : ""}{(purchases.get(customer.id) ?? 0) >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {purchases.get(customer.id)} compras</span>}{late.has(customer.id) && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}</small></td>
+            <td><Link href={`/loja/clientes/${customer.id}`} className="row-title"><UserRound size={12} className="mr-1 inline" />{customer.full_name}</Link><small>CPF {hideCpf(customer.cpf)}{spent.get(customer.id) ? ` · comprou ${formatCents(spent.get(customer.id)!)}` : ""}{(purchases.get(customer.id) ?? 0) >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {purchases.get(customer.id)} compras</span>}{late.has(customer.id) && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}</small><Link href={`/loja/clientes/${customer.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Ver cliente</Link></td>
             <td>{hidePhone(customer.phone)}<small>{[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}{(params.filtro === "aniversario" || params.filtro === "inativos") && customer.phone.replace(/\D/g, "").length >= 10 ? <> · <a className="table-link" target="_blank" rel="noreferrer" href={`https://wa.me/55${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(params.filtro === "aniversario" ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! A ${storeName} preparou uma condição especial para você comprar no crediário este mês. Passe aqui!` : `Olá, ${customer.full_name.split(" ")[0]}! Sentimos sua falta na ${storeName}. Temos novidades e você pode comprar no crediário de novo. Quer ver?`)}`}>WhatsApp</a></> : null}</small></td>
             <td>{info?.count ?? 0}</td>
-            <td>{info ? <><ApplicationStatus status={info.status} /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
-            <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link">Abrir ficha</Link></td>
+            <td>{info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
+            <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link">Ver cliente</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}

@@ -11,9 +11,9 @@ import { counterAcceptContract, type CounterAcceptState } from "@/app/actions/st
 export function CounterAccept({ saleId, body, sha256, verified }: { saleId: string; body: string; sha256: string; verified: boolean }) {
   const [state, action, pending] = useActionState<CounterAcceptState, FormData>(counterAcceptContract, {});
   const [open, setOpen] = useState(false);
-  if (state.ok) return <section className="detail-card"><p className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Contrato aceito no balcão. O aceite ficou registrado com data, hora e aparelho.</p></section>;
+  if (state.ok) return <section className="detail-card" id="aceite"><p className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Contrato aceito no balcão. O aceite ficou registrado com data, hora e aparelho.</p></section>;
 
-  return <section className="detail-card">
+  return <section className="detail-card" id="aceite">
     <div className="form-panel-heading"><span className="form-step"><Tablet size={15} /></span><div><h2>Aceite no balcão</h2><p>O cliente lê e aceita o contrato aqui, no aparelho da loja.</p></div></div>
     {!verified ? <p className="status-explainer">Primeiro confirme o código do cliente no card de verificação (enviado ao celular ou e-mail dele). Depois o aceite no balcão fica disponível por 24 horas.</p>
       : !open ? <button className="button-primary w-full" type="button" onClick={() => setOpen(true)}><FileSignature size={14} /> Entregar o aparelho ao cliente</button>

@@ -143,7 +143,7 @@ try {
   const home = await page(STORE_HOST, "/loja", S);
   check("visão geral da loja mostra desempenho da análise", home.text.includes("das análises aprovadas"));
   const newForm = await page(STORE_HOST, "/loja/solicitacoes/nova", S);
-  check("ficha oferece continuar aqui ou no celular", newForm.text.includes("Continuar aqui") && newForm.text.includes("Continuar no celular"));
+  check("ficha oferece continuar aqui ou no celular", newForm.text.includes("Neste aparelho") && newForm.text.includes("Usar outro celular"));
 } catch (error) {
   check(`execução (${section})`, false, error instanceof Error ? error.stack?.slice(0, 300) : String(error));
 }

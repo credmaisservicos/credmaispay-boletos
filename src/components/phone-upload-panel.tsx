@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Monitor, Smartphone } from "lucide-react";
+import { Paperclip, QrCode } from "lucide-react";
 import { createUploadSession } from "@/app/actions/flow";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type PhoneFile = { object_path: string; mime_type: string; file_size_bytes: number };
 
 /**
- * Two ways to send the documents: "continue here" (file fields on this computer) or "continue on the
+ * Two ways to send the documents: "continue here" (file fields on this device) or "continue on the
  * phone" (QR code). Photos taken on the phone show up here (polling the session files, readable only
  * by this store) and are used in place of the file fields at submit.
  */
@@ -59,9 +59,9 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
   return <div className="phone-panel">
     <div className="upload-mode" role="radiogroup" aria-label="Como enviar os documentos">
       <button type="button" role="radio" aria-checked={mode === "here"} className={mode === "here" ? "is-active" : ""} onClick={() => { setMode("here"); onModeChange?.("here"); }}>
-        <Monitor size={16} /><span><strong>Continuar aqui</strong><small>Anexar os arquivos neste computador</small></span></button>
+        <Paperclip size={16} /><span><strong>Neste aparelho</strong><small>Escolher arquivo ou tirar foto aqui</small></span></button>
       <button type="button" role="radio" aria-checked={mode === "phone"} className={mode === "phone" ? "is-active" : ""} onClick={() => void choosePhone()} disabled={busy}>
-        <Smartphone size={16} /><span><strong>Continuar no celular</strong><small>{busy ? "Gerando o QR code…" : "Tirar as fotos com a câmera (QR code)"}</small></span></button>
+        <QrCode size={16} /><span><strong>Usar outro celular</strong><small>{busy ? "Gerando o QR code…" : "Mostra um QR code para tirar as fotos em outro aparelho"}</small></span></button>
     </div>
     {mode === "phone" && qr && <div className="phone-panel-qr">
       {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}

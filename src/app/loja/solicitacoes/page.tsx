@@ -10,15 +10,17 @@ import { hideCpf } from "@/lib/ui/masks";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
-  { key: "acao", label: "Precisa de ação", statuses: ["needs_information", "approved"] },
+  { key: "acao", label: "Sua vez", statuses: ["needs_information", "approved"] },
   { key: "andamento", label: "Em análise", statuses: ["submitted", "in_review"] },
-  { key: "vendidas", label: "Vendas concluídas", statuses: ["sale_completed"] },
+  { key: "vendidas", label: "Vendidas", statuses: ["sale_completed"] },
   { key: "contrato", label: "Aguardando aceite do contrato", statuses: ["sale_completed"] },
   { key: "expiradas", label: "Aprovação expirada", statuses: ["expired"] },
   { key: "recusadas", label: "Recusadas", statuses: ["rejected"] },
   { key: "canceladas", label: "Canceladas", statuses: ["cancelled"] },
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
+/** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
+const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
@@ -91,9 +93,15 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{allRows.length}</span></div>
       <form method="get" className="search-form" role="search">
-        {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        <details className="!basis-full" open={Boolean(from || to || params.min || params.max || params.quem || params.ordem || !CHIPS.includes(group.key))}>
+        <summary className="cursor-pointer text-[11px] font-semibold text-muted">Mais filtros</summary>
+        <div className="search-form !px-0 !pb-0 mt-2">
+        <label className="screen-reader-only" htmlFor="store-status">Situação</label>
+        <select id="store-status" name="status" defaultValue={group.key}>{[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.key === "todas" ? "Todas as situações" : item.label}</option>)}</select>
         <label className="date-field" title="Criadas a partir de"><span>De</span><input id="store-from" name="de" type="date" defaultValue={from} /></label>
         <label className="date-field" title="Criadas até"><span>Até</span><input id="store-to" name="ate" type="date" defaultValue={to} /></label>
         <label className="screen-reader-only" htmlFor="store-min">Valor mínimo</label><input id="store-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
@@ -102,10 +110,11 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select>
         <label className="screen-reader-only" htmlFor="store-order">Ordenar</label>
         <select id="store-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option><option value="valor">Maior valor</option><option value="cliente">Cliente (A–Z)</option></select>
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        <button className="button-secondary" type="submit">Aplicar filtros</button>
+        </div>
+        </details>
       </form>
-      <FilterChips active={group.key} items={GROUPS.map((item) => ({
+      <FilterChips active={group.key} items={GROUPS.filter((item) => CHIPS.includes(item.key)).map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),
         count: filtered.filter((row) => inGroup(item, row)).length,
       }))} />
@@ -126,9 +135,9 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
               : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
           return <tr key={row.id}>
-            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small></td>
+            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small><Link href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} />}
+            <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}
               {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>

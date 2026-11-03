@@ -26,11 +26,11 @@ export default async function StoreReceivablesPage() {
   const max = Math.max(1, ...months.map((month) => upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0)));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Calendário de recebíveis</h1><p>Quanto a loja recebe em cada mês se os clientes pagarem em dia. Já descontada a comissão da CredMaisPay.</p></div>
-      <div className="inline-actions"><a className="button-secondary" href="/loja/repasses/ofx">Repasses em OFX</a><a className="button-secondary" href="/loja/recebiveis/exportar"><Download size={14} /> Exportar CSV</a><Link className="button-secondary" href="/loja/repasses">Ver repasses</Link></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Quanto vou receber</h1><p>Quanto a loja recebe em cada mês se os clientes pagarem em dia. Já descontada a comissão da CredMaisPay.</p></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/repasses">Ver repasses</Link><details><summary className="button-secondary cursor-pointer">Baixar para o contador</summary><div className="inline-actions mt-2"><a className="button-secondary" href="/loja/repasses/ofx">Repasses em OFX</a><a className="button-secondary" href="/loja/recebiveis/exportar"><Download size={14} /> Exportar CSV</a></div></details></div></div>
     {error && <ErrorNote>Não foi possível calcular os recebíveis.</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo">
-      <Metric label="A receber" value={formatCents(upcomingTotal)} note={`${upcoming.reduce((sum, row) => sum + row.items, 0)} parcela(s) a vencer`} icon={<CalendarClock size={16} />} />
+      <Metric label="Previsto (se os clientes pagarem)" value={formatCents(upcomingTotal)} note={`${upcoming.reduce((sum, row) => sum + row.items, 0)} parcela(s) a vencer`} icon={<CalendarClock size={16} />} />
       <Metric label="Em atraso" value={formatCents(late)} note={`${lateItems} parcela(s) · a CredMaisPay está cobrando`} icon={<AlertTriangle size={16} />} accent={late > 0} />
       <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} />
     </section>
