@@ -24,6 +24,11 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   if (filters.from) exportSearch.set("de", filters.from);
   if (filters.to) exportSearch.set("ate", filters.to);
   const filtering = exportSearch.size > 0 || Boolean(rawQuery);
+  // Quick periods for the most common questions ("quanto recebi este mês?").
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const lastMonthEnd = new Date(Date.parse(`${monthStart}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const lastMonthStart = `${lastMonthEnd.slice(0, 7)}-01`;
   // Aggregated in the database: responses are capped at max_rows.
   const summary = (summaryRows ?? []) as { status: string; payout_count: number; amount_cents: number }[];
   const total = (statuses: string[]) => summary.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
@@ -54,12 +59,18 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     <section className="metric-grid" aria-label="Resumo dos repasses">
       <Metric label="Liberado, aguardando envio" value={formatCents(total(["pending", "processing", "failed"]))} note={`${count(["pending", "processing", "failed"])} repasse(s) em andamento`} icon={<Clock3 size={16} />} accent />
       <Metric label="Já repassado" value={formatCents(total(["completed"]))} note={`${count(["completed"])} repasse(s) concluído(s)`} icon={<CheckCircle2 size={16} />} />
-      <Metric label="Conta de recebimento" value={store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={store?.payout_destination ? maskDestination(store.payout_destination) : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} />
+      <Metric label="Conta de recebimento" value={store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={store?.payout_destination ? `${maskDestination(store.payout_destination)} · para trocar, fale com a CredMaisPay` : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} href="/loja/suporte" />
     </section>
     <p className="mb-3"><Link className="table-link" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{filtering ? `${payouts.length} repasse(s) no filtro · ${formatCents(listedTotal)}` : "Até 500 repasses mais recentes"}</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <nav className="chip-row px-4" aria-label="Períodos">
+        <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
+        <Link className="filter-chip" href={`/loja/repasses?de=${monthStart}&ate=${today}`} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
+        <Link className="filter-chip" href={`/loja/repasses?de=${lastMonthStart}&ate=${lastMonthEnd}`} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
+        <Link className="filter-chip" href="/loja/repasses?status=receber" aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
+      </nav>
       <form method="get" className="search-form payout-filters" role="search">
         <label className="screen-reader-only" htmlFor="payout-search">Buscar cliente ou protocolo</label>
         <input id="payout-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente ou protocolo" />
@@ -80,7 +91,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           const sale = sales.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
           return <tr key={payout.id}>
-            <td>{sale ? <a href={`/loja/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</a> : <strong className="block">Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong className="block">Cliente</strong>}<small>{sale?.protocol}</small><small className="md:!hidden"><strong>{formatCents(payout.amount_cents)}</strong> · {payout.status === "failed" ? "Em revisão" : status.label}</small></td>
             <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
@@ -95,7 +106,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     <div className="settings-columns mt-3">
       <section className="panel">
         <div className="panel-header"><div><h2>Por cliente</h2><p>Repassado nos registros listados acima</p></div></div>
-        {perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={row.name}><span>{index + 1}</span>{row.applicationId ? <a href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</a> : <a>{row.name}</a>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
+        {perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={row.name}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
       </section>
     </div>
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto, descontada proporcionalmente em cada repasse. A loja recebe a entrada e o valor da venda sem acréscimo, menos a comissão, conforme o cliente paga. “Liberado, aguardando envio” é o que o cliente já pagou e a CredMaisPay ainda vai enviar para a sua conta.</p>

@@ -9,11 +9,11 @@ const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: 
 
 /** What the store receives month by month if customers pay (net of the CredMaisPay commission). */
 export default async function StoreReceivablesPage() {
-  const { client } = await requireStoreCan("financeiro");
+  const { client, storeId } = await requireStoreCan("financeiro");
   const [{ data, error }, { data: paid }, { data: benchData }] = await Promise.all([
     client.rpc("store_benchmarks"),
     client.rpc("store_receivables_calendar"),
-    client.from("store_payouts").select("amount_cents, status, created_at").order("created_at", { ascending: false }).limit(1000),
+    client.rpc("payout_summary", { p_store_id: storeId }),
   ]).then(([bench, calendar, payouts]) => [calendar, payouts, bench] as const);
   const bench = benchData as { receivable_30: number; receivable_60: number; receivable_90: number } | null;
   const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, cents: Number(row.cents), items: Number(row.items) }));
@@ -21,7 +21,7 @@ export default async function StoreReceivablesPage() {
   const lateItems = rows.filter((row) => row.late).reduce((sum, row) => sum + row.items, 0);
   const upcoming = rows.filter((row) => !row.late);
   const upcomingTotal = upcoming.reduce((sum, row) => sum + row.cents, 0);
-  const received = (paid ?? []).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const received = ((paid ?? []) as { status: string; amount_cents: number }[]).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const months = [...new Set(upcoming.map((row) => row.month))].slice(0, 24);
   const max = Math.max(1, ...months.map((month) => upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0)));
 
@@ -31,8 +31,8 @@ export default async function StoreReceivablesPage() {
     {error && <ErrorNote>Não foi possível calcular os recebíveis.</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo">
       <Metric label="Previsto (se os clientes pagarem)" value={formatCents(upcomingTotal)} note={`${upcoming.reduce((sum, row) => sum + row.items, 0)} parcela(s) a vencer`} icon={<CalendarClock size={16} />} />
-      <Metric label="Em atraso" value={formatCents(late)} note={`${lateItems} parcela(s) · a CredMaisPay está cobrando`} icon={<AlertTriangle size={16} />} accent={late > 0} />
-      <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} />
+      <Metric label="Em atraso" value={formatCents(late)} note={`${lateItems} parcela(s) · a CredMaisPay está cobrando`} icon={<AlertTriangle size={16} />} accent={late > 0} href={late > 0 ? "/loja/clientes?filtro=atraso" : undefined} />
+      <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} href="/loja/repasses?status=concluidos" />
     </section>
     {bench && <p className="status-explainer mb-3">Previsão de caixa (se os clientes pagarem em dia): até o fim deste mês <strong>{formatCents(Number(bench.receivable_30))}</strong> · em 2 meses <strong>{formatCents(Number(bench.receivable_60))}</strong> · em 3 meses <strong>{formatCents(Number(bench.receivable_90))}</strong>.</p>}
     <section className="panel">
