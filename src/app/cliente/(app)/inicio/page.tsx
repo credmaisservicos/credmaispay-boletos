@@ -36,7 +36,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
 
     <nav className="capp-quick" aria-label="Atalhos">
       <a href="#pagar"><span><Wallet size={20} /></span>Pagar</a>
-      <Link href="/cliente/atendimento?assunto=segunda_via"><span><ReceiptText size={20} /></span>2ª via</Link>
+      <a href="#pagar"><span><ReceiptText size={20} /></span>Boleto</a>
       <Link href="/cliente/atendimento?assunto=renegociacao"><span><RefreshCcw size={20} /></span>Renegociar</Link>
       <Link href="/cliente/atendimento"><span><Headset size={20} /></span>Ajuda</Link>
     </nav>

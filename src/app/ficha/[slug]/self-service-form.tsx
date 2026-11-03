@@ -9,7 +9,7 @@ const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.",
   too_many: "Recebemos fichas demais deste CPF hoje. Fale com a loja.",
   store_not_found: "Esta loja não está disponível.",
-  invalid: "Confira os campos destacados.",
+  invalid: "Confira estes campos:",
 };
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
@@ -25,12 +25,17 @@ export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string
     const form = new FormData(event.currentTarget);
     const data = Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
     setBusy(true); setMessage("");
-    const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, consent: data.consent === "yes" }) });
-    const result = await response.json().catch(() => ({})) as { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
+    let result: { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
+    try {
+      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, consent: data.consent === "yes" }) });
+      result = await response.json().catch(() => ({}));
+    } catch {
+      setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    }
     setBusy(false);
     if (!result.ok || !result.upload_url) {
       const fields = (result.fields ?? []).map((key) => LABELS[key] ?? key).join(", ");
-      setMessage(`${ERRORS[result.error ?? ""] ?? "Não foi possível enviar agora."}${fields ? ` (${fields})` : ""}`);
+      setMessage(`${ERRORS[result.error ?? ""] ?? "Não foi possível enviar agora. Confira a internet e tente de novo, ou fale com a loja no WhatsApp abaixo."}${fields ? ` (${fields})` : ""}`);
       return;
     }
     setUploadUrl(result.upload_url);
@@ -40,7 +45,7 @@ export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string
   if (uploadUrl) return <section className="capp-card capp-done">
     <CheckCircle2 size={40} />
     <h2>Ficha enviada para a {storeName}!</h2>
-    <p className="capp-muted">Agora tire as fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Assim a análise fica mais rápida.</p>
+    <p className="capp-muted">Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida.</p>
     <a className="capp-button" href={uploadUrl}><Camera size={18} /> Enviar fotos dos documentos</a>
     <p className="capp-muted">O link das fotos vale por 3 dias. A loja entra em contato com você.</p>
   </section>;
@@ -52,13 +57,13 @@ export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string
     <label htmlFor="f-cpf">CPF</label>
     <input id="f-cpf" name="cpf" inputMode="numeric" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} placeholder="000.000.000-00" required minLength={14} maxLength={14} />
     <div className="capp-form-row">
-      <div><label htmlFor="f-birth">Nascimento</label><input id="f-birth" name="birth_date" type="date" /></div>
+      <div><label htmlFor="f-birth">Nascimento (opcional)</label><input id="f-birth" name="birth_date" type="date" /></div>
       <div><label htmlFor="f-phone">Celular (WhatsApp)</label><input id="f-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" required /></div>
     </div>
-    <label htmlFor="f-email">E-mail</label>
+    <label htmlFor="f-email">E-mail (opcional)</label>
     <input id="f-email" name="email" type="email" autoComplete="email" />
 
-    <h2 className="capp-form-title">Endereço</h2>
+    <h2 className="capp-form-title">Endereço (opcional)</h2>
     <div className="capp-form-row">
       <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} autoComplete="postal-code" onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
@@ -74,7 +79,7 @@ export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string
       <div><label htmlFor="f-state">UF</label><input id="f-state" name="state" maxLength={2} placeholder="SP" /></div>
     </div>
 
-    <h2 className="capp-form-title">Renda e compra</h2>
+    <h2 className="capp-form-title">Renda e compra (opcional)</h2>
     <div className="capp-form-row">
       <div><label htmlFor="f-job">Profissão</label><input id="f-job" name="occupation" maxLength={120} /></div>
       <div><label htmlFor="f-income">Renda mensal (R$)</label><input id="f-income" name="monthly_income" inputMode="decimal" placeholder="2.500,00" /></div>

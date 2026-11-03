@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Handshake, Mail, MessageCircle, PhoneCall, Send } from "lucide-react";
 import { sendCollectionNow, sendCollectionToAll } from "@/app/actions/collection-send";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { CollectionContactForm } from "@/components/billing/collection-contact";
 import { ErrorNote, Metric } from "@/components/ui";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
@@ -55,7 +56,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       <small className="text-muted">Mensagem com as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</small>
     </form>}
     {error && <ErrorNote>Não foi possível montar a fila de cobrança.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">Ninguém para contatar hoje.</p>}
+    {!error && rows.length === 0 && <p className="empty-state">Ninguém para contatar hoje. Promessas futuras e acordos ativos ficam fora desta lista. <Link className="table-link" href="/operador/vencidas">Ver todas as vencidas</Link></p>}
     <ol className="collect-list">{rows.map((row, index) => {
       const phone = row.phone.replace(/\D/g, "");
       const items = bySale.get(row.sale_id) ?? [];
@@ -77,6 +78,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
           {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><PhoneCall size={14} /> Ligar</a>}
         </div>
+        {canSend && <CollectionContactForm compact saleId={row.sale_id} installmentId={items[0]?.id} returnTo="/operador/cobranca-hoje" today={today} />}
         <details className="collect-details">
           <summary>Parcelas, baixa manual e acordo</summary>
           <ul className="collect-installments">{items.map((item) => {
@@ -87,9 +89,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
             </li>;
           })}</ul>
           <div className="inline-actions mt-2">
-            <Link className="button-secondary" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} /> Fazer acordo</Link>
-            <Link className="button-secondary" href={`/operador/solicitacoes/${row.application_id}#cobranca`}>Registrar contato ou promessa</Link>
-            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
+            <Link className="button-secondary" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} /> Fazer acordo</Link>            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
             <a className="button-secondary" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a>
           </div>
         </details>

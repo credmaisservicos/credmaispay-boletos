@@ -39,7 +39,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string }>;
+  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -162,6 +162,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     <StatusSteps status={application.status} />
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
+    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={`/operador/solicitacoes/${nextId}`} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada.</div>}
     {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
@@ -175,7 +176,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
-    {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Política de crédito; contratos aceitos não mudam).</div>}
+    {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Configurações; contratos aceitos não mudam).</div>}
     {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; registre os boletos de cada parcela.</div>}
     {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
     {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido.</div>}
@@ -276,16 +277,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </div>
 
       <aside className="side-stack">
-        {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
-        <FieldAgentNote client={client} applicationId={application.id} />
-        <AiReviewCard review={aiReview as AiReview | null} />
-        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
-        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
-        {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
-          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
-        </section>}
-        {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
-        {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
         {application.status === "submitted" && <section className="detail-card action-card">
           <h2>Começar análise</h2><p>Assuma este pedido para impedir que outro operador registre uma decisão ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-primary w-full" type="submit">Assumir análise</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
@@ -295,6 +286,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
         </section>}
+        {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
+        <FieldAgentNote client={client} applicationId={application.id} />
+        <AiReviewCard review={aiReview as AiReview | null} />
+        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
+        {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
+        {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
 
         {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
@@ -341,6 +339,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>
         <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
         {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
+        {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
+        </section>}
       </aside>
     </div>
   </div>;

@@ -75,7 +75,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Fila de lembretes</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Política de crédito). Falhas podem ser reagendadas manualmente.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Avisos automáticos de cobrança</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Configurações). Falhas podem ser reagendadas manualmente.</p></div></div>
     <BillingTabs active="lembretes" />
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}

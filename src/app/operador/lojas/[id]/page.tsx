@@ -95,7 +95,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
-      {query.criada && <div className="info-banner">Loja cadastrada. Ela usa o sistema sem custo no período grátis; convide a pessoa responsável para liberar o acesso.</div>}
+      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline" href="#conta">Cadastrar agora</a></div>}
+      {query.criada && <div className="info-banner">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
       {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
@@ -110,7 +111,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
         <Metric label="Repasses" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
       </section>
-      {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo ciclo do cron.</div>}
+      {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo envio.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
       {query.erro === "condicoes" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%, até duas casas) e a mensalidade em reais. Deixe vazio para usar o padrão.</div>}
@@ -198,8 +199,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
         <aside className="grid gap-3">
           <section className={`detail-card ${openFee ? "action-card" : ""}`}>
-            <h2>Setup e mensalidade</h2>
-            {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem o setup ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 9990))}).</p>}
+            <h2>Taxa de adesão e mensalidade</h2>
+            {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem a taxa de adesão ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 9990))}).</p>}
             {(fees ?? []).length > 0 && !openFee && <p>Nada em aberto.{lastFee ? ` Última cobrança: ${feeTitle(lastFee.kind, lastFee.reference_month)} (${FEE_STATUS[lastFee.status]?.label ?? lastFee.status}).` : ""}</p>}
             {openFee && <>
               <p>{feeTitle(openFee.kind, openFee.reference_month)} · {formatCents(Number(openFee.amount_cents))} · vence em {formatDay(openFee.due_on)}</p>
@@ -221,7 +222,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <button className="button-primary" type="submit">Salvar condições</button>
             </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
           </section>
-          <section className="detail-card">
+          <section className="detail-card" id="conta">
             <h2>Conta de recebimento dos repasses</h2>
             <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
             {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
@@ -234,7 +235,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </form>}
           </section>
           {(blocked === true || unblockActive) && <section className={`detail-card ${unblockActive ? "" : "action-card"}`}>
-            <h2>Bloqueio por setup em atraso</h2>
+            <h2>Bloqueio por taxa de adesão em atraso</h2>
             <p>{unblockActive ? `Desbloqueada temporariamente até ${formatDay(controls!.unblocked_until!)}${controls?.unblock_reason ? ` (${controls.unblock_reason})` : ""}.` : "A loja está bloqueada e só acessa Mensalidade e Suporte."}</p>
             {canFinance && <form action={setStoreUnblock} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
               {!unblockActive && <><div className="form-field"><label htmlFor="unblock-until">Liberar até</label><input id="unblock-until" name="until" type="date" min={today} max={addDays(today, 30)} required /></div>
@@ -248,7 +249,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           </section>}
           <section className="detail-card">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
-            {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada por setup em atraso: a loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
+            {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada: adesão em atraso. A loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
             <div className="mt-4">{store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>

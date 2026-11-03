@@ -35,7 +35,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const nextId = ordered.find((row) => row.id !== currentId && row.id !== params.feito)?.id ?? null;
 
   if (!currentId) return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Modo análise</p><h1>Fila vazia</h1><p>Nenhuma solicitação aguardando análise.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Analisar em sequência</p><h1>Fila vazia</h1><p>Nenhuma solicitação aguardando análise.</p></div></div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
     <Link className="button-secondary" href="/operador/fila">Voltar à fila</Link>
   </div>;
@@ -71,7 +71,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
 
   return <div className="page-content analysis-mode">
     <div className="page-heading">
-      <div><p className="eyebrow">Modo análise · {ordered.length} na fila</p><h1>{customer?.full_name ?? "Cliente"}</h1>
+      <div><p className="eyebrow">Analisar em sequência · {ordered.length} na fila</p><h1>{customer?.full_name ?? "Cliente"}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="status-pill status-pending">Cliente aguardando na loja</span>}</p></div>
       <div className="inline-actions">
         <Link className="button-secondary" href={`/operador/solicitacoes/${application.id}`}><ExternalLink size={14} /> Ficha completa</Link>

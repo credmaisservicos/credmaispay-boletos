@@ -33,7 +33,10 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   const fields: Record<PaymentFrequency, string> = { monthly: "monthly_percent", weekly: "weekly_percent", fortnightly: "fortnightly_percent" };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Política de crédito</h1><p>Taxas sugeridas em cada aprovação, conforme a frequência escolhida pela loja.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Configurações</h1><p>Taxas, cobrança, contrato e avisos. Cada quadro salva separado.</p></div></div>
+    <nav className="inline-actions mb-3" aria-label="Seções das configurações">
+      {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="table-link" href={`#${id}`}>{label}</a>)}
+    </nav>
     {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
     {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), os valores, os dias grátis (0 a 365) e os dias para bloqueio (0 a 90).</div>}
@@ -56,7 +59,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <div className="detail-main mb-3">
-      <section className="detail-card">
+      <section className="detail-card" id="taxas">
         <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Taxas padrão por frequência</h2><p>Acréscimo por parcela sobre o valor integral aprovado.</p></div></div>
         <form action={saveDefaultAddonRate} className="decision-form">
           <div className="rates-grid">
@@ -84,7 +87,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       </section>
     </div>
     <div className="settings-columns">
-    <section className="detail-card">
+    <section className="detail-card" id="tarifas">
       <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Comissão e mensalidade das lojas</h2><p>Receitas da CredMaisPay sobre as lojas.</p></div></div>
       <form action={savePlatformFees} className="decision-form">
         <div className="rates-grid">
@@ -98,7 +101,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       </form>
     </section>
 
-    <section className="detail-card">
+    <section className="detail-card" id="cobranca">
       <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; o repasse da loja não muda.</p></div></div>
       <form action={saveCollectionPolicy} className="decision-form">
         <div className="rates-grid">
@@ -111,7 +114,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       </form>
     </section>
 
-    <section className="detail-card">
+    <section className="detail-card" id="carne">
       <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (administradora do crediário) impressos no carnê e no contrato do cliente. Campos vazios não aparecem.</p></div></div>
       <form action={saveBeneficiaryContact} className="decision-form">
         <div className="rates-grid">

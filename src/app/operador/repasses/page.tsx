@@ -44,16 +44,16 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Gerados quando a entrada ou uma parcela é paga (confirmação do banco ou baixa manual). O envio é feito pelo cron com chave de idempotência.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Repasses às lojas</h1><p>Cada parcela ou entrada paga gera um repasse para a loja. O sistema envia sozinho, a cada poucos minutos.</p></div>
       {counts.failed > 0 && <form action={retryFailedPayouts}><button className="button-primary" type="submit"><RotateCcw size={14} /> Reenviar todas as falhas ({counts.failed})</button></form>}</div>
     {params.reenviados && <div className="info-banner" role="status">{params.reenviados} repasse(s) voltaram para a fila de envio.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
-    {params.reenviado && <div className="info-banner">Repasse recolocado na fila. O cron reenvia com a mesma chave; o banco não paga duas vezes.</div>}
+    {params.reenviado && <div className="info-banner">Repasse colocado de novo na fila. O banco não paga duas vezes.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
 
     <section className="metric-grid" aria-label="Resumo dos repasses">
       <Metric label="Falhas" value={counts.failed} note="revisar e reenviar" icon={<AlertTriangle size={16} />} accent={counts.failed > 0} href="/operador/repasses?filtro=falhas" />
-      <Metric label="Pendentes" value={counts.pending} note="aguardando o cron" icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
+      <Metric label="Pendentes" value={counts.pending} note="na fila de envio" icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
       <Metric label="Em processamento" value={counts.processing} note="resultado pelo banco" icon={<Loader2 size={16} />} href="/operador/repasses?filtro=processando" />
       <Metric label="Concluídos" value={counts.completed} note="pagos à loja" icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
     </section>
@@ -75,13 +75,13 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{payout.attempts} tentativa(s)</small></td>
-            <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? <code className="text-[11px]">{payout.last_error_code}</code> : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : "—"}</td>
+            <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? `Erro do banco: ${payout.last_error_code}. Confira o extrato e fale com o suporte.` : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : "—"}</td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
             <td>{(payout.status === "failed" || payout.status === "processing") && <form action={retryStorePayout}><input type="hidden" name="payout_id" value={payout.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> {payout.status === "processing" ? "Reconsultar" : "Reenviar"}</button></form>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Em processamento sem confirmação: confira o extrato no banco antes de reenviar. O reenvio usa a mesma chave de idempotência, então o banco devolve o resultado do primeiro envio em vez de pagar de novo.</p>
+    <p className="page-footnote">Se estiver “Em processamento” há muito tempo, confira o extrato do banco antes de reenviar. O reenvio nunca paga em dobro.</p>
   </div>;
 }

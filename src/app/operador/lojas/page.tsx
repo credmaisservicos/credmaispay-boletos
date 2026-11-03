@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Store } from "lucide-react";
+import { ArrowRight, Search, Store } from "lucide-react";
+import { FilterChips } from "@/components/ui";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { requireOperator } from "@/lib/operator/context";
 
-export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string }> }) {
   const { client } = await requireOperator();
   const [{ data: stores, error }, { data: memberships }, { data: openApplications }, params] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, phone, email, postal_code, address_line, city, state").order("name", { ascending: true }),
@@ -26,20 +27,47 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   }))).filter(Boolean));
   const openByStore = new Map<string, number>();
   for (const row of openApplications ?? []) openByStore.set(row.store_id, (openByStore.get(row.store_id) ?? 0) + 1);
+  // Few stores: search and filter in memory.
+  const filters = [
+    { key: "todas", label: "Todas", test: () => true },
+    { key: "incompleto", label: "Cadastro incompleto", test: (store: NonNullable<typeof stores>[number]) => registrationMissing(store as unknown as StoreRegistrationRow).length > 0 },
+    { key: "bloqueadas", label: "Bloqueadas", test: (store: NonNullable<typeof stores>[number]) => blockedIds.has(store.id) },
+    { key: "inativas", label: "Inativas", test: (store: NonNullable<typeof stores>[number]) => !store.active },
+  ];
+  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const filter = filters.find((item) => item.key === params.filtro) ?? filters[0];
+  const searched = (stores ?? []).filter((store) => !q || [store.name, store.city].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q)));
+  const visible = searched.filter(filter.test);
+  const hrefFor = (key: string) => {
+    const search = new URLSearchParams();
+    if (key !== "todas") search.set("filtro", key);
+    if (rawQuery) search.set("q", rawQuery);
+    const value = search.toString();
+    return value ? `/operador/lojas?${value}` : "/operador/lojas";
+  };
 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a><Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link></div></div>
       {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
       <div className="stores-layout">
         <section className="panel">
-          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{stores?.length ?? 0}</span></div>
+          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{visible.length}</span></div>
           {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
-          {!error && stores?.length === 0 && <p className="empty-state">Cadastre a primeira loja para começar.</p>}
+          <form method="get" className="search-form" role="search">
+            {filter.key !== "todas" && <input type="hidden" name="filtro" value={filter.key} />}
+            <label className="screen-reader-only" htmlFor="store-search">Buscar loja por nome ou cidade</label>
+            <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome ou cidade" />
+            <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+          </form>
+          <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
+          {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda. <Link className="table-link" href="/operador/lojas/nova">Cadastrar loja</Link></p>}
+          {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
           <div className="store-list">
-            {(stores ?? []).map((store) => {
+            {visible.map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
               return <Link href={`/operador/lojas/${store.id}`} className="store-list-item" key={store.id}>
-                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small></span>{registrationMissing(store as unknown as StoreRegistrationRow).length > 0 && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada (setup)" : "Ativa"}</span><ArrowRight size={15} />
+                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small></span>{registrationMissing(store as unknown as StoreRegistrationRow).length > 0 && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : "Ativa"}</span><ArrowRight size={15} />
               </Link>;
             })}
           </div>

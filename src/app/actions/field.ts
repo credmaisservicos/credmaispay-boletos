@@ -36,15 +36,19 @@ const formSchema = z.object({
 });
 
 /** Field agent sends the credit form for a customer to a partner store. The database checks the agent, store, CPF and limits. */
-export async function submitFieldForm(formData: FormData) {
+/** Errors come back to the form with the typed values, so nothing has to be typed again. */
+export type FieldFormState = { error?: string; values?: Record<string, string> };
+
+export async function submitFieldForm(_previous: FieldFormState, formData: FormData): Promise<FieldFormState> {
+  const values = Object.fromEntries([...formData.entries()].filter(([key, item]) => typeof item === "string" && !key.startsWith("$")).map(([key, item]) => [key, String(item).slice(0, 200)]));
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
   const parsed = formSchema.safeParse({
     store: field(formData, "store"), full_name: field(formData, "full_name"), cpf: field(formData, "cpf"),
     birth_date: field(formData, "birth_date"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase(),
   });
-  if (!parsed.success) redirect(`/rua/nova?erro=${encodeURIComponent(String(parsed.error.issues[0]?.path[0] ?? "dados"))}`);
-  if (field(formData, "consent") !== "yes") redirect("/rua/nova?erro=consent");
+  if (!parsed.success) return { error: String(parsed.error.issues[0]?.path[0] ?? "dados"), values };
+  if (field(formData, "consent") !== "yes") return { error: "consent", values };
   const data = parsed.data;
   const token = randomBytes(32).toString("base64url");
   const { data: result, error } = await context.client.rpc("submit_field_pre_application", {
@@ -60,9 +64,9 @@ export async function submitFieldForm(formData: FormData) {
       product: field(formData, "product").slice(0, 200), amount_cents: cents(field(formData, "amount")),
     },
   });
-  if (error) redirect("/rua/nova?erro=envio");
+  if (error) return { error: "envio", values };
   const outcome = result as { id?: string; error?: string; store_name?: string };
-  if (outcome.error || !outcome.id) redirect(`/rua/nova?erro=${outcome.error ?? "envio"}`);
+  if (outcome.error || !outcome.id) return { error: outcome.error ?? "envio", values };
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.

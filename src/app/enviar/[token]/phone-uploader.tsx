@@ -1,23 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, CheckCircle2, LoaderCircle } from "lucide-react";
+import { Camera, CheckCircle2, FileUp, LoaderCircle } from "lucide-react";
 import { compressImage } from "@/lib/ui/image";
 
 const SLOTS = [
   { slot: "identity", label: "RG ou CNH (frente e verso na mesma foto)" },
   { slot: "address", label: "Comprovante de endereço" },
   { slot: "bank_statement_1", label: "Extrato bancário (mês mais recente)" },
-  { slot: "bank_statement_2", label: "Extrato bancário (mês anterior)" },
-  { slot: "bank_statement_3", label: "Extrato bancário (2 meses antes)" },
+  { slot: "bank_statement_2", label: "Extrato do mês anterior (se tiver)" },
+  { slot: "bank_statement_3", label: "Extrato de 2 meses antes (se tiver)" },
   { slot: "payslip", label: "Holerite ou comprovante de renda" },
 ];
 const ERRORS: Record<string, string> = {
-  expired: "O QR code expirou. Peça um novo na loja.", too_large: "Arquivo muito grande (máximo 20 MB).",
+  expired: "Este link de fotos venceu. Fale com a loja (ou com quem te atendeu) para receber outro.", too_large: "Arquivo muito grande (máximo 20 MB).",
   invalid_type: "Envie foto (JPG/PNG) ou PDF.", too_many: "Limite de arquivos atingido.",
 };
 
-/** One button per document: opens the camera, shrinks the photo and sends it. */
+/** One row per document: take a photo or pick a file (gallery or PDF from the bank app); the photo is shrunk and sent. */
 export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token: string; initial: string[]; expiresAt: string; only?: string[] }) {
   const slots = only.length ? SLOTS.filter((item) => only.includes(item.slot)) : SLOTS;
   const [done, setDone] = useState<Set<string>>(new Set(initial));
@@ -34,24 +34,28 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
       body.set("file", file);
       const response = await fetch(`/api/enviar/${token}`, { method: "POST", body });
       const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
-      if (!response.ok || !result.ok) throw new Error(ERRORS[result.error ?? ""] ?? "Não foi possível enviar. Tente de novo.");
+      if (!response.ok || !result.ok) throw new Error(ERRORS[result.error ?? ""] ?? "Não foi possível enviar. Confira a internet e tente de novo.");
       setDone((current) => new Set(current).add(slot));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Falha no envio.");
+      setMessage(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Sem conexão. Confira a internet e tente de novo.");
     } finally {
       setBusy(null);
     }
   }
 
+  const sent = slots.filter((item) => done.has(item.slot)).length;
+  const picker = (slot: string, camera: boolean) => <label className="button-secondary">
+    {busy === slot ? <LoaderCircle size={14} className="spin" /> : camera ? <Camera size={14} /> : <FileUp size={14} />} {camera ? (done.has(slot) ? "Trocar foto" : "Tirar foto") : "Escolher arquivo"}
+    <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} hidden disabled={Boolean(busy)} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+  </label>;
+
   return <div className="phone-upload">
     <ul>{slots.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
       <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {label}</span>
-      <label className="button-secondary">
-        {busy === slot ? <LoaderCircle size={14} className="spin" /> : done.has(slot) ? "Trocar" : "Tirar foto"}
-        <input type="file" accept="image/*,application/pdf" capture="environment" hidden disabled={Boolean(busy)} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-      </label>
+      <span className="inline-actions">{picker(slot, true)}{picker(slot, false)}</span>
     </li>)}</ul>
     {message && <p className="form-error" role="alert">{message}</p>}
-    <p className="form-microcopy">{slots.filter((item) => done.has(item.slot)).length} de {slots.length} enviados · válido até {new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}. Quando terminar, a loja confere e envia a ficha.</p>
+    {sent >= slots.length && <p className="info-banner" role="status">Pronto! Todas as fotos chegaram. Pode fechar esta página.</p>}
+    <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}. Quando terminar, a loja confere as fotos e entra em contato.</p>
   </div>;
 }

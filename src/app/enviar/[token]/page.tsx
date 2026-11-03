@@ -25,8 +25,8 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
   return <main className="portal-page">
     <section className="portal-card">
       <h1>Enviar documentos</h1>
-      {!info ? <p>Este QR code expirou ou não é válido. Peça para a loja gerar outro na tela da ficha.</p> : <>
-        <p>Loja <strong>{info.store_name}</strong>. Tire a foto de cada documento com boa luz, sem cortes. As fotos aparecem na hora na ficha da loja.</p>
+      {!info ? <p>Este link de fotos venceu ou não é válido. Fale com a loja (ou com quem te atendeu) para receber outro.</p> : <>
+        <p>Loja <strong>{info.store_name}</strong>. Tire a foto de cada documento com boa luz, sem cortes, ou escolha o arquivo (foto da galeria ou PDF do app do banco). Obrigatórios: RG ou CNH, comprovante de endereço e um comprovante de renda (holerite ou extrato).</p>
         <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} />
       </>}
     </section>

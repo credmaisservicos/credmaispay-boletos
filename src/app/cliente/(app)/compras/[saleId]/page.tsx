@@ -109,9 +109,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           <li>Os boletos são da CredMaisPay, que administra o crediário. Dúvidas: Atendimento.</li>
         </ul>
       </div>
-      <details className="capp-details" open={purchase.contract.status !== "accepted"}><summary>Ler o contrato</summary><div className="capp-contract">{purchase.contract.body}</div></details>
-      <ListenContract text={purchase.contract.body} />
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
+      <details className="capp-details"><summary>Ler o contrato completo</summary><div className="capp-contract">{purchase.contract.body}</div></details>
+      <ListenContract text={purchase.contract.body} />
       <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
     </section>}
 

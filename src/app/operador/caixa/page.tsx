@@ -31,7 +31,7 @@ export default async function OperatorInboxPage() {
   const counts = [
     { label: "Suporte", value: (tickets ?? []).length, href: "/operador/suporte" },
     { label: "Clientes", value: (requests ?? []).length, href: "/operador/atendimentos" },
-    { label: "Mensagens", value: (messages ?? []).length, href: "/operador/caixa" },
+    { label: "Mensagens", value: (messages ?? []).length, href: "/operador/fila" },
     { label: "Cancelamentos", value: (cancellations ?? []).length, href: "/operador/cancelamentos" },
     { label: "Lembretes", value: (tasks ?? []).length, href: "/operador/tarefas" },
   ];
@@ -39,7 +39,7 @@ export default async function OperatorInboxPage() {
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Caixa de entrada</h1><p>Tudo que espera resposta sua, do mais antigo para o mais novo.</p></div></div>
     <nav className="inbox-counts" aria-label="Resumo">{counts.map((count) => <Link key={count.label} href={count.href} className={count.value ? "has-items" : ""}><strong>{count.value}</strong><span>{count.label}</span></Link>)}</nav>
-    {items.length === 0 ? <div className="empty-state"><Inbox size={22} /><p>Caixa vazia. Nada esperando por você.</p></div>
+    {items.length === 0 ? <div className="empty-state"><Inbox size={22} /><p>Nada esperando por você.</p><Link className="table-link" href="/operador/fila">Ir para a fila de análise</Link></div>
       : <ul className="inbox-list">{items.map((item) => <li key={item.key}><Link href={item.href}>
         <span className="inbox-icon">{item.icon}</span>
         <span className="inbox-main"><small>{item.kind} · {formatDateTime(item.at)}</small><strong>{item.title}</strong><span>{item.detail}</span></span>

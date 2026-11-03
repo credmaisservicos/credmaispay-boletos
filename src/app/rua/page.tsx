@@ -51,11 +51,14 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
         : <div className="capp-list">{panel.team.map((member) => <div key={member.id} className="capp-row">
           <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
             <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
-          <form action={coordinatorSaveSeller}>
-            <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
-            <input type="hidden" name="active" value={member.active ? "false" : "true"} />
-            <button className="capp-link-button" type="submit">{member.active ? "Desativar" : "Reativar"}</button>
-          </form>
+          <details>
+            <summary className="capp-pill">{member.active ? "Desativar" : "Reativar"}</summary>
+            <form action={coordinatorSaveSeller}>
+              <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
+              <input type="hidden" name="active" value={member.active ? "false" : "true"} />
+              <button className="capp-button is-secondary" type="submit">Confirmar: {member.active ? "desativar" : "reativar"} {member.name.split(" ")[0]}</button>
+            </form>
+          </details>
         </div>)}</div>}
       <details className="capp-card">
         <summary className="capp-form-title"><UserPlus size={16} className="inline" /> Adicionar vendedor</summary>

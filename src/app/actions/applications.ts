@@ -329,7 +329,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   revalidatePath(`/operador/solicitacoes/${id.data}`);
   revalidatePath("/loja");
   revalidatePath(`/loja/solicitacoes/${id.data}`);
-  redirect(value(formData, "mode") === "analise" ? `/operador/analise?feito=${id.data}` : `/operador/solicitacoes/${id.data}`);
+  redirect(value(formData, "mode") === "analise" ? `/operador/analise?feito=${id.data}` : `/operador/solicitacoes/${id.data}?decidida=1`);
 }
 
 export async function completeSale(formData: FormData) {

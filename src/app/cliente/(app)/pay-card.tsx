@@ -43,7 +43,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     </div>
     {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} /> {paidText ?? "Paga"}</p>}
     {payable && (isPix
-      ? pix ? <div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" /></div>
+      ? pix ? <><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" /></div><p className="capp-pay-hint">Depois de copiar, abra o app do seu banco, entre em Pix › Pix copia e cola e cole o código.</p></>
         : <p className="capp-pay-note"><Clock3 size={15} /> O Pix da entrada é gerado pela loja na hora da compra. Se precisar, peça no Atendimento.</p>
       : boleto || digitable_line
         ? <div className="capp-pay-actions">

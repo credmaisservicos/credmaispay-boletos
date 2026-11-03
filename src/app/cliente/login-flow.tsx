@@ -22,8 +22,13 @@ export function LoginFlow() {
   async function requestCode(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setMessage("");
-    const response = await fetch("/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
-    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+    let data: { ok?: boolean; error?: string };
+    try {
+      const response = await fetch("/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
+      data = await response.json().catch(() => ({}));
+    } catch {
+      setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    }
     setBusy(false);
     if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível enviar o código agora."); return; }
     setStep("code");
@@ -50,8 +55,13 @@ export function LoginFlow() {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code") ?? "");
     setBusy(true); setMessage("");
-    const response = await fetch("/api/cliente/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, code }) });
-    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+    let data: { ok?: boolean; error?: string };
+    try {
+      const response = await fetch("/api/cliente/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, code }) });
+      data = await response.json().catch(() => ({}));
+    } catch {
+      setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    }
     if (!data.ok) { setBusy(false); setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível entrar."); return; }
     router.replace("/cliente/inicio");
     router.refresh();
@@ -68,10 +78,11 @@ export function LoginFlow() {
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>
     : <form onSubmit={verify} className="capp-form">
-      <label htmlFor="cliente-codigo">Código recebido</label>
+      <p className="capp-toast" role="status">Código enviado para o WhatsApp e o e-mail cadastrados na compra. Pode levar até 1 minuto.</p>
+      <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
       <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" className="capp-code" required autoFocus />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
-      <p className="capp-hint">Se este CPF tiver compras no crediário CredMaisPay, o código chega em instantes. Não chegou? <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Pedir de novo</button></p>
+      <p className="capp-hint">Não chegou depois de 1 minuto? <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Pedir de novo</button></p>
       <p className="capp-hint">Mudou de telefone ou e-mail? Fale com a loja onde comprou para atualizar o cadastro; depois o código chega no contato novo.</p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>;

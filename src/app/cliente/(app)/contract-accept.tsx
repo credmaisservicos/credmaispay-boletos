@@ -19,8 +19,13 @@ export function AppContractAccept({ saleId, sha256 }: { saleId: string; sha256: 
     event.preventDefault();
     setBusy(true); setMessage("");
     const name = String(new FormData(event.currentTarget).get("full_name") ?? "");
-    const response = await fetch("/api/cliente/aceite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, full_name: name, sha256 }) });
-    const data = await response.json().catch(() => ({})) as { result?: string };
+    let data: { result?: string };
+    try {
+      const response = await fetch("/api/cliente/aceite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, full_name: name, sha256 }) });
+      data = await response.json().catch(() => ({}));
+    } catch {
+      setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    }
     setBusy(false);
     if (data.result !== "accepted") { setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
     router.refresh();

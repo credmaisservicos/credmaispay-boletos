@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, AlarmClock, Images, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Undo2, Calculator, Headset, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -50,40 +50,35 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     : area === "operator"
     ? [
       { label: "Hoje", items: [
-        ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/tarefas", label: "Lembretes" }),
+        ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/tarefas", label: "Lembretes" }, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
       ] },
       { label: "Análise de crédito", items: [
         ...mod("Solicitações", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/analise", label: "Analisar em sequência" }, { href: "/operador/solicitacoes", label: "Todas" }),
         ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
       ] },
       { label: "Cobrança e financeiro", items: [
-        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Todas" }, { href: "/operador/cobrancas/lembretes", label: "Lembretes" }),
+        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Todas" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
         ...page("/operador/repasses", "Repasses", Banknote),
-        ...page("/operador/cancelamentos", "Cancelamentos", Undo2),
-        ...page("/operador/mensalidades", "Mensalidades", Receipt),
         ...page("/operador/fechamento", "Fechamento do mês", ScrollText),
       ] },
-      { label: "Lojas e resultados", items: [
-        ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }),
+      { label: "Lojas", items: [
+        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/mensalidades", label: "Mensalidades" }),
+        ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
-        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
-        ...page("/operador/rua", "Equipe de rua", Users),
-        ...page("/operador/demonstracao", "Link de demonstração", Sparkles),
-        ...page("/operador/materiais", "Materiais de divulgação", Images),
-        ...page("/operador/atendimentos", "Atendimento ao cliente", Headset),
-        ...page("/operador/suporte", "Suporte às lojas", LifeBuoy),
-        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
+      ] },
+      { label: "Captação", items: [
+        ...mod("Captação", Users, { href: "/operador/rua", label: "Equipe de rua" }, { href: "/operador/demonstracao", label: "Link de demonstração" }, { href: "/operador/materiais", label: "Materiais" }),
+      ] },
+      { label: "Resultados", items: [
+        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
       { label: "Sistema", items: [
-        ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Política de crédito", admin: true }, { href: "/operador/feriados", label: "Feriados" }),
+        ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Geral", admin: true }, { href: "/operador/feriados", label: "Feriados" }),
         ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
         ...page("/operador/equipe", "Equipe", Users, true),
-        ...page("/operador/avaliacoes", "Avaliações", Star),
-        ...page("/operador/lgpd", "LGPD", ShieldAlert),
-        ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }),
+        ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }, { href: "/operador/lgpd", label: "LGPD" }, { href: "/operador/saude", label: "Saúde do sistema" }),
         ...page("/operador/ajuda", "Ajuda", CircleHelp),
-        ...page("/operador/saude", "Saúde do sistema", Activity),
       ] },
     ]
     : [
@@ -92,7 +87,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, { href: "/loja/consulta", label: "Consultar CPF" }),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         ...page("/loja/produtos", "Produtos e planos", Package),
-        ...mod("Simulador e etiquetas", Calculator, { href: "/loja/simulador", label: "Simulador" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }),
@@ -101,14 +95,15 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] }]),
       { label: "Loja", items: [
         ...page("/loja/perfil", "Dados da loja", Building2),
-        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }),
-        ...page("/loja/avaliacoes", "Avaliações", Star),
-        ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         // Team management is for the store admin only; the page re-checks the role.
         ...page("/loja/equipe", "Equipe", Users, true),
+        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }),
+      ] },
+      { label: "Mais", items: [
+        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/simulador", label: "Simulador" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
+        ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
+        ...page("/loja/avaliacoes", "Avaliações", Star),
         ...page("/loja/historico", "Histórico", History),
-        ...page("/loja/suporte", "Suporte", LifeBuoy),
-        ...mod("Ajuda", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/treinamento", label: "Treinamento" }),
       ] },
     ];
 
@@ -119,7 +114,9 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
   const tabs: Item[] = blocked ? [] : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
-    : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText }, { href: "/loja/clientes", label: "Clientes", icon: UserRound }, { href: "/loja/repasses", label: "Repasses", icon: Banknote }];
+    // Phone bar: Início, Solicitações, Nova, then Repasses for who sees money (Clientes otherwise), Menu.
+    : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
+      storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? { href: "/loja/repasses", label: "Repasses", icon: Banknote } : { href: "/loja/clientes", label: "Clientes", icon: UserRound }];
 
   return <div className={`dashboard-shell${menuOpen ? " menu-open" : ""}`}>
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
