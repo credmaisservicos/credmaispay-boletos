@@ -4,7 +4,9 @@ import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { writeOffInstallment } from "@/app/actions/compliance";
 import { CancelForm } from "@/components/cancel-form";
-import { CollectionContactForm, contactSummary, type CollectionContact } from "@/components/billing/collection-contact";
+import { CollectionContactForm, contactSummary, isOpenPromise, PromiseActions, type CollectionContact } from "@/components/billing/collection-contact";
+import { reverseWriteOff } from "@/app/actions/operator-edits";
+import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -22,7 +24,7 @@ const BUCKETS = [
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string }> }) {
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -51,7 +53,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", overdue.map((item) => item.store_id)),
     selectByIds<{ id: string; phone: string; email: string }>(client, "customers", "id, phone, email", [...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : [])),
     selectByIds<{ installment_id: string; reminder_kind: string; status: string }>(client, "notification_jobs", "installment_id, reminder_kind, status", overdue.map((item) => item.id), "installment_id"),
-    selectByIds<CollectionContact>(client, "collection_contacts", "id, sale_id, installment_id, channel, outcome, promised_on, note, created_at", overdue.map((item) => item.sale_id), "sale_id"),
+    selectByIds<CollectionContact>(client, "collection_contacts", "id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status", overdue.map((item) => item.sale_id), "sale_id"),
   ]);
   // Latest manual collection contact per sale (queue column and the "promises due" metric).
   const lastContact = new Map<string, CollectionContact>();
@@ -68,9 +70,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const visible = searched.filter((row) => row.late >= bucket.min && row.late <= bucket.max);
   const totalCents = overdueSummary ? Number(overdueSummary.amount_cents) : rows.reduce((sum, row) => sum + row.item.amount_cents, 0);
   const totalCount = overdueSummary ? Number(overdueSummary.installment_count) : rows.length;
-  const promisesDue = [...new Set(rows.map((row) => row.item.sale_id))].filter((saleId) => { const contact = lastContact.get(saleId); return contact?.promised_on && contact.promised_on <= today; }).length;
+  const promisesDue = [...new Set(rows.map((row) => row.item.sale_id))].filter((saleId) => { const contact = lastContact.get(saleId); return contact && isOpenPromise(contact) && contact.promised_on! <= today; }).length;
   // Today's agenda: the latest contact of each overdue sale is a promise or a callback due today or earlier.
-  const agenda = [...lastContact.values()].filter((contact) => contact.promised_on && contact.promised_on <= today)
+  const agenda = [...lastContact.values()].filter((contact) => isOpenPromise(contact) && contact.promised_on! <= today)
     .map((contact) => ({ contact, sale: sales.get(contact.sale_id) })).sort((a, b) => a.contact.promised_on!.localeCompare(b.contact.promised_on!));
   const noContact = new Set(rows.filter((row) => !lastContact.has(row.item.sale_id)).map((row) => row.item.sale_id)).size;
   const customersLate = new Set(rows.map((row) => row.sale?.customerId).filter(Boolean)).size;
@@ -87,9 +89,13 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
-    {params.perda && <div className="info-banner" role="status">Parcela baixada como perda. Ela continua na cobrança; um pagamento depois conta como perda recuperada.</div>}
+    {params.perda && <div className="info-banner" role="status">{params.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. Ela continua na cobrança; um pagamento depois conta como perda recuperada."}</div>}
     {params.erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está vencida há 90 dias ou mais.</div>}
-    {params.erro && params.erro !== "contato" && params.erro !== "perda" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
+    {params.erro === "desfazer-perda" && <div className="form-error mb-4" role="alert">Não foi possível desfazer a perda. Informe o motivo e confira se a parcela ainda está em aberto.</div>}
+    {params.promessa && <div className="info-banner" role="status">{params.promessa === "kept" ? "Promessa marcada como cumprida." : "Promessa cancelada."}</div>}
+    {params.erro === "promessa" && <div className="form-error mb-4" role="alert">Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</div>}
+    {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
+    {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
 
     <section className="metric-grid" aria-label="Resumo das vencidas">
       <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
@@ -102,7 +108,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <div className="panel-header"><div><h2>Agenda de cobrança de hoje</h2><p>Promessas de pagamento e retornos combinados até hoje</p></div><span className="count-pill">{agenda.length}</span></div>
       <ul className="action-list">{agenda.map(({ contact, sale }) => <li key={contact.id} className={`action-item ${contact.promised_on! < today ? "is-danger" : "is-info"}`}>
         <div className="min-w-0"><strong>{sale?.customerName ?? "Cliente"} · {contactSummary(contact)}</strong><small>{sale?.protocol}{contact.note ? ` · ${contact.note}` : ""}</small></div>
-        {sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="button-secondary shrink-0">Abrir venda</Link>}
+        <div className="grid shrink-0 gap-1">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="button-secondary">Abrir venda</Link>}{canFinance && <PromiseActions contact={contact} returnTo={hrefFor(bucket.key)} />}</div>
       </li>)}</ul>
     </section>}
 
@@ -129,7 +135,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td className="font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
             <td>{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
             <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
-            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} />{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" confirm={false} />}</td>
+            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}<ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} />{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</td>
           </tr>;
         })}</tbody>
       </table></div>}

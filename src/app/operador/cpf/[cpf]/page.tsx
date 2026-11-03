@@ -6,6 +6,7 @@ import { loadCpfLinks } from "@/lib/operator/customers";
 import { ShieldAlert } from "lucide-react";
 import { setCreditLimit } from "@/app/actions/improvements";
 import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
+import { deleteOperatorCustomerNote, updateOperatorCustomerNote } from "@/app/actions/operator-edits";
 import { CustomerFile } from "@/components/customer-file";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -17,7 +18,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
   if (cpf.length !== 11) notFound();
-  const { client, membership } = await requireOperator();
+  const { client, membership, user } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const [{ data: customers }, { data: restriction }, { data: limit }] = await Promise.all([
     client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at").eq("cpf", cpf),
@@ -26,7 +27,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   ]);
   const customerIds = (customers ?? []).map((row) => row.id);
   const [{ data: notes }, { data: tagRow }, { data: optouts }, { data: references }] = await Promise.all([
-    client.from("operator_customer_notes").select("id, body, created_at").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
+    client.from("operator_customer_notes").select("id, body, created_at, created_by").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
     client.from("operator_customer_tags").select("tags").eq("cpf", cpf).maybeSingle(),
     client.from("contact_optouts").select("channel, reason").eq("cpf", cpf),
     customerIds.length ? client.from("customer_references").select("id, name, phone, relation").in("customer_id", customerIds).order("created_at") : Promise.resolve({ data: [] as { id: string; name: string; phone: string; relation: string }[] }),
@@ -44,12 +45,20 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.limite && <div className="info-banner" role="status">Limite de crédito atualizado.</div>}
     {query.erro === "limite" && <div className="form-error" role="alert">Informe um limite válido em reais.</div>}
     {restriction && <div className="form-error" role="alert"><ShieldAlert size={14} className="mr-1 inline" />CPF na lista interna de restrição desde {formatDateTime(restriction.created_at)}: {restriction.reason}</div>}
-    {(query.nota || query.etiquetas) && <div className="info-banner" role="status">Ficha atualizada.</div>}
+    {(query.nota || query.etiquetas) && <div className="info-banner" role="status">{query.nota === "removida" ? "Nota excluída." : "Ficha atualizada."}</div>}
+    {query.erro === "nota" && <div className="form-error" role="alert">Não foi possível salvar a nota. Só quem escreveu a nota pode editá-la ou excluí-la.</div>}
     <div className="settings-columns mb-3">
         <section className="detail-card">
           <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
           <form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form>
-          <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span></li>)}</ol>
+          <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span>
+            {note.created_by === user.id && <div className="inline-actions">
+              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+                <form action={updateOperatorCustomerNote} className="boleto-form"><input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="id" value={note.id} /><textarea name="body" rows={2} required maxLength={2000} defaultValue={note.body} aria-label="Nota" /><button className="button-primary !min-h-9" type="submit">Salvar nota</button></form>
+              </details>
+              <ConfirmAction action={deleteOperatorCustomerNote} hidden={{ cpf, id: note.id }} label="Excluir" warning="A nota é apagada da ficha." confirmLabel="Confirmo a exclusão da nota" />
+            </div>}
+          </li>)}</ol>
         </section>
         <section className="detail-card">
           <h2>Etiquetas e contato</h2><p>Etiquetas para organizar e pedidos de “não perturbe” (a cobrança pelo sistema respeita).</p>
@@ -80,8 +89,9 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
             <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
             <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={limit ? (Number(limit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
             <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={limit?.reason ?? ""} /></div>
-            <div className="inline-actions"><button className="button-primary" type="submit">Salvar limite</button>{limit && <button className="button-secondary" type="submit" name="remove" value="1">Remover limite</button>}</div>
+            <div className="inline-actions"><button className="button-primary" type="submit">Salvar limite</button></div>
           </form> : <p className="status-explainer">Somente analistas e administradores definem limites.</p>}
+          {canCredit && limit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}
         </section>
     </div>
     <section className="detail-card mb-3" id="mesma-pessoa">

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
+import { operatorCan } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const RELATIONS = ["familiar", "conjuge", "amigo", "trabalho", "vizinho", "outro"] as const;
@@ -65,8 +66,12 @@ export async function createCustomerAnnouncement(formData: FormData) {
 
 export async function deleteCustomerAnnouncement(formData: FormData) {
   const context = await operator();
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/avisos-clientes?erro=permissao");
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("customer_announcements").delete().eq("id", id.data);
+  if (!id.success) redirect("/operador/avisos-clientes?erro=remover");
+  // RLS blocks silently (no error, no row): only a deleted row counts as removed.
+  const { data, error } = await context.client.from("customer_announcements").delete().eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/operador/avisos-clientes?erro=remover");
   revalidatePath("/operador/avisos-clientes");
   redirect("/operador/avisos-clientes?removido=1");
 }

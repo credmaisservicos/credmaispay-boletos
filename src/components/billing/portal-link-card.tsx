@@ -31,8 +31,16 @@ export function PortalLinkCard({ saleId, customerPhone, active }: {
     <form action={create} className="decision-form">
       <input type="hidden" name="sale_id" value={saleId} />
       <label className="cancel-confirm"><input type="checkbox" name="send_email" value="yes" /> Enviar também para o e-mail do cliente</label>
+      {active && <label className="cancel-confirm"><input type="checkbox" required /> Confirmo: o link anterior para de funcionar</label>}
       <button className="button-primary" type="submit" disabled={creating}><Link2 size={14} /> {creating ? "Gerando…" : active ? "Gerar novo link" : "Gerar link do cliente"}</button>
     </form>
-    {active && <form action={revoke} className="mt-2"><input type="hidden" name="sale_id" value={saleId} /><button className="table-link" type="submit" disabled={revoking}>Revogar link</button></form>}
+    {active && <details className="cancel-details mt-2"><summary>Revogar link</summary>
+      <form action={revoke} className="boleto-form">
+        <input type="hidden" name="sale_id" value={saleId} />
+        <p className="form-microcopy !m-0">O cliente não consegue mais abrir o carnê pelo link atual.</p>
+        <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a revogação do link</label>
+        <button className="button-secondary button-danger !min-h-9" type="submit" disabled={revoking}>Revogar link</button>
+      </form>
+    </details>}
   </section>;
 }

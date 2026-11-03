@@ -1,5 +1,6 @@
 import { CalendarOff } from "lucide-react";
 import { addHoliday, removeHoliday } from "@/app/actions/wave2";
+import { ConfirmAction } from "@/components/confirm-action";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -16,6 +17,6 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
     {params.erro && <div className="form-error" role="alert">Não foi possível salvar. Confira a data e o nome.</div>}
     {!canEdit && <p className="status-explainer">Só administradores incluem ou removem feriados.</p>}
     {canEdit && <form action={addHoliday} className="detail-card target-form mb-3"><CalendarOff size={16} /><input name="day" type="date" required /><input name="name" required maxLength={80} placeholder="Nome do feriado" /><button className="button-primary" type="submit">Adicionar</button></form>}
-    <ul className="action-list">{(data ?? []).map((row) => <li key={row.day} className="action-item"><div className="min-w-0"><strong>{formatDay(row.day)}</strong><small>{row.name}</small></div>{canEdit && <form action={removeHoliday}><input type="hidden" name="day" value={row.day} /><button className="table-link" type="submit">Remover</button></form>}</li>)}</ul>
+    <ul className="action-list">{(data ?? []).map((row) => <li key={row.day} className="action-item"><div className="min-w-0"><strong>{formatDay(row.day)}</strong><small>{row.name}</small></div>{canEdit && <ConfirmAction action={removeHoliday} hidden={{ day: row.day }} label="Remover" warning="A loja deixa de ser avisada quando o vencimento cair neste dia." confirmLabel="Confirmo a remoção do feriado" />}</li>)}</ul>
   </div>;
 }

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock3, QrCode, ReceiptText, Search } from "lucide-react";
 import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFeeBoleto } from "@/app/actions/fees";
+import { reopenStoreFee } from "@/app/actions/operator-edits";
 import { CancelForm } from "@/components/cancel-form";
+import { ConfirmAction } from "@/components/confirm-action";
+import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { FEE_STATUS, feeTitle, formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
@@ -20,11 +23,14 @@ const MESSAGES: Record<string, string> = {
   "pix-not_configured": "A integração com o banco CredMaisPay ainda não está configurada.",
   "pix-failed": "O banco não gerou o Pix. Tente novamente.",
   "pix-not_open": "Esta mensalidade não está mais em aberto.",
+  reabrir: "Não foi possível reabrir. Informe o motivo; só mensalidade com baixa manual pode ser reaberta (pagamento pelo banco não).",
+  permissao: "Só o financeiro ou um administrador reabre mensalidades.",
 };
 
 /** Monthly fees CredMaisPay charges each store for using the system. */
-export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string }> }) {
-  const { client } = await requireOperator();
+export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string; reaberta?: string }> }) {
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
@@ -56,6 +62,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     {params.boleto && <div className="info-banner">Boleto registrado na mensalidade.</div>}
     {params.baixa && <div className="info-banner">Mensalidade marcada como paga.</div>}
     {params.cancelado && <div className="info-banner">Mensalidade cancelada.</div>}
+    {params.reaberta && <div className="info-banner" role="status">Mensalidade reaberta. Ela voltou a ser cobrada.</div>}
     {message && <div className="form-error mb-4">{message}</div>}
 
     <section className="metric-grid" aria-label="Resumo das mensalidades">
@@ -91,9 +98,11 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
               {fee.boleto_url ? <a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a> : fee.status === "open" && <details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details>}
             </td>
             <td>{fee.status === "open" ? <div className="grid gap-1">
-              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markStoreFeePaid} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label><label>Observação<input name="note" maxLength={300} /></label><button className="button-primary !min-h-9" type="submit">Confirmar</button></form></details>
+              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markStoreFeePaid} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label><label>Observação<input name="note" maxLength={300} /></label><label className="cancel-confirm"><input type="checkbox" required /> Confirmo que o valor entrou na conta</label><button className="button-primary !min-h-9" type="submit">Confirmar</button></form></details>
               <CancelForm action={cancelStoreFee} hidden={{ fee_id: fee.id }} summary="Cancelar" warning="A fatura deixa de ser cobrada (ex.: isenção combinada com a loja)." button="Cancelar mensalidade" />
-            </div> : "—"}</td>
+            </div> : fee.status === "paid" && fee.paid_method === "manual" && canFinance ? <ConfirmAction action={reopenStoreFee} hidden={{ fee_id: fee.id }} label="Reabrir" warning="Desfaz a baixa manual feita por engano: a mensalidade volta a ficar em aberto. Fica registrado na auditoria." confirmLabel="Confirmo que o pagamento não entrou">
+              <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label>
+            </ConfirmAction> : "—"}</td>
           </tr>;
         })}</tbody>
       </table></div>}

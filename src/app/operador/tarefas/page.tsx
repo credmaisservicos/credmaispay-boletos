@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { AlarmClock, CheckCircle2, RotateCcw, Trash2 } from "lucide-react";
+import { AlarmClock, CheckCircle2, RotateCcw } from "lucide-react";
+import { updateTask } from "@/app/actions/operator-edits";
 import { deleteTask, setTaskDone } from "@/app/actions/operator-tools";
+import { ConfirmAction } from "@/components/confirm-action";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -8,9 +10,11 @@ import { formatDateTime } from "@/lib/ui/labels";
 
 type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null };
 const isPast = (iso: string) => Date.parse(iso) <= Date.now();
+/** "yyyy-mm-ddThh:mm" in Brazil time, for the datetime-local input. */
+const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
 
 /** Personal reminders: follow-ups and calls on a given day (notified when due). */
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ filtro?: string; tarefa?: string; erro?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ filtro?: string; tarefa?: string; editada?: string; erro?: string }> }) {
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const done = params.filtro === "feitas";
@@ -22,7 +26,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Lembretes</h1><p>Retornos e ligações para não esquecer. No horário marcado você recebe um aviso e o lembrete aparece na caixa de entrada.</p></div></div>
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
-    {params.erro && <ErrorNote>Informe o que fazer e quando.</ErrorNote>}
+    {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
+    {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : "Informe o que fazer e quando."}</ErrorNote>}
     <TaskQuickAdd back="/operador/tarefas" />
     <FilterChips active={done ? "feitas" : "abertas"} items={[{ key: "abertas", label: "A fazer", href: "/operador/tarefas" }, { key: "feitas", label: "Feitas", href: "/operador/tarefas?filtro=feitas" }]} />
     {error && <ErrorNote>Não foi possível carregar os lembretes.</ErrorNote>}
@@ -31,7 +36,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <AlarmClock size={16} />
       <div className="min-w-0"><strong>{task.title}</strong><small>{task.done_at ? `Feito em ${formatDateTime(task.done_at)}` : `${isPast(task.due_at) ? "Venceu" : "Para"} ${formatDateTime(task.due_at)}`}{task.application_id ? <> · <Link className="table-link" href={`/operador/solicitacoes/${task.application_id}`}>abrir solicitação</Link></> : null}</small></div>
       <form action={setTaskDone}><input type="hidden" name="id" value={task.id} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} /><button className="button-secondary" type="submit">{task.done_at ? <><RotateCcw size={14} /> Reabrir</> : <><CheckCircle2 size={14} /> Feito</>}</button></form>
-      <form action={deleteTask}><input type="hidden" name="id" value={task.id} /><button className="table-link" type="submit" aria-label="Excluir lembrete"><Trash2 size={14} /></button></form>
+      {!task.done_at && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+        <form action={updateTask} className="boleto-form">
+          <input type="hidden" name="id" value={task.id} />
+          <label>O que fazer<input name="title" defaultValue={task.title} required minLength={2} maxLength={200} /></label>
+          <label>Quando<input name="due_at" type="datetime-local" defaultValue={brDateTime(task.due_at)} required /></label>
+          <button className="button-primary !min-h-9" type="submit">Salvar</button>
+        </form>
+      </details>}
+      <ConfirmAction action={deleteTask} hidden={{ id: task.id }} label="Excluir" warning="O lembrete é apagado e não aparece mais na caixa de entrada." confirmLabel="Confirmo a exclusão do lembrete" />
     </li>)}</ul>
   </div>;
 }

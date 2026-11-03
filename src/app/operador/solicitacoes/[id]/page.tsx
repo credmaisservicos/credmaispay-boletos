@@ -5,6 +5,8 @@ import { ArrowLeft, Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from 
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
+import { reverseWriteOff, withdrawAgreementProposal } from "@/app/actions/operator-edits";
+import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
@@ -39,7 +41,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string }>;
+  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -100,7 +102,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   // Internal CPF restriction (warning only; the decision stays with the analyst) and collection history.
   const [{ data: restriction }, { data: contactRows }] = await Promise.all([
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
-    sale ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+    sale ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
   ]);
   const contacts = (contactRows ?? []) as CollectionContact[];
   const writeOffCutoff = addDays(today, -90);
@@ -164,8 +166,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
     {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={`/operador/solicitacoes/${nextId}`} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
-    {query.perda && <div className="info-banner" role="status">Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada.</div>}
+    {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}
     {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
+    {erro === "desfazer-perda" && <div className="form-error mb-4" role="alert">Não foi possível desfazer a perda. Informe o motivo e confira se a parcela ainda está em aberto.</div>}
+    {query.promessa && <div className="info-banner" role="status">{query.promessa === "kept" ? "Promessa marcada como cumprida." : "Promessa cancelada."}</div>}
+    {erro === "promessa" && <div className="form-error mb-4" role="alert">Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</div>}
+    {erro === "retirar" && <div className="form-error mb-4" role="alert">Não foi possível retirar a proposta. Informe o motivo e confira se ela ainda aguarda o cliente.</div>}
+    {erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
     {overLimit && <div className="form-error" role="alert">Acima do limite manual do CPF: saldo em aberto {formatCents(exposureCents)} + valor financiado proposto {formatCents(proposedFinanced)} passam de {formatCents(Number(creditLimit?.limit_cents ?? 0))}{creditLimit?.reason ? ` (${creditLimit.reason})` : ""}. É um aviso; a decisão é sua.</div>}
     {query.atribuida && <div className="info-banner" role="status">Atribuição atualizada.</div>}
     {query.checklist && <div className="info-banner" role="status">Checklist salvo.</div>}
@@ -241,7 +248,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
                 <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
                 <td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : <span className="text-muted">—</span>}</td>
-                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" confirm={false} />}</div>}</td>
+                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
               </tr>;
             })}
           </tbody></table></div>
@@ -253,10 +260,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
           {query.cobranca === "enviada" && <p className="info-banner" role="status">Cobrança enviada por {query.via}.</p>}
           {query.cobranca === "falhou" && <p className="form-error" role="alert">Não foi enviada: {query.motivo}.</p>}
-          {query.proposta && <p className="info-banner" role="status">Proposta enviada ao cliente (app, WhatsApp e e-mail). Quando ele aceitar, você recebe um aviso e confirma aqui.</p>}
+          {query.proposta === "retirada" && <p className="info-banner" role="status">Proposta retirada. O cliente não pode mais aceitá-la.</p>}
+          {query.proposta && query.proposta !== "retirada" && <p className="info-banner" role="status">Proposta enviada ao cliente (app, WhatsApp e e-mail). Quando ele aceitar, você recebe um aviso e confirma aqui.</p>}
           {query.erro === "proposta" && <p className="form-error" role="alert">Não foi possível criar o acordo da proposta (confira se as parcelas ainda estão em aberto e se não há outro acordo ativo).</p>}
           {(proposals ?? []).filter((row) => ["pending", "accepted"].includes(row.status)).map((row) => <div key={row.id} className="status-explainer">
             Proposta {row.status === "accepted" ? <strong>aceita pelo cliente</strong> : "aguardando o cliente"}: {row.entry_cents > 0 ? `entrada ${formatCents(Number(row.entry_cents))} + ` : ""}{row.installment_count}x {formatCents(Number(row.part_cents))} · total {formatCents(Number(row.total_cents))} · 1ª em {formatDay(row.first_due_on)}
+            {row.status === "pending" && canFinance && <div className="mt-1"><ConfirmAction action={withdrawAgreementProposal} hidden={{ id: row.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Retirar proposta" warning="O cliente não consegue mais aceitar esta proposta. Fica registrado na auditoria." confirmLabel="Confirmo a retirada da proposta"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction></div>}
             {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="button-primary" type="submit">Criar o acordo aceito</button></form>}
           </div>)}
           {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
@@ -268,7 +277,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           </form>}
           {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
-          <CollectionHistory contacts={contacts} />
+          <CollectionHistory contacts={contacts} canManage={canFinance} returnTo={`/operador/solicitacoes/${application.id}`} />
         </section>}
         {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />

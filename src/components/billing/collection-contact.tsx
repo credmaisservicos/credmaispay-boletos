@@ -1,5 +1,7 @@
 import { PhoneCall } from "lucide-react";
 import { recordCollectionContact } from "@/app/actions/operations";
+import { closeCollectionPromise } from "@/app/actions/operator-edits";
+import { ConfirmAction } from "@/components/confirm-action";
 import { addDays } from "@/lib/ui/dates";
 import { formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -14,12 +16,31 @@ export const CONTACT_OUTCOMES: Record<string, string> = {
 export type CollectionContact = {
   id: string; sale_id: string; installment_id: string | null; channel: string; outcome: string;
   promised_on: string | null; note: string | null; created_at: string;
+  /** open (default), kept or cancelled: closed promises no longer raise the broken-promise alert. */
+  promise_status?: string;
 };
+export const PROMISE_STATUS: Record<string, string> = { kept: "cumprida", cancelled: "cancelada" };
+/** A promise or callback date still waiting (not marked kept or cancelled). */
+export const isOpenPromise = (contact: CollectionContact) => Boolean(contact.promised_on) && (contact.promise_status ?? "open") === "open";
 
 /** "Prometeu pagar em 10/12" or "Não atendeu", for the queue column. */
 export function contactSummary(contact: CollectionContact) {
   const base = CONTACT_OUTCOMES[contact.outcome] ?? contact.outcome;
-  return contact.promised_on ? `${base} em ${formatDay(contact.promised_on)}` : base;
+  const closed = PROMISE_STATUS[contact.promise_status ?? ""];
+  return contact.promised_on ? `${base} em ${formatDay(contact.promised_on)}${closed ? ` (${closed})` : ""}` : base;
+}
+
+/** Finance marks an open promise as kept or cancels it (the database re-checks the role). */
+export function PromiseActions({ contact, returnTo }: { contact: CollectionContact; returnTo: string }) {
+  if (!isOpenPromise(contact)) return null;
+  return <div className="inline-actions">
+    <ConfirmAction action={closeCollectionPromise} hidden={{ contact_id: contact.id, status: "kept", return_to: returnTo }} label="Promessa cumprida" warning="A promessa sai da agenda e não gera mais alerta de promessa quebrada." confirmLabel="Confirmo que a promessa foi cumprida">
+      <label>Observação (opcional)<input name="reason" maxLength={300} /></label>
+    </ConfirmAction>
+    <ConfirmAction action={closeCollectionPromise} hidden={{ contact_id: contact.id, status: "cancelled", return_to: returnTo }} label="Cancelar promessa" warning="A promessa sai da agenda e não gera mais alerta. O contato continua no histórico." confirmLabel="Confirmo o cancelamento da promessa">
+      <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label>
+    </ConfirmAction>
+  </div>;
 }
 
 /** Finance/admin records a manual collection contact (the database re-checks the role). */
@@ -43,11 +64,12 @@ export function CollectionContactForm({ saleId, installmentId, returnTo, today, 
 }
 
 /** Contact history of a sale (operator only; RLS hides it from stores). */
-export function CollectionHistory({ contacts }: { contacts: CollectionContact[] }) {
+export function CollectionHistory({ contacts, canManage = false, returnTo = "" }: { contacts: CollectionContact[]; canManage?: boolean; returnTo?: string }) {
   if (!contacts.length) return <p className="text-xs text-muted">Nenhum contato registrado.</p>;
   return <ol className="timeline">{contacts.map((contact) => <li key={contact.id}>
     <strong>{CONTACT_CHANNELS[contact.channel] ?? contact.channel} · {contactSummary(contact)}</strong>
     {contact.note && <span>{contact.note}</span>}
     <small>{formatDateTime(contact.created_at)}</small>
+    {canManage && <PromiseActions contact={contact} returnTo={returnTo} />}
   </li>)}</ol>;
 }

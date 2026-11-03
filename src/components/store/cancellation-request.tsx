@@ -1,4 +1,5 @@
 import { Undo2 } from "lucide-react";
+import { withdrawSaleCancellation } from "@/app/actions/store-edits";
 import { requestSaleCancellation } from "@/app/actions/store-tools";
 import { formatDateTime } from "@/lib/ui/labels";
 
@@ -10,10 +11,13 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive }: 
   const pending = requests.find((request) => request.status === "pending");
   return <section className="detail-card">
     <div className="form-panel-heading"><span className="form-step"><Undo2 size={15} /></span><div><h2>Cancelamento ou devolução</h2><p>Peça à CredMaisPay. Se aprovado, a venda é cancelada e as parcelas deixam de ser cobradas.</p></div></div>
-    {requests.map((request) => <p key={request.id} className="status-explainer">
+    {requests.map((request) => <div key={request.id} className="status-explainer">
       <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
-      {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
-    </p>)}
+      {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : request.status === "withdrawn" ? `Retirado pela loja em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
+      {request.status === "pending" && <details className="mt-1"><summary className="table-link cursor-pointer">Desistir do pedido</summary>
+        <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><button className="button-secondary" type="submit">Confirmar: retirar o pedido</button></form>
+      </details>}
+    </div>)}
     {saleActive && !pending && <details className="mt-1"><summary className="table-link cursor-pointer">Pedir cancelamento ou devolução</summary>
       <form action={requestSaleCancellation} className="decision-form mt-2">
         <input type="hidden" name="sale_id" value={saleId} />

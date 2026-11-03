@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Target, Trophy } from "lucide-react";
+import { deleteGoal } from "@/app/actions/store-edits";
 import { saveGoal } from "@/app/actions/store-tools";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
@@ -44,8 +45,8 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Desempenho por vendedor</h1><p>Solicitações enviadas, aprovações e valor vendido por quem cadastrou a venda. Use como base para comissões.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/loja/equipe">Voltar para a equipe</Link></div></div>
-    {params.meta && <div className="info-banner" role="status">Meta salva.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">Informe uma meta em reais maior que zero.</div>}
+    {params.meta && <div className="info-banner" role="status">{params.meta === "removida" ? "Meta removida." : "Meta salva."}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{params.erro === "remover" ? "Não foi possível remover a meta." : "Informe uma meta em reais maior que zero."}</div>}
     <section className="detail-card mb-3">
       <div className="form-panel-heading"><span className="form-step"><Target size={15} /></span><div><h2>Metas do mês</h2><p>Valor vendido no crediário neste mês. Defina a meta da loja e de cada vendedor.</p></div></div>
       <ul className="goal-list">
@@ -55,6 +56,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
             <div className="goal-head"><strong>{person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
             <div className="progress-line"><span style={{ width: `${pct(goal)}%` }} /></div>
             <form action={saveGoal} className="goal-form">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<input name="target" inputMode="decimal" placeholder="Meta em R$" defaultValue={goal ? (Number(goal.target_cents) / 100).toFixed(2).replace(".", ",") : ""} /><button className="button-secondary" type="submit">Salvar</button></form>
+            {goal && <details className="mt-1"><summary className="table-link cursor-pointer">Remover meta</summary><form action={deleteGoal} className="mt-1">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<button className="table-link" type="submit">Confirmar exclusão</button></form></details>}
           </li>;
         })}
       </ul>

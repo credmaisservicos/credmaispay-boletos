@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
-import { addStoreCustomerNote, saveStoreCustomerTags, setStoreCustomerNoteDone } from "@/app/actions/wave2";
+import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
+import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
 import { CustomerFile } from "@/components/customer-file";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
@@ -15,12 +16,12 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeId, storeName } = await requireStore();
+  const { client, storeId, storeName, user, membership } = await requireStore();
   const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
   if (!customer) notFound();
   const [{ data: notes }, { data: tagRow }, { data: references }] = await Promise.all([
-    client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
+    client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
   ]);
@@ -49,7 +50,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     </section>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" />
     {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Cliente atualizado.</div>}
-    {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : "Não foi possível salvar. Confira o texto."}</div>}
+    {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
     <div className="settings-columns mb-3">
       <section className="detail-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
@@ -60,8 +61,19 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
           <textarea name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
           <button className="button-secondary" type="submit">Salvar</button>
         </form>
-        <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}</small><span>{note.body}</span>
-          {note.remind_on && !note.done && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="back" value={`/loja/clientes/${customer.id}`} /><button className="table-link" type="submit">Marcar como feito</button></form>}</li>)}</ol>
+        <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
+          {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
+            {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
+            <details><summary className="table-link cursor-pointer">Editar</summary>
+              <form action={updateStoreCustomerNote} className="decision-form mt-1">
+                <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
+                <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+                  <div className="form-field"><label htmlFor={`remind-${note.id}`}>Lembrar em (opcional)</label><input id={`remind-${note.id}`} name="remind_on" type="date" defaultValue={note.remind_on ?? ""} /></div></div>
+                <textarea name="body" rows={2} required maxLength={1000} defaultValue={note.body} aria-label="Texto da nota" />
+                <button className="button-secondary" type="submit">Salvar</button>
+              </form></details>
+            <details><summary className="table-link cursor-pointer">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
+          </div>}</li>)}</ol>
       </section>
       <section className="detail-card">
         <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>

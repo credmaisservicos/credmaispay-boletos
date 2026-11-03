@@ -47,6 +47,14 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
 };
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
+  "agreement.proposal_withdrawn": "Proposta de acordo retirada",
+  "announcement.cancelled": "Comunicado cancelado",
+  "announcement.updated": "Comunicado editado",
+  "collection.promise_closed": "Promessa de pagamento encerrada",
+  "customer_announcement.updated": "Aviso do app do cliente editado",
+  "fee.reopened": "Mensalidade reaberta",
+  "installment.write_off_reversed": "Perda desfeita",
+  "sale.cancellation_withdrawn": "Loja desistiu do pedido de cancelamento",
   "application.submitted": "Solicitação enviada para análise",
   "application.review_started": "Operador iniciou a análise",
   "application.approved": "Solicitação aprovada",

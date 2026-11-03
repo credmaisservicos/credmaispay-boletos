@@ -178,7 +178,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <h2>Filiais e acessos de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
             {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
             <ul className="action-list">{branchLinks.map((link) => <li key={link.user_id} className="action-item"><div className="min-w-0"><strong>{link.email}</strong><small>{link.role === "store_admin" ? "Responsável" : "Funcionário"} · usando agora: {link.current_store ?? "—"}</small></div>
-              <form action={revokeBranchAccess}><input type="hidden" name="store_id" value={id} /><input type="hidden" name="user_id" value={link.user_id} /><button className="table-link" type="submit">Remover</button></form></li>)}</ul>
+              <ConfirmAction action={revokeBranchAccess} hidden={{ store_id: id, user_id: link.user_id }} label="Remover" warning="O usuário perde o acesso a esta loja." confirmLabel="Confirmo a remoção do acesso" /></li>)}</ul>
             <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
               <input name="email" type="email" required placeholder="E-mail do usuário de outra loja" aria-label="E-mail" />
               <select name="role" defaultValue="store_admin" aria-label="Papel nesta loja"><option value="store_admin">Responsável</option><option value="store_staff">Funcionário</option></select>

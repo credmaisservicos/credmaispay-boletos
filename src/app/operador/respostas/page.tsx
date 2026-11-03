@@ -1,5 +1,6 @@
 import { MessageSquareText } from "lucide-react";
 import { deleteReplyTemplate, saveReplyTemplate } from "@/app/actions/operator-tools";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 
@@ -28,7 +29,7 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
           <div className="form-field"><label>Texto</label><textarea name="body" defaultValue={reply.body} rows={3} required minLength={2} maxLength={2000} /></div>
           <div className="inline-actions"><button className="button-primary" type="submit">Salvar alterações</button></div>
         </form>
-        <form action={deleteReplyTemplate} className="mt-2"><input type="hidden" name="id" value={reply.id} /><button className="table-link" type="submit">Excluir</button></form>
+        <div className="mt-2"><ConfirmAction action={deleteReplyTemplate} hidden={{ id: reply.id }} label="Excluir" warning="A resposta pronta sai do seletor de toda a equipe." confirmLabel="Confirmo a exclusão da resposta" /></div>
       </details>
     </section>)}</div>
   </div>;

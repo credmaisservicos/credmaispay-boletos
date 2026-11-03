@@ -1,18 +1,26 @@
 import { Megaphone } from "lucide-react";
+import { cancelStoreAnnouncement, updateStoreAnnouncement } from "@/app/actions/operator-edits";
 import { createAnnouncement } from "@/app/actions/operator-tools";
+import { CancelForm } from "@/components/cancel-form";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 
 const SEGMENTS = STORE_SEGMENTS;
+/** "yyyy-mm-ddThh:mm" in Brazil time, for the datetime-local input. */
+const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
+const ERRORS: Record<string, string> = {
+  editar: "Não foi possível salvar. Confira o título e o texto; a nova data só vale para comunicado agendado e precisa ser no futuro.",
+  cancelar: "Não foi possível cancelar. Informe o motivo (3 a 300 caracteres) e confira se o comunicado já não foi cancelado.",
+};
 
 /** Announcements to all stores, a segment or one store: panel notice + optional e-mail, with read count. */
-export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string }> }) {
+export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const [{ data: announcements }, { data: reads }, { data: stores }] = await Promise.all([
-    client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at, visible_from").order("created_at", { ascending: false }).limit(50),
+    client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at, visible_from, notified_at, cancelled_at").order("created_at", { ascending: false }).limit(50),
     client.from("store_announcement_reads").select("announcement_id, store_id"),
     client.from("stores").select("id, name, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(500),
   ]);
@@ -24,7 +32,9 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Comunicados</h1><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p></div></div>
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}
-    {params.erro && <ErrorNote>Confira o título, o texto e o público.</ErrorNote>}
+    {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
+    {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
+    {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><Megaphone size={15} /></span><div><h2>Novo comunicado</h2><p>Ex.: novas taxas, horário de atendimento, campanhas.</p></div></div>
       <form action={createAnnouncement} className="decision-form">
@@ -43,7 +53,21 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     <section className="panel mt-3">
       <div className="panel-header"><div><h2>Enviados</h2><p>Lojas que leram / lojas que receberam</p></div></div>
       {(announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
-        <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p></div>
+        <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
+          {item.cancelled_at ? <span className="status-pill status-declined">Cancelado em {formatDateTime(item.cancelled_at)}</span> : <div className="mt-1 grid gap-1">
+            <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+              <form action={updateStoreAnnouncement} className="boleto-form">
+                <input type="hidden" name="id" value={item.id} />
+                <label>Título<input name="title" defaultValue={item.title} required minLength={3} maxLength={120} /></label>
+                <label>Mensagem<textarea name="body" defaultValue={item.body} rows={4} required minLength={3} maxLength={4000} /></label>
+                {!item.notified_at && <input type="hidden" name="original_from" value={brDateTime(item.visible_from)} />}
+                {!item.notified_at && <label>Publicar em<input name="visible_from" type="datetime-local" defaultValue={brDateTime(item.visible_from)} /></label>}
+                <p className="form-microcopy !m-0">{item.notified_at ? "Já publicado: as lojas veem o texto novo, sem nova notificação." : "Ainda agendado: as lojas são avisadas na data marcada."}</p>
+                <button className="button-primary !min-h-9" type="submit">Salvar alterações</button>
+              </form>
+            </details>
+            <CancelForm action={cancelStoreAnnouncement} hidden={{ id: item.id }} summary="Cancelar comunicado" warning="O comunicado sai do painel das lojas (e, se agendado, não é enviado). Continua aqui no histórico." button="Cancelar comunicado" />
+          </div>}</div>
         <span className="count-pill">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
       </li>)}</ul>}
     </section>

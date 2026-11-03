@@ -40,15 +40,6 @@ export async function addStoreCustomerNote(formData: FormData) {
   redirect(flag(back, "nota=1"));
 }
 
-export async function setStoreCustomerNoteDone(formData: FormData) {
-  const context = await store();
-  const id = z.uuid().safeParse(field(formData, "id"));
-  const back = safeBack(field(formData, "back"), "/loja/clientes");
-  if (id.success) await context.client.from("store_customer_notes").update({ done: true }).eq("id", id.data);
-  revalidatePath(back);
-  redirect(back);
-}
-
 export async function saveStoreCustomerTags(formData: FormData) {
   const context = await store();
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
@@ -97,14 +88,6 @@ export async function postBoard(formData: FormData) {
   if (error) redirect("/loja/mural?erro=1");
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural");
-}
-
-export async function deleteBoardPost(formData: FormData) {
-  const context = await store();
-  const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("store_board_posts").delete().eq("id", id.data);
-  revalidatePath("/loja/mural");
   redirect("/loja/mural");
 }
 

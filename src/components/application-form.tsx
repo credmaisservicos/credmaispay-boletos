@@ -175,7 +175,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
-  function discardDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); }
+  function discardDraft() { if (!window.confirm("Descartar a ficha salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); }
 
   useEffect(() => {
     if (!busy) return;

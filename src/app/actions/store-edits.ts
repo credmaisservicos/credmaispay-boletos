@@ -1,0 +1,135 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
+/** Only relative paths of the store panel (never an external URL). */
+const safeBack = (value: string, fallback: string) => /^\/loja(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
+const NOTE_KINDS = ["nota", "ligacao", "whatsapp", "visita", "retorno"];
+
+async function store(adminOnly = false) {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) redirect("/entrar");
+  if (adminOnly && role !== "store_admin") redirect("/acesso-negado");
+  return context;
+}
+
+// ---- Customer notes (RLS: author or store admin may change or delete) -------------------------
+function noteTarget(formData: FormData) {
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const customerId = z.uuid().safeParse(field(formData, "customer_id"));
+  const back = customerId.success ? `/loja/clientes/${customerId.data}` : "/loja/clientes";
+  if (!id.success || !customerId.success) redirect(flag(back, "erro=nota"));
+  return { id: id.data, customerId: customerId.data, back };
+}
+
+export async function updateStoreCustomerNote(formData: FormData) {
+  const context = await store();
+  const { id, customerId, back } = noteTarget(formData);
+  const kind = field(formData, "kind");
+  const body = field(formData, "body").slice(0, 1000);
+  const remind = /^\d{4}-\d{2}-\d{2}$/.test(field(formData, "remind_on")) ? field(formData, "remind_on") : null;
+  if (!body || !NOTE_KINDS.includes(kind)) redirect(flag(back, "erro=nota"));
+  const { data, error } = await context.client.from("store_customer_notes").update({ kind, body, remind_on: remind }).eq("id", id).eq("customer_id", customerId).select("id");
+  if (error || !data?.length) redirect(flag(back, "erro=nota-permissao"));
+  revalidatePath(back);
+  redirect(flag(back, "nota=1"));
+}
+
+export async function setStoreCustomerNoteDone(formData: FormData) {
+  const context = await store();
+  const { id, customerId, back } = noteTarget(formData);
+  const { data, error } = await context.client.from("store_customer_notes").update({ done: field(formData, "done") !== "no" }).eq("id", id).eq("customer_id", customerId).select("id");
+  if (error || !data?.length) redirect(flag(back, "erro=nota-permissao"));
+  revalidatePath(back);
+  revalidatePath("/loja");
+  redirect(flag(back, "nota=1"));
+}
+
+export async function deleteStoreCustomerNote(formData: FormData) {
+  const context = await store();
+  const { id, customerId, back } = noteTarget(formData);
+  const { data, error } = await context.client.from("store_customer_notes").delete().eq("id", id).eq("customer_id", customerId).select("id");
+  if (error || !data?.length) redirect(flag(back, "erro=nota-permissao"));
+  revalidatePath(back);
+  revalidatePath("/loja");
+  redirect(flag(back, "nota=1"));
+}
+
+// ---- Team board (RLS: author or store admin; pinning is for the store admin) -------------------
+export async function updateBoardPost(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const body = field(formData, "body").slice(0, 1000);
+  if (!id.success || !body) redirect("/loja/mural?erro=1");
+  const { data, error } = await context.client.from("store_board_posts").update({ body }).eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/loja/mural?erro=permissao");
+  revalidatePath("/loja/mural");
+  revalidatePath("/loja");
+  redirect("/loja/mural");
+}
+
+export async function setBoardPostPinned(formData: FormData) {
+  const context = await store(true);
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success) redirect("/loja/mural?erro=permissao");
+  const { data, error } = await context.client.from("store_board_posts").update({ pinned: field(formData, "pinned") === "yes" }).eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/loja/mural?erro=permissao");
+  revalidatePath("/loja/mural");
+  revalidatePath("/loja");
+  redirect("/loja/mural");
+}
+
+export async function deleteBoardPost(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success) redirect("/loja/mural?erro=permissao");
+  const { data, error } = await context.client.from("store_board_posts").delete().eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/loja/mural?erro=permissao");
+  revalidatePath("/loja/mural");
+  revalidatePath("/loja");
+  redirect("/loja/mural");
+}
+
+// ---- Store goals (store admin only, like saveGoal) --------------------------------------------
+export async function deleteGoal(formData: FormData) {
+  const context = await store(true);
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  // Same month and person lookup as saveGoal (RLS limits it to this store).
+  const month = `${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7)}-01`;
+  let query = context.client.from("store_goals").delete().eq("month", month);
+  query = userId.success ? query.eq("user_id", userId.data) : query.is("user_id", null);
+  const { data, error } = await query.select("id");
+  if (error || !data?.length) redirect("/loja/desempenho?erro=remover");
+  revalidatePath("/loja/desempenho");
+  revalidatePath("/loja");
+  redirect("/loja/desempenho?meta=removida");
+}
+
+// ---- Online forms: restore a discarded form ---------------------------------------------------
+export async function restorePreApplication(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success) redirect("/loja/fichas?filtro=todas&erro=1");
+  const { error } = await context.client.rpc("set_pre_application_status", { p_id: id.data, p_status: "new" });
+  if (error) redirect("/loja/fichas?filtro=todas&erro=1");
+  revalidatePath("/loja/fichas");
+  redirect("/loja/fichas?restaurada=1");
+}
+
+// ---- Cancellation request: the store withdraws its own pending request -------------------------
+export async function withdrawSaleCancellation(formData: FormData) {
+  const context = await store();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const back = safeBack(field(formData, "back"), "/loja/solicitacoes");
+  if (!id.success) redirect(flag(back, "erro=desistir-cancelamento"));
+  const { error } = await context.client.rpc("withdraw_sale_cancellation_request", { p_id: id.data });
+  if (error) redirect(flag(back, "erro=desistir-cancelamento"));
+  revalidatePath(back.split("?")[0]);
+  redirect(flag(back, "pedido=desistiu"));
+}

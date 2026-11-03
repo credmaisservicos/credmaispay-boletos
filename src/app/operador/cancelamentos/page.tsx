@@ -39,7 +39,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h2><Undo2 size={15} className="mr-1 inline" />{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</h2>
             <p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</p></div>
-          <span className={`status-pill ${row.status === "pending" ? "status-pending" : row.status === "approved" ? "status-approved" : "status-rejected"}`}>{row.status === "pending" ? "Pendente" : row.status === "approved" ? "Aprovado" : "Recusado"}</span>
+          <span className={`status-pill ${row.status === "pending" ? "status-pending" : row.status === "approved" ? "status-approved" : row.status === "withdrawn" ? "status-review" : "status-rejected"}`}>{row.status === "pending" ? "Pendente" : row.status === "approved" ? "Aprovado" : row.status === "withdrawn" ? "Retirado pela loja" : "Recusado"}</span>
         </div>
         <p className="decision-reason mt-2">{row.reason}</p>
         {row.decision_note && <p className="status-explainer">Nota: {row.decision_note}</p>}
@@ -47,11 +47,9 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
           <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
             <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
           </ConfirmAction>
-          <form action={decideSaleCancellation} className="decision-form">
-            <input type="hidden" name="id" value={row.id} /><input type="hidden" name="approve" value="false" />
+          <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "false" }} label="Recusar" warning="A venda continua ativa e a loja é avisada da recusa." confirmLabel="Confirmo a recusa do pedido">
             <div className="form-field"><label htmlFor={`deny-${row.id}`}>Motivo da recusa para a loja (opcional)</label><input id={`deny-${row.id}`} name="note" maxLength={500} /></div>
-            <div><button className="button-secondary" type="submit">Recusar</button></div>
-          </form>
+          </ConfirmAction>
         </div>}
       </section>;
     })}</div>
