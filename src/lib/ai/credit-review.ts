@@ -27,7 +27,9 @@ Recebe uma proposta de compra parcelada em JSON: valores em centavos, perfil do 
 comprometimento de renda, sinais de atenção do sistema e o histórico de pagamento do mesmo CPF em compras anteriores.
 Dê um parecer para o analista humano: "approve" (aprovar como proposto), "reject" (recusar) ou "request_info"
 (faltam documentos ou dados para decidir). Seja conservador: sem histórico, renda não informada ou parcelas acima de
-30% da renda pedem cautela. Considere só os dados recebidos; não presuma nada sobre gênero, raça, religião, origem
+30% da renda pedem cautela. Sem documento de identidade ("identity"), comprovante de endereço ("address") e algum
+comprovante de renda ("bank_statement", "payslip" ou "income") na lista "documents", o parecer é "request_info".
+Documento em "document_issues" também pede "request_info" ou "reject", nunca "approve". Considere só os dados recebidos; não presuma nada sobre gênero, raça, religião, origem
 ou qualquer característica pessoal. Escreva em português do Brasil, frases curtas, citando os números que pesaram.`;
 
 /** One opinion per application. Returns null when the AI is not configured or the answer could not be used. */
