@@ -49,7 +49,7 @@ async function loadPortal(token: string): Promise<PortalData | null> {
   return (await response.json()) as PortalData | null;
 }
 
-const cnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+const cnpj = (value: string) => value.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5");
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
 
 export default async function CustomerPortalPage({ params }: { params: Promise<{ token: string }> }) {

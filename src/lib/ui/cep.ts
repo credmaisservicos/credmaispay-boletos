@@ -44,7 +44,7 @@ export type CnpjInfo = {
 
 /** Public company data from the Receita Federal registry (BrasilAPI). Only the CNPJ is sent. */
 export async function lookupCnpj(cnpj: string): Promise<CnpjInfo | null> {
-  const digits = cnpj.replace(/\D/g, "");
+  const digits = cnpj.toUpperCase().replace(/[^0-9A-Z]/g, "");
   if (digits.length !== 14) return null;
   try {
     const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, { signal: AbortSignal.timeout(8000) });

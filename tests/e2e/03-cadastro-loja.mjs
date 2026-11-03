@@ -48,6 +48,11 @@ try {
   const created = await rpc(A, "register_store", { p_data: base });
   check("administrador cadastra loja PJ completa", created.ok && typeof created.data === "string", JSON.stringify(created.data).slice(0, 120));
   check("CNPJ duplicado recusado", !(await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-d-${tag}` } })).ok);
+  // Alphanumeric CNPJ (Receita example), typed with punctuation and lower case.
+  const alnum = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa-${tag}`, cnpj: "12.abc.345/01de-35" } });
+  const alnumRow = alnum.ok ? (await get(A, `stores?id=eq.${alnum.data}&select=cnpj`)).data?.[0] : null;
+  check("CNPJ com letras aceito e guardado em maiúsculas", alnumRow?.cnpj === "12ABC34501DE35", JSON.stringify(alnum.data));
+  check("CNPJ com letras e dígito errado recusado", !(await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa2-${tag}`, cnpj: "12ABC34501DE36" } })).ok);
   const pf = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-pf-${tag}`, person_type: "pf", cnpj: "", owner_cpf: "11144477735", legal_name: "Ana Titular QA", responsible_cpf: "" } });
   check("cadastra autônomo com CPF", pf.ok, JSON.stringify(pf.data).slice(0, 120));
   const row = (await get(A, `stores?id=eq.${pf.data}&select=person_type,owner_cpf,responsible_cpf,cnpj`)).data?.[0];

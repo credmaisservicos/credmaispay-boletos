@@ -10,7 +10,7 @@ export async function GET() {
   const since = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at));
   const pdf = textPdf({
     title: "Certificado de loja parceira",
-    body: `A CredMaisPay certifica que\n\n${store.name.toUpperCase()}\n${store.legal_name ?? ""}${store.cnpj ? ` · CNPJ ${store.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}` : ""}\n${store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : ""}\n\né loja parceira credenciada do crediário CredMaisPay desde ${since}.\n\nNesta loja você pode comprar no carnê: faça sua ficha, aguarde a análise de crédito da CredMaisPay e pague as parcelas por boleto, com acompanhamento pelo app do cliente.\n\nPague somente pelos boletos emitidos pela CredMaisPay.`,
+    body: `A CredMaisPay certifica que\n\n${store.name.toUpperCase()}\n${store.legal_name ?? ""}${store.cnpj ? ` · CNPJ ${store.cnpj.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5")}` : ""}\n${store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : ""}\n\né loja parceira credenciada do crediário CredMaisPay desde ${since}.\n\nNesta loja você pode comprar no carnê: faça sua ficha, aguarde a análise de crédito da CredMaisPay e pague as parcelas por boleto, com acompanhamento pelo app do cliente.\n\nPague somente pelos boletos emitidos pela CredMaisPay.`,
     footer: "CredMaisPay · crediário",
   });
   return new Response(Buffer.from(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": "attachment; filename=\"certificado-loja-parceira.pdf\"", "Cache-Control": "no-store" } });

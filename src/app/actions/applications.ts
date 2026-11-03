@@ -12,7 +12,7 @@ import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/pa
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
-import { isValidCnpj } from "@/lib/validation/cnpj";
+import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
 
 const moneyToCents = (value: string) => {
@@ -413,7 +413,7 @@ export async function saveStoreBillingProfile(_previous: StoreProfileState, form
   const values = Object.fromEntries(Object.keys(PROFILE_FIELD_MESSAGES).map((key) => [key, value(formData, key)]));
 
   const storeId = context.membership.store_id;
-  const cnpj = value(formData, "cnpj").replace(/\D/g, "");
+  const cnpj = normalizeCnpj(value(formData, "cnpj"));
   const email = value(formData, "email").trim().toLowerCase();
   const state = value(formData, "state").trim().toUpperCase();
   const profile = z.object({

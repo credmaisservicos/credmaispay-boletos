@@ -5,10 +5,9 @@ import { Building2, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { STORE_SEGMENTS, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
+import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
-const maskCnpj = (value: string) => value.replace(/\D/g, "").slice(0, 14)
-  .replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
 
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
 export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "create" | "edit"; storeId?: string; initial?: RegistrationValues }) {
@@ -22,7 +21,7 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
   async function onCnpj(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     input.value = maskCnpj(input.value);
-    const digits = input.value.replace(/\D/g, "");
+    const digits = normalizeCnpj(input.value);
     if (digits.length !== 14 || input.dataset.lookup === digits) return;
     input.dataset.lookup = digits;
     setLookingUp(true);
@@ -59,7 +58,7 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
       {personType === "pj" && !company && !lookingUp && <p className="form-microcopy mb-2">Digite o CNPJ: o sistema consulta a Receita e preenche razão social, endereço e telefone.</p>}
       <div className="form-grid">
         {field("name", "Nome fantasia (como aparece para o cliente)", { required: true, maxLength: 120 })}
-        {personType === "pj" ? field("cnpj", lookingUp ? "CNPJ (consultando a Receita…)" : "CNPJ", { required: true, inputMode: "numeric", placeholder: "00.000.000/0000-00", onChange: (event: ChangeEvent<HTMLInputElement>) => void onCnpj(event) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
+        {personType === "pj" ? field("cnpj", lookingUp ? "CNPJ (consultando a Receita…)" : "CNPJ", { required: true, autoCapitalize: "characters", placeholder: "00.000.000/0000-00", onChange: (event: ChangeEvent<HTMLInputElement>) => void onCnpj(event) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
         {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
         <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
           <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined}><option value="" disabled>Escolha</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>

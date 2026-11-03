@@ -2,6 +2,7 @@
 
 import { useActionState, type InputHTMLAttributes } from "react";
 import { fillAddressFromCep, lookupCnpj } from "@/lib/ui/cep";
+import { normalizeCnpj } from "@/lib/validation/cnpj";
 import { saveStoreBillingProfile, type StoreProfileState } from "@/app/actions/applications";
 
 type ProfileKey = "name" | "legal_name" | "cnpj" | "phone" | "email" | "postal_code" | "address_line" | "address_number" | "address_complement" | "neighborhood" | "city" | "state";
@@ -29,9 +30,9 @@ export function StoreProfileForm({ store, canEdit }: { store: StoreProfile; canE
       <div className="form-grid">
         <div className="form-field"><label htmlFor="store-trade-name">Nome comercial</label><input id="store-trade-name" value={store.name} readOnly /></div>
         <Field {...field("legal_name")} id="legal-name" label="Razão social" maxLength={180} placeholder="Razão social da empresa" />
-        <Field {...field("cnpj")} id="cnpj" label="CNPJ" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" onChange={(event) => {
+        <Field {...field("cnpj")} id="cnpj" label="CNPJ" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={(event) => {
           // Public Receita data (BrasilAPI) fills the empty fields when the CNPJ is complete.
-          const input = event.currentTarget; const digits = input.value.replace(/\D/g, "");
+          const input = event.currentTarget; const digits = normalizeCnpj(input.value);
           if (digits.length !== 14 || input.dataset.lookup === digits) return;
           input.dataset.lookup = digits;
           void lookupCnpj(digits).then((info) => {

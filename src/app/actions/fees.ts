@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
-import { isValidCnpj } from "@/lib/validation/cnpj";
+import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 
 const field = (formData: FormData, key: string) => {
@@ -101,7 +101,7 @@ export async function saveBeneficiaryContact(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   const parsed = z.object({
     legalName: z.string().max(180),
-    cnpj: z.string().transform((input) => input.replace(/\D/g, "")).refine((input) => input === "" || isValidCnpj(input)),
+    cnpj: z.string().transform(normalizeCnpj).refine((input) => input === "" || isValidCnpj(input)),
     phone: z.string().max(30),
     email: z.union([z.email(), z.literal("")]),
   }).safeParse({ legalName: field(formData, "legal_name"), cnpj: field(formData, "cnpj"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase() });

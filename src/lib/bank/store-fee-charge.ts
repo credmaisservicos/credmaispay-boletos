@@ -23,7 +23,7 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
 
   const month = String(fee.reference_month).slice(0, 7);
   const previous = fee.charge_id ? String(fee.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
-  const cnpj = String(store.cnpj ?? "").replace(/\D/g, "");
+  const cnpj = String(store.cnpj ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   try {
     const charge = await createPixCharge(config, {
       amountCents: Number(fee.amount_cents),

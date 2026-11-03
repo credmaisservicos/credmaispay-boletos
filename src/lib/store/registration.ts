@@ -1,5 +1,5 @@
 import { validCpf } from "@/lib/validation/cpf";
-import { isValidCnpj } from "@/lib/validation/cnpj";
+import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 
 /** Store segments (tipo de loja). Keep in sync with the stores.segment check in the database. */
 export const STORE_SEGMENTS: Record<string, string> = {
@@ -62,7 +62,7 @@ export function validateRegistration(values: RegistrationValues, creating: boole
   const revenue = v("monthly_revenue") ? Math.round(Number(v("monthly_revenue").replace(/\./g, "").replace(",", ".")) * 100) : null;
   const slug = v("slug") || v("name").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const data = {
-    name: v("name"), slug, person_type: type, cnpj: digits(v("cnpj")), owner_cpf: digits(v("owner_cpf")), legal_name: v("legal_name"),
+    name: v("name"), slug, person_type: type, cnpj: normalizeCnpj(v("cnpj")), owner_cpf: digits(v("owner_cpf")), legal_name: v("legal_name"),
     segment: v("segment"), segment_other: v("segment_other"), state_registration: v("state_registration"), opening_date: v("opening_date"),
     monthly_revenue_cents: revenue === null ? "" : String(revenue), responsible_name: v("responsible_name"), responsible_cpf: digits(v("responsible_cpf")),
     responsible_phone: digits(v("responsible_phone")), responsible_email: v("responsible_email"), phone: v("phone"), whatsapp: digits(v("whatsapp")),

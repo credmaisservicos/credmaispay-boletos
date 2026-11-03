@@ -24,7 +24,7 @@ export async function loadLegalInfo(): Promise<LegalInfo> {
 
 export const companyLine = (info: LegalInfo) => [
   info.legal_name ?? "CredMaisPay",
-  info.cnpj ? `CNPJ ${info.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}` : null,
+  info.cnpj ? `CNPJ ${info.cnpj.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5")}` : null,
 ].filter(Boolean).join(", ");
 
 export const contactLine = (info: LegalInfo) => [info.phone, info.email].filter(Boolean).join(" · ") || "pelo suporte no sistema";
