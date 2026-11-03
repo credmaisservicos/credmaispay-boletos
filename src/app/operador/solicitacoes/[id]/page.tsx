@@ -30,6 +30,7 @@ import { ApplicationChat, type ApplicationMessage } from "@/components/applicati
 import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
+import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
@@ -107,7 +108,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
   // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
-  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditLimit }, { data: nextRows }, { data: sameCpf }] = await Promise.all([
+  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditLimit }, { data: nextRows }, { data: sameCpf }, { data: aiReview }] = await Promise.all([
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
@@ -115,6 +116,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
     client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
     client.from("customers").select("id").eq("cpf", customer.cpf),
+    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at").eq("application_id", id).maybeSingle(),
   ]);
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
   let exposureCents = 0;
@@ -274,6 +276,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
       <aside className="side-stack">
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
+        <AiReviewCard review={aiReview as AiReview | null} />
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">

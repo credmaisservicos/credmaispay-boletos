@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-re
 import { startApplicationReview } from "@/app/actions/applications";
 import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
+import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { DocumentViewer, type ViewerDocument } from "@/components/operator/document-viewer";
 import { ApplicationStatus } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -34,7 +35,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
 
   const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, store_notes").eq("id", currentId).maybeSingle();
   if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href="/operador/analise" className="button-secondary">Próxima da fila</Link></div>;
-  const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }] = await Promise.all([
+  const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, city, state, occupation, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("name, city, state").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, mime_type, statement_month").eq("application_id", application.id).eq("active", true).order("document_type").order("statement_month"),
@@ -43,6 +44,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     client.rpc("application_income_commitment", { p_application_id: application.id }),
     client.rpc("application_attention_signals", { p_application_id: application.id }),
     client.from("application_decisions").select("action, reason, created_at").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at").eq("application_id", application.id).maybeSingle(),
   ]);
   const linkedLate = customer ? (await loadCpfLinks(client, customer.cpf)).filter((link) => link.overdue > 0) : [];
   const flagOf = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
@@ -87,6 +89,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {application.store_notes && <p className="status-explainer">Nota da loja: {application.store_notes}</p>}
           {lastDecision && <p className="status-explainer">Última decisão: {lastDecision.action === "needs_information" ? "pedido de informações" : lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
         </section>
+        <AiReviewCard review={aiReview as AiReview | null} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
         {application.status === "submitted" && (canCredit
           ? <form action={startApplicationReview} className="detail-card"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="mode" value="analise" /><button className="button-primary w-full" type="submit">Assumir e analisar</button></form>

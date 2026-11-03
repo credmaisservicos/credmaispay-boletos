@@ -11,6 +11,8 @@ call() {
 }
 
 call /api/cron/notificacoes
+# AI opinion on new applications (and automatic approval of easy cases) only once the Anthropic key is configured.
+grep -qE "^ANTHROPIC_API_KEY=.+" "$ENVF" && call /api/cron/analise-ia
 # Payouts only run once the CredMaisPay Bank key is configured.
 grep -qE "^CREDMAISPAY_BANK_API_KEY=.+" "$ENVF" && call /api/cron/repasses
 # Health check every 10 minutes, carrying the status line of the daily backup.

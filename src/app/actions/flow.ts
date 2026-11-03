@@ -25,6 +25,18 @@ export async function saveApprovalValidity(formData: FormData) {
   redirect("/operador/configuracoes?validade=1#validade");
 }
 
+export async function saveAutoApproval(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  const maxReais = Number(field(formData, "auto_max_reais"));
+  const minPaid = Number(field(formData, "auto_min_paid"));
+  if (!Number.isInteger(maxReais) || maxReais < 0 || maxReais > 100_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes?erro=automatica#automatica");
+  const { error } = await context.client.rpc("set_auto_approval", { p_enabled: formData.get("auto_enabled") === "on", p_max_cents: maxReais * 100, p_min_paid: minPaid });
+  if (error) redirect("/operador/configuracoes?erro=automatica#automatica");
+  revalidatePath("/operador/configuracoes");
+  redirect("/operador/configuracoes?automatica=1#automatica");
+}
+
 // Phone upload session (QR code) -----------------------------------------------------------------------
 
 export async function createUploadSession(): Promise<{ ok: boolean; url?: string; sessionId?: string; message?: string }> {

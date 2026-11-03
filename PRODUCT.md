@@ -87,6 +87,8 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 - Propostas, envio de documento, histórico de versões, recusa e solicitação de complemento.
 - Fila priorizada por cliente esperando na loja, busca, histórico e visão da solicitação.
 - Decisão humana com taxa padrão, condições aprovadas, justificativa e validade.
+- Parecer da IA (Claude) em cada ficha nova: sugere aprovar, recusar ou pedir informações, com os pontos que pesaram. Lê a proposta, a renda, os sinais e o histórico de pagamento do CPF, sem dados pessoais nem documentos.
+- Aprovação automática opcional (Configurações): só quando a IA sugere aprovar, o CPF já pagou o mínimo de parcelas sem atraso, acordo ou baixa, não há sinal de atenção nem documento marcado e o valor financiado está no limite. Usa as condições propostas, a taxa padrão e a validade padrão. Recusas são sempre de uma pessoa.
 - Notificação persistente e Realtime de envio e decisão, sino com não lidas e alertas desktop opcionais.
 - Registro de venda, calendário de parcelas, referência de boleto, lembretes Resend/Evolution e auditoria.
 - Painel de cobrança de loja e de operador.
@@ -95,7 +97,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 
 - Banco/provedor contratado para emitir, cancelar, baixar e conciliar boletos.
 - Conta Resend, remetente verificado, SMTP de Auth e Evolution API configurada.
-- Contrato e credenciais empresariais Serasa, caso a consulta de CPF entre no escopo. A análise segue manual.
+- Contrato com um bureau (SPC, Serasa ou agregador) para consultar CPF/CNPJ na análise. Até lá, a aprovação automática vale só para clientes com histórico interno.
 - VPS, DNS, HTTPS, backups, retenção documental e políticas de acesso de produção.
 
 ## Segurança e operação
