@@ -25,6 +25,11 @@ export default async function StoreHelpPage() {
       { q: "Multa e juros", a: "Ficam com a CredMaisPay e não mudam o seu repasse." },
       { q: "Mensalidade", a: `Depois de ${settings?.trial_days ?? 30} dias grátis: taxa de adesão de ${formatCents(Number(settings?.setup_fee_cents ?? 9990))} e ${monthlyFeeCents > 0 ? `mensalidade de ${formatCents(monthlyFeeCents)}` : "sem mensalidade"}.`, href: "/loja/mensalidade", link: "Mensalidade" },
     ] },
+    { title: "Vender mais", items: [
+      { q: "Mande a simulação ao cliente", a: "No simulador, escolha o produto e toque em “Mandar ao cliente”: o WhatsApp abre com as opções de parcela.", href: "/loja/simulador", link: "Simular parcelas" },
+      { q: "Divulgue a ficha online", a: "O cliente preenche a ficha e manda as fotos de casa. Crie um link por vendedor ou rede social para saber de onde vêm as fichas.", href: "/loja/divulgacao", link: "Link e cartaz" },
+      { q: "Chame quem pode comprar de novo", a: "Clientes que pagam em dia aparecem em “Prontos para nova compra”, com a mensagem pronta para o WhatsApp.", href: "/loja/recompra", link: "Clientes para nova compra" },
+    ] },
     { title: "Dúvidas e suporte", items: [
       { q: "Falar com a CredMaisPay", a: "Abra um chamado (também pela tela da solicitação).", href: "/loja/suporte", link: "Suporte" },
       { q: "Contato", a: [settings?.support_phone, settings?.support_email].filter(Boolean).join(" · ") || "Pelo suporte no sistema." },

@@ -47,6 +47,17 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
 };
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
+  "lgpd.self_export": "Cliente baixou os próprios dados (LGPD)",
+  "application.transferred": "Solicitação transferida de responsável",
+  "sale.cancellation_decided": "Pedido de cancelamento decidido",
+  "fee.created": "Cobrança do sistema gerada",
+  "payout.created": "Repasse gerado",
+  "payout.failed": "Repasse com falha no envio",
+  "store.payout_changed": "Conta de repasse alterada",
+  "sessions.ended": "Sessões encerradas",
+  "lgpd.anonymized": "Dados anonimizados (LGPD)",
+  "agreement.proposal_accepted": "Proposta de acordo aceita",
+  "customer.rating": "Cliente avaliou a loja",
   "agreement.proposal_withdrawn": "Proposta de acordo retirada",
   "announcement.cancelled": "Comunicado cancelado",
   "announcement.updated": "Comunicado editado",

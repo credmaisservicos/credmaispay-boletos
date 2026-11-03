@@ -1716,3 +1716,19 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #2b3a5
   .table-link, .row-title { display: inline-block; padding-block: 9px; }
   .info-banner a { display: inline-block; padding-block: 8px; }
 }
+
+/* Operator: store list and its page layout (classes were used without styles). */
+.stores-layout { display: grid; gap: 14px; margin: 0 4px; }
+.store-list { display: grid; gap: 6px; padding: 0 11px 12px; }
+.store-list-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; background: var(--surface); }
+.store-list-item:hover { border-color: var(--brand); }
+.store-list-item > svg:last-child { flex: none; margin-left: auto; color: var(--muted); }
+.store-avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--surface-soft); color: var(--brand); }
+.store-list-main { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.store-list-main strong { font-size: 14px; }
+.store-list-main small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.status-cancelled { background: #eef1f5; color: #4b5563; }
+@media (max-width: 640px) {
+  .store-list-item { flex-wrap: wrap; }
+  .store-list-main { flex-basis: calc(100% - 52px); }
+}
