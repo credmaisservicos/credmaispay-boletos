@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { FilePlus2, Phone, Users } from "lucide-react";
+import { FilePlus2, Phone, UserPlus, Users } from "lucide-react";
+import { coordinatorSaveSeller } from "@/app/actions/field";
 import { requireRole } from "@/lib/auth/access";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
 type Form = { id: string; created_at: string; name: string; store: string; agent: string; amount_cents: number | null; pre_status: string; application_status: string | null; sale_cents: number | null; sale_status: string | null };
-type Member = { id: string; name: string; active: boolean; rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number };
+type Member = { id: string; name: string; phone: string | null; active: boolean; rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number };
 type Late = { customer: string; phone: string; store: string; agent: string; days: number; count: number; amount_cents: number };
 type Panel = {
-  me: { name: string; kind: "coordinator" | "seller"; rate_bps: number; override_bps: number };
+  me: { name: string; kind: "coordinator" | "seller"; rate_bps: number; override_bps: number; seller_rate_bps: number };
   team: Member[]; forms: Form[]; late: Late[];
   commission: { pending_cents: number; month_cents: number; paid_cents: number };
 };
@@ -25,8 +26,11 @@ function stage(form: Form): { label: string; tone: string } {
 }
 
 /** Street team home: commission, the team (coordinator), the forms sent and the late customers. */
-export default async function FieldHome() {
+const TEAM_MESSAGES: Record<string, string> = { ok: "Equipe atualizada. Quem é novo recebe um e-mail para criar a senha.", dados: "Confira o nome e o e-mail.", outro: "Este e-mail já é usado em outro painel. Use outro e-mail.", erro: "Não foi possível salvar. Tente de novo." };
+
+export default async function FieldHome({ searchParams }: { searchParams: Promise<{ equipe?: string }> }) {
   const { client } = await requireRole(["field_agent"]);
+  const { equipe } = await searchParams;
   const { data, error } = await client.rpc("field_panel");
   if (error || !data) return <section className="capp-card"><p role="alert">Não foi possível carregar seu painel. Tente de novo em instantes.</p></section>;
   const panel = data as Panel;
@@ -42,11 +46,27 @@ export default async function FieldHome() {
 
     {coordinator && <section className="capp-section">
       <div className="capp-section-head"><h2><Users size={16} className="inline" /> Minha equipe</h2></div>
-      {panel.team.length === 0 ? <p className="capp-empty">Nenhum vendedor na sua equipe ainda. Peça à CredMaisPay para cadastrar.</p>
+      {equipe && <p className={`capp-toast ${equipe === "ok" ? "" : "is-bad"}`} role="status">{TEAM_MESSAGES[equipe] ?? TEAM_MESSAGES.erro}</p>}
+      {panel.team.length === 0 ? <p className="capp-empty">Nenhum vendedor na sua equipe ainda. Adicione abaixo.</p>
         : <div className="capp-list">{panel.team.map((member) => <div key={member.id} className="capp-row">
-          <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (inativo)"}</strong>
+          <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
             <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
+          <form action={coordinatorSaveSeller}>
+            <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
+            <input type="hidden" name="active" value={member.active ? "false" : "true"} />
+            <button className="capp-link-button" type="submit">{member.active ? "Desativar" : "Reativar"}</button>
+          </form>
         </div>)}</div>}
+      <details className="capp-card">
+        <summary className="capp-form-title"><UserPlus size={16} className="inline" /> Adicionar vendedor</summary>
+        <form action={coordinatorSaveSeller} className="capp-form">
+          <label htmlFor="s-name">Nome</label><input id="s-name" name="full_name" required minLength={3} maxLength={120} />
+          <label htmlFor="s-email">E-mail (ele recebe o convite)</label><input id="s-email" name="email" type="email" required />
+          <label htmlFor="s-phone">Celular</label><input id="s-phone" name="phone" type="tel" inputMode="tel" />
+          <p className="capp-muted">Comissão do vendedor: {percent(panel.me.seller_rate_bps)} de cada venda (definida pela CredMaisPay).</p>
+          <button className="capp-button" type="submit">Adicionar vendedor</button>
+        </form>
+      </details>
     </section>}
 
     <section className="capp-section">

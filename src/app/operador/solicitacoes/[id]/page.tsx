@@ -31,6 +31,7 @@ import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
+import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
@@ -276,6 +277,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
       <aside className="side-stack">
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
+        <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} />
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}

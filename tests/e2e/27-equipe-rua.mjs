@@ -95,6 +95,20 @@ try {
   const after = (await service("GET", `/rest/v1/field_commissions?sale_id=eq.${sale.id}&select=agent_id,status`)).data ?? [];
   check("venda cancelada cancela comissão não paga e mantém a paga", after.find((c) => c.agent_id === seller.id)?.status === "cancelled" && after.find((c) => c.agent_id === coord.id)?.status === "paid", JSON.stringify(after));
 
+  // Coordinator manages the own team; the seller rate comes from the admin.
+  check("analista não define comissão dos vendedores do coordenador", !(await rpc(analyst.session, "set_field_seller_rate", { p_coordinator_id: coord2.id, p_rate_bps: 250 })).ok);
+  check("admin define comissão dos vendedores do coordenador", (await rpc(A, "set_field_seller_rate", { p_coordinator_id: coord2.id, p_rate_bps: 250 })).ok);
+  const recruit = await makeUser("rua-recruta");
+  check("coordenador adiciona vendedor na equipe", (await rpc(coord2.session, "coordinator_save_seller", { p_user_id: recruit.id, p_full_name: `Recruta QA ${tag}`, p_phone: null, p_active: true })).ok);
+  const recruitRow = (await service("GET", `/rest/v1/field_agents?user_id=eq.${recruit.id}&select=coordinator_id,commission_rate_bps,kind`)).data?.[0];
+  check("vendedor do coordenador entra com a comissão definida pelo admin", recruitRow?.coordinator_id === coord2.id && recruitRow?.commission_rate_bps === 250 && recruitRow?.kind === "seller", JSON.stringify(recruitRow));
+  check("coordenador não altera vendedor de outra equipe", !(await rpc(coord2.session, "coordinator_save_seller", { p_user_id: seller.id, p_full_name: "Troca QA", p_phone: null, p_active: false })).ok);
+  check("vendedor não adiciona vendedor", !(await rpc(seller.session, "coordinator_save_seller", { p_user_id: randomUUID(), p_full_name: "Outro QA", p_phone: null, p_active: true })).ok);
+  check("coordenador não adiciona usuário de loja", !(await rpc(coord2.session, "coordinator_save_seller", { p_user_id: st.id, p_full_name: "Loja QA", p_phone: null, p_active: true })).ok);
+  check("coordenador desativa vendedor da equipe", (await rpc(coord2.session, "coordinator_save_seller", { p_user_id: recruit.id, p_full_name: `Recruta QA ${tag}`, p_phone: null, p_active: false })).ok
+    && (await rpc(recruit.session, "field_panel")).ok === false);
+  check("analista vê na ficha quem trouxe o cliente", (await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, analyst.session)).includes(`Cliente trazido pela equipe de rua: <strong>Vendedor QA ${tag}</strong>`));
+
   const home = await page(STORE_HOST, "/rua", seller.session);
   check("tela /rua do vendedor", home.includes("Fichas enviadas") && home.includes(name), home.slice(0, 200));
   check("tela de nova ficha lista a loja", (await page(STORE_HOST, "/rua/nova", seller.session)).includes(`Loja Teste QA Rua ${tag}`));

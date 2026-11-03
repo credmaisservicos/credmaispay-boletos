@@ -103,8 +103,39 @@ export async function saveFieldAgent(formData: FormData) {
     p_active: field(formData, "active") !== "false",
   });
   if (error) redirect(`/operador/rua?erro=${error.message.includes("another panel") ? "outro-painel" : error.message.includes("team change") ? "equipe" : "salvar"}`);
+  if (kind.data === "coordinator") {
+    const sellerRate = percentBps(field(formData, "seller_rate").replace("%", ""));
+    if (!Number.isFinite(sellerRate) || sellerRate > 3000) redirect("/operador/rua?erro=dados");
+    const { error: rateError } = await context.client.rpc("set_field_seller_rate", { p_coordinator_id: userId, p_rate_bps: sellerRate });
+    if (rateError) redirect("/operador/rua?erro=salvar");
+  }
   revalidatePath("/operador/rua");
   redirect("/operador/rua?salvo=1");
+}
+
+/** Coordinator adds (invites by e-mail) or turns on/off a seller of the own team. The database checks the team. */
+export async function coordinatorSaveSeller(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
+  const name = field(formData, "full_name");
+  if (name.length < 3 || name.length > 120) redirect("/rua?equipe=dados");
+  let userId = field(formData, "user_id");
+  if (!z.uuid().safeParse(userId).success) {
+    const email = z.email().safeParse(field(formData, "email").toLowerCase());
+    if (!email.success) redirect("/rua?equipe=dados");
+    // Only a coordinator may invite: checked here before the admin client, and again by the database.
+    const { data: me } = await context.client.from("field_agents").select("kind").eq("user_id", context.user.id).maybeSingle();
+    if (me?.kind !== "coordinator") redirect("/rua?equipe=erro");
+    const admin = createSupabaseAdminClient();
+    if (!admin) redirect("/rua?equipe=erro");
+    const invited = await findOrInviteUser(admin, email.data, "store");
+    if (!invited.ok) redirect("/rua?equipe=erro");
+    userId = invited.userId;
+  }
+  const { error } = await context.client.rpc("coordinator_save_seller", { p_user_id: userId, p_full_name: name, p_phone: field(formData, "phone"), p_active: field(formData, "active") !== "false" });
+  if (error) redirect(`/rua?equipe=${error.message.includes("another panel") ? "outro" : "erro"}`);
+  revalidatePath("/rua");
+  redirect("/rua?equipe=ok");
 }
 
 /** Finance marks every pending commission of an agent as paid (after paying outside the system). */

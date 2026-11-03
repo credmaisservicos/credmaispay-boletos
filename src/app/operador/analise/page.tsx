@@ -4,6 +4,7 @@ import { startApplicationReview } from "@/app/actions/applications";
 import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
+import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { DocumentViewer, type ViewerDocument } from "@/components/operator/document-viewer";
 import { ApplicationStatus } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -103,6 +104,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {application.store_notes && <p className="status-explainer">Nota da loja: {application.store_notes}</p>}
           {lastDecision && <p className="status-explainer">Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
         </section>
+        <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
         {application.status === "submitted" && !takenByOther && (canCredit

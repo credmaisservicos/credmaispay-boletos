@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Camera, CheckCircle2 } from "lucide-react";
 import { submitFieldForm } from "@/app/actions/field";
 import { requireRole } from "@/lib/auth/access";
+import { CepInput } from "./cep-input";
 
 const ERRORS: Record<string, string> = {
   full_name: "Escreva o nome completo (nome e sobrenome).", cpf: "Confira o CPF.", phone: "Confira o celular com DDD.", email: "Confira o e-mail.",
@@ -45,7 +46,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
 
     <h2 className="capp-form-title">Endereço</h2>
     <div className="capp-form-row">
-      <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} /></div>
+      <div><label htmlFor="f-cep">CEP (preenche o endereço)</label><CepInput /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
     </div>
     <label htmlFor="f-street">Rua</label>

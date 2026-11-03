@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   pagar: "Não foi possível marcar as comissões como pagas.",
 };
 
-type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordinator_id: string | null; phone: string | null; active: boolean; rate_bps: number; override_bps: number; forms_month: number; sales_month: number; sales_month_cents: number; pending_cents: number; late_customers: number };
+type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordinator_id: string | null; phone: string | null; active: boolean; rate_bps: number; override_bps: number; seller_rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number; pending_cents: number; late_customers: number };
 const pct = (bps: number) => (bps / 100).toLocaleString("pt-BR");
 
 /** Street team: coordinators and their sellers, month numbers and commissions. Admin edits, finance pays. */
@@ -32,7 +32,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
 
   const row = (agent: Agent) => <li key={agent.id} className={`action-item ${agent.active ? "is-approved" : "is-expired"}`}>
     <div className="min-w-0"><strong>{agent.name}{agent.kind === "coordinator" ? " · Coordenador" : ""}{agent.active ? "" : " (inativo)"}</strong>
-      <small>Este mês: {agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe` : ""}</small>
+      <small>Este mês: {agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe · vendedores que ele adicionar: ${pct(agent.seller_rate_bps)}%` : ""}</small>
       <small>A pagar: <strong>{formatCents(Number(agent.pending_cents))}</strong>{Number(agent.late_customers) > 0 ? ` · ${agent.late_customers} cliente(s) em atraso` : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
       {canAdmin && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand">Alterar</summary>
         <form action={saveFieldAgent} className="inline-actions mt-1 flex-wrap">
@@ -41,6 +41,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
           <input name="phone" defaultValue={agent.phone ?? ""} aria-label="Celular" placeholder="Celular" />
           <input name="rate" defaultValue={pct(agent.rate_bps)} aria-label="Comissão (%)" className="w-20" />
           {agent.kind === "coordinator" && <input name="override" defaultValue={pct(agent.override_bps)} aria-label="Comissão sobre a equipe (%)" className="w-20" />}
+          {agent.kind === "coordinator" && <input name="seller_rate" defaultValue={pct(agent.seller_rate_bps)} aria-label="Comissão dos vendedores que ele adicionar (%)" className="w-20" />}
           <select name="active" defaultValue={String(agent.active)} aria-label="Situação"><option value="true">Ativo</option><option value="false">Desativado</option></select>
           <button className="button-secondary" type="submit">Salvar</button>
         </form></details>}
@@ -84,9 +85,10 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
           <div className="form-field"><label htmlFor="fa-phone">Celular</label><input id="fa-phone" name="phone" inputMode="tel" /></div>
           <div className="form-field"><label htmlFor="fa-rate">Comissão por venda (%)</label><input id="fa-rate" name="rate" inputMode="decimal" defaultValue="0" required /></div>
           <div className="form-field"><label htmlFor="fa-override">Comissão sobre a equipe (%, só coordenador)</label><input id="fa-override" name="override" inputMode="decimal" defaultValue="0" /></div>
+          <div className="form-field"><label htmlFor="fa-seller-rate">Comissão dos vendedores que o coordenador adicionar (%)</label><input id="fa-seller-rate" name="seller_rate" inputMode="decimal" defaultValue="0" /></div>
           <button className="button-primary" type="submit">Adicionar</button>
         </form>
-        <p className="status-explainer">A ficha que o vendedor envia vai para a loja escolhida. A venda conta para ele quando a loja abre o pedido do mesmo CPF em até 30 dias.</p>
+        <p className="status-explainer">O coordenador também adiciona e desativa vendedores da equipe dele em /rua, com a comissão definida aqui. A ficha que o vendedor envia vai para a loja escolhida. A venda conta para ele quando a loja abre o pedido do mesmo CPF em até 30 dias.</p>
       </section> : <p className="status-explainer">Só administradores cadastram ou alteram a equipe de rua{canPay ? "" : "; só o financeiro marca comissões como pagas"}.</p>}
     </div>
   </div>;
