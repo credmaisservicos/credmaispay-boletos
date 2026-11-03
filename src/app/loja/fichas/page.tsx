@@ -10,6 +10,9 @@ type PreApplication = { id: string; status: string; full_name: string; cpf: stri
 /** Day N days ago (YYYY-MM-DD). */
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
+/** Where the form came from, in plain words (the link's ?ref= is free text chosen by the store). */
+const sourceLabel = (source: string) => ({ equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz" } as Record<string, string>)[source] ?? source.replace(/[-_]/g, " ");
+
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: "Nova", tone: "status-pending" }, opened: { label: "Em atendimento", tone: "status-review" },
   converted: { label: "Virou solicitação", tone: "status-approved" }, discarded: { label: "Descartada", tone: "status-cancelled" },
@@ -17,7 +20,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 
 /** Forms filled by customers on the store's public page (data + document photos). */
 export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string }> }) {
-  const { client, storeId } = await requireStore();
+  const { client, storeId, storeName } = await requireStore();
   const params = await searchParams;
   const filter = ["abertas", "todas"].includes(params.filtro ?? "") ? params.filtro! : "abertas";
   let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200);
@@ -64,13 +67,13 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.product ? ` · ${row.product}` : ""}{row.amount_cents ? ` · ${formatCents(Number(row.amount_cents))}` : ""}</p></div>
           <span className={`status-pill ${status.tone}`}>{status.label}</span>
         </div>
-        {(row.source || row.preferred_visit) && <p className="mt-1 text-[12px] text-muted">{row.source ? `Origem: ${row.source}` : ""}{row.source && row.preferred_visit ? " · " : ""}{row.preferred_visit ? `Quer ir à loja: ${row.preferred_visit}` : ""}</p>}
-        <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} foto(s) de documento enviada(s)` : "O cliente ainda não enviou fotos dos documentos"}</p>
+        {(row.source || row.preferred_visit) && <p className="mt-1 text-[12px] text-muted">{row.source ? `Veio por: ${sourceLabel(row.source)}` : ""}{row.source && row.preferred_visit ? " · " : ""}{row.preferred_visit ? `Quer ir à loja: ${row.preferred_visit}` : ""}</p>}
+        <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} de 6 fotos de documento enviadas${photos < 4 ? " (faltam documentos: peça pelo WhatsApp ou na loja)" : ""}` : "O cliente ainda não enviou fotos dos documentos: peça pelo WhatsApp ou tire na loja ao abrir a solicitação"}</p>
         <div className="inline-actions mt-3">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}`}>Ver solicitação</Link>
             : row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><button className="button-primary" type="submit">Abrir na nova solicitação</button></form>}
-          {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-          {!application && row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Descartar</button></form>}
+          {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Recebemos sua ficha do crediário. ${photos ? "Quando pode vir à loja para concluirmos?" : "Para seguir, precisamos das fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Pode mandar por aqui ou trazer na loja?"}`)}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+          {!application && row.status !== "discarded" && <details><summary className="button-secondary cursor-pointer">Descartar</summary><form action={setPreApplicationStatus} className="mt-2"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Confirmar: descartar a ficha de {row.full_name.split(" ")[0]}</button></form></details>}
         </div>
       </section>;
     })}</div>
