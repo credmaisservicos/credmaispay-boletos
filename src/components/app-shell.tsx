@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
@@ -86,6 +86,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/loja", "Visão geral", Home),
         ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, { href: "/loja/consulta", label: "Consultar CPF" }),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
+        // Quick quote for the customer at the counter: no CPF or documents.
+        ...page("/loja/simulador", "Simular parcelas", Calculator),
         ...page("/loja/produtos", "Produtos e planos", Package),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
@@ -100,7 +102,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }),
       ] },
       { label: "Mais", items: [
-        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/simulador", label: "Simulador" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
+        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
         ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         ...page("/loja/avaliacoes", "Avaliações", Star),
         ...page("/loja/historico", "Histórico", History),

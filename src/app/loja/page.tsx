@@ -142,6 +142,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     {salesDrop && <Link href="/loja/relatorios" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). Veja os clientes para nova compra e os materiais de divulgação.</Link>}
     {pinned && <Link href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>}
     <CpfLookup compact />
+    <div className="inline-actions mb-4 flex-wrap"><Link className="button-primary" href="/loja/simulador">Simular parcelas (sem documentos)</Link><Link className="button-secondary" href="/loja/solicitacoes/nova">Nova solicitação</Link></div>
     <section className="panel mb-3">
       <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
       {actions.length === 0
