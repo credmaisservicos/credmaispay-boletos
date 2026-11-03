@@ -51,7 +51,13 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  const { data: claims } = await supabase.auth.getClaims();
+  // The operator page that shows a demo link, opened without an operator session (the link was copied
+  // from the address bar): send the visitor to the demo itself instead of the login.
+  const demoLink = request.nextUrl.searchParams.get("link");
+  if (!claims?.claims && request.nextUrl.pathname === "/operador/demonstracao" && demoLink && demoTokenSecondsLeft(demoLink) > 0 && process.env.STORE_HOST) {
+    return NextResponse.redirect(new URL(`https://${process.env.STORE_HOST}/previa?link=${encodeURIComponent(demoLink)}`), 307);
+  }
   return clearDemoCookies(response, clearDemoSessionCookies);
 }
 
