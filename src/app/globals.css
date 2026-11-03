@@ -1732,3 +1732,12 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #2b3a5
   .store-list-item { flex-wrap: wrap; }
   .store-list-main { flex-basis: calc(100% - 52px); }
 }
+
+/* Two-column pages with 3+ blocks: the 2nd block is the side column for the whole height and the
+   others stack on the left, so a short left block no longer leaves a gap below it. The flexible
+   last row takes the side column's extra height. */
+@media (min-width: 851px) {
+  .detail-main:has(> :nth-child(3)) { grid-template-rows: repeat(6, auto) 1fr; }
+  .detail-main:has(> :nth-child(3)) > :nth-child(2) { grid-column: 2; grid-row: 1 / 8; }
+  .detail-main:has(> :nth-child(3)) > :not(:nth-child(2)) { grid-column: 1; }
+}
