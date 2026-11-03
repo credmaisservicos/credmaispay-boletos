@@ -24,6 +24,7 @@ async function makeUser(label, membership) {
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (path, s) => (await (await fetch(`${ADMIN_HOST}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!-- -->/g, "");
+const PHONE = `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const cpf = () => { const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)); for (const n of [9, 10]) { const s = d.reduce((a, x, i) => a + x * (n + 1 - i), 0); d.push((s * 10) % 11 % 10); } return d.join(""); };
 
 console.log("\n## Parecer da IA e aprovação automática");
@@ -39,7 +40,7 @@ try {
   const S = st.session;
 
   // Customer with a paid-on-time previous purchase (3 installments).
-  const customer = (await service("POST", "/rest/v1/customers", { store_id: storeId, created_by: st.id, full_name: "Cliente QA IA", cpf: cpf(), birth_date: "1988-03-10", phone: "11999990000", email: `c-${tag}@teste.invalid`, occupation: "Vendedora", monthly_income_cents: 300000, city: "São Paulo", state: "SP" })).data[0];
+  const customer = (await service("POST", "/rest/v1/customers", { store_id: storeId, created_by: st.id, full_name: "Cliente QA IA", cpf: cpf(), birth_date: "1988-03-10", phone: PHONE, email: `c-ia-${tag}@teste.invalid`, occupation: "Vendedora", monthly_income_cents: 300000, city: "São Paulo", state: "SP" })).data[0];
   const application = (status, amount) => service("POST", "/rest/v1/applications", { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), status, proposed_sale_amount_cents: amount, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: Math.ceil(amount * 1.1 / 3), proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() }).then((r) => r.data?.[0]);
   const previous = await application("approved", 60000);
   const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: previous.id, created_by: st.id, sale_amount_cents: 60000, entry_cents: 0, installment_count: 3, installment_cents: 20000, total_installments_cents: 60000, pricing_version: 0, status: "paid" })).data?.[0];
@@ -49,7 +50,7 @@ try {
   const app = await application("submitted", 90000);
   const input = (await srpc("ai_review_input", { p_application_id: app.id })).data;
   check("entrada da IA traz o histórico do CPF", input?.history?.paid_installments === 3 && input?.history?.paid_late_installments === 0, JSON.stringify(input?.history));
-  check("entrada da IA sem nome, CPF ou contato", input && !JSON.stringify(input).includes("Cliente QA IA") && !JSON.stringify(input).includes(customer.cpf) && !JSON.stringify(input).includes("11999990000") && !JSON.stringify(input).includes("teste.invalid"));
+  check("entrada da IA sem nome, CPF ou contato", input && !JSON.stringify(input).includes("Cliente QA IA") && !JSON.stringify(input).includes(customer.cpf) && !JSON.stringify(input).includes(PHONE) && !JSON.stringify(input).includes("teste.invalid"));
   check("analista e loja não leem a entrada da IA", !(await rpc(AN, "ai_review_input", { p_application_id: app.id })).ok && !(await rpc(S, "ai_review_input", { p_application_id: app.id })).ok);
   check("ninguém além do servidor chama a aprovação automática", !(await rpc(A, "auto_approve_application", { p_application_id: app.id })).ok && !(await rpc(S, "auto_approve_application", { p_application_id: app.id })).ok);
 
