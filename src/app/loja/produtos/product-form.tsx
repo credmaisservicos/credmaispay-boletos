@@ -1,0 +1,198 @@
+"use client";
+
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Camera, ImagePlus, LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
+import { saveCatalogProduct, type ProductFormState } from "@/app/actions/products";
+import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
+import { isNicheKey, NICHE_KEYS, NICHES, PRODUCT_UNITS, UNIT_KEYS, productPhotoUrl, type AttributeValues, type NicheKey, type ProductKind } from "@/lib/store/niches";
+import { compressImage } from "@/lib/ui/image";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+export type EditableProduct = {
+  id: string; kind: ProductKind; niche: string | null; category: string | null; name: string; brand: string | null; sku: string | null;
+  barcode: string | null; unit: string; description: string | null; price_cents: number; cost_cents: number | null; entry_cents: number;
+  installment_count: number; payment_frequency: string; attributes: AttributeValues; track_stock: boolean; stock_qty: number; min_stock: number; photo_paths: string[];
+};
+export type EditableVariant = { id: string; attributes: Record<string, string>; sku: string | null; price_cents: number | null; stock_qty: number };
+type VariantRow = { key: string; id?: string; attributes: Record<string, string>; sku: string; price: string; stock: string; current?: number };
+
+const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAX_PHOTO = 5 * 1024 * 1024;
+const money = (cents?: number | null) => cents === undefined || cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
+
+/** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
+export function ProductForm({ storeId, product, variants = [], defaultNiche }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null }) {
+  const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
+  const initialNiche = product ? (isNicheKey(product.niche) ? product.niche : null) : defaultNiche;
+  const [niche, setNiche] = useState<NicheKey | null>(initialNiche);
+  const [kind, setKind] = useState<ProductKind>(product?.kind ?? (initialNiche ? NICHES[initialNiche].kind : "product"));
+  const [category, setCategory] = useState(product?.category ?? "");
+  const [unit, setUnit] = useState(product?.unit ?? (initialNiche ? NICHES[initialNiche].unit : "un"));
+  const [attributes, setAttributes] = useState<AttributeValues>(product?.attributes ?? {});
+  const [trackStock, setTrackStock] = useState(product ? product.track_stock : (initialNiche ? NICHES[initialNiche].kind : "product") === "product");
+  const [rows, setRows] = useState<VariantRow[]>(variants.map((variant) => ({ key: variant.id, id: variant.id, attributes: variant.attributes, sku: variant.sku ?? "", price: money(variant.price_cents), stock: "0", current: variant.stock_qty })));
+  const [photos, setPhotos] = useState<string[]>(product?.photo_paths ?? []);
+  const [uploading, setUploading] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState("");
+  const folder = useRef(product?.id ?? crypto.randomUUID());
+  const uploadedHere = useRef(new Set<string>());
+
+  const definition = niche ? NICHES[niche] : null;
+  const isService = kind === "service";
+  const axes = !isService && definition ? definition.variantAxes : [];
+
+  function changeNiche(value: string) {
+    const next = isNicheKey(value) ? value : null;
+    setNiche(next);
+    if (!next) { setAttributes({}); setRows([]); return; }
+    const nextDefinition = NICHES[next];
+    if (!nextDefinition.categories.includes(category)) setCategory("");
+    setAttributes((current) => Object.fromEntries(Object.entries(current).filter(([key]) => nextDefinition.fields.some((item) => item.key === key))));
+    setRows((current) => current.map((row) => ({ ...row, attributes: Object.fromEntries(Object.entries(row.attributes).filter(([key, item]) => nextDefinition.variantAxes.find((axis) => axis.key === key)?.options.includes(item))) })));
+    if (!product) { setKind(nextDefinition.kind); setUnit(nextDefinition.unit); setTrackStock(nextDefinition.kind === "product"); }
+  }
+  function changeKind(value: ProductKind) { setKind(value); setTrackStock(value === "product"); }
+  const setAttribute = (key: string, value: string | number | string[] | undefined) => setAttributes((current) => {
+    const next = { ...current };
+    if (value === undefined || value === "" || (Array.isArray(value) && !value.length)) delete next[key]; else next[key] = value;
+    return next;
+  });
+  const updateRow = (key: string, patch: Partial<VariantRow>) => setRows((current) => current.map((row) => row.key === key ? { ...row, ...patch } : row));
+
+  async function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) { setPhotoMessage("Envio de fotos indisponível nesta tela."); return; }
+    setUploading(true); setPhotoMessage("");
+    const next = [...photos];
+    for (const original of Array.from(files).slice(0, 6 - next.length)) {
+      const file = await compressImage(original, 1600);
+      const ext = TYPES[file.type];
+      if (!ext) { setPhotoMessage("Use foto JPG, PNG ou WebP."); continue; }
+      if (file.size > MAX_PHOTO) { setPhotoMessage("Foto maior que 5 MB."); continue; }
+      const path = `${storeId}/${folder.current}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await client.storage.from("product-photos").upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
+      if (error) { setPhotoMessage("Não foi possível enviar a foto. Tente de novo."); continue; }
+      uploadedHere.current.add(path);
+      next.push(path);
+    }
+    if (files.length > 6 - photos.length) setPhotoMessage("Até 6 fotos por produto.");
+    setPhotos(next);
+    setUploading(false);
+  }
+  function removePhoto(path: string) {
+    setPhotos((current) => current.filter((item) => item !== path));
+    // Only files sent now are deleted at once; saved ones stay until the product is saved without them.
+    if (uploadedHere.current.has(path)) void createSupabaseBrowserClient()?.storage.from("product-photos").remove([path]);
+  }
+  const movePhoto = (path: string, to: number) => setPhotos((current) => { const rest = current.filter((item) => item !== path); rest.splice(to, 0, path); return rest; });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
+
+  const variantPayload = axes.length ? rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), attributes: row.attributes, sku: row.sku, price: row.price, stock: row.id ? 0 : Math.max(0, Math.trunc(Number(row.stock) || 0)) })) : [];
+  return <form onSubmit={submit} className="grid gap-3">
+    {product && <input type="hidden" name="id" value={product.id} />}
+    <input type="hidden" name="attributes" value={JSON.stringify(attributes)} />
+    <input type="hidden" name="variants" value={JSON.stringify(variantPayload)} />
+    <input type="hidden" name="photos" value={JSON.stringify(photos)} />
+    <input type="hidden" name="kind" value={kind} />
+
+    <section className="detail-card">
+      <h2>O que você vende</h2>
+      <div className="chip-row" role="radiogroup" aria-label="Tipo">
+        {(["product", "service"] as const).map((item) => <button key={item} type="button" role="radio" aria-checked={kind === item} className="filter-chip" aria-current={kind === item ? "true" : undefined} onClick={() => changeKind(item)}>{item === "product" ? "Produto" : "Serviço"}</button>)}
+      </div>
+      <div className="form-grid mt-2">
+        <div className="form-field"><label htmlFor="p-niche">Nicho</label><select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
+          <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
+          ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
+          : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>
+        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} defaultValue={product?.name} placeholder={isService ? "Ex.: limpeza e clareamento" : "Ex.: tênis de corrida"} /></div>
+        {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
+        <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
+        {!isService && <div className="form-field"><label htmlFor="p-barcode">Código de barras</label><input id="p-barcode" name="barcode" inputMode="numeric" maxLength={40} pattern="[0-9A-Za-z\-]{4,40}" defaultValue={product?.barcode ?? ""} /></div>}
+        <div className="form-field form-field-wide"><label htmlFor="p-description">Descrição (opcional)</label><textarea id="p-description" name="description" rows={3} maxLength={2000} defaultValue={product?.description ?? ""} /></div>
+      </div>
+    </section>
+
+    <section className="detail-card">
+      <h2>Preço e plano no carnê</h2>
+      <div className="form-grid">
+        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" defaultValue={money(product?.price_cents)} /></div>
+        <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
+        <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" defaultValue={money(product?.entry_cents ?? 0)} /></div>
+        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" defaultValue={String(product?.installment_count ?? 6)}>{Array.from({ length: 48 }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
+      </div>
+    </section>
+
+    {definition && definition.fields.length > 0 && <section className="detail-card">
+      <h2>Características ({definition.label})</h2>
+      <div className="form-grid">{definition.fields.map((item) => {
+        const id = `p-attr-${item.key}`;
+        const current = attributes[item.key];
+        if (item.type === "multiselect") return <fieldset key={item.key} className="form-field form-field-wide product-checks"><legend>{item.label}</legend>
+          {item.options?.map((option) => { const list = Array.isArray(current) ? current : []; return <label key={option}><input type="checkbox" checked={list.includes(option)} onChange={(event) => setAttribute(item.key, event.target.checked ? [...list, option] : list.filter((value) => value !== option))} /> {option}</label>; })}
+        </fieldset>;
+        if (item.type === "select") return <div key={item.key} className="form-field"><label htmlFor={id}>{item.label}</label><select id={id} value={typeof current === "string" ? current : ""} onChange={(event) => setAttribute(item.key, event.target.value)}><option value="">—</option>{item.options?.map((option) => <option key={option}>{option}</option>)}</select></div>;
+        if (item.type === "number") return <div key={item.key} className="form-field"><label htmlFor={id}>{item.label}{item.suffix ? ` (${item.suffix})` : ""}</label><input id={id} type="number" inputMode="decimal" min={item.min} max={item.max} step="any" value={current === undefined ? "" : String(current)} onChange={(event) => setAttribute(item.key, event.target.value === "" ? undefined : Number(event.target.value))} /></div>;
+        return <div key={item.key} className="form-field"><label htmlFor={id}>{item.label}</label><input id={id} maxLength={120} value={typeof current === "string" ? current : ""} onChange={(event) => setAttribute(item.key, event.target.value)} /></div>;
+      })}</div>
+    </section>}
+
+    {!isService && <section className="detail-card">
+      <h2>Estoque</h2>
+      <label className="inline-flex items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
+      {trackStock && <div className="form-grid mt-2">
+        {!product && !rows.length && <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>}
+        <div className="form-field"><label htmlFor="p-min">Avisar quando ficar com</label><input id="p-min" name="min_stock" type="number" min={0} max={1000000} defaultValue={String(product?.min_stock ?? 0)} inputMode="numeric" /></div>
+        {product && !rows.some((row) => row.id) && <p className="form-field text-muted">Estoque atual: {product.stock_qty}. Para mudar, use Movimentar estoque.</p>}
+      </div>}
+      {axes.length > 0 && <div className="mt-3">
+        <h3 className="text-[13px] font-bold">Variações ({axes.map((axis) => axis.label.toLowerCase()).join(" e ")})</h3>
+        <p className="text-muted text-[12px]">Cadastre cada combinação que você tem na loja. {trackStock ? "O estoque fica em cada variação." : ""}</p>
+        {rows.map((row) => <div key={row.key} className="product-variant-row">
+          {axes.map((axis) => <div key={axis.key} className="form-field"><label htmlFor={`v-${row.key}-${axis.key}`}>{axis.label}</label><select id={`v-${row.key}-${axis.key}`} value={row.attributes[axis.key] ?? ""} onChange={(event) => updateRow(row.key, { attributes: { ...row.attributes, [axis.key]: event.target.value } })}><option value="">—</option>{axis.options.map((option) => <option key={option}>{option}</option>)}</select></div>)}
+          <div className="form-field"><label htmlFor={`v-${row.key}-sku`}>SKU</label><input id={`v-${row.key}-sku`} maxLength={60} value={row.sku} onChange={(event) => updateRow(row.key, { sku: event.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`v-${row.key}-price`}>Preço próprio (R$)</label><input id={`v-${row.key}-price`} inputMode="decimal" placeholder="mesmo do produto" value={row.price} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></div>
+          {trackStock && (row.id
+            ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
+            : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}
+          <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Remover variação"><Trash2 size={14} /></button>
+        </div>)}
+        <button type="button" className="button-secondary mt-2" onClick={() => setRows((current) => [...current, { key: crypto.randomUUID(), attributes: {}, sku: "", price: "", stock: "0" }])}><Plus size={14} /> Adicionar variação</button>
+      </div>}
+    </section>}
+
+    <section className="detail-card">
+      <h2>Fotos ({photos.length}/6)</h2>
+      <p className="text-muted text-[12px]">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
+      {photos.length > 0 && <ul className="product-photo-grid">{photos.map((path, index) => <li key={path}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- public storage URL, sizes vary per store. */}
+        <img src={productPhotoUrl(path)} alt={`Foto ${index + 1}`} />
+        <div className="inline-actions">
+          {index === 0 ? <span className="status-pill status-approved"><Star size={12} /> Principal</span> : <>
+            <button type="button" className="table-link" onClick={() => movePhoto(path, 0)}>Tornar principal</button>
+            <button type="button" className="table-link" onClick={() => movePhoto(path, index - 1)} aria-label="Mover para a esquerda"><ArrowLeft size={12} /></button>
+          </>}
+          <button type="button" className="table-link" onClick={() => removePhoto(path)}>Remover</button>
+        </div>
+      </li>)}</ul>}
+      {photos.length < 6 && <div className="inline-actions mt-2">
+        <label className="button-secondary"><Camera size={14} /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        <label className="button-secondary"><ImagePlus size={14} /> Escolher do computador/celular<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        {uploading && <span className="text-muted text-[12px]"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
+      </div>}
+      {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}
+    </section>
+
+    {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    <div className="inline-actions"><button className="button-primary" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={14} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button></div>
+  </form>;
+}

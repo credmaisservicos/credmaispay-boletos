@@ -18,7 +18,7 @@ type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
   "address_number" | "address_complement" | "neighborhood" | "city" | "state" | "occupation" |
   "monthly_income" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
-  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting", string
+  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id", string
 >>;
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
@@ -34,7 +34,7 @@ type Props = {
   /** Resubmission after a request for information: documents already sent stay unless replaced. */
   existingDocuments?: { label: string; detail?: string }[];
   /** Products and plans saved by the store (fill the proposal in one click). */
-  products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency }[];
+  products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency; variants?: { id: string; label: string; price_cents: number | null }[] }[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
 };
@@ -110,6 +110,10 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
   const [installmentCount, setInstallmentCount] = useState(initialValues.proposed_installment_count ?? "6");
+  // Product sold (stock goes down when the sale is completed); only products of the store are listed.
+  const [productId, setProductId] = useState(products.some((item) => item.id === initialValues.product_id) ? initialValues.product_id! : "");
+  const [variantId, setVariantId] = useState(initialValues.variant_id ?? "");
+  const productVariants = products.find((item) => item.id === productId)?.variants ?? [];
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
     PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
   );
@@ -172,6 +176,8 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
       if (saved.values.proposed_entry) setEntryAmount(saved.values.proposed_entry);
       if (saved.values.proposed_installment_count) setInstallmentCount(saved.values.proposed_installment_count);
       if (saved.values.monthly_income) setIncome(saved.values.monthly_income);
+      if (saved.values.product_id !== undefined) setProductId(products.some((item) => item.id === saved.values.product_id) ? saved.values.product_id : "");
+      if (saved.values.variant_id !== undefined) setVariantId(saved.values.variant_id);
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
@@ -381,7 +387,9 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
         <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
         <div className="proposal-layout">
           <div className="form-grid">
-            {products.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_product">Produto salvo (opcional)</label><select id="saved_product" defaultValue="" onChange={(event) => {
+            {products.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_product">Produto salvo (opcional)</label><select id="saved_product" name="product_id" value={productId} onChange={(event) => {
+              setProductId(event.target.value);
+              setVariantId("");
               const product = products.find((item) => item.id === event.target.value);
               if (!product) return;
               const description = formRef.current?.elements.namedItem("sale_description");
@@ -391,6 +399,14 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
               setInstallmentCount(String(product.installment_count));
               setPaymentFrequency(product.payment_frequency);
             }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {(product.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</option>)}</select></div>}
+            {productVariants.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_variant">Variação (tamanho, cor...)</label><select id="saved_variant" name="variant_id" value={variantId} onChange={(event) => {
+              setVariantId(event.target.value);
+              const variant = productVariants.find((item) => item.id === event.target.value);
+              const product = products.find((item) => item.id === productId);
+              if (variant?.price_cents) setSaleAmount((variant.price_cents / 100).toFixed(2));
+              const description = formRef.current?.elements.namedItem("sale_description");
+              if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
+            }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}
             <div className="form-field"><label htmlFor="sale_description">Produto ou descrição</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: óculos completo" /></div>
             <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="proposed_entry">Entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" aria-invalid={entryTooHigh || undefined} />{entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>

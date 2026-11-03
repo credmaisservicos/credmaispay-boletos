@@ -156,8 +156,14 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     customerId = createdCustomer.id;
   }
 
+  // Product sold (optional). Composite foreign keys in the database refuse a product of another store
+  // or a variant of another product.
+  const productId = z.uuid().safeParse(value(formData, "product_id"));
+  const variantId = z.uuid().safeParse(value(formData, "variant_id"));
   const applicationValues = {
     customer_id: customerId,
+    product_id: productId.success ? productId.data : null,
+    variant_id: productId.success && variantId.success ? variantId.data : null,
     proposed_sale_amount_cents: fields.proposed_sale_amount,
     proposed_entry_cents: fields.proposed_entry,
     proposed_installment_count: fields.proposed_installment_count,

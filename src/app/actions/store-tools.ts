@@ -40,31 +40,6 @@ export async function lookupCpf(_previous: CpfLookupState, formData: FormData): 
 }
 
 // ---- 3. Saved products -------------------------------------------------------------------------
-const productSchema = z.object({
-  name: z.string().min(2).max(120),
-  price_cents: z.number().int().min(1).max(99_999_999_999),
-  entry_cents: z.number().int().min(0),
-  installment_count: z.number().int().min(1).max(48),
-  payment_frequency: z.enum(["monthly", "weekly", "fortnightly"]),
-}).refine((value) => value.entry_cents < value.price_cents);
-
-export async function saveProduct(formData: FormData) {
-  const context = await storeContext(true);
-  const parsed = productSchema.safeParse({
-    name: field(formData, "name"), price_cents: cents(field(formData, "price")), entry_cents: cents(field(formData, "entry") || "0"),
-    installment_count: Number(field(formData, "installment_count")), payment_frequency: field(formData, "payment_frequency"),
-  });
-  if (!parsed.success) redirect("/loja/produtos?erro=1");
-  const id = field(formData, "id");
-  const values = { ...parsed.data, updated_at: new Date().toISOString() };
-  const { error } = /^[0-9a-f-]{36}$/i.test(id)
-    ? await context.client.from("store_products").update(values).eq("id", id)
-    : await context.client.from("store_products").insert({ ...values, store_id: context.membership!.store_id, created_by: context.user.id });
-  if (error) redirect("/loja/produtos?erro=1");
-  revalidatePath("/loja/produtos");
-  redirect("/loja/produtos?salvo=1");
-}
-
 export async function toggleProduct(formData: FormData) {
   const context = await storeContext(true);
   const id = z.uuid().safeParse(field(formData, "id"));

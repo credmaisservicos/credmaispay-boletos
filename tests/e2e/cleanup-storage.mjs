@@ -10,7 +10,7 @@ async function collect(bucket, prefix, depth, names) {
 }
 const stores = await (await fetch(`${URL_}/rest/v1/stores?slug=like.loja-teste-qa-*&select=id`, { headers: h })).json();
 let removed = 0;
-for (const { id } of stores) for (const bucket of ["application-documents", "counter-signatures"]) {
+for (const { id } of stores) for (const bucket of ["application-documents", "counter-signatures", "product-photos"]) {
   const names = [];
   await collect(bucket, id, 1, names);
   for (let index = 0; index < names.length; index += 100) {

@@ -4,11 +4,12 @@ import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import type { PhoneFile } from "@/components/phone-upload-panel";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
+import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string; produto?: string; variacao?: string }> }) {
   const { client } = await requireStoreCan("vender");
-  const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha } = await searchParams;
+  const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha, produto, variacao } = await searchParams;
   let initialPhoneFiles: Record<string, PhoneFile> | undefined;
   let fromFicha: string | undefined;
   let initialRequestKey: string | undefined;
@@ -20,7 +21,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application } = await client.from("applications")
-      .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description")
+      .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id")
       .eq("id", retomar)
       .maybeSingle();
     if (application && ["draft", "needs_information"].includes(application.status)) {
@@ -70,6 +71,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           proposed_first_due_on: application.proposed_first_due_on,
           sale_description: application.sale_description ?? "",
           customer_waiting: application.customer_waiting ? "yes" : "no",
+          product_id: application.product_id ?? "",
+          variant_id: application.variant_id ?? "",
         };
       }
     }
@@ -127,8 +130,24 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     };
   }
 
-  const { data: productRows } = await client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200);
-  const products = (productRows ?? []).map((row) => ({ ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency }));
+  const [{ data: productRows }, { data: variantRows }] = await Promise.all([
+    client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200),
+    client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").limit(3000),
+  ]);
+  const products = (productRows ?? []).map((row) => ({
+    ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
+    variants: (variantRows ?? []).filter((variant) => variant.product_id === row.id).map((variant) => ({ id: variant.id as string, label: variantLabel(variant.attributes ?? {}), price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })),
+  }));
+  // "Vender este" on the products page: the product (and variant) chosen; the database checks they belong to the store.
+  const chosen = !retomar ? products.find((item) => item.id === produto) : undefined;
+  if (chosen) {
+    const variant = chosen.variants.find((item) => item.id === variacao);
+    initialValues = {
+      ...(initialValues ?? {}), product_id: chosen.id, variant_id: variant?.id ?? "",
+      ...(initialValues?.sale_description ? {} : { sale_description: variant ? `${chosen.name} · ${variant.label}` : chosen.name }),
+      ...(variant?.price_cents ? { proposed_sale_amount: (variant.price_cents / 100).toFixed(2) } : {}),
+    };
+  }
   const [{ data: settings }, { data: storeFees }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),

@@ -420,14 +420,40 @@ const materials: Row[] = [
   created_by: PREVIEW_OPERATOR_ID, created_at: at(-3 - index * 4),
 }));
 
-const products: Row[] = [
-  ["Geladeira Frost Free 410L", 189900, 20000, 10, "monthly"], ["Smart TV 55\" 4K", 249000, 0, 12, "monthly"], ["Smart TV 50\" 4K", 219900, 20000, 10, "monthly"],
-  ["Celular 256 GB", 129900, 10000, 10, "monthly"], ["Sofá retrátil 3 lugares", 159900, 15000, 10, "monthly"], ["Máquina de lavar 12 kg", 75000, 5000, 10, "fortnightly"],
-  ["Micro-ondas 30L", 54900, 0, 5, "weekly"], ["Fogão 5 bocas", 89900, 10000, 6, "monthly"], ["Colchão casal de molas", 139900, 0, 8, "monthly"],
-  ["Ventilador de coluna", 19900, 0, 3, "monthly", false],
-].map(([name, price, entry, count, frequency, active = true], index) => ({
+// [name, price, entry, count, frequency, niche, category, stock, min stock, attributes, active, kind]
+const products: Row[] = ([
+  ["Geladeira Frost Free 410L", 189900, 20000, 10, "monthly", "eletro", "Geladeira", 4, 2, { voltagem: "220V", garantia_meses: "12", capacidade: "410 L", cor: "Inox", eficiencia: "A" }],
+  ["Smart TV 55\" 4K", 249000, 0, 12, "monthly", "eletro", "TV", 1, 2, { voltagem: "Bivolt", garantia_meses: "12", tela_pol: 55, cor: "Preto" }],
+  ["Smart TV 50\" 4K", 219900, 20000, 10, "monthly", "eletro", "TV", 0, 1, { voltagem: "Bivolt", garantia_meses: "12", tela_pol: 50, cor: "Preto" }],
+  ["Celular 256 GB", 129900, 10000, 10, "monthly", "celulares", "Smartphone", 0, 2, { ram: "8 GB", estado: "Novo", garantia: "12 meses", rede: "5G" }],
+  ["Sofá retrátil 3 lugares", 159900, 15000, 10, "monthly", "moveis", "Sofá", 0, 1, { material: "Suede", lugares: "3", montagem: "Montado", garantia: "6 meses" }],
+  ["Máquina de lavar 12 kg", 75000, 5000, 10, "fortnightly", "eletro", "Máquina de lavar", 6, 2, { voltagem: "110V", capacidade: "12 kg", cor: "Branco" }],
+  ["Micro-ondas 30L", 54900, 0, 5, "weekly", "eletro", "Micro-ondas", 9, 3, { voltagem: "220V", capacidade: "30 L", cor: "Branco" }],
+  ["Fogão 5 bocas", 89900, 10000, 6, "monthly", "eletro", "Fogão", 3, 2, { voltagem: "Bivolt", cor: "Inox", garantia_meses: "12" }],
+  ["Colchão casal de molas", 139900, 0, 8, "monthly", "colchoes", "Colchão", 0, 1, { tipo: "Molas ensacadas", firmeza: "Médio", pillow: "One side", garantia: "12 meses" }],
+  ["Ventilador de coluna", 19900, 0, 3, "monthly", "eletro", "Ventilador e climatizador", 2, 1, { voltagem: "220V" }, false],
+  ["Instalação de ar-condicionado", 35000, 0, 3, "monthly", "servicos", "Instalação", 0, 0, { duracao: "2 a 4 horas", modalidade: "No local do cliente", garantia: "90 dias" }, true, "service"],
+] as [string, number, number, number, string, string, string, number, number, Row, boolean?, string?][]).map(([name, price, entry, count, frequency, niche, category, stock, min, attributes, active = true, kind = "product"], index) => ({
   id: uid(29, index + 1), store_id: STORE_ID, name, price_cents: price, entry_cents: entry, installment_count: count, payment_frequency: frequency, active,
+  kind, niche, category, brand: kind === "service" ? null : ["Brastemp", "Samsung", "LG", "Motorola", "Bartira", "Electrolux", "Philco", "Consul", "Ortobom", "Mondial", null][index],
+  sku: kind === "service" ? null : `SKU-${String(index + 1).padStart(4, "0")}`, barcode: null, description: null, cost_cents: Math.round(price * 0.62), unit: "un",
+  attributes, track_stock: kind === "product", stock_qty: stock, min_stock: min, photo_paths: [],
   created_by: PREVIEW_USER_ID, created_at: at(-100 + index), updated_at: at(-30 + index),
+}));
+// Variants: the phone by storage and color, the mattress by size (stock lives in each variant).
+const productVariants: Row[] = [
+  [4, { armazenamento: "256 GB", cor: "Preto" }, 3, null], [4, { armazenamento: "256 GB", cor: "Azul" }, 1, null], [4, { armazenamento: "512 GB", cor: "Preto" }, 0, 159900],
+  [9, { tamanho: "Casal" }, 2, null], [9, { tamanho: "Queen" }, 1, 169900], [9, { tamanho: "King" }, 0, 199900],
+].map(([product, attributes, stock, price], index) => ({
+  id: uid(34, index + 1), store_id: STORE_ID, product_id: uid(29, product as number), attributes, sku: null, stock_qty: stock, price_cents: price, active: true, created_at: at(-90 + index),
+}));
+const stockMovements: Row[] = [
+  [1, null, 6, "entrada", "Nota fiscal 4512 do fornecedor", -40], [1, null, -1, "venda", null, -20], [1, null, -1, "venda", null, -8],
+  [4, 1, 4, "entrada", "Reposição", -30], [4, 1, -1, "venda", null, -6], [4, 2, 1, "entrada", null, -30],
+  [9, 4, 3, "entrada", null, -25], [9, 4, -1, "perda", "Avaria no transporte", -12], [7, null, 10, "entrada", null, -15], [7, null, -1, "ajuste", "Contagem do mês", -2],
+].map(([product, variant, delta, reason, note, days], index) => ({
+  id: uid(35, index + 1), store_id: STORE_ID, product_id: uid(29, product as number), variant_id: variant ? uid(34, variant as number) : null,
+  delta, reason, note, sale_id: null, created_by: PREVIEW_USER_ID, created_at: at(days as number),
 }));
 
 const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, ...values }, messages });
@@ -499,6 +525,8 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     monthly_fee_cents: 9990, setup_fee_cents: 29900, trial_days: 30, setup_block_days: 7, support_phone: "(11) 99876-5432", support_email: "suporte@exemplo.com.br", updated_at: at(-10),
   }],
   store_products: products,
+  product_variants: productVariants,
+  stock_movements: stockMovements,
   pre_applications: preApplications,
   upload_session_files: uploadSessionFiles,
   store_page_visits: pageVisits,
