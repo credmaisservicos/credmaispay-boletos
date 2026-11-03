@@ -10,7 +10,9 @@ type Candidate = { customer_id: string; full_name: string; phone: string; purcha
 export default async function StoreRepurchasePage() {
   const { client, storeName } = await requireStore();
   const { data, error } = await client.rpc("store_repurchase_candidates");
-  const rows = ((data ?? []) as Candidate[]).map((row) => ({ ...row, paid: Number(row.paid), total: Number(row.total), purchases: Number(row.purchases), open_cents: Number(row.open_cents) }));
+  // Who already paid everything first, then by share paid.
+  const rows = ((data ?? []) as Candidate[]).map((row) => ({ ...row, paid: Number(row.paid), total: Number(row.total), purchases: Number(row.purchases), open_cents: Number(row.open_cents) }))
+    .sort((a, b) => b.paid / Math.max(1, b.total) - a.paid / Math.max(1, a.total));
   const message = (name: string, done: boolean) => `Olá, ${name.split(" ")[0]}! Aqui é da ${storeName}. ${done ? "Obrigado por quitar seu crediário em dia!" : "Obrigado por pagar seu crediário em dia!"} Temos novidades e condições especiais para você comprar de novo no carnê. Quer saber mais?`;
 
   return <div className="page-content">
@@ -29,7 +31,7 @@ export default async function StoreRepurchasePage() {
         <div className="inline-actions mt-3">
           {phone.length >= 10 && <a className="button-primary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(message(row.full_name, done))}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Chamar no WhatsApp</a>}
           <Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}><FilePlus2 size={14} /> Nova solicitação</Link>
-          <Link className="button-secondary" href={`/loja/clientes/${row.customer_id}`}>Ficha do cliente</Link>
+          <Link className="button-secondary" href={`/loja/clientes/${row.customer_id}`}>Ver cliente</Link>
         </div>
       </section>;
     })}</div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Contact, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { addStoreCustomerNote, saveStoreCustomerTags, setStoreCustomerNoteDone } from "@/app/actions/wave2";
 import { CustomerFile } from "@/components/customer-file";
@@ -15,7 +15,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeId } = await requireStore();
+  const { client, storeId, storeName } = await requireStore();
   const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
   if (!customer) notFound();
@@ -28,10 +28,11 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
 
   return <div className="page-content">
     <div className="page-heading">
-      <div><p className="eyebrow">Ficha do cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
+      <div><p className="eyebrow">Cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
       <div className="inline-actions">
         <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
-        {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
+        {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
+        <Link href="/loja/simulador" className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
         <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>
       </div>
     </div>
@@ -46,7 +47,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Data label="CEP" value={customer.postal_code ? customer.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
       </div>
     </section>
-    {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Ficha atualizada.</div>}
+    <CustomerFile client={client} customerIds={[customer.id]} area="store" />
+    {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Cliente atualizado.</div>}
     {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : "Não foi possível salvar. Confira o texto."}</div>}
     <div className="settings-columns mb-3">
       <section className="detail-card">
@@ -75,7 +77,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <section className="detail-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
-        <form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Remover</button></form></li>)}</ul>
+        <details><summary className="table-link cursor-pointer">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></li>)}</ul>
       {(references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
         <input type="hidden" name="customer_id" value={customer.id} />
         <input name="name" required minLength={2} maxLength={120} placeholder="Nome" aria-label="Nome da referência" />
@@ -84,7 +86,6 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <button className="button-secondary" type="submit">Adicionar</button>
       </form>}
     </section>
-    <CustomerFile client={client} customerIds={[customer.id]} area="store" />
   </div>;
 }
 

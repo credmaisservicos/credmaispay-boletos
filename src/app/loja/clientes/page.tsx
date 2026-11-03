@@ -69,16 +69,18 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link><a className="button-secondary" href={`/loja/clientes/exportar${rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : ""}`}><Download size={14} /> Exportar CSV</a></div></div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja · até 1000 em ordem alfabética</p></div><span className="count-pill">{matched.length}</span></div>
+      <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja, em ordem alfabética</p></div><span className="count-pill">{matched.length}</span></div>
       <form method="get" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="customer-search">Buscar por nome, CPF ou celular</label>
         <input id="customer-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF ou celular" />
         {params.filtro && <input type="hidden" name="filtro" value={params.filtro} />}
+        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        <details className="w-full" open={Boolean(bairro || minSpentCents !== null)}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
         <label className="screen-reader-only" htmlFor="customer-neighborhood">Bairro</label>
         <select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="customer-spent">Comprou a partir de (R$)</label>
         <input id="customer-spent" name="valor" inputMode="decimal" defaultValue={params.valor ?? ""} placeholder="Comprou a partir de R$" className="!max-w-[170px]" />
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
+        <button className="button-secondary" type="submit">Aplicar</button></div></details>
         {(rawQuery || bairro || minSpentCents !== null) && <Link className="button-secondary" href={params.filtro ? `/loja/clientes?filtro=${encodeURIComponent(params.filtro)}` : "/loja/clientes"}>Limpar</Link>}
       </form>
       <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{late.size}</span></Link><Link className="filter-chip" href={link({ filtro: "aniversario", pagina: "" })} aria-current={params.filtro === "aniversario" ? "true" : undefined}>Aniversariantes do mês</Link><Link className="filter-chip" href={link({ filtro: "inativos", pagina: "" })} aria-current={params.filtro === "inativos" ? "true" : undefined}>Sem compra há 6 meses</Link></nav>
