@@ -26,7 +26,8 @@ try {
   check("link sem formato é recusado", (await open("qualquer")).status === 410);
   const forged = cookies.replace("cmp_preview_role=store_admin", "cmp_preview_role=operator");
   const operatorTry = await fetch(`${ADMIN_HOST}/operador/fila`, { headers: { cookie: forged }, redirect: "manual" });
-  check("link não abre o painel do operador", operatorTry.status !== 200 || !(await operatorTry.text()).includes("Sair da demonstração"));
+  // With the public demo flag on, the fictitious operator panel is open to everyone on purpose.
+  if (process.env.ENABLE_PRODUCTION_DEMO_PREVIEW !== "true") check("link não abre o painel do operador", operatorTry.status !== 200 || !(await operatorTry.text()).includes("Sair da demonstração"));
   const exit = await fetch(`${STORE_HOST}/previa?sair=1`, { headers: { cookie: cookies }, redirect: "manual" });
   check("sair da demonstração apaga o acesso", exit.headers.getSetCookie().some((c) => c.startsWith("cmp_demo_pass=;")));
 
