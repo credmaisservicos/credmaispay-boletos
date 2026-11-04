@@ -2,13 +2,14 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Save, SearchCheck } from "lucide-react";
 import { saveBureauSettings } from "@/app/actions/bureau";
+import { saveBureauBundles } from "@/app/actions/ux-wave";
 import { bureauStorePrice } from "@/lib/bureau/items";
 import { formatCents } from "@/lib/ui/labels";
 
 /** Admin settings of the credit-bureau consultations (markup per item, store switch, default items for the analysis). */
 export async function BureauSettingsSection({ client, saved, error }: { client: SupabaseClient; saved: boolean; error: boolean }) {
   const [{ data: settings }, { data: items }] = await Promise.all([
-    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items, bureau_reuse_days").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items, bureau_reuse_days, bureau_quick_items, bureau_full_items").eq("singleton", true).maybeSingle(),
     client.from("bureau_items").select("code, name, price_cents, documents").eq("active", true).order("price_cents"),
   ]);
   const markup = Number(settings?.bureau_markup_bps ?? 5000);
@@ -29,6 +30,16 @@ export async function BureauSettingsSection({ client, saved, error }: { client: 
         </label>)}
       </fieldset>
       <div><button className="button-primary" type="submit"><Save size={14} /> Salvar consultas</button></div>
+    </form>
+    <form action={saveBureauBundles} className="decision-form mt-4 border-t border-line pt-4">
+      <p className="text-[13px] font-bold">Pacotes prontos para as lojas</p>
+      <p className="form-microcopy">A loja escolhe um pacote com um toque e confere o total antes de consultar. Itens que não valem para o documento (CPF ou CNPJ) ficam de fora.</p>
+      {([["quick", "Análise rápida", (settings?.bureau_quick_items ?? []) as string[]], ["full", "Completa", (settings?.bureau_full_items ?? []) as string[]]] as const).map(([name, label, chosen]) => <fieldset key={name} className="grid gap-1"><legend className="text-[13px] font-bold">{label}</legend>
+        {(items ?? []).map((item) => <label key={item.code} className="cancel-confirm">
+          <input type="checkbox" name={name} value={item.code} defaultChecked={chosen.includes(item.code)} /> {item.name} <small className="text-muted">{formatCents(bureauStorePrice(Number(item.price_cents), markup))} para a loja</small>
+        </label>)}
+      </fieldset>)}
+      <div><button className="button-secondary" type="submit"><Save size={14} /> Salvar pacotes</button></div>
     </form>
   </section>;
 }

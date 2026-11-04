@@ -82,7 +82,9 @@ export async function requestSaleCancellation(formData: FormData) {
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const path = back(formData, "/loja/solicitacoes");
   const kind = field(formData, "kind");
-  const reason = field(formData, "reason");
+  // Standard reason (select) plus optional details; the free-text field of older pages still works.
+  const choice = field(formData, "reason_choice"), note = field(formData, "reason_note").slice(0, 200);
+  const reason = choice ? (note ? `${choice}: ${note}` : choice) : field(formData, "reason");
   if (!saleId.success || !["cancelamento", "devolucao"].includes(kind) || reason.length < 5 || reason.length > 280) redirect(`${path}${path.includes("?") ? "&" : "?"}erro=pedido-cancelamento`);
   const { error } = await context.client.rpc("request_sale_cancellation", { p_sale_id: saleId.data, p_kind: kind, p_reason: reason });
   if (error) redirect(`${path}${path.includes("?") ? "&" : "?"}erro=pedido-cancelamento`);

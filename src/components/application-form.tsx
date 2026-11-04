@@ -11,7 +11,7 @@ import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
 import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
-import { compressImage } from "@/lib/ui/image";
+import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
 
 type InitialValues = Partial<Record<
@@ -86,6 +86,9 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   // Photos already received with a self-service form stay; new phone photos are added on top.
   const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles({ ...(initialPhoneFiles ?? {}), ...files }), [initialPhoneFiles]);
   const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
+  // Files chosen on this device, by slot, with the photo warning (feeds the document checklist).
+  const [picked, setPicked] = useState<Record<string, { has: boolean; warning: string }>>({});
+  const onPick = useCallback((name: string, has: boolean, warning: string) => setPicked((current) => ({ ...current, [name]: { has, warning } })), []);
   const requested = (group: string) => requestedDocuments.includes(group);
   // Resubmission with specific documents requested: show only those (data sections stay collapsed).
   const focus = resubmission && requestedDocuments.length > 0;
@@ -451,18 +454,30 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
+        <DocumentChecklist items={[
+          { group: "identity", label: "Identidade (RG ou CNH)", slots: ["identity"], all: true },
+          { group: "address", label: "Comprovante de endereço", slots: ["address"], all: true },
+          { group: "bank_statement", label: "Extratos dos 3 meses", slots: ["bank_statement_1", "bank_statement_2", "bank_statement_3"], all: true },
+          { group: "income", label: "Comprovante de renda", slots: ["payslip", "other_income"], all: false },
+        ].filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
+          const has = (slot: string) => Boolean(picked[slot]?.has || phoneFiles[slot]);
+          const count = item.slots.filter(has).length;
+          // Resubmission: what was not requested is already with the analysis.
+          const kept = resubmission && !requested(item.group) && !(item.group === "income" && requested("other"));
+          return { label: item.label, done: kept || (item.all ? count === item.slots.length : count > 0), kept, progress: item.all && item.slots.length > 1 ? `${count}/${item.slots.length}` : "", warning: item.slots.map((slot) => picked[slot]?.warning).find(Boolean) ?? "" };
+        })} />
         <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
-          {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} />}
-          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} />}
+          {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} />}
+          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} />}
           {showDoc("bank_statement") && <div className="form-microcopy" style={{ gridColumn: "1 / -1" }}>
             <p>Extratos dos últimos 3 meses ({[1, 2, 3].map((number) => monthLabel(monthBefore(today, number))).join(", ")}). Se um único PDF tiver os 3 meses, anexe o mesmo arquivo nos três campos.</p>
             <details><summary className="cursor-pointer font-semibold">Mudar os meses</summary><div className="inline-actions mt-2">
               {[1, 2, 3].map((number) => <label key={number}>Extrato {number} <input className="month-input" aria-label={`Mês do extrato bancário ${number}`} type="month" name={`bank_month_${number}`} defaultValue={monthBefore(today, number)} max={monthBefore(today, 0)} required /></label>)}
             </div></details>
           </div>}
-          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} />)}
-          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} />}
-          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} />}
+          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} onPick={onPick} />)}
+          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} onPick={onPick} />}
+          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} />}
         </div></details>
       </section>
 
@@ -499,32 +514,20 @@ function emailSuggestion(value: string) {
   return best && best.score > 0 && best.score <= 2 ? `${user}@${best.item}` : "";
 }
 
-/** Rough photo check on the device: too dark or blurry images get a warning (never blocks). */
-async function checkPhoto(file: File) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const width = 320, height = Math.max(1, Math.round(bitmap.height * 320 / bitmap.width));
-    const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
-    const ctx = canvas.getContext("2d"); if (!ctx) return "";
-    ctx.drawImage(bitmap, 0, 0, width, height);
-    const { data } = ctx.getImageData(0, 0, width, height);
-    const gray = new Float32Array(width * height);
-    let sum = 0;
-    for (let i = 0; i < gray.length; i++) { gray[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114; sum += gray[i]; }
-    const mean = sum / gray.length;
-    let lap = 0, count = 0;
-    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) { const i = y * width + x; const value = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width]; lap += value * value; count++; }
-    const sharpness = count ? lap / count : 0;
-    if (mean < 60) return "A foto parece escura. Se der, tire de novo com mais luz.";
-    if (sharpness < 60) return "A foto parece tremida ou desfocada. Se der, tire de novo.";
-    return "";
-  } catch { return ""; }
+/** Required documents at a glance: done, kept from the last submission, or missing; photo warnings never block. */
+function DocumentChecklist({ items }: { items: { label: string; done: boolean; kept: boolean; progress: string; warning: string }[] }) {
+  return <ul className="doc-checklist" aria-label="Documentos exigidos">
+    {items.map((item) => <li key={item.label} className={item.done ? "is-done" : ""}>
+      {item.done ? <CheckCircle2 size={14} aria-hidden /> : <FileText size={14} aria-hidden />}
+      <span>{item.label}{item.progress ? ` · ${item.progress}` : ""}<small>{item.kept ? "Já enviado" : item.done ? "Anexado" : "Falta anexar"}</small>{item.warning && <small className="field-warning">{item.warning}</small>}</span>
+    </li>)}
+  </ul>;
 }
 
 /** "outubro de 2026" for a YYYY-MM month (UTC, so server and browser render the same text). */
 const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
-function FileField({ name, label, required = false, hint, phone = false, highlight = false }: {
+function FileField({ name, label, required = false, hint, phone = false, highlight = false, onPick }: {
   name: string;
   label: string;
   required?: boolean;
@@ -533,6 +536,8 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
   phone?: boolean;
   /** Requested by the analyst in the last decision. */
   highlight?: boolean;
+  /** Tells the checklist whether this slot has a valid file and any photo warning. */
+  onPick?: (name: string, has: boolean, warning: string) => void;
 }) {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
@@ -541,13 +546,14 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const selected = input.files?.[0];
-    if (!selected) { setFile(null); setError(""); input.setCustomValidity(""); return; }
+    if (!selected) { setFile(null); setError(""); input.setCustomValidity(""); onPick?.(name, false, ""); return; }
     const problem = !allowedTypes.includes(selected.type) ? "Use PDF, JPG ou PNG." : selected.size > maxFileSize ? "O arquivo passa de 20 MB." : "";
     input.setCustomValidity(problem);
     setError(problem);
     setFile(problem ? null : { name: selected.name, size: selected.size });
     setQuality("");
-    if (!problem && selected.type.startsWith("image/")) void checkPhoto(selected).then(setQuality);
+    onPick?.(name, !problem, "");
+    if (!problem && selected.type.startsWith("image/")) void photoQualityWarning(selected).then((warning) => { setQuality(warning); onPick?.(name, true, warning); });
   }
 
   return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""}`}>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Camera, CheckCircle2, FileUp, LoaderCircle } from "lucide-react";
-import { compressImage } from "@/lib/ui/image";
+import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 
 const SLOTS = [
   { slot: "identity", label: "RG ou CNH (frente e verso na mesma foto)" },
@@ -23,12 +23,15 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   const [done, setDone] = useState<Set<string>>(new Set(initial));
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  // Dark or blurry photo warning per slot (checked on the phone, never blocks the upload).
+  const [warnings, setWarnings] = useState<Record<string, string>>({});
 
   async function send(slot: string, original: File | undefined) {
     if (!original) return;
     setBusy(slot); setMessage("");
     try {
-      const file = await compressImage(original);
+      const [file, warning] = await Promise.all([compressImage(original), photoQualityWarning(original)]);
+      setWarnings((current) => ({ ...current, [slot]: warning }));
       const body = new FormData();
       body.set("slot", slot);
       body.set("file", file);
@@ -44,15 +47,25 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   }
 
   const sent = slots.filter((item) => done.has(item.slot)).length;
+  // Minimum set the analysis needs: identity, address and one proof of income (payslip or a bank statement).
+  const required = [
+    { label: "Identidade", done: done.has("identity") },
+    { label: "Endereço", done: done.has("address") },
+    { label: "Renda", done: ["payslip", "bank_statement_1", "bank_statement_2", "bank_statement_3"].some((slot) => done.has(slot)) },
+  ];
   const picker = (slot: string, camera: boolean) => <label className="button-secondary">
     {busy === slot ? <LoaderCircle size={14} className="spin" /> : camera ? <Camera size={14} /> : <FileUp size={14} />} {camera ? (done.has(slot) ? "Trocar foto" : "Tirar foto") : "Escolher arquivo"}
     <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} hidden disabled={Boolean(busy)} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
   </label>;
 
   return <div className="phone-upload">
+    {!only.length && <ul className="doc-checklist" aria-label="Documentos obrigatórios">{required.map((item) => <li key={item.label} className={item.done ? "is-done" : ""}>
+      {item.done ? <CheckCircle2 size={14} aria-hidden /> : <Camera size={14} aria-hidden />}<span>{item.label}<small>{item.done ? "Enviado" : "Falta"}</small></span>
+    </li>)}</ul>}
     <ul>{slots.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
       <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {label}</span>
       <span className="inline-actions">{picker(slot, true)}{picker(slot, false)}</span>
+      {warnings[slot] && <small className="field-warning">{warnings[slot]}</small>}
     </li>)}</ul>
     {message && <p className="form-error" role="alert">{message}</p>}
     {sent >= slots.length && <p className="info-banner" role="status">Pronto! Todas as fotos chegaram. Pode fechar esta página.</p>}

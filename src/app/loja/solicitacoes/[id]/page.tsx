@@ -23,6 +23,11 @@ import { DueDateInput } from "@/components/store/due-date-input";
 import { transferApplication } from "@/app/actions/wave2";
 import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
 import { NextStepCard } from "@/components/store/next-step-card";
+import { AnalysisTimeNote } from "@/components/store/analysis-time";
+import { PrecheckRunner } from "@/components/store/precheck-runner";
+import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
+import type { SaleCancellationPreview } from "@/components/cancel-form";
+import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
@@ -32,7 +37,10 @@ import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDate
 /** Customer code confirmed in the last 24 hours (enables the contract acceptance at the counter). */
 const verifiedWithinDay = (dates: (string | null)[]) => dates.some((date) => date !== null && Date.parse(date) > Date.now() - 24 * 3600_000);
 
-type DocumentAccess = { accessed_at: string; document_type: string | null; actor: string; actor_kind: string };
+/** A pre-check still "pending" after 3 minutes was interrupted and may be asked again (same rule as the database). */
+const stalePrecheck = (createdAt: string) => Date.parse(createdAt) < Date.now() - 3 * 60_000;
+
+type DocumentAccess ={ accessed_at: string; document_type: string | null; actor: string; actor_kind: string };
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 
@@ -92,6 +100,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
     sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
   ]);
+  const [{ data: precheckRows }, { data: cancellationPreview }] = await Promise.all([
+    client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
+    sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
+  ]);
+  const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
   const [{ data: delivery }, { data: members }] = await Promise.all([
     sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
     membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
@@ -134,6 +147,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
   const phoneDigits = customer.phone.replace(/\D/g, "");
+  // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
+  const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "vender")
+    && Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
+  const precheckPending = precheckOpen ? activeDocuments.filter((document) => !precheckOf.has(document.id)).map((document) => document.id) : [];
+  const precheckRetry = precheckOpen ? activeDocuments.filter((document) => {
+    const row = precheckOf.get(document.id);
+    return row && (row.status === "unavailable" || (row.status === "pending" && stalePrecheck(row.created_at)));
+  }).map((document) => document.id) : [];
 
 
   return <div className="page-content">
@@ -149,6 +170,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
     <StatusSteps status={application.status} store />
     {STATUS_HELP[application.status] && <p className="status-explainer mb-3">{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>}
+    {["submitted", "in_review"].includes(application.status) && <AnalysisTimeNote client={client} />}
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
 
     {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
@@ -172,9 +194,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       { key: "aceite", label: "Aceite do contrato", done: Boolean(sale) && contractRow?.status !== "pending", href: "#aceite", hint: "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
       ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
+    {sale && sale.status === "active" && <p className="mb-3"><Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela: Pix da entrada e QR do contrato</Link></p>}
     <div className="mb-3">
         {application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
           {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
@@ -266,18 +289,19 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
-        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} />}
+        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} preview={cancellationPreview as SaleCancellationPreview | null} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><select name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
         <section className="detail-card">
-          <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.</p>
+          <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.{precheckOpen ? " A IA confere cada documento em segundos (só uma ajuda: não impede o envio nem decide a análise)." : ""}</p>
+          {(precheckPending.length > 0 || precheckRetry.length > 0) && <PrecheckRunner pending={precheckPending} retry={precheckRetry} />}
           <div className="documents-list-light">
             {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
               <small>Abrir</small>
-            </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}</div>)}
+            </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>)}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>

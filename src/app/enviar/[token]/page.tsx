@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { PhoneUploader } from "./phone-uploader";
+// Document checklist and photo warnings (store styles; the rest of the file is scoped to the store panel).
+import "@/styles/loja-wave.css";
 
 export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", robots: { index: false, follow: false } };
 

@@ -35,6 +35,9 @@ import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/ac
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
+import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
+import { SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
+import { aiRequestDraft } from "@/lib/ai/findings";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
@@ -127,6 +130,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
   ]);
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
+  const [{ data: precheckRows }, { data: cancellationPreview }] = await Promise.all([
+    client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
+    sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
+  ]);
+  const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
   let exposureCents = 0;
   if (creditLimit) {
     const { data: cpfApps } = await selectByIds<{ id: string }>(client, "applications", "id", (sameCpf ?? []).map((row) => row.id), "customer_id");
@@ -144,6 +152,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const { data: validitySettings } = await client.from("platform_settings").select("approval_valid_days").eq("singleton", true).maybeSingle();
   const activeDocuments = (documents ?? []).filter((document) => document.active);
+  // AI findings next to the documents, and the "Pedir o que a IA apontou" draft (the analyst edits and sends).
+  const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  const precheckLines = activeDocuments.flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
+    type: document.document_type, label: `${DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}`,
+    status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
+  const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
   const receivedAt = application.submitted_at ?? application.created_at;
@@ -259,7 +273,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             })}
           </tbody></table></div>
           {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3" id="acordo"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
-          {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" /></div>}
+          {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" reasons={SALE_CANCEL_REASONS} preview={<SaleCancellationEffect preview={cancellationPreview as SaleCancellationPreview | null} />} /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
         {sale && <section className="detail-card" id="cobranca">
@@ -303,14 +317,14 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} />}
+        {["submitted", "in_review"].includes(application.status) && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
         </section>}
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
         <FieldAgentNote client={client} applicationId={application.id} />
-        <AiReviewCard review={aiReview as AiReview | null} />
+        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
@@ -331,6 +345,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <span className="inline-actions !gap-2"><DocumentPreview id={document.id} mime={document.mime_type} /><a className="table-link !text-[11px]" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">Abrir</a></span>
               </div>
               {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
+              <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
               {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · <a className="table-link" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a></small> : null; })()}
               {canCredit && <details className="boleto-details"><summary className="cursor-pointer text-brand">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
                 <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
@@ -363,7 +378,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
         {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
-          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" />
+          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Loja pediu o cancelamento", "Solicitação duplicada", "Dados enviados com erro", "Outro motivo"]} />
         </section>}
       </aside>
     </div>

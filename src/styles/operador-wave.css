@@ -30,3 +30,23 @@
 @media (max-width: 850px) {
   .shortcut-hint { display: none; }
 }
+
+/* UX wave (operator): AI pre-check next to each document, finding tags by document type, the
+   "Pedir o que a IA apontou" button and the sale cancellation preview. */
+.precheck-note { display: flex; align-items: flex-start; gap: 5px; padding: 5px 8px; border-radius: 8px; font-size: 11px; line-height: 1.45; }
+.precheck-note > svg { flex: none; margin-top: 2px; }
+.precheck-note.is-ok { background: var(--good-soft); color: var(--ink); }
+.precheck-note.is-ok > svg { color: var(--good); }
+.precheck-note.is-attention { background: var(--warn-soft); color: var(--ink); }
+.precheck-note.is-attention > svg { color: var(--warn); }
+.precheck-note.is-pending, .precheck-note.is-unavailable { background: var(--surface-soft); color: var(--muted); }
+
+.finding-tag { display: inline-block; margin-right: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.finding-tag.is-identity { border-color: var(--brand); color: var(--brand); }
+.finding-tag.is-address { border-color: var(--warn); color: #8a5a06; }
+.finding-tag.is-bank_statement { border-color: var(--good); color: var(--good); }
+.finding-tag.is-income { border-color: var(--ink); }
+.ai-request-button { justify-self: start; }
+
+.cancel-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 11.5px; }
+.cancel-preview ul { margin: 4px 0 0; padding-left: 16px; list-style: disc; }

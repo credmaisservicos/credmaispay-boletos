@@ -108,12 +108,13 @@ export async function loadBureauCatalog(client: SupabaseClient) {
   if (admin) await syncBureauCatalog(admin);
   const [{ data: items }, { data: settings }] = await Promise.all([
     client.from("bureau_items").select("code, name, price_cents, documents, requires_cep, updated_at").eq("active", true).order("price_cents"),
-    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items, bureau_quick_items, bureau_full_items").eq("singleton", true).maybeSingle(),
   ]);
   const markupBps = Number(settings?.bureau_markup_bps ?? 5000);
   const list = (items ?? []).map((item) => ({ ...item, price_cents: Number(item.price_cents), store_cents: bureauStorePrice(Number(item.price_cents), markupBps) }));
   const updatedAt = list.map((item) => item.updated_at).sort().at(-1) ?? null;
-  return { items: list, markupBps, storeEnabled: settings?.bureau_store_enabled !== false, defaultItems: (settings?.bureau_default_items ?? []) as string[], updatedAt, configured: bureauConfigured() };
+  return { items: list, markupBps, storeEnabled: settings?.bureau_store_enabled !== false, defaultItems: (settings?.bureau_default_items ?? []) as string[],
+    bundles: [{ name: "Análise rápida", items: (settings?.bureau_quick_items ?? []) as string[] }, { name: "Completa", items: (settings?.bureau_full_items ?? []) as string[] }], updatedAt, configured: bureauConfigured() };
 }
 
 export { PENDING_COLUMNS };

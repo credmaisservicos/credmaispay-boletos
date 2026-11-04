@@ -1,28 +1,62 @@
+import type { ReactNode } from "react";
 import { XCircle } from "lucide-react";
+
+/** Standard reasons for cancelling a sale (store request and operator), so reports group them. */
+export const SALE_CANCEL_REASONS = ["Cliente desistiu da compra", "Produto devolvido", "Produto com defeito", "Venda registrada com erro", "Suspeita de fraude", "Outro motivo"];
 
 /**
  * Collapsed cancellation form with mandatory reason and explicit confirmation, so a cancel never
  * happens with a single click. The server action and the database re-check permissions.
+ * With `reasons`, the reason is a standard choice (reason_choice) plus optional details (reason_note);
+ * without, a free text (reason). `preview` shows what the cancellation does before confirming.
  */
-export function CancelForm({ action, hidden, summary, warning, button, confirm = true, reasons = [] }: {
+export function CancelForm({ action, hidden, summary, warning, button, confirm = true, reasons = [], preview }: {
   action: (formData: FormData) => Promise<void>;
   hidden: Record<string, string>;
   summary: string;
   warning: string;
   button: string;
   confirm?: boolean;
-  /** Suggested reasons offered in the field (the text stays free). */
+  /** Standard reasons offered in a select (details stay optional). */
   reasons?: string[];
+  preview?: ReactNode;
 }) {
   return <details className="cancel-details">
     <summary>{summary}</summary>
     <form action={action} className="boleto-form">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <p className="form-microcopy !m-0">{warning}</p>
-      <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} list={reasons.length ? `reasons-${summary.length}-${reasons.length}` : undefined} placeholder={reasons.length ? "Escolha ou escreva o motivo" : undefined} /></label>
-      {reasons.length > 0 && <datalist id={`reasons-${summary.length}-${reasons.length}`}>{reasons.map((reason) => <option key={reason} value={reason} />)}</datalist>}
+      {reasons.length > 0 ? <>
+        <label>Motivo (obrigatório)<select name="reason_choice" required defaultValue=""><option value="" disabled>Escolha o motivo</option>{reasons.map((reason) => <option key={reason} value={reason}>{reason}</option>)}</select></label>
+        <label>Detalhes (opcional)<input name="reason_note" maxLength={200} placeholder="Ex.: cliente vai comprar à vista" /></label>
+      </> : <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label>}
+      {preview}
       {confirm && <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Confirmo o cancelamento</label>}
       <button className="button-secondary button-danger !min-h-9" type="submit"><XCircle size={13} /> {button}</button>
     </form>
   </details>;
+}
+
+export type SaleCancellationPreview = {
+  status: string; open_installments: number; open_cents: number; paid_installments: number; scheduled_reminders: number;
+  pending_payouts: number; pending_payouts_cents: number; entry_status: string; entry_cents: number;
+};
+
+const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+const ENTRY: Record<string, string> = {
+  not_required: "sem entrada", pending: "entrada pendente: o Pix é cancelado", paid: "entrada já paga: mantida (sem estorno)", cancelled: "entrada já cancelada",
+};
+
+/** What cancelling the sale does, computed in the database (no refund and no partial cancellation). */
+export function SaleCancellationEffect({ preview }: { preview: SaleCancellationPreview | null }) {
+  if (!preview) return null;
+  return <div className="cancel-preview" role="note">
+    <strong>Ao cancelar:</strong>
+    <ul>
+      <li>{preview.open_installments} parcela(s) em aberto canceladas ({brl(Number(preview.open_cents))}) e {preview.scheduled_reminders} lembrete(s) cancelado(s)</li>
+      <li>{preview.paid_installments} parcela(s) paga(s) mantida(s), sem estorno</li>
+      <li>{preview.pending_payouts > 0 ? `${preview.pending_payouts} repasse(s) pendente(s) de pagamentos já recebidos (${brl(Number(preview.pending_payouts_cents))}): mantidos` : "Nenhum repasse pendente"}</li>
+      <li>{Number(preview.entry_cents) > 0 ? `Entrada de ${brl(Number(preview.entry_cents))}: ${ENTRY[preview.entry_status] ?? preview.entry_status}` : "Sem entrada"}</li>
+    </ul>
+  </div>;
 }

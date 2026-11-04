@@ -5,6 +5,8 @@ import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
+import type { DocumentPrecheck } from "@/components/document-precheck-note";
+import { aiRequestDraft } from "@/lib/ai/findings";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { DocumentViewer, type ViewerDocument } from "@/components/operator/document-viewer";
 import { ApplicationStatus } from "@/components/ui";
@@ -61,6 +63,13 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   ]) : [[], { data: null }, { data: null }];
   const takenByOther = assignee.has(application.id) && assignee.get(application.id) !== user.id && !isAdmin;
   const flagOf = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
+  const { data: precheckRows } = await client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", application.id);
+  const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
+  const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  const precheckLines = (documents ?? []).flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
+    type: document.document_type, label: `${DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}`,
+    status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
+  const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
   const viewerDocuments: ViewerDocument[] = (documents ?? []).map((document) => ({
     id: document.id, mime: document.mime_type,
     label: `${DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}`,
@@ -107,12 +116,12 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {lastDecision && <p className="status-explainer">Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
         </section>
         <FieldAgentNote client={client} applicationId={application.id} />
-        <AiReviewCard review={aiReview as AiReview | null} />
+        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
         {application.status === "submitted" && !takenByOther && !canCredit && <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         {application.status === "submitted" && !takenByOther && canCredit && <p className="status-explainer">Ao registrar a decisão, a solicitação fica com você.</p>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} />}
+        {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
         {!["submitted", "in_review"].includes(application.status) && <p className="status-explainer">Esta solicitação não está na fila de análise.</p>}
       </div>
     </div>

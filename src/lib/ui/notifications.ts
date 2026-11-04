@@ -54,6 +54,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "lgpd.due": return `Pedido LGPD (${LGPD_KINDS[String(details.kind)] ?? "pedido"}) ${details.overdue ? "atrasado" : "vence em breve"}${typeof details.due_on === "string" ? `: prazo ${details.due_on.split("-").reverse().join("/")}` : ""}.`;
     case "sensitive.action": return `Ação sensível: ${SENSITIVE_ACTIONS[String(details.action)] ?? String(details.action ?? "alteração")}. Confira em Segurança.`;
     case "customer.unrecognized": return `Cliente não reconhece uma compra${typeof details.name === "string" ? ` (${details.name})` : ""} — verificar fraude em Atendimento ao cliente.`;
+    case "credit.low_balance": return `Saldo de consultas baixo: ${money(details.balance_cents)}. Recarregue para continuar consultando.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
     default: return "Há uma atualização para você.";

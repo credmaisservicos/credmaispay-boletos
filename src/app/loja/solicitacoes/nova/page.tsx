@@ -3,6 +3,7 @@ import { selectAllPages } from "@/lib/queries/batch";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
 import { ApplicationForm } from "@/components/application-form";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
+import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
 import type { PhoneFile } from "@/components/phone-upload-panel";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
@@ -177,6 +178,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
       <QueuePauseNotice client={client} />
+      <AnalysisTimeNote client={client} />
       {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}

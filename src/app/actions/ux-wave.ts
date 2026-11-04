@@ -1,0 +1,104 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { runDocumentPrecheck, type PrecheckOutcome } from "@/lib/ai/document-precheck";
+import { issueEntryCharge } from "@/lib/bank/entry-charge";
+import { sendSaleLinks } from "@/lib/messages/welcome";
+import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
+import { parseMoneyCents } from "@/lib/ui/money";
+
+const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
+const portalBase = () => (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
+
+/** Active store member allowed to sell (role re-checked here; the database checks it again). */
+async function sellerContext() {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) return null;
+  if (!storeCan(context.membership, "vender")) return null;
+  return { ...context, membership: context.membership };
+}
+
+/** AI pre-check of one attached document (advisory; called by the store page right after the upload). */
+export async function precheckDocument(documentId: string): Promise<PrecheckOutcome> {
+  if (!z.uuid().safeParse(documentId).success) return "not_allowed";
+  const context = await sellerContext();
+  if (!context) return "not_allowed";
+  const outcome = await runDocumentPrecheck(context.client, documentId);
+  return outcome;
+}
+
+/** Sale screen: Pix of the entry (same rules as the detail page), back to the sale screen. */
+export async function createSaleEntryPix(formData: FormData) {
+  const context = await sellerContext();
+  if (!context) redirect("/acesso-negado");
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  const applicationId = z.uuid().safeParse(field(formData, "application_id"));
+  if (!saleId.success || !applicationId.success) redirect("/loja/solicitacoes");
+  const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
+  if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
+  const back = `/loja/solicitacoes/${applicationId.data}/venda`;
+  const result = await issueEntryCharge(context.client, saleId.data);
+  revalidatePath(back);
+  redirect(result === "created" || result === "active" ? back : `${back}?erro=entrada-${result}`);
+}
+
+export type SaleLinksState = { url?: string; message?: string; sent?: boolean };
+
+/**
+ * Sale screen: new customer link (the database checks the sale and revokes the previous link), optionally sent
+ * to the customer's WhatsApp (CredMaisPay number) and e-mail with the entry Pix. Sends are audited and limited.
+ */
+export async function shareSaleLinks(_previous: SaleLinksState, formData: FormData): Promise<SaleLinksState> {
+  const context = await sellerContext();
+  if (!context) return { message: "Sua sessão terminou ou seu perfil não pode vender. Entre novamente." };
+  const saleId = z.uuid().safeParse(field(formData, "sale_id"));
+  if (!saleId.success) return { message: "Venda inválida." };
+  const send = field(formData, "send") === "whatsapp";
+  if (send) {
+    // Checked before creating the link, so a refused send does not invalidate the QR code on screen.
+    const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: ["whatsapp", "email"] });
+    if (error) return { message: error.message?.includes("limite_envio") ? "Já enviado 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
+  }
+  const { data: token, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });
+  if (error || typeof token !== "string") return { message: error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
+  const url = `${portalBase()}/c/${token}`;
+  if (!send) return { url };
+  const { data: sale } = await context.client.from("sales").select("entry_cents, entry_status, entry_pix_copy_paste, entry_charge_expires_at").eq("id", saleId.data).maybeSingle();
+  const pixActive = sale?.entry_status === "pending" && sale.entry_pix_copy_paste && sale.entry_charge_expires_at && Date.parse(sale.entry_charge_expires_at) > Date.now();
+  const result = await sendSaleLinks(context.client, saleId.data, url, portalBase(), pixActive ? { cents: Number(sale.entry_cents), pix: sale.entry_pix_copy_paste! } : null);
+  const channels = [result.whatsapp ? "WhatsApp" : null, result.email ? "e-mail" : null].filter(Boolean).join(" e ");
+  return channels
+    ? { url, sent: true, message: `Enviado por ${channels}${pixActive ? " com o Pix da entrada" : ""}.` }
+    : { url, message: "Link gerado, mas o WhatsApp está desconectado e o e-mail não foi enviado. Mostre o QR code ao cliente." };
+}
+
+/** Store: low-balance alert threshold of the consultation balance (R$ 0 turns the alert off). */
+export async function saveLowBalanceAlert(formData: FormData) {
+  const context = await getAccessContext();
+  const role = context?.membership?.role;
+  if (!context?.membership?.active || !(role === "store_admin" || role === "store_staff")) redirect("/entrar");
+  const cents = parseMoneyCents(field(formData, "threshold"));
+  if (!Number.isInteger(cents) || cents < 0 || cents > 1_000_000) redirect("/loja/consultas?erro=alerta");
+  const { error } = await context.client.rpc("set_store_credit_alert", { p_cents: cents });
+  if (error) redirect("/loja/consultas?erro=alerta");
+  revalidatePath("/loja/consultas");
+  redirect("/loja/consultas?alerta=1");
+}
+
+const bundleItems = (formData: FormData, key: string) => formData.getAll(key).filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
+
+/** Admin: items of the "Análise rápida" and "Completa" bundles offered to the stores. */
+export async function saveBureauBundles(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/operador/fila?sem-permissao=1");
+  const { error } = await context.client.rpc("set_bureau_bundles", { p_quick: bundleItems(formData, "quick"), p_full: bundleItems(formData, "full") });
+  if (error) redirect("/operador/configuracoes?erro=bureau#bureau");
+  revalidatePath("/operador/configuracoes");
+  redirect("/operador/configuracoes?bureau=1#bureau");
+}

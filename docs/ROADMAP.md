@@ -303,3 +303,13 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Aviso "Sem conexão"; service worker com cache só para arquivos estáticos, ícones e fontes; página offline com o último código copiado (pode estar desatualizado).
 - "Ocultar valores" e texto grande aplicados antes da primeira pintura (cookie lido no servidor), inclusive no histórico de pagamentos.
 - Portal por link com código de barras, compartilhar e "vence em X dias".
+
+## Loja e análise: onda de UX (feito, migration 202611040091)
+- Envio de documentos: fotos reduzidas no navegador (lado maior até 2000 px, JPEG ~85%, abaixo de ~3 MB; PDF vai como está), checklist visual (identidade, endereço, extratos, renda) e aviso de foto escura ou tremida, no balcão e no envio pelo celular.
+- Pré-checagem da IA no balcão: cada documento anexado é conferido em segundos (legível? confere com a ficha? comprovante com mais de 90 dias?), com o mesmo modelo e as mesmas regras de provedor do parecer (PDF só no Anthropic). Só sugestão, nunca impede o envio; limite de 40 por hora e 300 por dia por loja; cada leitura fica em `audit_events` (`document.ai_review`). Resultado ao lado de cada documento, para a loja e para o operador.
+- "Tempo médio de análise agora" (mediana das últimas 3 horas, ou de hoje, calculada no banco) na nova solicitação e nas solicitações enviadas.
+- Análise: achados da IA com a etiqueta do tipo de documento, pré-checagens com atenção no parecer e botão "Pedir o que a IA apontou", que preenche o pedido de informação (o analista edita e envia).
+- Venda em uma tela (`/loja/solicitacoes/[id]/venda`): confirmar a venda e mostrar o QR do Pix da entrada e o QR do link do cliente (aceite do contrato no celular), com status ao vivo; botão para enviar o link e o Pix pelo WhatsApp da CredMaisPay (no máximo 3 envios a cada 10 minutos, auditado).
+- Cancelamento: motivos padronizados (lista + detalhes opcionais) e prévia do efeito (parcelas e lembretes cancelados, parcelas pagas e repasses mantidos, situação da entrada). Sem estorno e sem cancelamento parcial.
+- Consultas de crédito: pacotes "Análise rápida" e "Completa" (itens escolhidos pelo administrador em Configurações → Consultas de crédito), total e saldo depois da consulta antes de confirmar, alerta de saldo baixo (aviso no sino ao cruzar o limite e faixa na tela; padrão R$ 30,00, ajustável pela loja, 0 desliga).
+- Pendências: o link do cliente gerado na venda em uma tela substitui o da mensagem de boas-vindas (o banco guarda só o hash do token); a pré-checagem não roda para documentos de solicitações já decididas.

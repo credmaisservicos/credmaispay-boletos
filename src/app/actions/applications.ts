@@ -370,7 +370,8 @@ export async function completeSale(formData: FormData) {
     try { await sendWelcome(context.client, sale.id, base); } catch { /* the store can still send the link manually */ }
   }
   revalidatePath("/loja");
-  redirect(`/loja/solicitacoes/${id.data}?venda=1`);
+  // Sale in one screen: entry Pix and contract QR code side by side, with live status.
+  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1`);
 }
 
 export async function retryNotification(formData: FormData) {

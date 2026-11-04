@@ -42,6 +42,19 @@ export async function sendCustomerMessage({ phone, email, whatsappText, emailSub
 export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string) {
   const { data: token } = await client.rpc("create_portal_link", { p_sale_id: saleId });
   if (typeof token !== "string") return { whatsapp: false, email: false };
+  return sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
+}
+
+/**
+ * Sale screen: the same welcome template with the contract link (the customer accepts it on the phone) and,
+ * when pending, the entry Pix copy-and-paste code appended. The link was created by the caller.
+ */
+export async function sendSaleLinks(client: SupabaseClient, saleId: string, link: string, portalBase: string, entry: { cents: number; pix: string } | null) {
+  const pix = entry ? `Pix da entrada (${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(entry.cents / 100)}), copia e cola:\n${entry.pix}` : null;
+  return sendWelcomeText(client, saleId, link, portalBase, pix, `credmaispay-sale-links-${saleId}-${Date.now()}`);
+}
+
+async function sendWelcomeText(client: SupabaseClient, saleId: string, link: string, portalBase: string, extra: string | null, idempotencyKey: string) {
   const { data: sale } = await client.from("sales").select("application_id, store_id").eq("id", saleId).maybeSingle();
   const { data: application } = sale ? await client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
   const [{ data: customer }, { data: store }, { data: custom }] = await Promise.all([
@@ -53,12 +66,13 @@ export async function sendWelcome(client: SupabaseClient, saleId: string, portal
   const template = (key: MessageKey) => ((custom ?? []) as { key: string; subject: string | null; body: string }[]).find((row) => row.key === key) ?? DEFAULT_MESSAGES[key];
   const values: MessageValues = {
     nome: customer.full_name.split(" ")[0] || "cliente", valor: "", vencimento: "", valor_atualizado: "", encargos: "", link: "", linha_digitavel: "",
-    protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: `${portalBase}/c/${token}`, link_app: `${portalBase}/cliente`,
+    protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: link, link_app: `${portalBase}/cliente`,
   };
   const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
+  const withExtra = (text: string) => extra ? `${text}\n\n${extra}` : text;
   return sendCustomerMessage({
-    phone: customer.phone, email: customer.email, idempotencyKey: `credmaispay-welcome-${saleId}`,
-    whatsappText: renderMessage(whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: renderMessage(email.body, values),
+    phone: customer.phone, email: customer.email, idempotencyKey,
+    whatsappText: withExtra(renderMessage(whatsapp.body, values)), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: withExtra(renderMessage(email.body, values)),
     emailTitle: "Sua compra foi aprovada", emailButton: "Ver minhas parcelas", emailTone: "good",
   });
 }
