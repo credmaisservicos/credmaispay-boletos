@@ -5,6 +5,8 @@ import { z } from "zod";
 
 // Model for the credit opinion; the provider follows the name ("gpt-..." = OpenAI, otherwise Anthropic).
 export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() || "claude-opus-5-5";
+// Second model tried when the first errors or gives no usable opinion (e.g. OpenAI first, Anthropic as fallback).
+export const AI_REVIEW_FALLBACK_MODEL = process.env.AI_REVIEW_FALLBACK_MODEL?.trim() || null;
 /** Accepts only plain model ids of the two supported providers (used by the authenticated cron override). */
 export const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
 const isOpenAi = (model: string) => model.startsWith("gpt-");
@@ -72,11 +74,30 @@ function readOpinion(text: string): AiOpinion | null {
   }
 }
 
-/** One opinion per application. opinion is null when the AI is not configured or the answer could not be used. */
+/**
+ * One opinion per application: the chosen model, then the fallback model when the first errors or gives no usable
+ * opinion. opinion is null when no model could answer; when every attempt failed with an error (network, provider
+ * outage) the last error is thrown, so the worker records nothing and retries on the next run.
+ */
 export async function aiCreditOpinion(input: unknown, identity: unknown, documents: ReviewDocument[], skipped: string[], model = AI_REVIEW_MODEL): Promise<OpinionResult> {
-  if (!hasKey(model)) return { opinion: null, model, inputTokens: 0, outputTokens: 0 };
   const facts = JSON.stringify({ proposal: input, identity, documents_not_read: skipped });
-  return isOpenAi(model) ? openAiOpinion(model, facts, documents) : anthropicOpinion(model, facts, documents);
+  const models = [model, AI_REVIEW_FALLBACK_MODEL].filter((item, index, all): item is string => Boolean(item) && all.indexOf(item) === index && hasKey(item as string));
+  let last: OpinionResult = { opinion: null, model, inputTokens: 0, outputTokens: 0 };
+  let inputTokens = 0, outputTokens = 0, answered = false, error: unknown = null;
+  for (const current of models) {
+    try {
+      last = isOpenAi(current) ? await openAiOpinion(current, facts, documents) : await anthropicOpinion(current, facts, documents);
+      answered = true;
+    } catch (caught) {
+      error = caught;
+      continue;
+    }
+    inputTokens += last.inputTokens;
+    outputTokens += last.outputTokens;
+    if (last.opinion) break;
+  }
+  if (!answered && error) throw error;
+  return { ...last, inputTokens, outputTokens };
 }
 
 async function anthropicOpinion(model: string, facts: string, documents: ReviewDocument[]): Promise<OpinionResult> {
@@ -113,7 +134,7 @@ async function openAiOpinion(model: string, facts: string, documents: ReviewDocu
     content.push({ type: "input_text", text: `Documento enviado pela loja, tipo declarado: ${document.type}` });
     const data = document.data.toString("base64");
     content.push(document.mime === "application/pdf"
-      ? { type: "input_file", filename: `${document.type}.pdf`, file_data: `data:application/pdf;base64,${data}` }
+      ? { type: "input_file", filename: `${document.type}.pdf`, file_data: `data:application/pdf;base64,${data}`, detail: "high" }
       : { type: "input_image", image_url: `data:${document.mime};base64,${data}`, detail: "high" });
   }
   content.push({ type: "input_text", text: facts });

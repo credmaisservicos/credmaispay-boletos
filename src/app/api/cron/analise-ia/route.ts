@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       const opinion = ai.opinion ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
       const { error: insertError } = await admin.from("application_ai_reviews").insert({
         application_id: row.id, store_id: row.store_id, recommendation: opinion.recommendation,
-        summary: opinion.summary, points: opinion.points, model,
+        summary: opinion.summary, points: opinion.points, model: ai.model,
         documents_ok: opinion.documents_ok, document_findings: opinion.document_findings,
       });
       if (insertError) { failed++; continue; }
