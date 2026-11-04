@@ -53,7 +53,7 @@ try {
 
   // Store.
   for (const [path, tabs] of [
-    ["/loja/fichas", ["/loja/solicitacoes", "/loja/consulta"]],
+    ["/loja/fichas", ["/loja/solicitacoes"]],
     ["/loja/recompra", ["/loja/clientes"]],
     ["/loja/repasses", ["/loja/recebiveis"]],
     ["/loja/desempenho", ["/loja/relatorios"]],
