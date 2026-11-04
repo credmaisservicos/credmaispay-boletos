@@ -303,3 +303,10 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Aviso "Sem conexão"; service worker com cache só para arquivos estáticos, ícones e fontes; página offline com o último código copiado (pode estar desatualizado).
 - "Ocultar valores" e texto grande aplicados antes da primeira pintura (cookie lido no servidor), inclusive no histórico de pagamentos.
 - Portal por link com código de barras, compartilhar e "vence em X dias".
+
+## App do cliente: entrada e avisos (feito, migration 202611040097)
+- Entrar por link no WhatsApp: link de uso único (só o hash no banco, 10 minutos, preso ao CPF, mesmo limite por hora do código). O token fica no fragmento da URL e só entra com um toque em "Entrar", então a prévia de link do WhatsApp não gasta o link. Código e biometria continuam.
+- "Manter conectado neste aparelho por 30 dias" ao entrar (código, link ou biometria). Sem marcar, a sessão dura 12 horas e o cookie some ao fechar o navegador. Segurança mostra até quando cada aparelho fica conectado e desconecta um aparelho por vez.
+- Pré-aprovado: ao conceder, o cliente recebe push (se ativou) e WhatsApp (telefone válido, sem opt-out), pelo cron de notificações entre 8h e 21h. O início mostra o cartão "Mostre na loja" com valor, parcelas, validade e QR code/CPF para a consulta da loja.
+- Indique e ganhe: indicação que vira "qualificada" (primeira compra do amigo) ou "recompensada" avisa quem indicou por push e em Avisos; a tela mostra indicações, amigos que compraram e benefícios concedidos.
+- Pendente: os totais do Indique e ganhe contam as 100 indicações mais recentes; aplicar a migration junto com o deploy do app (sem ela, as sessões continuam com 30 dias).

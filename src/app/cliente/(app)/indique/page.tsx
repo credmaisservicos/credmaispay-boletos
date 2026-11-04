@@ -29,6 +29,9 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
   const partners = stores ?? [];
   const slug = [loja, program.default_slug, partners[0]?.slug].find((item) => item && partners.some((store) => store.slug === item));
   const referrals = program.referrals ?? [];
+  // shortcut: counted from the latest 100 referrals the RPC returns; move the counts to the database past that.
+  const bought = referrals.filter((item) => item.status === "qualificada" || item.status === "recompensada").length;
+  const granted = referrals.filter((item) => item.status === "recompensada").length;
 
   return <>
     <h1 className="capp-title">Indique e ganhe</h1>
@@ -39,6 +42,11 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
         : <p className="capp-muted">Nenhuma loja parceira disponível agora.</p>}
       <p className="capp-muted">Seu código: <strong>{program.code}</strong></p>
     </section>
+    {referrals.length > 0 && <section className="capp-referral-stats" aria-label="Resultado das indicações">
+      <div><strong>{referrals.length}</strong><small>indicaç{referrals.length === 1 ? "ão" : "ões"}</small></div>
+      <div><strong>{bought}</strong><small>{bought === 1 ? "amigo comprou" : "amigos compraram"}</small></div>
+      <div><strong>{granted}</strong><small>benefício{granted === 1 ? "" : "s"} concedido{granted === 1 ? "" : "s"}</small></div>
+    </section>}
     <section className="capp-section">
       <div className="capp-section-head"><h2>Minhas indicações</h2></div>
       {referrals.length === 0 && <p className="capp-muted">Nenhuma indicação ainda.</p>}

@@ -1,7 +1,9 @@
 import Link from "next/link";
+import QRCode from "qrcode";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ChevronRight, FolderOpen, Gift, Hand, Megaphone, FileSignature, Headset, PartyPopper, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview, openItems, proofPendingSales, recentPayments } from "@/lib/customer/session";
 import { loadSalePayoff } from "@/lib/bank/payoff-charge";
+import { maskCpf } from "@/lib/ui/masks";
 import { Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
@@ -16,7 +18,9 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const answered = (await searchParams).acordo;
   const announcements = (await customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
   // Offer granted by the credit team; null without a session (demo mode) or without an active grant.
-  const preapproval = await customerRpc<{ amount_cents: number; valid_until: string } | null>("customer_preapproval", { p_token: token });
+  const preapproval = await customerRpc<{ amount_cents: number; max_installments: number | null; valid_until: string } | null>("customer_preapproval", { p_token: token });
+  // "Mostre na loja": the QR holds only the CPF digits, which the store scans or types in its CPF lookup.
+  const preapprovalQr = preapproval ? await QRCode.toString(overview.cpf, { type: "svg", margin: 1, errorCorrectionLevel: "M" }).catch(() => null) : null;
   const referralBenefit = token ? await customerRpc<string>("public_referral_program", {}) : null;
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
@@ -65,7 +69,17 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
-    {preapproval && <Link href="/cliente/lojas" className="capp-notice capp-notice-link is-promo"><BadgeCheck size={18} /><div><strong>Você tem até {money(Number(preapproval.amount_cents))} pré-aprovado para comprar nas lojas parceiras</strong><small>Válido até {preapproval.valid_until.slice(8, 10)}/{preapproval.valid_until.slice(5, 7)} · toque para ver as lojas. A compra ainda passa pela análise.</small></div></Link>}
+    {preapproval && <section className="capp-card capp-preapproval" id="pre-aprovado">
+      <div className="capp-card-head"><BadgeCheck size={18} /><h2>Mostre na loja</h2></div>
+      <p className="capp-big">{money(Number(preapproval.amount_cents))}</p>
+      <p className="capp-muted">Pré-aprovado para comprar no crediário das lojas parceiras{preapproval.max_installments ? `, em até ${preapproval.max_installments}x` : ""}. Válido até {preapproval.valid_until.slice(8, 10)}/{preapproval.valid_until.slice(5, 7)}/{preapproval.valid_until.slice(0, 4)}. A compra ainda passa pela análise.</p>
+      <details className="capp-preapproval-code">
+        <summary>Mostrar código para a loja</summary>
+        {preapprovalQr && <div className="capp-preapproval-qr" role="img" aria-label="QR code com o seu CPF" dangerouslySetInnerHTML={{ __html: preapprovalQr }} />}
+        <p className="capp-muted">A loja lê o QR code ou digita o seu CPF na consulta: <strong>{maskCpf(overview.cpf)}</strong></p>
+      </details>
+      <Link className="capp-button is-secondary" href="/cliente/lojas">Ver lojas parceiras</Link>
+    </section>}
     <Proposals token={token} />
     {referralBenefit && <Link href="/cliente/indique" className="capp-alert is-info"><Gift size={20} /><span><strong>Indique e ganhe</strong><small>{referralBenefit}</small></span><ChevronRight size={18} /></Link>}
     <InstallApp />

@@ -2,19 +2,23 @@ import { Bell, Download, Fingerprint, LogOut, Scale, Smartphone } from "lucide-r
 import { logoutOtherDevices } from "@/app/actions/wave2";
 import { removePasskey, setContactPreference } from "@/app/actions/wave5";
 import { EnablePasskey } from "./passkeys";
-import { requestLgpd } from "./actions";
+import { requestLgpd, revokeSession } from "./actions";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
 
-type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean };
+type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
 const LGPD_KINDS: Record<string, string> = { acesso: "Acesso aos meus dados", correcao: "Correção de dados", exclusao: "Exclusão dos meus dados", revogacao: "Revogação de consentimento" };
 const LGPD_RESULTS: Record<string, string> = {
   ok: "Pedido enviado. A CredMaisPay responde em até 15 dias.", exists: "Você já tem um pedido desse tipo em andamento.",
   too_many: "Muitos pedidos hoje. Tente amanhã.", invalid: "Não foi possível enviar. Confira os dados e tente de novo.",
 };
+const hourMinute = (iso: string) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+/** How long the device stays signed in (30 days when remembered, 12 hours otherwise). */
+const lifetime = (session: Session) => !session.expires_at ? "" : session.remembered
+  ? ` · lembrado até ${dayLong(localDay(session.expires_at))}` : ` · conexão temporária até ${hourMinute(session.expires_at)}`;
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
@@ -29,15 +33,17 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
   const lgpdRequests = (await customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token })) ?? [];
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
-    {signedOut && <p className="capp-toast is-good" role="status">Os outros aparelhos foram desconectados.</p>}
+    {signedOut && <p className="capp-toast is-good" role="status">Aparelho desconectado.</p>}
     <section className="capp-card">
       <div className="capp-card-head"><Smartphone size={18} /><h2>Aparelhos conectados</h2></div>
-      <div className="capp-list">{sessions.map((session) => <div key={session.id} className="capp-row">
+      <div className="capp-list">{sessions.map((session) => <form key={session.id} action={revokeSession} className="capp-row">
+        <input type="hidden" name="id" value={session.id} />{session.current && <input type="hidden" name="current" value="1" />}
         <span className="capp-row-icon"><Smartphone size={18} /></span>
-        <span className="capp-row-main"><strong>{device(session.user_agent)}{session.current ? " · este aparelho" : ""}</strong><small>Entrou em {dayLong(localDay(session.created_at))}{session.last_seen_at ? ` · último uso ${dayLong(localDay(session.last_seen_at))}` : ""}</small></span>
-      </div>)}</div>
+        <span className="capp-row-main"><strong>{device(session.user_agent)}{session.current ? " · este aparelho" : ""}</strong><small>Entrou em {dayLong(localDay(session.created_at))}{session.last_seen_at ? ` · último uso ${dayLong(localDay(session.last_seen_at))}` : ""}{lifetime(session)}</small></span>
+        <button className="capp-button is-secondary" type="submit">{session.current ? "Sair" : "Desconectar"}</button>
+      </form>)}</div>
       {sessions.length > 1 && <form action={logoutOtherDevices}><button className="capp-button is-secondary" type="submit"><LogOut size={16} /> Sair dos outros aparelhos</button></form>}
-      <p className="capp-muted">Não reconhece um aparelho? Saia dos outros e fale com a CredMaisPay.</p>
+      <p className="capp-muted">Não reconhece um aparelho? Desconecte e fale com a CredMaisPay. Para ficar conectado por 30 dias, marque &ldquo;Manter conectado neste aparelho&rdquo; ao entrar; sem isso, a conexão dura 12 horas.</p>
     </section>
     <section className="capp-card">
       <div className="capp-card-head"><Fingerprint size={18} /><h2>Entrar com biometria</h2></div>

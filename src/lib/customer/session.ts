@@ -3,12 +3,28 @@ import { cache } from "react";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { logger } from "@/lib/logger";
 import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled, demoCustomerOverview } from "@/lib/customer/demo";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
 export const CUSTOMER_COOKIE = "cmp_cliente";
 export const CUSTOMER_SESSION_DAYS = 30;
+
+/**
+ * Ends a successful sign-in (code, WhatsApp link or biometrics): the session lives 30 days when the customer chose
+ * "keep me signed in" on this device, 12 hours otherwise (the database sets it; without the migration it keeps 30
+ * days). The cookie is persistent only when remembered.
+ */
+export async function finishCustomerLogin(admin: SupabaseClient, token: string, remember: boolean) {
+  const { error } = await admin.rpc("customer_session_lifetime", { p_token_hash: sha256(token), p_remember: remember });
+  if (error) logger.warn({ code: error.code }, "Failed to set customer session lifetime");
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", ...(remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {}) });
+  return response;
+}
 
 export const newSessionToken = () => randomBytes(32).toString("base64url");
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -126,8 +142,11 @@ export function proofPendingSales(overview: CustomerOverview) {
 export const latestNoticeAt = cache(async () => {
   const [token, overview] = await Promise.all([customerToken(), loadCustomerOverview()]);
   if (!token || !overview) return null;
-  const announcements = (await customerRpc<{ visible_from: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
-  const times = [...announcements.map((item) => item.visible_from), ...overview.requests.map((request) => request.responded_at)]
+  const [announcements, notices] = await Promise.all([
+    customerRpc<{ visible_from: string }[]>("customer_announcements_list", { p_token: token }),
+    customerRpc<{ created_at: string }[]>("customer_notices_list", { p_token: token }),
+  ]);
+  const times = [...(announcements ?? []).map((item) => item.visible_from), ...(notices ?? []).map((item) => item.created_at), ...overview.requests.map((request) => request.responded_at)]
     .filter((value): value is string => Boolean(value)).map((value) => Date.parse(value)).filter(Number.isFinite);
   return times.length ? new Date(Math.max(...times)).toISOString() : null;
 });
