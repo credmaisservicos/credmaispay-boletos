@@ -42,7 +42,7 @@ try {
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 100000, p_approved_entry_cents: 20000, p_approved_installment_count: 4, p_approved_addon_rate_bps: 0, p_valid_until: day(7) });
   const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: app.id, created_by: st.id, sale_amount_cents: 100000, entry_cents: 20000, installment_count: 4, installment_cents: 20000, total_installments_cents: 80000, pricing_version: 0, status: "active" })).data?.[0];
   const chargeId = `qa-dbx-${tag}`;
-  const inst = (await service("POST", "/rest/v1/installments", [1, 2, 3, 4].map((n) => ({ store_id: storeId, sale_id: sale.id, installment_number: n, due_on: day(30 * n), amount_cents: 20000, status: "issued", boleto_url: `https://example.com/qa-${tag}-${n}`, ...(n === 1 ? { provider_charge_id: chargeId } : {}) })))).data ?? [];
+  const inst = (await service("POST", "/rest/v1/installments", [1, 2, 3, 4].map((n) => ({ store_id: storeId, sale_id: sale.id, installment_number: n, due_on: day(30 * n), amount_cents: 20000, status: "issued", boleto_url: `https://example.com/qa-${tag}-${n}`, provider_charge_id: n === 1 ? chargeId : null })))).data ?? [];
   const byNumber = (n) => inst.find((row) => row.installment_number === n);
   const payouts = async (filter) => (await service("GET", `/rest/v1/store_payouts?${filter}&select=id,status,amount_cents,cancel_reason&order=created_at`)).data ?? [];
   const summaryPending = async () => Number(((await rpc(A, "payout_summary", { p_store_id: storeId })).data ?? []).find((r) => r.status === "pending")?.amount_cents ?? -1);
