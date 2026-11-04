@@ -26,7 +26,7 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
     {rows.length > 0 && <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table vintage-table min-w-[720px]">
       <thead><tr><th>Mês da venda</th><th>Vendas</th><th>Parcelado</th><th>Pago</th><th>30+ dias</th><th>60+ dias</th><th>90+ dias</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.month}>
-        <td className="capitalize">{month(row.month)}</td><td>{row.sales}</td><td>{formatCents(row.financed_cents)}</td>
+        <td className="capitalize">{month(row.month)}<small className="md:!hidden !normal-case">{row.sales} venda(s) · 30+ dias {pct(row.late30_cents, row.financed_cents)}% · 90+ dias {pct(row.late90_cents, row.financed_cents)}%</small></td><td>{row.sales}</td><td>{formatCents(row.financed_cents)}</td>
         <td>{pct(row.paid_cents, row.financed_cents)}%</td>
         {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index}><span className={`vintage-cell ${tone(pct(value, row.financed_cents))}`}>{pct(value, row.financed_cents)}%</span><small>{formatCents(value)}</small></td>)}
       </tr>)}</tbody>

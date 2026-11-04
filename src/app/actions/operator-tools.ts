@@ -150,10 +150,10 @@ export async function saveReplyTemplate(formData: FormData) {
   const title = field(formData, "title"), body = field(formData, "body");
   if (title.length < 2 || title.length > 80 || body.length < 2 || body.length > 2000) redirect("/operador/respostas?erro=1");
   const id = z.uuid().safeParse(field(formData, "id"));
-  const { error } = id.success
-    ? await context.client.from("reply_templates").update({ title, body }).eq("id", id.data)
-    : await context.client.from("reply_templates").insert({ title, body, created_by: context.user.id });
-  if (error) redirect("/operador/respostas?erro=1");
+  const { data, error } = id.success
+    ? await context.client.from("reply_templates").update({ title, body }).eq("id", id.data).select("id")
+    : await context.client.from("reply_templates").insert({ title, body, created_by: context.user.id }).select("id");
+  if (error || !data?.length) redirect("/operador/respostas?erro=1");
   revalidatePath("/operador/respostas");
   redirect("/operador/respostas?salvo=1");
 }
@@ -161,9 +161,11 @@ export async function saveReplyTemplate(formData: FormData) {
 export async function deleteReplyTemplate(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("reply_templates").delete().eq("id", id.data);
+  if (!id.success) redirect("/operador/respostas?erro=excluir");
+  const { data, error } = await context.client.from("reply_templates").delete().eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/operador/respostas?erro=excluir");
   revalidatePath("/operador/respostas");
-  redirect("/operador/respostas");
+  redirect("/operador/respostas?excluido=1");
 }
 
 // ---- 14. Tasks --------------------------------------------------------------------------------
@@ -188,17 +190,22 @@ export async function createTask(formData: FormData) {
 export async function setTaskDone(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("operator_tasks").update({ done_at: field(formData, "done") === "true" ? new Date().toISOString() : null }).eq("id", id.data);
+  if (!id.success) redirect("/operador/tarefas?erro=salvar");
+  const done = field(formData, "done") === "true";
+  const { data, error } = await context.client.from("operator_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id.data).eq("created_by", context.user.id).select("id");
+  if (error || !data?.length) redirect("/operador/tarefas?erro=salvar");
   revalidatePath("/operador/tarefas");
-  redirect("/operador/tarefas");
+  redirect(done ? "/operador/tarefas?feita=1" : "/operador/tarefas?filtro=feitas&reaberta=1");
 }
 
 export async function deleteTask(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("operator_tasks").delete().eq("id", id.data);
+  if (!id.success) redirect("/operador/tarefas?erro=excluir");
+  const { data, error } = await context.client.from("operator_tasks").delete().eq("id", id.data).eq("created_by", context.user.id).select("id");
+  if (error || !data?.length) redirect("/operador/tarefas?erro=excluir");
   revalidatePath("/operador/tarefas");
-  redirect("/operador/tarefas");
+  redirect("/operador/tarefas?excluida=1");
 }
 
 // ---- 15. LGPD requests ------------------------------------------------------------------------
@@ -222,8 +229,8 @@ export async function resolveLgpdRequest(formData: FormData) {
   if (!id.success || !["done", "denied"].includes(status)) redirect("/operador/lgpd?erro=1");
   // Denying a data-subject request needs the confirmation box and a written answer.
   if (status === "denied" && (field(formData, "confirm") !== "yes" || field(formData, "resolution").length < 10)) redirect("/operador/lgpd?erro=negar");
-  const { error } = await context.client.from("lgpd_requests").update({ status, resolution: field(formData, "resolution").slice(0, 2000) || null, resolved_at: new Date().toISOString() }).eq("id", id.data);
-  if (error) redirect("/operador/lgpd?erro=1");
+  const { data, error } = await context.client.from("lgpd_requests").update({ status, resolution: field(formData, "resolution").slice(0, 2000) || null, resolved_at: new Date().toISOString() }).eq("id", id.data).eq("status", "open").select("id");
+  if (error || !data?.length) redirect("/operador/lgpd?erro=encerrar");
   revalidatePath("/operador/lgpd");
   redirect("/operador/lgpd?resolvido=1");
 }

@@ -22,7 +22,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
   let query = client.from("lgpd_requests").select("id, cpf, kind, channel, note, status, resolution, created_at, resolved_at, source, due_on").limit(200);
   // Open requests: closest legal deadline first.
   query = filter === "abertos" ? query.eq("status", "open").order("due_on", { ascending: true }) : query.order("created_at", { ascending: false });
-  const [{ data }, { data: settings }] = await Promise.all([query, client.from("platform_settings").select("lgpd_retention_years").eq("singleton", true).maybeSingle()]);
+  const [{ data, error }, { data: settings }] = await Promise.all([query, client.from("platform_settings").select("lgpd_retention_years").eq("singleton", true).maybeSingle()]);
   const anonymizeMessages: Record<string, string> = {
     ok: "Dados pessoais anonimizados. O CPF e os registros financeiros obrigatórios foram mantidos.",
     open_debt: "Não foi possível anonimizar: há parcelas ou acordo em aberto.",
@@ -37,7 +37,9 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     {params.registrado && <div className="info-banner" role="status">Pedido registrado.</div>}
     {params.resolvido && <div className="info-banner" role="status">Pedido encerrado.</div>}
     {params.erro === "negar" && <ErrorNote>Para negar, marque a confirmação e escreva a resposta com a base legal (10+ caracteres).</ErrorNote>}
-    {params.erro && params.erro !== "negar" && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
+    {params.erro === "encerrar" && <ErrorNote>Não foi possível encerrar o pedido. Ele pode já ter sido encerrado por outra pessoa; atualize a página.</ErrorNote>}
+    {params.erro && params.erro !== "negar" && params.erro !== "encerrar" && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
+    {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
     {params.anonimizacao && (params.anonimizacao === "ok" ? <div className="info-banner" role="status">{anonymizeMessages.ok}</div> : <ErrorNote>{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</ErrorNote>)}
     <div className="settings-columns">
       <section className="detail-card">
@@ -55,13 +57,14 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         <p>Arquivo com cadastro, solicitações, decisões, vendas, parcelas, contrato, contatos de cobrança e pedidos. A exportação fica na auditoria.</p>
         <form method="get" action="/operador/lgpd/exportar" className="decision-form">
           <div className="form-field"><label htmlFor="export-cpf">CPF</label><input id="export-cpf" name="cpf" inputMode="numeric" defaultValue={cpf ? formatCpf(cpf) : ""} required /></div>
-          <button className="button-secondary" type="submit"><Download size={14} /> Baixar dados (JSON)</button>
+          <button className="button-secondary" type="submit"><Download size={14} /> Baixar arquivo com os dados</button>
         </form>
         <p className="status-explainer">Exclusão: dados de contratos e pagamentos precisam ser guardados pelo prazo legal (ex.: 5 anos do Código Civil e obrigações fiscais). Nesses casos, registre o pedido e responda informando a base legal da retenção.</p>
       </section>
     </div>
     <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: "/operador/lgpd" }, { key: "todos", label: "Todos", href: "/operador/lgpd?filtro=todos" }]} />
-    {(data ?? []).length === 0 ? <p className="empty-state">Nenhum pedido neste filtro.</p> : <div className="grid gap-3">{(data ?? []).map((row) => <section key={row.id} className="detail-card">
+    {(data ?? []).length === 200 && <p className="form-microcopy">Mostrando os 200 {filter === "abertos" ? "pedidos com prazo mais próximo" : "pedidos mais recentes"}.</p>}
+    {error ? null : (data ?? []).length === 0 ? <p className="empty-state">{filter === "abertos" ? "Nenhum pedido em aberto. Quando o titular pedir algo, registre acima." : "Nenhum pedido registrado."}</p> : <div className="grid gap-3">{(data ?? []).map((row) => <section key={row.id} className="detail-card">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>{KINDS[row.kind] ?? row.kind} · CPF {formatCpf(row.cpf)}</h2><p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)} · {row.source === "cliente" ? "pelo cliente (app)" : "pelo operador"}{row.channel ? ` · ${row.channel}` : ""} · prazo {formatDay(row.due_on)}</p></div>
         <span className="inline-actions !gap-1">{row.status === "open" && (row.due_on < today ? <span className="status-pill status-declined">Atrasado</span> : <span className={`status-pill ${daysBetween(today, row.due_on) <= 3 ? "status-pending" : "status-review"}`}>{row.due_on === today ? "Vence hoje" : `Vence em ${daysBetween(today, row.due_on)} dia(s)`}</span>)}<span className={`status-pill ${row.status === "open" ? "status-pending" : row.status === "done" ? "status-approved" : "status-declined"}`}>{row.status === "open" ? "Em aberto" : row.status === "done" ? "Atendido" : "Negado"}</span></span></div>
       {row.note && <p className="decision-reason mt-2">{row.note}</p>}

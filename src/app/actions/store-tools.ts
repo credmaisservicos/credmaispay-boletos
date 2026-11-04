@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { operatorCan } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -89,6 +90,7 @@ export async function requestSaleCancellation(formData: FormData) {
 export async function decideSaleCancellation(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/operador/cancelamentos?erro=permissao");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/operador/cancelamentos?erro=1");
   const { error } = await context.client.rpc("decide_sale_cancellation", { p_id: id.data, p_approve: field(formData, "approve") === "true", p_note: field(formData, "note").slice(0, 500) });

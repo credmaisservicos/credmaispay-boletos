@@ -52,6 +52,7 @@ export async function deleteCustomerReference(formData: FormData) {
 // ---- Operator: announcements shown in the customer app ------------------------------------------
 export async function createCustomerAnnouncement(formData: FormData) {
   const context = await operator();
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/avisos-clientes?erro=permissao");
   const title = field(formData, "title"), body = field(formData, "body");
   const tone = z.enum(["info", "aviso", "promo"]).safeParse(field(formData, "tone"));
   const from = field(formData, "visible_from"), until = field(formData, "visible_until");
@@ -60,8 +61,9 @@ export async function createCustomerAnnouncement(formData: FormData) {
   const untilIso = until ? toIso(until) : null;
   if (title.length < 3 || title.length > 120 || body.length < 3 || body.length > 1500 || !tone.success || (until && !untilIso) || (untilIso && untilIso <= fromIso)) redirect("/operador/avisos-clientes?erro=1");
   const { error } = await context.client.from("customer_announcements").insert({ title, body, tone: tone.data, visible_from: fromIso, visible_until: untilIso, created_by: context.user.id });
+  if (error) redirect(`/operador/avisos-clientes?erro=${error.code === "42501" ? "permissao" : "salvar"}`);
   revalidatePath("/operador/avisos-clientes");
-  redirect(`/operador/avisos-clientes?${error ? "erro=permissao" : "criado=1"}`);
+  redirect("/operador/avisos-clientes?criado=1");
 }
 
 export async function deleteCustomerAnnouncement(formData: FormData) {

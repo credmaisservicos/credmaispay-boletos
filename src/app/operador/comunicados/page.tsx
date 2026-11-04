@@ -19,14 +19,15 @@ const ERRORS: Record<string, string> = {
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const [{ data: announcements }, { data: reads }, { data: stores }] = await Promise.all([
+  const [{ data: announcements, error }, { data: stores }] = await Promise.all([
     client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at, visible_from, notified_at, cancelled_at").order("created_at", { ascending: false }).limit(50),
-    client.from("store_announcement_reads").select("announcement_id, store_id"),
     client.from("stores").select("id, name, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(500),
   ]);
+  // One query per announcement: a single unfiltered read list is cut at 1000 rows and undercounts.
+  const reads = (await Promise.all((announcements ?? []).map((item) => client.from("store_announcement_reads").select("announcement_id, store_id").eq("announcement_id", item.id)))).flatMap((result) => result.data ?? []);
   const segments = [...new Set((stores ?? []).map((store) => store.segment).filter(Boolean) as string[])];
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name]));
-  const readStores = (id: string) => new Set((reads ?? []).filter((read) => read.announcement_id === id).map((read) => read.store_id)).size;
+  const readStores = (id: string) => new Set(reads.filter((read) => read.announcement_id === id).map((read) => read.store_id)).size;
   const targetCount = (audience: string, segment: string | null) => audience === "all" ? (stores ?? []).length : audience === "segment" ? (stores ?? []).filter((store) => store.segment === segment).length : 1;
 
   return <div className="page-content">
@@ -48,11 +49,12 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         <div className="form-field"><label htmlFor="ann-when">Publicar em (opcional, para agendar)</label><input id="ann-when" name="visible_from" type="datetime-local" /></div>
         <label className="cancel-confirm"><input type="checkbox" name="email" value="yes" /> Enviar também por e-mail aos usuários das lojas (só para envio imediato)</label>
         <button className="button-primary" type="submit">Publicar comunicado</button>
+        <p className="form-microcopy !m-0">Sem data, as lojas recebem na hora. Com data, recebem no horário marcado.</p>
       </form>
     </section>
     <section className="panel mt-3">
-      <div className="panel-header"><div><h2>Enviados</h2><p>Lojas que leram / lojas que receberam</p></div></div>
-      {(announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
+      <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
+      {error ? <ErrorNote>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda. Use o formulário acima para avisar as lojas.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
         <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
           {item.cancelled_at ? <span className="status-pill status-declined">Cancelado em {formatDateTime(item.cancelled_at)}</span> : <div className="mt-1 grid gap-1">
             <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
@@ -68,7 +70,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
             </details>
             <CancelForm action={cancelStoreAnnouncement} hidden={{ id: item.id }} summary="Cancelar comunicado" warning="O comunicado sai do painel das lojas (e, se agendado, não é enviado). Continua aqui no histórico." button="Cancelar comunicado" />
           </div>}</div>
-        <span className="count-pill">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
+        <span className="count-pill" title="Lojas que leram / lojas que receberam">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
       </li>)}</ul>}
     </section>
   </div>;

@@ -4,6 +4,7 @@ import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { percentText } from "@/lib/billing/late-charges";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { describeSettingsChange } from "@/lib/operator/setting-labels";
 
 const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
 const AUDIT_TYPES: Record<string, string> = { "installment.paid_manual": "Baixa manual", "installment.cancelled": "Parcela cancelada", "installment.written_off": "Baixa como perda", "store.fees_changed": "Condições da loja alteradas" };
@@ -12,7 +13,6 @@ const LIMIT = 200;
 
 type Row = { id: string; created_at: string; actor_id: string | null; event_type: string; store_id: string | null; application_id?: string | null; target_user_id?: string | null; details: Record<string, unknown> | null };
 
-const value = (input: unknown) => input === null || input === undefined || input === "" ? "vazio" : typeof input === "object" ? JSON.stringify(input) : String(input);
 const bps = (input: unknown) => input === null || input === undefined ? "padrão" : percentText(Number(input));
 const cents = (input: unknown) => input === null || input === undefined ? "padrão" : formatCents(Number(input));
 
@@ -20,7 +20,7 @@ function describe(row: Row, who: (id: string | null | undefined) => string) {
   const details = row.details ?? {};
   const part = (label: string, key: string, format: (input: unknown) => string = String) => details[key] === undefined || details[key] === null || details[key] === "" ? [] : [`${label} ${format(details[key])}`];
   switch (row.event_type) {
-    case "settings.changed": return Object.entries(details as Record<string, { de?: unknown; para?: unknown }>).map(([key, change]) => `${key}: ${value(change?.de)} → ${value(change?.para)}`).join(" · ");
+    case "settings.changed": return describeSettingsChange(details);
     case "sessions.ended": return `De ${who(row.target_user_id)} · ${Number(details.sessions ?? 0)} sessão(ões)`;
     case "lgpd.anonymized": return `${Number(details.records ?? 0)} cadastro(s) anonimizado(s)`;
     case "store.fees_changed": return `Comissão ${bps(details.commission_from)} → ${bps(details.commission_to)} · mensalidade ${cents(details.monthly_fee_from)} → ${cents(details.monthly_fee_to)}`;
@@ -57,8 +57,8 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
         <thead><tr><th>Quando</th><th>Evento</th><th>Quem</th><th>Loja</th><th>Descrição</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.event_type}-${row.id}`}>
-          <td className="whitespace-nowrap text-muted">{formatDateTime(row.created_at)}</td>
-          <td><strong className="block">{TYPES[row.event_type] ?? row.event_type}</strong><small><code>{row.event_type}</code></small></td>
+          <td className="whitespace-nowrap text-muted">{formatDateTime(row.created_at)}<small className="md:!hidden !whitespace-normal"><strong>{TYPES[row.event_type] ?? row.event_type}</strong> · {who(row.actor_id)}</small></td>
+          <td><strong className="block">{TYPES[row.event_type] ?? row.event_type}</strong></td>
           <td>{row.actor_id ? <span title={row.actor_id}>{who(row.actor_id)}</span> : <span className="text-muted">{who(null)}</span>}</td>
           <td>{row.store_id ? <Link className="table-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link> : "—"}</td>
           <td className="max-w-[420px] text-muted">{describe(row, who) || "—"}</td>

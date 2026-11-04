@@ -57,13 +57,13 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Política de crédito.</p></div></div>
-    {params.pix && <div className="info-banner">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
-    {params.boleto && <div className="info-banner">Boleto registrado na mensalidade.</div>}
-    {params.baixa && <div className="info-banner">Mensalidade marcada como paga.</div>}
-    {params.cancelado && <div className="info-banner">Mensalidade cancelada.</div>}
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Configurações.</p></div></div>
+    {params.pix && <div className="info-banner" role="status">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
+    {params.boleto && <div className="info-banner" role="status">Boleto registrado na mensalidade.</div>}
+    {params.baixa && <div className="info-banner" role="status">Mensalidade marcada como paga.</div>}
+    {params.cancelado && <div className="info-banner" role="status">Mensalidade cancelada.</div>}
     {params.reaberta && <div className="info-banner" role="status">Mensalidade reaberta. Ela voltou a ser cobrada.</div>}
-    {message && <div className="form-error mb-4">{message}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Atualize a página e tente de novo."}</div>}
 
     <section className="metric-grid" aria-label="Resumo das mensalidades">
       <Metric label="Em atraso" value={lateCount.count ?? 0} note="faturas vencidas" icon={<AlertTriangle size={16} />} accent={(lateCount.count ?? 0) > 0} href={hrefFor("atrasadas")} />
@@ -73,7 +73,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Faturas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : ""} · até 500</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
+      <div className="panel-header"><div><h2>Faturas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : ""} {(fees?.length ?? 0) === 500 ? " · mostrando as 500 primeiras" : ""}</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
       <form method="get" className="audit-filters">
         <input type="hidden" name="filtro" value={filter.key} />
         <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
@@ -81,20 +81,22 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key) }))} />
       {error && <ErrorNote>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
-      {!error && (fees ?? []).length === 0 && <p className="empty-state">Nenhuma mensalidade neste filtro.</p>}
+      {!error && (fees ?? []).length === 0 && <p className="empty-state">{filter.key === "atrasadas" ? "Nenhuma mensalidade em atraso." : filter.key === "abertas" ? "Nenhuma mensalidade esperando pagamento." : "Nenhuma mensalidade neste filtro."}</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1020px]">
         <thead><tr><th>Loja</th><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pix / boleto</th><th>Ações</th></tr></thead>
         <tbody>{fees!.map((fee) => {
           const overdue = fee.status === "open" && fee.due_on < today;
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
           return <tr key={fee.id} className={overdue ? "is-priority" : ""}>
-            <td><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link></td>
+            <td><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link>
+              <small className="md:!hidden">{feeTitle(fee.kind, fee.reference_month)} · <strong>{formatCents(Number(fee.amount_cents))}</strong> · vence {formatDay(fee.due_on)} · {overdue ? "Em atraso" : status.label}</small>
+              {fee.status === "open" && <form action={createStoreFeeCharge} className="md:!hidden !mt-1.5"><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}</td>
             <td>{feeTitle(fee.kind, fee.reference_month)}</td>
             <td className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td className={overdue ? "font-semibold text-[var(--bad)]" : ""}>{formatDay(fee.due_on)}</td>
             <td><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span>{fee.paid_method && <small>{fee.paid_method === "bank" ? "Pago via banco" : "Baixa manual"}</small>}{fee.note && <small>{fee.note}</small>}</td>
             <td>
-              {fee.status === "open" && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Novo Pix" : "Gerar Pix"}</button></form>}
+              {fee.status === "open" && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}
               {fee.boleto_url ? <a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a> : fee.status === "open" && <details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details>}
             </td>
             <td>{fee.status === "open" ? <div className="grid gap-1">

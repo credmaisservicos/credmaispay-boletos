@@ -19,3 +19,18 @@ export async function selectByIds<Row>(client: SupabaseClient, table: string, co
   const error = results.find((result) => result.error)?.error ?? null;
   return { data: results.flatMap((result) => (result.data ?? []) as Row[]), error };
 }
+
+/**
+ * Reads every page of a query: PostgREST answers at most 1000 rows per request, so `.limit(5000)` alone
+ * silently stops at 1000. `page` must apply a stable order (e.g. by id) and the given range.
+ */
+export async function selectAllPages<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>, max = 20_000) {
+  const rows: Row[] = [];
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) return { data: rows, error, truncated: false };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) return { data: rows, error: null, truncated: false };
+  }
+  return { data: rows, error: null, truncated: true };
+}

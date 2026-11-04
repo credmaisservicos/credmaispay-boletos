@@ -28,11 +28,12 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
-    {params.respondido && <div className="info-banner" role="status">Resposta enviada ao cliente.</div>}
-    {params.erro && <div className="form-error" role="alert">Escreva a resposta (2 a 2000 caracteres).</div>}
+    {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
+    {params.erro && <div className="form-error" role="alert">{params.erro === "salvar" ? "Não foi possível salvar a resposta. O pedido pode já ter sido encerrado; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
     <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando resposta", href: "/operador/atendimentos" }, { key: "nao-reconhece", label: "Não reconhece a compra", href: "/operador/atendimentos?filtro=nao-reconhece" }, { key: "todos", label: "Todos", href: "/operador/atendimentos?filtro=todos" }]} />
     {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">Nenhum pedido neste filtro.</p>}
+    {!error && rows.length === 0 && <p className="empty-state">{filter === "abertos" ? "Nenhum pedido esperando resposta." : "Nenhum pedido neste filtro."}</p>}
+    {rows.length === 200 && <p className="form-microcopy">Mostrando os 200 pedidos mais recentes.</p>}
     <div className="grid gap-3">{rows.map((row) => <section key={row.id} className={`detail-card ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2><Headset size={15} className="mr-1 inline" />{KINDS[row.kind] ?? row.kind} · {row.customer_name}</h2>
         <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>

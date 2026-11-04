@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
+import { operatorCan } from "@/lib/operator/permissions";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -72,17 +74,13 @@ const percentToBps = (value: string) => {
   const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return bps <= 10000 ? bps : Number.NaN;
 };
-const moneyToCents = (value: string) => {
-  const match = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(value);
-  return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
-};
-
 /** Operator sets the CredMaisPay commission and the store monthly fee. */
 export async function savePlatformFees(formData: FormData) {
   const context = await requireOperatorAction();
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const commission = percentToBps(field(formData, "commission_percent"));
-  const fee = moneyToCents(field(formData, "monthly_fee"));
-  const setup = moneyToCents(field(formData, "setup_fee"));
+  const fee = parseMoneyCents(field(formData, "monthly_fee"));
+  const setup = parseMoneyCents(field(formData, "setup_fee"));
   const trialDays = Number(field(formData, "trial_days"));
   const blockDays = Number(field(formData, "setup_block_days"));
   if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365
@@ -99,6 +97,7 @@ export async function savePlatformFees(formData: FormData) {
 export async function saveBeneficiaryContact(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const parsed = z.object({
     legalName: z.string().max(180),
     cnpj: z.string().transform(normalizeCnpj).refine((input) => input === "" || isValidCnpj(input)),
@@ -117,6 +116,7 @@ export async function saveBeneficiaryContact(formData: FormData) {
 export async function saveCollectionPolicy(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const toBps = (input: string) => {
     const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(input.trim());
     return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;

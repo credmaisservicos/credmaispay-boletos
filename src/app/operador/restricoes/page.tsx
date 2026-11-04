@@ -48,13 +48,13 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
 
     <div className="detail-main">
       <section className="panel">
-        <div className="panel-header"><div><h2>Em vigor</h2><p>Mais recentes primeiro</p></div><span className="count-pill">{active.length}</span></div>
+        <div className="panel-header"><div><h2>Em vigor</h2><p>Mais recentes primeiro{rows.length === 300 ? " · mostrando os 300 últimos registros; busque pelo CPF para achar os mais antigos" : ""}</p></div><span className="count-pill">{active.length}</span></div>
         <form method="get" className="search-form" role="search">
           <label className="screen-reader-only" htmlFor="restriction-search">Buscar CPF</label>
           <input id="restriction-search" name="q" inputMode="numeric" defaultValue={q} placeholder="Buscar por CPF" />
           <button className="button-secondary" type="submit">Buscar</button>
         </form>
-        {active.length === 0 && <p className="empty-state">Nenhum CPF na lista{q ? " para esta busca" : ""}.</p>}
+        {!error && active.length === 0 && <p className="empty-state">Nenhum CPF na lista{q ? " para esta busca" : ""}.{canEdit && !q ? " Para incluir, use o quadro “Incluir CPF”." : ""}</p>}
         <ul className="action-list">{active.map((row) => <li key={row.id} className="action-item is-danger">
           <div className="min-w-0"><strong>{formatCpf(row.cpf)}</strong><small>{row.reason}</small><small>Incluído em {formatDateTime(row.created_at)}</small>
             {(openByCpf.get(row.cpf) ?? []).map((item) => <small key={item.id}>Solicitação em aberto: <Link className="table-link" href={`/operador/solicitacoes/${item.id}`}>{item.protocol}</Link></small>)}

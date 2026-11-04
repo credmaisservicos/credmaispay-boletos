@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { todayInBrazil } from "@/lib/ui/labels";
 
 const STATUS: Record<string, string> = { open: "Aberto", answered: "Respondido", closed: "Encerrado" };
@@ -23,8 +23,8 @@ export default async function ServiceReportPage() {
   const { client } = await requireOperator();
   const since = `${todayInBrazil(-DAYS)}T00:00:00-03:00`;
   const [{ data: requests, error: requestsError }, { data: tickets, error: ticketsError }, { data: team }] = await Promise.all([
-    client.from("customer_requests").select("id, status, created_at, responded_at, responded_by").gte("created_at", since).limit(5000),
-    client.from("support_tickets").select("id, status, created_at, opened_by_operator").gte("created_at", since).limit(5000),
+    selectAllPages<{ id: string; status: string; created_at: string; responded_at: string | null; responded_by: string | null }>((from, to) => client.from("customer_requests").select("id, status, created_at, responded_at, responded_by").gte("created_at", since).order("id").range(from, to), 5000),
+    selectAllPages<{ id: string; status: string; created_at: string; opened_by_operator: boolean }>((from, to) => client.from("support_tickets").select("id, status, created_at, opened_by_operator").gte("created_at", since).order("id").range(from, to), 5000),
     client.rpc("operator_team"), // admin only; other roles see a short id instead of the e-mail
   ]);
   const storeTickets = (tickets ?? []).filter((row) => !row.opened_by_operator);

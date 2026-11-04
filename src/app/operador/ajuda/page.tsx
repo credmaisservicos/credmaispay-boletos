@@ -22,7 +22,7 @@ export default async function OperatorHelpPage() {
       { q: "Conta de recebimento alterada", a: "Operadores e a loja recebem aviso a cada troca. Confirme com a loja se não foi combinada." },
     ] },
     { title: "Administração", items: [
-      { q: "Avisos e horário", a: "Em Política de crédito: aviso de manutenção, horário de atendimento e a exigência de 2FA.", href: "/operador/configuracoes", link: "Política de crédito" },
+      { q: "Avisos e horário", a: "Em Configurações: aviso de manutenção, horário de atendimento e a exigência de 2FA.", href: "/operador/configuracoes", link: "Configurações" },
       { q: "Pessoa perdeu o celular da 2FA", a: "Em Equipe, “Redefinir 2FA”, depois de confirmar a identidade. Fica na auditoria.", href: "/operador/equipe", link: "Equipe" },
       { q: "Lembretes ao cliente", a: "Textos de e-mail e WhatsApp em Mensagens ao cliente.", href: "/operador/mensagens", link: "Mensagens" },
     ] },

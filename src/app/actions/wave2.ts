@@ -96,8 +96,10 @@ export async function addOperatorCustomerNote(formData: FormData) {
   const context = await operator();
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   const body = field(formData, "body").slice(0, 2000);
-  if (cpf.length !== 11 || !body) redirect("/operador/clientes");
-  await context.client.from("operator_customer_notes").insert({ cpf, body, created_by: context.user.id });
+  if (cpf.length !== 11) redirect("/operador/clientes");
+  if (!body) redirect(`/operador/cpf/${cpf}?erro=nota`);
+  const { error } = await context.client.from("operator_customer_notes").insert({ cpf, body, created_by: context.user.id });
+  if (error) redirect(`/operador/cpf/${cpf}?erro=nota`);
   revalidatePath(`/operador/cpf/${cpf}`);
   redirect(`/operador/cpf/${cpf}?nota=1`);
 }
@@ -106,10 +108,17 @@ export async function saveOperatorCustomerTags(formData: FormData) {
   const context = await operator();
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   if (cpf.length !== 11) redirect("/operador/clientes");
-  await context.client.from("operator_customer_tags").upsert({ cpf, tags: tagsOf(field(formData, "tags")), updated_at: new Date().toISOString() });
+  const back = `/operador/cpf/${cpf}`;
+  const { error: tagsError } = await context.client.from("operator_customer_tags").upsert({ cpf, tags: tagsOf(field(formData, "tags")), updated_at: new Date().toISOString() });
+  if (tagsError) redirect(`${back}?erro=etiquetas`);
   const channels = formData.getAll("optout").map(String).filter((channel) => ["whatsapp", "email", "all"].includes(channel));
-  await context.client.from("contact_optouts").delete().eq("cpf", cpf);
-  if (channels.length) await context.client.from("contact_optouts").insert(channels.map((channel) => ({ cpf, channel, created_by: context.user.id, reason: field(formData, "optout_reason").slice(0, 300) || null })));
+  const { error: clearError } = await context.client.from("contact_optouts").delete().eq("cpf", cpf);
+  if (clearError) redirect(`${back}?erro=etiquetas`);
+  if (channels.length) {
+    const { error } = await context.client.from("contact_optouts").insert(channels.map((channel) => ({ cpf, channel, created_by: context.user.id, reason: field(formData, "optout_reason").slice(0, 300) || null })));
+    // The old opt-outs are already gone: say so, so the operator saves again instead of contacting the customer.
+    if (error) redirect(`${back}?erro=naocontatar`);
+  }
   revalidatePath(`/operador/cpf/${cpf}`);
   redirect(`/operador/cpf/${cpf}?etiquetas=1`);
 }

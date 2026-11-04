@@ -129,8 +129,8 @@ export async function unlinkCpf(formData: FormData) {
   if (cpf.length !== 11) redirect("/operador/clientes");
   const back = `/operador/cpf/${cpf}`;
   if (!id.success) redirect(`${back}?erro=vinculo#mesma-pessoa`);
-  const { error } = await context.client.from("cpf_identity_links").delete().eq("id", id.data);
-  if (error) redirect(`${back}?erro=vinculo#mesma-pessoa`);
+  const { data, error } = await context.client.from("cpf_identity_links").delete().eq("id", id.data).select("id");
+  if (error || !data?.length) redirect(`${back}?erro=vinculo-remover#mesma-pessoa`);
   revalidatePath(back);
   redirect(`${back}?vinculo=removido#mesma-pessoa`);
 }

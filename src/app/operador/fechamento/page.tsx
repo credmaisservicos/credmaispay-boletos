@@ -43,7 +43,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
     {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Resultado por loja</h2><p>Recebido, repassado, comissão e mensalidade de cada loja no mês</p></div></div>
       <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]"><thead><tr><th>Loja</th><th>Recebido</th><th>Repasses</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
-        {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).map((row) => <tr key={row.store_id}><td>{row.name}</td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="font-bold">{formatCents(Number(row.result_cents))}</td></tr>)}
+        {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).map((row) => <tr key={row.store_id}><td>{row.name}<small className="md:!hidden">Resultado <strong>{formatCents(Number(row.result_cents))}</strong> · recebido {formatCents(Number(row.received_cents))}</small></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="font-bold">{formatCents(Number(row.result_cents))}</td></tr>)}
       </tbody></table></div></section>}
     {cash.length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Fluxo de caixa projetado</h2><p>O que deve entrar nos próximos 12 meses se os clientes pagarem em dia (valores brutos)</p></div></div>
@@ -51,10 +51,12 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
     </section>}
     {query.meta && <div className="info-banner mt-3" role="status">Meta mensal salva.</div>}
     {query.erro === "meta" && <div className="form-error mt-3" role="alert">Não foi possível salvar a meta. Use um valor como 100.000,00.</div>}
+    {query.erro === "permissao" && <div className="form-error mt-3" role="alert">Só administradores mudam a meta mensal.</div>}
     {operatorCan(membership.operator_role ?? "admin", "admin") && <form action={setOperationGoal} className="detail-card target-form mt-3">
       <label htmlFor="op-goal">Meta mensal de vendas da operação (R$)</label>
       <input id="op-goal" name="goal" inputMode="decimal" defaultValue={goalRow?.operation_goal_cents ? (Number(goalRow.operation_goal_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="ex.: 100.000,00" />
       <button className="button-secondary" type="submit">Salvar meta</button>
+      <small className="form-microcopy">Aparece em Indicadores para acompanhar o mês. Deixe vazio para não usar meta.</small>
     </form>}
     <p className="page-footnote">Valores pelo dia em que o pagamento foi registrado (horário de Brasília). Resultado bruto = recebido dos clientes − repasses gerados às lojas + mensalidades; não inclui impostos nem tarifas bancárias.</p>
   </div>;

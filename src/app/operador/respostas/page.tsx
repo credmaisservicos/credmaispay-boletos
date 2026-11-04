@@ -5,14 +5,17 @@ import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 
 /** Saved replies used in the application chat, customer requests and store support. */
-export default async function ReplyTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
+export default async function ReplyTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; excluido?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const { data } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
+  const { data, error } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Atendimento</p><h1>Respostas prontas</h1><p>Textos que você usa sempre. Aparecem num seletor na conversa da solicitação, no atendimento ao cliente e no suporte das lojas.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Resposta salva.</div>}
-    {params.erro && <ErrorNote>Título de 2 a 80 caracteres e texto de 2 a 2000.</ErrorNote>}
+    {params.excluido && <div className="info-banner" role="status">Resposta excluída.</div>}
+    {params.erro === "excluir" && <ErrorNote>Não foi possível excluir esta resposta. Atualize a página e tente de novo.</ErrorNote>}
+    {params.erro && params.erro !== "excluir" && <ErrorNote>Não foi possível salvar. Use um título de 2 a 80 caracteres e um texto de 2 a 2000.</ErrorNote>}
+    {error && <ErrorNote>Não foi possível carregar as respostas prontas.</ErrorNote>}
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><MessageSquareText size={15} /></span><div><h2>Nova resposta</h2><p>Ex.: “Documento ilegível”, “Aprovação concluída”, “Segunda via enviada”. Use {"{primeiro_nome}"}, {"{nome}"}, {"{loja}"} e {"{protocolo}"}: são preenchidos ao inserir.</p></div></div>
       <form action={saveReplyTemplate} className="decision-form">
@@ -21,8 +24,9 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
         <button className="button-primary" type="submit">Salvar</button>
       </form>
     </section>
+    {!error && !data?.length && <p className="empty-state mt-3">Nenhuma resposta pronta ainda. Crie a primeira acima; ela aparece para toda a equipe.</p>}
     <div className="grid gap-3 mt-3">{(data ?? []).map((reply) => <section key={reply.id} className="detail-card">
-      <details><summary className="cursor-pointer"><strong>{reply.title}</strong><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p></summary>
+      <details><summary className="cursor-pointer"><strong>{reply.title}</strong> <small className="text-brand">(toque para editar)</small><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p></summary>
         <form action={saveReplyTemplate} className="decision-form mt-2">
           <input type="hidden" name="id" value={reply.id} />
           <div className="form-field"><label>Título</label><input name="title" defaultValue={reply.title} required minLength={2} maxLength={80} /></div>

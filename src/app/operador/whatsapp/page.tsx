@@ -7,7 +7,7 @@ import { getConnectQr, getConnectionState, getEvolutionConfig } from "@/lib/what
 
 const MESSAGES: Record<string, string> = {
   telefones: "Confira os números: use DDD + número (até 10 números, separados por vírgula ou linha).",
-  configuracao: "A Evolution API não está configurada no servidor.",
+  configuracao: "A conexão do WhatsApp ainda não foi configurada no servidor. Fale com o suporte técnico.",
   "sem-telefone": "Cadastre ao menos um número para receber os avisos.",
   envio: "A mensagem de teste não foi enviada. Confira se o WhatsApp está conectado.",
 };
@@ -38,14 +38,14 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
     client.from("operator_whatsapp_alerts").select("id, status, created_at, sent_at, last_error_code").order("created_at", { ascending: false }).limit(10),
   ]);
   const phoneList = String(phones ?? "").split(",").filter(Boolean);
-  const status = STATES[state] ?? { label: state === "unreachable" ? "Evolution indisponível" : "Não configurado", tone: "status-review" };
+  const status = STATES[state] ?? { label: state === "unreachable" ? "Serviço do WhatsApp fora do ar" : "Não configurado", tone: "status-review" };
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>WhatsApp</h1><p>Número da CredMaisPay: envia os lembretes de cobrança aos clientes e avisa você quando chega uma nova solicitação. As lojas não usam o WhatsApp.</p></div></div>
-    {params.salvo && <div className="info-banner">Números de aviso salvos.</div>}
-    {params.teste && <div className="info-banner">Mensagem de teste enviada.</div>}
-    {message && <div className="form-error mb-4">{message}</div>}
+    {params.salvo && <div className="info-banner" role="status">Números de aviso salvos.</div>}
+    {params.teste && <div className="info-banner" role="status">Mensagem de teste enviada. Confira se ela chegou nos números cadastrados.</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Tente de novo."}</div>}
 
     <section className="metric-grid" aria-label="Situação do WhatsApp">
       <Metric label="Conexão" value={<span className={`status-pill ${status.tone}`}>{status.label}</span>} note={config ? `instância ${config.instance}` : "sem configuração"} icon={<Smartphone size={16} />} accent={state !== "open"} />
@@ -66,11 +66,11 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
           <a href="/operador/whatsapp" className="button-secondary mt-3"><RefreshCw size={14} /> Atualizar</a>
         </section>}
         <section className="detail-card">
-          <h2>Últimos avisos de solicitação</h2><p>Enviados pelo cron em até 1 minuto após o envio da loja.</p>
+          <h2>Últimos avisos de solicitação</h2><p>Enviados automaticamente em até 1 minuto depois que a loja envia a solicitação.</p>
           {(alerts ?? []).length === 0 && <p className="text-xs text-muted">Nenhum aviso ainda.</p>}
           <ol className="timeline">{(alerts ?? []).map((alert) => <li key={alert.id}>
             <strong>{alert.status === "sent" ? "Enviado" : alert.status === "failed" ? "Falhou" : "Na fila"}</strong>
-            {alert.last_error_code && <span>{alert.last_error_code}</span>}
+            {alert.last_error_code && <span>Código do erro: {alert.last_error_code}</span>}
             <small>{formatDateTime(alert.sent_at ?? alert.created_at)}</small>
           </li>)}</ol>
         </section>
@@ -83,7 +83,8 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
           <div className="form-field"><label htmlFor="phones">Celulares com DDD (um por linha)</label><textarea id="phones" name="phones" rows={4} defaultValue={phoneList.map((phone) => phone.replace(/^55/, "")).join("\n")} placeholder="11999998888" /></div>
           <button className="button-primary" type="submit">Salvar números</button>
         </form>
-        <form action={sendWhatsAppTest} className="mt-3"><button className="button-secondary" type="submit" disabled={state !== "open" || !phoneList.length}><Send size={14} /> Enviar mensagem de teste</button></form>
+        <form action={sendWhatsAppTest} className="mt-3"><button className="button-secondary" type="submit" disabled={state !== "open" || !phoneList.length}><Send size={14} /> Enviar mensagem de teste</button>
+          {(state !== "open" || !phoneList.length) && <small className="form-microcopy">{state !== "open" ? "Conecte o número primeiro para enviar o teste." : "Cadastre e salve ao menos um número para enviar o teste."}</small>}</form>
       </section>
     </div>
   </div>;

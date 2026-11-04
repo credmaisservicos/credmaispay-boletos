@@ -36,11 +36,13 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
       </nav>
       {filter === "bons" && <p className="page-footnote px-4">Sem parcela vencida e com ao menos uma compra quitada ou {ON_TIME_MIN} parcelas pagas até o vencimento.</p>}
       {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">Nenhum cliente neste filtro.</p>}
+      {!error && rows.length === 0 && <p className="empty-state">{raw || filter ? <>Nenhum cliente encontrado. Confira o nome ou CPF digitado, ou <Link className="table-link" href="/operador/clientes">veja todos</Link>.</> : "Nenhum cliente cadastrado ainda. Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[820px]">
         <thead><tr><th>Cliente</th><th>Lojas</th><th>Compras ativas</th><th>Em aberto</th><th>Vencido</th><th><span className="screen-reader-only">Ficha</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.cpf} className={row.overdue ? "is-priority" : ""}>
-          <td><Link className="row-title" href={`/operador/cpf/${row.cpf}`}><UserRound size={12} className="mr-1 inline" />{row.name}</Link><small>CPF {formatCpf(row.cpf)} · {row.phone}{row.city ? ` · ${row.city}` : ""}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
+          <td><Link className="row-title" href={`/operador/cpf/${row.cpf}`}><UserRound size={12} className="mr-1 inline" />{row.name}</Link><small>CPF {formatCpf(row.cpf)} · {row.phone}{row.city ? ` · ${row.city}` : ""}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small>
+            <small className="md:!hidden">Em aberto <strong>{formatCents(row.open)}</strong>{row.overdue ? <> · <strong className="text-[var(--bad)]">vencido {formatCents(row.overdue)}</strong></> : ""} · {row.purchases} compra(s) ativa(s)</small>
+            <Link className="button-secondary !min-h-8 !px-3 !mt-1.5 md:!hidden" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link></td>
           <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td>
           <td>{row.purchases}</td>
           <td>{formatCents(row.open)}</td>

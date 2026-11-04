@@ -50,6 +50,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     if (type) search.set("tipo", type);
     if (from) search.set("de", from);
     if (to) search.set("ate", to);
+    if (person) search.set("pessoa", person);
     if (target > 1) search.set("pagina", String(target));
     const value = search.toString();
     return value ? `/operador/auditoria?${value}` : "/operador/auditoria";
@@ -67,15 +68,15 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
         <label>Até<input type="date" name="ate" defaultValue={to} /></label>
         <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
-        {(storeId || type || from || to) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
+        {(storeId || type || from || to || person) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
       </form>
       {error && <ErrorNote>Não foi possível carregar a auditoria.</ErrorNote>}
-      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros.</p>}
+      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros. <Link className="table-link" href="/operador/auditoria">Limpar filtros</Link></p>}
       {(events ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
         <thead><tr><th>Quando</th><th>Evento</th><th>Loja</th><th>Autor</th><th>Detalhes</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>
         <tbody>{events!.map((event) => <tr key={event.id}>
-          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}</td>
-          <td><strong className="block">{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small><code>{event.event_type}</code></small></td>
+          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}<small className="md:!hidden !whitespace-normal"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</small>{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link md:!hidden">Abrir solicitação</Link>}</td>
+          <td><strong className="block">{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong></td>
           <td>{storeName.get(event.store_id) ?? "—"}</td>
           <td>{event.actor_id ? emailById.get(event.actor_id) ?? <span title={event.actor_id}>Usuário …{String(event.actor_id).slice(-6)}</span> : <span className="text-muted">Sistema / banco</span>}</td>
           <td className="max-w-[360px] text-muted">{detailText(event.details) || "—"}</td>

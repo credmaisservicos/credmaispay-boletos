@@ -4,6 +4,7 @@ import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
@@ -12,7 +13,8 @@ const KIND: Record<string, string> = { cancelamento: "Cancelamento", devolucao: 
 
 /** Cancellation and return requests sent by stores. Approving cancels the sale (finance permission). */
 export default async function OperatorCancellationRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; decidido?: string; erro?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const filter = params.filtro === "todos" ? "todos" : "pendentes";
   let query = client.from("sale_cancellation_requests").select("id, store_id, sale_id, kind, reason, status, created_at, decided_at, decision_note").order("created_at", { ascending: false }).limit(200);
@@ -32,7 +34,9 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : "Não foi possível registrar a decisão."}</ErrorNote>}
     <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos" }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos" }]} />
     {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">Nenhum pedido neste filtro.</p>}
+    {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhum pedido esperando decisão." : "Nenhum pedido de cancelamento ou devolução."}</p>}
+    {rows.length === 200 && <p className="form-microcopy">Mostrando os 200 pedidos mais recentes.</p>}
+    {!canFinance && rows.some((row) => row.status === "pending") && <p className="status-explainer">Só o financeiro ou um administrador aprova ou recusa estes pedidos.</p>}
     <div className="grid gap-3">{rows.map((row) => {
       const sale = saleById.get(row.sale_id);
       return <section key={row.id} className="detail-card">
@@ -43,7 +47,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         </div>
         <p className="decision-reason mt-2">{row.reason}</p>
         {row.decision_note && <p className="status-explainer">Nota: {row.decision_note}</p>}
-        {row.status === "pending" && <div className="mt-2 grid gap-2">
+        {row.status === "pending" && canFinance && <div className="mt-2 grid gap-2">
           <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
             <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
           </ConfirmAction>

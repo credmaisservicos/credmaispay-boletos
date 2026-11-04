@@ -14,7 +14,7 @@ const isPast = (iso: string) => Date.parse(iso) <= Date.now();
 const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
 
 /** Personal reminders: follow-ups and calls on a given day (notified when due). */
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ filtro?: string; tarefa?: string; editada?: string; erro?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ filtro?: string; tarefa?: string; editada?: string; feita?: string; reaberta?: string; excluida?: string; erro?: string }> }) {
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const done = params.filtro === "feitas";
@@ -27,15 +27,19 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Lembretes</h1><p>Retornos e ligações para não esquecer. No horário marcado você recebe um aviso e o lembrete aparece na caixa de entrada.</p></div></div>
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
-    {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : "Informe o que fazer e quando."}</ErrorNote>}
+    {params.feita && <div className="info-banner" role="status">Lembrete marcado como feito. Ele está em “Feitas”.</div>}
+    {params.reaberta && <div className="info-banner" role="status">Lembrete reaberto. Ele voltou para “A fazer”.</div>}
+    {params.excluida && <div className="info-banner" role="status">Lembrete excluído.</div>}
+    {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Informe o que fazer e quando."}</ErrorNote>}
     <TaskQuickAdd back="/operador/tarefas" />
     <FilterChips active={done ? "feitas" : "abertas"} items={[{ key: "abertas", label: "A fazer", href: "/operador/tarefas" }, { key: "feitas", label: "Feitas", href: "/operador/tarefas?filtro=feitas" }]} />
     {error && <ErrorNote>Não foi possível carregar os lembretes.</ErrorNote>}
-    {!error && tasks.length === 0 && <p className="empty-state">{done ? "Nenhum lembrete concluído." : "Nenhum lembrete pendente."}</p>}
+    {!error && tasks.length === 0 && <p className="empty-state">{done ? "Nenhum lembrete concluído ainda." : "Nenhum lembrete pendente. Crie um acima para lembrar de um retorno ou ligação."}</p>}
+    {tasks.length === 300 && <p className="form-microcopy">Mostrando os 300 {done ? "concluídos mais recentes" : "lembretes mais próximos"}.</p>}
     <ul className="task-list">{tasks.map((task) => <li key={task.id} className={!task.done_at && isPast(task.due_at) ? "is-due" : ""}>
       <AlarmClock size={16} />
       <div className="min-w-0"><strong>{task.title}</strong><small>{task.done_at ? `Feito em ${formatDateTime(task.done_at)}` : `${isPast(task.due_at) ? "Venceu" : "Para"} ${formatDateTime(task.due_at)}`}{task.application_id ? <> · <Link className="table-link" href={`/operador/solicitacoes/${task.application_id}`}>abrir solicitação</Link></> : null}</small></div>
-      <form action={setTaskDone}><input type="hidden" name="id" value={task.id} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} /><button className="button-secondary" type="submit">{task.done_at ? <><RotateCcw size={14} /> Reabrir</> : <><CheckCircle2 size={14} /> Feito</>}</button></form>
+      <form action={setTaskDone}><input type="hidden" name="id" value={task.id} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} /><button className="button-secondary" type="submit">{task.done_at ? <><RotateCcw size={14} /> Reabrir</> : <><CheckCircle2 size={14} /> Marcar como feito</>}</button></form>
       {!task.done_at && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
         <form action={updateTask} className="boleto-form">
           <input type="hidden" name="id" value={task.id} />

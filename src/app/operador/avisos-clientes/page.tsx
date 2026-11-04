@@ -24,8 +24,9 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
     {params.criado && <div className="info-banner" role="status">Aviso publicado.</div>}
     {params.removido && <div className="info-banner" role="status">Aviso removido.</div>}
     {params.editado && <div className="info-banner" role="status">Aviso atualizado.</div>}
-    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só administradores publicam, editam ou removem avisos." : params.erro === "remover" ? "Não foi possível remover o aviso. Só administradores removem avisos; atualize a página e tente de novo." : "Confira o título, o texto e as datas."}</ErrorNote>}
-    <form action={createCustomerAnnouncement} className="detail-card decision-form mb-3">
+    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só administradores publicam, editam ou removem avisos." : params.erro === "remover" ? "Não foi possível remover o aviso. Só administradores removem avisos; atualize a página e tente de novo." : params.erro === "salvar" ? "Não foi possível publicar o aviso agora. Tente de novo." : "Confira o título, o texto e as datas (a data final precisa ser depois da inicial)."}</ErrorNote>}
+    {!canEdit && <p className="status-explainer mb-3">Só administradores publicam, editam ou removem avisos. Você pode ver os avisos abaixo.</p>}
+    {canEdit && <form action={createCustomerAnnouncement} className="detail-card decision-form mb-3">
       <div className="form-grid">
         <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" required minLength={3} maxLength={120} /></div>
         <div className="form-field"><label htmlFor="ann-tone">Tipo</label><select id="ann-tone" name="tone" defaultValue="info">{Object.entries(TONES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -34,13 +35,14 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
       </div>
       <div className="form-field"><label htmlFor="ann-body">Texto</label><textarea id="ann-body" name="body" rows={3} required minLength={3} maxLength={1500} /></div>
       <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
-    </form>
+      <p className="form-microcopy !m-0">Sem data inicial, o aviso aparece na hora para todos os clientes.</p>
+    </form>}
     {error && <ErrorNote>Não foi possível carregar os avisos.</ErrorNote>}
-    {!error && (data ?? []).length === 0 && <p className="empty-state">Nenhum aviso publicado.</p>}
+    {!error && (data ?? []).length === 0 && <p className="empty-state">Nenhum aviso publicado.{canEdit ? " Use o formulário acima para publicar o primeiro." : ""}</p>}
     <ul className="action-list">{(data ?? []).map((row) => {
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";
       return <li key={row.id} className="action-item">
-        <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
+        <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
         {canEdit && <div className="grid gap-1">
           <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
             <form action={updateCustomerAnnouncement} className="boleto-form">

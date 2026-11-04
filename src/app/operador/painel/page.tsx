@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Banknote, CheckCircle2, Clock3, Download, TrendingUp } from "lucide-react";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { addDays } from "@/lib/ui/dates";
@@ -33,7 +33,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     client.rpc("operator_dashboard", { p_since: since }),
     // Previous period = (since - days .. since): the wider window minus the current one.
     client.rpc("operator_dashboard", { p_since: previousSince }),
-    client.from("application_decisions").select("operator_id, application_id, created_at").gte("created_at", `${since}T00:00:00-03:00`).limit(5000),
+    selectAllPages<{ operator_id: string; application_id: string; created_at: string }>((from, to) => client.from("application_decisions").select("operator_id, application_id, created_at").gte("created_at", `${since}T00:00:00-03:00`).order("id").range(from, to)),
     client.rpc("operator_team"),
   ]);
   const rows = ((data ?? []) as StoreRow[]).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && /_cents$|^(applications|approved|rejected|cancelled|sales)$/.test(key) ? Number(value) : value])) as StoreRow);
@@ -107,7 +107,8 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1100px]">
         <thead><tr><th>Loja</th><th>Propostas</th><th>Aprovação</th><th>Análise média</th><th>Vendas</th><th>Vendido</th><th>Recebido</th><th>Em aberto</th><th>Vencido</th><th>A repassar</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.store_id}>
-          <td><Link href={`/operador/lojas/${row.store_id}`} className="row-title">{row.store_name}</Link>{!row.store_active && <small>Suspensa</small>}</td>
+          <td><Link href={`/operador/lojas/${row.store_id}`} className="row-title">{row.store_name}</Link>{!row.store_active && <small>Suspensa</small>}
+            <small className="md:!hidden">Vendido <strong>{formatCents(row.sold_cents)}</strong> · vencido {formatCents(row.overdue_cents)} · aprovação {percent(row.approved, row.approved + row.rejected)}</small></td>
           <td>{row.applications}<small>{row.cancelled ? `${row.cancelled} cancelada(s)` : ""}</small></td>
           <td>{percent(row.approved, row.approved + row.rejected)}<small>{row.approved} / {row.approved + row.rejected}</small></td>
           <td>{minutes(row.avg_review_minutes)}</td>

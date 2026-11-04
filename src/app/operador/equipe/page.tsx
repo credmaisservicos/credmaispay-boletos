@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   "ultimo-admin": "É preciso manter pelo menos um administrador ativo.",
   sessoes: "Não foi possível encerrar as sessões.",
   alterar: "Não foi possível alterar o acesso.",
+  "2fa": "Não foi possível redefinir a verificação em duas etapas. Tente de novo.",
 };
 
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
@@ -42,7 +43,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
 
     <div className="detail-main">
       <section className="panel">
-        <div className="panel-header"><div><h2>Operadores</h2><p>Administrador: tudo · Analista: análise de crédito · Financeiro: baixas, boletos, acordos, repasses e mensalidades</p></div><span className="count-pill">{members.length}</span></div>
+        <div className="panel-header"><div><h2>Operadores</h2><p>Administrador: tudo · Analista: análise de crédito · Financeiro: baixas, boletos, acordos, repasses e mensalidades. “Desativado” tira o acesso da pessoa ao salvar.</p></div><span className="count-pill">{members.length}</span></div>
         <ul className="action-list">{members.map((member) => {
           const self = member.user_id === user.id;
           return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
@@ -58,7 +59,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
               <select id={`role-${member.user_id}`} name="operator_role" defaultValue={member.operator_role}>{Object.entries(OPERATOR_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
               <label className="screen-reader-only" htmlFor={`active-${member.user_id}`}>Situação</label>
               <select id={`active-${member.user_id}`} name="active" defaultValue={String(member.active)}><option value="true">Ativo</option><option value="false">Desativado</option></select>
-              <button className="button-secondary" type="submit">Salvar</button>
+              <button className="button-secondary" type="submit">Salvar acesso</button>
             </form>
           </li>;
         })}</ul>

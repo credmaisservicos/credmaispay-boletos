@@ -48,8 +48,11 @@ export async function publishMaterial(formData: FormData): Promise<{ ok: boolean
 export async function setMaterialActive(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await context.client.from("marketing_materials").update({ active: field(formData, "active") === "true" }).eq("id", id.data);
+  if (!id.success) redirect("/operador/materiais?erro=ativar");
+  const active = field(formData, "active") === "true";
+  const { data, error } = await context.client.from("marketing_materials").update({ active }).eq("id", id.data).select("id");
+  if (error || !data?.length) redirect("/operador/materiais?erro=ativar");
   revalidatePath("/operador/materiais");
   revalidatePath("/loja/materiais");
-  redirect("/operador/materiais");
+  redirect(`/operador/materiais?${active ? "reativado" : "desativado"}=1`);
 }

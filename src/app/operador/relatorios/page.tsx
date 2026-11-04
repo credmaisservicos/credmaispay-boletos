@@ -5,7 +5,7 @@ import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 
 /** Fixed standard provision rate per overdue bucket (basis points). Informative estimate, not an accounting rule. */
 const PROVISION_BUCKETS = [
@@ -39,7 +39,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
   // Safra: each month of sale and how its installments are doing today.
   const today = todayInBrazil();
-  const { data: cohortSales } = await client.from("sales").select("id, created_at, sale_amount_cents, status").gte("created_at", `${from}T00:00:00-03:00`).limit(5000);
+  const { data: cohortSales } = await selectAllPages<{ id: string; created_at: string; sale_amount_cents: number; status: string }>((start, end) => client.from("sales").select("id, created_at, sale_amount_cents, status").gte("created_at", `${from}T00:00:00-03:00`).order("id").range(start, end));
   const { data: cohortInstallments } = await selectByIds<{ sale_id: string; amount_cents: number; status: string; due_on: string }>(client, "installments", "sale_id, amount_cents, status, due_on", (cohortSales ?? []).map((row) => row.id), "sale_id");
   const saleMonth = new Map((cohortSales ?? []).map((row) => [row.id, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(row.created_at)).slice(0, 7)]));
   const daysLate = (due: string) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 86_400_000);
@@ -130,12 +130,13 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
     <section className="panel">
       <div className="panel-header"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</p></div></div>
+      {!agingError && aging.length === 0 && <p className="empty-state">Nenhuma parcela em aberto.</p>}
       {aging.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
         <thead><tr><th>Loja</th><th>A vencer</th><th>1–30 dias</th><th>31–60 dias</th><th>61–90 dias</th><th>Mais de 90</th><th>Inadimplência</th></tr></thead>
         <tbody>{aging.map((row) => {
           const overdue = row.d1_30_cents + row.d31_60_cents + row.d61_90_cents + row.d90_plus_cents;
           return <tr key={row.store_id}>
-            <td><a href={`/operador/lojas/${row.store_id}`} className="row-title">{row.store_name}</a><small>{row.overdue_count} parcela(s) vencida(s)</small></td>
+            <td><Link href={`/operador/lojas/${row.store_id}`} className="row-title">{row.store_name}</Link><small>{row.overdue_count} parcela(s) vencida(s)</small><small className="md:!hidden">Vencido <strong>{formatCents(overdue)}</strong> · inadimplência {pct(overdue, overdue + row.current_cents)}</small></td>
             <td>{formatCents(row.current_cents)}</td><td>{formatCents(row.d1_30_cents)}</td><td>{formatCents(row.d31_60_cents)}</td><td>{formatCents(row.d61_90_cents)}</td>
             <td className={row.d90_plus_cents ? "font-semibold text-[var(--bad)]" : ""}>{formatCents(row.d90_plus_cents)}</td>
             <td className="font-bold">{pct(overdue, overdue + row.current_cents)}</td>

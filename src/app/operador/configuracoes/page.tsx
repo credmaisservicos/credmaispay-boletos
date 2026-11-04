@@ -10,10 +10,10 @@ import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCI
 import { BureauSettingsSection } from "@/components/operator/bureau-settings";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { SETTING_LABELS, settingValue } from "@/lib/operator/setting-labels";
 
 const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
-const changeValue = (value: unknown) => value === null || value === undefined || value === "" ? "vazio" : typeof value === "object" ? JSON.stringify(value) : String(value);
 
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string; contrato?: string; aviso?: string; horario?: string; validade?: string; desconto?: string; automatica?: string; bureau?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
@@ -38,9 +38,9 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     <nav className="inline-actions mb-3" aria-label="Seções das configurações">
       {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["bureau", "Consultas de crédito"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="table-link" href={`#${id}`}>{label}</a>)}
     </nav>
-    {params.salvo && <div className="info-banner">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
-    {params.tarifas && <div className="info-banner">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
-    {params.erro === "tarifas" && <div className="form-error mb-4">Confira a comissão (0% a 100%), os valores, os dias grátis (0 a 365) e os dias para bloqueio (0 a 90).</div>}
+    {params.salvo && <div className="info-banner" role="status">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
+    {params.tarifas && <div className="info-banner" role="status">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
+    {params.erro === "tarifas" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%), os valores em reais (ex.: 99,90), os dias grátis (0 a 365) e os dias para bloqueio (0 a 90).</div>}
     {params.validade && <div className="info-banner" role="status">Validade padrão da aprovação salva.</div>}
     {params.erro === "validade" && <div className="form-error" role="alert">Use de 1 a 30 dias.</div>}
     {params.aviso && <div className="info-banner" role="status">Aviso atualizado. Ele aparece no topo dos dois painéis.</div>}
@@ -52,12 +52,12 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.cobranca && <div className="info-banner" role="status">Régua de cobrança atualizada. Vale para os próximos lembretes e para as baixas daqui em diante.</div>}
     {params.erro === "cobranca" && <div className="form-error mb-4" role="alert">Confira a multa (0% a 2%), os juros (0% a 1% ao mês), o lembrete antes (0 a 10 dias) e até 5 lembretes após (1 a 60 dias).</div>}
     {params.automatica && <div className="info-banner" role="status">Aprovação automática salva.</div>}
-    {params.erro === "automatica" && <div className="form-error" role="alert">Use um valor de R$ 0 a R$ 100.000 e de 1 a 100 parcelas pagas.</div>}
+    {params.erro === "automatica" && <div className="form-error" role="alert">Use um valor de R$ 0,00 a R$ 100.000,00 e de 1 a 100 parcelas pagas.</div>}
     {params.desconto && <div className="info-banner" role="status">Desconto máximo em acordos salvo.</div>}
     {params.erro === "desconto" && <div className="form-error" role="alert">Informe um percentual entre 0% e 100%, com até duas casas decimais.</div>}
     {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
-    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica", "bureau"].includes(params.erro) && <div className="form-error mb-4">Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica", "bureau"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível salvar as taxas. Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <div className="detail-main mb-3">
       <section className="detail-card" id="taxas">
@@ -94,8 +94,8 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
         <div className="rates-grid">
           <div className="form-field"><label htmlFor="commission_percent">Comissão sobre o valor do produto</label><div className="percent-input"><input id="commission_percent" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.commission_rate_bps ?? 500)} required /><span>%</span></div><small className="form-microcopy">Descontada dos repasses da venda. Ex.: venda de {formatCents(100_000)} → comissão de {formatCents(Math.round(100_000 * (settings?.commission_rate_bps ?? 500) / 10000))}.</small></div>
           <div className="form-field"><label htmlFor="trial_days">Dias grátis após o cadastro</label><input id="trial_days" name="trial_days" type="number" min={0} max={365} defaultValue={settings?.trial_days ?? 30} required /><small className="form-microcopy">Depois deles cobra o setup e começa a mensalidade.</small></div>
-          <div className="form-field"><label htmlFor="setup_fee">Setup (R$, cobrado uma vez)</label><input id="setup_fee" name="setup_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.setup_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Vence no fim do período grátis.</small></div>
-          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Todo mês no mesmo dia, a partir do fim do período grátis.</small></div>
+          <div className="form-field"><label htmlFor="setup_fee">Setup (R$, cobrado uma vez)</label><input id="setup_fee" name="setup_fee" inputMode="decimal" placeholder="ex.: 99,90" defaultValue={((settings?.setup_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Vence no fim do período grátis.</small></div>
+          <div className="form-field"><label htmlFor="monthly_fee">Mensalidade (R$)</label><input id="monthly_fee" name="monthly_fee" inputMode="decimal" placeholder="ex.: 99,90" defaultValue={((settings?.monthly_fee_cents ?? 9990) / 100).toFixed(2).replace(".", ",")} required /><small className="form-microcopy">Todo mês no mesmo dia, a partir do fim do período grátis.</small></div>
           <div className="form-field"><label htmlFor="setup_block_days">Bloquear a loja após (dias de setup em atraso)</label><input id="setup_block_days" name="setup_block_days" type="number" min={0} max={90} defaultValue={settings?.setup_block_days ?? 7} required /><small className="form-microcopy">Bloqueada, a loja só acessa Mensalidade e Minha conta até pagar.</small></div>
         </div>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar comissão e mensalidade</button></div>
@@ -139,7 +139,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       <div className="form-panel-heading"><span className="form-step"><Sparkles size={15} /></span><div><h2>Aprovação automática (IA)</h2><p>A IA dá um parecer em cada ficha nova. Com a opção ligada, a ficha é aprovada sem analista só quando a IA recomenda aprovar e todas as regras abaixo passam. Recusas e pedidos de documentos são sempre de uma pessoa.</p></div></div>
       <form action={saveAutoApproval} className="decision-form">
         <label className="cancel-confirm"><input type="checkbox" name="auto_enabled" defaultChecked={settings?.auto_approve_enabled ?? false} /> Aprovar automaticamente os casos fáceis</label>
-        <div className="form-field"><label htmlFor="auto-max">Valor financiado máximo (R$, sem a entrada)</label><input id="auto-max" name="auto_max_reais" type="number" min={0} max={100000} step={1} defaultValue={Math.round(Number(settings?.auto_approve_max_cents ?? 50000) / 100)} required /></div>
+        <div className="form-field"><label htmlFor="auto-max">Valor financiado máximo (R$, sem a entrada)</label><input id="auto-max" name="auto_max_reais" inputMode="decimal" placeholder="ex.: 500,00" defaultValue={(Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ",")} required /></div>
         <div className="form-field"><label htmlFor="auto-paid">Parcelas já pagas pelo CPF, no mínimo</label><input id="auto-paid" name="auto_min_paid" type="number" min={1} max={100} step={1} defaultValue={settings?.auto_approve_min_paid ?? 3} required /></div>
         <small className="form-microcopy">Também precisa: nenhuma parcela paga com atraso, vencida, em acordo ou baixada; nenhum sinal de atenção (restrição, renda comprometida acima de 30%, outras lojas, menor de idade); nenhum documento marcado com problema.</small>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar aprovação automática</button></div>
@@ -187,7 +187,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       {(changes ?? []).length === 0 ? <p className="status-explainer">Nenhuma alteração registrada ainda.</p>
         : <ol className="timeline">{(changes ?? []).map((change) => <li key={change.id}>
           <strong>{change.actor_id ? emailById.get(change.actor_id) ?? `Usuário …${String(change.actor_id).slice(-6)}` : "Sistema"}</strong>
-          {Object.entries((change.details ?? {}) as Record<string, { de?: unknown; para?: unknown }>).map(([key, value]) => <span key={key}><code>{key}</code>: {changeValue(value?.de)} → {changeValue(value?.para)}</span>)}
+          {Object.entries((change.details ?? {}) as Record<string, { de?: unknown; para?: unknown }>).map(([key, value]) => <span key={key}>{SETTING_LABELS[key] ?? key}: {settingValue(key, value?.de)} → {settingValue(key, value?.para)}</span>)}
           <small>{formatDateTime(change.created_at)}</small>
         </li>)}</ol>}
     </section>

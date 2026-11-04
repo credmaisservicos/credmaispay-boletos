@@ -38,14 +38,16 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     <FilterChips active={String(days)} items={[{ key: "30", label: "30 dias", href: "/operador/saude-lojas" }, { key: "90", label: "90 dias", href: "/operador/saude-lojas?dias=90" }]} />
     {alerts.length > 0 && <div className="form-error mb-4" role="alert"><AlertTriangle size={14} className="mr-1 inline" />{alerts.length} loja(s) com inadimplência acima de 10% ou piorando: {alerts.map((row) => row.name).join(", ")}.</div>}
     {error && <ErrorNote>Não foi possível calcular a saúde das lojas.</ErrorNote>}
-    <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[920px]">
+    {!error && rows.length === 0 && <p className="empty-state">Nenhuma loja ativa para comparar ainda.</p>}
+    {rows.length > 0 && <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[920px]">
       <thead><tr><th>Loja</th><th>Vendas ({days}d)</th><th>Tendência</th><th>Aprovação</th><th>Em aberto</th><th>Inadimplência</th><th>Meta do mês</th></tr></thead>
       <tbody>{rows.map((row) => {
         const diff = Number(row.sales_cents_now) - Number(row.sales_cents_before);
         const goal = goals.get(row.store_id);
         const peer = segmentOf.get(row.segment ?? "");
         return <tr key={row.store_id} className={row.worse ? "is-priority" : ""}>
-          <td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link><small>{segmentLabel(row.segment)}</small></td>
+          <td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link><small>{segmentLabel(row.segment)}</small>
+            <small className="md:!hidden">Vendas {formatCents(Number(row.sales_cents_now))} · inadimplência <strong className={row.overdue >= 0.1 ? "text-[var(--bad)]" : ""}>{Math.round(row.overdue * 1000) / 10}%</strong></small></td>
           <td>{formatCents(Number(row.sales_cents_now))}<small>{row.sales_now} venda(s)</small></td>
           <td>{diff === 0 ? <small>estável</small> : <span className={diff > 0 ? "text-[var(--good)]" : "text-[var(--bad)]"}>{diff > 0 ? <TrendingUp size={13} className="inline" /> : <TrendingDown size={13} className="inline" />} {formatCents(Math.abs(diff))}</span>}</td>
           <td>{row.approval === null ? "—" : `${Math.round(row.approval * 100)}%`}<small>{row.approved} aprov. · {row.rejected} recus.</small></td>
@@ -54,7 +56,7 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
           <td>{goal ? <>{Math.round(Number(goal.sold_cents) / Number(goal.target_cents) * 100)}%<small>{formatCents(Number(goal.sold_cents))} de {formatCents(Number(goal.target_cents))}</small></> : <small>sem meta</small>}</td>
         </tr>;
       })}</tbody>
-    </table></div></section>
+    </table></div></section>}
     {segments.length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Comparativo por segmento</h2><p>Lojas do mesmo segmento somadas ({days} dias) · a inadimplência de cada loja mostra a do segmento quando há mais de uma loja</p></div></div>
       <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">

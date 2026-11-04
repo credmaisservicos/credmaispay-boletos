@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { selectAllPages } from "@/lib/queries/batch";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -23,6 +24,7 @@ type Insights = {
 const monthStart = () => { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); return new Date(`${today.slice(0, 8)}01T00:00:00-03:00`).toISOString(); };
 const monthProgress = () => { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); const [year, month, day] = today.split("-").map(Number); return { day, daysInMonth: new Date(Date.UTC(year, month, 0)).getUTCDate() }; };
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const CHANNELS: Record<string, string> = { phone: "ligação", whatsapp: "WhatsApp", email: "e-mail", sms: "SMS", in_person: "presencial", other: "outro" };
 
 /** Operation indicators: funnel, stores, busy hours, cities, segments, agreements and alerts. */
 export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
@@ -33,7 +35,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
   const risk = (concentration ?? []) as { store_id: string; name: string; open_cents: number; share: number }[];
   const { data: goalRow } = await client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle();
-  const { data: monthSales } = await client.from("sales").select("sale_amount_cents").neq("status", "cancelled").gte("created_at", monthStart()).limit(5000);
+  const { data: monthSales } = await selectAllPages<{ sale_amount_cents: number }>((from, to) => client.from("sales").select("sale_amount_cents").neq("status", "cancelled").gte("created_at", monthStart()).order("id").range(from, to));
   const monthCents = (monthSales ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
   const { day, daysInMonth } = monthProgress();
   const projected = Math.round(monthCents / Math.max(1, day) * daysInMonth);
@@ -50,7 +52,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
     <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
       <div className="inline-actions"><Link className="button-secondary tv-link" href="/operador/tv">Painel para TV</Link></div></div>
     <FilterChips active={String(days)} items={[{ key: "7", label: "7 dias", href: "/operador/indicadores?dias=7" }, { key: "30", label: "30 dias", href: "/operador/indicadores" }, { key: "90", label: "90 dias", href: "/operador/indicadores?dias=90" }]} />
-    <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : " · defina a meta em Fechamento do mês"}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>
+    <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : <> · <Link className="table-link" href="/operador/fechamento">defina a meta no Fechamento do mês</Link></>}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>
     {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
       <section className="panel"><div className="panel-header"><div><h2>Funil</h2><p>Da ficha online até a quitação, nos últimos {days} dias</p></div></div>
         <ol className="funnel">{steps.map(([label, value], index) => <li key={label}><span className="funnel-label">{label}</span><span className="funnel-bar"><span style={{ width: `${Math.max(3, Math.round(Number(value) / maxStep * 100))}%` }} /></span><strong>{Number(value)}</strong>{index > 0 && Number(steps[index - 1][1]) > 0 ? <small>{Math.round(Number(value) / Number(steps[index - 1][1]) * 100)}%</small> : <small />}</li>)}</ol>
@@ -61,7 +63,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
         <ul className="alert-list">
           {insights.refusal_alerts.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: {Number(row.rejected)} de {Number(row.decided)} decisões foram recusas (mais da metade). Vale conversar sobre o perfil dos clientes enviados.</li>)}
           {insights.inactive_stores.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: sem solicitações há mais de 30 dias{row.last ? ` (última em ${formatDateTime(row.last)})` : " (nunca enviou)"}.</li>)}
-          {insights.contacts_to_fix > 0 && <li>{insights.contacts_to_fix} cliente(s) com telefone ou e-mail inválido: os lembretes podem não chegar. <Link className="table-link" href="/operador/clientes">Ver clientes</Link></li>}
+          {insights.contacts_to_fix > 0 && <li>{insights.contacts_to_fix} cliente(s) com telefone ou e-mail inválido: os lembretes podem não chegar. <Link className="table-link" href="/operador/contatos-invalidos">Ver contatos inválidos</Link></li>}
         </ul>
       </section>}
 
@@ -77,7 +79,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
           <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>
         <section className="panel"><div className="panel-header"><div><h2>Ticket médio por segmento</h2></div></div>
           <ul className="ranking-list px-3 pb-3">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul></section>
-        {rec && <section className="detail-card"><h2>Recuperação pela cobrança</h2><p>{Number(rec.recovered_sales)} de {Number(rec.contacted_sales)} venda(s) contatadas pagaram em até 7 dias · {formatCents(Number(rec.recovered_cents))} recuperados{Object.keys(rec.by_channel).length ? ` · contatos: ${Object.entries(rec.by_channel).map(([channel, count]) => `${channel} ${count}`).join(", ")}` : ""}</p></section>}
+        {rec && <section className="detail-card"><h2>Recuperação pela cobrança</h2><p>{Number(rec.recovered_sales)} de {Number(rec.contacted_sales)} venda(s) contatadas pagaram em até 7 dias · {formatCents(Number(rec.recovered_cents))} recuperados{Object.keys(rec.by_channel).length ? ` · contatos: ${Object.entries(rec.by_channel).map(([channel, count]) => `${CHANNELS[channel] ?? channel} ${count}`).join(", ")}` : ""}</p></section>}
         {risk.length > 0 && <section className="panel"><div className="panel-header"><div><h2>Concentração de risco</h2><p>Parte do saldo em aberto em cada loja</p></div></div>
           <ul className="ranking-list px-3 pb-3">{risk.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><strong>{row.name}</strong><small>{formatCents(Number(row.open_cents))} · {Math.round(Number(row.share) * 1000) / 10}%{Number(row.share) > 0.4 ? " · concentração alta" : ""}</small></li>)}</ul></section>}
         <section className="panel"><div className="panel-header"><div><h2>Motivos de recusa mais comuns</h2><p>Últimos 90 dias</p></div></div>
@@ -87,7 +89,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
       </div>
 
       <section className="panel mt-3"><div className="panel-header"><div><h2>Primeira parcela não paga</h2><p>Sinal precoce de inadimplência: contate logo</p></div><span className="count-pill">{insights.first_unpaid.length}</span></div>
-        {insights.first_unpaid.length === 0 ? <p className="empty-state">Nenhum caso.</p> : <ul className="action-list">{insights.first_unpaid.map((row) => <li key={row.application_id} className="action-item"><div className="min-w-0"><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.name}</Link><small>{row.store} · venceu {formatDay(row.due_on)} · {formatCents(Number(row.cents))}</small></div></li>)}</ul>}
+        {insights.first_unpaid.length === 0 ? <p className="empty-state">Nenhum cliente com a primeira parcela em atraso.</p> : <ul className="action-list">{insights.first_unpaid.map((row) => <li key={row.application_id} className="action-item"><div className="min-w-0"><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.name}</Link><small>{row.store} · venceu {formatDay(row.due_on)} · {formatCents(Number(row.cents))}</small></div></li>)}</ul>}
       </section>
     </>}
   </div>;

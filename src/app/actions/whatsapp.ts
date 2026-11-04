@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 async function requireOperatorAction() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   return context;
 }
 

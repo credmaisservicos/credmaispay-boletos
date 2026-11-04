@@ -475,6 +475,7 @@ export async function saveStoreBillingProfile(_previous: StoreProfileState, form
 export async function saveDefaultAddonRate(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const rateSchema = z.string().transform(percentToBps).refine((input) => Number.isInteger(input) && input >= 0 && input <= 10000);
   const monthly = rateSchema.safeParse(value(formData, "monthly_percent"));
   const weekly = rateSchema.safeParse(value(formData, "weekly_percent"));

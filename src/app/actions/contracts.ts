@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -14,6 +15,7 @@ const field = (formData: FormData, key: string) => {
 export async function saveContractTemplate(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const body = field(formData, "body").replace(/\r\n/g, "\n").trim();
   if (body.length < 50 || body.length > 50000) redirect("/operador/configuracoes?erro=contrato");
   const { error } = await context.client.rpc("save_contract_template", { p_body: body });

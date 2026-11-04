@@ -46,11 +46,14 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.erro === "limite" && <div className="form-error" role="alert">Informe um limite válido em reais.</div>}
     {restriction && <div className="form-error" role="alert"><ShieldAlert size={14} className="mr-1 inline" />CPF na lista interna de restrição desde {formatDateTime(restriction.created_at)}: {restriction.reason}</div>}
     {(query.nota || query.etiquetas) && <div className="info-banner" role="status">{query.nota === "removida" ? "Nota excluída." : "Ficha atualizada."}</div>}
-    {query.erro === "nota" && <div className="form-error" role="alert">Não foi possível salvar a nota. Só quem escreveu a nota pode editá-la ou excluí-la.</div>}
+    {query.erro === "nota" && <div className="form-error" role="alert">Não foi possível salvar a nota. Escreva algum texto; só quem escreveu a nota pode editá-la ou excluí-la.</div>}
+    {query.erro === "etiquetas" && <div className="form-error" role="alert">Não foi possível salvar as etiquetas e os pedidos de contato. Tente de novo.</div>}
+    {query.erro === "naocontatar" && <div className="form-error" role="alert">Atenção: os pedidos de “não contatar” não foram salvos. Marque os canais e clique em Salvar de novo antes de contatar o cliente.</div>}
     <div className="settings-columns mb-3">
         <section className="detail-card">
           <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
           <form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form>
+          {(notes ?? []).length === 0 && <p className="status-explainer">Nenhuma nota ainda.</p>}
           <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span>
             {note.created_by === user.id && <div className="inline-actions">
               <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
@@ -71,7 +74,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
               <label className="cancel-confirm"><input type="checkbox" name="optout" value="all" defaultChecked={blockedChannels.has("all")} /> Nenhum canal</label>
             </fieldset>
             <div className="form-field"><label htmlFor="op-optout-reason">Motivo do pedido (opcional)</label><input id="op-optout-reason" name="optout_reason" maxLength={300} defaultValue={optouts?.[0]?.reason ?? ""} /></div>
-            <button className="button-secondary" type="submit">Salvar</button>
+            <button className="button-secondary" type="submit">Salvar etiquetas e contato</button>
           </form>
           {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
         </section>
@@ -97,7 +100,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     <section className="detail-card mb-3" id="mesma-pessoa">
       <h2>Mesma pessoa (outros CPFs)</h2><p>CPFs marcados pela equipe como da mesma pessoa. A dívida de um aparece na análise do outro; é um aviso, a decisão continua manual.</p>
       {query.vinculo && <p className="info-banner" role="status">{query.vinculo === "removido" ? "Vínculo removido." : "Vínculo registrado."}</p>}
-      {query.erro?.startsWith("vinculo") && <p className="form-error" role="alert">{query.erro === "vinculo-duplicado" ? "Esses CPFs já estão vinculados." : "Não foi possível salvar. Confira o CPF (11 dígitos, diferente deste) e o motivo (3 a 300 caracteres)."}</p>}
+      {query.erro?.startsWith("vinculo") && <p className="form-error" role="alert">{query.erro === "vinculo-duplicado" ? "Esses CPFs já estão vinculados." : query.erro === "vinculo-remover" ? "Não foi possível remover o vínculo. Atualize a página; só administradores desvinculam CPFs." : "Não foi possível salvar. Confira o CPF (11 dígitos, diferente deste) e o motivo (3 a 300 caracteres)."}</p>}
       {links.length === 0 ? <p className="status-explainer">Nenhum outro CPF vinculado.</p> : <ul className="action-list">{links.map((link) => <li key={link.id} className={`action-item ${link.overdue > 0 ? "is-danger" : ""}`}>
         <div className="min-w-0"><Link className="row-title" href={`/operador/cpf/${link.other}`}>CPF {formatCpf(link.other)}</Link>
           <small>Em aberto {formatCents(link.open)} · vencido {formatCents(link.overdue)} · {link.reason} · {formatDateTime(link.created_at)}</small></div>

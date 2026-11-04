@@ -36,11 +36,13 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
       </form>
       <div className="panel-header !pt-0"><div><p>{total} venda(s) · página {page} de {pages}</p></div></div>
       {error && <ErrorNote>Não foi possível carregar as vendas.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">Nenhuma venda neste filtro.</p>}
+      {!error && rows.length === 0 && <p className="empty-state">{params.toString() ? <>Nenhuma venda com estes filtros. <Link className="table-link" href="/operador/vendas">Limpar filtros</Link></> : "Nenhuma venda concluída ainda."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
         <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Venda</th><th>Parcelas</th><th>Em aberto</th><th>Situação</th><th>Data</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className={row.overdueCount ? "is-priority" : ""}>
-          <td><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.customerName}</Link><small>{row.protocol}</small></td>
+          <td><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.customerName}</Link><small>{row.protocol}</small>
+            <small className="md:!hidden">{row.storeName} · <strong>{formatCents(Number(row.sale_amount_cents))}</strong> · {row.paidCount}/{row.installment_count} pagas · {row.status === "cancelled" ? "Cancelada" : row.overdueCount ? "Em atraso" : "Em dia"}</small>
+            <Link className="button-secondary !min-h-8 !px-3 !mt-1.5 md:!hidden" href={`/operador/solicitacoes/${row.application_id}`}>Abrir venda</Link></td>
           <td>{row.storeName}</td>
           <td className="font-bold">{formatCents(Number(row.sale_amount_cents))}<small>entrada {formatCents(Number(row.entry_cents))}{Number(row.entry_cents) > 0 ? ` · ${row.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
           <td>{row.paidCount}/{row.installment_count} pagas<small>total {formatCents(Number(row.total_installments_cents))}</small></td>
