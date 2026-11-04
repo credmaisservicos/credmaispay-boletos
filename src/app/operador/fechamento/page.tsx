@@ -1,3 +1,4 @@
+import { MonthBars } from "@/components/month-bars";
 import { Download } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -47,7 +48,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       </tbody></table></div></section>}
     {cash.length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Fluxo de caixa projetado</h2><p>O que deve entrar nos próximos 12 meses se os clientes pagarem em dia (valores brutos)</p></div></div>
-      <ul className="receivable-list">{cash.map((row) => { const total = Number(row.installments_cents) + Number(row.agreements_cents); const max = Math.max(1, ...cash.map((item) => Number(item.installments_cents) + Number(item.agreements_cents))); return <li key={row.month}><span className="receivable-month">{new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`))}</span><span className="receivable-bar"><span style={{ width: `${Math.max(3, Math.round(total / max * 100))}%` }} /></span><span className="receivable-value"><strong>{formatCents(total)}</strong><small>{Number(row.overdue_cents) ? `+ ${formatCents(Number(row.overdue_cents))} em atraso` : Number(row.agreements_cents) ? `acordos ${formatCents(Number(row.agreements_cents))}` : ""}</small></span></li>; })}</ul>
+      <div className="px-4 pb-4"><MonthBars title="Previsto por mês" caption="Parcelas e acordos com vencimento em cada mês" points={cash.map((row) => { const total = Number(row.installments_cents) + Number(row.agreements_cents); return { key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), value: total, display: formatCents(total) }; })} /></div>
     </section>}
     {query.meta && <div className="info-banner mt-3" role="status">Meta mensal salva.</div>}
     {query.erro === "meta" && <div className="form-error mt-3" role="alert">Não foi possível salvar a meta. Use um valor como 100.000,00.</div>}

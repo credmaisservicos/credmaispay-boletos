@@ -69,7 +69,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     <div className="detail-main">
       <section className="panel">
         <div className="panel-header"><div><h2>Equipes</h2><p>A comissão é calculada sobre o valor de cada venda feita. Venda cancelada cancela a comissão ainda não paga.</p></div><span className="count-pill">{agents.length}</span></div>
-        {agents.length === 0 && <p className="status-explainer">Nenhuma equipe ainda. Comece cadastrando um coordenador.</p>}
+        {agents.length === 0 && <p className="empty-state">Nenhuma equipe ainda. Comece cadastrando um coordenador ao lado.</p>}
         {coordinators.map((coordinator) => <div key={coordinator.id} className="mb-3">
           <ul className="action-list">{row(coordinator)}{agents.filter((agent) => agent.coordinator_id === coordinator.id).map(row)}</ul>
         </div>)}

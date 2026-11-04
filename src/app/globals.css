@@ -1762,3 +1762,70 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #2b3a5
 .next-step-list li.is-done { color: var(--good, #168653); }
 .next-step-list li.is-next { color: inherit; font-weight: 700; }
 .next-step-list a { color: inherit; text-decoration: underline; }
+
+/* Section shortcuts outside a panel (e.g. Configurações): same chips as the filters, no panel padding. */
+.section-chips { flex-wrap: wrap; overflow: visible; padding: 0 4px 14px; }
+.section-chips .filter-chip { height: 32px; }
+
+/* Metric cards written as plain <span>label</span><strong>value</strong> (without the Metric component). */
+.metric-card > span:first-child { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.metric-card > strong { display: block; margin-top: 10px; color: var(--ink); font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
+
+/* Explanatory text placed straight inside a panel (panels have no inner padding). */
+.panel > .status-explainer { margin: 0; padding: 4px 17px 16px; }
+
+/* Disclosure toggles: no browser triangle; a small chevron that turns when open. */
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary:not([class*="button-"]):not([class*="capp-"])::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; vertical-align: middle; opacity: .7; transform: translateY(-2px) rotate(45deg); transition: transform .15s ease; }
+details[open] > summary:not([class*="button-"]):not([class*="capp-"])::after { transform: translateY(1px) rotate(-135deg); }
+/* Row actions that open a small form (Editar, Cancelar, Alterar…): outlined pill buttons. */
+.boleto-details > summary, .cancel-details > summary { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12px; font-weight: 650; text-decoration: none; }
+.boleto-details > summary { color: var(--ink); }
+.boleto-details > summary:hover { border-color: var(--brand); color: var(--brand); }
+.cancel-details > summary:hover { border-color: var(--bad); background: rgb(181 54 54 / 6%); }
+.boleto-details + .cancel-details, .cancel-details + .boleto-details { margin-top: 6px; }
+
+/* Filter bars: every control the same height; a date field is one box with its label inside. */
+.search-form > input, .search-form > select { height: 38px; border-radius: 10px; }
+.search-form > .button-secondary, .search-form > .button-primary { height: 38px; min-height: 38px; }
+.search-form > .table-link { align-self: center; }
+.search-form .date-field { height: 38px; padding: 0 4px 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.search-form .date-field > input { height: 36px; max-width: 140px; padding: 0 6px; border: 0; background: transparent; }
+.search-form .date-field:focus-within { border-color: var(--brand); }
+
+/* Monthly closing: fixed columns so both tables line up; amounts right next to their label. */
+.closing-table { table-layout: fixed; }
+.closing-table th { width: 46%; }
+.closing-table td:nth-child(2) { width: 160px; }
+.closing-table td:nth-child(3) { padding-left: 24px; }
+@media (max-width: 700px) { .closing-table th { width: auto; } .closing-table td:nth-child(2) { width: 110px; } .closing-table td:nth-child(3) { display: none; } }
+
+/* Charts: bars grow from their baseline when the page opens (skipped for reduced motion). */
+@keyframes bar-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes bar-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.month-bar-fill { transform-origin: bottom; animation: bar-grow-y .7s cubic-bezier(.2,.8,.2,1) both; }
+.month-bar:nth-child(2) .month-bar-fill { animation-delay: .03s; } .month-bar:nth-child(3) .month-bar-fill { animation-delay: .06s; }
+.month-bar:nth-child(4) .month-bar-fill { animation-delay: .09s; } .month-bar:nth-child(5) .month-bar-fill { animation-delay: .12s; }
+.month-bar:nth-child(6) .month-bar-fill { animation-delay: .15s; } .month-bar:nth-child(7) .month-bar-fill { animation-delay: .18s; }
+.month-bar:nth-child(8) .month-bar-fill { animation-delay: .21s; } .month-bar:nth-child(9) .month-bar-fill { animation-delay: .24s; }
+.month-bar:nth-child(10) .month-bar-fill { animation-delay: .27s; } .month-bar:nth-child(11) .month-bar-fill { animation-delay: .3s; }
+.month-bar:nth-child(n+12) .month-bar-fill { animation-delay: .33s; }
+.receivable-bar span, [class*="-bar"] > span[style*="width"], [class*="-track"] > span[style*="width"] { transform-origin: left; animation: bar-grow-x .8s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .month-bar-fill, .receivable-bar span, [class*="-bar"] > span[style*="width"], [class*="-track"] > span[style*="width"] { animation: none; } }
+
+/* Side-by-side cards start at the same line (the stacked-card margin only applies when they stack). */
+.detail-main > .detail-card + .detail-card, .detail-main > .panel + .detail-card, .detail-main > .detail-card + .panel { margin-top: 0; }
+/* Settings: one card per row, full width, so cards of different heights never leave holes. */
+.settings-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Field grids: labels share a two-line slot, so inputs line up even when one label wraps. */
+.rates-grid { align-items: start; }
+.rates-grid > .form-field > label:first-child { display: flex; align-items: flex-end; min-height: 2.9em; }
+
+/* Pending feedback (PendingFeedback): top progress bar and the clicked button marked busy. */
+.pending-bar { position: fixed; inset: 0 0 auto 0; z-index: 9999; height: 3px; pointer-events: none; opacity: 0; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, var(--brand), #6aa6ff); transition: opacity .2s ease; }
+.pending-bar.is-active { opacity: 1; animation: pending-grow 8s cubic-bezier(.1,.7,.2,1) forwards; }
+@keyframes pending-grow { 0% { transform: scaleX(0); } 10% { transform: scaleX(.35); } 40% { transform: scaleX(.7); } 100% { transform: scaleX(.94); } }
+button[data-pending] { position: relative; pointer-events: none; opacity: .75; }
+button[data-pending]::after { content: ""; width: 12px; height: 12px; margin-left: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .pending-bar.is-active { animation: none; transform: scaleX(.6); } }

@@ -43,13 +43,13 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     {error && <ErrorNote>Não foi possível carregar a lista.</ErrorNote>}
     <section className="panel">
       <div className="panel-header"><div><h2>{FILTERS[filter]}</h2><p>{total} pré-aprovação(ões) · página {page} de {totalPages}</p></div></div>
-      <div className="inline-actions px-4">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} href={href({ filtro: key })} className={key === filter ? "button-primary" : "button-secondary"}>{FILTERS[key]}</Link>)}</div>
-      <form method="get" className="search-form" role="search">
+      <form method="get" className="search-form pt-4" role="search">
         {filter !== "active" && <input type="hidden" name="filtro" value={filter} />}
         <label className="screen-reader-only" htmlFor="preapproval-search">Buscar por nome ou CPF</label>
         <input id="preapproval-search" name="q" defaultValue={q} placeholder="Buscar por nome ou CPF" />
         <button className="button-secondary" type="submit">Buscar</button>
       </form>
+      <nav className="chip-row" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="filter-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav>
       {!error && rows.length === 0 && <p className="empty-state">Nenhuma pré-aprovação{q ? " para esta busca" : ""}.</p>}
       <ul className="action-list">{rows.map((row) => {
         const active = !row.revoked_at && row.valid_until >= today;

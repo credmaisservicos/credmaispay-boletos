@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
 import { InstallApp } from "@/app/cliente/install-app";
@@ -129,6 +130,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? { href: "/loja/repasses", label: "Repasses", icon: Banknote } : { href: "/loja/clientes", label: "Clientes", icon: UserRound }];
 
   return <div className={`dashboard-shell${menuOpen ? " menu-open" : ""}`}>
+    <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
       {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />}

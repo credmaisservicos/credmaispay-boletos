@@ -9,6 +9,7 @@ import { InstallApp } from "../install-app";
 import { CustomerNav } from "./customer-nav";
 import { HideValues } from "./hide-values";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PendingFeedback } from "@/components/pending-feedback";
 import { FontSize } from "./font-size";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   const overview = await loadCustomerOverview();
   if (!overview) redirect("/cliente");
   return <div className="capp">
+    <PendingFeedback />
     <header className="capp-top">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority />
       <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><FontSize /><HideValues /><InstallApp variant="compact" /><form action="/api/cliente/sair" method="post"><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
