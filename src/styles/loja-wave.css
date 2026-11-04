@@ -1,0 +1,62 @@
+/* Store panel wave: mobile cards, touch targets, focus, print and small alignment fixes.
+   Scoped to .loja-wave (the store layout wrapper, display: contents) so the operator panel is untouched. */
+
+.loja-wave { display: contents; }
+
+/* Focus always visible on every control of the store pages (keyboard and screen reader users). */
+.loja-wave :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Receivables: the current month stands out in the month-by-month list. */
+.loja-wave .receivable-list li.is-current-month { background: var(--surface-soft); border-radius: 10px; padding-inline: 8px; }
+.loja-wave .receivable-list li.is-current-month .receivable-month { font-weight: 700; color: var(--ink); }
+.loja-wave .receivable-month small { color: var(--muted); font-weight: 400; }
+
+/* Waiting timer under the customer name in lists. */
+.loja-wave .data-table td .wait-time { display: inline-flex; margin-top: 4px; }
+
+@media (max-width: 640px) {
+  /* Touch targets of at least 44px on chips, table links, pagination and small buttons. */
+  .loja-wave .filter-chip { min-height: 44px; height: auto; padding: 0 12px; }
+  .loja-wave .table-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .loja-wave .audit-pager .button-secondary, .loja-wave .panel-more { min-height: 44px; }
+  .loja-wave .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .loja-wave .chip-row::-webkit-scrollbar { display: none; }
+  .loja-wave .filter-chip { flex-shrink: 0; }
+
+  /* Page heading: actions stacked, full width, same height. */
+  .loja-wave .page-heading .inline-actions { width: 100%; }
+  .loja-wave .page-heading .inline-actions > :is(a, button, details) { flex: 1 1 calc(50% - 8px); justify-content: center; min-height: 44px; }
+  .loja-wave .page-heading .inline-actions > .button-primary { flex-basis: 100%; }
+
+  /* Overview notices: same spacing and readable line length. */
+  .loja-wave .info-banner, .loja-wave .form-error { margin-bottom: 10px; line-height: 1.45; }
+
+  /* Request and customer lists as cards instead of a table that scrolls sideways. */
+  .loja-wave .data-table.store-cards { min-width: 0; }
+  .loja-wave .data-table.store-cards thead { display: none; }
+  .loja-wave .data-table.store-cards tbody, .loja-wave .data-table.store-cards tr, .loja-wave .data-table.store-cards td { display: block; }
+  .loja-wave .data-table.store-cards tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .loja-wave .data-table.store-cards tbody tr:hover { background: var(--surface); }
+  .loja-wave .data-table.store-cards td { padding: 4px 0; border: 0; text-align: left; }
+  .loja-wave .data-table.store-cards td:last-child { display: none; }
+  .loja-wave .data-table.store-cards td:first-child { padding-top: 0; }
+  .loja-wave .data-table.store-cards td:first-child .button-primary { width: 100%; min-height: 44px; justify-content: center; }
+  .loja-wave .overflow-x-auto:has(> .store-cards) { overflow: visible; }
+}
+
+@media print {
+  /* Request detail on paper: data only, no buttons, forms or chat. */
+  .loja-wave .page-content form,
+  .loja-wave .page-content .inline-actions,
+  .loja-wave .page-content .next-step-card .button-primary,
+  .loja-wave .page-content .action-card,
+  .loja-wave .page-content .chat-list,
+  .loja-wave .page-content .info-banner { display: none !important; }
+  .loja-wave .detail-main { display: block !important; }
+  .loja-wave .detail-card, .loja-wave .panel { break-inside: avoid; box-shadow: none !important; border: 1px solid #ccc !important; margin-bottom: 8px; }
+  .loja-wave .installment-table { min-width: 0 !important; width: 100%; }
+}

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, Download, Wallet } from "lucide-react";
 import { ErrorNote, Metric } from "@/components/ui";
+import { MonthBars } from "@/components/month-bars";
 import { requireStoreCan } from "@/lib/store/context";
-import { formatCents } from "@/lib/ui/labels";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
 type Row = { month: string; late: boolean; cents: number; items: number };
 const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T12:00:00Z`));
@@ -23,6 +24,9 @@ export default async function StoreReceivablesPage() {
   const upcomingTotal = upcoming.reduce((sum, row) => sum + row.cents, 0);
   const received = ((paid ?? []) as { status: string; amount_cents: number }[]).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const months = [...new Set(upcoming.map((row) => row.month))].slice(0, 24);
+  const monthCents = (month: string) => upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0);
+  const thisMonth = todayInBrazil().slice(0, 7);
+  const shortMonth = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${month}T12:00:00Z`)).replace(".", "");
   const max = Math.max(1, ...months.map((month) => upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0)));
 
   return <div className="page-content">
@@ -35,13 +39,14 @@ export default async function StoreReceivablesPage() {
       <Metric label="Já repassado" value={formatCents(received)} note="repasses concluídos" icon={<Wallet size={16} />} href="/loja/repasses?status=concluidos" />
     </section>
     {bench && <p className="status-explainer mb-3">Previsão de caixa (se os clientes pagarem em dia): até o fim deste mês <strong>{formatCents(Number(bench.receivable_30))}</strong> · em 2 meses <strong>{formatCents(Number(bench.receivable_60))}</strong> · em 3 meses <strong>{formatCents(Number(bench.receivable_90))}</strong>.</p>}
+    {months.length > 0 && <section className="panel mb-3 p-4"><MonthBars title="Próximos 12 meses" caption="Quanto entra em cada mês se os clientes pagarem em dia" points={months.slice(0, 12).map((month) => ({ key: month, label: shortMonth(month), value: monthCents(month), display: formatCents(monthCents(month)) }))} /></section>}
     <section className="panel">
       <div className="panel-header"><div><h2>Mês a mês</h2><p>Parcelas a vencer, entradas pendentes e acordos ativos</p></div></div>
-      {months.length === 0 ? <p className="empty-state">Nenhum valor a receber.</p> : <ul className="receivable-list">{months.map((month) => {
+      {months.length === 0 ? <div className="empty-state"><p>Nenhum valor a receber. A previsão aparece depois da primeira venda concluída no crediário.</p><Link className="button-secondary mt-3" href="/loja/solicitacoes/nova">Nova solicitação</Link></div> : <ul className="receivable-list">{months.map((month) => {
         const cents = upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.cents, 0);
         const items = upcoming.filter((row) => row.month === month).reduce((sum, row) => sum + row.items, 0);
-        return <li key={month}>
-          <span className="receivable-month">{monthLabel(month)}</span>
+        return <li key={month} className={month.slice(0, 7) === thisMonth ? "is-current-month" : undefined}>
+          <span className="receivable-month">{monthLabel(month)}{month.slice(0, 7) === thisMonth && <small> · este mês</small>}</span>
           <span className="receivable-bar"><span style={{ width: `${Math.max(4, Math.round(cents / max * 100))}%` }} /></span>
           <span className="receivable-value"><strong>{formatCents(cents)}</strong><small>{items} parcela(s)</small></span>
         </li>;

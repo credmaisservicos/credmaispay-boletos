@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "@/styles/loja-wave.css";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
@@ -12,6 +13,6 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice} counts={counts}>
     <PreviewStrip area="store" />
     <ConnectionNotice />
-    {children}
+    <div className="loja-wave">{children}</div>
   </AppShell>;
 }

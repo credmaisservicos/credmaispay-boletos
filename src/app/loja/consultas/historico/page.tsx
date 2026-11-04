@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BureauHistory } from "@/components/bureau/history";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
@@ -19,7 +20,7 @@ export default async function StoreBureauHistoryPage() {
     <section className="panel mb-3"><div className="panel-header"><div><h2>Consultas</h2><p>Últimas 200</p></div><span className="count-pill">{rows?.length ?? 0}</span></div>
       <BureauHistory rows={rows ?? []} /></section>
     <section className="panel"><div className="panel-header"><div><h2>Extrato do saldo</h2><p>Últimos 100 movimentos</p></div></div>
-      {(ledger ?? []).length === 0 ? <p className="empty-state">Nenhum movimento ainda.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[520px]">
+      {(ledger ?? []).length === 0 ? <div className="empty-state"><p>Nenhum movimento ainda. O saldo entra pela recarga via Pix e sai a cada consulta feita; os estornos voltam para cá.</p><Link className="button-secondary mt-3" href="/loja/consultas/precos">Ver preços das consultas</Link></div> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[520px]">
         <thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Saldo depois</th></tr></thead>
         <tbody>{ledger!.map((row) => <tr key={row.id}>
           <td>{formatDateTime(row.created_at)}</td><td>{KIND[row.kind] ?? row.kind}{row.reason ? <small className="block text-muted">{row.reason}</small> : null}</td>

@@ -2,8 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
-import { addDays } from "@/lib/ui/dates";
-import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents } from "@/lib/ui/labels";
 
 type Period = { offset: number; submitted: number; approved: number; rejected: number; sales: number; sales_cents: number; avg_minutes: number | null };
 type Insights = { forms: number; forms_converted: number; submitted: number; sales: number; avg_ticket_cents: number; avg_installments: number; top_products: { product: string; count: number; cents: number }[]; by_hour: Record<string, number>; by_weekday: Record<string, number> };
@@ -38,12 +37,11 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const now = health?.periods.find((period) => Number(period.offset) === 0);
   const before = health?.periods.find((period) => Number(period.offset) === 1);
   const rate = (period?: Period) => period && period.approved + period.rejected ? period.approved / (period.approved + period.rejected) : 0;
-  // Form filling time at the counter (draft created -> sent), last 90 days.
-  const { data: filled } = await client.from("applications").select("created_at, submitted_at").eq("store_id", storeId)
-    .not("submitted_at", "is", null).gte("created_at", `${addDays(todayInBrazil(), -90)}T00:00:00-03:00`).limit(5000);
-  // Over 24 h means a draft resumed another day (or a resubmission): left out so it does not skew the average.
-  const fillMinutes = (filled ?? []).map((row) => (Date.parse(row.submitted_at!) - Date.parse(row.created_at)) / 60000).filter((minutes) => minutes >= 0 && minutes <= 1440);
-  const avgFill = fillMinutes.length ? Math.round(fillMinutes.reduce((sum, value) => sum + value, 0) / fillMinutes.length) : null;
+  // Form filling time at the counter (draft created -> sent), last 90 days, averaged in the database.
+  const { data: fillRows } = await client.rpc("store_fill_time", { p_store_id: storeId });
+  const fill = (fillRows as { avg_minutes: number | null; form_count: number }[] | null)?.[0];
+  const avgFill = fill?.avg_minutes == null ? null : Number(fill.avg_minutes);
+  const fillCount = Number(fill?.form_count ?? 0);
   const delinquency = health && health.open_cents ? health.overdue_cents / health.open_cents : 0;
 
   return <div className="page-content">
@@ -56,7 +54,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         <article className="health-card"><span><CheckCircle2 size={16} /> Taxa de aprovação</span><strong>{now.approved + now.rejected ? pct(rate(now)) : "—"}</strong><small>{now.approved} aprovada(s) · {now.rejected} recusada(s) de {now.submitted} enviada(s)</small><Delta now={Math.round(rate(now) * 100)} before={Math.round(rate(before) * 100)} format={(value) => `${value} ponto(s)`} /></article>
         <article className="health-card"><span><Clock3 size={16} /> Tempo médio de análise</span><strong>{duration(now.avg_minutes === null ? null : Number(now.avg_minutes))}</strong><small>do envio até a primeira resposta</small>{now.avg_minutes !== null && before.avg_minutes !== null && <Delta now={Number(now.avg_minutes)} before={Number(before.avg_minutes)} better="down" format={(value) => duration(Math.abs(value))} />}</article>
         <article className={`health-card ${delinquency > 0.1 ? "is-bad" : ""}`}><span><AlertTriangle size={16} /> Inadimplência</span><strong>{pct(delinquency)}</strong><small>{formatCents(Number(health.overdue_cents))} vencido de {formatCents(Number(health.open_cents))} em aberto</small>{Number(health.overdue_cents) > 0 && <Link className="table-link" href="/loja/clientes?filtro=atraso">Ver clientes em atraso</Link>}</article>
-        <article className="health-card"><span><Clock3 size={16} /> Tempo médio de preenchimento</span><strong>{duration(avgFill)}</strong><small>da abertura da ficha ao envio · {fillMinutes.length} ficha(s) nos últimos 90 dias</small></article>
+        <article className="health-card"><span><Clock3 size={16} /> Tempo médio de preenchimento</span><strong>{duration(avgFill)}</strong><small>da abertura da ficha ao envio · {fillCount} ficha(s) nos últimos 90 dias</small></article>
         <article className="health-card"><span><Users size={16} /> Clientes com atraso</span><strong>{health.late_customers}</strong><small>a CredMaisPay já está cobrando</small>{health.late_customers > 0 && <Link className="table-link" href="/loja/clientes?filtro=atraso">Ver quem são</Link>}</article>
       </section>
       {insights && <h2 className="mb-2 mt-4 text-[16px] font-bold">Do contato à venda</h2>}

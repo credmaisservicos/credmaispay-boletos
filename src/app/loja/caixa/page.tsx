@@ -28,6 +28,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       <div className="inline-actions no-print">
         <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(day, -1)}`} aria-label="Dia anterior"><ChevronLeft size={14} /> Anterior</Link>
         {!isToday && <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(day, 1)}`} aria-label="Próximo dia">Próximo <ChevronRight size={14} /></Link>}
+        {day !== shiftDay(todayInBrazil(), -1) && <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(todayInBrazil(), -1)}`}>Ontem</Link>}
+        {!isToday && <Link className="button-secondary" href="/loja/caixa">Hoje</Link>}
         <form className="inline-actions" action="/loja/caixa"><label className="date-field"><span>Dia</span><input name="dia" type="date" defaultValue={day} max={todayInBrazil()} /></label><button className="button-secondary" type="submit">Ver</button></form>
         <a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={14} /> Exportar CSV</a>
         <PrintCarnetButton label="Imprimir" />

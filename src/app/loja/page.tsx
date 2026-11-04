@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, Banknote, Calculator, CheckCircle2, Clock3, FilePlus2, Repeat, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
+import { WaitTimer } from "@/components/wait-timer";
 import { CpfLookup } from "@/components/store/cpf-lookup";
+import { NextStepCard } from "@/components/store/next-step-card";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { MonthBars } from "@/components/month-bars";
-import { addDays } from "@/lib/ui/dates";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
@@ -20,9 +21,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const { client, storeId, user, membership } = await requireStore();
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
-  const sixMonthsAgo = `${addDays(today, -185).slice(0, 7)}-01`;
-  const since90 = `${addDays(today, -90)}T00:00:00-03:00`;
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
+  // Follow-ups that waited more than 2 days (entry not paid, contract not accepted), counted from midnight.
+  const twoDaysAgo = new Date(Date.parse(todayStart) - 2 * 86_400_000).toISOString();
   // Every independent read in one parallel round trip (they were 10 sequential waves).
   const [
     [{ data: announcements }, { data: announcementReads }],
@@ -31,11 +32,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     { data: pinned },
     { count: newForms },
     [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees],
-    [{ data: monthSales }, { data: monthPayouts }],
-    [{ data: decided }, { data: submittedApps }],
-    { data: lateRows },
-    [todayApps, todayApprovals, todaySales, todayPayouts],
+    { data: summaryData },
+    [todayApps, todayApprovals],
+    [{ data: reminders }, { data: entryPending }, { data: contractPending }, { data: birthdays }],
     { data: repurchase },
+    setup,
   ] = await Promise.all([
    Promise.all([
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
@@ -59,24 +60,29 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
     client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
    ]),
-   // Last 6 months: sales (sold value) and payouts generated, for the two charts.
-   Promise.all([
-    client.from("sales").select("sale_amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(5000),
-    client.from("store_payouts").select("amount_cents, created_at, status").eq("store_id", storeId).gte("created_at", `${sixMonthsAgo}T00:00:00-03:00`).limit(10000),
-   ]),
-   Promise.all([
-    client.from("application_decisions").select("application_id, action, created_at").eq("store_id", storeId).gte("created_at", since90).order("created_at").limit(2000),
-    client.from("applications").select("id, submitted_at, created_at").eq("store_id", storeId).gte("created_at", since90).limit(2000),
-   ]),
-   client.from("installments").select("sale_id").eq("store_id", storeId).not("status", "in", "(paid,cancelled)").lt("due_on", today).limit(5000),
+   // Charts, "today" money tiles, late sales and analysis stats: summed in the database (lists are capped at 1000 rows).
+   client.rpc("store_home_summary", { p_store_id: storeId }),
    // "Today" widgets: since midnight in Brazil, as on the TV panel.
    Promise.all([
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).gte("submitted_at", todayStart),
     client.from("application_decisions").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("action", "approved").gte("created_at", todayStart),
-    client.from("sales").select("sale_amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(500),
-    client.from("store_payouts").select("amount_cents").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", todayStart).limit(1000),
+   ]),
+   Promise.all([
+    // Reminders due: the inner join keeps only customers this user may see (notes are store-wide).
+    client.from("store_customer_notes").select("id, body, remind_on, customer_id, customers!inner(full_name)").eq("store_id", storeId).eq("done", false)
+      .not("remind_on", "is", null).lte("remind_on", today).order("remind_on").limit(20),
+    client.from("sales").select("id, created_at").eq("store_id", storeId).eq("status", "active").eq("entry_status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
+    client.from("sale_contracts").select("sale_id, created_at").eq("store_id", storeId).eq("status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
+    client.rpc("store_customer_list", { p_store_id: storeId, p_query: "", p_filter: "aniversario_hoje", p_neighborhood: "", p_min_spent_cents: null, p_page: 1, p_page_size: 1 }),
    ]),
    client.rpc("store_repurchase_candidates"),
+   // First steps of a new store (owner only).
+   membership.role === "store_admin" ? Promise.all([
+    client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
+    client.from("user_memberships").select("user_id", { count: "exact", head: true }).eq("store_id", storeId),
+    client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
+    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
+   ]) : Promise.resolve(null),
   ]);
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
@@ -88,23 +94,22 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
-  const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 7);
   const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(".", "");
-  const sumBy = (rows: { amount: number; created_at: string }[]) => monthKeys.map((key) => ({ key, label: monthLabel(key), value: rows.filter((row) => monthOf(row.created_at) === key).reduce((sum, row) => sum + row.amount, 0) }));
-  const soldByMonth = sumBy((monthSales ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.sale_amount_cents), created_at: row.created_at })));
-  const paidByMonth = sumBy((monthPayouts ?? []).filter((row) => row.status !== "cancelled").map((row) => ({ amount: Number(row.amount_cents), created_at: row.created_at })));
+  type MonthTotal = { month: string; cents: number };
+  const summary = summaryData as { sold_by_month: MonthTotal[]; paid_by_month: MonthTotal[]; today_sales: { count: number; cents: number }; today_payouts: { count: number; cents: number };
+    late_sales: number; decisions_final: number; decisions_approved: number; avg_wait_minutes: number | null; waiting_now: number } | null;
+  const byMonth = (rows: MonthTotal[] | undefined) => monthKeys.map((key) => ({ key, label: monthLabel(key), value: Number(rows?.find((row) => row.month === key)?.cents ?? 0) }));
+  const soldByMonth = byMonth(summary?.sold_by_month);
+  const paidByMonth = byMonth(summary?.paid_by_month);
 
-  const firstDecision = new Map<string, { action: string; at: string }>();
-  for (const row of decided ?? []) if (!firstDecision.has(row.application_id)) firstDecision.set(row.application_id, { action: row.action, at: row.created_at });
-  const finals = (decided ?? []).filter((row) => row.action !== "needs_information");
-  const approvedCount = finals.filter((row) => row.action === "approved").length;
-  const approvalRate = finals.length ? Math.round(approvedCount / finals.length * 100) : null;
-  const waits = (submittedApps ?? []).flatMap((app) => { const decision = firstDecision.get(app.id); return decision ? [(Date.parse(decision.at) - Date.parse(app.submitted_at ?? app.created_at)) / 60000] : []; }).filter((minutes) => minutes >= 0);
-  const avgWait = waits.length ? Math.round(waits.reduce((sum, value) => sum + value, 0) / waits.length) : null;
-  const lateSales = new Set((lateRows ?? []).map((row) => row.sale_id)).size;
-
-  const todaySoldCents = (todaySales.data ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
-  const todayPaidCents = (todayPayouts.data ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const finals = Number(summary?.decisions_final ?? 0);
+  const approvalRate = finals ? Math.round(Number(summary?.decisions_approved ?? 0) / finals * 100) : null;
+  const avgWait = summary?.avg_wait_minutes == null ? null : Number(summary.avg_wait_minutes);
+  const lateSales = Number(summary?.late_sales ?? 0);
+  const waitingNow = Number(summary?.waiting_now ?? 0);
+  const todaySalesCount = Number(summary?.today_sales.count ?? 0), todaySoldCents = Number(summary?.today_sales.cents ?? 0);
+  const todayPayoutCount = Number(summary?.today_payouts.count ?? 0), todayPaidCents = Number(summary?.today_payouts.cents ?? 0);
+  const birthdayCount = Number((birthdays as { total_count: number }[] | null)?.[0]?.total_count ?? 0);
 
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
 
@@ -114,7 +119,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const toReceive = payoutTotal(["pending", "processing", "failed"]);
   const payouts = recentPayouts.data ?? [];
-  const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, payouts.map((item) => item.sale_id))]);
+  const followSaleIds = [...(entryPending ?? []).map((row) => row.id), ...(contractPending ?? []).map((row) => row.sale_id)];
+  const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, [...payouts.map((item) => item.sale_id), ...followSaleIds])]);
 
   // Expired approvals keep status "approved" forever; they are not actionable and stay out of this list.
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
@@ -128,6 +134,32 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     const left = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
     return [{ row, name, tone: "approved", title: `Aprovada · conclua até ${formatDay(until)}${left <= 2 ? (left === 0 ? " (vence hoje!)" : ` (faltam ${left} dia(s))`) : ""}`, href: `/loja/solicitacoes/${row.id}`, cta: "Concluir venda" }];
   });
+  // One list for the panel: requests first, then sales waiting for the entry or the contract, then reminders.
+  // Sales the user may not see (staff limited to their own) have no context and stay out.
+  const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  type TodoItem = { key: string; name: string; tone: "info" | "approved"; title: string; detail: string; href: string; cta: string };
+  const followUp = (saleId: string, title: string, anchor: string, cta: string): TodoItem[] => {
+    const sale = saleContexts.get(saleId);
+    return sale ? [{ key: `${anchor}-${saleId}`, name: sale.customerName, tone: "info", title, detail: sale.protocol, href: `/loja/solicitacoes/${sale.applicationId}#${anchor}`, cta }] : [];
+  };
+  const todos: TodoItem[] = [
+    ...actions.map(({ row, name, tone, title, href, cta }) => ({ key: row.id, name, tone, title, detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
+    ...(entryPending ?? []).flatMap((row) => followUp(row.id, `Entrada não paga desde ${formatDay(localDay(row.created_at))}`, "entrada", "Ver entrada")),
+    ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, "aceite", "Fazer aceite")),
+    ...(reminders ?? []).map((note) => {
+      const customer = note.customers as unknown as { full_name: string } | null;
+      return { key: note.id, name: customer?.full_name ?? "Cliente", tone: "info" as const, title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
+    }),
+  ];
+  const setupSteps = setup ? [
+    { key: "dados", label: "Completar os dados da loja", done: Boolean(setup[0].data?.address_line && (setup[0].data?.whatsapp || setup[0].data?.phone)), href: "/loja/perfil", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
+    { key: "equipe", label: "Convidar a equipe (opcional)", done: (setup[1].count ?? 0) > 1, href: "/loja/equipe", hint: "Cada vendedor com o próprio acesso: as vendas ficam registradas por pessoa." },
+    { key: "link", label: "Divulgar o link da ficha online", done: (setup[2].count ?? 0) > 0, href: "/loja/divulgacao", hint: "O cliente preenche a ficha pelo celular e a loja só confere e envia." },
+    { key: "solicitacao", label: "Enviar a primeira solicitação", done: (setup[3].count ?? 0) > 0, href: "/loja/solicitacoes/nova", hint: "Preencha a ficha com o cliente e anexe os documentos." },
+    { key: "venda", label: "Concluir a primeira venda", done: (completed.count ?? 0) > 0, href: "/loja/solicitacoes?status=acao", hint: "Depois da aprovação, conclua a venda com o cliente na loja." },
+  ] : [];
+  // The card leaves once the essentials are done (the team and the link are optional).
+  const showSetup = setupSteps.some((step) => ["dados", "solicitacao", "venda"].includes(step.key) && !step.done);
 
   // Notices in priority order (the approvals about to expire are already in "Precisa da sua ação").
   const notices = [
@@ -135,6 +167,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error mb-3" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>,
     Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner home-forms-banner">{newForms} ficha(s) online nova(s) de clientes esperando atendimento. <strong>Abrir fichas</strong></Link>,
     unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
+    birthdayCount > 0 && <Link key="birthday" href="/loja/clientes?filtro=aniversario_hoje" className="info-banner home-forms-banner"><Cake size={15} className="mr-1 inline" />{birthdayCount} cliente(s) fazem aniversário hoje. <strong>Mandar parabéns</strong></Link>,
     lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
     salesDrop && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
     pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
@@ -147,15 +180,19 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
+    {showSetup && <div className="mb-3"><p className="eyebrow mb-1">Primeiros passos</p><NextStepCard steps={setupSteps} /></div>}
     <section className="panel mb-3">
-      <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
-      {actions.length === 0
+      <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações, pedidos de complemento, entradas e contratos parados e lembretes de clientes</p></div><span className="count-pill">{todos.length}</span></div>
+      {todos.length === 0
         ? <p className="side-empty"><CheckCircle2 size={15} /> Nada pendente para a loja agora.</p>
-        : <ul className="action-list">{actions.slice(0, 6).map(({ row, name, tone, title, href, cta }) => <li key={row.id} className={`action-item is-${tone}`}>
-          <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{row.protocol} · {formatCents(row.proposed_sale_amount_cents)}</small></div>
+        : <ul className="action-list">{todos.slice(0, 8).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
+          <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{detail}</small></div>
           <Link href={href} className="button-secondary shrink-0">{cta}</Link>
         </li>)}</ul>}
-      {actions.length > 6 && <Link href="/loja/solicitacoes?status=acao" className="panel-more">Ver as {actions.length} pendências <ArrowRight size={13} /></Link>}
+      {todos.length > 8 && <details><summary className="panel-more cursor-pointer">Ver mais {todos.length - 8} pendência(s)</summary><ul className="action-list">{todos.slice(8).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
+          <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{detail}</small></div>
+          <Link href={href} className="button-secondary shrink-0">{cta}</Link>
+        </li>)}</ul></details>}
     </section>
     {notices.slice(0, 3)}
     {notices.length > 3 && <details className="mb-3"><summary className="table-link cursor-pointer">Ver mais {notices.length - 3} aviso(s)</summary><div className="mt-2">{notices.slice(3)}</div></details>}
@@ -168,8 +205,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <section className="metric-grid" aria-label="Hoje na loja">
       <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
       <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
-      <Metric label="Vendas hoje" value={(todaySales.data ?? []).length} note={formatCents(todaySoldCents)} icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      {seesMoney && <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${(todayPayouts.data ?? []).length} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />}
+      <Metric label="Vendas hoje" value={todaySalesCount} note={formatCents(todaySoldCents)} icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
+      {seesMoney && <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${todayPayoutCount} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />}
+      <Metric label="Esperando na loja" value={waitingNow} note="clientes aguardando a análise" icon={<Hourglass size={16} />} accent={waitingNow > 0} href="/loja/solicitacoes?status=andamento&loja=1" />
     </section>
     <section className="metric-grid" aria-label="Resumo da loja">
       <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
@@ -191,7 +229,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
           <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
           <tbody>{recent.rows.map((row) => <tr key={row.id}>
-            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}{row.customer_waiting && row.status === "submitted" ? " · cliente na loja" : ""}</small><Link href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</Link></td>
+            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small>{row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<Link href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td><ApplicationStatus status={row.status} store /></td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>

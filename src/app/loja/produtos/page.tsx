@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes, Calculator, FilePlus2, Package, PackageX, Pencil, Plus, Wrench } from "lucide-react";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -27,7 +28,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const [{ data: settings }, { data, error }, { data: variantRows }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
     client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand").order("active", { ascending: false }).order("name").limit(300),
-    client.from("product_variants").select("product_id, stock_qty").eq("active", true).limit(3000),
+    // Every variant, page by page (the API caps a response at 1000 rows).
+    selectAllPages((from, to) => client.from("product_variants").select("product_id, stock_qty").eq("active", true).order("id").range(from, to)),
   ]);
   const rates: Record<PaymentFrequency, number> = settings
     ? { monthly: settings.default_addon_rate_bps, weekly: settings.default_weekly_rate_bps, fortnightly: settings.default_fortnightly_rate_bps }

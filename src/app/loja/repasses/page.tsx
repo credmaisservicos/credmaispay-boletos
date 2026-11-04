@@ -3,7 +3,7 @@ import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote, Metric } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { PAYOUT_FILTERS, loadStorePayouts, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
+import { PAYOUT_FILTERS, findPayoutSaleIds, loadStorePayouts, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
@@ -12,11 +12,17 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
-  const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const [{ data: store }, { data: summaryRows, error: summaryError }, { rows: filtered, error }] = await Promise.all([
+  // Customer/protocol search resolved to sale ids in the database, so it covers every payout.
+  const saleIds = rawQuery ? await findPayoutSaleIds(client, storeId, rawQuery) : null;
+  const [{ data: store }, { data: summaryRows, error: summaryError }, { rows: payouts, error }, { data: customerRows }] = await Promise.all([
     client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
     client.rpc("payout_summary", { p_store_id: storeId }),
-    loadStorePayouts(client, storeId, filters, 500),
+    loadStorePayouts(client, storeId, filters, 500, saleIds),
+    // Totals of the whole filter and the top customers, summed in the database.
+    saleIds && !saleIds.length ? Promise.resolve({ data: [] }) : client.rpc("store_payout_by_customer", {
+      p_store_id: storeId, p_statuses: filters.status.statuses ? [...filters.status.statuses] : null, p_source: filters.source.source,
+      p_from: filters.from ?? null, p_to: filters.to ?? null, p_sale_ids: saleIds,
+    }),
   ]);
   const exportSearch = new URLSearchParams();
   if (filters.status.key !== "todos") exportSearch.set("status", filters.status.key);
@@ -34,24 +40,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const total = (statuses: string[]) => summary.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const count = (statuses: string[]) => summary.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.payout_count), 0);
   const [sales, { data: installments }] = await Promise.all([
-    loadSaleContexts(client, filtered.map((payout) => payout.sale_id)),
-    selectByIds<{ id: string; installment_number: number }>(client, "installments", "id, installment_number", filtered.flatMap((payout) => payout.installment_id ? [payout.installment_id] : [])),
+    loadSaleContexts(client, payouts.map((payout) => payout.sale_id)),
+    selectByIds<{ id: string; installment_number: number }>(client, "installments", "id, installment_number", payouts.flatMap((payout) => payout.installment_id ? [payout.installment_id] : [])),
   ]);
-  // Customer/protocol search over the filtered rows (up to 500); the CSV export has no such limit.
-  const payouts = q ? filtered.filter((payout) => {
-    const sale = sales.get(payout.sale_id);
-    return [sale?.customerName, sale?.protocol].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
-  }) : filtered;
-  const listedTotal = payouts.reduce((sum, payout) => sum + Number(payout.amount_cents), 0);
+  const byCustomer = (customerRows ?? []) as { customer_name: string; application_id: string | null; amount_cents: number; payout_count: number; filter_cents: number; filter_count: number }[];
+  const filterCents = Number(byCustomer[0]?.filter_cents ?? 0), filterCount = Number(byCustomer[0]?.filter_count ?? 0);
   const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
-  // Totals per customer in the listed payouts.
-  const perCustomer = [...payouts.reduce((map, payout) => {
-    const sale = sales.get(payout.sale_id);
-    const key = sale?.customerName ?? "Cliente";
-    const current = map.get(key) ?? { name: key, applicationId: sale?.applicationId, cents: 0, count: 0 };
-    current.cents += Number(payout.amount_cents); current.count += 1;
-    return map.set(key, current);
-  }, new Map<string, { name: string; applicationId?: string; cents: number; count: number }>()).values()].sort((a, b) => b.cents - a.cents).slice(0, 10);
+  const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Repasses</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div></div>
     {!store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
@@ -64,7 +59,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     <p className="mb-3"><Link className="table-link" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{filtering ? `${payouts.length} repasse(s) no filtro · ${formatCents(listedTotal)}` : "Até 500 repasses mais recentes"}</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{filtering ? `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}${filterCount > payouts.length ? ` · mostrando os ${payouts.length} mais recentes` : ""}` : "Até 500 repasses mais recentes"}</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
       <nav className="chip-row px-4" aria-label="Períodos">
         <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="filter-chip" href={`/loja/repasses?de=${monthStart}&ate=${today}`} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
@@ -84,7 +79,9 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         {filtering && <Link className="button-secondary" href="/loja/repasses">Limpar</Link>}
       </form>
       {(error || summaryError) && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
-      {!error && payouts.length === 0 && <p className="empty-state">{filtering ? "Nenhum repasse neste filtro." : "Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela."}</p>}
+      {!error && payouts.length === 0 && (filtering
+        ? <div className="empty-state"><p>Nenhum repasse neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todos os repasses</Link></div>
+        : <div className="empty-state"><p>Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela, e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona o repasse</Link></div>)}
       {payouts.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente / protocolo</th><th>Origem</th><th>Valor pago pelo cliente</th><th>Comissão CredMaisPay</th><th>Valor repassado</th><th>Situação</th><th>Gerado em</th><th>Concluído em</th></tr></thead>
         <tbody>{payouts.map((payout) => {
@@ -105,8 +102,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </section>
     <div className="settings-columns mt-3">
       <section className="panel">
-        <div className="panel-header"><div><h2>Por cliente</h2><p>Repassado nos registros listados acima</p></div></div>
-        {perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={row.name}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
+        <div className="panel-header"><div><h2>Por cliente</h2><p>Os 10 clientes que mais geraram repasse no filtro acima</p></div></div>
+        {perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
       </section>
     </div>
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto, descontada proporcionalmente em cada repasse. A loja recebe a entrada e o valor da venda sem acréscimo, menos a comissão, conforme o cliente paga. “Liberado, aguardando envio” é o que o cliente já pagou e a CredMaisPay ainda vai enviar para a sua conta.</p>

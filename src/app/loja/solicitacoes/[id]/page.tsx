@@ -1,7 +1,10 @@
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, LifeBuoy, ReceiptText, WalletCards } from "lucide-react";
+import { ArrowLeft, FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import { OtherLateNotice } from "@/components/store/other-late-notice";
 import { completeSale } from "@/app/actions/applications";
 import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
@@ -32,6 +35,24 @@ const verifiedWithinDay = (dates: (string | null)[]) => dates.some((date) => dat
 type DocumentAccess = { accessed_at: string; document_type: string | null; actor: string; actor_kind: string };
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
+
+/** What the current status means for the store, in one line under the progress steps. */
+const STATUS_HELP: Record<string, string> = {
+  draft: "Rascunho: ainda não foi enviada. Termine a ficha e envie para a análise.",
+  submitted: "Na fila da análise: o operador CredMaisPay vai abrir a ficha em breve.",
+  in_review: "Em análise: o operador CredMaisPay está conferindo os dados e os documentos.",
+  needs_information: "Sua vez: o operador pediu um dado ou documento. Envie para a análise continuar.",
+  approved: "Aprovada: conclua a venda com o cliente antes do fim da validade.",
+  sale_completed: "Venda concluída: a CredMaisPay cobra as parcelas e repassa à loja conforme o cliente paga.",
+  rejected: "Recusada pela análise da CredMaisPay. Você pode enviar uma nova proposta com outras condições.",
+  cancelled: "Cancelada: a análise foi encerrada e a solicitação fica no histórico.",
+};
+
+/** "há 12 min", "há 3 h", "há 2 dia(s)" since an instant. */
+function elapsed(iso: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+  return minutes < 60 ? `há ${minutes} min` : minutes < 1440 ? `há ${Math.floor(minutes / 60)} h` : `há ${Math.floor(minutes / 1440)} dia(s)`;
+}
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -112,20 +133,23 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
+  const phoneDigits = customer.phone.replace(/\D/g, "");
 
 
   return <div className="page-content">
     <div className="page-heading">
       <div>
-        <p className="eyebrow">Solicitação {application.protocol}</p>
+        <p className="eyebrow flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="table-link no-print" /></p>
         <h1>{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} store /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
-      <div className="inline-actions">{sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={14} /> Resumo e recibo</Link>}<Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
+      <div className="inline-actions no-print">{phoneDigits.length >= 10 && <><a className="button-secondary" href={`tel:+55${phoneDigits}`}><Phone size={14} /> Ligar</a><a className="button-secondary" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a></>}<PrintCarnetButton label="Imprimir" />{sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={14} /> Resumo e recibo</Link>}<Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
       <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link></div>
     </div>
 
     <StatusSteps status={application.status} store />
+    {STATUS_HELP[application.status] && <p className="status-explainer mb-3">{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>}
+    {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
 
     {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
     {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">envie o Pix da entrada</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
@@ -163,9 +187,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
           <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
         </section>}
-        {((application.status === "approved" && !approvalValid) || application.status === "rejected") && <section className="detail-card action-card">
-          <h2>{application.status === "rejected" ? "Nova tentativa" : "Aprovação expirada"}</h2>
-          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
+        {((application.status === "approved" && !approvalValid) || application.status === "rejected" || application.status === "cancelled") && <section className="detail-card action-card no-print">
+          <h2>{application.status === "rejected" ? "Nova tentativa" : application.status === "cancelled" ? "Vender de novo" : "Aprovação expirada"}</h2>
+          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : application.status === "cancelled" ? "Se o cliente voltou, abra uma nova solicitação; os dados dele já vêm preenchidos." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
           <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
         </section>}
     </div>

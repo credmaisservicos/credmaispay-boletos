@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes } from "lucide-react";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote, FilterChips } from "@/components/ui";
@@ -23,7 +24,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   if (reasonFilter) movementQuery = movementQuery.eq("reason", reasonFilter);
   const [{ data: productRows, error }, { data: variantRows }, { data: movements }] = await Promise.all([
     client.from("store_products").select("id, name, unit, stock_qty, min_stock, active").eq("track_stock", true).order("name").limit(500),
-    client.from("product_variants").select("id, product_id, attributes, stock_qty, active").order("created_at").limit(3000),
+    // Every variant, page by page (the API caps a response at 1000 rows).
+    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, stock_qty, active").order("created_at").order("id").range(from, to)),
     movementQuery,
   ]);
   const products = productRows ?? [];

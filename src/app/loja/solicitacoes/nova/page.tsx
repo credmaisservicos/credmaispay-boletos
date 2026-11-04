@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { selectAllPages } from "@/lib/queries/batch";
+import { OtherLateNotice } from "@/components/store/other-late-notice";
 import { ApplicationForm } from "@/components/application-form";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
@@ -133,7 +135,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   const [{ data: productRows }, { data: variantRows }] = await Promise.all([
     client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200),
-    client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").limit(3000),
+    // Every variant, page by page (the API caps a response at 1000 rows).
+    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").order("id").range(from, to)),
   ]);
   const products = (productRows ?? []).map((row) => ({
     ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
@@ -174,6 +177,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
       <QueuePauseNotice client={client} />
+      {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}

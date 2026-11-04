@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Star, UserRound } from "lucide-react";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
 import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
@@ -33,7 +33,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       <div className="inline-actions">
         <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
         {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
-        <Link href="/loja/simulador" className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
+        {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><Phone size={14} /> Ligar</a>}
+        <Link href={`/loja/simulador?cliente=${customer.id}`} className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
         <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>
       </div>
     </div>

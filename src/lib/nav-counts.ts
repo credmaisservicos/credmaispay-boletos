@@ -22,6 +22,10 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
 }
 
 export async function loadStoreCounts(client: SupabaseClient, storeId: string): Promise<NavCounts> {
-  const forms = await count(client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new"));
-  return { "/loja/fichas": forms };
+  const [forms, { data: actions }] = await Promise.all([
+    count(client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new")),
+    // Requests waiting for the store: information asked or approval still valid (expired approvals left out).
+    client.rpc("store_pending_actions", { p_store_id: storeId }),
+  ]);
+  return { "/loja/fichas": forms, "/loja/solicitacoes": Number(actions ?? 0) };
 }

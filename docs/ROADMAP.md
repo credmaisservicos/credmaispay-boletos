@@ -47,21 +47,21 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 7. Envio do carnê e do Pix da entrada ao cliente por link ou e-mail (M).
 8. Aviso de aprovação perto de vencer (P).
 9. Histórico de alterações dos dados da loja e da equipe (P).
-10. Primeiro acesso guiado e ajuda contextual (M).
+10. Primeiro acesso guiado e ajuda contextual (M). (feito: cartão "Primeiros passos" na visão geral para o responsável)
 11. Validação de CPF e telefone com mensagem no próprio campo (P).
 12. Duplicar solicitação recusada com outras condições em um clique (P).
 13. Filtro por período e valor na lista de solicitações (P).
 14. Paginação real nas listas (sem limite de 500) (M).
 15. Exportação CSV de solicitações e clientes (P).
 16. Etiqueta "cliente recorrente" com histórico de pagamentos na loja (P).
-17. Aviso quando o cliente tem parcelas vencidas em outra compra da mesma loja (P).
+17. Aviso quando o cliente tem parcelas vencidas em outra compra da mesma loja (P). (feito: na solicitação e na nova solicitação, só informativo)
 18. Impressão do carnê em formato bolso (meia folha) (M).
 19. QR code do Pix da entrada no carnê impresso (P).
 20. Status da entrada em destaque na lista de vendas (P).
 21. Linha do tempo da venda: aprovação, venda, pagamentos, repasses (M).
 22. Busca global (cliente, protocolo, CPF) no topo do painel (M).
 23. Atalho "Nova solicitação para este cliente" na ficha do cliente (feito) e na busca (P).
-24. Contador de tempo de espera visível para o cliente aguardando na loja (P).
+24. Contador de tempo de espera visível para o cliente aguardando na loja (P). (feito: detalhe, lista, visão geral e filtro "Cliente na loja")
 25. Notificação no navegador quando sair a decisão (M).
 26. Modo escuro (M).
 27. Tamanho de fonte ajustável e alto contraste (P).
@@ -74,7 +74,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 34. Perfil: validação do CNPJ na Receita (consulta externa só com contrato) (M).
 35. Repasses: agrupamento por dia e por venda (P).
 36. Repasses: previsão por mês (calendário de recebimentos) (M).
-37. Repasses: saldo total recebido por cliente (P).
+37. Repasses: saldo total recebido por cliente (P). (feito: somado no banco sobre todo o filtro)
 38. Cancelamento de solicitação com motivos padronizados (P).
 39. Documento: indicação de qualidade (arquivo ilegível) pelo operador, visível à loja (P).
 40. Documento: limite de tamanho e formato explicados antes do envio (P).
@@ -88,6 +88,39 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 48. Modo offline para consulta de carnês já abertos (G).
 49. Acessibilidade: revisão completa com leitor de tela (M).
 50. Pesquisa de satisfação trimestral com a loja (P).
+
+### Painel da loja: onda de 30 melhorias (migration 202611040081_store_wave.sql) (feito)
+
+1. Visão geral: gráficos de vendas e repasses por mês e cartões de hoje somados no banco (`store_home_summary`).
+2. Visão geral: taxa de aprovação e tempo médio de resposta (90 dias) calculados no banco.
+3. Visão geral: vendas com parcela em atraso contadas no banco.
+4. Saúde da carteira: tempo médio de preenchimento calculado no banco (`store_fill_time`).
+5. Produtos, estoque e nova solicitação leem todas as variações, página por página.
+6. Repasses: busca por cliente/protocolo sobre todos os repasses e total por cliente somado no banco (`store_payout_by_customer`).
+7. Visão geral: lembretes de clientes vencidos em "Precisa da sua ação".
+8. Menu: contador de solicitações na vez da loja (`store_pending_actions`, aprovações vencidas ficam de fora).
+9. Cronômetro "cliente aguardando" na lista de solicitações e nas recentes.
+10. Solicitações: filtro "Cliente na loja".
+11. Visão geral: cartão "Esperando na loja".
+12. Botões Ligar e WhatsApp na solicitação; Ligar na ficha do cliente.
+13. Copiar protocolo na solicitação.
+14. Simular a partir da ficha do cliente abre a solicitação já com o cliente.
+15. Nova proposta também para solicitações canceladas.
+16. Solicitações: atalhos de período (hoje, 7 dias, este mês).
+17. Clientes: exportar CSV com todos os filtros aplicados.
+18. Clientes: filtro "Com lembrete".
+19. Aviso de parcela atrasada em outra compra da loja (informativo).
+20. "Precisa da sua ação": entradas não pagas e contratos sem aceite há mais de 2 dias.
+21. Primeiros passos da loja nova.
+22. Clientes: filtro "Aniversário hoje" e aviso na visão geral.
+23. Telas vazias com explicação e próximo passo (solicitações, clientes, repasses, recebíveis, extrato de consultas).
+24. A receber: gráfico dos próximos 12 meses e mês atual em destaque.
+25. Caixa do dia: atalhos "Ontem" e "Hoje".
+26. Solicitação: explicação do status atual e tempo desde o envio.
+27. Celular: solicitações e clientes em cartões.
+28. Celular: alvos de toque de 44px e foco visível.
+29. Impressão limpa da solicitação (botão Imprimir, sem formulários).
+30. Celular: ações do cabeçalho empilhadas e avisos com espaçamento igual.
 
 ## Painel do operador: 50 melhorias
 

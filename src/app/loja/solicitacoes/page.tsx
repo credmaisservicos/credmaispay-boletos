@@ -8,6 +8,8 @@ import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
+import { addDays } from "@/lib/ui/dates";
+import { WaitTimer } from "@/components/wait-timer";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -23,7 +25,7 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
@@ -56,8 +58,13 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const cents = (value?: string) => value && /^\d{1,9}([.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
   const from = day(params.de), to = day(params.ate), minCents = cents(params.min), maxCents = cents(params.max);
   const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
-  const filtered = matchesQuery.filter((row) => (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
+  const atStore = params.loja === "1";
+  const isWaiting = (row: (typeof matchesQuery)[number]) => row.customer_waiting && ["submitted", "in_review"].includes(row.status);
+  const periodFiltered = matchesQuery.filter((row) => (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
     && (minCents === null || Number(row.proposed_sale_amount_cents) >= minCents) && (maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents));
+  // "Cliente na loja": customers waiting at the counter for the analysis, served first.
+  const waitingCount = periodFiltered.filter(isWaiting).length;
+  const filtered = atStore ? periodFiltered.filter(isWaiting) : periodFiltered;
   // Entry and contract status of completed sales (shown in the list; the "contrato" filter needs all of them).
   const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "id, application_id, entry_cents, entry_status", filtered.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
   const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
@@ -81,10 +88,22 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     const search = new URLSearchParams();
     if (key !== "todas") search.set("status", key);
     if (rawQuery && withQuery) search.set("q", rawQuery);
-    if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""], ["quem", params.quem ?? ""], ["ordem", order === "recentes" ? "" : order]] as const) if (value) search.set(key, value);
+    if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""], ["quem", params.quem ?? ""], ["ordem", order === "recentes" ? "" : order], ["loja", atStore ? "1" : ""]] as const) if (value) search.set(key, value);
     const value = search.toString();
     return value ? `/loja/solicitacoes?${value}` : "/loja/solicitacoes";
   };
+  /** Current filters with some values replaced (empty removes); always back to page 1. */
+  const linkWith = (overrides: Record<string, string>) => {
+    const search = new URLSearchParams(hrefFor(group.key).split("?")[1] ?? "");
+    for (const [key, value] of Object.entries(overrides)) { if (value) search.set(key, value); else search.delete(key); }
+    const value = search.toString();
+    return value ? `/loja/solicitacoes?${value}` : "/loja/solicitacoes";
+  };
+  const periods = [
+    { key: "hoje", label: "Hoje", de: today, ate: today },
+    { key: "semana", label: "Últimos 7 dias", de: addDays(today, -6), ate: today },
+    { key: "mes", label: "Este mês", de: `${today.slice(0, 7)}-01`, ate: today },
+  ];
 
   return <div className="page-content">
     <div className="page-heading">
@@ -97,7 +116,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem || atStore) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
         <details className="!basis-full" open={Boolean(from || to || params.min || params.max || params.quem || params.ordem || !CHIPS.includes(group.key))}>
         <summary className="cursor-pointer text-[11px] font-semibold text-muted">Mais filtros</summary>
         <div className="search-form !px-0 !pb-0 mt-2">
@@ -119,16 +138,20 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         key: item.key, label: item.label, href: hrefFor(item.key),
         count: filtered.filter((row) => inGroup(item, row)).length,
       }))} />
+      <nav className="chip-row !pt-0" aria-label="Atalhos de período">
+        <Link className="filter-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></Link>
+        {periods.map((period) => { const active = from === period.de && to === period.ate; return <Link key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</Link>; })}
+      </nav>
       {result.error && <ErrorNote>Falha ao carregar solicitações. Atualize a página.</ErrorNote>}
-      {!result.error && rows.length === 0 && <p className="empty-state">{q ? "Nenhuma solicitação corresponde à busca." : "Nenhuma solicitação neste filtro."}</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[760px]">
+      {!result.error && rows.length === 0 && <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <Link href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</Link>}</div>}
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[760px]">
         <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => {
           const cpf = result.customerCpfs.get(row.customer_id);
           const status = statusOf(row);
           const action = status === "expired"
             ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
-            : row.status === "rejected"
+            : row.status === "rejected" || row.status === "cancelled"
             ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova proposta" }
             : row.status === "needs_information"
             ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
@@ -136,7 +159,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
               : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
           return <tr key={row.id}>
-            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small><Link href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</Link></td>
+            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<Link href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}

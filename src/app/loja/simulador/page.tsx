@@ -2,7 +2,7 @@ import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/
 import { requireStore } from "@/lib/store/context";
 import { Simulator, type SimProduct } from "./simulator";
 
-export default async function StoreSimulatorPage({ searchParams }: { searchParams: Promise<{ valor?: string; entrada?: string; frequencia?: string }> }) {
+export default async function StoreSimulatorPage({ searchParams }: { searchParams: Promise<{ valor?: string; entrada?: string; frequencia?: string; cliente?: string }> }) {
   const { client, storeName } = await requireStore();
   const params = await searchParams;
   const [{ data: settings }, { data: storeFees }, { data: products }, { data: maxInstallments }] = await Promise.all([
@@ -15,10 +15,12 @@ export default async function StoreSimulatorPage({ searchParams }: { searchParam
     ? { monthly: settings.default_addon_rate_bps, weekly: settings.default_weekly_rate_bps, fortnightly: settings.default_fortnightly_rate_bps }
     : DEFAULT_PAYMENT_RATES_BPS;
   // Values come from the products page ("Simular") as plain decimals (1200.00).
+  // From the customer page: the request opened from the table keeps the customer's data.
+  const customerId = /^[0-9a-f-]{36}$/i.test(params.cliente ?? "") ? params.cliente : undefined;
   const fromUrl = (value?: string) => value && /^\d{1,9}(\.\d{1,2})?$/.test(value) ? Number(value).toFixed(2).replace(".", ",") : undefined;
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Simular parcelas</h1><p>Mostre ao cliente as opções antes de preencher a ficha. Escolha uma linha para abrir a solicitação já com os valores.</p></div></div>
     <Simulator maxInstallments={Number(maxInstallments ?? 12) || 12} rates={rates} commissionRateBps={Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 0)} storeName={storeName}
-      products={(products ?? []) as SimProduct[]} initial={{ amount: fromUrl(params.valor), entry: fromUrl(params.entrada), frequency: params.frequencia }} />
+      products={(products ?? []) as SimProduct[]} initial={{ amount: fromUrl(params.valor), entry: fromUrl(params.entrada), frequency: params.frequencia }} customerId={customerId} />
   </div>;
 }
