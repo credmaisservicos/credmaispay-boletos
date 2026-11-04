@@ -17,6 +17,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const items = openItems(overview);
   const late = items.filter((item) => item.late);
   const openTotal = items.reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  const payoffSales = [...new Set(items.filter((item) => item.purchase.status === "active").map((item) => item.purchase.sale_id))];
   const pendingContracts = overview.purchases.filter((purchase) => purchase.contract?.status === "pending");
   const firstName = overview.name?.split(" ")[0] ?? "cliente";
   const next = items.find((item) => !item.late && item.label !== "Entrada");
@@ -54,8 +55,8 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {items.length > 1 && <section className="capp-card capp-payoff">
       <div className="capp-card-head"><h2>Quitar tudo hoje</h2></div>
       <p className="capp-big">{money(openTotal)}</p>
-      <p className="capp-muted">Soma de todas as parcelas em aberto, com o valor atualizado das atrasadas. Quer quitar ou antecipar? Peça os boletos e um possível desconto no Atendimento.</p>
-      <Link className="capp-button is-secondary" href="/cliente/atendimento?assunto=outro">Quero quitar ou antecipar</Link>
+      <p className="capp-muted">Soma de todas as parcelas em aberto, com o valor atualizado das atrasadas. Quitando antes, as parcelas que ainda vão vencer saem sem o acréscimo.</p>
+      <Link className="capp-button is-secondary" href={payoffSales.length === 1 ? `/cliente/compras/${payoffSales[0]}#quitacao` : "/cliente/compras"}>Ver o valor com desconto</Link>
     </section>}
     <section className="capp-section" id="pagar">
       <div className="capp-section-head"><h2>Para pagar</h2>{items.length > 0 && <span className="capp-muted">pague qualquer uma, quando quiser</span>}</div>

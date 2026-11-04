@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { AppContractAccept } from "../../contract-accept";
-import { dayLong, daysLate, localDay, money } from "../../format";
+import { dayLong, dayShort, daysLate, localDay, money } from "../../format";
+import { InstallmentPix } from "../../installment-pix";
+import { getBankConfig } from "@/lib/bank/credmaispay";
+import { loadSalePayoff } from "@/lib/bank/payoff-charge";
 import { PayCard } from "../../pay-card";
 import { ListenContract } from "../../listen-contract";
 import { ratePurchase } from "@/app/actions/wave2";
@@ -22,7 +25,12 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
   const openCents = open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0);
   const progress = Math.round(paid.length / Math.max(1, purchase.installment_count) * 100);
-  const extras = await customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: (await customerToken())!, p_sale_id: saleId });
+  const token = await customerToken();
+  // Demo mode has no token: the payoff card is hidden there.
+  const [extras, payoff] = await Promise.all([
+    customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token!, p_sale_id: saleId }),
+    token && purchase.status === "active" ? loadSalePayoff(token, saleId) : null,
+  ]);
   const warrantyEnd = extras?.delivered_on && extras.warranty_months ? addMonths(extras.delivered_on, extras.warranty_months) : null;
   const timeline = [
     { at: localDay(purchase.created_at), text: `Compra na ${purchase.store}` },
@@ -70,6 +78,24 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
 
     {entryPending && <PayCard title="Entrada" due_on={localDay(purchase.created_at)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
+
+    {payoff && <section className="capp-card capp-payoff" id="quitacao">
+      <div className="capp-card-head"><h2>Quitar hoje</h2></div>
+      <p className="capp-big">{money(payoff.amount_cents)}</p>
+      <p className="capp-muted">{payoff.discount_cents > 0
+        ? `Quitar hoje por ${money(payoff.amount_cents)} (desconto de ${money(payoff.discount_cents)} sobre ${money(payoff.original_cents)}). As parcelas que ainda vão vencer saem sem o acréscimo.`
+        : `Soma das parcelas em aberto, com multa e juros das atrasadas.`}</p>
+      <details className="capp-details"><summary>Ver o cálculo por parcela</summary>
+        <ul className="capp-bullets">{payoff.items.map((item) => <li key={item.installment_id}>
+          Parcela {item.installment_number} · vence {dayShort(item.due_on)}: {money(item.amount_cents)}
+          {item.late_charges_cents > 0 && ` + ${money(item.late_charges_cents)} de multa e juros`}
+          {item.discount_cents > 0 && ` − ${money(item.discount_cents)} de acréscimo`} = <strong>{money(item.pay_cents)}</strong>
+        </li>)}</ul>
+      </details>
+      {getBankConfig()
+        ? <><InstallmentPix saleId={purchase.sale_id} primary label="Gerar Pix da quitação" /><p className="capp-pay-hint">O valor vale para hoje. Quando o Pix for pago, a baixa de todas as parcelas é automática.</p></>
+        : <Link className="capp-button is-secondary" href={`/cliente/atendimento?assunto=renegociacao&compra=${purchase.sale_id}`}>Pedir a quitação no Atendimento</Link>}
+    </section>}
 
     <section className="capp-section">
       <div className="capp-section-head"><h2>Parcelas</h2><span className="capp-muted">pague qualquer uma, quando quiser</span></div>

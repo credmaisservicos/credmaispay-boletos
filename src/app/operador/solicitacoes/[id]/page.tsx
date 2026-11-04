@@ -90,6 +90,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
     : { data: [] };
   const agreementRow = agreementRows?.[0];
+  const { data: payoffs } = sale
+    ? await client.from("sale_payoffs").select("id, status, original_cents, discount_cents, amount_cents, installment_ids, charge_expires_at, paid_at, paid_amount_cents, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(5)
+    : { data: [] };
   const { data: agreementInstallments } = agreementRow
     ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line").eq("agreement_id", agreementRow.id).order("number")
     : { data: [] };
@@ -286,6 +289,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
+        {sale && (payoffs ?? []).length > 0 && <section className="detail-card">
+          <h2>Quitação antecipada (Pix do cliente)</h2>
+          <p className="status-explainer">O cliente gera no app. As parcelas futuras saem sem o acréscimo; o repasse da loja (principal) não muda.</p>
+          <ul className="mt-2 space-y-1 text-sm">{(payoffs ?? []).map((payoff) => <li key={payoff.id}>
+            {formatDateTime(payoff.created_at)} · {formatCents(Number(payoff.amount_cents))} (desconto {formatCents(Number(payoff.discount_cents))} sobre {formatCents(Number(payoff.original_cents))}) · {payoff.installment_ids.length} parcela(s) · {payoff.status === "paid" ? `paga em ${formatDateTime(payoff.paid_at!)} (${formatCents(Number(payoff.paid_amount_cents))})` : payoff.status === "replaced" ? "substituída" : `aberta, vale até ${formatDateTime(payoff.charge_expires_at)}`}
+          </li>)}</ul>
+        </section>}
       </div>
 
       <aside className="side-stack">
