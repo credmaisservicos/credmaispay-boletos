@@ -1,5 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { csvCell, DATASETS } from "@/lib/operator/report-builder";
+import { selectAllPages } from "@/lib/queries/batch";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,12 +16,15 @@ export async function GET(request: Request) {
   const keys = columns.length ? columns : Object.keys(dataset.columns);
   const from = params.get("de") ?? "", to = params.get("ate") ?? "", store = params.get("loja") ?? "", status = params.get("status") ?? "";
 
-  let query = context.client.from(dataset.table).select(dataset.select).order(dataset.date, { ascending: true }).limit(10000);
-  if (DAY.test(from)) query = query.gte(dataset.date, from);
-  if (DAY.test(to)) query = query.lt(dataset.date, new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
-  if (UUID.test(store)) query = query.eq("store_id", store);
-  if (status in dataset.statuses) query = query.eq("status", status);
-  const { data, error } = await query;
+  // Paged reads: one request returns at most 1000 rows.
+  const { data, error } = await selectAllPages<unknown>((start, end) => {
+    let query = context.client.from(dataset.table).select(dataset.select);
+    if (DAY.test(from)) query = query.gte(dataset.date, from);
+    if (DAY.test(to)) query = query.lt(dataset.date, new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
+    if (UUID.test(store)) query = query.eq("store_id", store);
+    if (status in dataset.statuses) query = query.eq("status", status);
+    return query.order(dataset.date, { ascending: true }).order("id").range(start, end);
+  }, 10_000);
   if (error) return new Response("Não foi possível gerar o relatório.", { status: 500 });
 
   const rows = (data ?? []) as unknown as Parameters<(typeof dataset.columns)[string][1]>[0][];

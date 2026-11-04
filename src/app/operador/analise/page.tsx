@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AnalysisShortcuts } from "@/components/operator/analysis-shortcuts";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-react";
 import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
@@ -84,6 +85,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
     {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
+    {canCredit && <AnalysisShortcuts nextHref={nextId ? `/operador/analise?id=${nextId}` : null} />}
     <div className="analysis-grid">
       <DocumentViewer documents={viewerDocuments} />
       <div className="side-stack">

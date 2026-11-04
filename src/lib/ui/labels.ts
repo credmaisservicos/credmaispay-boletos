@@ -87,6 +87,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "installment.paid": "Parcela paga à CredMaisPay",
   "payment.amount_mismatch": "Pagamento com valor diferente (revisão)",
   "payment.needs_review": "Pagamento em revisão pela CredMaisPay",
+  "reconciliation.reviewed": "Exceção de conciliação conferida",
   "payout.retry_requested": "Reenvio de repasse solicitado",
   "application.cancelled": "Solicitação cancelada",
   "sale.cancelled": "Venda cancelada",

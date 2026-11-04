@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, Banknote, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, ShieldAlert, Undo2 } from "lucide-react";
+import { AlarmClock, Banknote, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, ShieldAlert, Undo2 } from "lucide-react";
 import { FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, waitLabel } from "@/lib/ui/labels";
 
@@ -17,7 +18,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const { client, user } = await requireOperator();
   const requested = (await searchParams).tipo;
   const group = requested && GROUPS[requested] ? requested : "";
-  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }] = await Promise.all([
+  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: reconciliationSummary }] = await Promise.all([
     client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at").neq("status", "closed").order("last_message_at", { ascending: true }).limit(100),
     client.from("customer_requests").select("id, customer_name, kind, message, created_at").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_inbox_messages"),
@@ -27,13 +28,19 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     client.from("applications").select("id, protocol, store_id, submitted_at, customer_waiting").eq("status", "submitted").order("submitted_at").limit(100),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("status", "failed").order("created_at").limit(100),
     client.from("lgpd_requests").select("id, kind, created_at").eq("status", "open").order("created_at").limit(100),
+    // Money exceptions that did not reconcile on their own (stuck payouts already appear as failed or in Repasses).
+    client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
+    client.rpc("operator_reconciliation_summary"),
   ]);
+  const moneyExceptions = ((reconciliation ?? []) as ReconciliationRow[]).filter((row) => row.kind !== "payout_stuck");
+  const moneyToCheck = ((reconciliationSummary ?? []) as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...(tickets ?? []).map((row) => row.store_id), ...(cancellations ?? []).map((row) => row.store_id), ...(waiting ?? []).map((row) => row.store_id), ...(failedPayouts ?? []).map((row) => row.store_id)]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const all: Item[] = [
     ...(waiting ?? []).map((row) => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Análise · cliente na loja" : "Análise", icon: <FileText size={16} />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, href: `/operador/solicitacoes/${row.id}` })),
     ...(failedPayouts ?? []).map((row) => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Repasse com falha", icon: <Banknote size={16} />, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta da loja e reenvie.`, at: row.created_at, href: "/operador/repasses" })),
+    ...moneyExceptions.map((row) => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Dinheiro a conferir", icon: <Scale size={16} />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}` })),
     ...(lgpd ?? []).map((row) => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={16} />, title: `Pedido de ${row.kind}`, detail: "Responda dentro do prazo legal", at: row.created_at, href: "/operador/lgpd" })),
     ...(tickets ?? []).map((row) => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={16} />, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte?chamado=${row.id}` })),
     ...(requests ?? []).map((row) => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={16} />, title: row.customer_name, detail: row.message.slice(0, 140), at: row.created_at, href: "/operador/atendimentos" })),
@@ -50,6 +57,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     { label: "Cancelamentos", value: (cancellations ?? []).length, href: "/operador/cancelamentos" },
     { label: "Lembretes", value: (tasks ?? []).length, href: "/operador/tarefas" },
     { label: "Repasses com falha", value: (failedPayouts ?? []).length, href: "/operador/repasses" },
+    { label: "Dinheiro a conferir", value: moneyToCheck, href: "/operador/conciliacao" },
     { label: "LGPD", value: (lgpd ?? []).length, href: "/operador/lgpd" },
   ];
 

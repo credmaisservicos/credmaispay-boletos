@@ -4,10 +4,12 @@ import "server-only";
 export const HEALTH_CHECKS: Record<string, { label: string; action: string; href: string; alert: boolean }> = {
   payouts_failed: { label: "Repasses com falha", action: "Revisar e reenviar", href: "/operador/repasses?filtro=falhas", alert: true },
   payouts_stuck: { label: "Repasses em processamento há mais de 1 h", action: "Conferir no extrato do banco", href: "/operador/repasses?filtro=processando", alert: true },
-  payout_events_unmatched: { label: "Confirmações do banco sem repasse correspondente", action: "Conferir repasses e webhooks", href: "/operador/repasses", alert: true },
+  payout_events_unmatched: { label: "Confirmações do banco sem repasse correspondente", action: "Conferir na conciliação", href: "/operador/conciliacao?tipo=payout_event", alert: true },
+  payments_unknown_charge: { label: "Pagamentos de cobrança desconhecida", action: "Identificar o pagador na conciliação", href: "/operador/conciliacao?tipo=unknown_charge", alert: true },
+  payments_duplicate: { label: "Pagamentos em duplicidade", action: "Devolver ou creditar o cliente", href: "/operador/conciliacao?tipo=duplicate_payment", alert: true },
   notifications_failed: { label: "Lembretes com falha", action: "Reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas", alert: false },
   notifications_stuck: { label: "Lembretes enviando há mais de 1 h", action: "Conferir canal de envio", href: "/operador/cobrancas/lembretes?filtro=enviando", alert: true },
-  payments_review: { label: "Pagamentos em revisão (7 dias)", action: "Conferir na auditoria", href: "/operador/auditoria?tipo=payment.needs_review", alert: true },
+  payments_review: { label: "Pagamentos em revisão (7 dias)", action: "Conferir na conciliação", href: "/operador/conciliacao", alert: true },
   stores_blocked: { label: "Lojas bloqueadas por setup", action: "Acompanhar mensalidades", href: "/operador/mensalidades", alert: false },
 };
 

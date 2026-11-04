@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Undo2 } from "lucide-react";
+import { CheckCircle2, Clock3, PackageX, Undo2, XCircle } from "lucide-react";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { ConfirmAction } from "@/components/confirm-action";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
@@ -19,7 +19,9 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const filter = params.filtro === "todos" ? "todos" : "pendentes";
   let query = client.from("sale_cancellation_requests").select("id, store_id, sale_id, kind, reason, status, created_at, decided_at, decision_note").order("created_at", { ascending: false }).limit(200);
   if (filter === "pendentes") query = query.eq("status", "pending");
-  const { data, error } = await query;
+  // Counts in the database (head requests), not from the 200 rows listed.
+  const head = (status: string | null, kind?: string) => { let count = client.from("sale_cancellation_requests").select("id", { count: "exact", head: true }); if (status) count = count.eq("status", status); if (kind) count = count.eq("kind", kind); return count; };
+  const [{ data, error }, pending, approved, rejected, returns] = await Promise.all([query, head("pending"), head("approved"), head("rejected"), head(null, "devolucao")]);
   const rows = (data ?? []) as Request[];
   const [{ data: stores }, { data: sales }] = await Promise.all([
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.map((row) => row.store_id)),
@@ -32,9 +34,15 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cancelamentos e devoluções</h1><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p></div></div>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : "Não foi possível registrar a decisão."}</ErrorNote>}
+    <section className="metric-grid" aria-label="Resumo dos pedidos">
+      <Metric label="Pendentes" value={pending.count ?? 0} note="esperando decisão do financeiro" icon={<Clock3 size={16} />} accent={(pending.count ?? 0) > 0} href="/operador/cancelamentos" />
+      <Metric label="Aprovados" value={approved.count ?? 0} note="vendas canceladas" icon={<CheckCircle2 size={16} />} />
+      <Metric label="Recusados" value={rejected.count ?? 0} note="venda seguiu ativa" icon={<XCircle size={16} />} />
+      <Metric label="Devoluções" value={returns.count ?? 0} note="pedidos de devolução (todas as situações)" icon={<PackageX size={16} />} />
+    </section>
     <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos" }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos" }]} />
     {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhum pedido esperando decisão." : "Nenhum pedido de cancelamento ou devolução."}</p>}
+    {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhum pedido esperando decisão. Quando uma loja pedir cancelamento ou devolução, ele aparece aqui e na Caixa de entrada." : "Nenhum pedido de cancelamento ou devolução."}</p>}
     {rows.length === 200 && <p className="form-microcopy">Mostrando os 200 pedidos mais recentes.</p>}
     {!canFinance && rows.some((row) => row.status === "pending") && <p className="status-explainer">Só o financeiro ou um administrador aprova ou recusa estes pedidos.</p>}
     <div className="grid gap-3">{rows.map((row) => {

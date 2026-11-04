@@ -4,8 +4,7 @@ import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
-import { formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { formatCents, formatDay, formatMonth } from "@/lib/ui/labels";
 
 /** Fixed standard provision rate per overdue bucket (basis points). Informative estimate, not an accounting rule. */
 const PROVISION_BUCKETS = [
@@ -13,7 +12,7 @@ const PROVISION_BUCKETS = [
   { label: "31–60 dias", min: 31, max: 60, bps: 1000 },
   { label: "61–90 dias", min: 61, max: 90, bps: 3000 },
   { label: "91–180 dias", min: 91, max: 180, bps: 5000 },
-  { label: "Mais de 180 dias", min: 181, max: Infinity, bps: 10_000 },
+  { label: "Mais de 180 dias", min: 181, max: 1_000_000, bps: 10_000 },
 ];
 
 export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
@@ -37,42 +36,18 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const portfolio = overdueTotal + agingSum("current_cents");
   const pct = (part: number, total: number) => total ? `${(Math.round(part / total * 1000) / 10).toString().replace(".", ",")}%` : "—";
 
-  // Safra: each month of sale and how its installments are doing today.
-  const today = todayInBrazil();
-  const { data: cohortSales } = await selectAllPages<{ id: string; created_at: string; sale_amount_cents: number; status: string }>((start, end) => client.from("sales").select("id, created_at, sale_amount_cents, status").gte("created_at", `${from}T00:00:00-03:00`).order("id").range(start, end));
-  const { data: cohortInstallments } = await selectByIds<{ sale_id: string; amount_cents: number; status: string; due_on: string }>(client, "installments", "sale_id, amount_cents, status, due_on", (cohortSales ?? []).map((row) => row.id), "sale_id");
-  const saleMonth = new Map((cohortSales ?? []).map((row) => [row.id, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(row.created_at)).slice(0, 7)]));
-  const daysLate = (due: string) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 86_400_000);
-  const cohorts = [...(cohortSales ?? []).reduce((map, sale) => {
-    const key = saleMonth.get(sale.id)!;
-    const row = map.get(key) ?? { month: key, sales: 0, sold: 0, financed: 0, paid: 0, late: 0, late30: 0, cancelled: 0 };
-    row.sales += 1; row.sold += Number(sale.sale_amount_cents); if (sale.status === "cancelled") row.cancelled += 1;
-    return map.set(key, row);
-  }, new Map<string, { month: string; sales: number; sold: number; financed: number; paid: number; late: number; late30: number; cancelled: number }>()).values()];
-  const cohortByMonth = new Map(cohorts.map((row) => [row.month, row]));
-  for (const item of cohortInstallments) {
-    const row = cohortByMonth.get(saleMonth.get(item.sale_id) ?? "");
-    if (!row || item.status === "cancelled") continue;
-    row.financed += Number(item.amount_cents);
-    if (item.status === "paid") row.paid += Number(item.amount_cents);
-    else if (item.due_on < today) { row.late += Number(item.amount_cents); if (daysLate(item.due_on) > 30) row.late30 += Number(item.amount_cents); }
-  }
-  cohorts.sort((a, b) => b.month.localeCompare(a.month));
-
-  // Bad-debt provision (informative): open overdue installments by days late, paged by what the API actually returns (max_rows).
-  const overdueOpen: { amount_cents: number; due_on: string }[] = [];
-  let provisionError = false;
-  for (let offset = 0; offset < 50_000;) {
-    const { data, error } = await client.from("installments").select("id, amount_cents, due_on").lt("due_on", today).not("status", "in", "(paid,cancelled)").is("written_off_at", null).order("id").range(offset, offset + 999);
-    if (error) { provisionError = true; break; }
-    if (!data?.length) break;
-    overdueOpen.push(...data);
-    offset += data.length;
-  }
-  const provision = PROVISION_BUCKETS.map((bucket) => {
-    const items = overdueOpen.filter((item) => { const days = daysLate(item.due_on); return days >= bucket.min && days <= bucket.max; });
-    const amount = items.reduce((total, item) => total + Number(item.amount_cents), 0);
-    return { ...bucket, count: items.length, amount, provision: Math.round(amount * bucket.bps / 10_000) };
+  // Safra and bad-debt provision are summed in the database (one API request returns at most 1000 rows).
+  const [{ data: cohortData }, { data: bucketData, error: provisionError }] = await Promise.all([
+    client.rpc("sales_cohort_report", { p_from: from }),
+    client.rpc("overdue_buckets", { p_mins: PROVISION_BUCKETS.map((bucket) => bucket.min), p_maxs: PROVISION_BUCKETS.map((bucket) => bucket.max) }),
+  ]);
+  const cohorts = ((cohortData ?? []) as { month: string; sales: number; sold_cents: number; cancelled: number; financed_cents: number; paid_cents: number; late_cents: number; late30_cents: number }[])
+    .map((row) => ({ month: row.month, sales: Number(row.sales), sold: Number(row.sold_cents), cancelled: Number(row.cancelled), financed: Number(row.financed_cents), paid: Number(row.paid_cents), late: Number(row.late_cents), late30: Number(row.late30_cents) }));
+  const bucketByIndex = new Map(((bucketData ?? []) as { bucket: number; item_count: number; amount_cents: number }[]).map((row) => [Number(row.bucket), row]));
+  const provision = PROVISION_BUCKETS.map((bucket, index) => {
+    const row = bucketByIndex.get(index + 1);
+    const amount = Number(row?.amount_cents ?? 0);
+    return { ...bucket, count: Number(row?.item_count ?? 0), amount, provision: Math.round(amount * bucket.bps / 10_000) };
   });
 
   return <div className="page-content">
@@ -152,7 +127,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
         <tbody>{provision.map((row) => <tr key={row.label}>
           <td className="font-semibold">{row.label}</td><td>{row.count}</td><td>{formatCents(row.amount)}</td><td>{row.bps / 100}%</td><td>{formatCents(row.provision)}</td>
         </tr>)}
-          <tr className="font-bold"><td>Total</td><td>{overdueOpen.length}</td><td>{formatCents(provision.reduce((total, row) => total + row.amount, 0))}</td><td /><td>{formatCents(provision.reduce((total, row) => total + row.provision, 0))}</td></tr>
+          <tr className="font-bold"><td>Total</td><td>{provision.reduce((total, row) => total + row.count, 0)}</td><td>{formatCents(provision.reduce((total, row) => total + row.amount, 0))}</td><td /><td>{formatCents(provision.reduce((total, row) => total + row.provision, 0))}</td></tr>
         </tbody>
       </table></div>}
     </section>

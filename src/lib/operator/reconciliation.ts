@@ -1,0 +1,35 @@
+/** Money exceptions listed by public.operator_reconciliation (kinds defined in migration 202611040084). */
+export const RECONCILIATION_KINDS = {
+  unknown_charge: { label: "Cobrança desconhecida", help: "Dinheiro entrou, mas nenhuma parcela, entrada, mensalidade, recarga ou quitação usa esta cobrança. Identifique o pagador no extrato do banco." },
+  duplicate_payment: { label: "Pago em duplicidade", help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito." },
+  payment_problem: { label: "Pagamento não baixado", help: "Valor abaixo do devido ou item cancelado/fechado. Confira e, se for o caso, dê baixa manual." },
+  payout_event: { label: "Confirmação de repasse sem par", help: "O banco confirmou uma transferência que não está nos repasses há mais de 1 h." },
+  payout_stuck: { label: "Repasse parado", help: "Em processamento há mais de 1 h. Confira o extrato e use Reconsultar (o banco não paga duas vezes)." },
+} as const;
+
+export type ReconciliationKind = keyof typeof RECONCILIATION_KINDS;
+export const RECONCILIATION_KIND_KEYS = Object.keys(RECONCILIATION_KINDS) as ReconciliationKind[];
+export const isReconciliationKind = (value: unknown): value is ReconciliationKind => typeof value === "string" && value in RECONCILIATION_KINDS;
+
+export type ReconciliationRow = {
+  kind: ReconciliationKind; ref: string; happened_at: string | null; charge_id: string | null;
+  amount_cents: number | null; outcome: string | null; store_id: string | null; store_name: string | null;
+};
+
+const OUTCOME_LABELS: Record<string, string> = {
+  unknown_charge: "Cobrança não encontrada",
+  already_paid: "Item já estava pago",
+  installment_cancelled: "Parcela cancelada",
+  amount_below_installment: "Valor abaixo da parcela",
+  entry_not_pending: "Entrada não estava pendente",
+  amount_below_entry: "Valor abaixo da entrada",
+  fee_not_open: "Mensalidade não estava em aberto",
+  amount_below_fee: "Valor abaixo da mensalidade",
+  amount_below_topup: "Valor abaixo da recarga",
+  amount_below_payoff: "Valor abaixo da quitação",
+  payoff_installments_changed: "Parcelas mudaram depois do Pix da quitação",
+  payout_completed: "Banco confirmou a transferência",
+  payout_failed: "Banco informou falha",
+};
+
+export const outcomeLabel = (outcome: string | null) => outcome ? OUTCOME_LABELS[outcome] ?? outcome : "—";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { requireOperator } from "@/lib/operator/context";
@@ -24,7 +24,9 @@ export default async function OperatorHealthPage() {
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Saúde do sistema</h1><p>Rotinas automáticas, backup e filas que precisam de uma pessoa. Problemas geram aviso por e-mail aos operadores, no máximo a cada 6 horas.</p></div>
-      <span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span></div>
+      <div className="inline-actions"><span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span>
+        <Link className="button-secondary" href="/operador/saude" prefetch={false}><RefreshCw size={14} /> Atualizar</Link></div></div>
+    <p className="health-checked">Verificado em {formatDateTime(new Date(now).toISOString())}. Rotinas atrasadas ou com falha e filas marcadas como alerta geram e-mail; as demais são só informativas.</p>
     {(beatsError || checksError) && <ErrorNote>Não foi possível carregar a saúde do sistema.</ErrorNote>}
 
     <section className="panel">
@@ -49,14 +51,14 @@ export default async function OperatorHealthPage() {
     <section className="panel">
       <div className="panel-header"><div><h2>Filas que precisam de atenção</h2><p>Contagem atual</p></div><AlertTriangle size={16} className="text-muted" /></div>
       <ul className="action-list">{queues.map((row) => <li key={row.check_key} className={`action-item ${row.count > 0 && row.meta?.alert ? "is-info" : "is-approved"}`}>
-        <div className="min-w-0"><strong>{row.meta?.label ?? row.check_key}: {row.count}</strong><small>{row.count > 0 ? row.meta?.action : "Nada pendente"}</small></div>
+        <div className="min-w-0"><strong>{row.meta?.label ?? row.check_key}: {row.count}</strong><small>{row.count > 0 ? row.meta?.action : "Nada pendente"}{row.meta && !row.meta.alert ? " · informativo" : ""}</small></div>
         {row.count > 0 && row.meta && <Link href={row.meta.href} className="button-secondary shrink-0">Abrir</Link>}
         {row.count === 0 && <CheckCircle2 size={16} className="text-muted" />}
       </li>)}</ul>
     </section>
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de falhas</h2><p>Últimas 30 falhas registradas pelas rotinas</p></div><span className="count-pill">{(failures ?? []).length}</span></div>
-      {(failures ?? []).length === 0 ? <p className="empty-state">Nenhuma falha registrada.</p> : <ol className="timeline px-4 pb-4">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? row.job}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
+      {(failures ?? []).length === 0 ? <p className="empty-state">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ol className="timeline px-4 pb-4">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? row.job}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
     </section>
     <p className="page-footnote">Último aviso por e-mail: {typeof alert?.details?.sent_at === "string" ? formatDateTime(alert.details.sent_at) : "nenhum enviado"}. Os avisos vão para os e-mails dos operadores ativos.</p>
   </div>;
