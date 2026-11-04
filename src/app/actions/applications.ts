@@ -3,10 +3,12 @@ import { sendWelcome } from "@/lib/messages/welcome";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { operatorCan } from "@/lib/operator/permissions";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { pushDecision, pushNewApplication } from "@/lib/push/send";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -263,6 +265,8 @@ export async function submitDraftApplication(applicationId: string, documents: u
     if (refreshed?.status === "submitted") return { ok: true };
     return { ok: false, message: "Não foi possível concluir o envio. Confira os extratos e tente novamente." };
   }
+  // Web Push to the credit operators after the response (never blocks or fails the submission).
+  after(() => pushNewApplication(applicationId).catch(() => undefined));
   revalidatePath("/loja");
   revalidatePath("/operador/fila");
   return { ok: true };
@@ -335,6 +339,9 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     const requested = formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item));
     if (requested.length) await context.client.rpc("set_requested_documents", { p_application_id: id.data, p_types: requested });
   }
+  // Web Push to the store after the response (never blocks the decision).
+  const decided = id.data, decision = action.data;
+  after(() => pushDecision(decided, decision).catch(() => undefined));
   revalidatePath("/operador/fila");
   revalidatePath(`/operador/solicitacoes/${id.data}`);
   revalidatePath("/loja");

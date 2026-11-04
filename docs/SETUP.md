@@ -16,6 +16,7 @@ Copie `.env.example` para `.env.local` no desenvolvimento e preencha:
 - `ECREDPRO_API_KEY` (opcional): chave da API ecredpro (cred-pro.com) para as consultas de crédito da loja e da análise. `cpk_test_...` usa o sandbox (dados fictícios, sem cobrança). Sem ela, as telas mostram "Consulta indisponível", nada é debitado e o cron `/api/cron/bureau` não roda.
 - `RESEND_API_KEY` e `RESEND_FROM_EMAIL`: envio de lembretes por e-mail.
 - `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`: envio por WhatsApp.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (opcionais): avisos no celular (Web Push) nos três painéis, mesmo com o app fechado. Gere o par com `npx web-push generate-vapid-keys`; `VAPID_SUBJECT` padrão `mailto:contato@sejacredmais.com`. Sem as chaves, o botão "Ativar avisos no celular" some e nada é enviado. Trocar as chaves invalida os aparelhos já ativados (cada um ativa de novo).
 
 Não use prefixo `NEXT_PUBLIC_` em nenhuma chave secreta.
 

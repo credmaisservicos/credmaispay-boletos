@@ -5,6 +5,8 @@ import { EnablePasskey } from "./passkeys";
 import { requestLgpd } from "./actions";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
+import { PushToggle } from "@/components/push-toggle";
+import { vapidPublicKey } from "@/lib/push/send";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -23,6 +25,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
   const signedOut = query.saiu;
   const passkeys = (await customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token })) ?? [];
   const prefs = await customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token });
+  const pushKey = vapidPublicKey();
   const lgpdRequests = (await customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token })) ?? [];
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
@@ -58,6 +61,10 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
         {!prefs.blocked_all && <button className="capp-button is-secondary" type="submit">{prefs[channel] ? "Desligar" : "Ligar"}</button>}
       </form>)}</div>
       {prefs.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
+    </section>}
+    {pushKey && <section className="capp-card">
+      <div className="capp-card-head"><Bell size={18} /><h2>Avisos no celular</h2></div>
+      <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>
     </section>}
     <section className="capp-card">
       <div className="capp-card-head"><Download size={18} /><h2>Meus dados (LGPD)</h2></div>

@@ -1,0 +1,116 @@
+import "server-only";
+import webpush, { type WebPushError } from "web-push";
+import { operatorCan } from "@/lib/operator/permissions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logger";
+
+/** VAPID public key for the browser, or null when Web Push is not configured (the feature is then hidden). */
+export function vapidPublicKey() {
+  return process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : null;
+}
+
+export type PushMessage = {
+  area: "store" | "operator" | "customer";
+  userIds?: string[];
+  storeId?: string;
+  customerCpf?: string;
+  title: string;
+  body: string;
+  /** Path on the same host as the subscribed app (opened by the service worker). */
+  url: string;
+};
+
+/**
+ * Sends a push to the subscriptions matching the recipients chosen by the server. Never throws: a no-op without
+ * VAPID keys; expired subscriptions (404/410) are removed and other failures counted.
+ */
+export async function sendPush({ area, userIds, storeId, customerCpf, title, body, url }: PushMessage) {
+  const publicKey = vapidPublicKey();
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  // A recipient filter is required, so a push never goes to every device of an area.
+  if (!publicKey || !privateKey || (!userIds?.length && !customerCpf)) return { sent: 0, failed: 0 };
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { sent: 0, failed: 0 };
+  let query = admin.from("push_subscriptions").select("id, endpoint, p256dh, auth, failures").eq("area", area);
+  if (userIds?.length) query = query.in("user_id", userIds);
+  if (storeId) query = query.eq("store_id", storeId);
+  if (customerCpf) query = query.eq("customer_cpf", customerCpf);
+  const { data, error } = await query;
+  if (error) { logger.warn({ code: error.code }, "Failed to read push subscriptions"); return { sent: 0, failed: 0 }; }
+  const vapidDetails = { subject: process.env.VAPID_SUBJECT || "mailto:contato@sejacredmais.com", publicKey, privateKey };
+  const payload = JSON.stringify({ title, body, url });
+  const results = await Promise.all((data ?? []).map(async (row) => {
+    try {
+      await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { vapidDetails, TTL: 12 * 3600, timeout: 10_000 });
+      await admin.from("push_subscriptions").update({ last_success_at: new Date().toISOString(), failures: 0 }).eq("id", row.id);
+      return true;
+    } catch (caught) {
+      const status = (caught as WebPushError).statusCode;
+      if (status === 404 || status === 410) await admin.from("push_subscriptions").delete().eq("id", row.id);
+      else await admin.from("push_subscriptions").update({ failures: row.failures + 1 }).eq("id", row.id);
+      return false;
+    }
+  }));
+  const sent = results.filter(Boolean).length;
+  return { sent, failed: results.length - sent };
+}
+
+type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+
+/** Operator: new (or resubmitted) request in the queue, to every active operator who decides credit. */
+export async function pushNewApplication(applicationId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin || !vapidPublicKey()) return;
+  const { data: application } = await admin.from("applications").select("status, protocol, customer_waiting, stores(name)").eq("id", applicationId).maybeSingle();
+  if (application?.status !== "submitted") return;
+  const { data: operators } = await admin.from("user_memberships").select("user_id, operator_role").eq("role", "operator").eq("active", true);
+  const userIds = (operators ?? []).filter((row) => operatorCan(row.operator_role ?? "admin", "credit")).map((row) => row.user_id);
+  const store = (application.stores as unknown as { name: string } | null)?.name ?? "Loja";
+  await sendPush({
+    area: "operator", userIds, url: `/operador/solicitacoes/${applicationId}`,
+    title: application.customer_waiting ? "Cliente esperando na loja" : "Nova solicitação",
+    body: `${store} · protocolo ${application.protocol}`,
+  });
+}
+
+const DECISION_TITLES: Record<string, string> = { approved: "Solicitação aprovada", rejected: "Solicitação recusada", needs_information: "Solicitação com pendência" };
+
+/** Store: decision registered. Staff only get it when the store lets staff see every request, or they created it. */
+export async function pushDecision(applicationId: string, action: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin || !vapidPublicKey()) return;
+  const { data: application } = await admin.from("applications").select("store_id, created_by, protocol, stores(staff_sees_own_only)").eq("id", applicationId).maybeSingle();
+  if (!application) return;
+  const ownOnly = (application.stores as unknown as { staff_sees_own_only: boolean } | null)?.staff_sees_own_only ?? false;
+  const userIds = await storeUserIds(admin, application.store_id, ownOnly ? application.created_by : null);
+  await sendPush({
+    area: "store", storeId: application.store_id, userIds, url: `/loja/solicitacoes/${applicationId}`,
+    title: DECISION_TITLES[action] ?? "Solicitação analisada", body: `Protocolo ${application.protocol}. Toque para ver.`,
+  });
+}
+
+async function storeUserIds(admin: Admin, storeId: string, onlyStaff: string | null) {
+  const { data } = await admin.from("user_memberships").select("user_id, role").eq("store_id", storeId).eq("active", true).in("role", ["store_admin", "store_staff"]);
+  return (data ?? []).filter((row) => row.role === "store_admin" || !onlyStaff || row.user_id === onlyStaff).map((row) => row.user_id);
+}
+
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
+
+/** Customer: installments due in 3 days and today (claimed once each by the database), from the reminder cron. */
+export async function pushDueReminders(admin: Admin) {
+  // Only in the daytime (Brazil), so "vence hoje" never wakes anyone at midnight.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  if (!vapidPublicKey() || hour < 8 || hour >= 20) return 0;
+  const { data, error } = await admin.rpc("claim_push_due_reminders", { p_limit: 200 });
+  if (error) { logger.warn({ code: error.code }, "Failed to claim push due reminders"); return 0; }
+  let sent = 0;
+  for (const row of (data ?? []) as { cpf: string; kind: string; amount_cents: number; store_name: string }[]) {
+    const result = await sendPush({
+      area: "customer", customerCpf: row.cpf, url: "/cliente/inicio",
+      title: row.kind === "due_today" ? "Sua parcela vence hoje" : "Sua parcela vence em 3 dias",
+      body: `${money(row.amount_cents)} · ${row.store_name}. Pague pelo app.`,
+    });
+    sent += result.sent;
+  }
+  return sent;
+}
