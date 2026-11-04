@@ -1,5 +1,6 @@
 "use server";
 
+import { clearPlatformNoticeCache } from "@/lib/notice";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -39,6 +40,7 @@ export async function savePlatformNotice(formData: FormData) {
   const until = day(field(formData, "notice_until"));
   const { error } = await context.client.rpc("set_platform_notice", { p_text: text, p_until: until ? `${until}T23:59:59-03:00` : null });
   if (error) redirect("/operador/configuracoes?erro=aviso#aviso");
+  clearPlatformNoticeCache();
   revalidatePath("/", "layout");
   redirect("/operador/configuracoes?aviso=1#aviso");
 }

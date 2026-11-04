@@ -38,7 +38,13 @@ export const serverFetch: typeof fetch = (input, init) => {
   const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
   const url = input instanceof URL ? input.href : input;
   if (internal && publicUrl && typeof url === "string" && (url === publicUrl || url.startsWith(`${publicUrl}/`))) {
-    return fetch(internal + url.slice(publicUrl.length), init);
+    const path = url.slice(publicUrl.length);
+    // Optional direct hops that skip the API gateway (~25 ms each): PostgREST and Auth verify the JWT themselves.
+    const rest = process.env.SUPABASE_REST_INTERNAL_URL?.replace(/\/+$/, "");
+    if (rest && path.startsWith("/rest/v1/")) return fetch(rest + path.slice("/rest/v1".length), init);
+    const auth = process.env.SUPABASE_AUTH_INTERNAL_URL?.replace(/\/+$/, "");
+    if (auth && path.startsWith("/auth/v1/")) return fetch(auth + path.slice("/auth/v1".length), init);
+    return fetch(internal + path, init);
   }
   return fetch(input, init);
 };
