@@ -22,7 +22,10 @@ export async function POST(request: Request) {
   const { data: pending, error } = await admin.from("applications").select("id, store_id, application_ai_reviews(application_id)")
     .eq("status", "submitted").order("submitted_at", { ascending: true }).limit(50);
   if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
-  const todo = (pending ?? []).filter((row) => !(row.application_ai_reviews as unknown[] | null)?.length).slice(0, BATCH);
+  // application_ai_reviews is keyed by application_id, so PostgREST embeds it as one object (or null), not a list.
+  // Treating the object as "no review" re-sent reviewed applications to the AI every minute (paid each time).
+  const hasReview = (embedded: unknown) => Array.isArray(embedded) ? embedded.length > 0 : Boolean(embedded);
+  const todo = (pending ?? []).filter((row) => !hasReview(row.application_ai_reviews)).slice(0, BATCH);
 
   let reviewed = 0, approved = 0, failed = 0;
   for (const row of todo) {
