@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled, demoCustomerOverview } from "@/lib/customer/demo";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
 export const CUSTOMER_COOKIE = "cmp_cliente";
@@ -50,7 +51,7 @@ export type CustomerOverview = {
 /** Overview of the signed-in customer (once per request), or null when there is no valid session. */
 export const loadCustomerOverview = cache(async () => {
   const token = await customerToken();
-  if (!token) return null;
+  if (!token) return customerDemoEnabled() && (await cookies()).get(CUSTOMER_DEMO_COOKIE)?.value === "1" ? demoCustomerOverview() : null;
   return customerRpc<CustomerOverview>("customer_overview", { p_token: token });
 });
 
