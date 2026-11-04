@@ -56,18 +56,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   ]);
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
-  const [{ data: controls }, { data: sales }, { data: payouts }, { data: blockHistory }] = await Promise.all([
+  // Totals are summed in the database: the API caps lists at 1000 rows, which made big stores look smaller.
+  const [{ data: controls }, { data: money }, { data: blockHistory }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
-    client.from("sales").select("id, status, sale_amount_cents").eq("store_id", id).limit(5000),
-    client.from("store_payouts").select("amount_cents, status").eq("store_id", id).limit(10000),
+    client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; open_count: number; open_cents: number; overdue_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
   ]);
-  const { data: openInstallments } = await client.from("installments").select("amount_cents, due_on").eq("store_id", id).not("status", "in", "(paid,cancelled)").limit(10000);
-  const openCents = (openInstallments ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const overdueCents = (openInstallments ?? []).filter((row) => row.due_on < today).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const soldCents = (sales ?? []).filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
-  const paidOut = (payouts ?? []).filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const toPay = (payouts ?? []).filter((row) => row.status !== "completed" && row.status !== "cancelled").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const openCents = Number(money?.open_cents ?? 0), overdueCents = Number(money?.overdue_cents ?? 0), soldCents = Number(money?.sold_cents ?? 0);
+  const paidOut = Number(money?.paid_out_cents ?? 0), toPay = Number(money?.to_pay_cents ?? 0);
   const unblockActive = Boolean(controls?.unblocked_until && controls.unblocked_until >= today);
   const openFee = (fees ?? []).find((fee) => fee.status === "open");
   const lastFee = (fees ?? []).at(-1);
@@ -106,8 +102,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
       <section className="metric-grid" aria-label="Carteira da loja">
-        <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${(sales ?? []).filter((row) => row.status !== "cancelled").length} venda(s) ativas`} icon={<TrendingUp size={16} />} />
-        <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${(openInstallments ?? []).length} parcela(s)`} icon={<Clock3 size={16} />} />
+        <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${Number(money?.sale_count ?? 0)} venda(s) ativas`} icon={<TrendingUp size={16} />} />
+        <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${Number(money?.open_count ?? 0)} parcela(s)`} icon={<Clock3 size={16} />} />
         <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
         <Metric label="Repasses" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
       </section>

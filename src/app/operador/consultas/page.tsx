@@ -18,19 +18,17 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   const [year, monthNumber] = month.split("-").map(Number);
   const from = new Date(Date.UTC(year, monthNumber - 1, 1, 3)).toISOString();
   const to = new Date(Date.UTC(year, monthNumber, 1, 3)).toISOString();
-  const [{ data: rows }, { data: balances }, { data: stores }, { data: items }] = await Promise.all([
+  // Totals come from the database (the list below is capped at 1000 rows; the sums must not be).
+  const [{ data: rows }, { data: balances }, { data: stores }, { data: items }, { data: totals }] = await Promise.all([
     client.from("bureau_consultations").select("id, source, document, document_type, items, status, provider_cost_cents, charged_cents, refunded_cents, created_at, application_id, stores(name)")
       .gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).limit(1000),
     client.from("store_credit_balances").select("store_id, balance_cents, stores(name)").order("balance_cents", { ascending: false }).limit(200),
     isAdmin ? client.from("stores").select("id, name").order("name").limit(1000) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     client.from("bureau_items").select("updated_at").order("updated_at", { ascending: false }).limit(1),
+    client.rpc("bureau_period_summary", { p_from: from, p_to: to }).maybeSingle<{ charged_cents: number; store_cost_cents: number; operator_cost_cents: number }>(),
   ]);
   const list = rows ?? [];
-  const done = list.filter((row) => row.status !== "processando");
-  const storeRows = done.filter((row) => row.source === "store");
-  const charged = storeRows.reduce((sum, row) => sum + Number(row.charged_cents) - Number(row.refunded_cents), 0);
-  const storeCost = storeRows.reduce((sum, row) => sum + Number(row.provider_cost_cents), 0);
-  const operatorCost = done.filter((row) => row.source === "operator").reduce((sum, row) => sum + Number(row.provider_cost_cents), 0);
+  const charged = Number(totals?.charged_cents ?? 0), storeCost = Number(totals?.store_cost_cents ?? 0), operatorCost = Number(totals?.operator_cost_cents ?? 0);
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Consultas de crédito</h1><p>Consultas das lojas (pagas pelo saldo) e da análise (pagas pela CredMaisPay).{items?.[0] ? ` Preços atualizados em ${formatDateTime(items[0].updated_at)}.` : ""}</p></div>

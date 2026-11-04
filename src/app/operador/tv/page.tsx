@@ -10,18 +10,18 @@ export default async function OperatorTvPage() {
   const [queue, waiting, salesToday, requests, tickets, overdue] = await Promise.all([
     client.from("applications").select("id", { count: "exact", head: true }).in("status", ["submitted", "in_review"]),
     client.from("applications").select("id", { count: "exact", head: true }).eq("status", "submitted").eq("customer_waiting", true),
-    client.from("sales").select("sale_amount_cents").gte("created_at", since).neq("status", "cancelled").limit(1000),
+    client.rpc("sales_since_summary", { p_since: since }).maybeSingle<{ sale_count: number; amount_cents: number }>(),
     client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
     client.from("support_tickets").select("id", { count: "exact", head: true }).neq("status", "closed"),
     client.rpc("billing_summary", { p_store_id: null }),
   ]);
-  const salesCents = (salesToday.data ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
+  const salesCents = Number(salesToday.data?.amount_cents ?? 0);
   const overdueRow = ((overdue.data ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
   const tiles = [
     { label: "Na fila de análise", value: String(queue.count ?? 0), tone: (queue.count ?? 0) > 0 ? "is-warn" : "" },
     { label: "Cliente esperando na loja", value: String(waiting.count ?? 0), tone: (waiting.count ?? 0) > 0 ? "is-bad" : "" },
     { label: "Vendido hoje", value: formatCents(salesCents), tone: "is-good" },
-    { label: "Vendas hoje", value: String((salesToday.data ?? []).length), tone: "" },
+    { label: "Vendas hoje", value: String(Number(salesToday.data?.sale_count ?? 0)), tone: "" },
     { label: "Pedidos de clientes", value: String(requests.count ?? 0), tone: (requests.count ?? 0) > 0 ? "is-warn" : "" },
     { label: "Chamados das lojas", value: String(tickets.count ?? 0), tone: (tickets.count ?? 0) > 0 ? "is-warn" : "" },
     { label: "Em atraso", value: formatCents(Number(overdueRow?.amount_cents ?? 0)), tone: "is-bad" },
