@@ -1,7 +1,7 @@
 /** Installable customer app (opens straight in the customer area). */
 export function GET() {
   return Response.json({
-    name: "CredMaisPay — Minhas compras",
+    name: "Cliente CredMaisPay",
     short_name: "CredMaisPay",
     description: "Parcelas, boletos, contrato, pagamentos e atendimento do seu crediário.",
     start_url: "/cliente/inicio",

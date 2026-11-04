@@ -14,5 +14,5 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const common = { display: "standalone" as const, background_color: "#f3f5f8", theme_color: "#15171b", lang: "pt-BR", icons: ICONS };
   return admin
     ? { ...common, id: "/operador", name: "CredMaisPay Admin", short_name: "CredMais Admin", description: "Análise de crédito, cobrança, repasses e lojas do crediário.", start_url: "/operador/fila", scope: "/" }
-    : { ...common, id: "/loja", name: "CredMaisPay Loja", short_name: "CredMais Loja", description: "Vendas no crediário, fichas, cobrança e repasses da sua loja.", start_url: "/loja", scope: "/" };
+    : { ...common, id: "/loja", name: "Crediário CredMaisPay", short_name: "Crediário", description: "Vendas no crediário, fichas, cobrança e repasses da sua loja.", start_url: "/loja", scope: "/" };
 }

@@ -10,7 +10,7 @@ export default async function DeleteAccountPage() {
   await connection();
   const info = await loadLegalInfo();
   return <LegalPage title="Excluir sua conta do app CredMaisPay" updated="03/11/2026">
-    <p>Esta página explica como pedir a exclusão da sua conta do app <strong>CredMaisPay — Minhas compras</strong> e dos seus dados. Responsável: {companyLine(info)}.</p>
+    <p>Esta página explica como pedir a exclusão da sua conta do app <strong>Cliente CredMaisPay</strong> e dos seus dados. Responsável: {companyLine(info)}.</p>
     <ol>
       <li><strong>Pelo app.</strong> Entre no app, abra <strong>Segurança</strong>, vá em <strong>Seus direitos (LGPD)</strong> e escolha <strong>Exclusão dos meus dados</strong>.</li>
       <li><strong>Sem o app.</strong> Envie o pedido para {contactLine(info)}, com seu nome completo e CPF, escrevendo &quot;Excluir minha conta&quot;. Para sua segurança, podemos confirmar sua identidade antes de excluir.</li>
