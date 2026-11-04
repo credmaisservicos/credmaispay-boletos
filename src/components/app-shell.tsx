@@ -67,7 +67,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/operador/fechamento", "Fechamento do mês", ScrollText),
       ] },
       { label: "Lojas", items: [
-        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/mensalidades", label: "Mensalidades" }),
+        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros por link", admin: true }, { href: "/operador/mensalidades", label: "Mensalidades" }),
         ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),

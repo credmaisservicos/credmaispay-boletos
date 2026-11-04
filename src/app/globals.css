@@ -1829,3 +1829,8 @@ details[open] > summary:not([class*="button-"]):not([class*="capp-"])::after { t
 button[data-pending] { position: relative; pointer-events: none; opacity: .75; }
 button[data-pending]::after { content: ""; width: 12px; height: 12px; margin-left: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pending-bar.is-active { animation: none; transform: scaleX(.6); } }
+
+/* Public store signup page (/cadastro-loja/[token]), outside the panels. */
+.signup-page { min-height: 100vh; background: var(--canvas, #f3f4f6); }
+.signup-top { display: flex; justify-content: center; padding: 22px 16px 4px; }
+.signup-content { max-width: 1100px; }

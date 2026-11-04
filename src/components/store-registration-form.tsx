@@ -3,6 +3,7 @@
 import { useActionState, useState, type ChangeEvent } from "react";
 import { Building2, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
+import { submitStoreSignup } from "@/app/actions/store-signup";
 import { STORE_SEGMENTS, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
@@ -10,8 +11,9 @@ import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
 
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
-export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "create" | "edit"; storeId?: string; initial?: RegistrationValues }) {
-  const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : updateStoreRegistration, {});
+/** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). */
+export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { mode: "create" | "edit" | "signup"; storeId?: string; token?: string; initial?: RegistrationValues }) {
+  const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : updateStoreRegistration, {});
   const values = { ...initial, ...(state.values ?? {}) };
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
   const [segment, setSegment] = useState(values.segment ?? "");
@@ -46,6 +48,7 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
 
   return <form action={action} className="store-profile-form" key={JSON.stringify(state.values ?? {})}>
     {storeId && <input type="hidden" name="store_id" value={storeId} />}
+    {token && <input type="hidden" name="token" value={token} />}
     {state.message && <div className="form-error" role="alert">{state.message}</div>}
 
     <section className="detail-card">
@@ -77,7 +80,7 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
         {field("responsible_name", "Nome completo", { required: true, maxLength: 120 })}
         {field("responsible_cpf", personType === "pj" ? "CPF" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}
         {field("responsible_phone", "Celular com DDD", { required: true, type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
-        {field("responsible_email", "E-mail", { type: "email", maxLength: 254 })}
+        {field("responsible_email", mode === "signup" ? "E-mail (recebe o acesso ao painel)" : "E-mail", { type: "email", maxLength: 254, required: mode === "signup" })}
       </div>
     </section>
 
@@ -103,7 +106,8 @@ export function StoreRegistrationForm({ mode, storeId, initial = {} }: { mode: "
         {field("state", "UF", { required: true, maxLength: 2, placeholder: "SP" })}
       </div>
     </section>
+    {mode === "signup" && <label className="consent-check"><input name="terms" type="checkbox" value="yes" required /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer" className="underline">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer" className="underline">política de privacidade</a>. Os dados serão conferidos pela CredMaisPay antes da liberação.</span></label>}
     <div className="form-submit-row"><span className="form-microcopy">CPF e CNPJ têm os dígitos conferidos. Documentos da loja podem ser anexados depois pelo suporte.</span>
-      <button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : mode === "create" ? "Cadastrar loja" : "Salvar cadastro"}</button></div>
+      <button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : mode === "create" ? "Cadastrar loja" : mode === "signup" ? "Enviar cadastro" : "Salvar cadastro"}</button></div>
   </form>;
 }

@@ -1,0 +1,92 @@
+#ov_z349840300 { display: none; position: fixed; left: 0px; top: 0px; width: 100%; height: 100%; text-align: center; z-index: 99999999; background-color: rgba(0, 0, 0, 0.667); }
+#dp-preferences { position: fixed; margin-left: calc(-400px + 50vw); margin-top: calc(-310px + 50vh); min-width: 500px; max-width: 800px; max-height: 600px; color: rgb(38, 38, 74); font-family: Arial, Helvetica, sans-serif; font-size: 14px; background-color: rgb(255, 255, 255); -webkit-font-smoothing: antialiased; box-sizing: initial !important; }
+#dp-preferences::after, #dp-preferences::before, #dp-preferences *, #dp-preferences ::after, #dp-preferences ::before { box-sizing: initial !important; }
+.dp-preferences-topbar { width: 100%; height: 100px; text-align: left; display: flex; border-bottom: 2px solid rgb(38, 38, 74); line-height: initial !important; }
+.dp-topbar-logo { display: flex; margin: 20px 20px 0px; min-width: 138px; max-width: 250px; max-height: 85px; }
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+  .dp-topbar-logo { display: block; margin-top: 43px; }
+}
+.dp-topbar-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.dp-topbar-tabs { width: 100%; text-align: center; }
+.dp-topbar-title-container { display: flex; width: 100%; height: 76px; }
+.dp-topbar-close-container { padding: 8px; }
+.dp-topbar-title { font-size: 1.5em; font-weight: bold; text-align: center; width: 100%; margin-top: 20px; }
+.dp-tabs { width: 100%; height: 24px; display: flex; }
+.dp-tab-item { border-radius: 8px 8px 0px 0px; background-color: rgb(224, 224, 224); margin-right: 2px; width: 100%; padding-top: 5px; }
+.dp-selected-tab { background-color: rgb(255, 255, 255); border: 1px solid rgb(38, 38, 74); height: 18px; }
+.dp-tab-item div { text-align: center; font-size: 0.8em; font-weight: bolder; }
+#dp-preferences-body { display: flex; min-width: 800px; }
+.dp-menu { min-width: 200px; min-height: 350px; padding-top: 5px; padding-left: 20px; }
+.dp-menu-item { margin: 3px 0px; vertical-align: middle; background-color: rgb(224, 224, 224); font-weight: bold; display: block; padding-left: 5px; }
+.dp-menu-item div { padding: 10px 5px; }
+.dp-selected-menu div { background-color: rgb(255, 255, 255); }
+.dp-content { width: 100%; min-height: 200px; padding: 25px 10px 10px 40px; text-align: left; font-size: 0.8em; overflow: auto; }
+.dp-cookie-group-description { margin-bottom: 15px; padding-right: 25px; }
+.dp-tab-content { overflow: auto; max-height: 290px; }
+.dp-cookie-content { border-bottom: 1px solid rgb(232, 231, 231); overflow: auto; max-height: 230px; padding-right: 25px; margin-bottom: 30px; }
+.dp-group-cookie-action { display: flex; height: 30px; margin-bottom: 15px; }
+.dp-group-cookie-action .action-title { font-weight: bold; width: 100%; padding-top: 12px; font-size: 1.1em; }
+.dp-cookie-list { font-size: 1em; }
+.dp-cookie-list .cookie-description { font-size: 0.8em; }
+.dp-cookie-action { display: flex; height: 22px; margin-bottom: 10px; border-top: 1px solid rgb(232, 231, 231); padding-top: 15px; }
+.dp-cookie-action .cookie-name { display: flex; flex: 1 1 0%; }
+.dp-cookie-action .dp-switch { width: 62px; }
+#dp-preferences-footer { background-color: rgb(232, 231, 231); display: flex; vertical-align: middle; font-size: 0.8em; }
+#dp-preferences-footer .developed-by { width: 100%; text-align: left; padding: 18px; }
+#dp-preferences a { text-decoration: none; color: rgb(38, 38, 74); }
+#dp-preferences-footer .developed-by a { font-weight: bold; }
+#dp-preferences-footer .policies { text-align: left; padding: 12px; font-size: 1.2em; font-family: "Courier new", sans-serif; width: 100%; }
+#dp-preferences-footer .policies a { font-size: 0.8em; font-family: Arial, Helvetica, sans-serif; }
+#dp-preferences-footer .save.accept-all button { margin-right: 8px; }
+#dp-preferences-footer .save button { border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background-color: rgb(47, 152, 233); color: rgb(255, 255, 255); padding: 8px 25px; border-radius: 10px; margin-top: 8px; margin-right: 45px; cursor: pointer; word-break: normal; min-width: max-content; font-size: 1rem !important; }
+.dp-close-button { width: 100%; }
+.dp-group-cookie-action .dp-switch { width: 65px; height: 25px; }
+.dp-group-cookie-action .dp-slider { height: 30px; max-width: 64px; min-width: 64px; }
+.dp-group-cookie-action .dp-slider.round { border-radius: 12px !important; }
+.dp-group-cookie-action .dp-slider.round::before { height: 20px; width: 20px; margin-top: 3px; }
+.dp-switch { position: relative; display: inline-block; width: 48px; height: 21px; }
+.dp-switch input { opacity: 0; width: 0px; height: 0px; }
+.dp-slider-text { padding-top: 2px; text-align: right; font-weight: bold; }
+.dp-slider { position: absolute; cursor: pointer; height: 21px; inset: 0px; background-color: rgb(204, 204, 204); transition: 0.4s; min-width: 48px; max-width: 48px; }
+.dp-slider::before { position: absolute; content: ""; left: 1px; background-color: white; transition: 0.4s; }
+input:checked + .dp-slider { background-color: rgb(33, 150, 243); }
+input:focus-visible + .dp-slider { outline: rgb(33, 150, 243) solid 2px; outline-offset: 2px; }
+input:checked + .dp-slider-group::before { border-width: medium; border-style: none; border-color: currentcolor; border-image: none; transform: translateX(38px) !important; height: 22px !important; width: 22px !important; bottom: 4px !important; }
+input:checked + .dp-slider::before { transform: translateX(27px); height: 18px; width: 18px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; bottom: 2px; }
+.dp-slider.round { border-radius: 8px; }
+.dp-slider.round::before { border-radius: 50%; height: 18px; width: 18px; border-color: rgb(38, 38, 74); border-width: 2px; border-style: solid; }
+.dp-tab-item-color-456 { color: rgb(38, 38, 74) !important; }
+.dp-preferences-img-456 { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.dp-topbar-close-container-svg-456 { width: 28px; }
+.dp-content-group-456 { display: none; }
+.dp-content-group-456-important { display: none !important; }
+.dp-preferences-footer-credit-456 { position: absolute; font-size: 8px; margin: 3px; }
+.dp-slider-text-456 { width: 150px; }
+.dp-menu-456 { }
+.dp-save-456 { margin-bottom: 1px; }
+#dp-preferences-footer button { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; border: 1px solid rgb(234, 113, 0) !important; font-weight: bold !important; border-radius: 0px !important; }
+#dp-preferences-footer button:hover { background-color: rgb(212, 99, 0) !important; border-color: rgb(212, 99, 0) !important; }
+#dp-preferences-body input:checked + span, #dp-preferences-body input:checked + label, #dp-preferences-body input:checked + div { background-color: rgb(234, 113, 0) !important; }
+#dp-preferences-body input[always-active="true"]:checked + div { background-color: transparent !important; }
+#dp-preferences-body span::before, #dp-preferences-body label::before { background-color: rgb(255, 255, 255) !important; }
+#dp-preferences-body input[type="checkbox"]:checked { accent-color: rgb(234, 113, 0) !important; }
+#dp-preferences { color: rgb(22, 22, 22); }
+#dp-preferences-topbar { color: rgb(22, 22, 22); }
+#dp-preferences-footer, #dp-preferences-footer * { color: rgb(234, 113, 0) !important; }
+#dp-preferences-body .dp-menu { border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; background-color: transparent !important; box-shadow: none !important; }
+#dp-preferences-body .dp-menu-item, #dp-preferences-body a.dp-menu-item, #dp-preferences-body .dp-tab-item-color-456 { border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; outline: none !important; box-shadow: none !important; text-decoration: none !important; padding-left: 0px !important; margin: 3px 0px !important; }
+#dp-preferences-body .dp-menu-item div { background-color: rgb(224, 224, 224) !important; color: rgb(0, 0, 0) !important; border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; }
+#dp-preferences-body .dp-menu-item:not(.dp-selected-menu):hover div { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; }
+#dp-preferences-body .dp-selected-menu div { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; }
+#dp-preferences-body .dp-selected-menu:hover div { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; }
+.dp-selected-tab { border: 1px solid rgb(234, 113, 0) !important; background-color: rgb(234, 113, 0) !important; }
+.dp-tab-item.dp-selected-tab div, a.dp-selected-tab div { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; }
+.dp-tab-item:not(.dp-selected-tab), a.dp-tab-item:not(.dp-selected-tab) { background-color: rgb(224, 224, 224) !important; border: 1px solid rgb(224, 224, 224) !important; }
+.dp-tab-item:not(.dp-selected-tab) div, a.dp-tab-item:not(.dp-selected-tab) div { background-color: rgb(224, 224, 224) !important; color: rgb(0, 0, 0) !important; }
+.dp-tab-item:not(.dp-selected-tab):hover, a.dp-tab-item:not(.dp-selected-tab):hover { background-color: rgb(234, 113, 0) !important; border: 1px solid rgb(234, 113, 0) !important; }
+.dp-tab-item:not(.dp-selected-tab):hover div, a.dp-tab-item:not(.dp-selected-tab):hover div { background-color: rgb(234, 113, 0) !important; color: rgb(255, 255, 255) !important; }
+.cc-btn { border-radius: 0px !important; font-weight: bold !important; }
+.dp-cookie-policy-button, .dp-cookie-policy-button-desc { background: transparent !important; border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; }
+.dp-cookie-policy-button *, .dp-cookie-policy-button-desc * { background: transparent !important; border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; box-shadow: none !important; }
+.dp-cookie-policy-button::before, .dp-cookie-policy-button::after, .dp-cookie-policy-button-desc::before, .dp-cookie-policy-button-desc::after { background: transparent !important; border-width: medium !important; border-style: none !important; border-color: currentcolor !important; border-image: none !important; box-shadow: none !important; }
+.dp-cookie-policy-button, .dp-cookie-policy-button-desc { position: fixed !important; right: 10px !important; left: auto !important; bottom: 20px !important; }

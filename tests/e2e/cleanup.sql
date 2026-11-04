@@ -86,6 +86,8 @@ delete from public.customers where store_id in (select id from qa_stores);
 delete from public.store_fees where store_id in (select id from qa_stores);
 delete from public.store_branch_access where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.user_memberships where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
+delete from public.store_signup_requests where store_id in (select id from qa_stores) or data ->> 'name' like 'Loja Teste QA%';
+delete from public.store_signup_invites where label like 'QA %' and id not in (select invite_id from public.store_signup_requests);
 delete from public.stores where id in (select id from qa_stores);
 delete from auth.users where id in (select id from qa_users);
 select (select count(*) from public.stores where slug like 'loja-teste-qa-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;

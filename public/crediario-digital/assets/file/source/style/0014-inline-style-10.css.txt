@@ -1,0 +1,6 @@
+.cc-revoke-btn-img-456 { float: left; vertical-align: middle; margin-top: 0px; margin-bottom: 0px; }
+.cc-revoke-btn-extended-456 { font-size: 13px; min-width: 187px; }
+.cc-revoke-btn-invisible-456 { opacity: 0; }
+.cc-element-message-color-456 { color: rgb(22, 22, 22) !important; }
+.cc-foreground-btn-456 { color: rgb(255, 255, 255); }
+.cc-dny-btn-456 { }

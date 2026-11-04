@@ -1,0 +1,98 @@
+import { Building2, Link2 } from "lucide-react";
+import { approveStoreSignup, rejectStoreSignup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
+import { SignupInviteForm } from "@/components/operator/signup-invite-form";
+import { ErrorNote } from "@/components/ui";
+import { requireOperatorPermission } from "@/lib/operator/context";
+import { formatDateTime } from "@/lib/ui/labels";
+
+type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
+type SignupData = Record<string, string | number | null | undefined>;
+type SignupRequest = { id: string; data: SignupData; status: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null };
+
+const ROWS: [string, string][] = [
+  ["legal_name", "Razão social"], ["cnpj", "CNPJ"], ["owner_cpf", "CPF (pessoa física)"], ["segment", "Segmento"], ["opening_date", "Abertura"],
+  ["monthly_revenue_cents", "Faturamento mensal"], ["responsible_name", "Responsável"], ["responsible_cpf", "CPF do responsável"],
+  ["responsible_phone", "Telefone do responsável"], ["responsible_email", "E-mail do responsável"], ["phone", "Telefone da loja"],
+  ["whatsapp", "WhatsApp"], ["email", "E-mail da loja"], ["website", "Site"],
+];
+const brl = (cents: unknown) => cents === null || cents === undefined || cents === "" || Number.isNaN(Number(cents)) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
+const MESSAGES: Record<string, string> = {
+  link: "Não foi possível cancelar o link.", aprovar: "Não foi possível aprovar o cadastro.", recusar: "Informe o motivo da recusa (3 a 500 caracteres).",
+  identificador: "Use no identificador só letras minúsculas, números e hífen.",
+};
+
+/** Store signup by link: generate single-use links and approve or reject what the stores send. */
+export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string }> }) {
+  const { client } = await requireOperatorPermission("admin");
+  const params = await searchParams;
+  const [{ data: requests, error }, { data: invites }] = await Promise.all([
+    client.from("store_signup_requests").select("id, data, status, submitted_at, reviewed_at, reason, store_id").order("submitted_at", { ascending: false }).limit(100),
+    client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
+      .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
+  ]);
+  const rows = (requests ?? []) as SignupRequest[];
+  const pending = rows.filter((row) => row.status === "pending");
+  const decided = rows.filter((row) => row.status !== "pending").slice(0, 20);
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros por link</h1><p>Envie um link para a loja preencher o próprio cadastro. Você confere os dados e aprova: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
+    {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
+    {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
+    {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
+
+    <div className="detail-main mb-3">
+      <section className="detail-card">
+        <div className="form-panel-heading"><span className="form-step"><Link2 size={15} /></span><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
+        <SignupInviteForm />
+      </section>
+      <section className="detail-card">
+        <h2>Links abertos</h2>
+        {(invites ?? []).length === 0 ? <p className="status-explainer">Nenhum link aguardando cadastro.</p>
+          : <ul className="action-list">{(invites as Invite[]).map((invite) => <li key={invite.id} className="action-item">
+            <div className="min-w-0"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></div>
+            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="button-secondary" type="submit">Cancelar</button></form>
+          </li>)}</ul>}
+      </section>
+    </div>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>Aguardando aprovação</h2><p>{pending.length} cadastro(s) enviado(s) pelas lojas.</p></div></div>
+      {error && <ErrorNote>Não foi possível carregar os cadastros.</ErrorNote>}
+      {!error && pending.length === 0 && <p className="empty-state">Nenhum cadastro aguardando. Gere um link acima e envie para a loja.</p>}
+      <ul className="action-list px-4 pb-4">{pending.map((request) => {
+        const data = request.data;
+        const address = [data.address_line, data.address_number, data.address_complement, data.neighborhood, data.city && `${data.city}/${data.state ?? ""}`, data.postal_code].filter(Boolean).join(", ");
+        return <li key={request.id} className="detail-card">
+          <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>{String(data.name ?? "Loja")}</h2><p>Enviado {formatDateTime(request.submitted_at)} · {data.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}</p></div></div>
+          <dl className="detail-grid">
+            {ROWS.filter(([key]) => data[key] !== null && data[key] !== undefined && data[key] !== "").map(([key, label]) => <div key={key}><dt className="text-muted"><small>{label}</small></dt><dd>{key.endsWith("_cents") ? brl(data[key]) : String(data[key])}</dd></div>)}
+            {address && <div><dt className="text-muted"><small>Endereço</small></dt><dd>{address}</dd></div>}
+          </dl>
+          <div className="inline-actions mt-3">
+            <form action={approveStoreSignup} className="inline-actions">
+              <input type="hidden" name="request_id" value={request.id} />
+              <label className="date-field"><span>Identificador</span><input name="slug" defaultValue={String(data.slug ?? "")} pattern="[a-z0-9-]{2,120}" required aria-label="Identificador da loja" /></label>
+              <button className="button-primary" type="submit">Aprovar e criar loja</button>
+            </form>
+            <details className="cancel-details"><summary>Recusar</summary>
+              <form action={rejectStoreSignup} className="boleto-form">
+                <input type="hidden" name="request_id" value={request.id} />
+                <label>Motivo<textarea name="reason" required minLength={3} maxLength={500} rows={3} /></label>
+                <button className="button-secondary" type="submit">Recusar cadastro</button>
+              </form>
+            </details>
+          </div>
+        </li>;
+      })}</ul>
+    </section>
+
+    {decided.length > 0 && <section className="panel mt-3">
+      <div className="panel-header"><div><h2>Decididos recentemente</h2></div></div>
+      <ul className="action-list px-4 pb-4">{decided.map((request) => <li key={request.id} className="action-item">
+        <div className="min-w-0"><strong>{String(request.data.name ?? "Loja")}</strong>
+          <small>{request.status === "approved" ? "Aprovado" : `Recusado: ${request.reason ?? ""}`}{request.reviewed_at ? ` · ${formatDateTime(request.reviewed_at)}` : ""}</small></div>
+        {request.store_id && <a className="table-link" href={`/operador/lojas/${request.store_id}`}>Abrir loja</a>}
+      </li>)}</ul>
+    </section>}
+  </div>;
+}
