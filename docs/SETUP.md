@@ -143,4 +143,6 @@ Os registros vêm apenas de `src/lib/preview/fixtures.ts`, em memória. Não cri
 
 Verifique `/entrar` em `https://adminboletos.sejacredmais.com` e em `https://crediario.sejacredmais.com`; os dois atalhos devem abrir seus respectivos painéis com dados fictícios e o aviso de somente leitura. A publicação da aplicação deve continuar vindo da imagem gerada pelo GitHub Actions, sem compilar na VPS.
 
+Parecer da IA: `ANTHROPIC_API_KEY` e/ou `OPENAI_API_KEY` em `app.env`. `AI_REVIEW_MODEL` escolhe o modelo (padrão `claude-opus-5-5`; nomes `gpt-...` usam a OpenAI). O cron `/api/cron/analise-ia` aceita `{"model": "..."}` no corpo, com o mesmo segredo, para comparar modelos com dados de teste.
+
 Migrations novas: copie para o servidor e aplique com `psql -v ON_ERROR_STOP=1 --single-transaction` no container `crediario_supabase-db-1`, depois de um `pg_dumpall` de backup. Registre o arquivo em `/root/crediario-deploy/applied.txt`.

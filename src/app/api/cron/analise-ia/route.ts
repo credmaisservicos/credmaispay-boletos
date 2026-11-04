@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_REVIEW_MODEL, aiCreditOpinion, type ReviewDocument } from "@/lib/ai/credit-review";
+import { AI_REVIEW_MODEL, aiCreditOpinion, isReviewModel, type ReviewDocument } from "@/lib/ai/credit-review";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -15,7 +15,7 @@ const MAX_DOCUMENTS = 12;
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 
 /** Downloads the active documents of an application and records each read in the audit log. */
-async function loadDocuments(admin: Admin, applicationId: string) {
+async function loadDocuments(admin: Admin, applicationId: string, model: string) {
   const { data: rows } = await admin.from("application_documents")
     .select("id, store_id, document_type, mime_type, file_size_bytes, object_path")
     .eq("application_id", applicationId).eq("active", true).order("created_at", { ascending: true });
@@ -31,7 +31,7 @@ async function loadDocuments(admin: Admin, applicationId: string) {
     total += size;
     await admin.from("audit_events").insert({
       store_id: row.store_id, application_id: applicationId, actor_id: null, event_type: "document.ai_review",
-      details: { document_id: row.id, document_type: row.document_type, model: AI_REVIEW_MODEL },
+      details: { document_id: row.id, document_type: row.document_type, model },
     });
   }
   return { documents, skipped };
@@ -47,7 +47,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const admin = createSupabaseAdminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  if (!admin || !(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  // Optional model override to compare providers on test data (same cron secret; plain model ids only).
+  const body = await request.json().catch(() => null) as { model?: unknown } | null;
+  const model = typeof body?.model === "string" && isReviewModel(body.model) ? body.model : AI_REVIEW_MODEL;
 
   const { data: pending, error } = await admin.from("applications").select("id, store_id, application_ai_reviews(application_id)")
     .eq("status", "submitted").order("submitted_at", { ascending: true }).limit(50);
@@ -58,6 +61,7 @@ export async function POST(request: Request) {
   const todo = (pending ?? []).filter((row) => !hasReview(row.application_ai_reviews)).slice(0, BATCH);
 
   let reviewed = 0, approved = 0, failed = 0;
+  const usage: { application: string; model: string; input_tokens: number; output_tokens: number; ms: number }[] = [];
   for (const row of todo) {
     try {
       const [{ data: input }, { data: identity }] = await Promise.all([
@@ -65,13 +69,15 @@ export async function POST(request: Request) {
         admin.rpc("ai_review_identity", { p_application_id: row.id }),
       ]);
       if (!input) continue;
-      const { documents, skipped } = await loadDocuments(admin, row.id);
+      const { documents, skipped } = await loadDocuments(admin, row.id, model);
       // No usable answer (refusal, cut off, invalid JSON): recorded once so it is not paid for again every minute.
-      const opinion = await aiCreditOpinion(input, identity, documents, skipped)
-        ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
+      const started = Date.now();
+      const ai = await aiCreditOpinion(input, identity, documents, skipped, model);
+      usage.push({ application: row.id, model: ai.model, input_tokens: ai.inputTokens, output_tokens: ai.outputTokens, ms: Date.now() - started });
+      const opinion = ai.opinion ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
       const { error: insertError } = await admin.from("application_ai_reviews").insert({
         application_id: row.id, store_id: row.store_id, recommendation: opinion.recommendation,
-        summary: opinion.summary, points: opinion.points, model: AI_REVIEW_MODEL,
+        summary: opinion.summary, points: opinion.points, model,
         documents_ok: opinion.documents_ok, document_findings: opinion.document_findings,
       });
       if (insertError) { failed++; continue; }
@@ -85,5 +91,5 @@ export async function POST(request: Request) {
     }
   }
   await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: failed === 0, p_error: failed ? "falhas_no_parecer" : null, p_details: { reviewed, approved, failed } });
-  return NextResponse.json({ ok: true, reviewed, approved, failed });
+  return NextResponse.json({ ok: true, reviewed, approved, failed, usage });
 }
