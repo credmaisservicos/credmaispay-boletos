@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SearchCheck } from "lucide-react";
+import { BadgeCheck, PiggyBank, SearchCheck } from "lucide-react";
+import { pullOperatorConsultation } from "@/app/actions/bureau";
 import { BureauPoller } from "@/components/bureau/poller";
 import { BureauResultView } from "@/components/bureau/result-view";
 import { OperatorPullForm } from "@/components/bureau/operator-pull-form";
 import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { loadBureauCatalog } from "@/lib/bureau/run";
+import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
 const NOTICES: Record<string, [string, boolean]> = {
@@ -16,28 +18,85 @@ const NOTICES: Record<string, [string, boolean]> = {
   documento_invalido: ["O CPF do cliente é inválido.", true],
   falha: ["Não foi possível iniciar a consulta.", true],
 };
+const DEEP_ITEM = "serasa_premium";
+const GOOD_PAYER_MIN = 3;
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** Paid installments on time and installments late today, for every purchase of the CPF (all stores). */
+async function paymentHistory(client: SupabaseClient, cpf: string) {
+  const { data: customers } = await client.from("customers").select("id").eq("cpf", cpf).limit(50);
+  const customerIds = (customers ?? []).map((row) => row.id);
+  if (!customerIds.length) return { onTime: 0, late: 0 };
+  const { data: apps } = await selectByIds<{ id: string }>(client, "applications", "id", customerIds, "customer_id");
+  const { data: sales } = await selectByIds<{ id: string }>(client, "sales", "id", apps.map((row) => row.id), "application_id");
+  const { data: installments } = await selectByIds<{ status: string; due_on: string; paid_at: string | null }>(client, "installments", "status, due_on, paid_at", sales.map((row) => row.id), "sale_id");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const paidDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  return {
+    onTime: installments.filter((row) => row.status === "paid" && row.paid_at && paidDay(row.paid_at) <= row.due_on).length,
+    late: installments.filter((row) => ["issued", "sent", "overdue"].includes(row.status) && row.due_on < today).length,
+  };
+}
 
 /**
  * Bureau pull in the analysis, paid by CredMaisPay. Uses the application's customer CPF on the server (never one from
- * the browser). Results stay with the analyst: they are not sent to the AI review.
+ * the browser). Results stay with the analyst: they are not sent to the AI review. To spend less: a saved result of the
+ * same CPF (e.g. paid by the store) is reused for free, good payers start unchecked, and the deeper Serasa report is a
+ * separate step only when the cheap one is not enough.
  */
 export async function BureauCard({ client, applicationId, canCredit, back, notice }: { client: SupabaseClient; applicationId: string; canCredit: boolean; back: "analise" | "detalhe"; notice?: string }) {
-  const [catalog, { data: rows }] = await Promise.all([
+  const [catalog, { data: rows }, { data: application }, { data: settings }] = await Promise.all([
     loadBureauCatalog(client),
     client.from("bureau_consultations").select("id, items, status, provider_cost_cents, results, created_at, provider_id, provider_ref, cached_at")
       .eq("application_id", applicationId).order("created_at", { ascending: false }).limit(5),
+    client.from("applications").select("customer_id").eq("id", applicationId).maybeSingle(),
+    client.from("platform_settings").select("bureau_reuse_days").eq("singleton", true).maybeSingle(),
   ]);
+  const { data: customer } = application?.customer_id ? await client.from("customers").select("cpf").eq("id", application.customer_id).maybeSingle() : { data: null };
+  const cpf = String(customer?.cpf ?? "").replace(/\D/g, "");
+  const reuseDays = Number(settings?.bureau_reuse_days ?? 0);
+  const since = daysAgo(reuseDays);
+  const [history, { data: saved }] = await Promise.all([
+    cpf ? paymentHistory(client, cpf) : Promise.resolve({ onTime: 0, late: 0 }),
+    cpf && reuseDays > 0
+      ? client.from("bureau_consultations").select("items, finished_at, source").eq("document", cpf).eq("status", "concluido").is("reused_from", null).gte("finished_at", since).order("finished_at", { ascending: false }).limit(5)
+      : Promise.resolve({ data: [] as { items: string[]; finished_at: string; source: string }[] }),
+  ]);
+  const goodPayer = history.onTime >= GOOD_PAYER_MIN && history.late === 0;
+  const savedItems = [...new Set((saved ?? []).flatMap((row) => row.items as string[]))];
+  const latestSaved = (saved ?? [])[0];
+
   const cpfItems = catalog.items.filter((item) => item.documents.includes("cpf"));
   const names = Object.fromEntries(catalog.items.map((item) => [item.code, item.name]));
   const pending = (rows ?? []).filter((row) => row.status === "processando").map((row) => row.id);
   const message = notice ? NOTICES[notice] ?? NOTICES.falha : null;
+  const deep = cpfItems.find((item) => item.code === DEEP_ITEM);
+  const canDeepen = canCredit && catalog.configured && deep && (rows ?? []).some((row) => row.status === "concluido")
+    && !(rows ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM));
+  // Good payers start with nothing checked: the internal history already answers.
+  const defaults = goodPayer ? [] : catalog.defaultItems;
+
   return <section className="detail-card insights-card" id="bureau">
     <BureauPoller ids={pending} />
     <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consulta de crédito (bureau)</h2><p>Score, pendências, protestos e Receita do CPF do cliente. Paga pela CredMaisPay; não vai para a IA.</p></div></div>
     {message && <p className={message[1] ? "form-error" : "info-banner"} role="status">{message[0]}</p>}
+    {goodPayer && <p className="info-banner" role="status"><BadgeCheck size={14} className="mr-1 inline" />Bom pagador: {history.onTime} parcela(s) paga(s) em dia no crediário e nada em atraso. A consulta é dispensável; nenhum item vem marcado.</p>}
+    {latestSaved && <p className="info-banner" role="status"><PiggyBank size={14} className="mr-1 inline" />Já consultado {latestSaved.source === "store" ? "pela loja" : "na análise"} em {formatDateTime(latestSaved.finished_at)}: {savedItems.map((code) => names[code] ?? code).join(", ")}. Puxar esses itens agora não custa nada (usa o resultado guardado).</p>}
     {!catalog.configured ? <p className="status-explainer">Consulta indisponível.</p>
-      : canCredit ? <OperatorPullForm applicationId={applicationId} back={back} items={cpfItems} defaults={catalog.defaultItems} />
+      : canCredit ? <OperatorPullForm applicationId={applicationId} back={back} items={cpfItems} defaults={defaults} savedSets={(saved ?? []).map((row) => row.items as string[])} />
       : <p className="status-explainer">A consulta é feita por analistas ou administradores.</p>}
+    {canDeepen && <form action={pullOperatorConsultation} className="mt-2">
+      <input type="hidden" name="application_id" value={applicationId} />
+      <input type="hidden" name="back" value={back} />
+      <input type="hidden" name="items" value={DEEP_ITEM} />
+      <details className="cancel-details"><summary>Aprofundar (Serasa) · {(saved ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM)) ? "grátis" : formatCents(deep!.price_cents)}</summary>
+        <div className="boleto-form">
+          <p className="form-microcopy !m-0">Use só quando a consulta simples deixou dúvida: traz score Serasa, SPC e pendências (Pefin).</p>
+          <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a consulta Serasa para esta análise.</label>
+          <button className="button-secondary !min-h-9" type="submit">Puxar Serasa</button>
+        </div>
+      </details>
+    </form>}
     {(rows ?? []).map((row) => {
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
       return <div key={row.id} className="mt-3 grid gap-2">
