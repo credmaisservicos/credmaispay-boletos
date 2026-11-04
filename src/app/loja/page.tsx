@@ -147,13 +147,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-    {notices.slice(0, 3)}
-    {notices.length > 3 && <details className="mb-3"><summary className="table-link cursor-pointer">Ver mais {notices.length - 3} aviso(s)</summary><div className="mt-2">{notices.slice(3)}</div></details>}
-    {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
-    {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
-    {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><strong>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</strong><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div><input name="comment" maxLength={1000} placeholder="Comentário (opcional)" /><button className="button-secondary" type="submit">Enviar</button></form>}
-    <QueuePauseNotice client={client} />
-    <CpfLookup compact />
     <section className="panel mb-3">
       <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações a concluir e pedidos de complemento</p></div><span className="count-pill">{actions.length}</span></div>
       {actions.length === 0
@@ -164,6 +157,13 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         </li>)}</ul>}
       {actions.length > 6 && <Link href="/loja/solicitacoes?status=acao" className="panel-more">Ver as {actions.length} pendências <ArrowRight size={13} /></Link>}
     </section>
+    {notices.slice(0, 3)}
+    {notices.length > 3 && <details className="mb-3"><summary className="table-link cursor-pointer">Ver mais {notices.length - 3} aviso(s)</summary><div className="mt-2">{notices.slice(3)}</div></details>}
+    {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
+    {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
+    {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><strong>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</strong><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div><input name="comment" maxLength={1000} placeholder="Comentário (opcional)" /><button className="button-secondary" type="submit">Enviar</button></form>}
+    <QueuePauseNotice client={client} />
+    <CpfLookup compact />
     {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner mb-3"><Repeat size={15} className="mr-1 inline" />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
     <section className="metric-grid" aria-label="Hoje na loja">
       <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />

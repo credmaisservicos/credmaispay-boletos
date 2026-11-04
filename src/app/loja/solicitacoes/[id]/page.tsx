@@ -19,6 +19,7 @@ import { DeliveryCard, type Delivery } from "@/components/store/delivery-card";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { transferApplication } from "@/app/actions/wave2";
 import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
+import { NextStepCard } from "@/components/store/next-step-card";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
@@ -141,8 +142,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {application.status === "needs_information" && ((decision?.requested_documents as string[] | undefined) ?? []).length > 0 && <div className="form-error" role="alert">Documentos pedidos: {((decision?.requested_documents as string[]) ?? []).map((group) => ({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group).join(", ")}.</div>}
     {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
 
+    {((application.status === "approved" && approvalValid) || (sale && sale.status === "active")) && <NextStepCard steps={[
+      { key: "venda", label: "Concluir a venda", done: Boolean(sale), href: "#concluir", hint: "Confira as condições aprovadas e confirme a venda com o cliente na loja." },
+      { key: "codigo", label: "Confirmar o código do cliente", done: (verifications ?? []).some((row) => row.verified_at), href: "#verificacao", hint: "Envie o código ao celular ou e-mail do cliente e digite o que ele receber." },
+      { key: "aceite", label: "Aceite do contrato", done: Boolean(sale) && contractRow?.status !== "pending", href: "#aceite", hint: "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
+      ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
+    ]} />}
     <div className="mb-3">
-        {application.status === "approved" && approvalValid && <section className="detail-card action-card">
+        {application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
           <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.</p>
           {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
