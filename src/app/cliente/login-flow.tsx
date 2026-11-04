@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Fingerprint, LoaderCircle, MessageCircle } from "lucide-react";
@@ -18,9 +18,12 @@ export function LoginFlow() {
   const [step, setStep] = useState<"cpf" | "code">("cpf");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // Seconds until a new code can be asked for on the code screen (no going back to the CPF).
+  const [wait, setWait] = useState(0);
+  useEffect(() => { if (wait <= 0) return; const timer = window.setTimeout(() => setWait((value) => value - 1), 1000); return () => window.clearTimeout(timer); }, [wait]);
 
-  async function requestCode(event: FormEvent) {
-    event.preventDefault();
+  async function requestCode(event?: FormEvent) {
+    event?.preventDefault();
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
@@ -32,6 +35,7 @@ export function LoginFlow() {
     setBusy(false);
     if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível enviar o código agora."); return; }
     setStep("code");
+    setWait(60);
   }
 
   async function passkey() {
@@ -82,7 +86,7 @@ export function LoginFlow() {
       <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
       <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" className="capp-code" required autoFocus />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
-      <p className="capp-hint">Não chegou depois de 1 minuto? <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Pedir de novo</button></p>
+      <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
       <p className="capp-hint">Mudou de telefone ou e-mail? Fale com a loja onde comprou para atualizar o cadastro; depois o código chega no contato novo.</p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>;

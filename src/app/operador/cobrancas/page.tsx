@@ -3,7 +3,6 @@ import { AlertTriangle, CalendarClock, CheckCircle2, Search, WalletCards } from 
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
-import { BillingTabs } from "@/components/billing/billing-tabs";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -88,7 +87,6 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
-    <BillingTabs active="parcelas" />
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     <ReversalNotice baixa={params.baixa} erro={params.erro} />
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}

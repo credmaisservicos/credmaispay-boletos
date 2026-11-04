@@ -13,7 +13,8 @@ export async function createCustomerRequest(formData: FormData) {
   const result = await customerRpc<string>("customer_create_request", { p_token: token, p_kind: field("kind"), p_sale_id: saleId, p_message: field("message").slice(0, 2000) });
   if (result !== "ok") redirect(`/cliente/atendimento?erro=${result ?? "invalid"}`);
   revalidatePath("/cliente/atendimento");
-  redirect("/cliente/atendimento?enviado=1");
+  // A payment proof request goes straight to the attachment of the new request (one flow, no searching).
+  redirect(field("kind") === "comprovante" ? "/cliente/atendimento?enviado=1&anexar=1#pedidos" : "/cliente/atendimento?enviado=1");
 }
 
 /** Customer says a purchase is not theirs (possible fraud); the database checks the session and that the sale is theirs. */

@@ -59,7 +59,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
       ] },
       { label: "Cobrança e financeiro", items: [
-        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Todas" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
+        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }, { href: "/operador/cobrancas/lote", label: "Em lote" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
         ...page("/operador/repasses", "Repasses", Banknote),
         ...page("/operador/fechamento", "Fechamento do mês", ScrollText),
       ] },
@@ -86,13 +86,13 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     : [
       { label: "Vendas", items: [
         ...page("/loja", "Visão geral", Home),
-        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, { href: "/loja/consulta", label: "Consultar CPF" }),
+        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
         ...mod("Consultas de crédito", SearchCheck,
           ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
           ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
-          { href: "/loja/consultas/historico", label: "Histórico" }, { href: "/loja/consultas/precos", label: "Preços" }),
+          { href: "/loja/consultas/historico", label: "Consultas feitas" }, { href: "/loja/consultas/precos", label: "Preços" }),
         // Quick quote for the customer at the counter: no CPF or documents.
         ...page("/loja/simulador", "Simular parcelas", Calculator),
         ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, { href: "/loja/produtos/estoque", label: "Estoque" }),
@@ -112,7 +112,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
         ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         ...page("/loja/avaliacoes", "Avaliações", Star),
-        ...page("/loja/historico", "Histórico", History),
+        ...page("/loja/historico", "Registro de atividades", History),
       ] },
     ];
 

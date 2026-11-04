@@ -22,6 +22,8 @@ export type PayCardProps = {
   today?: string;
   /** Installment that can be paid by Pix in the app (charge created on demand). */
   pixFor?: { saleId: string; number: number };
+  /** Purchase of this item: shows "already paid? send the proof". */
+  saleId?: string;
 };
 
 const PILL: Record<PayCardProps["state"], [string, string]> = {
@@ -29,7 +31,7 @@ const PILL: Record<PayCardProps["state"], [string, string]> = {
 };
 
 /** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
-export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight, today, pixFor }: PayCardProps) {
+export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight, today, pixFor, saleId }: PayCardProps) {
   const daysLeft = today && state === "open" ? Math.round((Date.parse(`${due_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null;
   const [pill, tone] = PILL[state];
   const payable = state === "open" || state === "late";
@@ -61,5 +63,6 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     {payable && !isPix && digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary>Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
     {payable && !isPix && (boleto || digitable_line) && <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />}
     {payable && !isPix && (boleto || digitable_line) && <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>}
+    {payable && saleId && <p className="capp-pay-hint"><a className="table-link" href={`/cliente/atendimento?assunto=comprovante&compra=${saleId}&item=${encodeURIComponent(title)}#novo`}>Já paguei por fora? Envie o comprovante</a></p>}
   </article>;
 }

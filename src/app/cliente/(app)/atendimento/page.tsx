@@ -7,7 +7,7 @@ import { dayLong, KIND_LABELS, localDay } from "../format";
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
-export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string }> }) {
+export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string; item?: string; anexar?: string }> }) {
   const overview = await requireCustomerOverview();
   const params = await searchParams;
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
@@ -17,9 +17,9 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
     {params.anexo && params.anexo !== "1" && <p className="capp-toast is-bad" role="alert">{params.anexo === "tipo" ? "Envie foto (JPG ou PNG) ou PDF." : params.anexo === "limite" ? "Limite de 5 arquivos por pedido." : "Não foi possível anexar. Tente de novo."}</p>}
     {params.avaliado && <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p>}
     {params.reaberto && <p className="capp-toast is-good" role="status">Pedido reaberto. A CredMaisPay responde em breve.</p>}
-    {params.enviado && <p className="capp-toast is-good" role="status">Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail.</p>}
+    {params.enviado && <p className="capp-toast is-good" role="status">{params.anexar ? "Pedido criado. Agora anexe a foto ou o PDF do comprovante no pedido abaixo." : "Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail."}</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">{ERRORS[params.erro] ?? "Não foi possível enviar."}</p>}
-    <section className="capp-card">
+    <section className="capp-card" id="novo">
       <div className="capp-card-head"><MessageCircle size={18} /><h2>Novo pedido</h2></div>
       <form action={createCustomerRequest} className="capp-form">
         <label htmlFor="req-kind">Assunto</label>
@@ -27,13 +27,13 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         <label htmlFor="req-sale">Compra (opcional)</label>
         <select id="req-sale" name="sale_id" defaultValue={selected}><option value="">Nenhuma em especial</option>{overview.purchases.map((purchase) => <option key={purchase.sale_id} value={purchase.sale_id}>{purchase.product} · {purchase.store}</option>)}</select>
         <label htmlFor="req-message">Mensagem</label>
-        <textarea id="req-message" name="message" rows={4} required minLength={3} maxLength={2000} placeholder="Ex.: quero renegociar a parcela de dezembro em 2 vezes." />
+        <textarea id="req-message" name="message" rows={4} defaultValue={params.assunto === "comprovante" && params.item ? `Paguei a ${params.item.slice(0, 80)} por fora do app. Envio o comprovante a seguir.` : undefined} required minLength={3} maxLength={2000} placeholder="Ex.: quero renegociar a parcela de dezembro em 2 vezes." />
         <button className="capp-button" type="submit">Enviar pedido</button>
       </form>
     </section>
     <p className="capp-muted">Respondemos em até 1 dia útil, por aqui e pelo WhatsApp ou e-mail.</p>
     {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" /> Também pelo {[overview.support.phone, overview.support.email].filter(Boolean).join(" · ")}.</p>}
-    <section className="capp-section">
+    <section className="capp-section" id="pedidos">
       <div className="capp-section-head"><h2>Meus pedidos</h2></div>
       {overview.requests.length === 0 && <div className="capp-empty"><span>💬</span><strong>Nenhum pedido ainda</strong><small>Quando você pedir algo, a resposta aparece aqui.</small></div>}
       {overview.requests.map((request) => <article key={request.id} className="capp-card">
