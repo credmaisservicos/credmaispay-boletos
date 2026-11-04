@@ -40,6 +40,8 @@ const CATEGORIES: Record<string, { group: keyof typeof MATERIAL_GROUPS; segments
   "Esportes": { group: "lazer", segments: ["esportes", "calcados"] },
   "Instrumentos musicais": { group: "lazer", segments: ["instrumentos"] },
   "Brinquedos": { group: "lazer", segments: [] },
+  "Pet shop": { group: "lazer", segments: ["pet"] },
+  "Ótica": { group: "beleza", segments: ["otica"] },
   "Malas": { group: "lazer", segments: [] },
   "Papelaria": { group: "outros", segments: ["educacao"] },
   "Mercado": { group: "outros", segments: [] },
