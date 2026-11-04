@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPolicy } from "@/lib/billing/late-charges";
 import { logger } from "@/lib/logger";
+import { pushDueReminders } from "@/lib/push/send";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
@@ -180,6 +181,8 @@ export async function POST(request: Request) {
   if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
   await sendContractReminders(admin);
   await sendMonthlyReports(admin);
+  // Web Push to customers (due in 3 days and today), independent of the e-mail/WhatsApp reminders.
+  try { await pushDueReminders(admin); } catch (caught) { logger.warn({ code: caught instanceof Error ? caught.message.slice(0, 80) : "push_failed" }, "Failed to send due pushes"); }
   const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
   if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
