@@ -103,3 +103,6 @@
 .loja-wave .bureau-total dt { color: var(--muted); font-size: 11px; }
 .loja-wave .bureau-total dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 .loja-wave .low-balance-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; }
+/* Setup fee close to the block date: banner on every store page. */
+.fee-block-banner { display: grid; gap: 8px; margin-bottom: 12px; }
+.fee-block-banner p { margin: 0; }

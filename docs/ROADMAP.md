@@ -66,7 +66,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 26. Modo escuro (M).
 27. Tamanho de fonte ajustável e alto contraste (P).
 28. Mensalidade: histórico de pagamentos com comprovante (P).
-29. Mensalidade: aviso por e-mail antes do vencimento (P).
+29. Mensalidade: aviso por e-mail antes do vencimento (feito para o setup: 5 e 1 dia antes do bloqueio, com o Pix) (P).
 30. Equipe: permissões finas para funcionário (ver repasses, cancelar) (M).
 31. Equipe: remover convite pendente (P).
 32. Equipe: registro de último acesso e dispositivo (P).
@@ -189,7 +189,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 
 1. Régua de cobrança configurável (feito: dias; canais seguem e-mail e WhatsApp) (M).
 2. Segunda via automática ao vencer (M, B).
-3. Repasse em lote diário por loja (M, B).
+3. Repasse em lote diário por loja (feito: opção em Configurações, desligada por padrão) (M, B).
 4. Tela de conciliação de webhooks e eventos pendentes (feito: /operador/conciliacao, com conferência auditada e CSV) (M).
 5. Estorno e devolução com motivo (M, B).
 6. Previsão de caixa da CredMaisPay em 30/60/90 dias (M).
@@ -202,7 +202,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 13. Desconto para pagamento antecipado de parcelas (M).
 14. Quitação antecipada da venda com cálculo do saldo (M).
 15. Pagamento parcial de parcela (M).
-16. Pagamento de várias parcelas de uma vez (M, B).
+16. Pagamento de várias parcelas de uma vez (feito: um Pix para as vencidas escolhidas, no app e no link de pagamento) (M, B).
 17. Pix copia e cola para parcelas (alternativa ao boleto) (M, B).
 18. Cartão de crédito como meio de pagamento (G).
 19. Juros e multa calculados no recebimento (feito) (M).
@@ -210,7 +210,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 21. Provisão para devedores duvidosos (relatório) (M).
 22. Baixa automática por arquivo de retorno do banco (G, B).
 23. Agendamento de repasses em dias fixos da semana (P).
-24. Valor mínimo para repasse (acumula até atingir) (P).
+24. Valor mínimo para repasse (acumula até atingir) (feito no repasse agrupado) (P).
 25. Extrato da loja: créditos (repasses) e débitos (mensalidades) (M).
 26. Compensação de mensalidade no repasse (com autorização da loja) (M).
 27. Relatório de comissão por loja e período (P).
@@ -313,3 +313,11 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 - Cancelamento: motivos padronizados (lista + detalhes opcionais) e prévia do efeito (parcelas e lembretes cancelados, parcelas pagas e repasses mantidos, situação da entrada). Sem estorno e sem cancelamento parcial.
 - Consultas de crédito: pacotes "Análise rápida" e "Completa" (itens escolhidos pelo administrador em Configurações → Consultas de crédito), total e saldo depois da consulta antes de confirmar, alerta de saldo baixo (aviso no sino ao cruzar o limite e faixa na tela; padrão R$ 30,00, ajustável pela loja, 0 desliga).
 - Pendências: o link do cliente gerado na venda em uma tela substitui o da mensagem de boas-vindas (o banco guarda só o hash do token); a pré-checagem não roda para documentos de solicitações já decididas.
+## Onda de pagamentos sem atrito (feito, migration 202611040094)
+- Link de pagamento sem login em todo lembrete (e-mail e WhatsApp): `/pagar/<token>`, válido por 7 dias, só o hash fica no banco. Abre o Pix da parcela (com multa e juros de hoje), das parcelas do acordo ou de várias vencidas juntas. Com o Pix do banco configurado, parcelas sem boleto também recebem lembretes (só dos últimos 2 dias, sem rajada de lembretes antigos). O boleto continua igual quando existe; o texto ganha "Prefere Pix?" e o campo `{{link_pix}}`.
+- Um Pix para várias parcelas vencidas (app do cliente e link de pagamento): o banco calcula o total, recalcula ao anexar e dá baixa em cada parcela pelo caminho normal (repasse da loja igual). Valor menor ou parcelas alteradas vão para revisão (`amount_below_bundle`, `bundle_installments_changed`, também na Conciliação).
+- Aviso "Repasse enviado" para a loja (sino e push) com o valor, quando o banco confirma o repasse. Sem WhatsApp para a loja (as lojas não usam WhatsApp).
+- Repasse diário agrupado por loja (Configurações, desligado por padrão, com valor mínimo): uma transferência por loja por dia com a soma dos repasses pendentes; cada repasse fica ligado à transferência; webhook, repasse parado e "Reenviar" valem para a transferência inteira (mesma chave quando parado, nova só após falha definitiva).
+- Promessa de pagamento: lembrete ao cliente no dia (WhatsApp/e-mail com o link de pagamento, respeitando os bloqueios de contato) e, sem pagamento até o fim do dia, a promessa fica "não cumprida" e o cliente volta ao topo da Cobrança do dia.
+- Ofertas de acordo no app (Configurações, desligadas por padrão): até N parcelas, parcela mínima, atraso máximo e desconto opcional na multa e nos juros, sem juros novos. O cliente pede com um toque; o pedido aparece em Cobrança do dia com os termos prontos e uma pessoa do financeiro cria ou recusa o acordo.
+- Setup da loja: aviso 5 e 1 dia antes do bloqueio (sino, push e e-mail aos responsáveis) com o Pix pronto, e faixa no topo do painel da loja.

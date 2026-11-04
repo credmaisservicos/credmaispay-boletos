@@ -28,6 +28,9 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "application.rejected": return "A solicitação foi recusada. Abra para ver o motivo.";
     case "application.needs_information": return "O operador pediu informações adicionais para esta solicitação.";
     case "payout.created": return `Novo repasse de ${money(details.amount_cents)}: o cliente pagou ${details.source === "entry" ? "a entrada" : details.source === "agreement" ? "uma parcela do acordo" : "uma parcela"}.`;
+    case "payout.completed": return `Repasse enviado: ${money(details.amount_cents)} para a conta da loja${Number(details.count) > 1 ? ` (${details.count} pagamentos de clientes)` : ""}.`;
+    case "fee.block_warning": return `Setup de ${money(details.amount_cents)} em aberto: a loja será bloqueada ${Number(details.days) === 1 ? "amanhã" : `em ${details.days ?? 5} dias`}${typeof details.block_on === "string" ? ` (${details.block_on.split("-").reverse().join("/")})` : ""}. Pague o Pix em Mensalidade.`;
+    case "agreement.offer_requested": return `${typeof details.name === "string" ? details.name : "Um cliente"} pediu pelo app um acordo pronto (${details.count ?? ""}x, ${money(details.total_cents)}). Confirme em Cobrança do dia.`;
     case "payout.failed": return `Repasse de ${money(details.amount_cents)} com falha. Revise e reenvie.`;
     case "payment.review": return "Pagamento recebido com valor diferente do esperado. Confira na auditoria.";
     case "agreement.created": return "A CredMaisPay fez um acordo de renegociação com um cliente desta loja.";

@@ -9,6 +9,9 @@ export const SETTING_LABELS: Record<string, string> = {
   approval_valid_days: "Validade da aprovação (dias)", auto_approve_enabled: "Aprovação automática", auto_approve_max_cents: "Valor máximo da aprovação automática", auto_approve_min_paid: "Parcelas pagas exigidas",
   agreement_max_discount_bps: "Desconto máximo em acordos", notice_text: "Aviso nos painéis", notice_until: "Aviso até", hours_start: "Início do atendimento (hora)", hours_end: "Fim do atendimento (hora)",
   hours_days: "Dias de atendimento", require_operator_mfa: "Exigir 2FA dos operadores", operation_goal_cents: "Meta mensal de vendas",
+  payout_daily_batch: "Repasse diário agrupado", payout_batch_min_cents: "Valor mínimo do repasse agrupado",
+  agreement_offers_enabled: "Ofertas de acordo no app", agreement_offer_max_installments: "Ofertas: parcelas no máximo", agreement_offer_min_part_cents: "Ofertas: parcela mínima",
+  agreement_offer_max_overdue_days: "Ofertas: atraso máximo (dias)", agreement_offer_discount_bps: "Ofertas: desconto na multa e nos juros",
 };
 
 /** A changed setting shown the way the form shows it (percent, R$, sim/não), not the raw database value. */

@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       logger.error({ code: error.code, eventId }, "Failed to record bank payment");
       return NextResponse.json({ error: "record_failed" }, { status: 500 });
     }
-    if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "duplicate", "already_paid"].includes(String(outcome))) {
+    if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid", "duplicate", "already_paid"].includes(String(outcome))) {
       logger.warn({ eventId, outcome }, "Bank payment needs operator review");
       await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: String(outcome), p_amount_cents: amountCents });
     }

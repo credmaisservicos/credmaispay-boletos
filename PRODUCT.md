@@ -32,7 +32,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 - Os boletos e a entrada são cobrados em nome da CredMaisPay, beneficiária dos pagamentos. O provedor é o banco CredMaisPay.
 - Cada parcela pode receber URL HTTPS e linha digitável. Enquanto a emissão pela API do banco não estiver confirmada, o operador registra o boleto emitido. A loja não cobra: quem cobra é a CredMaisPay (operador).
 - A entrada é cobrada por Pix da CredMaisPay, gerado ao concluir a venda (ou pelo botão na solicitação). O banco confirma o pagamento pelo webhook assinado.
-- O worker do cron só envia no vencimento quando o boleto estiver emitido, o link for HTTPS e o canal estiver configurado. Resend atende e-mail; Evolution API atende WhatsApp.
+- O worker do cron envia no vencimento quando o boleto estiver emitido (link HTTPS) ou, com o Pix do banco configurado, com o link de pagamento sem login (`/pagar/<token>`, 7 dias), e o canal estiver configurado. Todo lembrete leva o link de pagamento por Pix quando disponível. Resend atende e-mail; Evolution API atende WhatsApp.
 - Falhas aparecem para o operador e podem ser reagendadas manualmente. Resultado de envio ambíguo não é repetido automaticamente para evitar duplicidade.
 - O webhook `charge.paid` do banco dá baixa na parcela (boleto emitido pela API) ou na entrada. Cada evento é processado uma vez.
 
@@ -52,7 +52,7 @@ Dar à loja um fluxo rápido para pedir análise de venda no crediário enquanto
 
 ### Atraso
 
-- Além do lembrete no vencimento, a régua envia lembretes com 3 e 7 dias de atraso por e-mail e WhatsApp, só para parcelas com boleto registrado.
+- Além do lembrete no vencimento, a régua envia lembretes com 3 e 7 dias de atraso por e-mail e WhatsApp, para parcelas com boleto registrado ou, com o Pix do banco, também sem boleto. O cliente pode pagar várias parcelas vencidas com um único Pix.
 - O operador acompanha as vencidas de todas as lojas por faixa de atraso, com contato por WhatsApp e baixa manual.
 - Multa e juros por atraso ainda não foram definidos; o valor da parcela permanece o original.
 

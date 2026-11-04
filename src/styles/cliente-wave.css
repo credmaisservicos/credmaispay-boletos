@@ -42,3 +42,18 @@
 
 /* Empty states with icons instead of emojis. */
 .capp-empty > span:first-child { display: grid; place-items: center; color: var(--c-brand, #0867f2); }
+
+/* One Pix for several overdue installments (app and payment link). */
+.capp-bundle { display: grid; gap: 10px; }
+.capp-bundle-list { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.capp-bundle-list legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.capp-bundle-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--c-line, #e3e8f0); border-radius: 12px; background: var(--c-card, #fff); cursor: pointer; }
+.capp-bundle-item input { width: 20px; height: 20px; flex: none; accent-color: var(--c-brand, #0867f2); }
+.capp-bundle-item span { display: grid; gap: 2px; }
+.capp-bundle-item small { color: var(--c-muted, #5b6b80); font-size: 12.5px; }
+.capp-bundle-item:has(input:focus-visible) { outline: 2px solid var(--c-brand, #0867f2); outline-offset: 2px; }
+.capp-bundle-total { margin: 0; font-size: 15px; }
+
+/* Ready agreement offers: one button per option. */
+.capp-offer-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.capp-offer-options .capp-button { width: 100%; }

@@ -96,6 +96,30 @@ async function storeUserIds(admin: Admin, storeId: string, onlyStaff: string | n
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 
+/** Store: payouts sent to the store's account (notices claimed once by the database), from the payouts cron. */
+export async function pushPayoutNotices(admin: Admin) {
+  const { data, error } = await admin.rpc("claim_payout_notices", { p_limit: 50 });
+  if (error) { logger.warn({ code: error.code }, "Failed to claim payout notices"); return 0; }
+  if (!vapidPublicKey()) return 0;
+  let sent = 0;
+  for (const row of (data ?? []) as { store_id: string; amount_cents: number; payout_count: number }[]) {
+    const userIds = await storeUserIds(admin, row.store_id, null);
+    const result = await sendPush({
+      area: "store", storeId: row.store_id, userIds, url: "/loja/repasses",
+      title: "Repasse enviado", body: `${money(row.amount_cents)} enviados para a conta da loja${Number(row.payout_count) > 1 ? ` (${row.payout_count} repasses)` : ""}.`,
+    });
+    sent += result.sent;
+  }
+  return sent;
+}
+
+/** Store admins: setup fee close to blocking the store (warning claimed once by the database). */
+export async function pushFeeBlockWarning(admin: Admin, storeId: string, title: string, body: string) {
+  if (!vapidPublicKey()) return;
+  const { data } = await admin.from("user_memberships").select("user_id").eq("store_id", storeId).eq("active", true).eq("role", "store_admin");
+  await sendPush({ area: "store", storeId, userIds: (data ?? []).map((row) => row.user_id), url: "/loja/mensalidade", title, body });
+}
+
 /** Customer: installments due in 3 days and today (claimed once each by the database), from the reminder cron. */
 export async function pushDueReminders(admin: Admin) {
   // Only in the daytime (Brazil), so "vence hoje" never wakes anyone at midnight.

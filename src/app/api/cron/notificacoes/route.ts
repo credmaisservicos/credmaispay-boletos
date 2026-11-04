@@ -8,6 +8,9 @@ import { pushDueReminders } from "@/lib/push/send";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
+import { getBankConfig } from "@/lib/bank/credmaispay";
+import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
+import { pushFeeBlockWarning } from "@/lib/push/send";
 
 type NotificationJob = {
   job_id: string;
@@ -17,10 +20,13 @@ type NotificationJob = {
   customer_name: string;
   due_on: string;
   amount_cents: number;
-  boleto_url: string;
+  /** Null when the installment has no boleto (reminder sent with the Pix payment link only). */
+  boleto_url: string | null;
   digitable_line: string | null;
   protocol: string;
   reminder_kind: string;
+  /** Payment link token (Pix without login), created by the database for this message; null without the bank Pix. */
+  pay_token: string | null;
 };
 
 function safeSecretMatch(received: string | null, expected: string) {
@@ -55,7 +61,24 @@ function templateKey(job: NotificationJob, channel: "email" | "whatsapp"): Messa
   return `${channel}_overdue`;
 }
 
-function messageFor(job: NotificationJob, channel: "email" | "whatsapp") {
+const brazilHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+const storeBase = () => process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+type PayLinks = { boleto: string | null; pay: string | null };
+
+/** Ways to pay in the message: the registered boleto (HTTPS only) and/or the Pix payment link. One is required. */
+function linksFor(job: NotificationJob): PayLinks {
+  const boleto = job.boleto_url && new URL(job.boleto_url).protocol === "https:" ? job.boleto_url : null;
+  const pay = job.pay_token && storeBase() ? `${storeBase()}/pagar/${job.pay_token}` : null;
+  if (!boleto && !pay) throw new Error(job.boleto_url ? "invalid_boleto_url" : "no_payment_link");
+  return { boleto, pay };
+}
+
+/** Pix link line added when the text (default or custom) does not place {{link_pix}} itself. */
+function withPixLine(body: string, links: PayLinks) {
+  return links.boleto && links.pay && !body.includes(links.pay) ? `${body}\n\nPrefere Pix? Pague sem login: ${links.pay}` : body;
+}
+
+function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks) {
   const key = templateKey(job, channel);
   const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
   const values: MessageValues = {
@@ -64,7 +87,8 @@ function messageFor(job: NotificationJob, channel: "email" | "whatsapp") {
     vencimento: formatDate(job.due_on),
     valor_atualizado: money(job.amount_cents + Math.max(late, 0)),
     encargos: lateSentence(job),
-    link: job.boleto_url,
+    link: links.boleto ?? links.pay ?? "",
+    link_pix: links.pay ?? "",
     linha_digitavel: job.digitable_line ?? "",
     protocolo: job.protocol,
   };
@@ -90,13 +114,16 @@ async function deliverEmail(job: NotificationJob) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("resend_not_configured");
-  const url = new URL(job.boleto_url);
-  if (url.protocol !== "https:") throw new Error("invalid_boleto_url");
-  const message = messageFor(job, "email");
+  const links = linksFor(job);
+  const message = messageFor(job, "email", links);
   const overdue = job.reminder_kind.startsWith("overdue");
-  const link = url.toString();
-  const body = message.body.split(/\n{2,}/).filter((block) => block.trim() !== link).join("\n\n");
-  const finalHtml = emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Abrir boleto", tone: overdue ? "warn" : "brand", note: "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere." });
+  // The boleto stays the button when there is one; otherwise the Pix payment link is.
+  const link = links.boleto ? new URL(links.boleto).toString() : links.pay!;
+  const blocks = message.body.split(/\n{2,}/).filter((block) => block.trim() !== link && block.trim() !== links.pay);
+  const body = withPixLine(blocks.join("\n\n"), links);
+  const finalHtml = links.boleto
+    ? emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Abrir boleto", tone: overdue ? "warn" : "brand", note: "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere." })
+    : emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Pagar com Pix", tone: overdue ? "warn" : "brand", note: "Pague somente pelo link enviado pela CredMaisPay. O link vale por 7 dias. Se já pagou, desconsidere." });
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -118,9 +145,8 @@ async function deliverWhatsApp(job: NotificationJob) {
   const apiKey = process.env.EVOLUTION_API_KEY;
   const instance = process.env.EVOLUTION_INSTANCE;
   if (!baseUrl || !apiKey || !instance) throw new Error("evolution_not_configured");
-  const boleto = new URL(job.boleto_url);
-  if (boleto.protocol !== "https:") throw new Error("invalid_boleto_url");
-  const message = messageFor(job, "whatsapp").body;
+  const links = linksFor(job);
+  const message = withPixLine(messageFor(job, "whatsapp", links).body, links);
   const endpoint = `${baseUrl}/message/sendText/${encodeURIComponent(instance)}`;
   const response = await fetch(endpoint, {
     method: "POST",
@@ -145,6 +171,10 @@ export async function POST(request: Request) {
   // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
+  // Bank Pix available: reminders carry the payment link and installments without a boleto are reminded too.
+  const pixAvailable = Boolean(getBankConfig()) && Boolean(process.env.STORE_HOST);
+  const daytime = brazilHour() >= 8 && brazilHour() < 20;
+  if (daytime) await sendFeeBlockWarnings(admin);
   // LGPD requests near or past the legal deadline alert operator admins once a day.
   const { error: lgpdError } = await admin.rpc("notify_lgpd_due");
   if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
@@ -187,8 +217,12 @@ export async function POST(request: Request) {
   if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
   if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
+  // Promises: a promised day that is over becomes broken or kept, then operators are told about the broken ones.
+  const { error: closeError } = await admin.rpc("close_due_promises");
+  if (closeError) logger.error({ code: closeError.code }, "Failed to close due promises");
   const { error: promiseError } = await admin.rpc("notify_broken_promises");
   if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
+  if (daytime) await sendPromiseReminders(admin, pixAvailable);
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");
@@ -197,9 +231,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ claimed: 0, note: "no_channel_available" });
   }
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
-  const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders");
+  const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders", { p_pix: pixAvailable });
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
-  const { data, error } = await admin.rpc("claim_due_notification_jobs", { p_channels: channels, p_limit: 25 });
+  const { data, error } = await admin.rpc("claim_due_notification_jobs", { p_channels: channels, p_limit: 25, p_pix: pixAvailable });
   if (error) {
     logger.error({ code: error.code }, "Failed to claim notification jobs");
     await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: false, p_error: "claim_failed" });
@@ -271,6 +305,57 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
     await admin.rpc("finish_payment_receipt", { p_receipt_id: receipt.receipt_id, p_success: !errorCode, p_error_code: errorCode });
   }
   return sent;
+}
+
+type PromiseReminder = { contact_id: string; sale_id: string; customer_name: string; phone: string | null; email: string | null; protocol: string; open_cents: number; pay_token: string | null };
+
+/** On the promised day: reminds the customer (contacts already without opt-outs) with the Pix payment link. */
+async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean) {
+  const { data, error } = await admin.rpc("claim_promise_reminders", { p_limit: 50, p_pix: pix });
+  if (error) { logger.warn({ code: error.code }, "Failed to claim promise reminders"); return; }
+  for (const row of (data ?? []) as PromiseReminder[]) {
+    const link = row.pay_token && storeBase() ? `${storeBase()}/pagar/${row.pay_token}` : `${storeBase()}/cliente`;
+    const text = `Olá, ${row.customer_name.split(" ")[0] || "cliente"}! Hoje é o dia combinado com a CredMaisPay para o pagamento da sua compra (protocolo ${row.protocol}). Valor em aberto hoje: ${money(Number(row.open_cents))}.
+
+${row.pay_token ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
+
+${link}
+
+Se já pagou, desconsidere.`;
+    await sendCustomerMessage({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: row.pay_token ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-promessa-${row.contact_id}` });
+  }
+}
+
+type FeeWarning = { fee_id: string; store_id: string; store_name: string; amount_cents: number; block_on: string; days_before: number };
+
+/** Setup fee 5 and 1 day before the block: Pix ready (store-fee-charge), push and e-mail to the store admins. */
+async function sendFeeBlockWarnings(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("claim_store_fee_warnings");
+  if (error) { logger.warn({ code: error.code }, "Failed to claim store fee warnings"); return; }
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
+  for (const row of (data ?? []) as FeeWarning[]) {
+    // The worker reads the fee with the service role (cron); the charge is attached the same way as from the panel.
+    await issueStoreFeeCharge(admin, row.fee_id);
+    const { data: fee } = await admin.from("store_fees").select("pix_copy_paste, charge_expires_at").eq("id", row.fee_id).maybeSingle();
+    const pix = fee?.pix_copy_paste && fee.charge_expires_at && Date.parse(fee.charge_expires_at) > Date.now() ? String(fee.pix_copy_paste) : null;
+    const when = Number(row.days_before) === 1 ? "amanhã" : `em ${row.days_before} dias`;
+    const day = row.block_on.split("-").reverse().join("/");
+    await pushFeeBlockWarning(admin, row.store_id, `Loja será bloqueada ${when}`, `Setup de ${money(Number(row.amount_cents))} em aberto. Pague antes de ${day} para não bloquear.`);
+    if (!apiKey || !from) continue;
+    const { data: members } = await admin.from("user_memberships").select("user_id").eq("store_id", row.store_id).eq("role", "store_admin").eq("active", true);
+    const to = (await Promise.all((members ?? []).map(async (member) => (await admin.auth.admin.getUserById(member.user_id)).data.user?.email))).filter((email): email is string => Boolean(email));
+    if (!to.length) continue;
+    const text = `O setup do sistema da ${row.store_name}, de ${money(Number(row.amount_cents))}, está em aberto. Sem o pagamento, a loja será bloqueada ${when} (${day}): ficam só Mensalidade e Minha conta, sem novos clientes, propostas e vendas.
+
+${pix ? "Pague agora pelo Pix copia e cola abaixo. A baixa e o desbloqueio são automáticos." : "Gere o Pix em Mensalidade. A baixa e o desbloqueio são automáticos."}
+
+${storeBase()}/loja/mensalidade`;
+    await fetch("https://api.resend.com/emails", {
+      method: "POST", signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-bloqueio-${row.fee_id}-${row.days_before}` },
+      body: JSON.stringify({ from, to, subject: `CredMaisPay: a loja será bloqueada ${when}`, html: emailFromText(text, { title: "Setup em aberto", buttonLabel: "Abrir Mensalidade", tone: "warn", code: pix ?? undefined }) }),
+    }).catch(() => null);
+  }
 }
 
 /** Deletes uploads never registered as documents (abandoned or duplicated submissions, older than a day). */

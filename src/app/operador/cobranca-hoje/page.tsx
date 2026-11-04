@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Handshake, Mail, MessageCircle, PhoneCall, Send } from "lucide-react";
 import { sendCollectionNow, sendCollectionToAll } from "@/app/actions/collection-send";
+import { confirmAgreementProposal } from "@/app/actions/wave2";
+import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { CollectionContactForm } from "@/components/billing/collection-contact";
 import { ErrorNote, Metric } from "@/components/ui";
@@ -11,17 +13,29 @@ import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/
 
 type Row = { sale_id: string; application_id: string; store_name: string; customer_name: string; phone: string; overdue_cents: number; overdue_count: number; max_days_late: number; last_contact_at: string | null; promised_on: string | null; broken_promise: boolean; priority: number };
 type Installment = { id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null; digitable_line: string | null };
+type OfferRequest = { id: string; sale_id: string; installment_count: number; part_cents: number; total_cents: number; first_due_on: string; created_at: string; installment_ids: string[] };
 
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
-export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string }> }) {
+export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string }> }) {
   const { client, membership } = await requireOperator();
   const canSend = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   const today = todayInBrazil();
-  const [{ data, error }, { data: policyRow }] = await Promise.all([
+  const [{ data, error }, { data: policyRow }, { data: offerRows }] = await Promise.all([
     client.rpc("collection_queue_today"),
     client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    // Agreement offers the customer asked for in the app: terms already filled in, waiting for a person to confirm.
+    client.from("agreement_proposals").select("id, sale_id, installment_count, part_cents, total_cents, first_due_on, created_at, installment_ids").eq("origin", "customer").eq("status", "accepted").order("created_at").limit(50),
   ]);
+  const offers = (offerRows ?? []) as OfferRequest[];
+  const { data: offerSales } = offers.length ? await client.from("sales").select("id, application_id").in("id", offers.map((row) => row.sale_id)) : { data: [] as { id: string; application_id: string }[] };
+  const { data: offerApps } = offerSales?.length ? await client.from("applications").select("id, protocol, customer_id").in("id", offerSales.map((row) => row.application_id)) : { data: [] as { id: string; protocol: string; customer_id: string }[] };
+  const { data: offerCustomers } = offerApps?.length ? await client.from("customers").select("id, full_name").in("id", offerApps.map((row) => row.customer_id)) : { data: [] as { id: string; full_name: string }[] };
+  const offerContext = (saleId: string) => {
+    const sale = (offerSales ?? []).find((row) => row.id === saleId);
+    const app = (offerApps ?? []).find((row) => row.id === sale?.application_id);
+    return { applicationId: sale?.application_id ?? null, protocol: app?.protocol ?? "", name: (offerCustomers ?? []).find((row) => row.id === app?.customer_id)?.full_name ?? "Cliente" };
+  };
   const rows = (data ?? []) as Row[];
   const policy = readCollectionPolicy(policyRow);
   const { data: installmentRows } = rows.length
@@ -42,10 +56,31 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.cobranca === "permissao" && <ErrorNote>Só o financeiro ou um administrador envia cobrança ao cliente.</ErrorNote>}
     {params.baixa && <div className="info-banner" role="status">Baixa registrada. O repasse da loja foi gerado.</div>}
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje).</ErrorNote>}
+    {params.acordo && <div className="info-banner" role="status">Acordo criado com os termos pedidos pelo cliente. Os boletos do acordo aparecem na venda.</div>}
+    {params.erro === "proposta" && <ErrorNote>Não foi possível criar o acordo: as parcelas mudaram (pagas ou em outro acordo) ou falta permissão do financeiro.</ErrorNote>}
+    {params.proposta === "retirada" && <div className="info-banner" role="status">Pedido de acordo recusado. O cliente pode pedir de novo no app.</div>}
+    {params.erro === "retirar" && <ErrorNote>Informe o motivo (3 a 300 caracteres) para recusar o pedido.</ErrorNote>}
+    {offers.length > 0 && <section className="detail-card collect-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
+      <h2><Handshake size={15} className="mr-1 inline" />Pedidos de acordo pelo app ({offers.length})</h2>
+      <p className="text-muted">O cliente escolheu uma oferta pronta (regras em Configurações). Confira e crie o acordo; a decisão é sua.</p>
+      <ul className="collect-offer-list">{offers.map((offer) => {
+        const info = offerContext(offer.sale_id);
+        return <li key={offer.id}>
+          <div>
+            {info.applicationId ? <Link className="row-title" href={`/operador/solicitacoes/${info.applicationId}#acordo`}>{info.name}</Link> : <strong>{info.name}</strong>}
+            <small>{info.protocol} · {offer.installment_ids.length} parcela(s) vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · 1º vencimento {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small>
+          </div>
+          {canSend && <div className="inline-actions">
+            <form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><button className="button-primary" type="submit">Criar o acordo</button></form>
+            <form action={withdrawAgreementProposal} className="inline-actions"><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value="/operador/cobranca-hoje" /><input name="reason" required minLength={3} maxLength={300} placeholder="Motivo da recusa" aria-label="Motivo da recusa" /><button className="button-secondary" type="submit">Recusar</button></form>
+          </div>}
+        </li>;
+      })}</ul>
+    </section>}
     <section className="metric-grid" aria-label="Resumo">
       <Metric label="Para contatar hoje" value={rows.length} note="clientes com parcela vencida" icon={<PhoneCall size={16} />} accent={rows.length > 0} />
       <Metric label="Em atraso" value={formatCents(total)} note="soma das parcelas vencidas" icon={<PhoneCall size={16} />} />
-      <Metric label="Promessas quebradas" value={broken} note="combinaram e não pagaram" icon={<PhoneCall size={16} />} accent={broken > 0} />
+      <Metric label="Promessas não cumpridas" value={broken} note="combinaram e não pagaram até o fim do dia" icon={<PhoneCall size={16} />} accent={broken > 0} />
     </section>
     {rows.length > 0 && canSend && <form action={sendCollectionToAll} className="detail-card bulk-collect">
       <strong><Send size={15} className="mr-1 inline" />Cobrar todos que ainda não foram contatados hoje</strong>
@@ -66,7 +101,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         <div className="collect-main">
           <Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.customer_name}</Link>
           <small>{row.store_name} · {Number(row.overdue_count)} parcela(s) · {row.max_days_late} dia(s) de atraso · {formatCents(Number(row.overdue_cents))}</small>
-          <small>{row.broken_promise && row.promised_on ? `Promessa quebrada (${formatDay(row.promised_on)})` : row.promised_on ? `Promessa para ${formatDay(row.promised_on)}` : row.last_contact_at ? `Último contato ${formatDateTime(row.last_contact_at)}` : "Nunca contatado"}</small>
+          <small>{row.broken_promise && row.promised_on ? `Promessa não cumprida (${formatDay(row.promised_on)})` : row.promised_on ? `Promessa para ${formatDay(row.promised_on)}` : row.last_contact_at ? `Último contato ${formatDateTime(row.last_contact_at)}` : "Nunca contatado"}</small>
         </div>
         <div className="inline-actions">
           <form action={sendCollectionNow} className="inline-actions">
