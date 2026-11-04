@@ -93,13 +93,13 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 
 1. Checklist de análise por solicitação, com itens conferidos registrados (M).
 2. Visualizador de documentos ao lado da ficha (M).
-3. Atalhos de teclado e "próxima da fila" após decidir (P).
+3. Atalhos de teclado e "próxima da fila" após decidir (feito: a/x/i/d/n na análise em sequência, sem enviar a decisão) (P).
 4. Modelos de motivo para recusa e pedido de informação (P).
 5. Meta de tempo de análise com indicador por operador (M).
 6. Visão 360 do CPF em todas as lojas (somente leitura) (M).
 7. Ações em lote: boletos, baixas, reenvio de repasses (M).
-8. Saúde do sistema (feito) com histórico das últimas falhas (P).
-9. Auditoria com exportação CSV (P).
+8. Saúde do sistema (feito) com histórico das últimas falhas (feito) (P).
+9. Auditoria com exportação CSV (feito: todas as páginas, filtros rápidos Dinheiro/Crédito/Acesso) (P).
 10. Dupla confirmação e alerta ao mudar a conta de recebimento da loja (P).
 11. Atribuição de solicitação a um operador específico (M).
 12. Comentários internos na solicitação (não visíveis à loja) (P).
@@ -136,18 +136,28 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 43. E-mail: verificação de domínio e taxa de entrega (P).
 44. Painel gerencial com comparação entre períodos (P).
 45. Exportação do painel gerencial em CSV/PDF (P).
-46. Gráficos de aprovação e inadimplência ao longo do tempo (M).
+46. Gráficos de aprovação e inadimplência ao longo do tempo (feito: painel gerencial, safra, ficha da loja e repasses) (M).
 47. Busca global no painel do operador (M).
 48. Modo escuro (M).
 49. Ajuda interna com o procedimento de cada tela (P).
 50. Treinamento: ambiente de demonstração com dados fictícios (M).
+
+### Painel do operador: onda de conciliação e números exatos (feito)
+
+- Webhook do banco grava o valor da cobrança consultada na API (Pix) e marca divergência com o corpo; o evento guarda cobrança e valor.
+- Conciliação: cobrança desconhecida, pago em duplicidade, pagamento não baixado, confirmação de repasse sem par e repasse parado; "Marcar como conferido" (financeiro) com nota e auditoria; exportação CSV; contagens na Saúde, na Caixa de entrada e no Painel gerencial.
+- Exportações sem corte em 1000 linhas: auditoria, montar relatório, vencidas, modelos do lote, lojas e repasses.
+- Totais no banco: safra e provisão dos Relatórios financeiros, vendas do mês nos Indicadores, tempo de análise por operador.
+- Repasses: valores por situação, gráfico mensal, aviso de repasse parado, filtro por período e busca por protocolo/cliente, CSV.
+- Gráficos mês a mês: vendido e taxa de aprovação (painel), atraso 30+ por safra, vendido e vencido da loja.
+- Cancelamentos com resumo; Saúde com horário da verificação e botão Atualizar; estados vazios que explicam o próximo passo.
 
 ## Cobrança e financeiro: 50 melhorias
 
 1. Régua de cobrança configurável (feito: dias; canais seguem e-mail e WhatsApp) (M).
 2. Segunda via automática ao vencer (M, B).
 3. Repasse em lote diário por loja (M, B).
-4. Tela de conciliação de webhooks e eventos pendentes (M).
+4. Tela de conciliação de webhooks e eventos pendentes (feito: /operador/conciliacao, com conferência auditada e CSV) (M).
 5. Estorno e devolução com motivo (M, B).
 6. Previsão de caixa da CredMaisPay em 30/60/90 dias (M).
 7. Segurar repasse quando a conta da loja mudou há menos de 24 h (P).
@@ -184,7 +194,7 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 38. Calendário de vencimentos por loja (P).
 39. Cobrança de entrada por boleto além do Pix (M, B).
 40. Expiração e renovação automática do Pix da entrada (P).
-41. Conferência de duplicidade de pagamento (M).
+41. Conferência de duplicidade de pagamento (feito: lista "Pago em duplicidade" na conciliação e na saúde) (M).
 42. Devolução automática de pagamento em duplicidade (G, B).
 43. Relatório de vendas canceladas e motivos (P).
 44. Tabela de inadimplência por loja com tendência (P).

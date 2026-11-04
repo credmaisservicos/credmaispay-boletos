@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Banknote, CheckCircle2, Clock3, Download, TrendingUp } from "lucide-react";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { Banknote, CheckCircle2, Clock3, Download, Scale, TrendingUp } from "lucide-react";
+import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { addDays } from "@/lib/ui/dates";
@@ -29,12 +29,15 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const since = addDays(todayInBrazil(), -period.days);
   // All aggregation happens in the database function (responses are capped at max_rows).
   const previousSince = addDays(since, -period.days);
-  const [{ data, error }, { data: wider }, { data: decisions }, { data: team }] = await Promise.all([
+  const [{ data, error }, { data: wider }, { data: reviewTimes }, { data: team }, { data: series }, { data: reconciliation }] = await Promise.all([
     client.rpc("operator_dashboard", { p_since: since }),
     // Previous period = (since - days .. since): the wider window minus the current one.
     client.rpc("operator_dashboard", { p_since: previousSince }),
-    selectAllPages<{ operator_id: string; application_id: string; created_at: string }>((from, to) => client.from("application_decisions").select("operator_id, application_id, created_at").gte("created_at", `${since}T00:00:00-03:00`).order("id").range(from, to)),
+    // Analysis time per operator: first decision of each request minus its submission (computed in the database).
+    client.rpc("operator_review_times", { p_since: since }),
     client.rpc("operator_team"),
+    client.rpc("operator_monthly_series", { p_months: 12, p_store_id: null }),
+    client.rpc("operator_reconciliation_summary"),
   ]);
   const rows = ((data ?? []) as StoreRow[]).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && /_cents$|^(applications|approved|rejected|cancelled|sales)$/.test(key) ? Number(value) : value])) as StoreRow);
   const total = (key: keyof StoreRow) => rows.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
@@ -47,20 +50,10 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     const label = money ? formatCents(Math.abs(diff)) : String(Math.abs(diff));
     return `${diff >= 0 ? "+" : "−"}${label} vs. período anterior`;
   };
-  // Analysis time per operator: first decision of each request minus its submission.
-  const firstDecision = new Map<string, { operator: string; at: string }>();
-  for (const row of [...(decisions ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at))) if (!firstDecision.has(row.application_id)) firstDecision.set(row.application_id, { operator: row.operator_id, at: row.created_at });
-  const { data: submitted } = await selectByIds<{ id: string; submitted_at: string | null; created_at: string }>(client, "applications", "id, submitted_at, created_at", [...firstDecision.keys()]);
-  const perOperator = new Map<string, { count: number; minutes: number }>();
-  for (const app of submitted) {
-    const decision = firstDecision.get(app.id)!;
-    const minutesTaken = (Date.parse(decision.at) - Date.parse(app.submitted_at ?? app.created_at)) / 60000;
-    if (minutesTaken < 0) continue;
-    const current = perOperator.get(decision.operator) ?? { count: 0, minutes: 0 };
-    perOperator.set(decision.operator, { count: current.count + 1, minutes: current.minutes + minutesTaken });
-  }
   const operatorEmail = new Map(((team ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
-  const operatorRows = [...perOperator.entries()].map(([id, value]) => ({ id, name: operatorEmail.get(id) ?? "Operador", count: value.count, avg: value.minutes / value.count })).sort((a, b) => b.count - a.count);
+  const operatorRows = ((reviewTimes ?? []) as { operator_id: string; decisions: number; avg_minutes: number | null }[]).map((row) => ({ id: row.operator_id, name: operatorEmail.get(row.operator_id) ?? "Operador", count: Number(row.decisions), avg: row.avg_minutes == null ? null : Number(row.avg_minutes) }));
+  const months = ((series ?? []) as { month: string; applications: number; approved: number; rejected: number; sales: number; sold_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), approved: Number(row.approved), rejected: Number(row.rejected), sold: Number(row.sold_cents) }));
+  const exceptions = ((reconciliation ?? []) as { item_count: number; amount_cents: number }[]).reduce((sum, row) => ({ count: sum.count + Number(row.item_count), amount: sum.amount + Number(row.amount_cents) }), { count: 0, amount: 0 });
   const bySales = [...rows].filter((row) => row.sold_cents > 0).sort((a, b) => b.sold_cents - a.sold_cents).slice(0, 5);
   const byOverdue = [...rows].filter((row) => row.open_cents > 0).sort((a, b) => b.overdue_cents / b.open_cents - a.overdue_cents / a.open_cents).slice(0, 5);
   const decided = total("approved") + total("rejected");
@@ -80,12 +73,18 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       <Metric label="Vendido" value={formatCents(total("sold_cents"))} note={`${total("sales")} venda(s) · ${delta("sold_cents", true)}`} icon={<TrendingUp size={16} />} />
       <Metric label="Recebido pela CredMaisPay" value={formatCents(total("received_cents"))} note={`retido pela CredMaisPay (acréscimo + comissão): ${formatCents(total("credmais_share_cents"))}`} icon={<Banknote size={16} />} />
     </section>
-    <section className="metric-grid" aria-label="Saldos atuais">
+    <section className="metric-grid is-five" aria-label="Saldos atuais">
       <Metric label="Em aberto (parcelas)" value={formatCents(total("open_cents"))} note="todas as lojas" icon={<Clock3 size={16} />} href="/operador/cobrancas" />
       <Metric label="Vencido" value={formatCents(total("overdue_cents"))} note={`${percent(total("overdue_cents"), total("open_cents"))} do saldo em aberto`} icon={<Clock3 size={16} />} href="/operador/vencidas" />
       <Metric label="Repasses a enviar" value={formatCents(total("payout_pending_cents"))} note="pendentes, em processamento ou com falha" icon={<Banknote size={16} />} href="/operador/repasses" />
       <Metric label="Repassado no período" value={formatCents(total("payout_completed_cents"))} note="concluídos" icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
+      <Metric label="Exceções de dinheiro" value={exceptions.count} note={exceptions.count ? `${formatCents(exceptions.amount)} a conferir na conciliação` : "nada a conferir"} icon={<Scale size={16} />} accent={exceptions.count > 0} href="/operador/conciliacao" />
     </section>
+
+    <div className="settings-columns mb-3">
+      <section className="panel p-4"><MonthBars title="Vendido por mês" caption="Vendas não canceladas, últimos 12 meses" points={months.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
+      <section className="panel p-4"><MonthBars title="Taxa de aprovação por mês" caption="Aprovadas ÷ (aprovadas + recusadas), pelo mês de envio" points={months.map((row) => { const rate = row.approved + row.rejected ? Math.round(row.approved / (row.approved + row.rejected) * 1000) / 10 : 0; return { key: row.key, label: row.label, value: rate, display: row.approved + row.rejected ? `${String(rate).replace(".", ",")}% (${row.approved}/${row.approved + row.rejected})` : "sem decisões" }; })} /></section>
+    </div>
 
     <div className="settings-columns mb-3">
       <section className="panel">

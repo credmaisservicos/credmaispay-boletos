@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
+import { reviewReconciliationItem } from "@/app/actions/reconciliation";
+import { retryStorePayout } from "@/app/actions/payments";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
+import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
+import { formatCents, formatDateTime } from "@/lib/ui/labels";
+
+const ICONS = { unknown_charge: <AlertTriangle size={16} />, duplicate_payment: <Copy size={16} />, payment_problem: <Banknote size={16} />, payout_event: <Unlink size={16} />, payout_stuck: <Loader2 size={16} /> };
+
+const ERRORS: Record<string, string> = {
+  permissao: "Só o financeiro ou um administrador marca exceções como conferidas.",
+  nota: "Escreva o que foi feito (de 3 a 500 caracteres).",
+  sumiu: "Este item não está mais em aberto. A lista foi atualizada.",
+  conferir: "Não foi possível registrar a conferência. Tente de novo.",
+};
+
+export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string }> }) {
+  const { client, membership } = await requireOperator();
+  const params = await searchParams;
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const kind = isReconciliationKind(params.tipo) ? params.tipo : null;
+  const [{ data: summary, error: summaryError }, { data, error }] = await Promise.all([
+    client.rpc("operator_reconciliation_summary"),
+    client.rpc("operator_reconciliation", { p_kind: kind, p_limit: 200 }),
+  ]);
+  const totals = new Map(((summary ?? []) as { kind: string; item_count: number; amount_cents: number }[]).map((row) => [row.kind, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
+  const open = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.count ?? 0), 0);
+  const rows = (data ?? []) as ReconciliationRow[];
+  const shown = kind ? totals.get(kind)?.count ?? rows.length : open;
+
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Conciliação</h1><p>Dinheiro que entrou ou saiu e não fechou sozinho: pagamentos sem dono, em duplicidade ou abaixo do devido e repasses sem confirmação. Nada aqui muda saldo; confira no extrato do banco e registre o que foi feito.</p></div>
+      <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+    {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
+    {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
+    {(summaryError || error) && <ErrorNote>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
+
+    <section className="metric-grid is-five" aria-label="Exceções em aberto">
+      {RECONCILIATION_KIND_KEYS.map((key) => {
+        const total = totals.get(key) ?? { count: 0, amount: 0 };
+        return <Metric key={key} label={RECONCILIATION_KINDS[key].label} value={total.count} note={total.amount ? formatCents(total.amount) : "nada em aberto"} icon={ICONS[key]} accent={total.count > 0} href={`/operador/conciliacao?tipo=${key}`} />;
+      })}
+    </section>
+
+    <section className="panel">
+      <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Mostra até 200 por vez."}</p></div><span className="count-pill">{shown}</span></div>
+      <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: totals.get(key)?.count ?? 0 }))]} />
+      {!error && rows.length === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="table-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[980px]">
+        <thead><tr><th>Tipo</th><th>Quando</th><th>Loja</th><th>Referência</th><th className="is-money">Valor</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody>{rows.map((row) => <tr key={`${row.kind}-${row.ref}`}>
+          <td><strong className="block">{RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}</strong></td>
+          <td className="text-muted">{row.happened_at ? formatDateTime(row.happened_at) : "—"}</td>
+          <td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : <span className="text-muted">Não identificada</span>}</td>
+          <td><code className="recon-ref">{row.charge_id ?? row.ref}</code>{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" && <small>evento anterior à conciliação (sem cobrança gravada)</small>}</td>
+          <td className="is-money font-bold">{row.amount_cents ? formatCents(Number(row.amount_cents)) : "—"}</td>
+          <td className="text-muted">{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : outcomeLabel(row.outcome)}</td>
+          <td>{row.kind === "payout_stuck"
+            ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
+            : canFinance
+              ? <details className="cancel-details recon-review"><summary>Marcar como conferido</summary>
+                <form action={reviewReconciliationItem} className="boleto-form">
+                  <input type="hidden" name="kind" value={row.kind} /><input type="hidden" name="ref" value={row.ref} />
+                  <div className="form-field"><label htmlFor={`note-${row.ref}`}>O que foi feito</label>
+                    <textarea id={`note-${row.ref}`} name="note" required minLength={3} maxLength={500} rows={2} placeholder="Ex.: devolvido ao cliente por Pix em 04/11" /></div>
+                  <button className="button-secondary !min-h-9" type="submit">Registrar conferência</button>
+                </form></details>
+              : <small className="text-muted">Financeiro confere</small>}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </section>
+    <p className="page-footnote">Conferir não move dinheiro: só registra, na auditoria, quem conferiu e o que foi feito (devolução, baixa manual, crédito). Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
+  </div>;
+}

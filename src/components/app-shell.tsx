@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -63,6 +63,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       { label: "Cobrança e financeiro", items: [
         ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }, { href: "/operador/cobrancas/lote", label: "Em lote" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
         ...page("/operador/repasses", "Repasses", Banknote),
+        ...page("/operador/conciliacao", "Conciliação", Scale),
         ...page("/operador/fechamento", "Fechamento do mês", ScrollText),
       ] },
       { label: "Lojas", items: [

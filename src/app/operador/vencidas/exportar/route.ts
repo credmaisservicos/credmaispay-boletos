@@ -1,7 +1,7 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { csvDay, csvMoney, csvResponse } from "@/lib/csv";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { todayInBrazil } from "@/lib/ui/labels";
 
@@ -11,8 +11,9 @@ export async function GET() {
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
   const today = todayInBrazil();
   const [{ data, error }, { data: settings }] = await Promise.all([
-    context.client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, boleto_url")
-      .not("status", "in", "(paid,cancelled)").lt("due_on", today).order("due_on").limit(5000),
+    // Paged reads: one request returns at most 1000 rows.
+    selectAllPages<{ id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>((start, end) => context.client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, boleto_url")
+      .not("status", "in", "(paid,cancelled)").lt("due_on", today).order("due_on").order("id").range(start, end)),
     context.client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });

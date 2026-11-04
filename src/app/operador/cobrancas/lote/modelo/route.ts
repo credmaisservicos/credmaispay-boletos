@@ -1,5 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -14,10 +14,13 @@ export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
   const kind = new URL(request.url).searchParams.get("tipo") === "baixas" ? "baixas" : "boletos";
-  let query = context.client.from("installments").select("id, sale_id, store_id, installment_number, due_on, amount_cents, status, boleto_url")
-    .not("status", "in", "(paid,cancelled)").is("agreement_id", null).order("due_on").limit(5000);
-  if (kind === "boletos") query = query.is("boleto_url", null);
-  const { data, error } = await query;
+  // Paged reads: one request returns at most 1000 rows.
+  const { data, error } = await selectAllPages<{ id: string; sale_id: string; store_id: string; installment_number: number; due_on: string; amount_cents: number }>((start, end) => {
+    let query = context.client.from("installments").select("id, sale_id, store_id, installment_number, due_on, amount_cents, status, boleto_url")
+      .not("status", "in", "(paid,cancelled)").is("agreement_id", null);
+    if (kind === "boletos") query = query.is("boleto_url", null);
+    return query.order("due_on").order("id").range(start, end);
+  });
   if (error) return new Response("Não foi possível gerar o modelo.", { status: 500 });
   const rows = data ?? [];
   const [sales, { data: stores }] = await Promise.all([

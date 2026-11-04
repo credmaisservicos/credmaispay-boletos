@@ -1,7 +1,8 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { csvDateTime, csvResponse } from "@/lib/csv";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS } from "@/lib/ui/labels";
+import { auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -10,13 +11,18 @@ export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
   const params = new URL(request.url).searchParams;
-  let query = context.client.from("audit_events").select("store_id, application_id, actor_id, event_type, details, created_at").order("created_at", { ascending: false }).limit(10000);
-  const store = params.get("loja"), type = params.get("tipo"), from = params.get("de"), to = params.get("ate");
-  if (store && /^[0-9a-f-]{36}$/i.test(store)) query = query.eq("store_id", store);
-  if (type && AUDIT_EVENT_LABELS[type]) query = query.eq("event_type", type);
-  if (from && DAY.test(from)) query = query.gte("created_at", `${from}T00:00:00-03:00`);
-  if (to && DAY.test(to)) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
-  const { data, error } = await query;
+  const store = params.get("loja"), type = params.get("tipo"), from = params.get("de"), to = params.get("ate"), person = params.get("pessoa"), group = params.get("grupo");
+  // Paged reads: one request returns at most 1000 rows.
+  const { data, error } = await selectAllPages<{ store_id: string | null; application_id: string | null; actor_id: string | null; event_type: string; details: unknown; created_at: string }>((start, end) => {
+    let query = context.client.from("audit_events").select("store_id, application_id, actor_id, event_type, details, created_at");
+    if (store && /^[0-9a-f-]{36}$/i.test(store)) query = query.eq("store_id", store);
+    if (type && AUDIT_EVENT_LABELS[type]) query = query.eq("event_type", type);
+    else if (isAuditGroup(group)) query = query.in("event_type", auditGroupTypes(group));
+    if (person && /^[0-9a-f-]{36}$/i.test(person)) query = query.eq("actor_id", person);
+    if (from && DAY.test(from)) query = query.gte("created_at", `${from}T00:00:00-03:00`);
+    if (to && DAY.test(to)) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
+    return query.order("created_at", { ascending: false }).order("id").range(start, end);
+  }, 10_000);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = data ?? [];
   const [{ data: stores }, { data: apps }] = await Promise.all([

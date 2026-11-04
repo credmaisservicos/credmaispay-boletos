@@ -17,6 +17,7 @@ import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
 import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
 import { Metric } from "@/components/ui";
+import { MonthBars } from "@/components/month-bars";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
@@ -57,13 +58,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
   // Totals are summed in the database: the API caps lists at 1000 rows, which made big stores look smaller.
-  const [{ data: controls }, { data: money }, { data: blockHistory }] = await Promise.all([
+  const [{ data: controls }, { data: money }, { data: blockHistory }, { data: monthly }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
     client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; open_count: number; open_cents: number; overdue_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
+    client.rpc("operator_monthly_series", { p_months: 12, p_store_id: id }),
   ]);
   const openCents = Number(money?.open_cents ?? 0), overdueCents = Number(money?.overdue_cents ?? 0), soldCents = Number(money?.sold_cents ?? 0);
   const paidOut = Number(money?.paid_out_cents ?? 0), toPay = Number(money?.to_pay_cents ?? 0);
+  const storeMonths = ((monthly ?? []) as { month: string; sold_cents: number; overdue_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), sold: Number(row.sold_cents), overdue: Number(row.overdue_cents) }));
   const unblockActive = Boolean(controls?.unblocked_until && controls.unblocked_until >= today);
   const openFee = (fees ?? []).find((fee) => fee.status === "open");
   const lastFee = (fees ?? []).at(-1);
@@ -107,6 +110,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
         <Metric label="Repasses" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
       </section>
+      <div className="settings-columns mb-3">
+        <section className="panel p-4"><MonthBars title="Vendido por mês" caption="Vendas não canceladas da loja, últimos 12 meses" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
+        <section className="panel p-4"><MonthBars title="Vencido por mês de vencimento" caption="Parcelas em aberto hoje, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} /></section>
+      </div>
       {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo envio.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}

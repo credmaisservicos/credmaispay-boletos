@@ -2,7 +2,6 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { selectAllPages } from "@/lib/queries/batch";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -35,8 +34,9 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
   const risk = (concentration ?? []) as { store_id: string; name: string; open_cents: number; share: number }[];
   const { data: goalRow } = await client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle();
-  const { data: monthSales } = await selectAllPages<{ sale_amount_cents: number }>((from, to) => client.from("sales").select("sale_amount_cents").neq("status", "cancelled").gte("created_at", monthStart()).order("id").range(from, to));
-  const monthCents = (monthSales ?? []).reduce((sum, row) => sum + Number(row.sale_amount_cents), 0);
+  // Summed in the database: one API request returns at most 1000 rows.
+  const { data: monthSales } = await client.rpc("sales_since_summary", { p_since: monthStart(), p_store_id: null }).maybeSingle<{ sale_count: number; amount_cents: number }>();
+  const monthCents = Number(monthSales?.amount_cents ?? 0);
   const { day, daysInMonth } = monthProgress();
   const projected = Math.round(monthCents / Math.max(1, day) * daysInMonth);
   const goal = goalRow?.operation_goal_cents ? Number(goalRow.operation_goal_cents) : null;

@@ -33,16 +33,26 @@ export async function POST(request: Request) {
 
   if (type === "charge.paid") {
     const chargeId = text(data.chargeId);
-    const amountCents = amountToCents(data.amount, "cents");
-    if (!chargeId || !Number.isSafeInteger(amountCents) || amountCents <= 0) return NextResponse.json({ error: "invalid_event" }, { status: 400 });
+    const bodyCents = amountToCents(data.amount, "cents");
+    if (!chargeId || !Number.isSafeInteger(bodyCents) || bodyCents <= 0) return NextResponse.json({ error: "invalid_event" }, { status: 400 });
+    let amountCents = bodyCents;
+    let amountDiffers = false;
 
     // Pix charges are re-checked at the API before releasing anything, as the bank recommends.
+    // The amount recorded is the one the API reports for the charge, not the one in the body.
     if (data.method === "PIX") {
       try {
         const charge = await getPixCharge(config, chargeId);
         if (charge.status !== "paid") {
           logger.warn({ eventId, status: charge.status }, "Bank webhook charge not paid on confirmation");
           return NextResponse.json({ outcome: "not_confirmed" }, { status: 409 });
+        }
+        const apiCents = amountToCents(charge.amount, "reais");
+        if (Number.isSafeInteger(apiCents) && apiCents > 0) {
+          amountDiffers = apiCents !== bodyCents;
+          amountCents = apiCents;
+        } else {
+          logger.warn({ eventId }, "Bank charge amount unreadable; using the webhook amount");
         }
       } catch {
         return NextResponse.json({ error: "confirmation_unavailable" }, { status: 503 });
@@ -63,6 +73,10 @@ export async function POST(request: Request) {
     if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "duplicate", "already_paid"].includes(String(outcome))) {
       logger.warn({ eventId, outcome }, "Bank payment needs operator review");
       await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: String(outcome), p_amount_cents: amountCents });
+    }
+    if (amountDiffers) {
+      logger.warn({ eventId, bodyCents, amountCents }, "Bank webhook amount differs from the charge");
+      await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: `webhook_amount_differs:${bodyCents}`, p_amount_cents: amountCents });
     }
     return NextResponse.json({ outcome });
   }
