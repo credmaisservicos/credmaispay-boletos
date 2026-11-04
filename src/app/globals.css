@@ -1093,6 +1093,8 @@ details > summary { font-size: 11px; }
 .capp-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: rgb(255 255 255 / 0.92); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--c-line); }
 .capp-logo-small { width: 112px; height: auto; }
 .capp-top-actions { display: flex; align-items: center; gap: 6px; }
+/* Narrow phones: the install chip does not fit next to the other controls (the home card offers install). */
+@media (max-width: 440px) { .capp-top-actions .capp-install-chip { display: none; } .capp-top-actions { gap: 2px; } }
 .capp-link-button { display: grid; place-items: center; width: 40px; height: 40px; background: none; border: 0; border-radius: 12px; color: var(--c-muted); cursor: pointer; }
 .capp-link-button:hover { background: var(--c-bg); }
 .capp-install-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--c-soft, #eef4ff); color: var(--c-brand, #0867f2); font-size: 13px; font-weight: 700; cursor: pointer; }

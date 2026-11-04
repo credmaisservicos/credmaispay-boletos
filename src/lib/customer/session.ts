@@ -13,7 +13,11 @@ export const CUSTOMER_SESSION_DAYS = 30;
 export const newSessionToken = () => randomBytes(32).toString("base64url");
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 /** Login code hash bound to the CPF with a server secret (the browser never sees or chooses it). */
-export const loginCodeHash = (cpf: string, code: string) => createHmac("sha256", process.env.CRON_SECRET ?? process.env.SUPABASE_SECRET_KEY ?? "").update(`cliente:${cpf}:${code}`).digest("hex");
+export const loginCodeHash = (cpf: string, code: string) => {
+  const secret = process.env.CRON_SECRET || process.env.SUPABASE_SECRET_KEY;
+  if (!secret) throw new Error("CRON_SECRET or SUPABASE_SECRET_KEY is required to sign login codes.");
+  return createHmac("sha256", secret).update(`cliente:${cpf}:${code}`).digest("hex");
+};
 
 export async function customerToken() {
   const value = (await cookies()).get(CUSTOMER_COOKIE)?.value ?? "";
@@ -68,7 +72,7 @@ export type OpenItem = { purchase: CustomerPurchase; key: string; label: string;
 export function openItems(overview: CustomerOverview): OpenItem[] {
   return overview.purchases.filter((purchase) => purchase.status !== "cancelled").flatMap((purchase): Omit<OpenItem, "key">[] => [
     ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
-      ? [{ purchase, label: "Entrada", due_on: purchase.created_at.slice(0, 10), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
+      ? [{ purchase, label: "Entrada", due_on: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(purchase.created_at)), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
       .map((item) => ({ purchase, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "open")

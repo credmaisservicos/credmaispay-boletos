@@ -3,6 +3,8 @@ import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 const day = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(value.length === 10 ? `${value}T12:00:00-03:00` : value));
+/** Year of a timestamp in Brazil (a payment at 22h on Dec 31 belongs to that year, not to the next one in UTC). */
+const brYear = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)).slice(0, 4);
 const cpfText = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 
 /**
@@ -37,10 +39,14 @@ export async function GET(request: Request) {
     const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
     const agreementOpen = (purchase.agreement?.installments ?? []).some((item) => item.status === "open");
     if (open.length || agreementOpen || purchase.status === "cancelled") return new Response("A declaração de quitação fica disponível quando todas as parcelas estiverem pagas.", { status: 409 });
-    const paid = purchase.installments.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
+    // Only what was actually paid: installments marked paid (renegotiated or cancelled ones are not), the agreement and the entry.
+    const paidInstallments = purchase.installments.filter((item) => item.status === "paid");
+    const paidAgreement = (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid");
+    const entry = purchase.entry_status === "paid" ? Number(purchase.entry_cents) : 0;
+    const paid = paidInstallments.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0) + paidAgreement.reduce((sum, item) => sum + Number(item.amount_cents), 0);
     return respond(textPdf({
       title: "Declaração de quitação",
-      body: `Declaramos, para os devidos fins, que ${overview.name}, CPF ${cpfText(overview.cpf)}, quitou integralmente a compra "${purchase.product}" realizada na ${purchase.store} em ${day(purchase.created_at)}, protocolo ${purchase.protocol}, no crediário administrado pela ${support}.\n\nParcelas pagas: ${purchase.installment_count}\nTotal pago nas parcelas: ${money(paid)}\n\nNada mais é devido em relação a esta compra.`,
+      body: `Declaramos, para os devidos fins, que ${overview.name}, CPF ${cpfText(overview.cpf)}, quitou integralmente a compra "${purchase.product}" realizada na ${purchase.store} em ${day(purchase.created_at)}, protocolo ${purchase.protocol}, no crediário administrado pela ${support}.\n\n${entry ? `Entrada paga: ${money(entry)}\n` : ""}Parcelas pagas: ${paidInstallments.length}${paidAgreement.length ? ` · parcelas do acordo pagas: ${paidAgreement.length}` : ""}\nTotal pago nas parcelas: ${money(paid)}\n\nNada mais é devido em relação a esta compra.`,
       footer,
     }), `quitacao-${purchase.protocol}.pdf`);
   }
@@ -58,8 +64,8 @@ export async function GET(request: Request) {
   if (kind === "extrato") {
     const year = Number(url.searchParams.get("ano")) || new Date().getFullYear();
     const rows = overview.purchases.flatMap((purchase) => [
-      ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at?.startsWith(String(year))).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  parcela ${item.number}/${purchase.installment_count}  ${money(item.paid_amount_cents ?? item.amount_cents)}`, cents: Number(item.paid_amount_cents ?? item.amount_cents) })),
-      ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at?.startsWith(String(year))).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  acordo ${item.number}  ${money(item.amount_cents)}`, cents: Number(item.amount_cents) })),
+      ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at && brYear(item.paid_at) === String(year)).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  parcela ${item.number}/${purchase.installment_count}  ${money(item.paid_amount_cents ?? item.amount_cents)}`, cents: Number(item.paid_amount_cents ?? item.amount_cents) })),
+      ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at && brYear(item.paid_at) === String(year)).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  acordo ${item.number}  ${money(item.amount_cents)}`, cents: Number(item.amount_cents) })),
     ]).sort((a, b) => a.at.localeCompare(b.at));
     const total = rows.reduce((sum, row) => sum + row.cents, 0);
     return respond(textPdf({

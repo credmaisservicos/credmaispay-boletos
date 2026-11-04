@@ -25,7 +25,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const extras = await customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: (await customerToken())!, p_sale_id: saleId });
   const warrantyEnd = extras?.delivered_on && extras.warranty_months ? addMonths(extras.delivered_on, extras.warranty_months) : null;
   const timeline = [
-    { at: purchase.created_at.slice(0, 10), text: `Compra na ${purchase.store}` },
+    { at: localDay(purchase.created_at), text: `Compra na ${purchase.store}` },
     ...(extras?.entry_paid_at ? [{ at: localDay(extras.entry_paid_at), text: "Entrada paga" }] : []),
     ...(extras?.contract_accepted_at ? [{ at: localDay(extras.contract_accepted_at), text: "Contrato aceito" }] : []),
     ...(extras?.delivered_on ? [{ at: extras.delivered_on, text: "Produto entregue" }] : extras?.scheduled_on ? [{ at: extras.scheduled_on, text: "Entrega agendada" }] : []),
@@ -69,7 +69,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
     {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
 
-    {entryPending && <PayCard title="Entrada" due_on={purchase.created_at.slice(0, 10)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
+    {entryPending && <PayCard title="Entrada" due_on={localDay(purchase.created_at)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
 
     <section className="capp-section">
       <div className="capp-section-head"><h2>Parcelas</h2><span className="capp-muted">pague qualquer uma, quando quiser</span></div>

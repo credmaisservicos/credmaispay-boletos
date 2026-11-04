@@ -5,6 +5,7 @@ import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 
@@ -88,7 +89,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Solicitações</h1><p>Pesquise por nome, CPF ou protocolo. Os dados são limitados à sua loja.</p></div>
-      <div className="inline-actions"><a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a><Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} /> Nova solicitação</Link></div>
+      <div className="inline-actions">{storeCan(membership, "vender") && <a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a>}<Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{allRows.length}</span></div>

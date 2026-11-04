@@ -4,6 +4,7 @@ import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { searchTerm } from "@/lib/queries/applications";
 import { selectByIds } from "@/lib/queries/batch";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf, hidePhone } from "@/lib/ui/masks";
 
@@ -11,7 +12,8 @@ import { hideCpf, hidePhone } from "@/lib/ui/masks";
 const sixMonthsAgo = (today: string) => { const date = new Date(`${today}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - 6); return date.toISOString().slice(0, 10); };
 
 export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string }> }) {
-  const { client, storeId, storeName } = await requireStore();
+  const { client, storeId, storeName, membership } = await requireStore();
+  const canExport = storeCan(membership, "vender") && storeCan(membership, "financeiro");
   const params = await searchParams;
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
@@ -67,7 +69,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link><a className="button-secondary" href={`/loja/clientes/exportar${rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : ""}`}><Download size={14} /> Exportar CSV</a></div></div>
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : ""}`}><Download size={14} /> Exportar CSV</a>}</div></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja, em ordem alfabética</p></div><span className="count-pill">{matched.length}</span></div>
       <form method="get" className="search-form" role="search">
