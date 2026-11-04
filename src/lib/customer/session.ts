@@ -66,7 +66,7 @@ export async function requireCustomerOverview() {
   return overview;
 }
 
-export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null };
+export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null; /** Installment number (payable by Pix in the app); absent for entries and agreements. */ number?: number };
 
 /** Everything the customer can pay now (pending entry, installments, agreement), by due date. */
 export function openItems(overview: CustomerOverview): OpenItem[] {
@@ -74,7 +74,7 @@ export function openItems(overview: CustomerOverview): OpenItem[] {
     ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
       ? [{ purchase, label: "Entrada", due_on: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(purchase.created_at)), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
-      .map((item) => ({ purchase, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
+      .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "open")
       .map((item) => ({ purchase, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, due_on: item.due_on, amount_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
   ]).map((item) => ({ ...item, key: `${item.purchase.sale_id}-${item.label}` })).sort((a, b) => a.due_on.localeCompare(b.due_on));

@@ -62,7 +62,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       {items.length === 0 && <div className="capp-empty"><span>🎉</span><strong>Tudo em dia!</strong><small>Você não tem parcelas em aberto.</small></div>}
       {items.map((item, index) => <PayCard key={item.key} highlight={index === 0} title={item.label} subtitle={item.purchase.product}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
-        boleto_url={item.boleto_url} digitable_line={item.digitable_line} pix={item.pix} today={overview.today} />)}
+        boleto_url={item.boleto_url} digitable_line={item.digitable_line} pix={item.pix} today={overview.today} pixFor={item.number ? { saleId: item.purchase.sale_id, number: item.number } : undefined} />)}
     </section>
 
     <section className="capp-section">

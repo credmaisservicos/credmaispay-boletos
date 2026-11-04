@@ -80,7 +80,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           amount_cents={late && item.updated_cents ? item.updated_cents : item.status === "paid" && item.paid_amount_cents ? item.paid_amount_cents : item.amount_cents}
           subtitle={late && item.updated_cents ? `Valor original ${money(item.amount_cents)} + multa e juros` : undefined}
           state={state} today={overview.today} lateDays={late ? daysLate(item.due_on, overview.today) : undefined} boleto_url={item.boleto_url} digitable_line={item.digitable_line}
-          paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;
+          paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} pixFor={purchase.status === "active" ? { saleId: purchase.sale_id, number: item.number } : undefined} />;
       })}
     </section>
 
