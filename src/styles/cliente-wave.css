@@ -57,3 +57,14 @@
 /* Ready agreement offers: one button per option. */
 .capp-offer-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 6px; }
 .capp-offer-options .capp-button { width: 100%; }
+/* "Mostre na loja": pre-approved offer with the code the store scans or types. */
+.capp-preapproval { border-color: var(--c-brand, #0867f2); }
+.capp-preapproval-code summary { cursor: pointer; font-weight: 600; color: var(--c-brand, #0867f2); min-height: 44px; display: flex; align-items: center; }
+.capp-preapproval-qr { width: min(220px, 70vw); margin: 8px auto; background: #fff; padding: 8px; border-radius: 12px; }
+.capp-preapproval-qr svg { display: block; width: 100%; height: auto; }
+
+/* "Indique e ganhe": referrals, friends who bought and benefits granted. */
+.capp-referral-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.capp-referral-stats > div { display: grid; gap: 2px; padding: 12px 8px; text-align: center; background: var(--c-card); border: 1px solid var(--c-line); border-radius: 12px; }
+.capp-referral-stats strong { font-size: 22px; }
+.capp-referral-stats small { font-size: 12px; color: var(--c-muted, #5b6472); }

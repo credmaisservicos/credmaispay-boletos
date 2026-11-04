@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { Fingerprint, LoaderCircle, MessageCircle } from "lucide-react";
+import { Fingerprint, Link2, LoaderCircle, MessageCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 import { LAST_CODE_KEY } from "@/components/copy-button";
 
@@ -16,7 +16,7 @@ const ERRORS: Record<string, string> = {
 const CPF_KEY = "cmp-cpf";
 const hiddenCpf = (cpf: string) => `***.***.${cpf.slice(6, 9)}-${cpf.slice(9, 11)}`;
 
-/** CPF → code sent by WhatsApp/e-mail → session. No password to remember. */
+/** CPF → code sent by WhatsApp/e-mail (or a one-time WhatsApp link, or biometrics) → session. No password to remember. */
 export function LoginFlow() {
   const router = useRouter();
   const [cpf, setCpf] = useState("");
@@ -24,6 +24,8 @@ export function LoginFlow() {
   // CPF saved on this device: the field stays hidden and only the masked end is shown.
   const [saved, setSaved] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  // "Keep me signed in on this device for 30 days"; otherwise the session lasts 12 hours.
+  const [stay, setStay] = useState(false);
   const codeForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     // Signed out (or session gone): drop the last copied payment code kept for the offline page.
@@ -38,28 +40,29 @@ export function LoginFlow() {
     try { window.localStorage.removeItem(CPF_KEY); } catch { /* storage blocked */ }
     setSaved(null); setCpf(""); setRemember(false);
   };
-  const [step, setStep] = useState<"cpf" | "code">("cpf");
+  const [step, setStep] = useState<"cpf" | "code" | "link">("cpf");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // Seconds until a new code can be asked for on the code screen (no going back to the CPF).
   const [wait, setWait] = useState(0);
   useEffect(() => { if (wait <= 0) return; const timer = window.setTimeout(() => setWait((value) => value - 1), 1000); return () => window.clearTimeout(timer); }, [wait]);
 
-  async function requestCode(event?: FormEvent) {
+  async function requestCode(event?: FormEvent, via: "code" | "link" = "code") {
     event?.preventDefault();
+    if (via === "link" && !/^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(cpf)) { setMessage(ERRORS.invalid_cpf); return; }
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
-      const response = await fetch("/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
+      const response = await fetch(via === "link" ? "/api/cliente/link" : "/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
       data = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
     setBusy(false);
-    if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível enviar o código agora."); return; }
+    if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? (via === "link" ? "Não foi possível enviar o link agora." : "Não foi possível enviar o código agora.")); return; }
     try { if (remember) window.localStorage.setItem(CPF_KEY, cpf.replace(/\D/g, "")); else window.localStorage.removeItem(CPF_KEY); } catch { /* storage blocked */ }
     setCode("");
-    setStep("code");
+    setStep(via);
     setWait(60);
   }
 
@@ -70,7 +73,7 @@ export function LoginFlow() {
       const options = await (await fetch("/api/cliente/biometria", { cache: "no-store" })).json();
       if (options.error) throw new Error(options.error);
       const response = await startAuthentication({ optionsJSON: options });
-      const data = await (await fetch("/api/cliente/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) })).json() as { ok?: boolean };
+      const data = await (await fetch("/api/cliente/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response, remember: stay }) })).json() as { ok?: boolean };
       if (!data.ok) throw new Error("invalid");
       router.replace("/cliente/inicio");
       router.refresh();
@@ -86,7 +89,7 @@ export function LoginFlow() {
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
-      const response = await fetch("/api/cliente/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, code }) });
+      const response = await fetch("/api/cliente/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, code, remember: stay }) });
       data = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
@@ -95,6 +98,12 @@ export function LoginFlow() {
     router.replace("/cliente/inicio");
     router.refresh();
   }
+
+  if (step === "link") return <div className="capp-form">
+    <p className="capp-toast" role="status">Link enviado para o WhatsApp cadastrado na compra. Abra a mensagem e toque no link: ele vale por 10 minutos e funciona uma vez só.</p>
+    <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode(undefined, "link")} disabled={busy}>Reenviar link</button>} · <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Receber código</button> · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
+    {message && <p className="form-error" role="alert">{message}</p>}
+  </div>;
 
   return step === "cpf"
     ? <form onSubmit={requestCode} className="capp-form">
@@ -105,7 +114,9 @@ export function LoginFlow() {
           <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
           <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
         </>}
+      <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
+      <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} /> Receber link no WhatsApp</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
       <p className="capp-hint">Ainda não é cliente? <a className="table-link" href="/lojas">Veja as lojas parceiras</a></p>

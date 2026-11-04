@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import type { AuthenticationResponseJSON, AuthenticatorTransport } from "@simplewebauthn/server";
 import { passkeyRp, signedChallenge } from "@/lib/customer/passkey";
-import { CUSTOMER_COOKIE, CUSTOMER_SESSION_DAYS, newSessionToken, sha256 } from "@/lib/customer/session";
+import { finishCustomerLogin, newSessionToken, sha256 } from "@/lib/customer/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /** GET: sign-in options (any passkey of this site). The admin key only stores the single-use challenge. */
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  const body = await request.json().catch(() => null) as { response?: AuthenticationResponseJSON } | null;
+  const body = await request.json().catch(() => null) as { response?: AuthenticationResponseJSON; remember?: boolean } | null;
   const response = body?.response;
   const challenge = signedChallenge(response?.response?.clientDataJSON);
   if (!response || !challenge || typeof response.id !== "string" || !/^[A-Za-z0-9_-]{16,1024}$/.test(response.id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
@@ -36,7 +36,5 @@ export async function POST(request: Request) {
   const token = newSessionToken();
   const { data } = await admin.rpc("passkey_login", { p_credential_id: response.id, p_challenge: challenge, p_counter: verification.authenticationInfo.newCounter, p_token_hash: sha256(token), p_user_agent: request.headers.get("user-agent") ?? "" });
   if (data !== "ok") return NextResponse.json({ error: data ?? "invalid" }, { status: 401 });
-  const result = NextResponse.json({ ok: true });
-  result.cookies.set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: CUSTOMER_SESSION_DAYS * 86400 });
-  return result;
+  return finishCustomerLogin(admin, token, body?.remember === true);
 }
