@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, BookOpen, Calculator, ChevronRight, FolderOpen, Headset, KeyRound, ShieldAlert, Store } from "lucide-react";
+import { Bell, BookOpen, Calculator, ChevronRight, FolderOpen, Gift, Headset, KeyRound, ShieldAlert, Store } from "lucide-react";
+import { customerRpc, customerToken } from "@/lib/customer/session";
 import { InstallApp } from "../../install-app";
 
 const ITEMS = [
@@ -14,10 +15,13 @@ const ITEMS = [
 ];
 
 /** Everything else in the customer app. */
-export default function CustomerMorePage() {
+export default async function CustomerMorePage() {
+  // "Indique e ganhe" only while the program is on and with a real session (not in demo mode).
+  const benefit = await customerToken() ? await customerRpc<string>("public_referral_program", {}) : null;
+  const items = benefit ? [{ href: "/cliente/indique", icon: Gift, title: "Indique e ganhe", text: benefit }, ...ITEMS] : ITEMS;
   return <>
     <h1 className="capp-title">Mais</h1>
-    <div className="capp-list">{ITEMS.map(({ href, icon: Icon, title, text }) => <Link key={href} href={href} className="capp-row">
+    <div className="capp-list">{items.map(({ href, icon: Icon, title, text }) => <Link key={href} href={href} className="capp-row">
       <span className="capp-row-icon"><Icon size={18} /></span>
       <span className="capp-row-main"><strong>{title}</strong><small>{text}</small></span>
       <ChevronRight size={18} />

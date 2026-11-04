@@ -1,0 +1,54 @@
+import { redirect } from "next/navigation";
+import { Gift } from "lucide-react";
+import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
+import { dayShort, localDay } from "../format";
+import { ReferralShare } from "./referral-share";
+
+type Partner = { name: string; city: string | null; slug: string };
+type Program = {
+  enabled: boolean; benefit?: string | null; code?: string; default_slug?: string | null;
+  referrals?: { first_name: string; store: string; status: string; created_at: string }[];
+};
+
+const STATUS: Record<string, { label: string; tone: string }> = {
+  pendente: { label: "Ficha enviada", tone: "is-info" }, qualificada: { label: "Comprou: benefício a caminho", tone: "is-good" },
+  recompensada: { label: "Benefício concedido", tone: "is-good" }, cancelada: { label: "Não valeu", tone: "" },
+};
+
+/** "Indique e ganhe": share a partner store's ficha with the customer's code and follow the referrals. */
+export default async function CustomerReferralPage({ searchParams }: { searchParams: Promise<{ loja?: string }> }) {
+  await requireCustomerOverview();
+  const token = await customerToken();
+  // Demo mode has no session token: the program is not shown there.
+  const [program, stores, { loja }] = await Promise.all([
+    token ? customerRpc<Program>("customer_referrals", { p_token: token }) : null,
+    customerRpc<Partner[]>("public_partner_stores", {}),
+    searchParams,
+  ]);
+  if (!program?.enabled || !program.code) redirect("/cliente/mais");
+  const partners = stores ?? [];
+  const slug = [loja, program.default_slug, partners[0]?.slug].find((item) => item && partners.some((store) => store.slug === item));
+  const referrals = program.referrals ?? [];
+
+  return <>
+    <h1 className="capp-title">Indique e ganhe</h1>
+    <section className="capp-card">
+      <div className="capp-card-head"><h2><Gift size={18} className="inline" /> {program.benefit ?? "Indique um amigo"}</h2></div>
+      <p className="capp-muted">Envie o link da ficha de uma loja parceira. Quando seu amigo fizer a primeira compra no crediário, a CredMaisPay entra em contato para dar o benefício.</p>
+      {slug ? <ReferralShare stores={partners} defaultSlug={slug} code={program.code} base={process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : ""} />
+        : <p className="capp-muted">Nenhuma loja parceira disponível agora.</p>}
+      <p className="capp-muted">Seu código: <strong>{program.code}</strong></p>
+    </section>
+    <section className="capp-section">
+      <div className="capp-section-head"><h2>Minhas indicações</h2></div>
+      {referrals.length === 0 && <p className="capp-muted">Nenhuma indicação ainda.</p>}
+      {referrals.map((item, index) => {
+        const status = STATUS[item.status] ?? { label: item.status, tone: "" };
+        return <article key={`${item.created_at}-${index}`} className="capp-card">
+          <div className="capp-installment-head"><strong>{item.first_name}</strong><span className={`capp-pill ${status.tone}`}>{status.label}</span></div>
+          <small className="capp-muted">{item.store} · {dayShort(localDay(item.created_at))}</small>
+        </article>;
+      })}
+    </section>
+  </>;
+}

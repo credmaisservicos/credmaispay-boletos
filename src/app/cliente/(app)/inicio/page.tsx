@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
+import { AlertTriangle, ChevronRight, Gift, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
@@ -12,6 +12,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const token = (await customerToken())!;
   const answered = (await searchParams).acordo;
   const announcements = (await customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
+  const referralBenefit = token ? await customerRpc<string>("public_referral_program", {}) : null;
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const items = openItems(overview);
@@ -49,6 +50,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
     <Proposals token={token} />
+    {referralBenefit && <Link href="/cliente/indique" className="capp-alert is-info"><Gift size={20} /><span><strong>Indique e ganhe</strong><small>{referralBenefit}</small></span><ChevronRight size={18} /></Link>}
     <InstallApp />
 
     {items.length > 1 && <section className="capp-card capp-payoff">
