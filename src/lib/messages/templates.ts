@@ -29,7 +29,8 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{vencimento}}", label: "data de vencimento" },
   { key: "{{valor_atualizado}}", label: "valor com multa e juros até hoje" },
   { key: "{{encargos}}", label: "frase sobre multa e juros (vazia antes do vencimento)" },
-  { key: "{{link}}", label: "link do boleto" },
+  { key: "{{link}}", label: "link do boleto (ou do Pix, quando não há boleto)" },
+  { key: "{{link_pix}}", label: "link para pagar por Pix sem login (acrescentado ao fim quando o texto não usa)" },
   { key: "{{linha_digitavel}}", label: "linha digitável (vazia se não houver)" },
   { key: "{{protocolo}}", label: "protocolo da compra" },
   { key: "{{parcela}}", label: "parcela paga (confirmação)" },
@@ -91,7 +92,7 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
 
 export type MessageValues = {
   nome: string; valor: string; vencimento: string; valor_atualizado: string; encargos: string;
-  link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string; link_app?: string;
+  link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string; link_app?: string; link_pix?: string;
 };
 
 /**
@@ -113,6 +114,6 @@ export function sampleValues(): MessageValues {
     nome: "Maria", valor: "R$ 150,00", vencimento: "10 de dezembro de 2026", valor_atualizado: "R$ 153,15",
     encargos: "Após o vencimento incidem multa de 2,00% e juros de 1,00% ao mês. Valor atualizado hoje: R$ 153,15.",
     link: "https://boleto.exemplo/123", linha_digitavel: "00190.00009 01234.567890 12345.678901 1 23450000015000", protocolo: "CMP-2026-000123",
-    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc",
+    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc",
   };
 }

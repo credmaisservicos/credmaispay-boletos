@@ -76,6 +76,23 @@ export async function issuePortalInstallmentPix(portalToken: string, number: num
   return installmentCharge(rows?.[0], number, { portal: true, number });
 }
 
+/** Same Pix asked from the payment link of a reminder: the database checks the link token instead of a session. */
+export async function issuePayLinkInstallmentPix(linkToken: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<Target[]>("pay_link_installment_pix_target", { p_token: linkToken, p_number: number });
+  return installmentCharge(rows?.[0], number, { payLink: true, number });
+}
+
+/** Agreement installment Pix from the payment link (link, active agreement and open installment checked by the database). */
+export async function issuePayLinkAgreementPix(linkToken: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<AgreementTarget[]>("pay_link_agreement_pix_target", { p_token: linkToken, p_number: number });
+  const target = rows?.[0];
+  if (!target) return { ok: false, reason: "not_found" };
+  return chargeTarget({ ...target, id: target.agreement_installment_id }, {
+    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    attach: "attach_agreement_installment_charge", idParam: "p_id", log: { payLink: true, agreementNumber: number },
+  });
+}
+
 /**
  * Pix for one agreement installment, asked by the customer in the app (session, ownership and active agreement
  * checked by the database). The bank webhook settles it (agreement_installments.pix_charge_id).

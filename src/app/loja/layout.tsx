@@ -3,6 +3,7 @@ import "@/styles/loja-wave.css";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
+import { FeeBlockBanner } from "@/components/store/fee-block-banner";
 import { requireStore } from "@/lib/store/context";
 import { loadPlatformNotice } from "@/lib/notice";
 import { loadStoreCounts } from "@/lib/nav-counts";
@@ -13,6 +14,6 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice} counts={counts}>
     <PreviewStrip area="store" />
     <ConnectionNotice />
-    <div className="loja-wave">{children}</div>
+    <div className="loja-wave"><FeeBlockBanner client={client} storeId={storeId} blocked={blocked} />{children}</div>
   </AppShell>;
 }

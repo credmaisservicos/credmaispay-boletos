@@ -10,6 +10,8 @@ import { InstallmentPix } from "../../installment-pix";
 import { getBankConfig } from "@/lib/bank/credmaispay";
 import { loadSalePayoff } from "@/lib/bank/payoff-charge";
 import { PayCard } from "../../pay-card";
+import { BundlePix } from "../../bundle-pix";
+import { AgreementOffers } from "../../agreement-offers";
 import { ListenContract } from "../../listen-contract";
 import { ratePurchase } from "@/app/actions/wave2";
 import { reportUnrecognizedPurchase } from "../../atendimento/actions";
@@ -19,9 +21,9 @@ const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximu
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string }> }) {
   const { saleId } = await params;
-  const { avaliacao: rated, naoreconheco: unrecognized } = await searchParams;
+  const { avaliacao: rated, naoreconheco: unrecognized, oferta: offerResult } = await searchParams;
   const overview = await requireCustomerOverview();
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
@@ -51,6 +53,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const justPaid = new Set(received.map((item) => item.label));
   const receipt = (query: string) => `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&${query}`;
   const lateRates = { fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps };
+  // Several overdue installments can be paid with one Pix (total computed by the database when it is generated).
+  const overdue = purchase.status === "active" ? open.filter((item) => item.due_on < overview.today) : [];
 
   return <>
     <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Minhas compras</Link>
@@ -109,6 +113,14 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       {getBankConfig()
         ? <><InstallmentPix saleId={purchase.sale_id} primary label="Gerar Pix da quitação" /><p className="capp-pay-hint">O valor vale para hoje. Quando o Pix for pago, a baixa de todas as parcelas é automática.</p></>
         : <Link className="capp-button is-secondary" href={`/cliente/atendimento?assunto=renegociacao&compra=${purchase.sale_id}`}>Pedir a quitação no Atendimento</Link>}
+    </section>}
+
+    <AgreementOffers token={token} saleId={purchase.sale_id} result={offerResult} />
+
+    {token && overdue.length >= 2 && getBankConfig() && <section className="capp-card" id="vencidas-juntas">
+      <div className="capp-card-head"><h2>Pagar vencidas juntas</h2></div>
+      <p className="capp-muted">Um só Pix para as parcelas em atraso que você escolher.</p>
+      <BundlePix saleId={purchase.sale_id} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number} de ${purchase.installment_count}`, detail: `Venceu ${dayShort(item.due_on)} · ${money(item.updated_cents ?? item.amount_cents)} hoje` }))} />
     </section>}
 
     <section className="capp-section">

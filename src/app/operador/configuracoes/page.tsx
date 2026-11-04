@@ -1,10 +1,11 @@
-import { Percent, ReceiptText, Save, Megaphone, Clock3, History, Sparkles } from "lucide-react";
+import { Percent, ReceiptText, Save, Megaphone, Clock3, History, Sparkles, Banknote, Handshake } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
 import { saveBeneficiaryContact, saveCollectionPolicy, savePlatformFees } from "@/app/actions/fees";
 import { saveContractTemplate } from "@/app/actions/contracts";
 import { savePlatformNotice, saveServiceHours } from "@/app/actions/improvements";
 import { saveApprovalValidity, saveAutoApproval } from "@/app/actions/flow";
 import { saveAgreementMaxDiscount } from "@/app/actions/compliance";
+import { saveAgreementOfferRules, savePayoutBatching } from "@/app/actions/ux-payments";
 import { CONTRACT_PLACEHOLDERS, DEFAULT_CONTRACT_TEMPLATE } from "@/lib/contracts/template";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { BureauSettingsSection } from "@/components/operator/bureau-settings";
@@ -16,10 +17,10 @@ import { SETTING_LABELS, settingValue } from "@/lib/operator/setting-labels";
 const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
-export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string; contrato?: string; aviso?: string; horario?: string; validade?: string; desconto?: string; automatica?: string; bureau?: string }> }) {
+export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; tarifas?: string; contato?: string; cobranca?: string; contrato?: string; aviso?: string; horario?: string; validade?: string; desconto?: string; automatica?: string; bureau?: string; repasse?: string; ofertas?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const [{ data: settings }, params, { data: templates }, { data: changes }, { data: team }] = await Promise.all([
-    client.from("platform_settings").select("auto_approve_enabled, auto_approve_max_cents, auto_approve_min_paid, agreement_max_discount_bps, approval_valid_days, notice_text, notice_until, hours_start, hours_end, hours_days, require_operator_mfa, default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days, updated_at").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("auto_approve_enabled, auto_approve_max_cents, auto_approve_min_paid, agreement_max_discount_bps, payout_daily_batch, payout_batch_min_cents, agreement_offers_enabled, agreement_offer_max_installments, agreement_offer_min_part_cents, agreement_offer_max_overdue_days, agreement_offer_discount_bps, approval_valid_days, notice_text, notice_until, hours_start, hours_end, hours_days, require_operator_mfa, default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, setup_block_days, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days, updated_at").eq("singleton", true).maybeSingle(),
     searchParams,
     client.from("contract_templates").select("version, body, created_at").order("version", { ascending: false }).limit(1),
     client.from("security_events").select("id, actor_id, details, created_at").eq("event_type", "settings.changed").order("created_at", { ascending: false }).limit(30),
@@ -37,7 +38,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Configurações</h1><p>Taxas, cobrança, contrato e avisos. Cada quadro salva separado.</p></div></div>
     <nav className="chip-row section-chips" aria-label="Seções das configurações">
-      {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["bureau", "Consultas de crédito"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="filter-chip" href={`#${id}`}>{label}</a>)}
+      {[["taxas", "Taxas"], ["tarifas", "Comissão e mensalidade"], ["cobranca", "Régua de cobrança"], ["carne", "Contato no carnê"], ["validade", "Validade"], ["automatica", "Aprovação automática"], ["desconto", "Desconto em acordos"], ["ofertas", "Ofertas de acordo"], ["repasse", "Repasse agrupado"], ["bureau", "Consultas de crédito"], ["aviso", "Aviso nos painéis"], ["horario", "Atendimento e segurança"], ["contrato", "Contrato"], ["historico", "Histórico"]].map(([id, label]) => <a key={id} className="filter-chip" href={`#${id}`}>{label}</a>)}
     </nav>
     {params.salvo && <div className="info-banner" role="status">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.tarifas && <div className="info-banner" role="status">Comissão e mensalidade atualizadas. A comissão vale para as vendas concluídas daqui em diante; setup e mensalidade, para as próximas cobranças.</div>}
@@ -56,9 +57,13 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
     {params.erro === "automatica" && <div className="form-error" role="alert">Use um valor de R$ 0,00 a R$ 100.000,00 e de 1 a 100 parcelas pagas.</div>}
     {params.desconto && <div className="info-banner" role="status">Desconto máximo em acordos salvo.</div>}
     {params.erro === "desconto" && <div className="form-error" role="alert">Informe um percentual entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.repasse && <div className="info-banner" role="status">Repasse agrupado salvo. Vale a partir da próxima rodada dos repasses.</div>}
+    {params.erro === "repasse" && <div className="form-error" role="alert">Informe um valor mínimo de R$ 0,00 a R$ 100.000,00.</div>}
+    {params.ofertas && <div className="info-banner" role="status">Regras das ofertas de acordo salvas.</div>}
+    {params.erro === "ofertas" && <div className="form-error" role="alert">Use de 2 a 24 parcelas, parcela mínima de R$ 1,00 a R$ 100.000,00, atraso de 1 a 720 dias e desconto de 0% a 100%.</div>}
     {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
-    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica", "bureau"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível salvar as taxas. Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    {params.erro && !["tarifas", "contato", "cobranca", "contrato", "aviso", "horario", "validade", "desconto", "automatica", "bureau", "repasse", "ofertas"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível salvar as taxas. Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
 
     <div className="detail-main mb-3">
       <section className="detail-card" id="taxas">
@@ -151,6 +156,28 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       <form action={saveAgreementMaxDiscount} className="decision-form">
         <div className="form-field"><label htmlFor="max-discount">Desconto máximo</label><div className="percent-input"><input id="max-discount" name="max_discount_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.agreement_max_discount_bps ?? 10000)} required /><span>%</span></div><small className="form-microcopy">100% = pode perdoar toda a multa e os juros; 0% = sem desconto.</small></div>
         <div><button className="button-primary" type="submit"><Save size={14} /> Salvar desconto máximo</button></div>
+      </form>
+    </section>
+    <section className="detail-card" id="ofertas">
+      <div className="form-panel-heading"><span className="form-step"><Handshake size={15} /></span><div><h2>Ofertas de acordo no app do cliente</h2><p>Regras fixas: o cliente com parcelas vencidas vê as opções e pede uma com um toque. O pedido cai em Cobrança do dia e uma pessoa do financeiro confirma; nada é aprovado sozinho.</p></div></div>
+      <form action={saveAgreementOfferRules} className="decision-form">
+        <label className="cancel-confirm"><input type="checkbox" name="enabled" defaultChecked={settings?.agreement_offers_enabled ?? false} /> Mostrar ofertas de acordo no app</label>
+        <div className="settings-fields">
+          <div className="form-field"><label htmlFor="offer-max">Parcelas no máximo</label><input id="offer-max" name="max_installments" type="number" min={2} max={24} defaultValue={settings?.agreement_offer_max_installments ?? 3} required /></div>
+          <div className="form-field"><label htmlFor="offer-min">Parcela mínima (R$)</label><input id="offer-min" name="min_part_reais" inputMode="decimal" defaultValue={(Number(settings?.agreement_offer_min_part_cents ?? 5000) / 100).toFixed(2).replace(".", ",")} required /></div>
+          <div className="form-field"><label htmlFor="offer-days">Atraso máximo (dias)</label><input id="offer-days" name="max_overdue_days" type="number" min={1} max={720} defaultValue={settings?.agreement_offer_max_overdue_days ?? 90} required /></div>
+          <div className="form-field"><label htmlFor="offer-discount">Desconto na multa e nos juros</label><div className="percent-input"><input id="offer-discount" name="discount_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.agreement_offer_discount_bps ?? 0)} required /><span>%</span></div></div>
+        </div>
+        <small className="form-microcopy">Sem juros novos: o total é o valor das parcelas vencidas + multa e juros até hoje − o desconto (limitado ao desconto máximo em acordos). Primeiro vencimento em 7 dias, sem entrada.</small>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar ofertas</button></div>
+      </form>
+    </section>
+    <section className="detail-card" id="repasse">
+      <div className="form-panel-heading"><span className="form-step"><Banknote size={15} /></span><div><h2>Repasse diário agrupado</h2><p>Ligado, cada loja recebe uma transferência por dia com a soma dos repasses pendentes, em vez de uma por pagamento. Desligado, nada muda.</p></div></div>
+      <form action={savePayoutBatching} className="decision-form">
+        <label className="cancel-confirm"><input type="checkbox" name="enabled" defaultChecked={settings?.payout_daily_batch ?? false} /> Agrupar os repasses de cada loja em uma transferência por dia</label>
+        <div className="form-field"><label htmlFor="batch-min">Valor mínimo da transferência (R$)</label><input id="batch-min" name="min_reais" inputMode="decimal" defaultValue={(Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",")} /><small className="form-microcopy">Abaixo do mínimo os repasses esperam e somam no dia seguinte. R$ 0,00 = sem mínimo.</small></div>
+        <div><button className="button-primary" type="submit"><Save size={14} /> Salvar repasse agrupado</button></div>
       </form>
     </section>
     <BureauSettingsSection client={client} saved={Boolean(params.bureau)} error={params.erro === "bureau"} />
