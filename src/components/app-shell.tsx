@@ -9,6 +9,7 @@ import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, 
 import { signOut } from "@/app/actions/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
+import { InstallApp } from "@/app/cliente/install-app";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
@@ -157,7 +158,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
           <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
-          <div className="topbar-actions">{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+          <div className="topbar-actions"><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

@@ -6,7 +6,6 @@ import { connection } from "next/server";
 import { ShieldCheck } from "lucide-react";
 import { loadCustomerOverview } from "@/lib/customer/session";
 import { customerDemoEnabled } from "@/lib/customer/demo";
-import { InstallApp } from "./install-app";
 import { LoginFlow } from "./login-flow";
 
 export const metadata: Metadata = {
@@ -26,7 +25,6 @@ export default async function CustomerLoginPage() {
       <p>Veja parcelas, pague boletos, aceite o contrato e fale com a CredMaisPay. Sem senha: você entra com um código.</p>
       <LoginFlow />
       {customerDemoEnabled() && <a href="/cliente/demonstracao" className="capp-link-button">Ver demonstração (dados fictícios, sem login)</a>}
-      <InstallApp variant="compact" />
       <p className="capp-footnote"><ShieldCheck size={13} /> Acesso pessoal. <Link href="/termos">Termos</Link> · <Link href="/privacidade">Privacidade</Link></p>
     </section>
   </main>;
