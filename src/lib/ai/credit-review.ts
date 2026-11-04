@@ -81,7 +81,12 @@ function readOpinion(text: string): AiOpinion | null {
  */
 export async function aiCreditOpinion(input: unknown, identity: unknown, documents: ReviewDocument[], skipped: string[], model = AI_REVIEW_MODEL): Promise<OpinionResult> {
   const facts = JSON.stringify({ proposal: input, identity, documents_not_read: skipped });
-  const models = [model, AI_REVIEW_FALLBACK_MODEL].filter((item, index, all): item is string => Boolean(item) && all.indexOf(item) === index && hasKey(item as string));
+  const configured = [model, AI_REVIEW_FALLBACK_MODEL].filter((item, index, all): item is string => Boolean(item) && all.indexOf(item) === index && hasKey(item as string));
+  // OpenAI receives only the text of PDFs (no page images), so it cannot spot a tampered PDF: applications with a
+  // PDF go to the Anthropic model only (if it is down, the worker retries later instead of approving unseen pages).
+  const hasPdf = documents.some((document) => document.mime === "application/pdf");
+  const anthropic = configured.filter((item) => !isOpenAi(item));
+  const models = hasPdf && anthropic.length ? anthropic : configured;
   let last: OpinionResult = { opinion: null, model, inputTokens: 0, outputTokens: 0 };
   let inputTokens = 0, outputTokens = 0, answered = false, error: unknown = null;
   for (const current of models) {
