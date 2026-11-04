@@ -10,7 +10,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -30,10 +30,11 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data, error }, { data: summaryRows }, { data: settings }, { data: agreementOverdue }] = await Promise.all([
-    client.from("installments")
+    // Read in pages of 1000 (the API cap), oldest first, up to 5,000 overdue installments.
+    selectAllPages<{ id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null; written_off_at: string | null }>((from, to) => client.from("installments")
       .select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, written_off_at")
       .not("status", "in", "(paid,cancelled)").lt("due_on", today)
-      .order("due_on", { ascending: true }).limit(1000),
+      .order("due_on", { ascending: true }).order("id").range(from, to), 5000),
     // Total across all stores, aggregated in the database (the list itself is capped).
     client.rpc("billing_summary", { p_store_id: null }),
     client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle(),
