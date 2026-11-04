@@ -8,20 +8,15 @@ type Target = {
   installment_id: string; amount_cents: number; protocol: string; payer_name: string; payer_cpf: string; payer_email: string | null;
   charge_id: string | null; pix_copy_paste: string | null; pix_expires_at: string | null; has_boleto: boolean;
 };
+type AgreementTarget = Omit<Target, "installment_id" | "has_boleto"> & { agreement_installment_id: string };
 export type InstallmentPix = { copyPaste: string; expiresAt: string; amountCents: number };
 export type InstallmentPixResult = { ok: true; pix: InstallmentPix } | { ok: false; reason: "not_found" | "has_boleto" | "not_configured" | "failed" };
 
 /**
- * Pix for one installment, asked by the customer in the app. The database checks the session token and that
- * the installment is theirs and payable, and gives the amount (with late charges when overdue); only the server
- * creates the charge and attaches it with the service role. An active Pix is reused, so repeated taps do not
- * create new charges. The bank webhook settles the installment (installments.provider_charge_id).
+ * Creates (or reuses) the Pix of a target the database already checked and priced, and attaches it with the
+ * service role. An active Pix is reused, so repeated taps do not create new charges.
  */
-export async function issueInstallmentPix(token: string, saleId: string, number: number): Promise<InstallmentPixResult> {
-  const rows = await customerRpc<Target[]>("customer_installment_pix_target", { p_token: token, p_sale_id: saleId, p_number: number });
-  const target = rows?.[0];
-  if (!target) return { ok: false, reason: "not_found" };
-  if (target.has_boleto) return { ok: false, reason: "has_boleto" };
+async function chargeTarget(target: AgreementTarget & { id: string }, options: { description: string; reference: string; key: string; attach: string; idParam: string; log: Record<string, unknown> }): Promise<InstallmentPixResult> {
   const amountCents = Number(target.amount_cents);
   if (target.pix_copy_paste && target.pix_expires_at && new Date(target.pix_expires_at).getTime() > Date.now() + 5 * 60_000) {
     return { ok: true, pix: { copyPaste: target.pix_copy_paste, expiresAt: target.pix_expires_at, amountCents } };
@@ -34,23 +29,63 @@ export async function issueInstallmentPix(token: string, saleId: string, number:
   try {
     const charge = await createPixCharge(config, {
       amountCents,
-      description: `Parcela ${number} ${target.protocol} - CredMaisPay`,
-      externalReference: `installment:${target.installment_id}`,
+      description: options.description,
+      externalReference: `${options.reference}:${target.id}`,
       expiresInSeconds: 86_400,
       payer: { name: target.payer_name, email: target.payer_email ?? undefined, document: target.payer_cpf },
-      idempotencyKey: `parcela-${target.installment_id}-${amountCents}-${previous}`,
+      idempotencyKey: `${options.key}-${target.id}-${amountCents}-${previous}`,
     });
     if (!charge.id || !charge.copyPaste) return { ok: false, reason: "failed" };
-    const { error } = await admin.rpc("attach_installment_charge", {
-      p_installment_id: target.installment_id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
+    const { error } = await admin.rpc(options.attach, {
+      [options.idParam]: target.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
     });
     if (error) {
-      logger.error({ code: error.code, saleId, number }, "Failed to attach installment charge");
+      logger.error({ code: error.code, ...options.log }, "Failed to attach installment charge");
       return { ok: false, reason: "failed" };
     }
     return { ok: true, pix: { copyPaste: charge.copyPaste, expiresAt: charge.expiresAt, amountCents } };
   } catch (caught) {
-    logger.warn({ saleId, number, code: caught instanceof Error ? caught.message : "unknown" }, "Installment Pix creation failed");
+    logger.warn({ ...options.log, code: caught instanceof Error ? caught.message : "unknown" }, "Installment Pix creation failed");
     return { ok: false, reason: "failed" };
   }
+}
+
+const installmentCharge = (target: Target | undefined, number: number, log: Record<string, unknown>): Promise<InstallmentPixResult> | InstallmentPixResult => {
+  if (!target) return { ok: false, reason: "not_found" };
+  if (target.has_boleto) return { ok: false, reason: "has_boleto" };
+  return chargeTarget({ ...target, agreement_installment_id: target.installment_id, id: target.installment_id }, {
+    description: `Parcela ${number} ${target.protocol} - CredMaisPay`, reference: "installment", key: "parcela",
+    attach: "attach_installment_charge", idParam: "p_installment_id", log,
+  });
+};
+
+/**
+ * Pix for one installment, asked by the customer in the app. The database checks the session token and that
+ * the installment is theirs and payable, and gives the amount (with late charges when overdue); only the server
+ * creates the charge and attaches it with the service role. The bank webhook settles the installment
+ * (installments.provider_charge_id).
+ */
+export async function issueInstallmentPix(token: string, saleId: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<Target[]>("customer_installment_pix_target", { p_token: token, p_sale_id: saleId, p_number: number });
+  return installmentCharge(rows?.[0], number, { saleId, number });
+}
+
+/** Same Pix asked from the portal link: the database checks the secret link instead of a session. */
+export async function issuePortalInstallmentPix(portalToken: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<Target[]>("portal_installment_pix_target", { p_token: portalToken, p_number: number });
+  return installmentCharge(rows?.[0], number, { portal: true, number });
+}
+
+/**
+ * Pix for one agreement installment, asked by the customer in the app (session, ownership and active agreement
+ * checked by the database). The bank webhook settles it (agreement_installments.pix_charge_id).
+ */
+export async function issueAgreementInstallmentPix(token: string, saleId: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<AgreementTarget[]>("customer_agreement_pix_target", { p_token: token, p_sale_id: saleId, p_number: number });
+  const target = rows?.[0];
+  if (!target) return { ok: false, reason: "not_found" };
+  return chargeTarget({ ...target, id: target.agreement_installment_id }, {
+    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    attach: "attach_agreement_installment_charge", idParam: "p_id", log: { saleId, agreementNumber: number },
+  });
 }

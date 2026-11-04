@@ -11,6 +11,10 @@
   h1 { font-size: 20px; margin: 16px 0 8px; }
   p { color: #6b7280; font-size: 15px; line-height: 1.5; margin: 0 0 20px; }
   button { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #0867f2; color: #fff; font-size: 15px; font-weight: 700; }
+  .last { display: none; text-align: left; margin: 0 0 20px; padding: 14px; border-radius: 14px; background: #fff7e0; }
+  .last strong { display: block; font-size: 14px; margin-bottom: 4px; }
+  .last small { display: block; color: #8a5300; font-size: 13px; margin-bottom: 8px; }
+  .last textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 monospace; border: 1px solid #e5e8ed; border-radius: 10px; padding: 8px; resize: none; }
 </style>
 </head>
 <body>
@@ -18,7 +22,25 @@
     <img src="/brand/app-icon-192.png" alt="">
     <h1>Você está sem internet</h1>
     <p>Conecte-se para ver suas parcelas e boletos atualizados.</p>
+    <div class="last" id="last" role="region" aria-label="Último código copiado">
+      <strong id="last-label"></strong>
+      <small id="last-date"></small>
+      <textarea id="last-code" rows="3" readonly></textarea>
+    </div>
     <button type="button" onclick="location.reload()">Tentar de novo</button>
   </div>
+  <script>
+    // Last payment code copied in the app on this device (saved by the copy button); may be outdated.
+    try {
+      var saved = JSON.parse(localStorage.getItem("cmp-last-code") || "null");
+      if (saved && typeof saved.value === "string" && saved.value) {
+        var when = new Date(saved.at);
+        document.getElementById("last-label").textContent = "Último código copiado: " + String(saved.label || "pagamento");
+        document.getElementById("last-date").textContent = (isNaN(when.getTime()) ? "" : "Copiado em " + when.toLocaleString("pt-BR") + ". ") + "Pode estar desatualizado: confira o valor e a validade no app quando a conexão voltar.";
+        document.getElementById("last-code").value = saved.value;
+        document.getElementById("last").style.display = "block";
+      }
+    } catch (error) { /* storage blocked or invalid data */ }
+  </script>
 </body>
 </html>

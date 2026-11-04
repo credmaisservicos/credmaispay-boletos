@@ -24,49 +24,74 @@ export async function customerToken() {
   return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
 }
 
-/** Calls a token-checked customer RPC with the public key (no admin key). */
-export async function customerRpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
+/** Token-checked customer RPC with the public key (no admin key); ok: false on a database or network failure. */
+async function customerRpcResult<T>(name: string, args: Record<string, unknown>): Promise<{ ok: true; data: T | null } | { ok: false }> {
   const config = getPublicSupabaseConfig();
-  if (!config) return null;
-  const response = await serverFetch(`${config.url}/rest/v1/rpc/${name}`, {
-    method: "POST", cache: "no-store",
-    headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!response.ok) return null;
-  const text = await response.text();
-  return text ? JSON.parse(text) as T : null;
+  if (!config) return { ok: false };
+  try {
+    const response = await serverFetch(`${config.url}/rest/v1/rpc/${name}`, {
+      method: "POST", cache: "no-store",
+      headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    // 4xx = the database refused the call (bad token, missing session): an answer, not an outage.
+    if (!response.ok) return response.status < 500 ? { ok: true, data: null } : { ok: false };
+    const text = await response.text();
+    return { ok: true, data: text ? JSON.parse(text) as T : null };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Calls a token-checked customer RPC with the public key (no admin key); null on refusal or failure. */
+export async function customerRpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
+  const result = await customerRpcResult<T>(name, args);
+  return result.ok ? result.data : null;
 }
 
 export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
 export type CustomerPurchase = {
   sale_id: string; protocol: string; product: string; store: string; store_phone: string | null; created_at: string; status: string;
   sale_amount_cents: number; entry_cents: number; entry_status: string; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
+  /** From 202611040087 (absent before that migration runs). */
+  entry_paid_at?: string | null; addon_rate_bps?: number;
   contract: { status: string; accepted_at: string | null; sha256: string; body: string } | null;
   installments: CustomerInstallment[];
-  agreement: { total_cents: number; status: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; boleto_url: string | null; digitable_line: string | null }[] } | null;
+  agreement: { total_cents: number; status: string; created_at?: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents?: number | null }[] } | null;
 };
-export type CustomerRequest = { id: string; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null; protocol: string | null };
+export type CustomerRequest = { id: string; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null; protocol: string | null; sale_id?: string | null };
 export type CustomerOverview = {
-  cpf: string; name: string; today: string; support: { phone: string | null; email: string | null; legal_name: string | null } | null;
+  cpf: string; name: string; today: string; late_fee_bps?: number; late_interest_monthly_bps?: number; support: { phone: string | null; email: string | null; legal_name: string | null } | null;
   purchases: CustomerPurchase[]; requests: CustomerRequest[];
 };
 
-/** Overview of the signed-in customer (once per request), or null when there is no valid session. */
-export const loadCustomerOverview = cache(async () => {
+/**
+ * Overview of the signed-in customer (once per request): null when there is no valid session, "unavailable" on a
+ * database or network failure (the app then offers to try again instead of sending the customer to the login).
+ */
+export const loadCustomerOverviewResult = cache(async (): Promise<CustomerOverview | null | "unavailable"> => {
   const token = await customerToken();
   if (!token) return customerDemoEnabled() && (await cookies()).get(CUSTOMER_DEMO_COOKIE)?.value === "1" ? demoCustomerOverview() : null;
-  return customerRpc<CustomerOverview>("customer_overview", { p_token: token });
+  const result = await customerRpcResult<CustomerOverview>("customer_overview", { p_token: token });
+  return result.ok ? result.data : "unavailable";
 });
 
-/** For app pages: the layout redirects without a session, but pages render in parallel, so they redirect too. */
+/** Overview of the signed-in customer, or null without a valid session or when the database is unavailable. */
+export async function loadCustomerOverview() {
+  const result = await loadCustomerOverviewResult();
+  return result === "unavailable" ? null : result;
+}
+
+/** For app pages: the layout redirects without a session, but pages render in parallel, so they redirect too.
+ * On a database failure it throws, and the app error screen offers to try again. */
 export async function requireCustomerOverview() {
-  const overview = await loadCustomerOverview();
+  const overview = await loadCustomerOverviewResult();
+  if (overview === "unavailable") throw new Error("customer_overview_unavailable");
   if (!overview) redirect("/cliente");
   return overview;
 }
 
-export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null; /** Installment number (payable by Pix in the app); absent for entries and agreements. */ number?: number };
+export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null; /** Installment number (payable by Pix in the app); absent for entries and agreements. */ number?: number; /** Agreement installment number (payable by Pix in the app). */ agreementNumber?: number; /** Amount before late charges. */ original_cents?: number };
 
 /** Everything the customer can pay now (pending entry, installments, agreement), by due date. */
 export function openItems(overview: CustomerOverview): OpenItem[] {
@@ -74,8 +99,35 @@ export function openItems(overview: CustomerOverview): OpenItem[] {
     ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
       ? [{ purchase, label: "Entrada", due_on: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(purchase.created_at)), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
-      .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
+      .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "open")
-      .map((item) => ({ purchase, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, due_on: item.due_on, amount_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
+      .map((item) => ({ purchase, agreementNumber: purchase.agreement?.status === "active" ? item.number : undefined, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
   ]).map((item) => ({ ...item, key: `${item.purchase.sale_id}-${item.label}` })).sort((a, b) => a.due_on.localeCompare(b.due_on));
 }
+
+/** Payments registered in the last `minutes` (entry, installments, agreement): shown as "Pagamento recebido". */
+export function recentPayments(overview: CustomerOverview, minutes = 30) {
+  const since = Date.now() - minutes * 60_000;
+  return overview.purchases.flatMap((purchase) => [
+    ...(purchase.entry_status === "paid" && purchase.entry_paid_at ? [{ saleId: purchase.sale_id, label: "Entrada", at: purchase.entry_paid_at }] : []),
+    ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ saleId: purchase.sale_id, label: `Parcela ${item.number}/${purchase.installment_count}`, at: item.paid_at! })),
+    ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ saleId: purchase.sale_id, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, at: item.paid_at! })),
+  ]).filter((item) => Date.parse(item.at) >= since);
+}
+
+/** Purchases with an open "comprovante" request (the payment proof is being checked by CredMaisPay). */
+export function proofPendingSales(overview: CustomerOverview) {
+  return new Set(overview.requests.filter((request) => request.kind === "comprovante" && request.status === "open")
+    .map((request) => request.sale_id ?? overview.purchases.find((purchase) => purchase.protocol === request.protocol)?.sale_id)
+    .filter((id): id is string => Boolean(id)));
+}
+
+/** Newest CredMaisPay notice or request reply (ISO), for the "Novo" dot; null in demo mode or when there is none. */
+export const latestNoticeAt = cache(async () => {
+  const [token, overview] = await Promise.all([customerToken(), loadCustomerOverview()]);
+  if (!token || !overview) return null;
+  const announcements = (await customerRpc<{ visible_from: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
+  const times = [...announcements.map((item) => item.visible_from), ...overview.requests.map((request) => request.responded_at)]
+    .filter((value): value is string => Boolean(value)).map((value) => Date.parse(value)).filter(Number.isFinite);
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+});

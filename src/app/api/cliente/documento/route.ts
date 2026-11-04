@@ -21,6 +21,22 @@ export async function GET(request: Request) {
   const footer = `${support} · documento gerado em ${day(new Date().toISOString())}`;
   const respond = (body: Uint8Array, name: string) => new Response(Buffer.from(body), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 
+  if (kind === "recibo" && (url.searchParams.has("entrada") || url.searchParams.has("acordo"))) {
+    const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
+    if (!purchase) return new Response("Pagamento não encontrado.", { status: 404 });
+    const agreementNumber = Number(url.searchParams.get("acordo"));
+    const item = url.searchParams.has("acordo")
+      ? purchase.agreement?.installments.find((installment) => installment.number === agreementNumber && installment.status === "paid")
+      : purchase.entry_status === "paid" && purchase.entry_cents > 0 ? { is_entry: true, number: 0, due_on: null, paid_at: purchase.entry_paid_at ?? null, paid_amount_cents: purchase.entry_cents, amount_cents: purchase.entry_cents } : undefined;
+    if (!item) return new Response("Pagamento não encontrado.", { status: 404 });
+    const what = url.searchParams.has("acordo") ? (item.is_entry ? "à entrada do acordo de renegociação" : `à parcela ${item.number} do acordo de renegociação`) : "à entrada";
+    return respond(textPdf({
+      title: "Recibo de pagamento",
+      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente ${what} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\n${item.due_on ? `Vencimento: ${day(item.due_on)}\n` : ""}Pagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredMaisPay.`,
+      footer,
+    }), `recibo-${purchase.protocol}-${url.searchParams.has("acordo") ? `acordo-${item.number}` : "entrada"}.pdf`);
+  }
+
   if (kind === "recibo") {
     const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
     const number = Number(url.searchParams.get("parcela"));
@@ -43,7 +59,7 @@ export async function GET(request: Request) {
     const paidInstallments = purchase.installments.filter((item) => item.status === "paid");
     const paidAgreement = (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid");
     const entry = purchase.entry_status === "paid" ? Number(purchase.entry_cents) : 0;
-    const paid = paidInstallments.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0) + paidAgreement.reduce((sum, item) => sum + Number(item.amount_cents), 0);
+    const paid = paidInstallments.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0) + paidAgreement.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
     return respond(textPdf({
       title: "Declaração de quitação",
       body: `Declaramos, para os devidos fins, que ${overview.name}, CPF ${cpfText(overview.cpf)}, quitou integralmente a compra "${purchase.product}" realizada na ${purchase.store} em ${day(purchase.created_at)}, protocolo ${purchase.protocol}, no crediário administrado pela ${support}.\n\n${entry ? `Entrada paga: ${money(entry)}\n` : ""}Parcelas pagas: ${paidInstallments.length}${paidAgreement.length ? ` · parcelas do acordo pagas: ${paidAgreement.length}` : ""}\nTotal pago nas parcelas: ${money(paid)}\n\nNada mais é devido em relação a esta compra.`,
@@ -65,7 +81,7 @@ export async function GET(request: Request) {
     const year = Number(url.searchParams.get("ano")) || new Date().getFullYear();
     const rows = overview.purchases.flatMap((purchase) => [
       ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at && brYear(item.paid_at) === String(year)).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  parcela ${item.number}/${purchase.installment_count}  ${money(item.paid_amount_cents ?? item.amount_cents)}`, cents: Number(item.paid_amount_cents ?? item.amount_cents) })),
-      ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at && brYear(item.paid_at) === String(year)).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  acordo ${item.number}  ${money(item.amount_cents)}`, cents: Number(item.amount_cents) })),
+      ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at && brYear(item.paid_at) === String(year)).map((item) => ({ at: item.paid_at!, text: `${day(item.paid_at!)}  ${purchase.protocol}  acordo ${item.number}  ${money(item.paid_amount_cents ?? item.amount_cents)}`, cents: Number(item.paid_amount_cents ?? item.amount_cents) })),
     ]).sort((a, b) => a.at.localeCompare(b.at));
     const total = rows.reduce((sum, row) => sum + row.cents, 0);
     return respond(textPdf({

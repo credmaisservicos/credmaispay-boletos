@@ -1,0 +1,44 @@
+/* Customer app wave (imported by src/app/cliente/(app)/layout.tsx). */
+
+/* "Ocultar valores" also blurs the amounts of the payment history rows. */
+.capp.hide-values .capp-row > strong { filter: blur(7px); user-select: none; }
+
+/* Larger text read from the cookie on the server (same rules as html[data-font="large"], no flash on load). */
+.capp[data-font="large"] { font-size: 112%; }
+.capp[data-font="large"] :is(p, small, span, label, li, strong) { font-size: 1.08em; }
+
+/* Loading and error states. */
+.capp-skeleton { display: grid; gap: 14px; }
+.capp-skeleton > .skeleton { border-radius: 24px; }
+.capp-route-error { text-align: center; justify-items: center; }
+.capp-route-error h1 { margin: 0; font-size: 18px; }
+.capp-route-error .capp-button { width: 100%; }
+.capp-offline { margin-bottom: 12px; }
+
+/* Copy fallback: the code in a read-only field when the clipboard is blocked. */
+.copy-fallback { display: grid; flex-basis: 100%; gap: 6px; font-size: 13px; color: var(--c-muted); }
+.copy-fallback textarea { width: 100%; font: 13px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid var(--c-line); border-radius: 12px; resize: none; }
+
+/* Pix QR code inside the payment cards. */
+.capp-pay .pix-qr { justify-self: center; margin: 4px auto; background: #fff; }
+
+/* "Novo" dot on Mais / Avisos. */
+.capp-nav-icon { position: relative; display: inline-grid; }
+.capp-new-dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; background: #e5484d; box-shadow: 0 0 0 2px var(--c-card, #fff); vertical-align: middle; }
+.capp-nav-icon .capp-new-dot { position: absolute; top: -2px; right: -5px; }
+
+/* Star ratings as a fieldset. */
+.capp-stars-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.capp-stars-field legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.capp-stars label:has(input:checked) { border-color: #f5a700; background: #fff7e0; }
+.capp-stars label:has(input:focus-visible) { outline: 2px solid var(--c-brand, #0867f2); outline-offset: 2px; }
+
+/* Proof file in the request form: only when the subject is a payment proof. */
+.capp-request-form .capp-proof-file { display: none; }
+.capp-request-form:has(select[name="kind"] option[value="comprovante"]:checked) .capp-proof-file { display: grid; gap: 6px; }
+
+/* Receipt link in the payment history. */
+.capp-receipt-link { justify-self: start; font-size: 12.5px; }
+
+/* Empty states with icons instead of emojis. */
+.capp-empty > span:first-child { display: grid; place-items: center; color: var(--c-brand, #0867f2); }

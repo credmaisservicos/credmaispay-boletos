@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Fingerprint, LoaderCircle, MessageCircle } from "lucide-react";
@@ -11,10 +11,30 @@ const ERRORS: Record<string, string> = {
   wrong_code: "Código incorreto. Confira a mensagem recebida.", expired: "O código expirou. Peça outro.", locked: "Tentativas esgotadas. Peça outro código.",
 };
 
+/** CPF remembered on this device by choice (only the digits, needed to ask for the code; shown masked). */
+const CPF_KEY = "cmp-cpf";
+const hiddenCpf = (cpf: string) => `***.***.${cpf.slice(6, 9)}-${cpf.slice(9, 11)}`;
+
 /** CPF → code sent by WhatsApp/e-mail → session. No password to remember. */
 export function LoginFlow() {
   const router = useRouter();
   const [cpf, setCpf] = useState("");
+  const [remember, setRemember] = useState(false);
+  // CPF saved on this device: the field stays hidden and only the masked end is shown.
+  const [saved, setSaved] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const codeForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    let value: string | null = null;
+    try { value = window.localStorage.getItem(CPF_KEY); } catch { /* storage blocked */ }
+    if (!value || !/^\d{11}$/.test(value)) return;
+    const timer = window.setTimeout(() => { setSaved(value); setCpf(maskCpf(value)); setRemember(true); }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const forget = () => {
+    try { window.localStorage.removeItem(CPF_KEY); } catch { /* storage blocked */ }
+    setSaved(null); setCpf(""); setRemember(false);
+  };
   const [step, setStep] = useState<"cpf" | "code">("cpf");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -34,6 +54,8 @@ export function LoginFlow() {
     }
     setBusy(false);
     if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível enviar o código agora."); return; }
+    try { if (remember) window.localStorage.setItem(CPF_KEY, cpf.replace(/\D/g, "")); else window.localStorage.removeItem(CPF_KEY); } catch { /* storage blocked */ }
+    setCode("");
     setStep("code");
     setWait(60);
   }
@@ -57,7 +79,7 @@ export function LoginFlow() {
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get("code") ?? "");
+    if (busy || !/^\d{6}$/.test(code)) return;
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
@@ -73,18 +95,29 @@ export function LoginFlow() {
 
   return step === "cpf"
     ? <form onSubmit={requestCode} className="capp-form">
-      <label htmlFor="cliente-cpf">Seu CPF</label>
-      <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
+      {saved
+        ? <p className="capp-toast" role="status">Entrar com o CPF {hiddenCpf(saved)} · <button type="button" className="table-link" onClick={forget}>Usar outro CPF</button></p>
+        : <>
+          <label htmlFor="cliente-cpf">Seu CPF</label>
+          <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
+          <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
+        </>}
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
       <p className="capp-hint">Ainda não é cliente? <a className="table-link" href="/lojas">Veja as lojas parceiras</a></p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>
-    : <form onSubmit={verify} className="capp-form">
+    : <form ref={codeForm} onSubmit={verify} className="capp-form">
       <p className="capp-toast" role="status">Código enviado para o WhatsApp e o e-mail cadastrados na compra. Pode levar até 1 minuto.</p>
       <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
-      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" className="capp-code" required autoFocus />
+      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required autoFocus
+        value={code} onChange={(event) => {
+          // Accepts typing and pasting ("123 456", "123-456"); six digits submit on their own.
+          const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
+          setCode(digits);
+          if (digits.length === 6 && !busy) window.setTimeout(() => codeForm.current?.requestSubmit(), 0);
+        }} />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
       <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
       <p className="capp-hint">Mudou de telefone ou e-mail? Fale com a loja onde comprou para atualizar o cadastro; depois o código chega no contato novo.</p>

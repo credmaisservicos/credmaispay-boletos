@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bell, CheckCircle2, FileSignature, Headset, Megaphone, ShoppingBag } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
+import { MarkNoticesSeen } from "../notice-dot";
 
 type Announcement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
 type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
@@ -20,6 +21,7 @@ export default async function CustomerNoticesPage() {
 
   return <>
     <h1 className="capp-title">Avisos</h1>
+    <MarkNoticesSeen />
     {announcements.length > 0 && <section className="capp-section">
       <div className="capp-section-head"><h2>Da CredMaisPay</h2></div>
       {announcements.map((item) => <article key={item.id} className={`capp-notice is-${item.tone}`}>
@@ -28,7 +30,7 @@ export default async function CustomerNoticesPage() {
     </section>}
     <section className="capp-section">
       <div className="capp-section-head"><h2>Suas atividades</h2></div>
-      {events.length === 0 && <div className="capp-empty"><span>🔔</span><strong>Nada por aqui ainda</strong><small>Pagamentos, contratos e respostas aparecem aqui.</small></div>}
+      {events.length === 0 && <div className="capp-empty"><span><Bell size={30} aria-hidden /></span><strong>Nada por aqui ainda</strong><small>Pagamentos, contratos e respostas aparecem aqui.</small></div>}
       <div className="capp-list">{events.map(({ key, at, icon: Icon, title, text, href }) => <Link key={key} href={href} className="capp-row">
         <span className="capp-row-icon"><Icon size={18} /></span>
         <span className="capp-row-main"><strong>{title}</strong><small>{dayLong(localDay(at))}{text ? ` · ${text}` : ""}</small></span>
