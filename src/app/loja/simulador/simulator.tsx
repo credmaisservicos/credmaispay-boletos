@@ -18,8 +18,8 @@ const COUNTS: Record<PaymentFrequency, number[]> = {
 export type SimProduct = { id: string; name: string; price_cents: number; entry_cents: number; payment_frequency: string };
 
 /** Quick simulation with the current default rates (the analyst may approve different terms). */
-export function Simulator({ rates, commissionRateBps, storeName, products, initial }: {
-  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[];
+export function Simulator({ rates, commissionRateBps, storeName, products, initial, maxInstallments = 12 }: {
+  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[]; maxInstallments?: number;
   initial: { amount?: string; entry?: string; frequency?: string };
 }) {
   const startFrequency = PAYMENT_FREQUENCIES.includes(initial.frequency as PaymentFrequency) ? initial.frequency as PaymentFrequency : "monthly";
@@ -29,8 +29,8 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const [product, setProduct] = useState("");
   const saleCents = parseMoneyCents(amount), entryCents = entry.trim() ? parseMoneyCents(entry) : 0;
   const valid = Number.isSafeInteger(saleCents) && saleCents > 0 && Number.isSafeInteger(entryCents) && entryCents >= 0 && entryCents < saleCents;
-  const table = useMemo(() => valid ? COUNTS[frequency].map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
-    [valid, saleCents, entryCents, frequency, rates]);
+  const table = useMemo(() => valid ? COUNTS[frequency].filter((count) => count <= maxInstallments).map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
+    [valid, saleCents, entryCents, frequency, rates, maxInstallments]);
   const storeReceives = valid ? saleCents - Math.round(saleCents * commissionRateBps / 10000) : 0;
   const prefill = (count: number) => `/loja/solicitacoes/nova?valor=${(saleCents / 100).toFixed(2)}&entrada=${(entryCents / 100).toFixed(2)}&parcelas=${count}&frequencia=${frequency}`;
   const unit = frequency === "monthly" ? "por mês" : frequency === "weekly" ? "por semana" : "a cada 15 dias";

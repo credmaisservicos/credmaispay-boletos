@@ -148,10 +148,13 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       ...(variant?.price_cents ? { proposed_sale_amount: (variant.price_cents / 100).toFixed(2) } : {}),
     };
   }
-  const [{ data: settings }, { data: storeFees }] = await Promise.all([
+  const [{ data: settings }, { data: storeFees }, { data: maxInstallmentsData }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
+    client.rpc("my_max_installments"),
   ]);
+  // Installment limit of the store segment (ótica 6, others 12); the database enforces it too.
+  const maxInstallments = Number(maxInstallmentsData ?? 12) || 12;
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> = settings ? {
     monthly: settings.default_addon_rate_bps,
     weekly: settings.default_weekly_rate_bps,
@@ -169,6 +172,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       <QueuePauseNotice client={client} />
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
-      <ApplicationForm initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
+      <ApplicationForm maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }

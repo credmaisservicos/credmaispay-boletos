@@ -21,7 +21,7 @@ const MAX_PHOTO = 5 * 1024 * 1024;
 const money = (cents?: number | null) => cents === undefined || cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
 
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
-export function ProductForm({ storeId, product, variants = [], defaultNiche }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null }) {
+export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12 }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
   const initialNiche = product ? (isNicheKey(product.niche) ? product.niche : null) : defaultNiche;
   const [niche, setNiche] = useState<NicheKey | null>(initialNiche);
@@ -127,7 +127,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche }: {
         <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" defaultValue={money(product?.price_cents)} /></div>
         <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
         <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" defaultValue={money(product?.entry_cents ?? 0)} /></div>
-        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" defaultValue={String(product?.installment_count ?? 6)}>{Array.from({ length: 48 }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" defaultValue={String(Math.min(product?.installment_count ?? 6, maxInstallments))}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
         <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
       </div>
     </section>

@@ -325,7 +325,8 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     p_valid_until: validUntil,
   });
   if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
-    : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir." : "Não foi possível salvar a decisão." };
+    : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir."
+    : error.message.includes("parcelas_acima_do_limite") ? `Parcelas acima do limite desta loja (${/no máximo (\d+)/.exec(error.message)?.[1] ?? ""}x). Diminua a quantidade.` : "Não foi possível salvar a decisão." };
   if (action.data === "needs_information") {
     // Which documents the store must send again (the store form opens only those).
     const requested = formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item));

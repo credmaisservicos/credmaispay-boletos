@@ -23,6 +23,8 @@ type InitialValues = Partial<Record<
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
 type Props = {
+  /** Installment limit of the store segment (the database enforces it too). */
+  maxInstallments?: number;
   initialRequestKey?: string;
   initialValues?: InitialValues;
   defaultPaymentRatesBps: Record<PaymentFrequency, number>;
@@ -71,7 +73,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
+export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -410,7 +412,7 @@ export function ApplicationForm({ initialRequestKey, initialValues = {}, default
             <div className="form-field"><label htmlFor="sale_description">Produto ou descrição</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: óculos completo" /></div>
             <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="proposed_entry">Entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" aria-invalid={entryTooHigh || undefined} />{entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
-            <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: 48 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
+            <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: maxInstallments }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
             <div className="form-field"><label htmlFor="proposed_payment_frequency">Frequência de pagamento</label><select id="proposed_payment_frequency" name="proposed_payment_frequency" value={paymentFrequency} onChange={(event) => setPaymentFrequency(event.target.value as PaymentFrequency)} required>
               {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}
             </select></div>

@@ -20,6 +20,6 @@ export default async function EditProductPage({ params, searchParams }: { params
     <div className="page-heading"><div><p className="eyebrow">Produtos e planos</p><h1>{product.name}</h1><p>Altere os dados, as fotos e as variações. Para entrada, perda ou ajuste de estoque, use Movimentar estoque.</p></div>
       <div className="inline-actions">{product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}>Movimentar estoque</Link>}<Link className="button-secondary" href="/loja/produtos">Voltar</Link></div></div>
     {aviso === "estoque" && <div className="info-banner" role="status">Produto salvo, mas o estoque inicial não entrou. Lance a entrada em Movimentar estoque.</div>}
-    <ProductForm storeId={storeId} product={row} variants={(variants ?? []).map((variant) => ({ ...variant, price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })) as EditableVariant[]} defaultNiche={null} />
+    <ProductForm maxInstallments={Number((await client.rpc("my_max_installments")).data ?? 12) || 12} storeId={storeId} product={row} variants={(variants ?? []).map((variant) => ({ ...variant, price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })) as EditableVariant[]} defaultNiche={null} />
   </div>;
 }
