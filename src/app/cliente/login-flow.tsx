@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Fingerprint, LoaderCircle, MessageCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
+import { LAST_CODE_KEY } from "@/components/copy-button";
 
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Muitos códigos pedidos. Aguarde uma hora e tente de novo.",
@@ -25,6 +26,8 @@ export function LoginFlow() {
   const [code, setCode] = useState("");
   const codeForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
+    // Signed out (or session gone): drop the last copied payment code kept for the offline page.
+    try { window.localStorage.removeItem(LAST_CODE_KEY); } catch { /* storage blocked */ }
     let value: string | null = null;
     try { value = window.localStorage.getItem(CPF_KEY); } catch { /* storage blocked */ }
     if (!value || !/^\d{11}$/.test(value)) return;
