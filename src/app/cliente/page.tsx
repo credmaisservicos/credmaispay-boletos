@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ShieldCheck } from "lucide-react";
-import { loadCustomerOverview } from "@/lib/customer/session";
+import { loadCustomerOverviewResult } from "@/lib/customer/session";
 import { customerDemoEnabled } from "@/lib/customer/demo";
 import { LoginFlow } from "./login-flow";
 
@@ -17,7 +17,8 @@ export const viewport: Viewport = { themeColor: "#0867f2" };
 /** Customer app entry: signed in → home; otherwise CPF + code. */
 export default async function CustomerLoginPage() {
   await connection();
-  if (await loadCustomerOverview()) redirect("/cliente/inicio");
+  // A session with the database unavailable also goes to the app, which offers to try again (no new login).
+  if (await loadCustomerOverviewResult()) redirect("/cliente/inicio");
   return <main className="capp-login">
     <section className="capp-login-card">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={180} height={60} className="capp-logo" priority />

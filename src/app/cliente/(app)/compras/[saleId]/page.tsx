@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
-import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, customerToken, proofPendingSales, recentPayments, requireCustomerOverview } from "@/lib/customer/session";
+import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
+import { Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, dayShort, daysLate, localDay, money } from "../../format";
 import { InstallmentPix } from "../../installment-pix";
@@ -12,6 +14,8 @@ import { ListenContract } from "../../listen-contract";
 import { ratePurchase } from "@/app/actions/wave2";
 import { reportUnrecognizedPurchase } from "../../atendimento/actions";
 
+const PERIOD: Record<string, string> = { monthly: "ao mês", weekly: "por semana", fortnightly: "por quinzena" };
+const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
@@ -24,7 +28,6 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const paid = purchase.installments.filter((item) => item.status === "paid");
   const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
   const openCents = open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0);
-  const progress = Math.round(paid.length / Math.max(1, purchase.installment_count) * 100);
   const token = await customerToken();
   // Demo mode has no token: the payoff card is hidden there.
   const [extras, payoff] = await Promise.all([
@@ -38,8 +41,16 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     ...(extras?.contract_accepted_at ? [{ at: localDay(extras.contract_accepted_at), text: "Contrato aceito" }] : []),
     ...(extras?.delivered_on ? [{ at: extras.delivered_on, text: "Produto entregue" }] : extras?.scheduled_on ? [{ at: extras.scheduled_on, text: "Entrega agendada" }] : []),
     ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ at: localDay(item.paid_at!), text: `Parcela ${item.number} paga` })),
+    ...(purchase.agreement?.created_at ? [{ at: localDay(purchase.agreement.created_at), text: `Acordo de renegociação feito (${money(purchase.agreement.total_cents)})` }] : []),
+    ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ at: localDay(item.paid_at!), text: item.is_entry ? "Entrada do acordo paga" : `Parcela ${item.number} do acordo paga` })),
+    ...(purchase.agreement?.status === "completed" ? [{ at: localDay([...(purchase.agreement.installments ?? [])].map((item) => item.paid_at ?? "").sort().at(-1) || purchase.created_at), text: "Acordo concluído" }] : []),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const entryPending = purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status);
+  const proofPending = proofPendingSales(overview).has(purchase.sale_id);
+  const received = recentPayments(overview).filter((item) => item.saleId === purchase.sale_id);
+  const justPaid = new Set(received.map((item) => item.label));
+  const receipt = (query: string) => `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&${query}`;
+  const lateRates = { fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps };
 
   return <>
     <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Minhas compras</Link>
@@ -47,13 +58,15 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <p className="capp-summary-store"><Store size={14} /> {purchase.store}</p>
       <h1>{purchase.product}</h1>
       <p className="capp-muted">Protocolo {purchase.protocol} · {dayLong(localDay(purchase.created_at))}</p>
-      <div className="capp-progress is-large"><span style={{ width: `${progress}%` }} /></div>
+      <Progress large value={paid.length} max={purchase.installment_count} text={`${paid.length} de ${purchase.installment_count} parcelas pagas`} />
       <p className="capp-split"><span>{paid.length} de {purchase.installment_count} parcelas pagas</span><strong>{money(openCents)} em aberto</strong></p>
       <div className="capp-grid">
         <div><span>Valor da compra</span><strong>{money(purchase.sale_amount_cents)}</strong></div>
         <div><span>Entrada</span><strong>{purchase.entry_cents > 0 ? money(purchase.entry_cents) : "Sem entrada"}</strong></div>
         <div><span>Parcelamento</span><strong>{purchase.installment_count}x de {money(Math.round(purchase.total_installments_cents / Math.max(1, purchase.installment_count)))}</strong></div>
         <div><span>Total parcelado</span><strong>{money(purchase.total_installments_cents)}</strong></div>
+        <div><span>Frequência</span><strong>{isPaymentFrequency(purchase.frequency) ? PAYMENT_FREQUENCY_LABELS[purchase.frequency] : purchase.frequency}</strong></div>
+        {purchase.addon_rate_bps !== undefined && <div><span>Taxa aplicada</span><strong>{purchase.addon_rate_bps > 0 ? `${percent(purchase.addon_rate_bps)} ${PERIOD[purchase.frequency] ?? "por parcela"}` : "Sem acréscimo"}</strong></div>}
       </div>
     </section>
     {extras && <section className="capp-card">
@@ -73,11 +86,12 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <div className="capp-card-head"><h2>Linha do tempo</h2></div>
       <ol className="capp-timeline">{timeline.map((event, index) => <li key={index}><span>{dayLong(event.at)}</span>{event.text}</li>)}</ol>
     </section>
+    {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
 
     {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
 
-    {entryPending && <PayCard title="Entrada" due_on={localDay(purchase.created_at)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} />}
+    {entryPending && <PayCard title="Entrada" subtitle={purchase.product} due_on={localDay(purchase.created_at)} amount_cents={purchase.entry_cents} state="open" pix={purchase.entry_pix} saleId={purchase.sale_id} proofPending={proofPending} />}
 
     {payoff && <section className="capp-card capp-payoff" id="quitacao">
       <div className="capp-card-head"><h2>Quitar hoje</h2></div>
@@ -104,7 +118,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         const state = item.status === "paid" ? "paid" : item.renegotiated ? "agreement" : item.status === "cancelled" ? "cancelled" : late ? "late" : "open";
         return <PayCard key={item.number} title={`Parcela ${item.number} de ${purchase.installment_count}`} due_on={item.due_on}
           amount_cents={late && item.updated_cents ? item.updated_cents : item.status === "paid" && item.paid_amount_cents ? item.paid_amount_cents : item.amount_cents}
-          subtitle={late && item.updated_cents ? `Valor original ${money(item.amount_cents)} + multa e juros` : undefined}
+          lateCharges={late && item.updated_cents ? { original_cents: item.amount_cents, ...lateRates } : undefined} proofPending={proofPending}
+          justPaid={item.status === "paid" && justPaid.has(`Parcela ${item.number}/${purchase.installment_count}`)} receiptHref={item.status === "paid" ? receipt(`parcela=${item.number}`) : undefined}
           state={state} today={overview.today} lateDays={late ? daysLate(item.due_on, overview.today) : undefined} boleto_url={item.boleto_url} digitable_line={item.digitable_line}
           paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} pixFor={purchase.status === "active" ? { saleId: purchase.sale_id, number: item.number } : undefined} saleId={purchase.sale_id} />;
       })}
@@ -114,7 +129,11 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <div className="capp-section-head"><h2>Acordo</h2><span className="capp-muted">total {money(purchase.agreement.total_cents)}</span></div>
       {purchase.agreement.installments.map((item) => {
         const late = item.status === "open" && item.due_on < overview.today;
-        return <PayCard key={item.number} title={item.is_entry ? "Entrada do acordo" : `Parcela ${item.number} do acordo`} due_on={item.due_on} amount_cents={item.amount_cents}
+        const label = item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`;
+        return <PayCard key={item.number} title={item.is_entry ? "Entrada do acordo" : `Parcela ${item.number} do acordo`} due_on={item.due_on} amount_cents={late && item.updated_cents ? item.updated_cents : item.status === "paid" && item.paid_amount_cents ? item.paid_amount_cents : item.amount_cents}
+          lateCharges={late && item.updated_cents ? { original_cents: item.amount_cents, ...lateRates } : undefined} today={overview.today} saleId={purchase.sale_id} proofPending={proofPending}
+          pixFor={item.status === "open" && purchase.agreement?.status === "active" ? { saleId: purchase.sale_id, number: item.number, agreement: true } : undefined}
+          justPaid={item.status === "paid" && justPaid.has(label)} receiptHref={item.status === "paid" ? receipt(`acordo=${item.number}`) : undefined}
           state={item.status === "paid" ? "paid" : item.status === "open" ? (late ? "late" : "open") : "cancelled"} lateDays={late ? daysLate(item.due_on, overview.today) : undefined}
           boleto_url={item.boleto_url} digitable_line={item.digitable_line} paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;
       })}
@@ -145,8 +164,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <div className="capp-card-head"><h2>Avalie esta compra</h2></div>
       {rated === "1" ? <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p> : <form action={ratePurchase} className="capp-form">
         <input type="hidden" name="sale_id" value={purchase.sale_id} />
-        <label>Atendimento da loja</label><div className="capp-stars">{[5, 4, 3, 2, 1].map((value) => <label key={value}><input type="radio" name="store_stars" value={value} required defaultChecked={value === 5} />{"★".repeat(value)}</label>)}</div>
-        <label>Atendimento da CredMaisPay</label><div className="capp-stars">{[5, 4, 3, 2, 1].map((value) => <label key={value}><input type="radio" name="service_stars" value={value} required defaultChecked={value === 5} />{"★".repeat(value)}</label>)}</div>
+        <Stars name="store_stars" legend="Atendimento da loja" required />
+        <Stars name="service_stars" legend="Atendimento da CredMaisPay" required />
         <label htmlFor="rate-comment">Comentário (opcional)</label><textarea id="rate-comment" name="comment" rows={2} maxLength={1000} />
         <button className="capp-button is-secondary" type="submit">Enviar avaliação</button>
       </form>}

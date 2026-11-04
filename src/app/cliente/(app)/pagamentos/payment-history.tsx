@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Receipt } from "lucide-react";
 import { dayLong, money } from "../format";
 
-type Payment = { key: string; day: string; label: string; saleId: string; product: string; cents: number };
+type Payment = { key: string; day: string; label: string; saleId: string; product: string; cents: number; /** Receipt query (parcela=N, acordo=N, entrada=1). */ receipt: string };
 
 /** Full payment history with period and purchase filters (filtering happens on the device). */
 export function PaymentHistory({ payments, purchases, today }: { payments: Payment[]; purchases: { id: string; product: string }[]; today: string }) {
@@ -37,7 +37,7 @@ export function PaymentHistory({ payments, purchases, today }: { payments: Payme
     {shown.length === 0 && <p className="capp-muted">Nenhum pagamento neste filtro.</p>}
     <div className="capp-list">{shown.map((item) => <div key={item.key} className="capp-row">
       <span className="capp-row-icon is-good"><CheckCircle2 size={18} /></span>
-      <span className="capp-row-main"><strong>{item.label}</strong><small>{item.product} · {dayLong(item.day)}</small></span>
+      <span className="capp-row-main"><strong>{item.label}</strong><small>{item.product} · {dayLong(item.day)}</small><a className="table-link capp-receipt-link" href={`/api/cliente/documento?tipo=recibo&compra=${item.saleId}&${item.receipt}`}><Receipt size={12} className="inline" aria-hidden /> Recibo</a></span>
       <strong>{money(item.cents)}</strong>
     </div>)}</div>
   </section>;

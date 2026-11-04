@@ -247,3 +247,16 @@ Legenda de esforço: (P) pequeno, (M) médio, (G) grande. (B) depende da API do 
 48. Exportação completa dos dados da loja ao encerrar contrato (M).
 49. Encerramento de loja com arquivamento dos dados (M).
 50. Plano de continuidade: restaurar o sistema em outro servidor (M).
+
+## App do cliente: onda de 30 melhorias (feito, migration 202611040087)
+- Sessão não cai quando o banco falha: o app mostra "Não foi possível carregar, tentar de novo" em vez de pedir login; telas de carregando e de erro próprias.
+- Pix com QR code (parcela, quitação e entrada), código em campo de texto quando o copiar falha, atualização automática a cada 12 s até 15 min e aviso "Pagamento recebido".
+- Pix também nas parcelas do acordo (baixa automática pelo webhook, com repasse da loja igual à baixa manual) e nas parcelas pelo link do portal.
+- Selo "Comprovante em análise", cálculo "original + multa + juros = hoje" com as taxas da política, "Quitar tudo hoje" com o desconto real de cada compra.
+- "Já paguei por fora" na entrada e no acordo; recibos da entrada e do acordo; link "Recibo" no histórico e nas parcelas pagas.
+- Frequência e taxa aplicada no resumo da compra; eventos do acordo na linha do tempo; total pago do portal pelo valor recebido.
+- Comprovante anexado no próprio formulário do Atendimento; código de login enviado sozinho ao completar 6 dígitos (aceita colar); "Lembrar CPF neste aparelho" opcional e mascarado.
+- Ponto "Novo" em Mais/Avisos; avaliações sem estrela pré-marcada e em fieldset acessível; barras de progresso e gráfico mensal legíveis por leitor de tela; ícones no lugar de emojis.
+- Aviso "Sem conexão"; service worker com cache só para arquivos estáticos, ícones e fontes; página offline com o último código copiado (pode estar desatualizado).
+- "Ocultar valores" e texto grande aplicados antes da primeira pintura (cookie lido no servidor), inclusive no histórico de pagamentos.
+- Portal por link com código de barras, compartilhar e "vence em X dias".

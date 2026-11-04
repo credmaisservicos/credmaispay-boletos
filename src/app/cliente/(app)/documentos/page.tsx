@@ -6,7 +6,7 @@ import { DocSearch, type DocGroup } from "./doc-search";
 /** All of the customer's documents: contracts, receipts, payoff statements, yearly statement, calendar. */
 export default async function CustomerDocumentsPage() {
   const overview = await requireCustomerOverview();
-  const years = [...new Set(overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => item.paid_at!.slice(0, 4))))].sort().reverse();
+  const years = [...new Set(overview.purchases.flatMap((purchase) => [...purchase.installments, ...(purchase.agreement?.installments ?? [])].filter((item) => item.paid_at).map((item) => item.paid_at!.slice(0, 4))))].sort().reverse();
   const nothingDue = overview.purchases.some((purchase) => purchase.status !== "cancelled") && openItems(overview).length === 0;
   const groups: DocGroup[] = overview.purchases.map((purchase) => {
     const paid = purchase.installments.filter((item) => item.status === "paid");
@@ -16,7 +16,9 @@ export default async function CustomerDocumentsPage() {
       docs: [
         ...(purchase.contract ? [{ href: `/api/cliente/contrato/${purchase.sale_id}`, label: "Contrato (PDF)", kind: "contract" as const }] : []),
         ...(done ? [{ href: `/api/cliente/documento?tipo=quitacao&compra=${purchase.sale_id}`, label: "Declaração de quitação", kind: "payoff" as const }] : []),
+        ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&entrada=1`, label: "Recibo da entrada", kind: "receipt" as const }] : []),
         ...paid.map((item) => ({ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&parcela=${item.number}`, label: `Recibo da parcela ${item.number}`, kind: "receipt" as const })),
+        ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid").map((item) => ({ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&acordo=${item.number}`, label: item.is_entry ? "Recibo da entrada do acordo" : `Recibo da parcela ${item.number} do acordo`, kind: "receipt" as const })),
       ],
     };
   });

@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { RotateCcw } from "lucide-react";
 
-export function PageSkeleton() {
+export function PageSkeleton({ variant = "panel" }: { variant?: "panel" | "customer" }) {
+  if (variant === "customer") return <div className="capp-skeleton" aria-busy="true" aria-label="Carregando">
+    <span className="skeleton h-40 w-full" />
+    {Array.from({ length: 3 }, (_, index) => <div key={index} className="capp-card"><span className="skeleton h-4 w-32" /><span className="skeleton h-7 w-40" /><span className="skeleton h-10 w-full" /></div>)}
+  </div>;
   return <div className="page-content" aria-busy="true" aria-label="Carregando">
     <div className="page-heading"><div><span className="skeleton h-3 w-24" /><span className="skeleton mt-3 h-7 w-64" /></div></div>
     <section className="metric-grid">
@@ -16,11 +20,17 @@ export function PageSkeleton() {
   </div>;
 }
 
-export function RouteError({ error, retry, homeHref, homeLabel }: { error: unknown; retry: () => void; homeHref: string; homeLabel: string }) {
+export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel" }: { error: unknown; retry: () => void; homeHref: string; homeLabel: string; variant?: "panel" | "customer" }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
 
+  if (variant === "customer") return <section className="capp-card capp-route-error" role="alert">
+    <h1>Não foi possível carregar, tentar de novo?</h1>
+    <p className="capp-muted">Confira a internet e tente de novo. Sua sessão continua ativa. Se o problema continuar, fale com a CredMaisPay.</p>
+    <button type="button" className="capp-button" onClick={() => retry()}><RotateCcw size={16} aria-hidden /> Tentar de novo</button>
+    <Link href={homeHref} className="capp-button is-secondary">{homeLabel}</Link>
+  </section>;
   return <div className="page-content">
     <section className="panel mx-auto max-w-lg p-6 text-center">
       <h1 className="m-0 text-lg font-bold">Não foi possível carregar esta tela</h1>

@@ -3,6 +3,10 @@ import Image from "next/image";
 import { connection } from "next/server";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
+import { BoletoBarcode, barcodeFromLine } from "@/app/cliente/(app)/barcode";
+import { ShareBoleto } from "@/app/cliente/(app)/share-boleto";
+import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
+import { getBankConfig } from "@/lib/bank/credmaispay";
 import { ContractAcceptForm } from "./contract-form";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
@@ -10,7 +14,7 @@ import { formatCents, formatDay } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
 
-type PortalInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
+type PortalInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
 type PortalData = {
   customer_first_name: string; protocol: string; description: string | null; store_name: string; store_phone: string | null;
   sale_status: string; sale_amount_cents: number; entry_cents: number; entry_status: string; entry_paid_at: string | null;
@@ -51,6 +55,20 @@ async function loadPortal(token: string): Promise<PortalData | null> {
 
 const cnpj = (value: string) => value.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5");
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
+const dueText = (due: string, today: string) => {
+  const days = Math.round((Date.parse(`${due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return days === 0 ? "vence hoje" : days === 1 ? "vence amanhã" : days > 1 && days <= 10 ? `vence em ${days} dias` : null;
+};
+
+/** Ways to pay an open item from the portal: boleto, digitable line, barcode and share (like the app). */
+function PayOptions({ title, amount, boleto, line, late }: { title: string; amount: number; boleto: string | null; line: string | null; late: boolean }) {
+  if (!boleto && !line) return null;
+  return <>
+    <div className="inline-actions">{boleto && <a className="button-primary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {late ? "Abrir boleto (2ª via)" : "Abrir boleto"}</a>}{line && <CopyButton value={line} label="Copiar linha digitável" />}</div>
+    {line && barcodeFromLine(line) && <details className="capp-barcode-box"><summary>Código de barras (lotérica)</summary><BoletoBarcode line={line} /></details>}
+    <ShareBoleto title={`${title} · ${formatCents(amount)}`} line={line} url={boleto} />
+  </>;
+}
 
 export default async function CustomerPortalPage({ params }: { params: Promise<{ token: string }> }) {
   await connection();
@@ -69,6 +87,8 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
   const next = open.find((item) => item.due_on >= data.today);
   const overdue = open.filter((item) => item.due_on < data.today);
   const remaining = open.reduce((sum, item) => sum + (item.updated_cents ?? item.amount_cents), 0);
+  // Pix for installments only while the bank integration is configured and the sale is active.
+  const pix = Boolean(getBankConfig()) && data.sale_status === "active";
 
   return <main className="portal-page">
     <section className="portal-card">
@@ -99,8 +119,8 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
 
     {paid.length > 0 && <section className="portal-card">
       <h2>Pagamentos recebidos</h2>
-      <p>Total pago: <strong>{formatCents(paid.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong> em {paid.length} parcela(s). Obrigado!</p>
-      <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.amount_cents)}</p></li>)}</ul>
+      <p>Total pago: <strong>{formatCents(paid.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0))}</strong> em {paid.length} parcela(s). Obrigado!</p>
+      <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.paid_amount_cents ?? item.amount_cents)}</p></li>)}</ul>
     </section>}
 
     {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && <section className="portal-card">
@@ -117,17 +137,19 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
     <section className="portal-card">
       <h2>Parcelas</h2>
       <ul className="portal-installments">{data.installments.map((item) => {
-        const late = item.status !== "paid" && item.status !== "cancelled" && item.due_on < data.today;
+        const payable = item.status !== "paid" && item.status !== "cancelled";
+        const late = payable && item.due_on < data.today;
         const boleto = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
         return <li key={item.number} className={late ? "is-late" : item.status === "paid" ? "is-paid" : ""}>
           <div className="portal-installment-head">
             <strong>Parcela {item.number}/{data.installment_count}</strong>
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span>
           </div>
-          <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}{item.status === "paid" && item.paid_at ? ` · paga em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</p>
-          {item.status !== "paid" && item.status !== "cancelled" && (boleto || item.digitable_line
-            ? <div className="inline-actions">{boleto && <a className="button-primary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {late ? "Abrir boleto (2ª via)" : "Abrir boleto"}</a>}{item.digitable_line && <CopyButton value={item.digitable_line} label="Copiar linha digitável" />}</div>
-            : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
+          <p>Vencimento {formatDay(item.due_on)}{payable && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}{item.status === "paid" && item.paid_at ? ` · paga em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</p>
+          {payable && pix && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
+          {payable && (boleto || item.digitable_line
+            ? <PayOptions title={`Parcela ${item.number}/${data.installment_count}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={late} />
+            : pix ? null : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
         </li>;
       })}</ul>
     </section>
@@ -141,9 +163,9 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
         return <li key={`a-${item.number}`} className={late ? "is-late" : item.status === "paid" ? "is-paid" : ""}>
           <div className="portal-installment-head"><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}/${data.agreement!.installment_count}`}</strong>
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span></div>
-          <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
+          <p>Vencimento {formatDay(item.due_on)}{item.status === "open" && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
           {item.status === "open" && (boleto || item.digitable_line
-            ? <div className="inline-actions">{boleto && <a className="button-primary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Abrir boleto</a>}{item.digitable_line && <CopyButton value={item.digitable_line} label="Copiar linha digitável" />}</div>
+            ? <PayOptions title={item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={false} />
             : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
         </li>;
       })}</ul>
