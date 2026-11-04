@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { AlertTriangle, CheckCircle2, FilePlus2, Search, ShieldAlert, UserRound } from "lucide-react";
 import { lookupCpf, type CpfLookupState } from "@/app/actions/store-tools";
 import { maskCpf } from "@/lib/ui/masks";
+import { PreapprovalBadge } from "@/components/store/preapproval-badge";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
@@ -31,6 +32,7 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
           <small>{result.restricted ? "Fale com a CredMaisPay antes de seguir com uma nova proposta." : result.known ? "Resumo das compras deste CPF no crediário CredMaisPay." : "Primeira compra: siga com a ficha normalmente."}</small>
         </div>
       </div>
+      {result.preapproval && <p><PreapprovalBadge preapproval={result.preapproval} /></p>}
       {result.known && <dl className="cpf-result-grid">
         <div><dt>Compras ativas</dt><dd>{result.active_purchases}</dd></div>
         <div><dt>Compras quitadas</dt><dd>{result.finished_purchases}</dd></div>

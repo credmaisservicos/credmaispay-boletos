@@ -57,6 +57,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Solicitações", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/analise", label: "Analisar em sequência" }, { href: "/operador/solicitacoes", label: "Todas" }),
         ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
         ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
+        ...page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles),
       ] },
       { label: "Cobrança e financeiro", items: [
         ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }, { href: "/operador/cobrancas/lote", label: "Em lote" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),

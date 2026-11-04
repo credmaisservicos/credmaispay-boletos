@@ -5,26 +5,29 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { ShieldAlert } from "lucide-react";
 import { setCreditLimit } from "@/app/actions/improvements";
+import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals";
 import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
 import { deleteOperatorCustomerNote, updateOperatorCustomerNote } from "@/app/actions/operator-edits";
 import { CustomerFile } from "@/components/customer-file";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
+import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 /** Read-only view of one CPF across every store: requests, sales, open balance and restrictions. */
-export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
+export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; preaprovado?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
   if (cpf.length !== 11) notFound();
   const { client, membership, user } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const [{ data: customers }, { data: restriction }, { data: limit }] = await Promise.all([
+  const [{ data: customers }, { data: restriction }, { data: limit }, { data: preapproval }] = await Promise.all([
     client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at").eq("cpf", cpf),
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", cpf).is("removed_at", null).maybeSingle(),
     client.from("cpf_credit_limits").select("limit_cents, reason, set_at").eq("cpf", cpf).maybeSingle(),
+    client.from("cpf_preapprovals").select("id, amount_cents, max_installments, valid_until, note, created_at").eq("cpf", cpf).is("revoked_at", null).maybeSingle(),
   ]);
+  const today = todayInBrazil();
   const customerIds = (customers ?? []).map((row) => row.id);
   const [{ data: notes }, { data: tagRow }, { data: optouts }, { data: references }] = await Promise.all([
     client.from("operator_customer_notes").select("id, body, created_at, created_by").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
@@ -43,6 +46,8 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Ficha do cliente · todas as lojas</p><h1>{name}</h1><p>{formatCpf(cpf)} · somente leitura. A decisão de crédito continua manual em cada solicitação.</p></div></div>
     {query.limite && <div className="info-banner" role="status">Limite de crédito atualizado.</div>}
+    {query.preaprovado && <div className="info-banner" role="status">{query.preaprovado === "revogado" ? "Pré-aprovação revogada." : "Pré-aprovação salva."}</div>}
+    {query.erro === "preaprovado" && <div className="form-error" role="alert">Não foi possível salvar a pré-aprovação. Confira o valor (mínimo R$ 1,00), as parcelas (1 a 24) e a validade (de hoje até 1 ano).</div>}
     {query.erro === "limite" && <div className="form-error" role="alert">Informe um limite válido em reais.</div>}
     {restriction && <div className="form-error" role="alert"><ShieldAlert size={14} className="mr-1 inline" />CPF na lista interna de restrição desde {formatDateTime(restriction.created_at)}: {restriction.reason}</div>}
     {(query.nota || query.etiquetas) && <div className="info-banner" role="status">{query.nota === "removida" ? "Nota excluída." : "Ficha atualizada."}</div>}
@@ -97,6 +102,19 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           {canCredit && limit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}
         </section>
     </div>
+    <section className="detail-card mb-3" id="pre-aprovado">
+      <h2>Crédito pré-aprovado</h2><p>Oferta para o cliente comprar de novo: a loja e o app do cliente mostram o valor. Não aprova nada sozinho; cada compra passa pela análise normal.</p>
+      {preapproval && <p className="status-explainer">{preapproval.valid_until < today ? "Vencida: " : "Atual: "}até {formatCents(Number(preapproval.amount_cents))}{preapproval.max_installments ? ` em até ${preapproval.max_installments}x` : ""} · válida até {formatDay(preapproval.valid_until)}{preapproval.note ? ` · ${preapproval.note}` : ""} · concedida em {formatDateTime(preapproval.created_at)}</p>}
+      {canCredit ? <form action={grantPreapproval} className="decision-form">
+        <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
+        <div className="form-field"><label htmlFor="pre-amount">Valor pré-aprovado (R$)</label><input id="pre-amount" name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></div>
+        <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
+        <div className="form-field"><label htmlFor="pre-until">Válido até</label><input id="pre-until" name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></div>
+        <div className="form-field"><label htmlFor="pre-note">Observação interna (opcional)</label><input id="pre-note" name="note" maxLength={300} placeholder="Ex.: bom pagador, 2 compras quitadas" /></div>
+        <div><button className="button-primary" type="submit">{preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"}</button></div>
+      </form> : <p className="status-explainer">Somente analistas e administradores concedem pré-aprovação.</p>}
+      {canCredit && preapproval && <div className="mt-2"><ConfirmAction action={revokePreapproval} hidden={{ id: preapproval.id, return_to: back }} label="Revogar pré-aprovação" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" /></div>}
+    </section>
     <section className="detail-card mb-3" id="mesma-pessoa">
       <h2>Mesma pessoa (outros CPFs)</h2><p>CPFs marcados pela equipe como da mesma pessoa. A dívida de um aparece na análise do outro; é um aviso, a decisão continua manual.</p>
       {query.vinculo && <p className="info-banner" role="status">{query.vinculo === "removido" ? "Vínculo removido." : "Vínculo registrado."}</p>}

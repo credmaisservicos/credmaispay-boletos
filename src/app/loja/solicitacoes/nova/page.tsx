@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ApplicationForm } from "@/components/application-form";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
+import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
 import type { PhoneFile } from "@/components/phone-upload-panel";
 import { DEFAULT_PAYMENT_RATES_BPS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
@@ -148,10 +149,13 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       ...(variant?.price_cents ? { proposed_sale_amount: (variant.price_cents / 100).toFixed(2) } : {}),
     };
   }
-  const [{ data: settings }, { data: storeFees }, { data: maxInstallmentsData }] = await Promise.all([
+  // Pre-approved offer of a known CPF (new proposal only): a badge, never an approval or a block.
+  const preapprovalCpf = !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
+  const [{ data: settings }, { data: storeFees }, { data: maxInstallmentsData }, { data: preapproval }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("my_max_installments"),
+    preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : Promise.resolve({ data: null }),
   ]);
   // Installment limit of the store segment (ótica 6, others 12); the database enforces it too.
   const maxInstallments = Number(maxInstallmentsData ?? 12) || 12;
@@ -170,6 +174,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
       <QueuePauseNotice client={client} />
+      {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       <ApplicationForm maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps} today={todayInBrazil()} commissionRateBps={Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 0)} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
