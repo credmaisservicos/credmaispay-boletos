@@ -8,7 +8,7 @@ import { formatCents } from "@/lib/ui/labels";
 /** Admin settings of the credit-bureau consultations (markup per item, store switch, default items for the analysis). */
 export async function BureauSettingsSection({ client, saved, error }: { client: SupabaseClient; saved: boolean; error: boolean }) {
   const [{ data: settings }, { data: items }] = await Promise.all([
-    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items, bureau_reuse_days").eq("singleton", true).maybeSingle(),
     client.from("bureau_items").select("code, name, price_cents, documents").eq("active", true).order("price_cents"),
   ]);
   const markup = Number(settings?.bureau_markup_bps ?? 5000);
@@ -20,6 +20,8 @@ export async function BureauSettingsSection({ client, saved, error }: { client: 
     <form action={saveBureauSettings} className="decision-form">
       <div className="form-field"><label htmlFor="bureau-markup">Margem sobre o preço do provedor</label><div className="percent-input"><input id="bureau-markup" name="markup_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={(markup / 100).toFixed(2).replace(".", ",")} required /><span>%</span></div>
         <small className="form-microcopy">Ex.: item de R$ 1,80 sai para a loja por {formatCents(bureauStorePrice(180, markup))}.</small></div>
+      <div className="form-field"><label htmlFor="bureau-reuse">Reaproveitar resultado guardado por (dias)</label><input id="bureau-reuse" name="reuse_days" type="number" min={0} max={365} defaultValue={Number(settings?.bureau_reuse_days ?? 30)} />
+        <small className="form-microcopy">Se o mesmo CPF ou CNPJ for consultado de novo nesse prazo (por qualquer loja ou na análise), o resultado guardado aparece com a data dele e não há nova busca nos birôs. 0 = sempre consulta nova.</small></div>
       <label className="cancel-confirm"><input type="checkbox" name="store_enabled" defaultChecked={settings?.bureau_store_enabled !== false} /> Ferramenta de consultas ativa para as lojas</label>
       <fieldset className="grid gap-1"><legend className="text-[13px] font-bold">Itens marcados por padrão na análise</legend>
         {(items ?? []).filter((item) => (item.documents as string[]).includes("cpf")).map((item) => <label key={item.code} className="cancel-confirm">

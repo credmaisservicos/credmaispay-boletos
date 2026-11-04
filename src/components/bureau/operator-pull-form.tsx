@@ -21,6 +21,7 @@ export function OperatorPullForm({ applicationId, back, items, defaults }: { app
       <div className="boleto-form">
         <p className="form-microcopy !m-0">Custo estimado no provedor: <strong>{money(cost)}</strong>, pago pela CredMaisPay. Usa o CPF do cliente desta solicitação.</p>
         <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a consulta para análise de crédito.</label>
+        <label className="cancel-confirm"><input type="checkbox" name="fresh" /> Consulta nova (sem usar resultado guardado)</label>
         <button className="button-primary !min-h-9" type="submit" disabled={!chosen.length}>Puxar consulta · {money(cost)}</button>
       </div>
     </details>

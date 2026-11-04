@@ -36,7 +36,7 @@ export async function runStoreConsultation(formData: FormData) {
   if (!storeCan(context.membership, "vender")) redirect("/loja?permissao=1");
   if (!bureauConfigured()) redirect("/loja/consultas?erro=indisponivel");
   const { data: id, error } = await context.client.rpc("start_store_consultation", {
-    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null, p_consent: formData.get("consent") === "on",
+    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null, p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
   });
   if (error || typeof id !== "string") redirect(`/loja/consultas?erro=${errorCode(error?.message)}`);
   const sent = await submitConsultation(id);
@@ -72,7 +72,7 @@ export async function pullOperatorConsultation(formData: FormData) {
   const sep = back.includes("?") ? "&" : "?";
   if (!applicationId.success) redirect("/operador/fila");
   if (!bureauConfigured()) redirect(`${back}${sep}bureau=indisponivel#bureau`);
-  const { data: id, error } = await context.client.rpc("start_operator_consultation", { p_application_id: applicationId.data, p_items: items(formData) });
+  const { data: id, error } = await context.client.rpc("start_operator_consultation", { p_application_id: applicationId.data, p_items: items(formData), p_fresh: formData.get("fresh") === "on" });
   if (error || typeof id !== "string") redirect(`${back}${sep}bureau=${errorCode(error?.message)}#bureau`);
   const sent = await submitConsultation(id);
   revalidatePath(back.split("?")[0]);
@@ -91,6 +91,10 @@ export async function saveBureauSettings(formData: FormData) {
   if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes?erro=bureau#bureau");
   const { error } = await context.client.rpc("set_bureau_settings", { p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: items(formData) });
   if (error) redirect("/operador/configuracoes?erro=bureau#bureau");
+  const days = Number(field(formData, "reuse_days"));
+  if (!Number.isInteger(days) || days < 0 || days > 365) redirect("/operador/configuracoes?erro=bureau#bureau");
+  const { error: reuseError } = await context.client.rpc("set_bureau_reuse_days", { p_days: days });
+  if (reuseError) redirect("/operador/configuracoes?erro=bureau#bureau");
   revalidatePath("/operador/configuracoes");
   redirect("/operador/configuracoes?bureau=1#bureau");
 }

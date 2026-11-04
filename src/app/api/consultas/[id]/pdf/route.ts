@@ -10,13 +10,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Consulta não encontrada.", { status: 404 });
   const context = await getAccessContext();
   if (!context?.membership?.active) return new Response("Acesso necessário.", { status: 401 });
-  const { data: row } = await context.client.from("bureau_consultations").select("provider_id, status, document").eq("id", id).maybeSingle();
-  if (!row?.provider_id || row.status !== "concluido") return new Response("Consulta não encontrada.", { status: 404 });
+  const { data: row } = await context.client.from("bureau_consultations").select("provider_id, provider_ref, status, document").eq("id", id).maybeSingle();
+  const providerId = row?.provider_id ?? row?.provider_ref;
+  if (!providerId || row?.status !== "concluido") return new Response("Consulta não encontrada.", { status: 404 });
   try {
-    const pdf = await getBureauPdf(row.provider_id);
+    const pdf = await getBureauPdf(providerId);
     return new Response(pdf.body, { headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="consulta-${String(row.document).slice(-4)}.pdf"`,
+      "Content-Disposition": `attachment; filename="consulta-${String(row?.document ?? "").slice(-4)}.pdf"`,
       "Cache-Control": "no-store, private",
     } });
   } catch (caught) {

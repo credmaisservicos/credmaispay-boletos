@@ -42,6 +42,8 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "" }:
         </div></div>;
       })}
     </fieldset>
+    <label className="cancel-confirm !items-start"><input type="checkbox" name="fresh" />
+      <span>Fazer consulta nova. Sem marcar, se este documento já foi consultado nos últimos dias, o resultado guardado aparece na hora (com a data dele).</span></label>
     <label className="cancel-confirm !items-start"><input type="checkbox" name="consent" required />
       <span>Tenho autorização do consultado ou finalidade legítima (análise de crédito / prevenção à fraude) — LGPD.</span></label>
     <div className="inline-actions">

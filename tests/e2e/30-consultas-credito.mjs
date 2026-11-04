@@ -95,6 +95,16 @@ try {
   const row2 = (await service("GET", `/rest/v1/bureau_consultations?id=eq.${second}&select=refunded_cents,charged_cents,status`)).data?.[0];
   check("falha total estorna tudo", row2?.status === "erro" && Number(row2.refunded_cents) === Number(row2.charged_cents) && await balance(storeA) === 10000 - storePrice("cpf_receita"), JSON.stringify(row2));
 
+  // Reuse: another store consulting the same document and item within the window gets the saved result.
+  await rpc(A, "adjust_store_credit", { p_store_id: storeB, p_amount_cents: 5000, p_reason: `Crédito QA B ${tag}` });
+  const reused = await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true });
+  const reusedRow = (await service("GET", `/rest/v1/bureau_consultations?id=eq.${reused.data}&select=status,reused_from,cached_at,charged_cents,provider_cost_cents,results`)).data?.[0];
+  check("outra loja recebe o resultado guardado sem nova busca", reused.ok && reusedRow?.status === "concluido" && reusedRow.reused_from === c1 && reusedRow.cached_at && Number(reusedRow.provider_cost_cents) === 0 && reusedRow.results?.length === 1, JSON.stringify(reusedRow));
+  check("resultado guardado é cobrado da loja", Number(reusedRow?.charged_cents) === storePrice("cpf_receita") && await balance(storeB) === 5000 - storePrice("cpf_receita"));
+  check("item que falhou antes não é reaproveitado", (await service("GET", `/rest/v1/bureau_consultations?id=eq.${(await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cenprot"], p_cep: null, p_consent: true })).data}&select=status`)).data?.[0]?.status === "processando");
+  const fresh = await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true, p_fresh: true });
+  check("consulta nova ignora o resultado guardado", (await service("GET", `/rest/v1/bureau_consultations?id=eq.${fresh.data}&select=status,reused_from`)).data?.[0]?.status === "processando");
+
   // Top-up by Pix (webhook simulated): credited once.
   check("vendedor não pede recarga", !(await rpc(seller.session, "create_store_credit_topup", { p_amount_cents: 5000 })).ok);
   check("recarga abaixo de R$ 50 é recusada", !(await rpc(cashier.session, "create_store_credit_topup", { p_amount_cents: 4999 })).ok);

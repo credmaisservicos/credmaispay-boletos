@@ -37,7 +37,9 @@ export async function syncBureauCatalog(client: SupabaseClient, force = false): 
 export async function submitConsultation(id: string): Promise<{ ok: true } | { ok: false; code: string }> {
   const admin = createSupabaseAdminClient();
   if (!admin) return { ok: false, code: "not_configured" };
-  const { data: row } = await admin.from("bureau_consultations").select("id, document, cep, items, status, provider_id").eq("id", id).maybeSingle();
+  const { data: row } = await admin.from("bureau_consultations").select("id, document, cep, items, status, provider_id, reused_from").eq("id", id).maybeSingle();
+  // Answered from a saved result (database reuse): nothing to ask the provider.
+  if (row?.reused_from && row.status === "concluido") return { ok: true };
   if (!row || row.status !== "processando" || row.provider_id) return { ok: false, code: "not_pending" };
   try {
     const created = await createBureauConsultation({ documento: row.document, itens: row.items, cep: row.cep });

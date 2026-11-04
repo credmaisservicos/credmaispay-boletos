@@ -17,7 +17,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
   if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
   const query = await searchParams;
   const [{ data: row }, { data: names }] = await Promise.all([
-    client.from("bureau_consultations").select("id, document, document_type, items, status, charged_cents, refunded_cents, results, sandbox, error_code, provider_id, created_at, finished_at").eq("id", id).eq("store_id", storeId).maybeSingle(),
+    client.from("bureau_consultations").select("id, document, document_type, items, status, charged_cents, refunded_cents, results, sandbox, error_code, provider_id, provider_ref, cached_at, reused_from, created_at, finished_at").eq("id", id).eq("store_id", storeId).maybeSingle(),
     client.from("bureau_items").select("code, name"),
   ]);
   if (!row) notFound();
@@ -38,6 +38,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
       <span className={`status-pill ${tone}`}>{row.status === "processando" && <Loader2 size={12} className="mr-1 inline animate-spin" />}{label}</span>
       <span className="text-[12px]">Cobrado {formatCents(Number(row.charged_cents))}{Number(row.refunded_cents) > 0 ? ` · estornado ${formatCents(Number(row.refunded_cents))}` : ""}{row.sandbox ? " · teste (sandbox)" : ""}</span>
     </div>
+      {row.reused_from && row.cached_at && <p className="mt-2 text-[12px] font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
       {row.status === "processando" && <p className="mt-2 text-[12px] text-muted">Consultando os birôs. Alguns itens levam até 2 minutos; esta página atualiza sozinha.</p>}
       {row.status === "erro" && <p className="mt-2 text-[12px] text-muted">A consulta falhou e o valor total voltou para o saldo.</p>}
     </section>

@@ -24,7 +24,7 @@ const NOTICES: Record<string, [string, boolean]> = {
 export async function BureauCard({ client, applicationId, canCredit, back, notice }: { client: SupabaseClient; applicationId: string; canCredit: boolean; back: "analise" | "detalhe"; notice?: string }) {
   const [catalog, { data: rows }] = await Promise.all([
     loadBureauCatalog(client),
-    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, results, created_at, provider_id")
+    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, results, created_at, provider_id, provider_ref, cached_at")
       .eq("application_id", applicationId).order("created_at", { ascending: false }).limit(5),
   ]);
   const cpfItems = catalog.items.filter((item) => item.documents.includes("cpf"));
@@ -42,7 +42,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
       return <div key={row.id} className="mt-3 grid gap-2">
         <p className="text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}
-          {row.status === "concluido" && row.provider_id && <> · <a className="table-link" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
+          {row.cached_at && <> · <strong>resultado guardado de {formatDateTime(row.cached_at)}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
         {row.status === "concluido" && <BureauResultView results={row.results} names={names} />}
       </div>;
     })}
