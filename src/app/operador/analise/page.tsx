@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-react";
-import { startApplicationReview } from "@/app/actions/applications";
 import { DecisionForm } from "@/components/decision-form";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
@@ -109,10 +108,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         <AiReviewCard review={aiReview as AiReview | null} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
-        {application.status === "submitted" && !takenByOther && (canCredit
-          ? <form action={startApplicationReview} className="detail-card"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="mode" value="analise" /><button className="button-primary w-full" type="submit">Assumir e analisar</button></form>
-          : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>)}
-        {application.status === "in_review" && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} />}
+        {application.status === "submitted" && !takenByOther && !canCredit && <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
+        {application.status === "submitted" && !takenByOther && canCredit && <p className="status-explainer">Ao registrar a decisão, a solicitação fica com você.</p>}
+        {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} />}
         {!["submitted", "in_review"].includes(application.status) && <p className="status-explainer">Esta solicitação não está na fila de análise.</p>}
       </div>
     </div>

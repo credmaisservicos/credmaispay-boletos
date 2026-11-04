@@ -314,6 +314,9 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     validUntil = expiryParsed.data;
   }
 
+  // One step: a decision on a request still in the queue takes it first (already in review: nothing changes).
+  // Errors here are left to review_application, which refuses a request taken by someone else.
+  await context.client.rpc("start_application_review", { p_application_id: id.data });
   const { error } = await context.client.rpc("review_application", {
     p_application_id: id.data,
     p_action: action.data,
