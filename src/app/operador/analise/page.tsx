@@ -52,7 +52,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     client.rpc("application_income_commitment", { p_application_id: application.id }),
     client.rpc("application_attention_signals", { p_application_id: application.id }),
     client.from("application_decisions").select("action, reason, created_at").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at").eq("application_id", application.id).maybeSingle(),
+    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", application.id).maybeSingle(),
   ]);
   const [linkedLate, { data: restriction }, { data: creditLimit }] = customer ? await Promise.all([
     loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),

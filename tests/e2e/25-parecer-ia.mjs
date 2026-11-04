@@ -55,9 +55,9 @@ try {
   check("ninguém além do servidor chama a aprovação automática", !(await rpc(A, "auto_approve_application", { p_application_id: app.id })).ok && !(await rpc(S, "auto_approve_application", { p_application_id: app.id })).ok);
 
   // Opinion row as the worker writes it.
-  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app.id, store_id: storeId, recommendation: "approve", summary: "Cliente com 3 parcelas pagas em dia e parcela de 11% da renda.", points: ["3 parcelas pagas em dia", "Comprometimento de 11%"], model: "claude-opus-5-5" }, { Prefer: "return=minimal" });
+  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "Cliente com 3 parcelas pagas em dia e parcela de 11% da renda.", points: ["3 parcelas pagas em dia", "Comprometimento de 11%"], model: "claude-opus-5-5" }, { Prefer: "return=minimal" });
   check("loja não vê o parecer da IA", Array.isArray((await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: S.access_token })).data) && (await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: S.access_token })).data.length === 0);
-  check("loja não grava parecer", !(await call("POST", "/rest/v1/application_ai_reviews", { token: S.access_token, body: { application_id: app.id, store_id: storeId, recommendation: "approve", summary: "x", model: "x" } })).ok);
+  check("loja não grava parecer", !(await call("POST", "/rest/v1/application_ai_reviews", { token: S.access_token, body: { application_id: app.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "x", model: "x" } })).ok);
   check("analista vê o parecer", (await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: AN.access_token })).data?.length === 1);
 
   check("analista não liga a aprovação automática", !(await rpc(AN, "set_auto_approval", { p_enabled: true, p_max_cents: 200000, p_min_paid: 3 })).ok);
@@ -88,7 +88,7 @@ try {
 
   // Attention signal blocks it (same CPF asked in another store this week is one; a restriction is simplest).
   const app2 = await application("submitted", 30000);
-  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app2.id, store_id: storeId, recommendation: "approve", summary: "QA", model: "x" }, { Prefer: "return=minimal" });
+  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app2.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "QA", model: "x" }, { Prefer: "return=minimal" });
   await service("POST", "/rest/v1/cpf_restrictions", { cpf: customer.cpf, reason: "QA restrição" }, { Prefer: "return=minimal" });
   check("CPF com restrição: não aprova", (await srpc("auto_approve_application", { p_application_id: app2.id })).data === "sinais");
   check("analista ainda decide normalmente", (await rpc(AN, "start_application_review", { p_application_id: app2.id })).ok

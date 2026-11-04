@@ -1,11 +1,41 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_REVIEW_MODEL, aiCreditOpinion } from "@/lib/ai/credit-review";
+import { AI_REVIEW_MODEL, aiCreditOpinion, type ReviewDocument } from "@/lib/ai/credit-review";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const BATCH = 3;
+const BUCKET = "application-documents";
+// API limits: about 5 MB per image (base64) and 32 MB per request; the rest is listed as "not read".
+const MAX_IMAGE_BYTES = 3_700_000;
+const MAX_TOTAL_BYTES = 22_000_000;
+const MAX_DOCUMENTS = 12;
+
+type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+
+/** Downloads the active documents of an application and records each read in the audit log. */
+async function loadDocuments(admin: Admin, applicationId: string) {
+  const { data: rows } = await admin.from("application_documents")
+    .select("id, store_id, document_type, mime_type, file_size_bytes, object_path")
+    .eq("application_id", applicationId).eq("active", true).order("created_at", { ascending: true });
+  const documents: ReviewDocument[] = [], skipped: string[] = [];
+  let total = 0;
+  for (const row of rows ?? []) {
+    const size = Number(row.file_size_bytes);
+    const tooBig = row.mime_type === "application/pdf" ? size > MAX_TOTAL_BYTES : size > MAX_IMAGE_BYTES;
+    if (documents.length >= MAX_DOCUMENTS || tooBig || total + size > MAX_TOTAL_BYTES) { skipped.push(`${row.document_type} (arquivo grande demais)`); continue; }
+    const { data: blob, error } = await admin.storage.from(BUCKET).download(row.object_path);
+    if (error || !blob) { skipped.push(`${row.document_type} (arquivo indisponível)`); continue; }
+    documents.push({ type: row.document_type, mime: row.mime_type, data: Buffer.from(await blob.arrayBuffer()) });
+    total += size;
+    await admin.from("audit_events").insert({
+      store_id: row.store_id, application_id: applicationId, actor_id: null, event_type: "document.ai_review",
+      details: { document_id: row.id, document_type: row.document_type, model: AI_REVIEW_MODEL },
+    });
+  }
+  return { documents, skipped };
+}
 
 /**
  * Authenticated cron worker (every minute, only when ANTHROPIC_API_KEY is set). Writes the AI opinion for new
@@ -30,14 +60,19 @@ export async function POST(request: Request) {
   let reviewed = 0, approved = 0, failed = 0;
   for (const row of todo) {
     try {
-      const { data: input } = await admin.rpc("ai_review_input", { p_application_id: row.id });
+      const [{ data: input }, { data: identity }] = await Promise.all([
+        admin.rpc("ai_review_input", { p_application_id: row.id }),
+        admin.rpc("ai_review_identity", { p_application_id: row.id }),
+      ]);
       if (!input) continue;
+      const { documents, skipped } = await loadDocuments(admin, row.id);
       // No usable answer (refusal, cut off, invalid JSON): recorded once so it is not paid for again every minute.
-      const opinion = await aiCreditOpinion(input)
-        ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [] };
+      const opinion = await aiCreditOpinion(input, identity, documents, skipped)
+        ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
       const { error: insertError } = await admin.from("application_ai_reviews").insert({
         application_id: row.id, store_id: row.store_id, recommendation: opinion.recommendation,
         summary: opinion.summary, points: opinion.points, model: AI_REVIEW_MODEL,
+        documents_ok: opinion.documents_ok, document_findings: opinion.document_findings,
       });
       if (insertError) { failed++; continue; }
       reviewed++;

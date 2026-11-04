@@ -8,12 +8,12 @@ export const metadata: Metadata = { title: "Política de privacidade · CredMais
 export default async function PrivacyPage() {
   await connection();
   const info = await loadLegalInfo();
-  return <LegalPage title="Política de privacidade" updated="01/11/2026">
+  return <LegalPage title="Política de privacidade" updated="04/11/2026">
     <p>Controladora: {companyLine(info)}. Contato para privacidade e direitos do titular: {contactLine(info)}.</p>
     <ol>
       <li><strong>Dados que usamos.</strong> Nome, CPF, nascimento, contatos, endereço, renda, documentos (identidade, endereço, extratos, holerite), compras, pagamentos e registros de acesso e aceite.</li>
-      <li><strong>Para quê.</strong> Analisar a proposta de crédito (sempre uma pessoa decide), formalizar a venda, emitir boletos e Pix, enviar lembretes, cobrar, prevenir fraudes e cumprir a lei. Bases legais: execução de contrato, proteção do crédito, legítimo interesse e obrigação legal (LGPD, art. 7º).</li>
-      <li><strong>Com quem.</strong> A loja da compra (só os clientes dela), banco e meios de pagamento, provedores de e-mail e WhatsApp, cadastros de crédito em caso de atraso (com aviso prévio) e autoridades quando a lei exigir. Não vendemos dados.</li>
+      <li><strong>Para quê.</strong> Analisar a proposta de crédito, com apoio de sistemas automatizados, inclusive inteligência artificial que confere os documentos e os dados da ficha (casos simples podem ser aprovados automaticamente; recusas são sempre decididas por uma pessoa), formalizar a venda, emitir boletos e Pix, enviar lembretes, cobrar, prevenir fraudes e cumprir a lei. Bases legais: execução de contrato, proteção do crédito, legítimo interesse e obrigação legal (LGPD, art. 7º).</li>
+      <li><strong>Com quem.</strong> A loja da compra (só os clientes dela), fornecedores de inteligência artificial contratados para conferir documentos e apoiar a análise (sem uso dos dados para treinar modelos), banco e meios de pagamento, provedores de e-mail e WhatsApp, cadastros de crédito em caso de atraso (com aviso prévio) e autoridades quando a lei exigir. Não vendemos dados.</li>
       <li><strong>Por quanto tempo.</strong> Até 5 anos após a quitação ou o encerramento. Depois, apagamos ou anonimizamos.</li>
       <li><strong>Segurança.</strong> Documentos em arquivo privado com acesso registrado, separação por loja, verificação em duas etapas e cópias diárias.</li>
       <li><strong>Seus direitos.</strong> Acessar, corrigir, pedir a exclusão do que não for necessário (veja <Link className="table-link" href="/excluir-conta">como excluir sua conta</Link>), saber com quem compartilhamos e pedir a revisão da decisão. Respondemos em até 15 dias.</li>

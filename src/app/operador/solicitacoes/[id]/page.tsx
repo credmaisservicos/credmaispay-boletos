@@ -124,7 +124,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
     client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
     client.from("customers").select("id").eq("cpf", customer.cpf),
-    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at").eq("application_id", id).maybeSingle(),
+    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
   ]);
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
   let exposureCents = 0;
