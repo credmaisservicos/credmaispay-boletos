@@ -98,7 +98,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, { href: "/loja/produtos/estoque", label: "Estoque" }),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
-        ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }),
+        ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }, { href: "/loja/caixa", label: "Caixa do dia" }),
         ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
         ...page("/loja/mensalidade", "Mensalidade", Receipt),
       ] }]),
