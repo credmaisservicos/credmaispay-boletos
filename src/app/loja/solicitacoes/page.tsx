@@ -32,7 +32,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const group = GROUPS.find((item) => item.key === params.status)
     ?? (params.status && APPLICATION_STATUS_LABELS[params.status] ? { key: params.status, label: APPLICATION_STATUS_LABELS[params.status], statuses: [params.status] } : GROUPS[0]);
 
-  const result = await loadApplicationRows(client, { storeId, limit: 500, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
+  const result = await loadApplicationRows(client, { storeId, limit: 5000, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
   // Phone search (8+ digits): customers whose phone contains the digits typed.
   const { data: phoneMatches } = digits.length >= 8 ? await client.from("customers").select("id").like("phone", `%${digits.slice(-8)}%`).limit(200) : { data: [] as { id: string }[] };
   const phoneIds = new Set((phoneMatches ?? []).map((row) => row.id));
@@ -92,7 +92,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <div className="inline-actions">{storeCan(membership, "vender") && <a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a>}<Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} /> Nova solicitação</Link></div>
     </div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{allRows.length}</span></div>
+      <div className="panel-header"><div><h2>Histórico de solicitações</h2><p>Até 5.000 solicitações mais recentes</p></div><span className="count-pill">{allRows.length}</span></div>
       <form method="get" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />

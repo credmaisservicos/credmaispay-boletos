@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PaymentFrequency } from "@/lib/billing/payment-terms";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 
 export type ApplicationListRow = {
   id: string;
@@ -29,23 +29,28 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   /** Search in the database (not only in the loaded page): customer name, CPF digits or protocol. */
   search?: string;
 } = {}) {
-  let query = client.from("applications")
-    .select("id, protocol, status, store_id, customer_id, created_by, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at")
-    .limit(options.limit ?? 500);
-  if (options.waitingFirst) query = query.order("customer_waiting", { ascending: false });
-  query = query.order("created_at", { ascending: options.ascending ?? false });
-  if (options.storeId) query = query.eq("store_id", options.storeId);
-  if (options.statuses?.length) query = query.in("status", options.statuses);
+  const limit = options.limit ?? 500;
   const term = searchTerm(options.search);
+  let filter = "";
   if (term) {
     let customers = client.from("customers").select("id").limit(200);
     if (options.storeId) customers = customers.eq("store_id", options.storeId);
     customers = customers.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
     const { data: matches } = await customers;
     const ids = (matches ?? []).map((row) => row.id);
-    query = query.or(ids.length ? `protocol.ilike.*${term.text}*,customer_id.in.(${ids.join(",")})` : `protocol.ilike.*${term.text}*`);
+    filter = ids.length ? `protocol.ilike.*${term.text}*,customer_id.in.(${ids.join(",")})` : `protocol.ilike.*${term.text}*`;
   }
-  const { data, error } = await query;
+  const build = () => {
+    let query = client.from("applications")
+      .select("id, protocol, status, store_id, customer_id, created_by, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at");
+    if (options.waitingFirst) query = query.order("customer_waiting", { ascending: false });
+    query = query.order("created_at", { ascending: options.ascending ?? false }).order("id");
+    if (options.storeId) query = query.eq("store_id", options.storeId);
+    if (options.statuses?.length) query = query.in("status", options.statuses);
+    return filter ? query.or(filter) : query;
+  };
+  // The API returns at most 1000 rows per request: larger limits are read page by page.
+  const { data, error } = limit <= 1000 ? await build().limit(limit) : await selectAllPages((from, to) => build().range(from, Math.min(to, limit - 1)), limit);
   if (error || !data?.length) return { rows: (data ?? []) as ApplicationListRow[], customers: new Map<string, string>(), customerCpfs: new Map<string, string>(), stores: new Map<string, string>(), error };
 
   const customerIds = [...new Set(data.map((row) => row.customer_id))];

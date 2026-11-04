@@ -28,8 +28,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
-  const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 500 });
-  const { customers, stores, error } = loaded;
+  const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 3000 });
+  const { customers, customerCpfs, stores, error } = loaded;
   // Priority only for a customer waiting in the store on an unclaimed request; then oldest submission.
   const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
   const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
@@ -60,8 +60,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const qDigits = q.replace(/\D/g, "");
   const searched = rows
-    .filter((row) => !q || [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q)))
+    .filter((row) => !q || [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))
+      || (qDigits.length >= 3 && customerCpfs.get(row.customer_id)?.includes(qDigits)))
     .filter((row) => !storeFilter || row.store_id === storeFilter)
     .filter((row) => minCents === null || Number(row.proposed_sale_amount_cents) >= minCents)
     .filter((row) => maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents)

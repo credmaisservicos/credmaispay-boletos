@@ -24,7 +24,8 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const group = GROUPS.find((item) => item.key === params.status) ?? GROUPS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : undefined;
 
-  const result = await loadApplicationRows(client, { limit: 500, ascending: false, storeId: storeFilter });
+  // The search runs in the database (customer, CPF or protocol), so older requests are found too.
+  const result = await loadApplicationRows(client, { limit: 3000, ascending: false, storeId: storeFilter, search: rawQuery });
   const matches = result.rows.filter((row) => !q
     || [result.customers.get(row.customer_id), row.protocol, result.stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))
     || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)));
@@ -45,7 +46,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
     </div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de propostas</h2><p>Até 500 solicitações mais recentes</p></div><span className="count-pill">{rows.length}</span></div>
+      <div className="panel-header"><div><h2>Histórico de propostas</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{rows.length}</span></div>
       <form method="get" className="search-form" role="search">
         {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
