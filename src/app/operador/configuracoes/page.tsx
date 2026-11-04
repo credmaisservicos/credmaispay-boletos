@@ -8,6 +8,7 @@ import { saveAgreementMaxDiscount } from "@/app/actions/compliance";
 import { CONTRACT_PLACEHOLDERS, DEFAULT_CONTRACT_TEMPLATE } from "@/lib/contracts/template";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { BureauSettingsSection } from "@/components/operator/bureau-settings";
+import { ReferralSettingsSection } from "@/components/operator/referral-settings";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { SETTING_LABELS, settingValue } from "@/lib/operator/setting-labels";
@@ -153,6 +154,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       </form>
     </section>
     <BureauSettingsSection client={client} saved={Boolean(params.bureau)} error={params.erro === "bureau"} />
+    <ReferralSettingsSection client={client} status={(params as { indicacao?: string }).indicacao} />
     <section className="detail-card" id="aviso">
       <div className="form-panel-heading"><span className="form-step"><Megaphone size={15} /></span><div><h2>Aviso nos painéis</h2><p>Manutenção programada, feriado ou instabilidade do banco. Aparece no topo para lojas e operadores.</p></div></div>
       <form action={savePlatformNotice} className="decision-form">

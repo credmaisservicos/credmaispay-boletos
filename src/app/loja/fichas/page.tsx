@@ -34,10 +34,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
   const sessions = rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []);
   const cpfs = [...new Set(rows.map((row) => row.cpf))];
-  const [{ data: files }, { data: customers }] = await Promise.all([
+  const [{ data: files }, { data: customers }, { data: referrals }] = await Promise.all([
     sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[] }),
     cpfs.length ? client.from("customers").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [] as { id: string; cpf: string }[] }),
+    rows.length ? client.from("referrals").select("pre_application_id, referrer_first_name").in("pre_application_id", rows.map((row) => row.id)) : Promise.resolve({ data: [] as { pre_application_id: string; referrer_first_name: string }[] }),
   ]);
+  const referrerOf = new Map((referrals ?? []).map((row) => [row.pre_application_id, row.referrer_first_name]));
   const photoCount = new Map<string, number>();
   for (const file of files ?? []) photoCount.set(file.session_id, new Set([...(files ?? []).filter((item) => item.session_id === file.session_id).map((item) => item.slot)]).size);
   // A form becomes "converted" once this CPF has an application sent after the form was received.
@@ -67,7 +69,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       return <section key={row.id} className="detail-card">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.product ? ` · ${row.product}` : ""}{row.amount_cents ? ` · ${formatCents(Number(row.amount_cents))}` : ""}</p></div>
-          <span className={`status-pill ${status.tone}`}>{status.label}</span>
+          <span className="inline-actions">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
         </div>
         {(row.source || row.preferred_visit) && <p className="mt-1 text-[12px] text-muted">{row.source ? `Veio por: ${sourceLabel(row.source)}` : ""}{row.source && row.preferred_visit ? " · " : ""}{row.preferred_visit ? `Quer ir à loja: ${row.preferred_visit}` : ""}</p>}
         <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} de 6 fotos de documento enviadas${photos < 4 ? " (faltam documentos: peça pelo WhatsApp ou na loja)" : ""}` : "O cliente ainda não enviou fotos dos documentos: peça pelo WhatsApp ou tire na loja ao abrir a solicitação"}</p>

@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
-export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string; storeName: string; source?: string }) {
+export function SelfServiceForm({ slug, storeName, source = "", referral = "" }: { slug: string; storeName: string; source?: string; referral?: string }) {
   const [cpf, setCpf] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -27,7 +27,7 @@ export function SelfServiceForm({ slug, storeName, source = "" }: { slug: string
     setBusy(true); setMessage("");
     let result: { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
     try {
-      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, consent: data.consent === "yes" }) });
+      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, consent: data.consent === "yes" }) });
       result = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;

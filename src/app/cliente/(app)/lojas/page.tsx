@@ -1,13 +1,14 @@
-import { MapPin, MessageCircle, Share2 } from "lucide-react";
+import { Gift, MapPin, MessageCircle, Share2 } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
-import { customerRpc } from "@/lib/customer/session";
+import { customerRpc, customerToken } from "@/lib/customer/session";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 
 type Partner = { name: string; city: string | null; state: string | null; segment: string | null; slug: string; whatsapp: string | null };
 
 /** Partner stores where the customer can buy on the crediário, and a referral link for friends. */
 export default async function PartnerStoresPage() {
-  const stores = (await customerRpc<Partner[]>("public_partner_stores", {})) ?? [];
+  const [partners, referralBenefit] = await Promise.all([customerRpc<Partner[]>("public_partner_stores", {}), customerToken().then((token) => token ? customerRpc<string>("public_referral_program", {}) : null)]);
+  const stores = partners ?? [];
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
   const groups = new Map<string, Partner[]>();
   for (const store of stores) { const key = store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : "Outras cidades"; groups.set(key, [...(groups.get(key) ?? []), store]); }
@@ -23,6 +24,7 @@ export default async function PartnerStoresPage() {
         return <article key={store.slug} className="capp-card">
           <div className="capp-installment-head"><strong>{store.name}</strong><span className="capp-pill is-info">{STORE_SEGMENTS[store.segment ?? ""] ?? "Loja"}</span></div>
           <div className="capp-pay-actions">
+            {referralBenefit && <a className="capp-button" href={`/cliente/indique?loja=${store.slug}`}><Gift size={16} /> Indicar e ganhar</a>}
             <a className="capp-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><Share2 size={16} /> Indicar para um amigo</a>
             {phone.length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Falar com a loja</a>}
             <CopyButton value={link} label="Copiar link da ficha" className="capp-link-copy" />

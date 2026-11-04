@@ -16,6 +16,7 @@ const schema = z.object({
   postal_code: optional(12), address_line: optional(180), address_number: optional(30), address_complement: optional(100),
   neighborhood: optional(100), city: optional(100), state: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal("")),
   occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20), preferred_visit: optional(60), source: optional(40),
+  referral: optional(20),
   consent: z.literal(true),
 });
 const toCents = (value?: string) => {
@@ -54,6 +55,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const outcome = result as { id?: string; error?: string; store_name?: string };
   if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : 400 });
   if (outcome.id) await admin.rpc("set_pre_application_extras", { p_id: outcome.id, p_source: data.source ?? "", p_visit: data.preferred_visit ?? "" });
+  // Optional "Indique e ganhe" code: the database ignores unknown codes, self-referral and existing customers.
+  if (outcome.id && /^[A-Za-z2-9]{8}$/.test(data.referral ?? "")) await admin.rpc("record_referral", { p_pre_application_id: outcome.id, p_code: data.referral! });
   // Automatic confirmation to the customer (WhatsApp when connected, e-mail when given).
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
