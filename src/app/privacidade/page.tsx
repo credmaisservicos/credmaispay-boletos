@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { LegalPage, companyLine, contactLine, loadLegalInfo } from "@/components/legal-page";
 
@@ -15,7 +16,7 @@ export default async function PrivacyPage() {
       <li><strong>Com quem.</strong> A loja da compra (só os clientes dela), banco e meios de pagamento, provedores de e-mail e WhatsApp, cadastros de crédito em caso de atraso (com aviso prévio) e autoridades quando a lei exigir. Não vendemos dados.</li>
       <li><strong>Por quanto tempo.</strong> Até 5 anos após a quitação ou o encerramento. Depois, apagamos ou anonimizamos.</li>
       <li><strong>Segurança.</strong> Documentos em arquivo privado com acesso registrado, separação por loja, verificação em duas etapas e cópias diárias.</li>
-      <li><strong>Seus direitos.</strong> Acessar, corrigir, pedir a exclusão do que não for necessário, saber com quem compartilhamos e pedir a revisão da decisão. Respondemos em até 15 dias.</li>
+      <li><strong>Seus direitos.</strong> Acessar, corrigir, pedir a exclusão do que não for necessário (veja <Link className="table-link" href="/excluir-conta">como excluir sua conta</Link>), saber com quem compartilhamos e pedir a revisão da decisão. Respondemos em até 15 dias.</li>
     </ol>
   </LegalPage>;
 }
