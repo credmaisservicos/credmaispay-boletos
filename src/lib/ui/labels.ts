@@ -95,6 +95,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "installment.written_off": "Parcela baixada como perda",
   "store.fees_changed": "Comissão ou mensalidade da loja alterada",
   "entry.paid_manual": "Entrada registrada manualmente",
+  "installment.payment_reversed": "Baixa manual de parcela desfeita",
+  "entry.payment_reversed": "Baixa manual de entrada desfeita",
   "fee.charge_created": "Pix da mensalidade gerado",
   "fee.boleto_registered": "Boleto da mensalidade registrado",
   "fee.paid": "Mensalidade paga (banco)",
@@ -149,6 +151,7 @@ export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   processing: { label: "Em processamento", tone: "status-review" },
   completed: { label: "Repassado", tone: "status-approved" },
   failed: { label: "Falhou", tone: "status-declined" },
+  cancelled: { label: "Cancelado", tone: "status-review" },
 };
 
 /** Store panel wording ("sua conta" is the store's account). */

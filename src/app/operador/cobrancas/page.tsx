@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, Search, WalletCards } from "lucide-react";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { BillingTabs } from "@/components/billing/billing-tabs";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -11,7 +12,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
-type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null };
+type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null; paid_method: string | null };
 
 const OPEN = "(paid,cancelled)";
 const FILTERS: {
@@ -41,7 +42,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[1];
   const listQuery = () => {
     const where = filter.where;
-    let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url");
+    let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, paid_method");
     if (storeFilter) query = query.eq("store_id", storeFilter);
     if (where.open) query = query.not("status", "in", OPEN);
     if (where.overdue) query = query.lt("due_on", today);
@@ -89,7 +90,9 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
     <BillingTabs active="parcelas" />
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
-    {params.baixa && <div className="info-banner">Pagamento registrado. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
+    <ReversalNotice baixa={params.baixa} erro={params.erro} />
+    {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
+    {params.baixa && params.baixa !== "desfeita" && <div className="info-banner">Pagamento registrado. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
     {params.erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje) e se a parcela ainda está em aberto.</div>}
 
@@ -127,7 +130,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
             <td><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
             <td>{href ? <a href={href} target="_blank" rel="noreferrer" className="table-link">Abrir boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : "—"}</td>
-            <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} /> : <span className="text-muted">Em aberto</span>}</td>
+            <td>{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} /> : <span className="text-muted">Em aberto</span>}</td>
           </tr>;
         })}
       </tbody></table></div>}

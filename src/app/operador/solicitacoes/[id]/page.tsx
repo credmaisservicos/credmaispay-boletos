@@ -19,6 +19,7 @@ import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { AssignmentCard, ChecklistCard, NotesCard, ReopenCard } from "@/components/operator/analysis-tools";
 import { DocumentPreview } from "@/components/operator/document-preview";
 import { VerificationCard, type VerificationRow } from "@/components/verification-card";
@@ -71,12 +72,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
-    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at").eq("application_id", id).maybeSingle(),
+    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at, entry_paid_method").eq("application_id", id).maybeSingle(),
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
   const { data: installments } = sale
-    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at").eq("sale_id", sale.id).order("installment_number", { ascending: true })
+    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
   const today = todayInBrazil();
   const { data: contractRow } = sale
@@ -192,7 +193,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Se houver boleto emitido no banco, cancele-o também por lá.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
-    {baixa && <div className="info-banner">Pagamento registrado manualmente. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
+    <ReversalNotice baixa={baixa} erro={erro} />
+    {baixa && baixa !== "desfeita" && <div className="info-banner">Pagamento registrado manualmente. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
     {erro === "baixa" && <div className="form-error mb-4">Não foi possível registrar o pagamento. Confira a data (até hoje) e se ainda está em aberto.</div>}
     {erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {erro === "analise" && <div className="form-error mb-4">Não foi possível assumir a análise. Atualize a página e confira o status atual.</div>}
@@ -249,7 +251,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
                 <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
                 <td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : item.status === "scheduled" ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : <span className="text-muted">—</span>}</td>
-                <td>{item.status === "paid" ? <span className="text-muted">Pago</span> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
+                <td>{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && sale.status !== "cancelled" && <ReversePaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados. Cancele também o boleto no banco, se emitido." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
               </tr>;
             })}
           </tbody></table></div>
@@ -305,7 +307,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
         {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
 
-        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today }} />}
+        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}

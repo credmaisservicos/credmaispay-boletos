@@ -1,6 +1,7 @@
 import { CheckCircle2, QrCode } from "lucide-react";
 import { createEntryCharge } from "@/app/actions/payments";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
+import { ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { formatCents, formatDateTime, isFutureInstant } from "@/lib/ui/labels";
@@ -13,6 +14,7 @@ export type EntrySale = {
   entry_pix_copy_paste: string | null;
   entry_charge_expires_at: string | null;
   entry_paid_at: string | null;
+  entry_paid_method?: string | null;
 };
 
 const ERRORS: Record<string, string> = {
@@ -23,7 +25,7 @@ const ERRORS: Record<string, string> = {
 
 /** Entry charged by CredMaisPay via Pix: shows the code to pay, its status, or the payment date. */
 /** `manual` (operator only) adds the manual write-off for an entry received outside the Pix charge. */
-export function EntryChargeCard({ sale, applicationId, error, manual }: { sale: EntrySale; applicationId: string; error?: string; manual?: { returnTo: string; today: string } }) {
+export function EntryChargeCard({ sale, applicationId, error, manual }: { sale: EntrySale; applicationId: string; error?: string; manual?: { returnTo: string; today: string; canReverse?: boolean } }) {
   if (sale.entry_cents <= 0 || sale.entry_status === "not_required") return null;
   if (sale.entry_status === "cancelled") return <section className="detail-card"><h2>Entrada · {formatCents(sale.entry_cents)}</h2><p className="status-explainer !m-0">Entrada cancelada junto com a venda. Nenhum Pix deve ser pago.</p></section>;
   const active = Boolean(sale.entry_charge_id && sale.entry_pix_copy_paste) && isFutureInstant(sale.entry_charge_expires_at);
@@ -31,7 +33,8 @@ export function EntryChargeCard({ sale, applicationId, error, manual }: { sale: 
   return <section className="detail-card">
     <h2>Entrada · {formatCents(sale.entry_cents)}</h2>
     {sale.entry_status === "paid"
-      ? <p className="sale-complete-note !mb-0 !mt-2"><CheckCircle2 size={16} /> Entrada recebida pela CredMaisPay{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}. O valor entra no repasse da loja.</p>
+      ? <><p className="sale-complete-note !mb-0 !mt-2"><CheckCircle2 size={16} /> Entrada recebida pela CredMaisPay{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}. O valor entra no repasse da loja.</p>
+        {manual?.canReverse && sale.entry_paid_method === "manual" && <div className="mt-3"><ReversePaymentForm kind="entry" id={sale.id} returnTo={manual.returnTo} /></div>}</>
       : <>
         <p>O cliente paga a entrada à CredMaisPay por Pix. A confirmação chega automaticamente pelo banco.</p>
         {error && ERRORS[error] && <p className="decision-error mb-3" role="alert">{ERRORS[error]}</p>}
