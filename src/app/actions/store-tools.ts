@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { operatorCan } from "@/lib/operator/permissions";
+import type { Preapproval } from "@/components/store/preapproval-badge";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -24,7 +25,7 @@ async function storeContext(adminOnly = false) {
 export type CpfLookup = {
   cpf: string; known: boolean; customer_id: string | null; name: string | null; active_purchases: number; finished_purchases: number;
   open_cents: number; late_installments: number; max_days_late: number; paid_installments: number; pending_applications: number;
-  restricted: boolean; limit_cents: number | null;
+  restricted: boolean; limit_cents: number | null; preapproval?: Preapproval | null;
 };
 export type CpfLookupState = { result?: CpfLookup; error?: string };
 
@@ -37,7 +38,9 @@ export async function lookupCpf(_previous: CpfLookupState, formData: FormData): 
   const result = data as CpfLookup & { error?: string };
   if (result.error === "invalid_cpf") return { error: "CPF inválido. Confira os números." };
   if (result.error === "too_many") return { error: "Muitas consultas em pouco tempo. Aguarde alguns minutos." };
-  return { result };
+  // Offer only (shown as a badge); a failure here never hides the lookup result.
+  const { data: preapproval } = await context.client.rpc("store_cpf_preapproval", { p_cpf: cpf });
+  return { result: { ...result, preapproval: (preapproval as Preapproval | null) ?? null } };
 }
 
 // ---- 3. Saved products -------------------------------------------------------------------------

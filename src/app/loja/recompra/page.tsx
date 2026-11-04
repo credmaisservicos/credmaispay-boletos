@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FilePlus2, MessageCircle, Sparkles } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
@@ -13,6 +14,9 @@ export default async function StoreRepurchasePage() {
   // Who already paid everything first, then by share paid.
   const rows = ((data ?? []) as Candidate[]).map((row) => ({ ...row, paid: Number(row.paid), total: Number(row.total), purchases: Number(row.purchases), open_cents: Number(row.open_cents) }))
     .sort((a, b) => b.paid / Math.max(1, b.total) - a.paid / Math.max(1, a.total));
+  // Offers granted by the credit team (badge only). shortcut: first 500 candidates, page the list if it grows past that.
+  const { data: offers } = rows.length ? await client.rpc("store_customer_preapprovals", { p_customer_ids: rows.slice(0, 500).map((row) => row.customer_id) }) : { data: [] };
+  const offerByCustomer = new Map(((offers ?? []) as (Preapproval & { customer_id: string })[]).map((row) => [row.customer_id, row]));
   const message = (name: string, done: boolean) => `Olá, ${name.split(" ")[0]}! Aqui é da ${storeName}. ${done ? "Obrigado por quitar seu crediário em dia!" : "Obrigado por pagar seu crediário em dia!"} Temos novidades e condições especiais para você comprar de novo no carnê. Quer saber mais?`;
 
   return <div className="page-content">
@@ -25,7 +29,7 @@ export default async function StoreRepurchasePage() {
       return <section key={row.customer_id} className="detail-card">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">{row.purchases} compra(s) · {row.paid} de {row.total} parcelas pagas · última compra em {formatDateTime(row.last_sale_at)}{row.open_cents ? ` · ${formatCents(row.open_cents)} em aberto` : ""}</p></div>
-          <span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${Math.round(row.paid / Math.max(1, row.total) * 100)}% pago`}</span>
+          <div className="flex flex-wrap gap-1"><PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} /><span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${Math.round(row.paid / Math.max(1, row.total) * 100)}% pago`}</span></div>
         </div>
         <div className="progress-line mt-2"><span style={{ width: `${Math.round(row.paid / Math.max(1, row.total) * 100)}%` }} /></div>
         <div className="inline-actions mt-3">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
+import { AlertTriangle, BadgeCheck, ChevronRight, Megaphone, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { Proposals } from "../proposals";
 import { InstallApp } from "../../install-app";
@@ -12,6 +12,8 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const token = (await customerToken())!;
   const answered = (await searchParams).acordo;
   const announcements = (await customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token })) ?? [];
+  // Offer granted by the credit team; null without a session (demo mode) or without an active grant.
+  const preapproval = await customerRpc<{ amount_cents: number; valid_until: string } | null>("customer_preapproval", { p_token: token });
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const items = openItems(overview);
@@ -48,6 +50,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
+    {preapproval && <Link href="/cliente/lojas" className="capp-notice capp-notice-link is-promo"><BadgeCheck size={18} /><div><strong>Você tem até {money(Number(preapproval.amount_cents))} pré-aprovado para comprar nas lojas parceiras</strong><small>Válido até {preapproval.valid_until.slice(8, 10)}/{preapproval.valid_until.slice(5, 7)} · toque para ver as lojas. A compra ainda passa pela análise.</small></div></Link>}
     <Proposals token={token} />
     <InstallApp />
 
