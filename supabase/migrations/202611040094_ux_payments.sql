@@ -19,7 +19,7 @@ alter table public.user_notifications add constraint user_notifications_event_ty
   'pre_application.received', 'application.message', 'sale.cancellation_requested', 'sale.cancellation_decided', 'announcement.new',
   'task.due', 'material.new', 'approval.expiring', 'agreement.proposal_accepted', 'application.transferred', 'board.post',
   'customer.rating', 'lgpd.request', 'lgpd.due', 'sensitive.action', 'customer.unrecognized',
-  'payout.completed', 'fee.block_warning', 'agreement.offer_requested']));
+  'payout.completed', 'credit.low_balance', 'fee.block_warning', 'agreement.offer_requested']));
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 1. Payment links. Created only by the reminder workers (service role); the link opens /pagar/<token>.
