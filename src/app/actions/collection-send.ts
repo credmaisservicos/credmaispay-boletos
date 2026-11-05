@@ -40,6 +40,11 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   const blocked = new Set((optouts ?? []).map((row) => row.channel));
   channels = channels.filter((channel) => !blocked.has("all") && !blocked.has(channel));
   if (!channels.length) return { ok: false, reason: "cliente pediu para não ser contatado por este canal" };
+  // Reserve the send first: another operator or a second click on the same sale/channel/day gets nothing and sends nothing.
+  const { data: claimed, error: claimError } = await client.rpc("claim_collection_send", { p_sale_id: saleId, p_channels: channels });
+  if (claimError) return { ok: false, reason: "não foi possível reservar o envio" };
+  channels = (claimed ?? []) as string[];
+  if (!channels.length) return { ok: false, reason: "cobrança já enviada hoje para este cliente" };
   const policy = readCollectionPolicy(policyRow);
   const lines = items.map((item) => {
     const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy);
@@ -58,6 +63,9 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
     idempotencyKey: `credmaispay-cobranca-${saleId}-${today()}-${channels.join("-")}`,
   });
   const used = [sent.whatsapp ? "whatsapp" : null, sent.email ? "email" : null].filter(Boolean) as string[];
+  // shortcut: a channel that reported failure is released for a retry, even if the provider delivered before erroring; upgrade with a provider delivery id.
+  const notSent = channels.filter((channel) => !used.includes(channel));
+  if (notSent.length) await client.rpc("release_collection_send", { p_sale_id: saleId, p_channels: notSent });
   for (const channel of used) {
     await client.rpc("record_collection_contact", { p_sale_id: saleId, p_installment_id: null, p_channel: channel, p_outcome: "other", p_promised_on: null, p_note: `Cobrança enviada pelo sistema: ${lines.length} parcela(s), ${money(total)}.` });
   }

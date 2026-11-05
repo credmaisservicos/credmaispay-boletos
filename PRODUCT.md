@@ -46,8 +46,8 @@ Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pe
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
 - Banco CredMaisPay não está configurado em produção: faltam `CREDMAISPAY_BANK_API_KEY`, `CREDMAISPAY_BANK_ENV` e `CREDMAISPAY_BANK_WEBHOOK_SECRET` no `app.env` do VPS. Sem elas, o webhook responde 503 e Pix, baixa automática e repasses não funcionam.
 - Retenção dos anexos que o cliente envia pelo app (`customer_request_attachments`) e de documentos de propostas aprovadas ou de vendas encerradas: prazo ainda não definido.
-- Fila de análise filtra no servidor até 3.000 registros; mover filtros e paginação para o banco.
-- Envio de cobranças em lote sem proteção contra duplicidade.
+- Fila de análise carrega todas as propostas abertas (teto de 3.000) e filtra, conta e pagina na memória do servidor. Mover busca, contagens e paginação para uma RPC quando a fila aberta passar de cerca de 500.
+- Cobrança: o sistema reserva o envio por venda, canal e dia antes de mandar a mensagem (`claim_collection_send`), então não repete a mesma cobrança no dia. Um canal que falhou é liberado para nova tentativa; se o provedor entregar e depois der erro, pode haver reenvio.
 
 ## Manutenção
 

@@ -29,6 +29,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
+  // shortcut: loads every OPEN request (cap 3000) and filters/counts in memory; move search, counts and paging to an RPC when the open queue passes ~500.
   const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 3000 });
   const { customers, customerCpfs, stores, error } = loaded;
   // Priority only for a customer waiting in the store on an unclaimed request; then oldest submission.
