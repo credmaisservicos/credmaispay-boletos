@@ -47,3 +47,6 @@ next-env.d.ts
 skills-lock.json
 /bootstrap-scaffold/
 supabase/.temp/
+
+# Local copy of a landing page built on third-party (Banco Inter) bundles: never publish.
+/public/crediario-digital/
