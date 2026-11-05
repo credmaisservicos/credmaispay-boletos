@@ -92,7 +92,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
     {params.baixa && params.baixa !== "desfeita" && <div className="info-banner">Pagamento registrado. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
     {params.erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
-    {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje) e se a parcela ainda está em aberto.</div>}
+    {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
 
     <section className="metric-grid" aria-label="Resumo das cobranças">
       <Metric label="Sem boleto" value={noBoleto.count} note="parcelas aguardando emissão" icon={<WalletCards size={16} />} accent={noBoleto.count > 0} href={hrefFor("sem-boleto")} />

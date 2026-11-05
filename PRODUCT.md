@@ -24,6 +24,11 @@ Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a
 
 Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade das lojas (30 dias grátis; setup em atraso por mais de 7 dias bloqueia a loja).
 
+## Regras decididas
+
+- **Baixa manual**: o valor recebido fica entre a parcela e a parcela mais multa e juros calculados para a data do pagamento. Excedente é bloqueado; qualquer ajuste a maior é registrado fora do sistema.
+- **Retenção de documentos de crédito**: 90 dias após a última alteração de uma proposta recusada ou cancelada, os registros e os arquivos são apagados automaticamente (cron de notificações, com auditoria `documents.retention_purged`). Propostas aprovadas e vendas ativas mantêm os documentos.
+
 ## Requisitos
 
 - Dinheiro em centavos, percentuais em basis points.
@@ -39,9 +44,8 @@ Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pe
 
 - Emissão de boleto pela API do banco: não confirmada; o operador registra o boleto emitido.
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
-- Pagamento manual com excedente: regra contábil não definida (grava a diferença como multa/juros, limite de 3× a parcela).
 - Banco CredMaisPay não está configurado em produção: faltam `CREDMAISPAY_BANK_API_KEY`, `CREDMAISPAY_BANK_ENV` e `CREDMAISPAY_BANK_WEBHOOK_SECRET` no `app.env` do VPS. Sem elas, o webhook responde 503 e Pix, baixa automática e repasses não funcionam.
-- Prazo de retenção dos documentos de crédito e anexos do cliente (LGPD).
+- Retenção dos anexos que o cliente envia pelo app (`customer_request_attachments`) e de documentos de propostas aprovadas ou de vendas encerradas: prazo ainda não definido.
 - Fila de análise filtra no servidor até 3.000 registros; mover filtros e paginação para o banco.
 - Envio de cobranças em lote sem proteção contra duplicidade.
 

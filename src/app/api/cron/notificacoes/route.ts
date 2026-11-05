@@ -363,6 +363,10 @@ ${storeBase()}/loja/mensalidade`;
 
 /** Deletes uploads never registered as documents (abandoned or duplicated submissions, older than a day). */
 async function removeOrphanUploads(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  // Retention first: documents of refused/cancelled applications older than 90 days lose their rows, so the files below become orphans.
+  const { data: purged, error: purgeError } = await admin.rpc("purge_expired_application_documents", { p_limit: 200 });
+  if (purgeError) logger.error({ code: purgeError.code }, "Failed to apply the document retention");
+  else if (Number(purged) > 0) logger.info({ count: Number(purged) }, "Document retention removed expired document records");
   const { data, error } = await admin.rpc("orphan_document_objects", { p_limit: 100 });
   if (error) { logger.error({ code: error.code }, "Failed to list orphan uploads"); return; }
   const names = ((data ?? []) as { object_name: string }[]).map((row) => row.object_name);

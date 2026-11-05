@@ -88,7 +88,7 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
     if (!paidOn) { results.push({ line: row.line, ok: false, message: "Data de pagamento inválida (use dd/mm/aaaa)." }); continue; }
     if (received !== null && !Number.isSafeInteger(received)) { results.push({ line: row.line, ok: false, message: "Valor recebido inválido." }); continue; }
     const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id, p_paid_on: paidOn, p_note: "Baixa em lote", p_received_cents: received });
-    results.push({ line: row.line, ok: !error, message: error ? (error.code === "42501" ? "Sem permissão do financeiro." : "Parcela já paga, cancelada ou data no futuro.") : "Baixa registrada." });
+    results.push({ line: row.line, ok: !error, message: error ? (error.code === "42501" ? "Sem permissão do financeiro." : "Parcela já paga, cancelada, data no futuro ou valor acima da parcela com multa e juros.") : "Baixa registrada." });
   }
   revalidatePath("/operador/cobrancas");
   revalidatePath("/operador/repasses");

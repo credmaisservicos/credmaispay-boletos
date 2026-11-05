@@ -205,14 +205,14 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Configurações; contratos aceitos não mudam).</div>}
     {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; registre os boletos de cada parcela.</div>}
     {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
-    {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido.</div>}
+    {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido: ele não pode passar da parcela com multa e juros da data.</div>}
     {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Não foi possível cancelar o acordo (informe o motivo; acordos com parcela paga não podem ser cancelados).</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Se houver boleto emitido no banco, cancele-o também por lá.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
     <ReversalNotice baixa={baixa} erro={erro} />
     {baixa && baixa !== "desfeita" && <div className="info-banner">Pagamento registrado manualmente. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
-    {erro === "baixa" && <div className="form-error mb-4">Não foi possível registrar o pagamento. Confira a data (até hoje) e se ainda está em aberto.</div>}
+    {erro === "baixa" && <div className="form-error mb-4">Não foi possível registrar o pagamento. Confira a data (até hoje), se ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
     {erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {erro === "analise" && <div className="form-error mb-4">Não foi possível assumir a análise. Atualize a página e confira o status atual.</div>}
 
