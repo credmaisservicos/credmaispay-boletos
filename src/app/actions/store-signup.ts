@@ -2,6 +2,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
@@ -71,6 +72,32 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.", values };
   }
   redirect(`/cadastro-loja/${token}?enviado=1`);
+}
+
+/** Public: "Cadastre sua loja" on the site. Same review queue, no invite; the database limits signups per IP. */
+export async function submitStoreSignupPublic(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
+  const values: RegistrationValues = Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; }));
+  // Honeypot: a hidden field people never see; bots that fill it get the normal success page and nothing is saved.
+  if (String(formData.get("company_site") ?? "").trim()) redirect("/cadastro-loja?enviado=1");
+  if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
+  const { ok, errors, data } = validateRegistration(values, false);
+  const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
+  if (!email.success) errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
+  if (!ok || !email.success) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
+  const forwarded = (await headers());
+  const ip = forwarded.get("cf-connecting-ip") ?? forwarded.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  // Only a salted hash of the IP is stored, for the per-IP limit.
+  const ipHash = createHash("sha256").update(`store-signup:${ip}:${process.env.CRON_SECRET ?? ""}`, "utf8").digest("hex");
+  const client = await createSupabaseServerClient();
+  if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
+  const { error } = await client.rpc("submit_store_signup_public", { p_data: { ...data, responsible_email: email.data }, p_ip_hash: ipHash });
+  if (error) {
+    const message = error.message?.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
+      : error.message?.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
+      : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.";
+    return { message, values };
+  }
+  redirect("/cadastro-loja?enviado=1");
 }
 
 const DB_MESSAGES: Record<string, string> = {

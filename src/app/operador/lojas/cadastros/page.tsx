@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 
 type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
 type SignupData = Record<string, string | number | null | undefined>;
-type SignupRequest = { id: string; data: SignupData; status: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null };
+type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null };
 
 const ROWS: [string, string][] = [
   ["legal_name", "Razão social"], ["cnpj", "CNPJ"], ["owner_cpf", "CPF (pessoa física)"], ["segment", "Segmento"], ["opening_date", "Abertura"],
@@ -26,7 +26,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
   const [{ data: requests, error }, { data: invites }] = await Promise.all([
-    client.from("store_signup_requests").select("id, data, status, submitted_at, reviewed_at, reason, store_id").order("submitted_at", { ascending: false }).limit(100),
+    client.from("store_signup_requests").select("id, data, status, origin, submitted_at, reviewed_at, reason, store_id").order("submitted_at", { ascending: false }).limit(100),
     client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
       .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
   ]);
@@ -35,7 +35,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const decided = rows.filter((row) => row.status !== "pending").slice(0, 20);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros por link</h1><p>Envie um link para a loja preencher o próprio cadastro. Você confere os dados e aprova: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Lojas que se cadastraram pelo site (botão “Cadastre sua loja”) ou por um link enviado por você. Confira os dados e aprove: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
@@ -63,7 +63,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         const data = request.data;
         const address = [data.address_line, data.address_number, data.address_complement, data.neighborhood, data.city && `${data.city}/${data.state ?? ""}`, data.postal_code].filter(Boolean).join(", ");
         return <li key={request.id} className="detail-card">
-          <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>{String(data.name ?? "Loja")}</h2><p>Enviado {formatDateTime(request.submitted_at)} · {data.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}</p></div></div>
+          <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>{String(data.name ?? "Loja")}</h2><p>Enviado {formatDateTime(request.submitted_at)} · {request.origin === "site" ? "pelo site (Cadastre sua loja)" : "por link"} · {data.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}</p></div></div>
           <dl className="detail-grid">
             {ROWS.filter(([key]) => data[key] !== null && data[key] !== undefined && data[key] !== "").map(([key, label]) => <div key={key}><dt className="text-muted"><small>{label}</small></dt><dd>{key.endsWith("_cents") ? brl(data[key]) : String(data[key])}</dd></div>)}
             {address && <div><dt className="text-muted"><small>Endereço</small></dt><dd>{address}</dd></div>}

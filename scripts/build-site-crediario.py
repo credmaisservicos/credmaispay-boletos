@@ -31,6 +31,13 @@ html = html.replace("url(&quot;assets/", "url(&quot;/site-crediario/assets/").re
 
 html = html.replace("/crediario-digital/assets/", "/site-crediario/assets/")
 
+# "Cadastre sua loja": the store's own registration (public form at /cadastro-loja, approved by an operator admin).
+header_cta = '<a href="/entrar" title="Acessar plataforma CredMaisPay" class="sc-jePOid kIiQtb cmp-header-cta">Acessar plataforma</a>'
+assert header_cta in html, "botão Acessar plataforma do cabeçalho não encontrado"
+html = html.replace(header_cta, '<a href="/cadastro-loja" class="sc-jePOid kIiQtb cmp-header-cta cmp-signup-cta">Cadastre sua loja</a>' + header_cta, 1)
+html = html.replace('<a href="/entrar">Acessar plataforma</a>', '<a href="/cadastro-loja">Cadastre sua loja</a><a href="/entrar">Acessar plataforma</a>', 1)
+html = html.replace("</head>", "<style>.cmp-signup-cta{background:#ff7a00!important;margin-right:8px}.cmp-signup-cta:hover{background:#e86d00!important}footer a+a,.cmp-footer a+a{margin-left:0}</style></head>", 1)
+
 # FAQ: the answers only existed in the removed bundles. Our own answers, plus a small script that opens/closes
 # each question and filters them by the search box.
 FAQ = {
