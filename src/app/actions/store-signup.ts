@@ -3,10 +3,12 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REGISTRATION_KEYS, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -66,6 +68,19 @@ async function releaseDocumentReservation(admin: SignupAdminClient, reservationI
   if (!reservationId) return;
   try { await admin.rpc("release_store_signup_document_upload", { p_upload_id: reservationId }); }
   catch { /* The health cron retries expired reservations. */ }
+}
+
+/** E-mail to the store's responsible person after the response is sent; a failure never affects the signup or the review. */
+function emailResponsible(email: string, storeName: string, outcome: { received: true } | { rejectedReason: string }) {
+  const received = "received" in outcome;
+  after(() => sendCustomerMessage({
+    email, whatsappText: "", idempotencyKey: `credmaispay-signup-${received ? "received" : "rejected"}-${randomUUID()}`,
+    emailSubject: received ? "Recebemos o cadastro da sua loja" : "Cadastro da loja não aprovado",
+    emailTone: received ? "good" : "warn",
+    emailText: received
+      ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.\n\nNão precisa enviar o cadastro de novo.`
+      : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredMaisPay.`,
+  }));
 }
 
 /** Public link of the store signup page (store panel host). */
@@ -163,6 +178,7 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.", values };
   }
+  emailResponsible(email.data, signupData.name, { received: true });
   redirect(`/cadastro-loja/${token}?enviado=1`);
 }
 
@@ -221,6 +237,7 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.";
     return { message, values };
   }
+  emailResponsible(email.data, signupData.name, { received: true });
   redirect("/cadastro-loja?enviado=1");
 }
 
@@ -270,10 +287,13 @@ export async function rejectStoreSignup(formData: FormData) {
   const reason = String(formData.get("reason") ?? "").trim();
   if (!id.success || reason.length < 3 || reason.length > 500) redirect("/operador/lojas/cadastros?erro=recusar");
   const { data: request, error: requestError } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).eq("status", "pending").maybeSingle();
-  const objectPath = (request?.data as { cnpj_card_object_path?: unknown } | null)?.cnpj_card_object_path;
+  const requestData = request?.data as { cnpj_card_object_path?: unknown; responsible_email?: unknown; name?: unknown } | null;
+  const objectPath = requestData?.cnpj_card_object_path;
   const { error } = await context.client.rpc("reject_store_signup", { p_request_id: id.data, p_reason: reason });
   if (error) redirect("/operador/lojas/cadastros?erro=recusar");
   revalidatePath("/operador/lojas/cadastros");
+  const to = z.email().safeParse(String(requestData?.responsible_email ?? "").trim().toLowerCase());
+  if (to.success) emailResponsible(to.data, String(requestData?.name ?? "").slice(0, 120), { rejectedReason: reason });
   if (requestError) redirect("/operador/lojas/cadastros?erro=exclusao");
   if (typeof objectPath === "string" && !(await deleteSignupDocumentAndClearReference(context.client, id.data, objectPath))) {
     redirect("/operador/lojas/cadastros?erro=exclusao");
