@@ -1,0 +1,45 @@
+# CredMaisPay Boletos
+
+## Produto e stack
+
+- Produto e escopo: `PRODUCT.md`.
+- Stack: Next.js 16.4, React 19, TypeScript, Tailwind 4, pnpm 12. Supabase auto-hospedado (Postgres com RLS, Auth, Storage, Realtime). Migrations em `supabase/migrations/`.
+- Este Next.js tem mudanças incompatíveis com versões antigas: leia o guia relevante em `node_modules/next/dist/docs/` antes de mexer em APIs do framework.
+
+## Comandos
+
+No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar falsos erros).
+
+- Instalar: `pnpm.cmd install`
+- Desenvolver: `pnpm.cmd dev` (sem Supabase configurado abre painéis em pré-visualização com dados fictícios; não há `.env.local` versionado, só `.env.example`)
+- Lint: `pnpm.cmd lint` (`eslint src`)
+- Tipos: `pnpm.cmd typecheck`
+- Testes: `pnpm.cmd test` (`tests/*.test.mjs`)
+- Build: `pnpm.cmd build`
+- Tudo: `pnpm.cmd check` (lint, tipos e build)
+
+## Regras do projeto
+
+- Isolamento multi-loja no Postgres via RLS. Toda tabela nova precisa de política de acesso.
+- Use `requireRole()` nas páginas e valide o papel de novo em cada Server Action e rota. Nunca confie no menu nem em UUID vindo do navegador.
+- A chave secreta do Supabase (`SUPABASE_SECRET_KEY`) só vai no servidor, e só depois de confirmar o acesso com a sessão do usuário ou o token. Nenhum segredo em `NEXT_PUBLIC_*`.
+- Dinheiro em centavos inteiros; percentuais em basis points. A decisão guarda a taxa aplicada e o total exato.
+- Documentos de crédito ficam em bucket privado e só são exibidos pela rota autorizada, com URL assinada curta e auditoria.
+- Decisão de crédito é humana. Exceção: aprovação automática de casos fáceis, desligada por padrão e ligada só por administrador. O parecer da IA é só sugestão e nunca recusa nem bloqueia. Não adicione recusa automática, pontuação ou bloqueio sem decisão de produto.
+- Consulta de bureau só no produto definido, com confirmação de finalidade (LGPD); resultados nunca vão para a IA.
+- Os painéis da loja e do operador são separados e nunca se cruzam.
+- Mudanças de banco entram em migration. Em produção: backup (`pg_dumpall`) antes e aplicação com `psql -v ON_ERROR_STOP=1 --single-transaction`.
+
+## Produção e infraestrutura
+
+- Repositório: `credmaisservicos/credmaispay-boletos` (conta GitHub `credmaisservicos`). Use `C:\Users\lopes\dev-tools\project-contexts\ghp.cmd -Account credmaisservicos` para o `gh`.
+- VPS pelo alias SSH `credmais-vps`. Mexa só no projeto Easypanel `crediario` (app em `/opt/crediario-boletos`, banco no container `crediario_supabase-db-1`). Nunca toque em outros projetos do mesmo servidor.
+- Hosts: `adminboletos.sejacredmais.com` (operador), `crediario.sejacredmais.com` (loja), `api.sejacredmais.com` (Supabase).
+- Publicação: o GitHub Actions gera a imagem. No VPS carregue o artefato do mesmo commit, deixe uma tag de rollback e rode `docker compose up -d --no-build`. Não compile no VPS.
+- Antes de publicar, rode `git fetch` e sincronize com `origin/main`. Publique, aplique migrations ou altere produção somente quando o usuário pedir.
+
+## Conduta
+
+- Leia o código e as instruções antes de editar. Faça a menor alteração completa, reutilizando padrões existentes.
+- Preserve alterações locais, validações, tratamento de erro, segurança e acessibilidade.
+- Não trate suposição como fato nem integração pendente como resultado simulado. O boleto emitido por API do banco ainda não está confirmado: o operador registra o boleto manualmente.

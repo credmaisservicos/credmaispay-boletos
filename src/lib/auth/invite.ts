@@ -12,13 +12,26 @@ export async function findOrInviteUser(admin: SupabaseClient, email: string, pan
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) return { ok: false, reason: "lookup" };
     const match = data.users.find((user) => user.email?.toLowerCase() === email);
-    if (match) return { ok: true, userId: match.id, existing: true };
+    if (match) {
+      // Invited earlier but never accepted (expired, lost or in spam): send the invite again instead of silently doing nothing.
+      if (!match.email_confirmed_at) {
+        const sent = await sendInvite(admin, email, panel);
+        if (!sent.ok) return sent;
+      }
+      return { ok: true, userId: match.id, existing: true };
+    }
     if (data.users.length < 1000) break;
   }
+  const sent = await sendInvite(admin, email, panel);
+  if (!sent.ok) return sent;
+  return { ok: true, userId: sent.userId, existing: false };
+}
+
+async function sendInvite(admin: SupabaseClient, email: string, panel: "store" | "operator") {
   // The invite link opens on the panel of the invited person (each host has its own session).
   const host = panel === "operator" ? process.env.ADMIN_HOST : process.env.STORE_HOST;
   const appUrl = (host ? `https://${host}` : process.env.APP_URL)?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${appUrl}/auth/confirm` });
-  if (error || !data.user) return { ok: false, reason: "email" };
-  return { ok: true, userId: data.user.id, existing: false };
+  if (error || !data.user) return { ok: false as const, reason: "email" as const };
+  return { ok: true as const, userId: data.user.id };
 }

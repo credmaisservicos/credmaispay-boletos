@@ -97,7 +97,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline" href="#conta">Cadastrar agora</a></div>}
       {query.criada && <div className="info-banner">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
-      {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta, ela recebe um e-mail de convite para criar a senha.</div>}
+      {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
       {query.cadastro && <div className="info-banner" role="status">Cadastro da loja atualizado.</div>}
