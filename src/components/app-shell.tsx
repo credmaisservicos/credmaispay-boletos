@@ -4,7 +4,7 @@ import { storeCan } from "@/lib/store/permissions";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
@@ -33,9 +33,54 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const pathname = usePathname();
   // Mobile: the sidebar becomes a drawer opened from the top bar or the bottom bar.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileViewport, setMobileViewport] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   // Phones: the module tab bar scrolls sideways; keep the open tab in view.
   const tabBarRef = useRef<HTMLElement>(null);
   useEffect(() => { tabBarRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pathname]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 850px)");
+    const update = () => setMobileViewport(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const openMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    menuTriggerRef.current = event.currentTarget;
+    setMenuOpen(true);
+  };
+  useEffect(() => {
+    if (!mobileViewport || !menuOpen) return;
+    const sidebar = sidebarRef.current;
+    const menuTrigger = menuTriggerRef.current;
+    sidebar?.querySelector<HTMLButtonElement>(".sidebar-close")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !sidebar) return;
+      const focusable = [...sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => element.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (sidebar?.contains(document.activeElement)) menuTrigger?.focus();
+    };
+  }, [menuOpen, mobileViewport]);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   type Item = { href: string; label: string; icon: typeof Home };
   type Tab = { href: string; label: string; admin?: boolean };
@@ -135,7 +180,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
       {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />}
-      <aside className={`app-sidebar${menuOpen ? " is-open" : ""}`} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
+      <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
         <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
         <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
           <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
@@ -157,9 +202,9 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
         <form action={signOut} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
       </aside>
-      <div className="dashboard-main">
+        <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
-          <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
+          <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
           <div className="topbar-actions"><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
@@ -172,13 +217,13 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {children}
         </main>
       </div>
-      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos">
+      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen}>
         {tabs.slice(0, 2).map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
         {area === "store"
           ? <Link href="/loja/solicitacoes/nova" className="mobile-tab-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><span><Plus size={22} /></span><small>Nova</small></Link>
           : null}
         {tabs.slice(2, area === "store" ? 3 : 4).map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
-        <button type="button" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
+        <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
       </nav>}
     </div>
   </div>;

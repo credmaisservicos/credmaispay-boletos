@@ -8,6 +8,7 @@ import { z } from "zod";
 import { operatorCan } from "@/lib/operator/permissions";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 import { pushDecision, pushNewApplication } from "@/lib/push/send";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
@@ -318,6 +319,13 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     validUntil = expiryParsed.data;
   }
 
+  const requested = action.data === "needs_information"
+    ? [...new Set(formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item)))]
+    : [];
+  if (action.data === "needs_information" && requested.length === 0) {
+    return { message: "Selecione pelo menos um documento que a loja precisa enviar." };
+  }
+
   // One step: a decision on a request still in the queue takes it first (already in review: nothing changes).
   // Errors here are left to review_application, which refuses a request taken by someone else.
   await context.client.rpc("start_application_review", { p_application_id: id.data });
@@ -330,15 +338,11 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     p_approved_installment_count: installmentCount,
     p_approved_addon_rate_bps: addonRateBps,
     p_valid_until: validUntil,
+    p_requested_documents: requested,
   });
   if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
     : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir."
     : error.message.includes("parcelas_acima_do_limite") ? `Parcelas acima do limite desta loja (${/no máximo (\d+)/.exec(error.message)?.[1] ?? ""}x). Diminua a quantidade.` : "Não foi possível salvar a decisão." };
-  if (action.data === "needs_information") {
-    // Which documents the store must send again (the store form opens only those).
-    const requested = formData.getAll("requested_documents").filter((item): item is string => typeof item === "string" && ["identity", "address", "bank_statement", "income", "other"].includes(item));
-    if (requested.length) await context.client.rpc("set_requested_documents", { p_application_id: id.data, p_types: requested });
-  }
   // Web Push to the store after the response (never blocks the decision).
   const decided = id.data, decision = action.data;
   after(() => pushDecision(decided, decision).catch(() => undefined));
@@ -359,7 +363,15 @@ export async function completeSale(formData: FormData) {
     p_application_id: id.data,
     p_first_due_on: firstDue.data,
   });
-  if (error) redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
+  if (error) {
+    // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
+    const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
+    if (!readError && existingSale?.status === "active") {
+      revalidatePath("/loja");
+      redirect(`/loja/solicitacoes/${id.data}/venda?venda=1`);
+    }
+    redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
+  }
   // The entry is charged by CredMaisPay: try to create its Pix right away. A failure here does not
   // undo the sale; the detail page offers to generate the Pix again.
   const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
@@ -565,13 +577,31 @@ export async function setStoreMemberActive(formData: FormData) {
 
 export async function setStoreActive(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const storeId = z.uuid().safeParse(value(formData, "store_id"));
   const active = value(formData, "active") === "true";
   if (!storeId.success) redirect("/operador/lojas?erro=loja");
   const { error } = await context.client.rpc("set_store_active", { p_store_id: storeId.data, p_active: active });
   if (error) redirect(`/operador/lojas/${storeId.data}?erro=loja`);
+  let documentCleanupFailed = false;
+  if (!active) {
+    const { data: signup, error: signupError } = await context.client.from("store_signup_requests")
+      .select("id, data").eq("store_id", storeId.data).eq("status", "approved")
+      .order("reviewed_at", { ascending: false }).limit(1).maybeSingle();
+    if (signupError) documentCleanupFailed = true;
+    const objectPath = (signup?.data as { cnpj_card_object_path?: unknown } | null)?.cnpj_card_object_path;
+    if (signup && typeof objectPath === "string") {
+      if (!(await deleteStoreSignupDocument(objectPath))) documentCleanupFailed = true;
+      else {
+        const { error: clearError } = await context.client.rpc("clear_store_signup_cnpj_card", {
+          p_request_id: signup.id, p_object_path: objectPath,
+        });
+        if (clearError) documentCleanupFailed = true;
+      }
+    }
+  }
   revalidatePath(`/operador/lojas/${storeId.data}`);
   revalidatePath("/operador/lojas");
-  redirect(`/operador/lojas/${storeId.data}?loja=atualizada`);
+  redirect(`/operador/lojas/${storeId.data}?loja=atualizada${documentCleanupFailed ? "&erro=documento" : ""}`);
 }

@@ -77,6 +77,8 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "document.accessed": "Documento consultado",
   "notification.retry_requested": "Reenvio de lembrete solicitado",
   "store.created": "Loja cadastrada",
+  "store.signup_cnpj_document_view": "Cartão CNPJ do cadastro consultado",
+  "store.signup_cnpj_document_deleted": "Cartão CNPJ do cadastro excluído",
   "store.member_assigned": "Acesso atribuído",
   "store.member_status_changed": "Acesso de usuário alterado",
   "store.status_changed": "Status da loja alterado",

@@ -286,7 +286,7 @@ export function CrediarioWorkspace() {
     }).installmentCents;
   } catch { /* The preview appears when the proposal fields are valid. */ }
 
-  return <DemoShell title={view === "operador" ? "An\u00e1lise de cr\u00e9dito" : "\u00c1rea da loja \u00b7 \u00d3tica Central"} view={view} active="home" onReset={resetDemo}>
+  return <DemoShell title={view === "operador" ? "An\u00e1lise de cr\u00e9dito" : "\u00c1rea da loja \u00b7 \u00d3tica Central"} view={view} active="home" onReset={resetDemo} description="Prévia interativa do CredMaisPay com dados fictícios guardados apenas neste navegador.">
     <div className="page-content">
           <div className="page-heading">
             <div><p className="eyebrow">{view === "operador" ? "Painel do operador" : "Painel da loja"}</p><h1>{view === "operador" ? "Fila de análise" : "Solicitações da loja"}</h1><p>{view === "operador" ? "Revise a proposta e devolva as condições para a loja." : "Cadastre a venda enquanto o cliente está na loja e acompanhe a resposta."}</p></div>
@@ -309,7 +309,7 @@ export function CrediarioWorkspace() {
               <div className="toolbar">
                 <label className="search-box"><Search size={15} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente, protocolo ou loja" aria-label="Buscar solicitações" /></label>
               </div>
-              <div className="toolbar demo-filter-list" aria-label="Filtrar solicitações">
+              <div className="toolbar demo-filter-list" role="group" aria-label="Filtrar solicitações">
                 {filters.map((filter) => <button key={filter} type="button" className="filter-chip" aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>{filter}</button>)}
               </div>
               <div className="request-list">

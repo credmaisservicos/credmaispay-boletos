@@ -4,11 +4,15 @@ import type { AuthenticationResponseJSON, AuthenticatorTransport } from "@simple
 import { passkeyRp, signedChallenge } from "@/lib/customer/passkey";
 import { finishCustomerLogin, newSessionToken, sha256 } from "@/lib/customer/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
+import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
 
 /** GET: sign-in options (any passkey of this site). The admin key only stores the single-use challenge. */
 export async function GET(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const originLimit = await checkCustomerRequestOrigin(admin, request, "passkey");
+  if (originLimit !== "ok") return NextResponse.json({ error: originLimit }, { status: originLimit === "too_many" ? 429 : 503 });
   const { rpID } = passkeyRp(request);
   const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
   const { error } = await admin.rpc("passkey_login_challenge", { p_challenge: options.challenge });
@@ -20,10 +24,17 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  const body = await request.json().catch(() => null) as { response?: AuthenticationResponseJSON; remember?: boolean } | null;
+  let body: { response?: AuthenticationResponseJSON; remember?: boolean } | null;
+  try { body = await readBoundedJson(request, 64 * 1024) as typeof body; }
+  catch (error) {
+    if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
+    body = null;
+  }
   const response = body?.response;
   const challenge = signedChallenge(response?.response?.clientDataJSON);
   if (!response || !challenge || typeof response.id !== "string" || !/^[A-Za-z0-9_-]{16,1024}$/.test(response.id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  const originLimit = await checkCustomerRequestOrigin(admin, request, "verify");
+  if (originLimit !== "ok") return NextResponse.json({ error: originLimit }, { status: originLimit === "too_many" ? 429 : 503 });
   const { data: key } = await admin.rpc("passkey_lookup", { p_credential_id: response.id });
   const stored = key as { public_key: string; counter: number; transports: string[] } | null;
   if (!stored) return NextResponse.json({ error: "unknown" }, { status: 401 });

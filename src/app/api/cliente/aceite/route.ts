@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { customerToken } from "@/lib/customer/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 
 /**
  * Contract acceptance inside the customer app. The database checks the session, the text hash and
@@ -9,7 +10,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export async function POST(request: Request) {
   const token = await customerToken();
   if (!token) return NextResponse.json({ result: "invalid_session" }, { status: 401 });
-  const body = await request.json().catch(() => ({})) as { sale_id?: string; full_name?: string; sha256?: string };
+  let body: { sale_id?: string; full_name?: string; sha256?: string };
+  try { body = await readBoundedJson(request, 8_192) as typeof body; }
+  catch (error) { return NextResponse.json({ result: error instanceof BodyTooLargeError ? "too_large" : "invalid" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
   if (!/^[0-9a-f-]{36}$/i.test(body.sale_id ?? "")) return NextResponse.json({ result: "no_contract" }, { status: 400 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ result: "unavailable" }, { status: 503 });

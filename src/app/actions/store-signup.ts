@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,15 +10,62 @@ import { findOrInviteUser } from "@/lib/auth/invite";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REGISTRATION_KEYS, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 const SLUG = /^[a-z0-9-]{2,120}$/;
+type StoreSignupClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
 async function requireAdmin() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   return context;
+}
+
+const SIGNUP_DOCUMENTS = "store-registration-documents";
+const MAX_CNPJ_CARD_BYTES = 5 * 1024 * 1024;
+type SignupAdminClient = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+type PreparedCnpjCard = { path: string; bytes: Uint8Array; mime: string };
+
+async function prepareCnpjCard(formData: FormData, personType: string): Promise<{ card: PreparedCnpjCard | null; error: string | null }> {
+  if (personType !== "pj") return { card: null, error: null };
+  const file = formData.get("cnpj_card");
+  if (!(file instanceof File) || file.size < 1) return { card: null, error: "Anexe o cartão CNPJ da empresa." };
+  if (file.size > MAX_CNPJ_CARD_BYTES) return { card: null, error: "O arquivo deve ter até 5 MB." };
+
+  let bytes: Uint8Array;
+  try { bytes = new Uint8Array(await file.arrayBuffer()); }
+  catch { return { card: null, error: "Não foi possível ler o arquivo. Selecione-o novamente." }; }
+  const kind = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? { mime: "image/jpeg", ext: "jpg" }
+    : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 ? { mime: "image/png", ext: "png" }
+    : bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 ? { mime: "application/pdf", ext: "pdf" }
+    : null;
+  if (!kind) return { card: null, error: "Envie uma imagem JPG/PNG ou um PDF válido." };
+  const path = `signup/${randomUUID()}.${kind.ext}`;
+  return { card: { path, bytes, mime: kind.mime }, error: null };
+}
+
+async function uploadPreparedCnpjCard(admin: SignupAdminClient, card: PreparedCnpjCard) {
+  try {
+    const { error } = await admin.storage.from(SIGNUP_DOCUMENTS).upload(card.path, card.bytes, {
+      contentType: card.mime, upsert: false, cacheControl: "0",
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+async function removeCnpjCard(path: string | null) {
+  return path ? deleteStoreSignupDocument(path) : true;
+}
+
+async function releaseDocumentReservation(admin: SignupAdminClient, reservationId: string | null) {
+  if (!reservationId) return;
+  try { await admin.rpc("release_store_signup_document_upload", { p_upload_id: reservationId }); }
+  catch { /* The health cron retries expired reservations. */ }
 }
 
 /** Public link of the store signup page (store panel host). */
@@ -63,11 +110,56 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) (errors as Record<string, string>).responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
   if (!ok || !email.success) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
+  const signupData = { ...data, responsible_email: email.data };
   const client = await createSupabaseServerClient();
   if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
-  const { error } = await client.rpc("submit_store_signup", { p_token: token, p_data: { ...data, responsible_email: email.data } });
-  if (error) {
-    return { message: error.message?.includes("invite not available")
+  if ((values.person_type ?? "pj") === "pj") {
+    try {
+      const { error } = await client.rpc("submit_store_signup", {
+        p_token: token,
+        p_data: { ...signupData, cnpj_card_object_path: "" },
+      });
+      if (error?.message !== "cnpj card required") {
+        return { message: error?.message.includes("invite not available")
+          ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
+          : "Não foi possível validar o link e os dados. Confira e tente novamente.", values };
+      }
+    } catch {
+      return { message: "Não foi possível validar o link agora. Tente novamente.", values };
+    }
+  }
+  const prepared = await prepareCnpjCard(formData, values.person_type ?? "pj");
+  if (prepared.error) return { message: "Confira o documento anexado.", fieldErrors: { cnpj_card: prepared.error }, values };
+  let admin: SignupAdminClient | null = null;
+  let reservationId: string | null = null;
+  if (prepared.card) {
+    admin = createSupabaseAdminClient();
+    if (!admin) return { message: "O envio do documento está indisponível agora.", values };
+    try {
+      const reservation = await admin.rpc("reserve_store_signup_document_upload", {
+        p_object_path: prepared.card.path, p_ip_hash: null, p_data: null,
+      });
+      if (!reservation.error && typeof reservation.data === "string") reservationId = reservation.data;
+    } catch { /* A reservation accepted by the database expires through the health cron. */ }
+    if (!reservationId) {
+      return { message: "Não foi possível reservar o envio do documento. Tente novamente.", values };
+    }
+    if (!(await uploadPreparedCnpjCard(admin, prepared.card))) {
+      const removed = await removeCnpjCard(prepared.card.path);
+      if (removed) await releaseDocumentReservation(admin, reservationId);
+      return { message: "Não foi possível salvar o cartão CNPJ. Tente novamente.", values };
+    }
+  }
+  let errorMessage = "";
+  let submissionUnconfirmed = false;
+  try {
+    const { error } = await client.rpc("submit_store_signup", { p_token: token, p_data: { ...data, responsible_email: email.data, cnpj_card_object_path: prepared.card?.path ?? "" } });
+    errorMessage = error?.message ?? "";
+  } catch { submissionUnconfirmed = true; }
+  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
+  if (errorMessage) {
+    if (await removeCnpjCard(prepared.card?.path ?? null) && admin) await releaseDocumentReservation(admin, reservationId);
+    return { message: errorMessage.includes("invite not available")
       ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.", values };
   }
@@ -84,16 +176,48 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
   if (!ok || !email.success) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
-  const forwarded = (await headers());
-  const ip = forwarded.get("cf-connecting-ip") ?? forwarded.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  // Only a salted hash of the IP is stored, for the per-IP limit.
-  const ipHash = createHash("sha256").update(`store-signup:${ip}:${process.env.CRON_SECRET ?? ""}`, "utf8").digest("hex");
-  const client = await createSupabaseServerClient();
-  if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
-  const { error } = await client.rpc("submit_store_signup_public", { p_data: { ...data, responsible_email: email.data }, p_ip_hash: ipHash });
-  if (error) {
-    const message = error.message?.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
-      : error.message?.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
+  const config = getServerSupabaseConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
+  const requestHeaders = await headers();
+  const ip = requestHeaders.get("cf-connecting-ip") ?? requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ipHash = createHmac("sha256", config.secretKey).update(`store-signup:${ip}`, "utf8").digest("hex");
+  const signupData = { ...data, responsible_email: email.data };
+  const prepared = await prepareCnpjCard(formData, values.person_type ?? "pj");
+  if (prepared.error) return { message: "Confira o documento anexado.", fieldErrors: { cnpj_card: prepared.error }, values };
+  let reservationId: string | null = null;
+  let reservationError = "";
+  try {
+    const reservation = await admin.rpc("reserve_store_signup_document_upload", {
+      p_object_path: prepared.card?.path ?? null, p_ip_hash: ipHash, p_data: signupData,
+    });
+    reservationError = reservation.error?.message ?? "";
+    if (!reservation.error && typeof reservation.data === "string") reservationId = reservation.data;
+  } catch { /* An ambiguous reservation has no object and expires through the health cron. */ }
+  if (!reservationId) {
+    const message = reservationError.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
+      : reservationError.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
+      : "Não foi possível reservar o cadastro. Confira os dados e tente novamente.";
+    return { message, values };
+  }
+  if (prepared.card && !(await uploadPreparedCnpjCard(admin, prepared.card))) {
+    const removed = await removeCnpjCard(prepared.card.path);
+    if (removed) await releaseDocumentReservation(admin, reservationId);
+    return { message: "Não foi possível salvar o cartão CNPJ. Tente novamente.", values };
+  }
+  let errorMessage = "";
+  let submissionUnconfirmed = false;
+  try {
+    const { error } = await admin.rpc("submit_store_signup_public", {
+      p_data: { ...signupData, cnpj_card_object_path: prepared.card?.path ?? "" }, p_reservation_id: reservationId,
+    });
+    errorMessage = error?.message ?? "";
+  } catch { submissionUnconfirmed = true; }
+  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
+  if (errorMessage) {
+    await removeCnpjCard(prepared.card?.path ?? null);
+    const message = errorMessage.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
+      : errorMessage.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.";
     return { message, values };
   }
@@ -145,8 +269,42 @@ export async function rejectStoreSignup(formData: FormData) {
   const id = z.uuid().safeParse(formData.get("request_id"));
   const reason = String(formData.get("reason") ?? "").trim();
   if (!id.success || reason.length < 3 || reason.length > 500) redirect("/operador/lojas/cadastros?erro=recusar");
+  const { data: request, error: requestError } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).eq("status", "pending").maybeSingle();
+  const objectPath = (request?.data as { cnpj_card_object_path?: unknown } | null)?.cnpj_card_object_path;
   const { error } = await context.client.rpc("reject_store_signup", { p_request_id: id.data, p_reason: reason });
   if (error) redirect("/operador/lojas/cadastros?erro=recusar");
   revalidatePath("/operador/lojas/cadastros");
+  if (requestError) redirect("/operador/lojas/cadastros?erro=exclusao");
+  if (typeof objectPath === "string" && !(await deleteSignupDocumentAndClearReference(context.client, id.data, objectPath))) {
+    redirect("/operador/lojas/cadastros?erro=exclusao");
+  }
   redirect("/operador/lojas/cadastros?recusado=1");
+}
+
+async function deleteSignupDocumentAndClearReference(client: StoreSignupClient, requestId: string, objectPath: string) {
+  if (!(await deleteStoreSignupDocument(objectPath))) return false;
+  const { error } = await client.rpc("clear_store_signup_cnpj_card", { p_request_id: requestId, p_object_path: objectPath });
+  return !error;
+}
+
+/** Retry cleanup after rejection or after an approved store has been deactivated. */
+export async function retryStoreSignupDocumentCleanup(formData: FormData) {
+  const context = await requireAdmin();
+  const id = z.uuid().safeParse(formData.get("request_id"));
+  if (!id.success) redirect("/operador/lojas/cadastros?erro=exclusao");
+  const { data: request } = await context.client.from("store_signup_requests").select("data, status, store_id").eq("id", id.data).maybeSingle();
+  if (!request) redirect("/operador/lojas/cadastros?erro=exclusao");
+  if (request.status === "approved") {
+    if (!request.store_id) redirect("/operador/lojas/cadastros?erro=exclusao");
+    const { data: store } = await context.client.from("stores").select("active").eq("id", request.store_id).maybeSingle();
+    if (store?.active !== false) redirect("/operador/lojas/cadastros?erro=loja-ativa");
+  } else if (request.status !== "rejected") {
+    redirect("/operador/lojas/cadastros?erro=exclusao");
+  }
+  const objectPath = (request.data as { cnpj_card_object_path?: unknown } | null)?.cnpj_card_object_path;
+  if (typeof objectPath !== "string" || !(await deleteSignupDocumentAndClearReference(context.client, id.data, objectPath))) {
+    redirect("/operador/lojas/cadastros?erro=exclusao");
+  }
+  revalidatePath("/operador/lojas/cadastros");
+  redirect("/operador/lojas/cadastros?documento=excluido");
 }

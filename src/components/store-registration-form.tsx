@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState, type ChangeEvent } from "react";
+import { useActionState, useState, type ChangeEvent, type FormEvent } from "react";
 import { Building2, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { submitStoreSignup, submitStoreSignupPublic } from "@/app/actions/store-signup";
-import { STORE_SEGMENTS, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { STORE_SEGMENTS, REGISTRATION_KEYS, validateRegistration, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
@@ -21,6 +21,26 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
   const [segment, setSegment] = useState(values.segment ?? "");
   const [company, setCompany] = useState<CnpjInfo | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
+  const [clientErrors, setClientErrors] = useState<RegistrationState["fieldErrors"]>({});
+  function validateBeforeSubmit(event: FormEvent<HTMLFormElement>) {
+    const formData = new FormData(event.currentTarget);
+    const formValues = Object.fromEntries(REGISTRATION_KEYS.map((key) => {
+      const value = formData.get(key);
+      return [key, typeof value === "string" ? value : ""];
+    })) as RegistrationValues;
+    const errors: Partial<Record<RegistrationKey, string>> = { ...validateRegistration(formValues, mode === "create").errors };
+    if (selfService && !(formValues.responsible_email ?? "").trim()) {
+      errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
+    }
+    if (Object.keys(errors).length) {
+      event.preventDefault();
+      setClientErrors(errors);
+      const first = Object.keys(errors)[0] as RegistrationKey;
+      document.getElementById(`reg-${first}`)?.focus();
+      return;
+    }
+    setClientErrors({});
+  }
   // CNPJ typed: check the Receita registry (BrasilAPI) and fill the empty fields with the public data.
   async function onCnpj(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -40,15 +60,15 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
     set("address_line", info.street); set("address_number", info.number); set("address_complement", info.complement);
     set("neighborhood", info.neighborhood); set("city", info.city); set("state", info.state);
   }
-  const error = (key: RegistrationKey) => state.fieldErrors?.[key];
+  const error = (key: RegistrationKey) => state.fieldErrors?.[key] ?? clientErrors?.[key];
   const mask = (fn: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => { event.currentTarget.value = fn(event.currentTarget.value); };
   const field = (key: RegistrationKey, label: string, props: Record<string, unknown> = {}, format?: (value: string) => string) => <div className="form-field">
     <label htmlFor={`reg-${key}`}>{label}</label>
-    <input id={`reg-${key}`} name={key} defaultValue={format ? format(values[key] ?? "") : values[key] ?? ""} aria-invalid={error(key) ? true : undefined} {...props} />
-    {error(key) && <small className="field-error">{error(key)}</small>}
+    <input id={`reg-${key}`} name={key} defaultValue={format ? format(values[key] ?? "") : values[key] ?? ""} {...props} aria-invalid={error(key) ? true : undefined} aria-describedby={error(key) ? `reg-${key}-error` : undefined} />
+    {error(key) && <small id={`reg-${key}-error`} className="field-error">{error(key)}</small>}
   </div>;
 
-  return <form action={action} className="store-profile-form" key={JSON.stringify(state.values ?? {})}>
+  return <form action={action} onSubmit={validateBeforeSubmit} className="store-profile-form" key={JSON.stringify(state.values ?? {})}>
     {storeId && <input type="hidden" name="store_id" value={storeId} />}
     {token && <input type="hidden" name="token" value={token} />}
     {mode === "public" && <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Não preencha<input name="company_site" tabIndex={-1} autoComplete="off" /></label></div>}
@@ -67,8 +87,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
         {personType === "pj" ? field("cnpj", lookingUp ? "CNPJ (consultando a Receita…)" : "CNPJ", { required: true, autoCapitalize: "characters", placeholder: "00.000.000/0000-00", onChange: (event: ChangeEvent<HTMLInputElement>) => void onCnpj(event) }, maskCnpj) : field("owner_cpf", "CPF do titular", { required: true, inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf) }, maskCpf)}
         {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
         <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
-          <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined}><option value="" disabled>Escolha</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-          {error("segment") && <small className="field-error">{error("segment")}</small>}</div>
+          <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined} aria-describedby={error("segment") ? "reg-segment-error" : undefined}><option value="" disabled>Escolha</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+          {error("segment") && <small id="reg-segment-error" className="field-error">{error("segment")}</small>}</div>
         {segment === "outro" && field("segment_other", "Qual tipo?", { required: true, maxLength: 80 })}
         {personType === "pj" && field("state_registration", "Inscrição estadual (opcional)", { maxLength: 30 })}
         {field("opening_date", "Início das atividades (opcional)", { type: "date" })}
@@ -78,14 +98,23 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
     </section>
 
     <section className="detail-card">
-      <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Responsável</h2><p>Quem responde pela loja junto à CredMaisPay (o convite de acesso é enviado depois).</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dono ou representante legal</h2><p>Informe os dados pessoais de quem responde pela loja junto à CredMaisPay.</p></div></div>
       <div className="form-grid">
-        {field("responsible_name", "Nome completo", { required: true, maxLength: 120 })}
-        {field("responsible_cpf", personType === "pj" ? "CPF" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}
+        {field("responsible_name", "Nome completo do dono ou representante", { required: true, maxLength: 120 })}
+        {field("responsible_cpf", personType === "pj" ? "CPF do dono ou representante" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}
         {field("responsible_phone", "Celular com DDD", { required: true, type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
         {field("responsible_email", selfService ? "E-mail (recebe o acesso ao painel)" : "E-mail", { type: "email", maxLength: 254, required: selfService })}
       </div>
     </section>
+
+    {selfService && personType === "pj" && <section className="detail-card">
+      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredMaisPay. O arquivo fica privado.</p></div></div>
+      <div className="form-field"><label htmlFor="reg-cnpj-card">Foto ou PDF do cartão CNPJ</label>
+        <input id="reg-cnpj-card" name="cnpj_card" type="file" accept="image/jpeg,image/png,application/pdf" required aria-invalid={state.fieldErrors?.cnpj_card ? true : undefined} aria-describedby={state.fieldErrors?.cnpj_card ? "reg-cnpj-card-error" : undefined} />
+        {state.fieldErrors?.cnpj_card && <small id="reg-cnpj-card-error" className="field-error">{state.fieldErrors.cnpj_card}</small>}
+        <small>JPG, PNG ou PDF · até 5 MB</small>
+      </div>
+    </section>}
 
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><Phone size={15} /></span><div><h2>Contato da loja</h2><p>Aparece no carnê e é usado pela CredMaisPay.</p></div></div>
@@ -110,7 +139,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
       </div>
     </section>
     {selfService && <label className="consent-check"><input name="terms" type="checkbox" value="yes" required /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer" className="underline">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer" className="underline">política de privacidade</a>. Os dados serão conferidos pela CredMaisPay antes da liberação.</span></label>}
-    <div className="form-submit-row"><span className="form-microcopy">CPF e CNPJ têm os dígitos conferidos. Documentos da loja podem ser anexados depois pelo suporte.</span>
+    <div className="form-submit-row"><span className="form-microcopy">CPF e CNPJ têm os dígitos conferidos. Para empresas, o cartão CNPJ precisa ser anexado neste cadastro.</span>
       <button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : mode === "create" ? "Cadastrar loja" : selfService ? "Enviar cadastro" : "Salvar cadastro"}</button></div>
   </form>;
 }

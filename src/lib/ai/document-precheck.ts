@@ -36,6 +36,14 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
     await finish({ status: "unavailable", summary: "Arquivo grande demais para a pré-checagem. A análise confere normalmente." });
     return "unavailable";
   }
+  const { error: auditError } = await admin.from("audit_events").insert({
+    store_id: document.store_id, application_id: document.application_id, actor_id: null, event_type: "document.ai_review",
+    details: { document_id: document.id, document_type: document.document_type, model: AI_REVIEW_MODEL, purpose: "precheck" },
+  });
+  if (auditError) {
+    await finish({ status: "unavailable", summary: "NÃ£o foi possÃ­vel registrar a leitura do documento." });
+    return "unavailable";
+  }
   const [{ data: blob }, { data: identity }] = await Promise.all([
     admin.storage.from(BUCKET).download(document.object_path),
     admin.rpc("ai_review_identity", { p_application_id: document.application_id }),
@@ -44,10 +52,6 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
     await finish({ status: "unavailable", summary: "Não foi possível ler o arquivo agora." });
     return "unavailable";
   }
-  await admin.from("audit_events").insert({
-    store_id: document.store_id, application_id: document.application_id, actor_id: null, event_type: "document.ai_review",
-    details: { document_id: document.id, document_type: document.document_type, model: AI_REVIEW_MODEL, purpose: "precheck" },
-  });
   try {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
     const result = await aiDocumentPrecheck({ type: document.document_type, mime: document.mime_type, data: Buffer.from(await blob.arrayBuffer()), statementMonth: document.statement_month }, identity, today);

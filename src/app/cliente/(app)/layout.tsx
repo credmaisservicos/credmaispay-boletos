@@ -37,8 +37,9 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   </header>;
   // Database or network failure: keep the session and offer to try again (no redirect to the login).
   if (overview === "unavailable") return <div className="capp" data-font={large ? "large" : undefined}>
+    <a href="#conteudo-cliente" className="capp-skip-link">Pular para o conteúdo</a>
     {header}
-    <main className="capp-main">
+    <main id="conteudo-cliente" className="capp-main" tabIndex={-1}>
       <section className="capp-card capp-route-error" role="alert">
         <h1>Não foi possível carregar, tentar de novo?</h1>
         <p className="capp-muted">Não conseguimos falar com o sistema agora. Sua sessão continua ativa: confira a internet e tente de novo em instantes.</p>
@@ -49,8 +50,9 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   const latest = await latestNoticeAt();
   return <div className={`capp${hidden ? " hide-values" : ""}`} data-font={large ? "large" : undefined}>
     <PendingFeedback />
+    <a href="#conteudo-cliente" className="capp-skip-link">Pular para o conteúdo</a>
     {header}
-    <main className="capp-main">
+    <main id="conteudo-cliente" className="capp-main" tabIndex={-1}>
       <ConnectionNotice className="capp-toast is-bad capp-offline" message="Sem conexão com a internet. Os valores podem estar desatualizados e pagamentos feitos agora só aparecem quando a conexão voltar." />
       {children}
     </main>

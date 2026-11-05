@@ -33,8 +33,9 @@ export const REGISTRATION_KEYS = [
   "neighborhood", "city", "state",
 ] as const;
 export type RegistrationKey = (typeof REGISTRATION_KEYS)[number];
+export type RegistrationField = RegistrationKey | "cnpj_card";
 export type RegistrationValues = Partial<Record<RegistrationKey, string>>;
-export type RegistrationState = { message?: string; fieldErrors?: Partial<Record<RegistrationKey, string>>; values?: RegistrationValues };
+export type RegistrationState = { message?: string; fieldErrors?: Partial<Record<RegistrationField, string>>; values?: RegistrationValues };
 
 const digits = (value: string | undefined) => (value ?? "").replace(/\D/g, "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

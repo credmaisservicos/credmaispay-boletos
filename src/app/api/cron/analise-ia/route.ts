@@ -4,6 +4,7 @@ import { AI_REVIEW_MODEL, aiCreditOpinion, isReviewModel, type ReviewDocument } 
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { readBoundedJson } from "@/lib/http/bounded-body";
 
 const BATCH = 3;
 const BUCKET = "application-documents";
@@ -25,14 +26,15 @@ async function loadDocuments(admin: Admin, applicationId: string, model: string)
     const size = Number(row.file_size_bytes);
     const tooBig = row.mime_type === "application/pdf" ? size > MAX_TOTAL_BYTES : size > MAX_IMAGE_BYTES;
     if (documents.length >= MAX_DOCUMENTS || tooBig || total + size > MAX_TOTAL_BYTES) { skipped.push(`${row.document_type} (arquivo grande demais)`); continue; }
+    const { error: auditError } = await admin.from("audit_events").insert({
+      store_id: row.store_id, application_id: applicationId, actor_id: null, event_type: "document.ai_review",
+      details: { document_id: row.id, document_type: row.document_type, model },
+    });
+    if (auditError) throw new Error("Could not record document access audit");
     const { data: blob, error } = await admin.storage.from(BUCKET).download(row.object_path);
     if (error || !blob) { skipped.push(`${row.document_type} (arquivo indisponível)`); continue; }
     documents.push({ type: row.document_type, mime: row.mime_type, data: Buffer.from(await blob.arrayBuffer()) });
     total += size;
-    await admin.from("audit_events").insert({
-      store_id: row.store_id, application_id: applicationId, actor_id: null, event_type: "document.ai_review",
-      details: { document_id: row.id, document_type: row.document_type, model },
-    });
   }
   return { documents, skipped };
 }
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin || !(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   // Optional model override to compare providers on test data (same cron secret; plain model ids only).
-  const body = await request.json().catch(() => null) as { model?: unknown } | null;
+  const body = await readBoundedJson<{ model?: unknown } | null>(request, 2_048).catch(() => null);
   const model = typeof body?.model === "string" && isReviewModel(body.model) ? body.model : AI_REVIEW_MODEL;
 
   const { data: pending, error } = await admin.from("applications").select("id, store_id, application_ai_reviews(application_id)")

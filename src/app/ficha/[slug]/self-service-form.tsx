@@ -13,6 +13,10 @@ const ERRORS: Record<string, string> = {
 };
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
+ERRORS.invalid_money = "Informe valores em reais válidos para renda e compra.";
+LABELS.monthly_income = "renda mensal";
+LABELS.amount = "valor aproximado";
+
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
 export function SelfServiceForm({ slug, storeName, source = "", referral = "" }: { slug: string; storeName: string; source?: string; referral?: string }) {
   const [cpf, setCpf] = useState("");

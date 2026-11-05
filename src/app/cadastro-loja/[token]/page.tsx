@@ -28,7 +28,7 @@ export default async function StoreSignupPage({ params, searchParams }: { params
     <header className="signup-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} priority /></header>
     <div className="page-content signup-content">
       <div className="page-heading"><div><p className="eyebrow">Crediário CredMaisPay</p><h1>Cadastro da loja</h1>
-        <p>Preencha os dados da loja e do responsável. A CredMaisPay confere o cadastro e, quando aprovar, o responsável recebe por e-mail o acesso ao painel.</p></div></div>
+        <p>Preencha os dados da loja e do dono ou representante legal. Para empresas, anexe o cartão CNPJ. A CredMaisPay confere o cadastro e, quando aprovar, o responsável recebe por e-mail o acesso ao painel.</p></div></div>
       {sent
         ? <section className="detail-card"><h2>Cadastro enviado</h2><p>Recebemos os dados da loja. Assim que a CredMaisPay aprovar, o responsável recebe um e-mail para criar a senha e entrar no painel.</p></section>
         : !status.valid

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
@@ -17,6 +19,11 @@ export async function createEntryCharge(formData: FormData) {
   const context = await getAccessContext();
   const role = context?.membership?.role;
   if (!context?.membership?.active || !role) redirect("/acesso-negado");
+  if (role === "operator") {
+    if (!operatorCan(context.membership!.operator_role ?? "admin", "credit")
+      && !operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
+    || !storeCan(context.membership, "vender")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect(role === "operator" ? "/operador/fila" : "/loja/solicitacoes");
@@ -38,7 +45,8 @@ const destinationSchema = z.discriminatedUnion("method", [
 /** Operator sets where a store receives its payouts. */
 export async function setStorePayoutDestination(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
   if (!storeId.success) redirect("/operador/lojas");
   const parsed = destinationSchema.safeParse({ method: field(formData, "payout_method"), destination: field(formData, "payout_destination"), keyType: field(formData, "payout_pix_key_type") });
@@ -57,7 +65,8 @@ export async function setStorePayoutDestination(formData: FormData) {
 /** Operator puts a failed or stuck payout back in the queue (same idempotency key). */
 export async function retryStorePayout(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "payout_id"));
   if (!id.success) redirect("/operador/repasses?erro=1");
   const { error } = await context.client.rpc("retry_store_payout", { p_payout_id: id.data });
@@ -75,7 +84,8 @@ const manualPaymentSchema = z.object({
 /** Operator records an installment paid outside the bank integration (manual write-off). */
 export async function markInstallmentPaid(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "installment_id"));
@@ -94,7 +104,8 @@ export async function markInstallmentPaid(formData: FormData) {
 /** Operator records the sale entry as received outside the Pix charge. */
 export async function markEntryPaid(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "sale_id"));

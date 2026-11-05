@@ -179,7 +179,7 @@ export async function POST(request: Request) {
   // LGPD requests near or past the legal deadline alert operator admins once a day.
   const { error: lgpdError } = await admin.rpc("notify_lgpd_due");
   if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
-  await removeOrphanUploads(admin);
+  await Promise.all([removeOrphanUploads(admin), removeOrphanCustomerAttachments(admin)]);
 
   // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
   // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
@@ -370,6 +370,21 @@ async function removeOrphanUploads(admin: NonNullable<ReturnType<typeof createSu
   const { error: removeError } = await admin.storage.from("application-documents").remove(names);
   if (removeError) logger.error({ count: names.length }, "Failed to remove orphan uploads");
   else logger.info({ count: names.length }, "Removed orphan uploads");
+}
+
+const CUSTOMER_ATTACHMENT_PATH = /^(?:requests\/[0-9a-f-]{36}\/|[0-9]{11}\/)[0-9a-f-]{36}\.(png|jpg|pdf)$/i;
+
+/** Removes only old customer attachments that were never registered to a request. */
+async function removeOrphanCustomerAttachments(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("orphan_customer_attachment_objects", { p_limit: 100 });
+  if (error) { logger.error({ code: error.code }, "Failed to list orphan customer attachments"); return; }
+  const rows = (data ?? []) as { object_name: string }[];
+  const names = rows.map((row) => row.object_name).filter((name) => CUSTOMER_ATTACHMENT_PATH.test(name));
+  if (names.length !== rows.length) logger.warn({ invalid: rows.length - names.length }, "Ignored invalid orphan customer attachment paths");
+  if (!names.length) return;
+  const { error: removeError } = await admin.storage.from("customer-attachments").remove(names);
+  if (removeError) logger.error({ count: names.length }, "Failed to remove orphan customer attachments");
+  else logger.info({ count: names.length }, "Removed orphan customer attachments");
 }
 
 type OperatorAlert = {

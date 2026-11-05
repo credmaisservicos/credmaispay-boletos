@@ -15,7 +15,7 @@ export async function reportUnrecognizedPurchase(formData: FormData) {
   const message = String(formData.get("message") ?? "").trim().slice(0, 2000);
   const result = await customerRpc<string>("customer_create_request", { p_token: token, p_kind: "nao_reconheco", p_sale_id: saleId, p_message: message });
   if (result === "invalid_session") redirect("/cliente");
-  if (result !== "ok") redirect(`/cliente/compras/${saleId}?naoreconheco=${result ?? "invalid"}#nao-reconheco`);
+  if (!result || !/^[0-9a-f-]{36}$/i.test(result)) redirect(`/cliente/compras/${saleId}?naoreconheco=${result ?? "invalid"}#nao-reconheco`);
   revalidatePath("/cliente/atendimento");
   redirect(`/cliente/compras/${saleId}?naoreconheco=ok#nao-reconheco`);
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BANK_PROVIDER, amountToCents, getBankConfig, getPixCharge, verifyBankWebhook } from "@/lib/bank/credmaispay";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { BodyTooLargeError, readBoundedText } from "@/lib/http/bounded-body";
 
 type WebhookBody = { id?: string; type?: string; createdAt?: string; data?: Record<string, unknown> };
 
@@ -18,7 +19,12 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!secret || !config || !admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
-  const rawBody = await request.text();
+  let rawBody: string;
+  try { rawBody = await readBoundedText(request, 64_000); }
+  catch (error) {
+    if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
   if (rawBody.length > 64_000 || !verifyBankWebhook(rawBody, request.headers, secret)) {
     return NextResponse.json({ error: "invalid_signature" }, { status: 401 });
   }

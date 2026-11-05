@@ -3,6 +3,7 @@ import { generateRegistrationOptions, verifyRegistrationResponse } from "@simple
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { passkeyRp, signedChallenge } from "@/lib/customer/passkey";
 import { customerRpc, customerToken, sha256 } from "@/lib/customer/session";
+import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 
 /** GET: registration options for the signed-in customer (the challenge is stored by the database, single use). */
 export async function GET(request: Request) {
@@ -29,7 +30,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const token = await customerToken();
   if (!token) return NextResponse.json({ error: "invalid_session" }, { status: 401 });
-  const body = await request.json().catch(() => null) as { response?: RegistrationResponseJSON; device?: string } | null;
+  let body: { response?: RegistrationResponseJSON; device?: string } | null;
+  try { body = await readBoundedJson(request, 256 * 1024) as typeof body; }
+  catch (error) { return NextResponse.json({ error: error instanceof BodyTooLargeError ? "too_large" : "invalid" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
   const challenge = signedChallenge(body?.response?.response?.clientDataJSON);
   if (!body?.response || !challenge) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const { rpID, origin } = passkeyRp(request);

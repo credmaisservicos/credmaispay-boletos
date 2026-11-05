@@ -1,5 +1,8 @@
 /* Customer app wave (imported by src/app/cliente/(app)/layout.tsx). */
 
+.capp-skip-link { position: fixed; z-index: 100; top: -60px; left: 12px; padding: 10px 14px; border-radius: 10px; background: #101b2d; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+.capp-skip-link:focus { top: max(10px, env(safe-area-inset-top)); outline: 3px solid #8bc8ff; outline-offset: 2px; }
+
 /* "Ocultar valores" also blurs the amounts of the payment history rows. */
 .capp.hide-values .capp-row > strong { filter: blur(7px); user-select: none; }
 

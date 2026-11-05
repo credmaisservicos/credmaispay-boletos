@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertCircle, Clock3, Search, ShieldCheck, Store, UserCheck } from "lucide-react";
-import { ApplicationStatus, ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -10,6 +10,7 @@ import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { selectByIds } from "@/lib/queries/batch";
+import { QueueResults, QUEUE_PAGE_SIZE } from "@/components/operator/queue-results";
 
 /** Minutes since an instant (server render). */
 const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
@@ -24,7 +25,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
@@ -71,7 +72,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const visible = searched.filter(filter.test);
   const waitingInStore = rows.filter(FILTERS[1].test).length;
-  const hrefFor = (key: string) => {
+  const hrefFor = (key: string, page = 1) => {
     const search = new URLSearchParams();
     if (key !== "todos") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
@@ -79,9 +80,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     if (params.min) search.set("min", params.min);
     if (params.max) search.set("max", params.max);
     if (params.minhas) search.set("minhas", "1");
+    if (page > 1) search.set("pagina", String(page));
     const value = search.toString();
     return value ? `/operador/fila?${value}` : "/operador/fila";
   };
+  const pageCount = Math.max(1, Math.ceil(visible.length / QUEUE_PAGE_SIZE));
+  const requestedPage = Number(params.pagina ?? "1");
+  const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, pageCount)) : 1;
+  const pageStart = (page - 1) * QUEUE_PAGE_SIZE;
+  const pageRows = visible.slice(pageStart, pageStart + QUEUE_PAGE_SIZE);
 
   return <div className="page-content">
     <div className="page-heading">
@@ -120,23 +127,29 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
       {error && <ErrorNote>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
-      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Proposta</th><th>Status</th><th>Espera</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody>{visible.map((row) => {
-          const inStore = row.customer_waiting && row.status === "submitted";
-          const since = row.submitted_at ?? row.created_at;
-          return <tr key={row.id} className={inStore ? "is-priority" : ""}>
-            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{inStore && <span className="priority-tag">Cliente na loja</span>}{assignedTo.has(row.id) && <span className="priority-tag !bg-[#eef4fc] !text-[#1757b9]">{assignedTo.get(row.id) === user.id ? "Com você" : "Atribuída"}</span>}{AI_TAG[aiOf.get(row.id) ?? ""] && <span className={`priority-tag ${AI_TAG[aiOf.get(row.id)!].className}`}>{AI_TAG[aiOf.get(row.id)!].label}</span>}</small>
-              <small className="md:!hidden">{stores.get(row.store_id) ?? "Loja"} · <strong>{formatCents(row.proposed_sale_amount_cents)}</strong> · {waitLabel(since)}</small>
-              <Link href={`/operador/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{row.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
-            <td className="text-muted">{stores.get(row.store_id) ?? "Loja"}</td>
-            <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.sale_description || "Venda parcelada"} · {row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
-            <td><ApplicationStatus status={row.status} /></td>
-            <td><span className={`wait-time ${inStore || lateIds.has(row.id) ? "urgent" : ""}`}><Clock3 size={12} /> {waitLabel(since)}{lateIds.has(row.id) ? " · fora da meta" : ""}</span></td>
-            <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className={row.status === "submitted" ? "button-primary !min-h-8 !px-3" : "table-link"}>{row.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
-          </tr>;
-        })}</tbody>
-      </table></div>}
+      {visible.length > 0 && <QueueResults
+        totalCount={visible.length}
+        page={page}
+        pageCount={pageCount}
+        previousHref={page > 1 ? hrefFor(filter.key, page - 1) : null}
+        nextHref={page < pageCount ? hrefFor(filter.key, page + 1) : null}
+        items={pageRows.map((row) => ({
+        id: row.id,
+        protocol: row.protocol,
+        customerName: customers.get(row.customer_id) ?? "Cliente",
+        storeName: stores.get(row.store_id) ?? "Loja",
+        amount: formatCents(row.proposed_sale_amount_cents),
+        description: row.sale_description || "Venda parcelada",
+        installments: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
+        status: row.status,
+        waiting: waitLabel(row.submitted_at ?? row.created_at),
+        inStore: row.customer_waiting && row.status === "submitted",
+        late: lateIds.has(row.id),
+        assigned: assignedTo.get(row.id) === user.id ? "mine" : assignedTo.has(row.id) ? "other" : null,
+        aiLabel: AI_TAG[aiOf.get(row.id) ?? ""]?.label ?? null,
+        aiClassName: AI_TAG[aiOf.get(row.id) ?? ""]?.className ?? null,
+      }))}
+      />}
     </section>
     {operatorCan(role, "credit") && <form action={setQueuePause} className="detail-card target-form mt-3">
       <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>

@@ -6,13 +6,14 @@ import type { ReactNode } from "react";
 import { Activity, FileText, Home, WalletCards } from "lucide-react";
 
 export function DemoShell({
-  children, title, view, active, onReset,
+  children, title, view, active, onReset, description,
 }: {
   children: ReactNode;
   title: string;
   view: "operador" | "loja";
   active: "home" | "billing";
   onReset?: () => void;
+  description?: string;
 }) {
   return <main className="dashboard-shell">
     <div className="dashboard-frame">
@@ -31,12 +32,18 @@ export function DemoShell({
         <div className="sidebar-account"><span className="sidebar-account-avatar">{view === "operador" ? "O" : "L"}</span><span><strong>{view === "operador" ? "Operador" : "Equipe da loja"}</strong><small>Prévia interativa</small></span></div>
       </aside>
       <div className="dashboard-main">
+        {description && <p className="sr-only">{description}</p>}
         <header className="topbar">
+          <Link href="/demo" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{title}</strong></div>
           <div className="topbar-actions">{onReset && <button className="button-secondary" type="button" onClick={onReset}>Restaurar demonstração</button>}<span className="preview-badge"><Activity size={13} /> Prévia local</span></div>
         </header>
         {children}
       </div>
+      <nav className="mobile-tabbar demo-mobile-tabbar" aria-label="Atalhos da demonstração">
+        <Link href="/demo" aria-current={active === "home" ? "page" : undefined}><Home size={20} /><span>Fila</span></Link>
+        <Link href="/demo/cobrancas" aria-current={active === "billing" ? "page" : undefined}><WalletCards size={20} /><span>Cobranças</span></Link>
+      </nav>
     </div>
   </main>;
 }

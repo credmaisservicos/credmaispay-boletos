@@ -5,6 +5,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicOrigin } from "@/lib/public-origin";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
+
+const MAX_BODY_BYTES = 64 * 1024;
 
 const optional = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 const schema = z.object({
@@ -19,10 +22,10 @@ const schema = z.object({
   referral: optional(20),
   consent: z.literal(true),
 });
-const toCents = (value?: string) => {
+const toCents = (value?: string, allowZero = false) => {
   if (!value) return "";
   const cents = parseMoneyCents(value);
-  return Number.isFinite(cents) && cents > 0 ? String(cents) : "";
+  return Number.isSafeInteger(cents) && cents >= (allowZero ? 0 : 1) ? String(cents) : "";
 };
 
 /**
@@ -33,9 +36,19 @@ const toCents = (value?: string) => {
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) return NextResponse.json({ error: "store_not_found" }, { status: 404 });
-  const body = await request.json().catch(() => null);
+  let body: unknown;
+  try { body = await readBoundedJson(request, MAX_BODY_BYTES); }
+  catch (error) {
+    if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
+    return NextResponse.json({ error: "invalid" }, { status: 400 });
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "invalid", fields: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))] }, { status: 400 });
+  const invalidMoneyFields = [
+    ...(parsed.data.monthly_income && (!Number.isSafeInteger(parseMoneyCents(parsed.data.monthly_income)) || parseMoneyCents(parsed.data.monthly_income) < 0) ? ["monthly_income"] : []),
+    ...(parsed.data.amount && (!Number.isSafeInteger(parseMoneyCents(parsed.data.amount)) || parseMoneyCents(parsed.data.amount) < 1) ? ["amount"] : []),
+  ];
+  if (invalidMoneyFields.length) return NextResponse.json({ error: "invalid_money", fields: invalidMoneyFields }, { status: 400 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const data = parsed.data;
@@ -47,7 +60,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date ?? "", phone: data.phone, email: data.email ?? "",
       postal_code: data.postal_code ?? "", address_line: data.address_line ?? "", address_number: data.address_number ?? "",
       address_complement: data.address_complement ?? "", neighborhood: data.neighborhood ?? "", city: data.city ?? "",
-      state: (data.state ?? "").toUpperCase(), occupation: data.occupation ?? "", monthly_income_cents: toCents(data.monthly_income),
+      state: (data.state ?? "").toUpperCase(), occupation: data.occupation ?? "", monthly_income_cents: toCents(data.monthly_income, true),
       product: data.product ?? "", amount_cents: toCents(data.amount),
     },
   });

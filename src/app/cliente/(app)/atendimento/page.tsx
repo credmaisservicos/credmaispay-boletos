@@ -6,6 +6,8 @@ import { Stars } from "../progress";
 
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
+ERRORS.too_large = "O arquivo ultrapassa o limite de 10 MB. Reduza o tamanho e tente novamente.";
+
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
 export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string; item?: string; anexar?: string }> }) {
   const overview = await requireCustomerOverview();

@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 
 const SLOTS = ["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip", "other_income"];
 const MAX = 20 * 1024 * 1024;
+const MAX_REQUEST = MAX + 64 * 1024;
 
 /** Detects the real file type from its first bytes (the browser label is not trusted). */
 function sniff(bytes: Uint8Array) {
@@ -28,7 +30,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const { data: session } = await anon.rpc("upload_session_info", { p_token: token });
   if (!session?.session_id) return NextResponse.json({ error: "expired" }, { status: 410 });
 
-  const form = await request.formData().catch(() => null);
+  let form: FormData;
+  try { form = await readBoundedFormData(request, MAX_REQUEST); }
+  catch (error) {
+    if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
+    return NextResponse.json({ error: "invalid_file" }, { status: 400 });
+  }
   const slot = form?.get("slot");
   const file = form?.get("file");
   if (typeof slot !== "string" || !SLOTS.includes(slot) || !(file instanceof File)) return NextResponse.json({ error: "invalid_file" }, { status: 400 });

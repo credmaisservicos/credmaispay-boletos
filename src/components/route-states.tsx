@@ -6,10 +6,12 @@ import { RotateCcw } from "lucide-react";
 
 export function PageSkeleton({ variant = "panel" }: { variant?: "panel" | "customer" }) {
   if (variant === "customer") return <div className="capp-skeleton" aria-busy="true" aria-label="Carregando">
+    <span className="screen-reader-only" role="status" aria-live="polite">Carregando conteúdo</span>
     <span className="skeleton h-40 w-full" />
     {Array.from({ length: 3 }, (_, index) => <div key={index} className="capp-card"><span className="skeleton h-4 w-32" /><span className="skeleton h-7 w-40" /><span className="skeleton h-10 w-full" /></div>)}
   </div>;
   return <div className="page-content" aria-busy="true" aria-label="Carregando">
+    <span className="screen-reader-only" role="status" aria-live="polite">Carregando conteúdo</span>
     <div className="page-heading"><div><span className="skeleton h-3 w-24" /><span className="skeleton mt-3 h-7 w-64" /></div></div>
     <section className="metric-grid">
       {Array.from({ length: 4 }, (_, index) => <div key={index} className="metric-card"><span className="skeleton h-3 w-28" /><span className="skeleton mt-4 h-6 w-16" /></div>)}

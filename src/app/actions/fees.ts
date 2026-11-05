@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 import { parseMoneyCents } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => {
@@ -14,9 +15,10 @@ const field = (formData: FormData, key: string) => {
   return typeof item === "string" ? item.trim() : "";
 };
 
-async function requireOperatorAction() {
+async function requireOperatorAction(permission: "finance" | "admin" = "finance") {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
   return context;
 }
 
@@ -25,6 +27,10 @@ export async function createStoreFeeCharge(formData: FormData) {
   const context = await getAccessContext();
   const role = context?.membership?.role;
   if (!context?.membership?.active || !role) redirect("/acesso-negado");
+  if (role === "operator") {
+    if (!operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
+    || !storeCan(context.membership, "financeiro")) redirect("/acesso-negado");
   const back = role === "operator" ? "/operador/mensalidades" : "/loja/mensalidade";
   const id = z.uuid().safeParse(field(formData, "fee_id"));
   if (!id.success) redirect(`${back}?erro=pix-failed`);
@@ -76,8 +82,7 @@ const percentToBps = (value: string) => {
 };
 /** Operator sets the CredMaisPay commission and the store monthly fee. */
 export async function savePlatformFees(formData: FormData) {
-  const context = await requireOperatorAction();
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  const context = await requireOperatorAction("admin");
   const commission = percentToBps(field(formData, "commission_percent"));
   const fee = parseMoneyCents(field(formData, "monthly_fee"));
   const setup = parseMoneyCents(field(formData, "setup_fee"));

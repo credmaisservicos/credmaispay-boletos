@@ -125,7 +125,7 @@ export function LoginFlow() {
     : <form ref={codeForm} onSubmit={verify} className="capp-form">
       <p className="capp-toast" role="status">Código enviado para o WhatsApp e o e-mail cadastrados na compra. Pode levar até 1 minuto.</p>
       <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
-      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required autoFocus
+      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required
         value={code} onChange={(event) => {
           // Accepts typing and pasting ("123 456", "123-456"); six digits submit on their own.
           const digits = event.target.value.replace(/\D/g, "").slice(0, 6);

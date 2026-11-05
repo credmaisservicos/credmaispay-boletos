@@ -5,6 +5,8 @@ import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { emailLayout } from "@/lib/email/layout";
+import { BodyTooLargeError, readBoundedText } from "@/lib/http/bounded-body";
+import { cleanupExpiredStoreSignupDocuments } from "@/lib/store/signup-document-cleanup";
 
 const ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
@@ -22,7 +24,10 @@ export async function POST(request: Request) {
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
   // Backup status line written by the host script: "ok <iso> size=<bytes> restore=<ok|skipped>" or "error <iso> <code>".
-  const status = (await request.text()).trim().slice(0, 200);
+  let status: string;
+  try { status = (await readBoundedText(request, 2_048)).trim().slice(0, 200); }
+  catch (error) { return NextResponse.json({ error: error instanceof BodyTooLargeError ? "too_large" : "invalid_body" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
+  const documentCleanup = await cleanupExpiredStoreSignupDocuments(admin);
   const match = /^(ok|error) (\S+)(.*)$/.exec(status);
   if (match) {
     const at = Date.parse(match[2]);
@@ -48,7 +53,7 @@ export async function POST(request: Request) {
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
-  await admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length } });
+  await admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup } });
 
   const signature = [...jobProblems.map((item) => `${item.job}:${item.problem}`), ...queueProblems.map((item) => item.key)].sort().join("|");
   if (!signature) {

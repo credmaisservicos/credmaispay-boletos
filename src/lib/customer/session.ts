@@ -71,7 +71,7 @@ export type CustomerPurchase = {
   sale_amount_cents: number; entry_cents: number; entry_status: string; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
   /** From 202611040087 (absent before that migration runs). */
   entry_paid_at?: string | null; addon_rate_bps?: number;
-  contract: { status: string; accepted_at: string | null; sha256: string; body: string } | null;
+  contract: { status: string; accepted_at: string | null; sha256: string; body?: string } | null;
   installments: CustomerInstallment[];
   agreement: { total_cents: number; status: string; created_at?: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents?: number | null }[] } | null;
 };

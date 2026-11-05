@@ -32,9 +32,12 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const openCents = open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0);
   const token = await customerToken();
   // Demo mode has no token: the payoff card is hidden there.
-  const [extras, payoff] = await Promise.all([
+  const [extras, payoff, contractText] = await Promise.all([
     customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token!, p_sale_id: saleId }),
     token && purchase.status === "active" ? loadSalePayoff(token, saleId) : null,
+    token && purchase.contract
+      ? customerRpc<{ body: string }>("customer_contract", { p_token: token, p_sale_id: saleId })
+      : Promise.resolve(purchase.contract?.body ? { body: purchase.contract.body } : null),
   ]);
   const warrantyEnd = extras?.delivered_on && extras.warranty_months ? addMonths(extras.delivered_on, extras.warranty_months) : null;
   const timeline = [
@@ -156,6 +159,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       {purchase.contract.status === "accepted"
         ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at!))}.</p>
         : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+      {!contractText?.body && <p className="capp-muted" role="status">Não foi possível carregar o contrato agora. Atualize a página para tentar novamente.</p>}
+      {contractText?.body && <>
       <div className="capp-contract-summary">
         <p><strong>Resumo em linguagem simples</strong></p>
         <ul className="capp-bullets">
@@ -167,9 +172,10 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         </ul>
       </div>
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
-      <details className="capp-details"><summary>Ler o contrato completo</summary><div className="capp-contract">{purchase.contract.body}</div></details>
-      <ListenContract text={purchase.contract.body} />
+      <details className="capp-details"><summary>Ler o contrato completo</summary><div className="capp-contract">{contractText.body}</div></details>
+      <ListenContract text={contractText.body} />
       <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
+      </>}
     </section>}
 
     {purchase.status !== "cancelled" && <section className="capp-card">

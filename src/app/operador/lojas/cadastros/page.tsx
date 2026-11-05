@@ -1,5 +1,5 @@
 import { Building2, Link2 } from "lucide-react";
-import { approveStoreSignup, rejectStoreSignup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
+import { approveStoreSignup, rejectStoreSignup, retryStoreSignupDocumentCleanup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
 import { ErrorNote } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -10,19 +10,20 @@ type SignupData = Record<string, string | number | null | undefined>;
 type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null };
 
 const ROWS: [string, string][] = [
-  ["legal_name", "Razão social"], ["cnpj", "CNPJ"], ["owner_cpf", "CPF (pessoa física)"], ["segment", "Segmento"], ["opening_date", "Abertura"],
-  ["monthly_revenue_cents", "Faturamento mensal"], ["responsible_name", "Responsável"], ["responsible_cpf", "CPF do responsável"],
-  ["responsible_phone", "Telefone do responsável"], ["responsible_email", "E-mail do responsável"], ["phone", "Telefone da loja"],
+  ["legal_name", "Razão social"], ["cnpj", "CNPJ"], ["owner_cpf", "CPF (pessoa física)"], ["segment", "Segmento"], ["segment_other", "Outro segmento"], ["state_registration", "Inscrição estadual"], ["opening_date", "Abertura"],
+  ["monthly_revenue_cents", "Faturamento mensal"], ["responsible_name", "Dono ou representante legal"], ["responsible_cpf", "CPF do dono/representante"],
+  ["responsible_phone", "Telefone do dono/representante"], ["responsible_email", "E-mail do dono/representante"], ["phone", "Telefone da loja"],
   ["whatsapp", "WhatsApp"], ["email", "E-mail da loja"], ["website", "Site"],
 ];
 const brl = (cents: unknown) => cents === null || cents === undefined || cents === "" || Number.isNaN(Number(cents)) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 const MESSAGES: Record<string, string> = {
   link: "Não foi possível cancelar o link.", aprovar: "Não foi possível aprovar o cadastro.", recusar: "Informe o motivo da recusa (3 a 500 caracteres).",
+  exclusao: "A decisão foi salva, mas não foi possível confirmar a exclusão do cartão. Tente novamente.", "loja-ativa": "O cartão de uma loja ativa deve ser mantido.",
   identificador: "Use no identificador só letras minúsculas, números e hífen.",
 };
 
 /** Store signup by link: generate single-use links and approve or reject what the stores send. */
-export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string }> }) {
+export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
   const [{ data: requests, error }, { data: invites }] = await Promise.all([
@@ -33,11 +34,17 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const rows = (requests ?? []) as SignupRequest[];
   const pending = rows.filter((row) => row.status === "pending");
   const decided = rows.filter((row) => row.status !== "pending").slice(0, 20);
+  const approvedStoreIds = [...new Set(decided.filter((row) => row.status === "approved" && row.store_id).map((row) => row.store_id as string))];
+  const { data: stores } = approvedStoreIds.length > 0
+    ? await client.from("stores").select("id, active").in("id", approvedStoreIds)
+    : { data: [] as { id: string; active: boolean }[] };
+  const inactiveStoreIds = new Set((stores ?? []).filter((store) => !store.active).map((store) => store.id));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Lojas que se cadastraram pelo site (botão “Cadastre sua loja”) ou por um link enviado por você. Confira os dados e aprove: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
+    {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
     <div className="detail-main mb-3">
@@ -68,6 +75,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
             {ROWS.filter(([key]) => data[key] !== null && data[key] !== undefined && data[key] !== "").map(([key, label]) => <div key={key}><dt className="text-muted"><small>{label}</small></dt><dd>{key.endsWith("_cents") ? brl(data[key]) : String(data[key])}</dd></div>)}
             {address && <div><dt className="text-muted"><small>Endereço</small></dt><dd>{address}</dd></div>}
           </dl>
+          {typeof data.cnpj_card_object_path === "string" && <p className="mt-3"><a className="table-link" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a></p>}
           <div className="inline-actions mt-3">
             <form action={approveStoreSignup} className="inline-actions">
               <input type="hidden" name="request_id" value={request.id} />
@@ -91,6 +99,9 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       <ul className="action-list px-4 pb-4">{decided.map((request) => <li key={request.id} className="action-item">
         <div className="min-w-0"><strong>{String(request.data.name ?? "Loja")}</strong>
           <small>{request.status === "approved" ? "Aprovado" : `Recusado: ${request.reason ?? ""}`}{request.reviewed_at ? ` · ${formatDateTime(request.reviewed_at)}` : ""}</small></div>
+        {request.status === "approved" && request.store_id && !inactiveStoreIds.has(request.store_id) && typeof request.data.cnpj_card_object_path === "string" && <a className="table-link" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a>}
+        {typeof request.data.cnpj_card_object_path === "string" && (request.status === "rejected" || (request.status === "approved" && request.store_id && inactiveStoreIds.has(request.store_id)))
+          && <form action={retryStoreSignupDocumentCleanup}><input type="hidden" name="request_id" value={request.id} /><button className="button-secondary" type="submit">Excluir cartão CNPJ</button></form>}
         {request.store_id && <a className="table-link" href={`/operador/lojas/${request.store_id}`}>Abrir loja</a>}
       </li>)}</ul>
     </section>}
