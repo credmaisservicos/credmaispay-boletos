@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { connection } from "next/server";
 import { ExternalLink, ShieldCheck } from "lucide-react";
-import "@/styles/cliente-wave.css";
+import "@/styles/cliente-home.css";
 import { CopyButton } from "@/components/copy-button";
 import { BundlePix } from "@/app/cliente/(app)/bundle-pix";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
