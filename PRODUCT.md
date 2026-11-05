@@ -40,9 +40,8 @@ Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pe
 - Emissão de boleto pela API do banco: não confirmada; o operador registra o boleto emitido.
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
 - Pagamento manual com excedente: regra contábil não definida (grava a diferença como multa/juros, limite de 3× a parcela).
-- Confirmar no VPS que o acesso direto à origem está bloqueado, já que limites de login e o IP do aceite do contrato usam cabeçalhos encaminhados.
+- Banco CredMaisPay não está configurado em produção: faltam `CREDMAISPAY_BANK_API_KEY`, `CREDMAISPAY_BANK_ENV` e `CREDMAISPAY_BANK_WEBHOOK_SECRET` no `app.env` do VPS. Sem elas, o webhook responde 503 e Pix, baixa automática e repasses não funcionam.
 - Prazo de retenção dos documentos de crédito e anexos do cliente (LGPD).
-- Notificação à loja quando o cadastro é recusado.
 - Fila de análise filtra no servidor até 3.000 registros; mover filtros e paginação para o banco.
 - Envio de cobranças em lote sem proteção contra duplicidade.
 

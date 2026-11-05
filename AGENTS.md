@@ -35,6 +35,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Repositório: `credmaisservicos/credmaispay-boletos` (conta GitHub `credmaisservicos`). Use `C:\Users\lopes\dev-tools\project-contexts\ghp.cmd -Account credmaisservicos` para o `gh`.
 - VPS pelo alias SSH `credmais-vps`. Mexa só no projeto Easypanel `crediario` (app em `/opt/crediario-boletos`, banco no container `crediario_supabase-db-1`). Nunca toque em outros projetos do mesmo servidor.
 - Hosts: `adminboletos.sejacredmais.com` (operador), `crediario.sejacredmais.com` (loja), `api.sejacredmais.com` (Supabase).
+- As rotas do projeto (`/etc/easypanel/traefik/config/crediario.yaml`) só aceitam conexões vindas do Cloudflare (middleware `cloudflare-only`, `ipAllowList`). O acesso direto ao IP do servidor responde 403, o que protege `cf-connecting-ip` usado nos limites de login e no IP do aceite. Se o Cloudflare mudar as faixas (https://www.cloudflare.com/ips/), atualize o middleware. O firewall do servidor está inativo e o servidor é compartilhado: não o ligue sem avaliar os outros projetos.
 - Publicação: o GitHub Actions gera a imagem. No VPS carregue o artefato do mesmo commit, deixe uma tag de rollback e rode `docker compose up -d --no-build`. Não compile no VPS.
 - Antes de publicar, rode `git fetch` e sincronize com `origin/main`. Publique, aplique migrations ou altere produção somente quando o usuário pedir.
 
