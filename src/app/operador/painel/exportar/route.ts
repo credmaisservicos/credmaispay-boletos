@@ -1,6 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { csvMoney, csvResponse } from "@/lib/csv";
-import { addDays } from "@/lib/ui/dates";
+import { addDays, daysSince } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
 
 const DAYS: Record<string, number> = { "30": 30, "90": 90, "365": 365 };
@@ -9,7 +9,8 @@ const DAYS: Record<string, number> = { "30": 30, "90": 90, "365": 365 };
 export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
-  const days = DAYS[new URL(request.url).searchParams.get("periodo") ?? "30"] ?? 30;
+  const query = new URL(request.url).searchParams;
+  const days = daysSince(query.get("desde"), todayInBrazil()) ?? DAYS[query.get("periodo") ?? "30"] ?? 30;
   const { data, error } = await context.client.rpc("operator_dashboard", { p_since: addDays(todayInBrazil(), -days) });
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = (data ?? []) as Record<string, string | number | boolean | null>[];

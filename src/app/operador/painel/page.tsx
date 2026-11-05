@@ -3,7 +3,7 @@ import { Banknote, CheckCircle2, Clock3, Download, Scale, TrendingUp } from "luc
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { addDays } from "@/lib/ui/dates";
+import { addDays, daysSince } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 type StoreRow = {
@@ -22,11 +22,14 @@ const PERIODS = [
 const percent = (part: number, total: number) => (total ? `${Math.round(part / total * 1000) / 10}%`.replace(".", ",") : "—");
 const minutes = (value: number | null) => value == null ? "—" : value < 60 ? `${Math.round(value)} min` : `${Math.round(value / 6) / 10} h`.replace(".", ",");
 
-export default async function OperatorDashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+export default async function OperatorDashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string; desde?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const period = PERIODS.find((item) => item.key === params.periodo) ?? PERIODS[0];
-  const since = addDays(todayInBrazil(), -period.days);
+  const today = todayInBrazil();
+  // A free start date ("Desde") replaces the fixed periods; the previous period then has the same length.
+  const customDays = daysSince(params.desde, today);
+  const period: { key: string; label: string; days: number } = customDays ? { key: "custom", label: `Desde ${formatDay(params.desde!)}`, days: customDays } : PERIODS.find((item) => item.key === params.periodo) ?? PERIODS[0];
+  const since = addDays(today, -period.days);
   // All aggregation happens in the database function (responses are capped at max_rows).
   const previousSince = addDays(since, -period.days);
   const [{ data, error }, { data: wider }, { data: reviewTimes }, { data: team }, { data: series }, { data: reconciliation }] = await Promise.all([
@@ -64,20 +67,20 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Painel gerencial</h1><p>Propostas, vendas e recebimentos desde {formatDay(since)}. Saldos em aberto e repasses a enviar são atuais.</p></div></div>
-    <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><FilterChips active={period.key} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/painel?periodo=${item.key}` }))} /><a className="button-secondary" href={`/operador/painel/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div>
+    <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><FilterChips active={period.key} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/painel?periodo=${item.key}` }))} /><form method="get" className="period-custom"><label htmlFor="period-since">Desde</label><input id="period-since" type="date" name="desde" min={addDays(today, -730)} max={addDays(today, -1)} defaultValue={customDays ? params.desde : ""} /><button className="button-secondary" type="submit">Aplicar</button></form><a className="button-secondary" href={period.key === "custom" ? `/operador/painel/exportar?desde=${params.desde}` : `/operador/painel/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div>
     {error && <ErrorNote retry>Não foi possível carregar o painel. Atualize a página.</ErrorNote>}
 
     <section className="metric-grid mt-3" aria-label="Indicadores do período">
       <Metric label="Taxa de aprovação" value={percent(total("approved"), decided)} note={`${total("approved")} aprovadas · ${total("rejected")} recusadas · ${total("applications")} recebidas (${delta("applications")})`} icon={<CheckCircle2 size={16} />} accent />
       <Metric label="Tempo médio de análise" value={minutes(avgReview)} note="do envio à primeira decisão" icon={<Clock3 size={16} />} />
       <Metric label="Vendido" value={formatCents(total("sold_cents"))} note={`${total("sales")} venda(s) · ${delta("sold_cents", true)}`} icon={<TrendingUp size={16} />} />
-      <Metric label="Recebido pela CredMaisPay" value={formatCents(total("received_cents"))} note={`retido pela CredMaisPay (acréscimo + comissão): ${formatCents(total("credmais_share_cents"))}`} icon={<Banknote size={16} />} />
+      <Metric label="Recebido pela CredMaisPay" value={formatCents(total("received_cents"))} note={`${delta("received_cents", true)} · retido (acréscimo + comissão): ${formatCents(total("credmais_share_cents"))}`} icon={<Banknote size={16} />} />
     </section>
     <section className="metric-grid is-five" aria-label="Saldos atuais">
       <Metric label="Em aberto (parcelas)" value={formatCents(total("open_cents"))} note="todas as lojas" icon={<Clock3 size={16} />} href="/operador/cobrancas" />
       <Metric label="Vencido" value={formatCents(total("overdue_cents"))} note={`${percent(total("overdue_cents"), total("open_cents"))} do saldo em aberto`} icon={<Clock3 size={16} />} href="/operador/vencidas" />
       <Metric label="Repasses a enviar" value={formatCents(total("payout_pending_cents"))} note="pendentes, em processamento ou com falha" icon={<Banknote size={16} />} href="/operador/repasses" />
-      <Metric label="Repassado no período" value={formatCents(total("payout_completed_cents"))} note="concluídos" icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
+      <Metric label="Repassado no período" value={formatCents(total("payout_completed_cents"))} note={`concluídos · ${delta("payout_completed_cents", true)}`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
       <Metric label="Exceções de dinheiro" value={exceptions.count} note={exceptions.count ? `${formatCents(exceptions.amount)} a conferir na conciliação` : "nada a conferir"} icon={<Scale size={16} />} accent={exceptions.count > 0} href="/operador/conciliacao" />
     </section>
 
@@ -94,8 +97,9 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       <section className="panel">
         <div className="panel-header"><div><h2>Ranking de lojas</h2><p>Mais vendas no período e maior atraso na carteira atual</p></div></div>
         <div className="grid gap-2 px-3 pb-3 sm:grid-cols-2">
+          <div className="ranking-block"><h3 className="ranking-title">Mais vendem no período</h3>
           <ol className="ranking-list">{bySales.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><Link href={`/operador/lojas/${row.store_id}`}>{row.store_name}</Link><strong>{formatCents(row.sold_cents)}</strong></li>)}{bySales.length === 0 && <li className="text-muted">Sem vendas.</li>}</ol>
-          <ol className="ranking-list is-bad">{byOverdue.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><Link href={`/operador/lojas/${row.store_id}`}>{row.store_name}</Link><strong>{percent(row.overdue_cents, row.open_cents)}</strong></li>)}{byOverdue.length === 0 && <li className="text-muted">Sem carteira.</li>}</ol>
+          </div><div className="ranking-block"><h3 className="ranking-title">Maior atraso na carteira</h3><ol className="ranking-list is-bad">{byOverdue.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><Link href={`/operador/lojas/${row.store_id}`}>{row.store_name}</Link><strong>{percent(row.overdue_cents, row.open_cents)}</strong></li>)}{byOverdue.length === 0 && <li className="text-muted">Sem carteira.</li>}</ol></div>
         </div>
       </section>
     </div>
@@ -103,8 +107,8 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     <section className="panel">
       <div className="panel-header"><div><h2>Por loja</h2><p>{period.label}</p></div><span className="count-pill">{rows.length}</span></div>
       {!error && rows.length === 0 && <p className="empty-state">Nenhuma loja cadastrada.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1100px]">
-        <thead><tr><th>Loja</th><th>Propostas</th><th>Aprovação</th><th>Análise média</th><th>Vendas</th><th>Vendido</th><th>Recebido</th><th>Em aberto</th><th>Vencido</th><th>A repassar</th></tr></thead>
+      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[1100px]">
+        <thead><tr><th>Loja</th><th>Propostas</th><th>Aprovação</th><th>Análise média</th><th>Vendas</th><th className="is-money">Vendido</th><th className="is-money">Recebido</th><th className="is-money">Em aberto</th><th className="is-money">Vencido</th><th className="is-money">A repassar</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.store_id}>
           <td><Link href={`/operador/lojas/${row.store_id}`} className="row-title">{row.store_name}</Link>{!row.store_active && <small>Suspensa</small>}
             <small className="md:!hidden">Vendido <strong>{formatCents(row.sold_cents)}</strong> · vencido {formatCents(row.overdue_cents)} · aprovação {percent(row.approved, row.approved + row.rejected)}</small></td>
@@ -112,12 +116,13 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
           <td>{percent(row.approved, row.approved + row.rejected)}<small>{row.approved} / {row.approved + row.rejected}</small></td>
           <td>{minutes(row.avg_review_minutes)}</td>
           <td>{row.sales}</td>
-          <td className="font-bold">{formatCents(row.sold_cents)}</td>
-          <td>{formatCents(row.received_cents)}<small>retido {formatCents(row.credmais_share_cents)}</small></td>
-          <td>{formatCents(row.open_cents)}</td>
-          <td className={row.overdue_cents ? "font-semibold text-[var(--bad)]" : ""}>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td>
-          <td>{formatCents(row.payout_pending_cents)}</td>
+          <td className="is-money font-bold">{formatCents(row.sold_cents)}</td>
+          <td className="is-money">{formatCents(row.received_cents)}<small>retido {formatCents(row.credmais_share_cents)}</small></td>
+          <td className="is-money">{formatCents(row.open_cents)}</td>
+          <td className={`is-money ${row.overdue_cents ? "font-semibold text-[var(--bad)]" : ""}`}>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td>
+          <td className="is-money">{formatCents(row.payout_pending_cents)}</td>
         </tr>)}</tbody>
+        <tfoot><tr className="total-row"><td>Total</td><td>{total("applications")}</td><td>{percent(total("approved"), decided)}<small>{total("approved")} / {decided}</small></td><td>{minutes(avgReview)}</td><td>{total("sales")}</td><td className="is-money">{formatCents(total("sold_cents"))}</td><td className="is-money">{formatCents(total("received_cents"))}<small>retido {formatCents(total("credmais_share_cents"))}</small></td><td className="is-money">{formatCents(total("open_cents"))}</td><td className="is-money">{formatCents(total("overdue_cents"))}<small>{percent(total("overdue_cents"), total("open_cents"))}</small></td><td className="is-money">{formatCents(total("payout_pending_cents"))}</td></tr></tfoot>
       </table></div>}
     </section>
     <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; o valor retido é a parte que não vai para a loja (acréscimo das parcelas + comissão sobre o produto).</p>

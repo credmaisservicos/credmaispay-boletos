@@ -73,3 +73,24 @@
 .retry-button { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 3px 10px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: 600 12px/1.4 var(--font-sans); cursor: pointer; vertical-align: baseline; }
 .retry-button:hover:not(:disabled) { background: rgb(0 0 0 / 6%); }
 .retry-button:disabled { opacity: .6; cursor: progress; }
+
+/* Inbox: only the counters with something to do, an action label per item, older items marked. */
+.inbox-counts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.inbox-list a { align-items: center; }
+.inbox-action { flex: none; margin-left: auto; padding: 5px 12px; border-radius: 999px; background: var(--surface-soft); color: var(--brand); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.inbox-list a:hover .inbox-action { background: var(--brand); color: #fff; }
+.inbox-list li.is-old a { border-left: 3px solid var(--warn); }
+@media (max-width: 700px) { .inbox-action { display: none; } }
+
+/* Reports: free start date, titled ranking lists, total row of the per-store table. */
+.period-custom { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; }
+.period-custom input[type="date"] { min-height: 36px; }
+.ranking-block { min-width: 0; }
+.ranking-title { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.data-table tfoot td { border-top: 2px solid var(--line); background: var(--surface-soft); font-weight: 700; }
+
+/* Stores: performance line under each store. */
+.store-metrics { color: var(--muted); font-size: 12px; }
+.store-metrics b { color: var(--ink); font-weight: 700; }
+.store-metrics b.is-bad { color: var(--bad); }
+.panel > .info-banner { margin: 4px 14px 10px; }

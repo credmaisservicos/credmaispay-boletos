@@ -3,13 +3,17 @@ import { ArrowRight, Search, Store } from "lucide-react";
 import { FilterChips } from "@/components/ui";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { requireOperator } from "@/lib/operator/context";
+import { addDays } from "@/lib/ui/dates";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
-export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string }> }) {
+export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string }> }) {
   const { client } = await requireOperator();
-  const [{ data: stores, error }, { data: memberships }, { data: openApplications }, params] = await Promise.all([
+  const [{ data: stores, error }, { data: memberships }, { data: openApplications }, { data: performance }, params] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, phone, email, postal_code, address_line, city, state").order("name", { ascending: true }),
     client.from("user_memberships").select("user_id, store_id, role, active"),
     client.from("applications").select("store_id").in("status", ["submitted", "in_review", "needs_information"]).limit(2000),
+    // Same database aggregation as the management panel (last 30 days; balances are current).
+    client.rpc("operator_dashboard", { p_since: addDays(todayInBrazil(), -30) }),
     searchParams,
   ]);
   const counts = new Map<string, { users: number; active: number }>();
@@ -25,6 +29,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     const { data } = await client.rpc("store_billing_block", { p_store_id: store.id });
     return data === true ? store.id : null;
   }))).filter(Boolean));
+  const perf = new Map(((performance ?? []) as { store_id: string; sold_cents: number | string; open_cents: number | string; overdue_cents: number | string }[]).map((row) => [row.store_id, { sold: Number(row.sold_cents), open: Number(row.open_cents), overdue: Number(row.overdue_cents) }]));
   const openByStore = new Map<string, number>();
   for (const row of openApplications ?? []) openByStore.set(row.store_id, (openByStore.get(row.store_id) ?? 0) + 1);
   // Few stores: search and filter in memory.
@@ -38,11 +43,18 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const filter = filters.find((item) => item.key === params.filtro) ?? filters[0];
   const searched = (stores ?? []).filter((store) => !q || [store.name, store.city].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q)));
-  const visible = searched.filter(filter.test);
+  const ORDER: Record<string, string> = { nome: "Nome", vendido: "Mais vendido (30 dias)", atraso: "Maior atraso", abertas: "Mais solicitações abertas" };
+  const order = params.ordem && ORDER[params.ordem] ? params.ordem : "nome";
+  const incomplete = (stores ?? []).filter(filters[1].test).length;
+  const filtered = searched.filter(filter.test);
+  const visible = order === "nome" ? filtered : [...filtered].sort((a, b) => order === "vendido" ? (perf.get(b.id)?.sold ?? 0) - (perf.get(a.id)?.sold ?? 0)
+    : order === "atraso" ? (perf.get(b.id)?.overdue ?? 0) - (perf.get(a.id)?.overdue ?? 0)
+    : (openByStore.get(b.id) ?? 0) - (openByStore.get(a.id) ?? 0));
   const hrefFor = (key: string) => {
     const search = new URLSearchParams();
     if (key !== "todas") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
+    if (order !== "nome") search.set("ordem", order);
     const value = search.toString();
     return value ? `/operador/lojas?${value}` : "/operador/lojas";
   };
@@ -58,8 +70,11 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             {filter.key !== "todas" && <input type="hidden" name="filtro" value={filter.key} />}
             <label className="screen-reader-only" htmlFor="store-search">Buscar loja por nome ou cidade</label>
             <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome ou cidade" />
+            <label className="screen-reader-only" htmlFor="store-order">Ordenar por</label>
+            <select id="store-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>Ordenar: {label}</option>)}</select>
             <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
           </form>
+          {incomplete > 0 && filter.key !== "incompleto" && <div className="info-banner" role="status">{incomplete === 1 ? "1 loja está com o cadastro incompleto." : `${incomplete} lojas estão com o cadastro incompleto.`} <Link className="table-link" href={hrefFor("incompleto")}>Ver quais</Link></div>}
           <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
           {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda. <Link className="table-link" href="/operador/lojas/nova">Cadastrar loja</Link></p>}
           {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
@@ -67,7 +82,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             {visible.map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
               return <Link href={`/operador/lojas/${store.id}`} className="store-list-item" key={store.id}>
-                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small></span>{registrationMissing(store as unknown as StoreRegistrationRow).length > 0 && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : "Ativa"}</span><ArrowRight size={15} />
+                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small>{(perf.get(store.id)?.sold || perf.get(store.id)?.open) ? <small className="store-metrics">Vendido (30 dias) <b>{formatCents(perf.get(store.id)!.sold)}</b> · Em aberto <b>{formatCents(perf.get(store.id)!.open)}</b> · Vencido <b className={perf.get(store.id)!.overdue ? "is-bad" : undefined}>{formatCents(perf.get(store.id)!.overdue)}</b></small> : null}</span>{filter.key === "incompleto" && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : "Ativa"}</span><ArrowRight size={15} />
               </Link>;
             })}
           </div>

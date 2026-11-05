@@ -13,6 +13,15 @@ const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", cl
 
 const nowIso = () => new Date().toISOString();
 
+/** The verb shown on each item, so the next step is clear before opening it. */
+const ACTIONS: Record<string, string> = {
+  "Análise": "Analisar", "Análise · cliente na loja": "Analisar agora", "Repasse com falha": "Reenviar repasse", "Dinheiro a conferir": "Conferir",
+  "Pedido LGPD": "Responder", "Suporte da loja": "Responder", "Pedido do cliente": "Atender", "Mensagem na solicitação": "Responder",
+  "Devolução": "Decidir", "Cancelamento": "Decidir", "Lembrete": "Abrir",
+};
+/** Waiting for more than two days: marked in the list. */
+const isOld = (iso: string) => Date.now() - Date.parse(iso) > 2 * 24 * 60 * 60 * 1000;
+
 /** Everything waiting for the operator in one place, oldest first. */
 export default async function OperatorInboxPage({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
   const { client, user } = await requireOperator();
@@ -63,12 +72,13 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Caixa de entrada</h1><p>Tudo que espera resposta sua, do mais antigo para o mais novo.</p></div></div>
-    <nav className="inbox-counts" aria-label="Resumo">{counts.map((count) => <Link key={count.label} href={count.href} className={count.value ? "has-items" : ""}><strong>{count.value}</strong><span>{count.label}</span></Link>)}</nav>
+    {counts.some((count) => count.value > 0) && <nav className="inbox-counts" aria-label="Resumo">{counts.filter((count) => count.value > 0).map((count) => <Link key={count.label} href={count.href} className={count.value ? "has-items" : ""}><strong>{count.value}</strong><span>{count.label}</span></Link>)}</nav>}
     <FilterChips active={group || "todos"} items={[{ key: "todos", label: `Tudo · ${all.length}`, href: "/operador/caixa" }, ...Object.entries(GROUPS).map(([key, label]) => ({ key, label: `${label} · ${all.filter((item) => item.group === key).length}`, href: `/operador/caixa?tipo=${key}` }))]} />
     {items.length === 0 ? <div className="empty-state"><Inbox size={22} /><p>Nada esperando por você.</p><Link className="table-link" href="/operador/fila">Ir para a fila de análise</Link></div>
-      : <ul className="inbox-list">{items.map((item) => <li key={item.key}><Link href={item.href}>
+      : <ul className="inbox-list">{items.map((item) => <li key={item.key} className={isOld(item.at) ? "is-old" : undefined}><Link href={item.href}>
         <span className="inbox-icon">{item.icon}</span>
         <span className="inbox-main"><small title={formatDateTime(item.at)}>{item.kind} · {waitLabel(item.at)}</small><strong>{item.title}</strong><span>{item.detail}</span></span>
+        <span className="inbox-action">{ACTIONS[item.kind] ?? "Abrir"} →</span>
       </Link></li>)}</ul>}
   </div>;
 }

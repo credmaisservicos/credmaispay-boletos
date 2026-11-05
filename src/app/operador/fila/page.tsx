@@ -17,6 +17,8 @@ const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
 const isFuture = (iso: string) => Date.parse(iso) > Date.now();
 
 const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
+/** Sort choices. The default keeps the queue order: customer waiting in the store first, then the oldest. */
+const ORDER: Record<string, string> = { espera: "Mais antigas primeiro", maior: "Maior valor", menor: "Menor valor", recentes: "Mais recentes" };
 const FILTERS = [
   { key: "todos", label: "Todos abertos", test: () => true },
   { key: "na-loja", label: "Cliente na loja", test: (row: { status: string; customer_waiting: boolean }) => row.customer_waiting && row.status === "submitted" },
@@ -25,7 +27,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
@@ -72,6 +74,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     .filter((row) => !params.minhas || assignedTo.get(row.id) === user.id);
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const visible = searched.filter(filter.test);
+  const order = params.ordem && ORDER[params.ordem] ? params.ordem : "espera";
+  const sorted = order === "espera" ? visible : [...visible].sort((a, b) => order === "maior" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents)
+    : order === "menor" ? Number(a.proposed_sale_amount_cents) - Number(b.proposed_sale_amount_cents)
+    : (b.submitted_at ?? b.created_at).localeCompare(a.submitted_at ?? a.created_at));
   const waitingInStore = rows.filter(FILTERS[1].test).length;
   const hrefFor = (key: string, page = 1) => {
     const search = new URLSearchParams();
@@ -81,6 +87,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     if (params.min) search.set("min", params.min);
     if (params.max) search.set("max", params.max);
     if (params.minhas) search.set("minhas", "1");
+    if (order !== "espera") search.set("ordem", order);
     if (page > 1) search.set("pagina", String(page));
     const value = search.toString();
     return value ? `/operador/fila?${value}` : "/operador/fila";
@@ -89,7 +96,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const requestedPage = Number(params.pagina ?? "1");
   const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, pageCount)) : 1;
   const pageStart = (page - 1) * QUEUE_PAGE_SIZE;
-  const pageRows = visible.slice(pageStart, pageStart + QUEUE_PAGE_SIZE);
+  const pageRows = sorted.slice(pageStart, pageStart + QUEUE_PAGE_SIZE);
 
   return <div className="page-content">
     <div className="page-heading">
@@ -117,12 +124,14 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
         <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas)}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
+        <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
         <label className="screen-reader-only" htmlFor="queue-store">Loja</label>
         <select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="queue-min">Valor mínimo</label><input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
         <label className="screen-reader-only" htmlFor="queue-max">Valor máximo</label><input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="Até R$" className="!max-w-[90px]" />
-        <label className="inline-flex items-center gap-1 text-[11px]"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
+        <label className="screen-reader-only" htmlFor="queue-order">Ordenar por</label>
+        <select id="queue-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>Ordenar: {label}</option>)}</select>
+        <label className="inline-flex items-center gap-1 text-[12px]"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
         <button className="button-secondary" type="submit">Aplicar</button></div></details>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
@@ -152,17 +161,20 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       }))}
       />}
     </section>
-    {operatorCan(role, "credit") && <form action={setQueuePause} className="detail-card target-form mt-3">
+    {(operatorCan(role, "credit") || operatorCan(role, "admin")) && <details className="queue-admin detail-card mt-3" open={Boolean(pausedUntil || params.meta || params.erro === "meta" || params.erro === "pausa")}>
+      <summary className="table-link cursor-pointer">Configurar a fila (pausa e meta de resposta)</summary>
+    {operatorCan(role, "credit") && <form action={setQueuePause} className="target-form mt-3">
       <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
       <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
       <input name="message" maxLength={200} placeholder="Motivo (ex.: almoço)" />
       <button className="button-secondary" type="submit">Aplicar</button>
     </form>}
-    {operatorCan(role, "admin") && <form action={saveResponseTarget} className="detail-card target-form mt-3">
+    {operatorCan(role, "admin") && <form action={saveResponseTarget} className="target-form mt-3">
       <label htmlFor="response-target">Meta de tempo de resposta (minutos)</label>
       <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />
       <button className="button-secondary" type="submit">Salvar meta</button>
       <small className="text-muted">Pedidos sem resposta depois desse tempo ficam destacados na fila.</small>
     </form>}
+    </details>}
   </div>;
 }

@@ -18,3 +18,10 @@ export function monthBefore(day: string, offset: number) {
   const result = new Date(Date.UTC(year, month - 1 - offset, 1));
   return `${result.getUTCFullYear()}-${pad(result.getUTCMonth() + 1)}`;
 }
+
+/** A custom start date (YYYY-MM-DD, 1 to 730 days back) as a number of days from today, or null when missing or out of range. */
+export function daysSince(since: string | null | undefined, today: string) {
+  if (!since || !/^\d{4}-\d{2}-\d{2}$/.test(since)) return null;
+  const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${since}T12:00:00Z`)) / 86_400_000);
+  return Number.isFinite(days) && days >= 1 && days <= 730 ? days : null;
+}
