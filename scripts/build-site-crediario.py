@@ -31,6 +31,22 @@ html = html.replace("url(&quot;assets/", "url(&quot;/site-crediario/assets/").re
 
 html = html.replace("/crediario-digital/assets/", "/site-crediario/assets/")
 
+# FAQ: the answers only existed in the removed bundles. Our own answers, plus a small script that opens/closes
+# each question and filters them by the search box.
+FAQ = {
+    "preciso-de-cartao-de-credito": "Não. O crediário CredMaisPay não usa cartão de crédito nem o limite dele. A compra é feita em uma loja parceira e a proposta passa por análise antes da contratação.",
+    "como-pagar-as-parcelas": "A entrada é paga por Pix para a CredMaisPay. As parcelas podem ser pagas por Pix ou boleto, pelo app CredMaisPay ou pelo link que chega nos lembretes antes do vencimento.",
+    "como-acompanhar-o-crediario": "Pela Área do cliente CredMaisPay: entre com seu CPF e o código que você recebe para ver parcelas, vencimentos, pagar por Pix e baixar o contrato e os recibos.",
+}
+for anchor, answer in FAQ.items():
+    pattern = re.compile(r'(id="' + re.escape(anchor) + r'"><div class="[^"]*"><div class="header">.*?</div></div></div>)', re.S)
+    html, count = pattern.subn(lambda m: m.group(1) + f'<p class="cmp-faq-answer" hidden>{answer}</p>', html, count=1)
+    if not count:
+        print(f"aviso: pergunta '{anchor}' não encontrada; confira o id no index.html")
+FAQ_SCRIPT = """<style>.cmp-faq-answer{margin:12px 0 0;color:#4b4f54;font-size:14px;line-height:1.6}[data-faq-open] .header svg{transform:rotate(180deg)}[id] > div > .header{cursor:pointer}</style>
+<script>(function(){var items=[].slice.call(document.querySelectorAll('.cmp-faq-answer'));items.forEach(function(answer){var item=answer.parentElement,header=item.querySelector('.header');if(!header)return;header.setAttribute('role','button');header.setAttribute('tabindex','0');function toggle(){var open=answer.hidden;answer.hidden=!open;if(open){item.setAttribute('data-faq-open','')}else{item.removeAttribute('data-faq-open')}}header.addEventListener('click',toggle);header.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}})});var search=document.querySelector('input[placeholder*="dúvida"],input[placeholder*="duvida"]');if(search){search.addEventListener('input',function(){var q=search.value.toLowerCase();items.forEach(function(answer){var row=answer.parentElement.parentElement;row.style.display=!q||row.textContent.toLowerCase().indexOf(q)>-1?'':'none'})})}})();</script>"""
+html = html.replace("</body>", FAQ_SCRIPT + "</body>", 1)
+
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 os.makedirs(OUT)
