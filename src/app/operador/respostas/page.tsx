@@ -15,7 +15,7 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
     {params.excluido && <div className="info-banner" role="status">Resposta excluída.</div>}
     {params.erro === "excluir" && <ErrorNote>Não foi possível excluir esta resposta. Atualize a página e tente de novo.</ErrorNote>}
     {params.erro && params.erro !== "excluir" && <ErrorNote>Não foi possível salvar. Use um título de 2 a 80 caracteres e um texto de 2 a 2000.</ErrorNote>}
-    {error && <ErrorNote>Não foi possível carregar as respostas prontas.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar as respostas prontas.</ErrorNote>}
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><MessageSquareText size={15} /></span><div><h2>Nova resposta</h2><p>Ex.: “Documento ilegível”, “Aprovação concluída”, “Segunda via enviada”. Use {"{primeiro_nome}"}, {"{nome}"}, {"{loja}"} e {"{protocolo}"}: são preenchidos ao inserir.</p></div></div>
       <form action={saveReplyTemplate} className="decision-form">

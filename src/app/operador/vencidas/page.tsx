@@ -122,7 +122,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
       </form>
       <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
-      {error && <ErrorNote>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
       {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1020px]">
         <thead><tr><th>Cliente / loja</th><th>Parcela e vencimento</th><th>Valor / atualizado</th><th>Lembretes</th><th>Contato com o cliente</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>

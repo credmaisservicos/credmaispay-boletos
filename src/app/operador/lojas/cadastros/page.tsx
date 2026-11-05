@@ -64,7 +64,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
 
     <section className="panel">
       <div className="panel-header"><div><h2>Aguardando aprovação</h2><p>{pending.length} cadastro(s) enviado(s) pelas lojas.</p></div></div>
-      {error && <ErrorNote>Não foi possível carregar os cadastros.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
       {!error && pending.length === 0 && <p className="empty-state">Nenhum cadastro aguardando. Gere um link acima e envie para a loja.</p>}
       <ul className="action-list px-4 pb-4">{pending.map((request) => {
         const data = request.data;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { APPLICATION_STATUS_LABELS, STORE_APPLICATION_STATUS_LABELS, applicationStatusClass } from "@/lib/ui/labels";
+import { RetryButton } from "@/components/retry-button";
 
 export function Metric({ label, value, note, icon, accent = false, href }: {
   label: string;
@@ -35,8 +36,9 @@ export function FilterChips({ items, active }: {
   </nav>;
 }
 
-export function ErrorNote({ children }: { children: ReactNode }) {
-  return <p className="panel-error" role="alert">{children}</p>;
+/** `retry` adds a "Tentar de novo" button: use it for failed loads, not for form validation messages. */
+export function ErrorNote({ children, retry = false }: { children: ReactNode; retry?: boolean }) {
+  return <p className="panel-error" role="alert">{children}{retry && <RetryButton />}</p>;
 }
 
 /** Progress of an application: sent → review → decision → sale. */

@@ -13,7 +13,7 @@ export default async function InvalidContactsPage() {
   const rows = (data ?? []) as Row[];
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Contatos inválidos</h1><p>Clientes com telefone ou e-mail que não recebem lembretes nem cobrança. Peça à loja para atualizar na próxima visita.</p></div></div>
-    {error && <ErrorNote>Não foi possível carregar a lista.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhum contato inválido. Todos os clientes podem receber lembretes e cobrança.</p>}
     {rows.length >= 1000 && <p className="form-microcopy">Mostrando os primeiros 1000 clientes.</p>}
     {rows.length > 0 && <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">

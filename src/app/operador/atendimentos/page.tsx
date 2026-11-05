@@ -31,7 +31,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "salvar" ? "Não foi possível salvar a resposta. O pedido pode já ter sido encerrado; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
     <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando resposta", href: "/operador/atendimentos" }, { key: "nao-reconhece", label: "Não reconhece a compra", href: "/operador/atendimentos?filtro=nao-reconhece" }, { key: "todos", label: "Todos", href: "/operador/atendimentos?filtro=todos" }]} />
-    {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">{filter === "abertos" ? "Nenhum pedido esperando resposta." : "Nenhum pedido neste filtro."}</p>}
     {rows.length === 200 && <p className="form-microcopy">Mostrando os 200 pedidos mais recentes.</p>}
     <div className="grid gap-3">{rows.map((row) => <section key={row.id} className={`detail-card ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>

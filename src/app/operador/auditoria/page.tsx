@@ -76,7 +76,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
         {(storeId || type || group || from || to || person) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
       </form>
-      {error && <ErrorNote>Não foi possível carregar a auditoria.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar a auditoria.</ErrorNote>}
       {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros. <Link className="table-link" href="/operador/auditoria">Limpar filtros</Link></p>}
       {(events ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
         <thead><tr><th>Quando</th><th>Evento</th><th>Loja</th><th>Autor</th><th>Detalhes</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>

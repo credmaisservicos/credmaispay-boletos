@@ -52,7 +52,7 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
     <FilterChips active={type || "todos"} items={[{ key: "todos", label: "Todos", href: hrefFor("") }, ...Object.entries(TYPES).map(([key, label]) => ({ key, label, href: hrefFor(key) }))]} />
     <section className="panel">
       <div className="panel-header"><div><h2>Eventos</h2><p>Últimos {LIMIT} · mais recentes primeiro</p></div><span className="count-pill">{rows.length}</span></div>
-      {(security.error || audit.error) && <ErrorNote>Não foi possível carregar todos os eventos.</ErrorNote>}
+      {(security.error || audit.error) && <ErrorNote retry>Não foi possível carregar todos os eventos.</ErrorNote>}
       {rows.length === 0 && !security.error && !audit.error && <p className="empty-state">Nenhum evento neste filtro.</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
         <thead><tr><th>Quando</th><th>Evento</th><th>Quem</th><th>Loja</th><th>Descrição</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>

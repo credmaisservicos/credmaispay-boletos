@@ -23,7 +23,7 @@ export default async function OperatorRatingsPage() {
       <article className="metric-card"><div className="metric-label"><span>CredMaisPay</span><Star size={16} /></div><strong className="metric-value">{avg((ratings ?? []).map((row) => row.service_stars))}</strong><span className="metric-caption">nas compras</span></article>
       <article className="metric-card"><div className="metric-label"><span>Atendimento</span><Star size={16} /></div><strong className="metric-value">{avg((feedback ?? []).map((row) => Number(row.feedback)))}</strong><span className="metric-caption">{(feedback ?? []).length === 1000 ? "últimas 1000 respostas avaliadas" : `${(feedback ?? []).length} resposta(s) avaliada(s)`}</span></article>
     </section>
-    {error && <ErrorNote>Não foi possível carregar as avaliações.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote>}
     {error ? null : (ratings ?? []).length === 0 ? <p className="empty-state">Nenhuma avaliação ainda. Os clientes avaliam pelo app depois da compra.</p> : <div className="grid gap-3">{(ratings ?? []).map((row) => <article key={row.id} className="detail-card">
       <p className="text-[12px] text-muted">{storeName.get(row.store_id) ?? "Loja"} · {formatDateTime(row.created_at)}</p>
       <p className="rating-stars">Loja {stars(row.store_stars)} · CredMaisPay {stars(row.service_stars)}</p>

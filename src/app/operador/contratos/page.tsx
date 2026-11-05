@@ -22,7 +22,7 @@ export default async function PendingContractsPage({ searchParams }: { searchPar
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Contratos aguardando aceite</h1><p>O sistema já lembra o cliente sozinho (até 3 vezes, a cada 2 dias). Aqui você pode lembrar na hora: o cliente recebe o link do app por WhatsApp ou e-mail.</p></div></div>
     {params.enviado && <div className="info-banner" role="status">Lembrete enviado ao cliente.</div>}
     {params.erro && <ErrorNote>{params.erro === "canal" ? "Não foi possível enviar: sem canal disponível ou o cliente pediu para não ser contatado." : "Não foi possível enviar."}</ErrorNote>}
-    {error && <ErrorNote>Não foi possível carregar os contratos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os contratos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhum contrato aguardando aceite. Todos os clientes já aceitaram.</p>}
     {rows.length === 300 && <p className="form-microcopy">Mostrando os 300 contratos mais antigos.</p>}
     <ul className="action-list">{rows.map((row) => {

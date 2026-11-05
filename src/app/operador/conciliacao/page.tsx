@@ -36,7 +36,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
-    {(summaryError || error) && <ErrorNote>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
+    {(summaryError || error) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
 
     <section className="metric-grid is-five" aria-label="Exceções em aberto">
       {RECONCILIATION_KIND_KEYS.map((key) => {

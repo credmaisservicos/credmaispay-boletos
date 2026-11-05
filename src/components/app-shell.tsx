@@ -194,7 +194,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {groups.map((group) => <div key={group.label} className="grid gap-px">
             <span className="sidebar-group-label">{group.label}</span>
             {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
-              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0))}</Link>;
+              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(itemTabs[0]?.href === "/operador/caixa" ? counts["/operador/caixa"] ?? 0 : itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0))}</Link>;
             })}
           </div>)}
           <span className="rail-spacer" />

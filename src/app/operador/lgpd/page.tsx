@@ -39,7 +39,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     {params.erro === "negar" && <ErrorNote>Para negar, marque a confirmação e escreva a resposta com a base legal (10+ caracteres).</ErrorNote>}
     {params.erro === "encerrar" && <ErrorNote>Não foi possível encerrar o pedido. Ele pode já ter sido encerrado por outra pessoa; atualize a página.</ErrorNote>}
     {params.erro && params.erro !== "negar" && params.erro !== "encerrar" && <ErrorNote>Confira o CPF e o tipo de pedido.</ErrorNote>}
-    {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {params.anonimizacao && (params.anonimizacao === "ok" ? <div className="info-banner" role="status">{anonymizeMessages.ok}</div> : <ErrorNote>{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</ErrorNote>)}
     <div className="settings-columns">
       <section className="detail-card">

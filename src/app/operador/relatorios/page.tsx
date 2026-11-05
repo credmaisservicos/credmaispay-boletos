@@ -54,7 +54,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Relatórios financeiros</h1><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios/atendimentos">Atendimentos</Link><a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div></div>
     <FilterChips active={period.key} items={REPORT_PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/relatorios?periodo=${item.key}` }))} />
-    {(monthError || agingError) && <ErrorNote>Não foi possível carregar os relatórios.</ErrorNote>}
+    {(monthError || agingError) && <ErrorNote retry>Não foi possível carregar os relatórios.</ErrorNote>}
 
     <section className="metric-grid mt-3" aria-label="Resultado do período">
       <Metric label="Recebido de clientes" value={formatCents(received)} note="entradas + parcelas (com encargos)" icon={<Wallet size={16} />} />

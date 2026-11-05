@@ -65,7 +65,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Painel gerencial</h1><p>Propostas, vendas e recebimentos desde {formatDay(since)}. Saldos em aberto e repasses a enviar são atuais.</p></div></div>
     <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><FilterChips active={period.key} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/painel?periodo=${item.key}` }))} /><a className="button-secondary" href={`/operador/painel/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div>
-    {error && <ErrorNote>Não foi possível carregar o painel. Atualize a página.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar o painel. Atualize a página.</ErrorNote>}
 
     <section className="metric-grid mt-3" aria-label="Indicadores do período">
       <Metric label="Taxa de aprovação" value={percent(total("approved"), decided)} note={`${total("approved")} aprovadas · ${total("rejected")} recusadas · ${total("applications")} recebidas (${delta("applications")})`} icon={<CheckCircle2 size={16} />} accent />

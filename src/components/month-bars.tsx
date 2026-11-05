@@ -10,7 +10,7 @@ export function MonthBars({ title, caption, points }: {
   const peak = points.findIndex((point) => point.value === max && max > 0);
   return <figure className="month-bars" aria-label={title}>
     <figcaption><strong>{title}</strong><span>{caption}</span></figcaption>
-    {max <= 0 ? <p className="empty-state !py-6">Sem valores no período.</p> : <div className="month-bars-plot" role="list">
+    {max <= 0 ? <p className="empty-state is-compact">Sem valores no período.</p> : <div className="month-bars-plot" role="list">
       {points.map((point, index) => <div key={point.key} className="month-bar" role="listitem" tabIndex={0} aria-label={`${point.label}: ${point.display}`}>
         <span className="month-bar-tip">{point.label}: {point.display}</span>
         {index === peak && <span className="month-bar-label">{point.display}</span>}

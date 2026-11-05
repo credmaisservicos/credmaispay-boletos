@@ -41,7 +41,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
       <Metric label="Devoluções" value={returns.count ?? 0} note="pedidos de devolução (todas as situações)" icon={<PackageX size={16} />} />
     </section>
     <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos" }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos" }]} />
-    {error && <ErrorNote>Não foi possível carregar os pedidos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhum pedido esperando decisão. Quando uma loja pedir cancelamento ou devolução, ele aparece aqui e na Caixa de entrada." : "Nenhum pedido de cancelamento ou devolução."}</p>}
     {rows.length === 200 && <p className="form-microcopy">Mostrando os 200 pedidos mais recentes.</p>}
     {!canFinance && rows.some((row) => row.status === "pending") && <p className="status-explainer">Só o financeiro ou um administrador aprova ou recusa estes pedidos.</p>}

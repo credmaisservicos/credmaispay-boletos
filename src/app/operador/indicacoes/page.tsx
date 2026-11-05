@@ -37,7 +37,7 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
     {params.salvo === "recompensada" && <div className="info-banner" role="status">Benefício marcado como concedido.</div>}
     {params.salvo === "cancelada" && <div className="info-banner" role="status">Indicação cancelada.</div>}
     <FilterChips active={filter} items={FILTERS.map((key) => ({ key, label: key === "todas" ? "Todas" : STATUS[key].label, href: hrefFor({ filtro: key }), count: key === "todas" ? undefined : Number(result.counts[key] ?? 0) }))} />
-    {error && <ErrorNote>Não foi possível carregar as indicações.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar as indicações.</ErrorNote>}
     {!error && result.rows.length === 0 && <div className="empty-state"><Gift size={20} /><p>Nenhuma indicação neste filtro.</p></div>}
     {result.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
       <thead><tr><th>Quem indicou</th><th>Indicado</th><th>Loja</th><th>Situação</th><th>Datas</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>

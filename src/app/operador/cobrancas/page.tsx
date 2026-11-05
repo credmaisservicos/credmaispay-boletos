@@ -110,7 +110,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: sum(item.key).count }))} />
-      {error && <ErrorNote>Não foi possível carregar as cobranças.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar as cobranças.</ErrorNote>}
       {!error && items.length === 0 && <p className="empty-state">Nenhuma parcela neste filtro.</p>}
       {items.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1080px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Lembretes</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
         {items.map((item) => {

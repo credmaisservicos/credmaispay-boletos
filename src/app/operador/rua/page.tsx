@@ -58,7 +58,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
-    {error && <ErrorNote>Não foi possível carregar a equipe de rua.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
     <div className="metric-grid mb-4">
       <div className="metric-card"><span>Fichas no mês</span><strong>{totals.forms}</strong></div>
       <div className="metric-card"><span>Vendas no mês</span><strong>{totals.sales}</strong></div>

@@ -126,7 +126,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         <button className="button-secondary" type="submit">Aplicar</button></div></details>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
-      {error && <ErrorNote>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
       {visible.length > 0 && <QueueResults
         totalCount={visible.length}

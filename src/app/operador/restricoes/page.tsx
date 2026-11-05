@@ -44,7 +44,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
-    {error && <ErrorNote>Não foi possível carregar a lista.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
 
     <div className="detail-main">
       <section className="panel">

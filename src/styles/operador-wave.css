@@ -57,3 +57,19 @@
 .collect-offer-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line, #e3e8f0); border-radius: 12px; }
 .collect-offer-list li > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .collect-offer-list input[name="reason"] { min-width: 160px; }
+
+/* Design pass (operator panel): consistent indicator grids, readable captions, compact empty states, retry on failed loads. */
+@media (min-width: 851px) {
+  /* Same card width in every row (4 or 5 cards no longer stretch differently); a short row leaves free space instead. */
+  .page-content .metric-grid, .page-content .metric-grid.is-five { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+}
+/* Captions explain a number: wrap them instead of cutting the text with an ellipsis. */
+.metric-caption { overflow: visible; white-space: normal; text-overflow: clip; line-height: 1.45; }
+/* Nothing smaller than 12px for reading text (kbd keys 11px). */
+.metric-caption, .metric-note, .status-explainer, .health-checked, .shortcut-hint, .row-store, .recon-ref, .month-bars figcaption span { font-size: 12px; }
+.shortcut-hint kbd { font-size: 11px; }
+/* A chart or list with nothing to show takes one short line, not a tall block. */
+.empty-state.is-compact { padding: 8px 2px 0; text-align: left; }
+.retry-button { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 3px 10px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: 600 12px/1.4 var(--font-sans); cursor: pointer; vertical-align: baseline; }
+.retry-button:hover:not(:disabled) { background: rgb(0 0 0 / 6%); }
+.retry-button:disabled { opacity: .6; cursor: progress; }

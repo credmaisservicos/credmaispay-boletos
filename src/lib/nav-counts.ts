@@ -5,18 +5,28 @@ export type NavCounts = Record<string, number>;
 
 const count = async (query: PromiseLike<{ count: number | null }>) => (await query).count ?? 0;
 
+/** Rows returned by an RPC, or none when it fails (a badge must never break the page). */
+const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data } = await query; return Array.isArray(data) ? data : []; };
+
 export async function loadOperatorCounts(client: SupabaseClient, userId: string): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
-  const [fila, tickets, requests, cancellations, tasks, contracts] = await Promise.all([
+  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, lgpd, messages, reconciliation] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
     count(client.from("support_tickets").select("id", head).neq("status", "closed")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
     count(client.from("operator_tasks").select("id", head).eq("created_by", userId).is("done_at", null).lte("due_at", new Date().toISOString())),
     count(client.from("sale_contracts").select("sale_id", head).eq("status", "pending")),
+    count(client.from("store_payouts").select("id", head).eq("status", "failed")),
+    count(client.from("lgpd_requests").select("id", head).eq("status", "open")),
+    rpcRows(client.rpc("operator_inbox_messages")),
+    rpcRows(client.rpc("operator_reconciliation_summary")),
   ]);
+  // Same items and same rule as the inbox page (stuck payouts are left out there too), so the menu badge, the tab and the page total agree.
+  const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
+  const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + lgpd + money;
   return {
-    "/operador/caixa": tickets + requests + cancellations, "/operador/tarefas": tasks, "/operador/fila": fila,
+    "/operador/caixa": inbox, "/operador/tarefas": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
   };
 }

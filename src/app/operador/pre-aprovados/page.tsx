@@ -40,7 +40,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Crédito pré-aprovado</h1><p>Ofertas concedidas pela equipe de crédito. A loja e o app do cliente mostram o valor; nada é aprovado sozinho e cada compra passa pela análise normal. Para conceder, abra a ficha do CPF.</p></div></div>
     {params.preaprovado === "revogado" && <div className="info-banner" role="status">Pré-aprovação revogada.</div>}
     {params.erro === "preaprovado" && <div className="form-error" role="alert">Não foi possível revogar. Atualize a página.</div>}
-    {error && <ErrorNote>Não foi possível carregar a lista.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
     <section className="panel">
       <div className="panel-header"><div><h2>{FILTERS[filter]}</h2><p>{total} pré-aprovação(ões) · página {page} de {totalPages}</p></div></div>
       <form method="get" className="search-form pt-4" role="search">

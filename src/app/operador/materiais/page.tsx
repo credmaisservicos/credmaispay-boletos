@@ -26,7 +26,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     {params.desativado && <div className="info-banner" role="status">Material desativado. As lojas não o veem mais; você pode reativar quando quiser.</div>}
     {params.reativado && <div className="info-banner" role="status">Material reativado. Ele voltou para o painel das lojas.</div>}
     {params.erro === "ativar" && <ErrorNote>Não foi possível mudar este material. Atualize a página e tente de novo.</ErrorNote>}
-    {error && <ErrorNote>Não foi possível carregar os materiais.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os materiais.</ErrorNote>}
     {params.erro && params.erro !== "ativar" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><ImagePlus size={15} /></span><div><h2>Novo material</h2><p>Os arquivos ficam públicos (são propaganda): não envie nada com dados de clientes.</p></div></div>

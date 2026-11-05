@@ -33,7 +33,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Informe o que fazer e quando."}</ErrorNote>}
     <TaskQuickAdd back="/operador/tarefas" />
     <FilterChips active={done ? "feitas" : "abertas"} items={[{ key: "abertas", label: "A fazer", href: "/operador/tarefas" }, { key: "feitas", label: "Feitas", href: "/operador/tarefas?filtro=feitas" }]} />
-    {error && <ErrorNote>Não foi possível carregar os lembretes.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os lembretes.</ErrorNote>}
     {!error && tasks.length === 0 && <p className="empty-state">{done ? "Nenhum lembrete concluído ainda." : "Nenhum lembrete pendente. Crie um acima para lembrar de um retorno ou ligação."}</p>}
     {tasks.length === 300 && <p className="form-microcopy">Mostrando os 300 {done ? "concluídos mais recentes" : "lembretes mais próximos"}.</p>}
     <ul className="task-list">{tasks.map((task) => <li key={task.id} className={!task.done_at && isPast(task.due_at) ? "is-due" : ""}>

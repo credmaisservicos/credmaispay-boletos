@@ -16,7 +16,7 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensagens ao cliente</h1><p>Textos dos lembretes automáticos de boleto por e-mail e WhatsApp. O botão “Abrir boleto” é acrescentado ao e-mail automaticamente. Linhas com um campo vazio (ex.: sem linha digitável) não são enviadas.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Modelo salvo. Vale para os próximos envios.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{params.erro === "dados" ? "O texto precisa ter de 20 a 4000 caracteres, e o assunto do e-mail de 3 a 200." : "Não foi possível salvar o modelo."}</div>}
-    {error && <ErrorNote>Não foi possível carregar os modelos salvos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os modelos salvos.</ErrorNote>}
     <p className="form-microcopy mb-3">Campos: {MESSAGE_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
     {MESSAGE_KEYS.map(({ key, channel, label, hint }) => {
       const custom = saved.get(key);

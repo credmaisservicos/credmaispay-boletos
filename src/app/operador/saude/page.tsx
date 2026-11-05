@@ -27,7 +27,7 @@ export default async function OperatorHealthPage() {
       <div className="inline-actions"><span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span>
         <Link className="button-secondary" href="/operador/saude" prefetch={false}><RefreshCw size={14} /> Atualizar</Link></div></div>
     <p className="health-checked">Verificado em {formatDateTime(new Date(now).toISOString())}. Rotinas atrasadas ou com falha e filas marcadas como alerta geram e-mail; as demais são só informativas.</p>
-    {(beatsError || checksError) && <ErrorNote>Não foi possível carregar a saúde do sistema.</ErrorNote>}
+    {(beatsError || checksError) && <ErrorNote retry>Não foi possível carregar a saúde do sistema.</ErrorNote>}
 
     <section className="panel">
       <div className="panel-header"><div><h2>Rotinas automáticas</h2><p>Última execução e último sucesso de cada rotina</p></div><Activity size={16} className="text-muted" /></div>

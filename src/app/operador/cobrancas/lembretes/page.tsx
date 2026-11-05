@@ -94,7 +94,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: item.statuses ? item.statuses.reduce((total, status) => total + countOf(status), 0) : undefined }))} />
-      {error && <ErrorNote>Não foi possível carregar a fila de lembretes.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar a fila de lembretes.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1100px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Tipo</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {rows.map((job) => {

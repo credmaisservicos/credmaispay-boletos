@@ -80,7 +80,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key) }))} />
-      {error && <ErrorNote>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
       {!error && (fees ?? []).length === 0 && <p className="empty-state">{filter.key === "atrasadas" ? "Nenhuma mensalidade em atraso." : filter.key === "abertas" ? "Nenhuma mensalidade esperando pagamento." : "Nenhuma mensalidade neste filtro."}</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1020px]">
         <thead><tr><th>Loja</th><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pix / boleto</th><th>Ações</th></tr></thead>

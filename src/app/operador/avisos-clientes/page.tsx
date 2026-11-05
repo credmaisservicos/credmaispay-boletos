@@ -37,7 +37,7 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
       <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
       <p className="form-microcopy !m-0">Sem data inicial, o aviso aparece na hora para todos os clientes.</p>
     </form>}
-    {error && <ErrorNote>Não foi possível carregar os avisos.</ErrorNote>}
+    {error && <ErrorNote retry>Não foi possível carregar os avisos.</ErrorNote>}
     {!error && (data ?? []).length === 0 && <p className="empty-state">Nenhum aviso publicado.{canEdit ? " Use o formulário acima para publicar o primeiro." : ""}</p>}
     <ul className="action-list">{(data ?? []).map((row) => {
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";

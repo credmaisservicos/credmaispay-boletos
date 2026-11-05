@@ -79,7 +79,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Repasse colocado de novo na fila. O banco não paga duas vezes.</div>}
     {params.erro && params.erro !== "lote" && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
-    {summaryError && <ErrorNote>Não foi possível carregar o resumo dos repasses.</ErrorNote>}
+    {summaryError && <ErrorNote retry>Não foi possível carregar o resumo dos repasses.</ErrorNote>}
 
     <section className="metric-grid" aria-label="Resumo dos repasses">
       <Metric label="Falhas" value={count("failed")} note={`${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={count("failed") > 0} href="/operador/repasses?filtro=falhas" />
@@ -106,7 +106,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <button className="button-secondary" type="submit">Filtrar</button>
         {filtered && <Link className="table-link" href={`/operador/repasses?filtro=${filter.key}`}>Limpar</Link>}
       </form>
-      {error && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
       {!error && payouts.length === 0 && <p className="empty-state">{filtered ? "Nenhum repasse com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhum repasse ainda. Eles surgem quando o cliente paga uma parcela ou entrada."}</p>}
       {payouts.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[960px]">
         <thead><tr><th>Loja</th><th>Cliente / protocolo</th><th>Origem</th><th className="is-money">Valor</th><th>Situação</th><th>Detalhe</th><th>Gerado em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>

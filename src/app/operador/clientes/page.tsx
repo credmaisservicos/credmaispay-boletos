@@ -35,7 +35,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
         {Object.entries(CUSTOMER_FILTERS).map(([key, label]) => <Link key={key} className="filter-chip" href={link({ filtro: key, pagina: "" })} aria-current={filter === key ? "true" : undefined}>{label}</Link>)}
       </nav>
       {filter === "bons" && <p className="page-footnote px-4">Sem parcela vencida e com ao menos uma compra quitada ou {ON_TIME_MIN} parcelas pagas até o vencimento.</p>}
-      {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
+      {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">{raw || filter ? <>Nenhum cliente encontrado. Confira o nome ou CPF digitado, ou <Link className="table-link" href="/operador/clientes">veja todos</Link>.</> : "Nenhum cliente cadastrado ainda. Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[820px]">
         <thead><tr><th>Cliente</th><th>Lojas</th><th>Compras ativas</th><th>Em aberto</th><th>Vencido</th><th><span className="screen-reader-only">Ficha</span></th></tr></thead>
