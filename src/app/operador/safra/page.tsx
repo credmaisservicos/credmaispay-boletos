@@ -21,7 +21,7 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Inadimplência por safra</h1><p>Para cada mês de venda: quanto das parcelas atrasou 30, 60 ou 90 dias ou mais (em aberto hoje ou pagas com atraso).</p></div>
-      <form method="get" className="inline-actions"><select name="loja" defaultValue={storeId ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="button-secondary" type="submit">Filtrar</button></form></div>
+      <form method="get" className="inline-actions"><select name="loja" defaultValue={storeId ?? ""} aria-label="Loja"><option value="">Todas as lojas</option>{(stores ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="button-secondary" type="submit">Filtrar</button></form></div>
     {error && <ErrorNote>Não foi possível calcular as safras.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhuma venda nos últimos 18 meses.</p>}
     {rows.length > 0 && <section className="panel p-4"><MonthBars title="Atraso de 30+ dias por safra" caption="% do parcelado de cada mês de venda que atrasou 30 dias ou mais" points={[...rows].reverse().map((row) => { const value = pct(row.late30_cents, row.financed_cents); return { key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), value, display: `${String(value).replace(".", ",")}% (${formatCents(row.late30_cents)})` }; })} /></section>}

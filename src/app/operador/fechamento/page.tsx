@@ -24,7 +24,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Fechamento de {label}</h1><p>Entradas e saídas do mês para conferência e para o contador.</p></div>
       <div className="inline-actions">
-        <form method="get" className="inline-actions"><input type="month" name="mes" defaultValue={month} max={current} className="month-input" /><button className="button-secondary" type="submit">Ver mês</button></form>
+        <form method="get" className="inline-actions"><input type="month" name="mes" defaultValue={month} max={current} className="month-input" aria-label="Mês do fechamento" /><button className="button-secondary" type="submit">Ver mês</button></form>
         <a className="button-secondary" href={`/operador/fechamento/exportar?mes=${month}`}><Download size={14} /> Exportar CSV</a>
       </div></div>
     {error || !closing ? <ErrorNote>{error?.code === "42501" ? "O fechamento é do financeiro ou do administrador." : "Não foi possível calcular o fechamento."}</ErrorNote>

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { AlertCircle, Clock3, Search, ShieldCheck, Store, UserCheck } from "lucide-react";
+import { AlertCircle, Clock3, Search, ShieldCheck, Store, Trash2, UserCheck } from "lucide-react";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
+import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
 import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -9,6 +10,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
 import { selectByIds } from "@/lib/queries/batch";
 import { QueueResults, QUEUE_PAGE_SIZE } from "@/components/operator/queue-results";
 
@@ -27,7 +29,7 @@ const FILTERS = [
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
@@ -38,11 +40,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
   const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
     || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
-  const [{ data: assignments }, { data: settings }, { data: storeList }, { data: aiReviews }] = await Promise.all([
+  const [{ data: assignments }, { data: settings }, { data: storeList }, { data: aiReviews }, { data: savedFilters, error: savedFiltersError }] = await Promise.all([
     selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
     client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes, queue_paused_until, queue_pause_message").eq("singleton", true).maybeSingle(),
     client.from("stores").select("id, name").order("name").limit(500),
     selectByIds<{ application_id: string; recommendation: string }>(client, "application_ai_reviews", "application_id, recommendation", rows.map((row) => row.id), "application_id"),
+    client.from("operator_saved_filters").select("id, name, query").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
   ]);
   // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
   const AI_TAG: Record<string, { label: string; className: string }> = {
@@ -61,7 +64,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const lateIds = new Set(rows.filter((row) => row.status === "submitted" && minutesSince(row.submitted_at ?? row.created_at) > target).map((row) => row.id));
   const toCents = (value: string | undefined) => { const cents = value ? parseMoneyCents(value) : Number.NaN; return Number.isFinite(cents) ? cents : null; };
   const minCents = toCents(params.min), maxCents = toCents(params.max);
-  const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
+  const storeFilter = params.loja && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja) ? params.loja : "";
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const qDigits = q.replace(/\D/g, "");
@@ -84,14 +87,16 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     if (key !== "todos") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
-    if (params.min) search.set("min", params.min);
-    if (params.max) search.set("max", params.max);
+    if (params.min && minCents !== null) search.set("min", params.min);
+    if (params.max && maxCents !== null) search.set("max", params.max);
     if (params.minhas) search.set("minhas", "1");
     if (order !== "espera") search.set("ordem", order);
     if (page > 1) search.set("pagina", String(page));
     const value = search.toString();
     return value ? `/operador/fila?${value}` : "/operador/fila";
   };
+  const currentHref = hrefFor(filter.key);
+  const currentQuery = normalizeSavedQueueFilter(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
   const pageCount = Math.max(1, Math.ceil(visible.length / QUEUE_PAGE_SIZE));
   const requestedPage = Number(params.pagina ?? "1");
   const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, pageCount)) : 1;
@@ -106,6 +111,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
+    {params.salvo === "1" && <div className="info-banner" role="status">Filtro salvo.</div>}
+    {params.removido === "1" && <div className="info-banner" role="status">Filtro removido.</div>}
+    {params.erro === "filtro" && <div className="form-error mb-4" role="alert">Não foi possível salvar ou remover. Confira o nome, o limite de 10 filtros e a conexão.</div>}
     {params.erro === "meta" && <div className="form-error mb-4" role="alert">Não foi possível salvar a meta (use de 5 a 1440 minutos; só administradores).</div>}
     {params.erro === "pausa" && <div className="form-error mb-4" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}
     {pausedUntil && <div className="form-error mb-4" role="status">Fila pausada até {pausedUntil}. As lojas veem o aviso{settings?.queue_pause_message ? `: “${settings.queue_pause_message}”` : ""}.</div>}
@@ -135,6 +143,34 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         <button className="button-secondary" type="submit">Aplicar</button></div></details>
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
+      <details className="queue-admin detail-card mt-3" open={Boolean(params.salvo || params.removido || params.erro === "filtro" || savedFiltersError)}>
+        <summary className="table-link cursor-pointer">Filtros salvos ({savedFilters?.length ?? 0}/10)</summary>
+        {savedFiltersError ? <p className="form-error mt-3" role="alert">Não foi possível carregar os filtros salvos.</p> : <>
+          {savedFilters?.length ? <ul className="action-list mt-3">{savedFilters.map((saved) => {
+            const query = normalizeSavedQueueFilter(saved.query);
+            return <li key={saved.id} className="action-item">
+              {query === null
+                ? <span className="text-muted">{saved.name} (filtro inválido)</span>
+                : <Link className="table-link min-w-0" href={query ? "/operador/fila?" + query : "/operador/fila"}>{saved.name}</Link>}
+              <form action={deleteQueueFilter}>
+                <input type="hidden" name="id" value={saved.id} />
+                <input type="hidden" name="query" value={currentQuery ?? ""} />
+                <button className="button-secondary" type="submit" aria-label={"Remover filtro " + saved.name}><Trash2 size={14} /><span className="screen-reader-only">Remover</span></button>
+              </form>
+            </li>;
+          })}</ul> : <p className="empty-state mt-3">Nenhum filtro salvo.</p>}
+          {savedFilters && savedFilters.length >= 10
+            ? <p className="text-muted mt-3">Limite de 10 filtros por operador.</p>
+            : currentQuery === null
+              ? <p className="text-muted mt-3">Este conjunto de filtros excede o limite salvo de 300 caracteres.</p>
+              : <form action={saveQueueFilter} className="target-form mt-3">
+                <label className="screen-reader-only" htmlFor="saved-queue-filter-name">Nome do filtro</label>
+                <input id="saved-queue-filter-name" name="name" required maxLength={40} aria-label="Nome do filtro" placeholder="Ex.: minhas acima de R$ 2 mil" />
+                <input type="hidden" name="query" value={currentQuery} />
+                <button className="button-secondary" type="submit">Salvar filtros atuais</button>
+              </form>}
+        </>}
+      </details>
       {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
       {visible.length > 0 && <QueueResults
