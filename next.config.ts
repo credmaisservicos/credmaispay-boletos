@@ -32,7 +32,8 @@ const nextConfig: NextConfig = {
   },
   // Public landing page of the crediário: static copy in public/site-crediario (built by scripts/build-site-crediario.py).
   async rewrites() {
-    return [{ source: "/crediario-digital", destination: "/site-crediario/index.html" }];
+    // beforeFiles: wins over the old src/app/crediario-digital page, which redirected to the unpublished copy.
+    return { beforeFiles: [{ source: "/crediario-digital", destination: "/site-crediario/index.html" }], afterFiles: [], fallback: [] };
   },
   experimental: {
     // Revisiting a page (tabs, back/forward) within 30 s is instant; actions with revalidatePath and the live refresh still clear it.
