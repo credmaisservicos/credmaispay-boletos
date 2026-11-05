@@ -7,6 +7,7 @@ import { customerRpc, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
+import { PushReminderPreference } from "./push-reminder-preference";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -23,13 +24,19 @@ const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.te
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
 export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string }> }) {
-  const token = (await customerToken())!;
+  const token = await customerToken();
   const sessions = (await customerRpc<Session[]>("customer_sessions_list", { p_token: token })) ?? [];
   const query = await searchParams;
   const signedOut = query.saiu;
   const passkeys = (await customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token })) ?? [];
-  const prefs = await customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token });
+  const [prefs, pushPrefs] = await Promise.all([
+    customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token }),
+    token ? customerRpc<{ days_before: number; blocked_all: boolean }>("customer_push_prefs", { p_token: token }) : null,
+  ]);
   const pushKey = vapidPublicKey();
+  const pushUnavailable = !token ? "Na demonstração, os lembretes ficam desativados e nenhuma preferência é salva."
+    : !pushKey ? "Os avisos push estão indisponíveis no momento."
+    : !pushPrefs ? "Não foi possível carregar esta preferência. Tente novamente em instantes." : null;
   const lgpdRequests = (await customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token })) ?? [];
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
@@ -60,7 +67,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     {query.preferencia && <p className="capp-toast is-good" role="status">Preferência salva.</p>}
     {prefs && <section className="capp-card">
       <div className="capp-card-head"><Bell size={18} /><h2>Como falamos com você</h2></div>
-      <p className="capp-muted">Lembretes de vencimento, boletos e avisos de cobrança. Se desligar os dois, você só vê as informações aqui no app.</p>
+      <p className="capp-muted">Lembretes de vencimento, boletos e avisos de cobrança por WhatsApp e e-mail. Os avisos push são configurados separadamente abaixo.</p>
       <div className="capp-list">{([["whatsapp", "WhatsApp"], ["email", "E-mail"]] as const).map(([channel, label]) => <form key={channel} action={setContactPreference} className="capp-row">
         <input type="hidden" name="channel" value={channel} /><input type="hidden" name="allowed" value={prefs[channel] ? "no" : "yes"} />
         <span className="capp-row-main"><strong>{label}</strong><small>{prefs[channel] ? "Ligado" : "Desligado"}</small></span>
@@ -68,10 +75,12 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
       </form>)}</div>
       {prefs.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
     </section>}
-    {pushKey && <section className="capp-card">
-      <div className="capp-card-head"><Bell size={18} /><h2>Avisos no celular</h2></div>
-      <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>
-    </section>}
+    <section className="capp-card" id="lembretes">
+      <div className="capp-card-head"><Bell size={18} /><h2>Lembretes no celular</h2></div>
+      {pushKey && token && <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>}
+      <PushReminderPreference daysBefore={pushPrefs?.days_before ?? null} unavailable={pushUnavailable} />
+      {pushPrefs?.blocked_all && <p className="capp-muted">Os contatos estão pausados a seu pedido. Os lembretes push também ficam pausados, mesmo com uma antecedência salva. Para voltar a receber, fale com o Atendimento.</p>}
+    </section>
     <section className="capp-card">
       <div className="capp-card-head"><Download size={18} /><h2>Meus dados (LGPD)</h2></div>
       <p className="capp-muted">Baixe uma cópia dos seus dados: cadastro, compras, parcelas, pedidos e avaliações. Para corrigir ou pedir exclusão, use Seus direitos (LGPD), logo abaixo.</p>

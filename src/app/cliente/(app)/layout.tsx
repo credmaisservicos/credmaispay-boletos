@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { Bell } from "lucide-react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { latestNoticeAt, loadCustomerOverviewResult } from "@/lib/customer/session";
-import { InstallApp } from "../install-app";
 import { CustomerNav } from "./customer-nav";
 import { HideValues } from "./hide-values";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { ConnectionNotice } from "@/components/store/connection-notice";
-import { FontSize } from "./font-size";
+import { NoticeDot } from "./notice-dot";
 import { ReloadButton } from "./reload-button";
-import "@/styles/cliente-wave.css";
+import { CustomerServiceWorker } from "../service-worker";
+import "@/styles/cliente-home.css";
 
 export const metadata: Metadata = {
   title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
@@ -31,9 +31,10 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   const jar = await cookies();
   const hidden = jar.get("cmp-hide-values")?.value === "1";
   const large = jar.get("cmp-font")?.value === "large";
+  const latest = overview === "unavailable" ? null : await latestNoticeAt();
   const header = <header className="capp-top">
-    <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority />
-    <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><FontSize initial={large} /><HideValues initial={hidden} /><InstallApp variant="compact" /><form action="/api/cliente/sair" method="post"><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
+    <Link href="/cliente/inicio" aria-label="CredMaisPay — início"><Image src="/brand/credmaispay.png" alt="" width={130} height={44} className="capp-logo-small" priority /></Link>
+    <div className="capp-top-actions"><HideValues initial={hidden} /><Link href="/cliente/avisos" className="capp-link-button" aria-label="Abrir avisos"><span className="capp-nav-icon"><Bell size={20} aria-hidden /><NoticeDot latest={latest} /></span></Link></div>
   </header>;
   // Database or network failure: keep the session and offer to try again (no redirect to the login).
   if (overview === "unavailable") return <div className="capp" data-font={large ? "large" : undefined}>
@@ -47,8 +48,8 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
       </section>
     </main>
   </div>;
-  const latest = await latestNoticeAt();
   return <div className={`capp${hidden ? " hide-values" : ""}`} data-font={large ? "large" : undefined}>
+    <CustomerServiceWorker />
     <PendingFeedback />
     <a href="#conteudo-cliente" className="capp-skip-link">Pular para o conteúdo</a>
     {header}

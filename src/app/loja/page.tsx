@@ -91,6 +91,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const askNps = membership.role === "store_admin" && (!lastNps || olderThanDays(lastNps.created_at, 90));
   // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
   const seesMoney = storeCan(membership, "financeiro");
+  const canSell = storeCan(membership, "vender");
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
@@ -161,7 +162,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   // The card leaves once the essentials are done (the team and the link are optional).
   const showSetup = setupSteps.some((step) => ["dados", "solicitacao", "venda"].includes(step.key) && !step.done);
 
-  // Notices in priority order (the approvals about to expire are already in "Precisa da sua ação").
+  // Notices in priority order (the approvals about to expire are already in "Próximas ações").
   const notices = [
     dueSetup && <div key="setup" className="form-error mb-3" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>,
     !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error mb-3" role="alert">Há {dueFees.length} mensalidade(s) do sistema vencida(s), no total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}. <Link href="/loja/mensalidade" className="font-bold underline">Pagar agora</Link></div>,
@@ -173,16 +174,21 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
   ].filter(Boolean);
 
-  return <div className="page-content">
-    <div className="page-heading">
-      <div><p className="eyebrow">Área da loja</p><h1>Visão geral</h1><p>Solicitações que pedem ação, análises em andamento, vendas e repasses da CredMaisPay.</p></div>
-      <div className="inline-actions flex-wrap"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-secondary" href="/loja/simulador"><Calculator size={15} /> Simular parcelas</Link><Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={15} /> Nova solicitação</Link></div>
+  return <div className="page-content store-home">
+    <div className="page-heading store-home-heading">
+      <div><p className="eyebrow">Seu negócio, de perto</p><h1>Seu dia na loja</h1><p>Uma visão clara das vendas e do que precisa de você.</p></div>
+      <div className="inline-actions flex-wrap"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-secondary" href="/loja/simulador"><Calculator size={18} /> Simular parcelas</Link>{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} /> Nova solicitação</Link>}</div>
     </div>
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
+    <section className="store-home-glance" aria-label="Resumo da loja">
+      <Link href="/loja/solicitacoes?status=vendidas"><span>Vendas hoje</span><strong>{todaySalesCount}</strong><small>{formatCents(todaySoldCents)}</small></Link>
+      <Link href="/loja/solicitacoes?status=andamento"><span>Em análise</span><strong>{inReview.count ?? 0}</strong><small>Acompanhar pedidos <ArrowRight size={12} /></small></Link>
+      {seesMoney && <Link href="/loja/repasses"><span>A receber</span><strong>{formatCents(toReceive)}</strong><small>Liberado para envio <ArrowRight size={12} /></small></Link>}
+    </section>
     {showSetup && <div className="mb-3"><p className="eyebrow mb-1">Primeiros passos</p><NextStepCard steps={setupSteps} /></div>}
-    <section className="panel mb-3">
-      <div className="panel-header"><div><h2>Precisa da sua ação</h2><p>Aprovações, pedidos de complemento, entradas e contratos parados e lembretes de clientes</p></div><span className="count-pill">{todos.length}</span></div>
+    <section className="panel store-home-pending mb-3">
+      <div className="panel-header"><div><h2>Próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill">{todos.length}</span></div>
       {todos.length === 0
         ? <p className="side-empty"><CheckCircle2 size={15} /> Nada pendente para a loja agora.</p>
         : <ul className="action-list">{todos.slice(0, 8).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
@@ -202,6 +208,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <QueuePauseNotice client={client} />
     <CpfLookup compact />
     {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner mb-3"><Repeat size={15} className="mr-1 inline" />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
+    <details className="store-home-insights">
+      <summary><span>Resultados da loja<small>Indicadores do dia e evolução das vendas</small></span><ArrowRight size={18} /></summary>
     <section className="metric-grid" aria-label="Hoje na loja">
       <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
       <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
@@ -220,13 +228,14 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <section className="panel p-4"><MonthBars title="Vendas por mês" caption="Valor vendido no crediário · últimos 6 meses" points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
       {seesMoney && <section className="panel p-4"><MonthBars title="Repasses por mês" caption="Gerados quando o cliente paga · últimos 6 meses" points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>}
     </div>
+    </details>
 
     <div className="content-grid">
       <section className="panel">
         <div className="panel-header"><div><h2>Solicitações recentes</h2><p>Somente registros desta loja</p></div><Link href="/loja/solicitacoes" className="button-secondary">Ver todas <ArrowRight size={13} /></Link></div>
         {recent.error && <ErrorNote>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
         {!recent.error && recent.rows.length === 0 && <div className="empty-state"><p>Nenhuma solicitação enviada ainda.</p><Link href="/loja/solicitacoes/nova" className="button-primary mt-4"><FilePlus2 size={14} /> Criar primeira solicitação</Link></div>}
-        {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
+        {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[640px]">
           <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
           <tbody>{recent.rows.map((row) => <tr key={row.id}>
             <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small>{row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<Link href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</Link></td>

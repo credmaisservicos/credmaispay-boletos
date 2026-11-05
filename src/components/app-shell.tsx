@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { AlarmClock, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Plus, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Bell, ChevronDown, Monitor, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -82,6 +82,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     };
   }, [menuOpen, mobileViewport]);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
+  const canSell = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender");
+  const canSeeMoney = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro");
   type Item = { href: string; label: string; icon: typeof Home };
   type Tab = { href: string; label: string; admin?: boolean };
   /** A menu entry; with several tabs it is a module whose pages share a tab bar (each page keeps its URL and role checks). */
@@ -152,6 +154,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] }]),
       { label: "Loja", items: [
         ...page("/loja/perfil", "Dados da loja", Building2),
+        ...page("/loja/notificacoes", "Notificações", Bell),
+        ...page("/loja/tv", "Painel para TV", Monitor),
         // Team management is for the store admin only; the page re-checks the role.
         ...page("/loja/equipe", "Equipe", Users, true),
         ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }),
@@ -169,13 +173,14 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
-  const tabs: Item[] = blocked ? [] : area === "operator"
+  const tabs: Item[] = blocked ? (area === "store" ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] : []) : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
-    // Phone bar: Início, Solicitações, Nova, then Repasses for who sees money (Clientes otherwise), Menu.
+    // Destinations stay in the same place across pages; the primary action lives in the page and menu.
     : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
-      storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? { href: "/loja/repasses", label: "Repasses", icon: Banknote } : { href: "/loja/clientes", label: "Clientes", icon: UserRound }];
+      { href: "/loja/clientes", label: "Clientes", icon: UserRound },
+      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Repasses", icon: Banknote }] : [])];
 
-  return <div className={`dashboard-shell${menuOpen ? " menu-open" : ""}`}>
+  return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`}>
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
@@ -190,24 +195,31 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
         <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
-          {area === "store" && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={15} /><span>Nova solicitação</span></Link>}
+          {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {groups.map((group) => <div key={group.label} className="grid gap-px">
             <span className="sidebar-group-label">{group.label}</span>
             {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
-              const active = itemTabs.some((tab) => tab.href === current?.tab.href);              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(itemTabs[0]?.href === "/operador/caixa" ? counts["/operador/caixa"] ?? 0 : itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0))}</Link>;
+              const active = itemTabs.some((tab) => tab.href === current?.tab.href);
+              const count = itemTabs[0]?.href === "/operador/caixa" ? counts["/operador/caixa"] ?? 0 : itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0);
+              if (area === "store" && itemTabs.length > 1) return <details key={href} className="store-nav-module" open={active}>
+                <summary className="rail-button"><Icon size={18} /><span>{label}</span>{badge(count)}<ChevronDown size={15} className="store-nav-chevron" /></summary>
+                <div className="store-nav-pages">{itemTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current?.tab.href ? "page" : undefined}><span>{tab.label}</span>{badge(counts[tab.href] ?? 0)}</Link>)}</div>
+              </details>;
+              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(count)}</Link>;
             })}
           </div>)}
           <span className="rail-spacer" />
         </nav>
+        {area === "store" && <div className="store-sidebar-tools"><span className="sidebar-group-label">Preferências e busca</span>{!blocked && <TopbarTools area="store" />}<InstallApp variant="compact" /></div>}
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
         <form action={signOut} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
       </aside>
         <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
-          <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>
+          {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
-          <div className="topbar-actions"><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}<RealtimeRefresh area={area} /><form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
@@ -217,12 +229,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {children}
         </main>
       </div>
-      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen}>
-        {tabs.slice(0, 2).map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
-        {area === "store"
-          ? <Link href="/loja/solicitacoes/nova" className="mobile-tab-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><span><Plus size={22} /></span><small>Nova</small></Link>
-          : null}
-        {tabs.slice(2, area === "store" ? 3 : 4).map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span></Link>)}
+      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>
+        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span>{area === "store" && badge(counts[href] ?? 0)}</Link>)}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
       </nav>}
     </div>

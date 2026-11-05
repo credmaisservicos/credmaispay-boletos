@@ -120,7 +120,12 @@ export async function pushFeeBlockWarning(admin: Admin, storeId: string, title: 
   await sendPush({ area: "store", storeId, userIds: (data ?? []).map((row) => row.user_id), url: "/loja/mensalidade", title, body });
 }
 
-/** Customer: installments due in 3 days and today (claimed once each by the database), from the reminder cron. */
+const DUE_REMINDER_TITLES: Record<string, string> = {
+  due_today: "Sua parcela vence hoje", due_1: "Sua parcela vence amanhã",
+  due_3: "Sua parcela vence em 3 dias", due_7: "Sua parcela vence em 7 dias",
+};
+
+/** Customer: one advance reminder at the chosen lead time and one on the due date, claimed by the reminder cron. */
 export async function pushDueReminders(admin: Admin) {
   // Only in the daytime (Brazil), so "vence hoje" never wakes anyone at midnight.
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
@@ -131,7 +136,7 @@ export async function pushDueReminders(admin: Admin) {
   for (const row of (data ?? []) as { cpf: string; kind: string; amount_cents: number; store_name: string }[]) {
     const result = await sendPush({
       area: "customer", customerCpf: row.cpf, url: "/cliente/inicio",
-      title: row.kind === "due_today" ? "Sua parcela vence hoje" : "Sua parcela vence em 3 dias",
+      title: DUE_REMINDER_TITLES[row.kind] ?? "Sua parcela está perto de vencer",
       body: `${money(row.amount_cents)} · ${row.store_name}. Pague pelo app.`,
     });
     sent += result.sent;

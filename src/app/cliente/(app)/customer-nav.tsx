@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, ReceiptText, ShoppingBag } from "lucide-react";
+import { Home, UserRound, ReceiptText, ShoppingBag } from "lucide-react";
 import { NoticeDot } from "./notice-dot";
 
 const ITEMS = [
   { href: "/cliente/inicio", label: "Início", icon: Home },
-  { href: "/cliente/compras", label: "Compras", icon: ShoppingBag },
   { href: "/cliente/pagamentos", label: "Pagamentos", icon: ReceiptText },
-  { href: "/cliente/mais", label: "Mais", icon: LayoutGrid },
+  { href: "/cliente/compras", label: "Compras", icon: ShoppingBag },
+  { href: "/cliente/mais", label: "Conta", icon: UserRound },
 ];
 
-/** Bottom navigation of the customer app; "Mais" gets a dot when there is an unseen notice or reply. */
+/** Stable destinations; the account keeps the existing URL for saved links. */
 export function CustomerNav({ latest }: { latest: string | null }) {
   const pathname = usePathname();
   return <nav className="capp-nav" aria-label="Navegação do app">

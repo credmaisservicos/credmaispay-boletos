@@ -1,51 +1,52 @@
 import Link from "next/link";
-import { ChevronRight, Medal, ShoppingBag, Store } from "lucide-react";
+import Form from "next/form";
+import { ChevronRight, Medal, Search, ShoppingBag, Store } from "lucide-react";
 import { Progress } from "../progress";
-import { requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
+import { openItems, requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
 import { dayLong, localDay, money } from "../format";
 
-const openOf = (purchase: CustomerPurchase) => purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
-const isDone = (purchase: CustomerPurchase) => openOf(purchase).length === 0 && purchase.status !== "cancelled";
+type Params = { q?: string | string[]; status?: string | string[] };
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
-/** Every purchase of the customer, in all stores: open ones first, paid-off ones in their own section. */
-export default async function CustomerPurchasesPage() {
+export default async function CustomerPurchasesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const overview = await requireCustomerOverview();
-  const done = overview.purchases.filter(isDone);
-  const active = overview.purchases.filter((purchase) => !isDone(purchase));
+  const params = await searchParams;
+  const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 120);
+  const status = params.status === "andamento" || params.status === "quitadas" ? params.status : "todas";
+  const items = openItems(overview);
+  const openOf = (purchase: CustomerPurchase) => items.filter((item) => item.purchase.sale_id === purchase.sale_id);
+  const isDone = (purchase: CustomerPurchase) => purchase.status !== "cancelled" && (purchase.status === "paid" || purchase.installments.length > 0) && openOf(purchase).length === 0;
+  const matches = overview.purchases.filter((purchase) => normalize(`${purchase.product} ${purchase.store}`).includes(normalize(q)));
+  const shown = matches.filter((purchase) => status === "todas" || (status === "quitadas" ? isDone(purchase) : purchase.status !== "cancelled" && !isDone(purchase)))
+    .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || b.created_at.localeCompare(a.created_at));
   const card = (purchase: CustomerPurchase) => {
-    const paid = purchase.installments.filter((item) => item.status === "paid").length;
+    const agreement = purchase.agreement?.status === "active";
+    const installments = agreement ? purchase.agreement!.installments : purchase.installments;
+    const paid = installments.filter((item) => item.status === "paid").length;
     const open = openOf(purchase);
-    const lateCount = open.filter((item) => item.due_on < overview.today).length;
+    const lateCount = open.filter((item) => item.late).length;
     const finished = isDone(purchase);
     const total = Number(purchase.entry_cents) + Number(purchase.total_installments_cents);
     const paidCents = (purchase.entry_status === "paid" ? Number(purchase.entry_cents) : 0)
       + purchase.installments.filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0)
       + (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
     return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-card capp-purchase">
-      <div className="capp-purchase-head">
-        <span className="capp-row-icon"><ShoppingBag size={18} /></span>
-        <div><strong>{purchase.product}</strong><small><Store size={12} className="inline" /> {purchase.store} · {dayLong(localDay(purchase.created_at))}</small></div>
-        <ChevronRight size={18} className="capp-chevron" />
-      </div>
-      <Progress value={paid} max={purchase.installment_count} text={`${paid} de ${purchase.installment_count} pagas`} />
-      <div className="capp-split"><span>{paid} de {purchase.installment_count} pagas</span>
-        {purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span>
-          : <strong className={lateCount ? "capp-text-bad" : undefined}>{money(open.reduce((sum, item) => sum + Number(item.updated_cents ?? item.amount_cents), 0))} em aberto</strong>}</div>
-      <div className="capp-grid">
-        <div><span>Total pago</span><strong>{money(paidCents)}</strong></div>
-        <div><span>Total da compra</span><strong>{money(total)}</strong></div>
-      </div>
-      {lateCount > 0 && <span className="capp-pill is-bad">{lateCount} em atraso</span>}
-      {finished && <span className="capp-seal"><Medal size={14} className="inline" aria-hidden /> Compra quitada · bom pagador</span>}
+      <div className="capp-purchase-head"><span className="capp-row-icon"><ShoppingBag size={21} aria-hidden /></span><div><strong>{purchase.product}</strong><small><Store size={12} className="inline" aria-hidden /> {purchase.store} · {dayLong(localDay(purchase.created_at))}</small></div><ChevronRight size={18} className="capp-chevron" aria-hidden /></div>
+      <Progress value={paid} max={installments.length} text={`${paid} de ${installments.length} parcelas pagas${agreement ? " no acordo" : ""}`} />
+      <div className="capp-split"><span>{paid} de {installments.length} pagas{agreement ? " no acordo" : ""}</span>{purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span> : <span className={`capp-pill ${lateCount ? "is-bad" : "is-info"}`}>{lateCount ? `${lateCount} em atraso` : "Em andamento"}</span>}</div>
+      <div className="capp-grid"><div><span>Total pago</span><strong>{money(paidCents)}</strong></div><div><span>{finished || purchase.status === "cancelled" ? "Total da compra" : "Em aberto hoje"}</span><strong>{money(finished || purchase.status === "cancelled" ? total : open.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div></div>
+      {finished && <span className="capp-seal"><Medal size={14} className="inline" aria-hidden /> Compra quitada</span>}
     </Link>;
   };
   return <>
-    <h1 className="capp-title">Minhas compras</h1>
-    {overview.purchases.length === 0 && <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>Nenhuma compra ainda</strong><small>Suas compras no crediário CredMaisPay aparecem aqui.</small></div>}
-    {active.length > 0 && <div className="capp-list">{active.map(card)}</div>}
-    {done.length > 0 && <section className="capp-section">
-      <div className="capp-section-head"><h2>Compras quitadas</h2><span className="capp-muted">{done.length}</span></div>
-      <div className="capp-list">{done.map(card)}</div>
-    </section>}
+    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Cada conquista, todos os detalhes.</p></div>
+    <Form action="/cliente/compras" className="capp-search-form">
+      <label className="sr-only" htmlFor="purchase-search">Buscar por produto ou loja</label><Search size={20} aria-hidden />
+      <input id="purchase-search" name="q" type="search" defaultValue={q} placeholder="Buscar produto ou loja…" maxLength={120} autoComplete="off" />
+      <input type="hidden" name="status" value={status} /><button type="submit">Buscar</button>
+    </Form>
+    <nav className="capp-segments" aria-label="Filtrar compras">{[{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }].map((tab) => <Link key={tab.id} href={`/cliente/compras?${new URLSearchParams({ status: tab.id, ...(q ? { q } : {}) })}`} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
+    {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
+    {shown.length > 0 ? <div className="capp-list">{shown.map(card)}</div> : <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>{overview.purchases.length ? "Nenhuma compra encontrada" : "Nenhuma compra ainda"}</strong><small>{overview.purchases.length ? "Tente outro produto, loja ou filtro." : "Suas compras no crediário aparecerão aqui."}</small><Link href={overview.purchases.length ? "/cliente/compras" : "/cliente/lojas"} className="capp-button is-secondary">{overview.purchases.length ? "Ver todas as compras" : "Conhecer lojas parceiras"}</Link></div>}
   </>;
 }

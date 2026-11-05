@@ -6,6 +6,16 @@ import { Download, Share, SquarePlus, X } from "lucide-react";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
+/** Play Store TWA/WebView wrappers and installed PWAs must never offer to install again. */
+function runsAsInstalledApp() {
+  return ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches)
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true
+    || document.referrer.startsWith("android-app://")
+    || /Android.*; wv\)/i.test(navigator.userAgent)
+    || Boolean((window as Window & { Capacitor?: { isNativePlatform?: () => boolean }; cordova?: unknown }).Capacitor?.isNativePlatform?.())
+    || Boolean((window as Window & { cordova?: unknown }).cordova);
+}
+
 /**
  * "Instalar app" button. Android/Chrome/Edge use the browser's install prompt; on iPhone (Safari has
  * no prompt) it shows how to add the app to the home screen. Hidden once the app is installed.
@@ -17,19 +27,22 @@ export function InstallApp({ variant = "card" }: { variant?: "card" | "compact" 
 
   useEffect(() => {
     if ("serviceWorker" in navigator && location.pathname.startsWith("/cliente")) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (standalone) return;
+    if (runsAsInstalledApp()) return;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const timer = ios ? window.setTimeout(() => setMode("ios"), 0) : undefined;
-    const onPrompt = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPrompt); setMode("prompt"); };
-    const onInstalled = () => setMode("hidden");
+    const timer = ios ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode("ios"); }, 0) : undefined;
+    const onInstalled = () => { setMode("hidden"); setPrompt(null); setHelp(false); };
+    const onPrompt = (event: Event) => { event.preventDefault(); if (runsAsInstalledApp()) { onInstalled(); return; } setPrompt(event as InstallPrompt); setMode("prompt"); };
+    const displayModes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map((mode) => window.matchMedia(`(display-mode: ${mode})`));
+    const onDisplayMode = () => { if (runsAsInstalledApp()) onInstalled(); };
+    displayModes.forEach((mode) => mode.addEventListener("change", onDisplayMode));
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    return () => { window.clearTimeout(timer); window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+    return () => { window.clearTimeout(timer); window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); displayModes.forEach((mode) => mode.removeEventListener("change", onDisplayMode)); };
   }, []);
 
   if (mode === "hidden") return null;
   const install = async () => {
+    if (runsAsInstalledApp()) { setMode("hidden"); setHelp(false); return; }
     if (mode === "ios") { setHelp(true); return; }
     if (!prompt) return;
     await prompt.prompt();

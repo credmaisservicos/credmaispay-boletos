@@ -23,7 +23,10 @@ export async function proxy(request: NextRequest) {
 
   // A demo cookie may only read the panel UI. Deny writes, APIs and customer/payment routes
   // before they reach Server Actions, route handlers, Supabase or external providers.
-  if (previewActive && !isAllowedPreviewRequest(request.method, request.nextUrl.pathname, localSandbox)) {
+  // Locally, with no database configured, the explicit customer demo can coexist with the store preview.
+  const localCustomerPreview = localSandbox && demoEnabled && isSafeMethod(request.method)
+    && (request.nextUrl.pathname === "/cliente" || request.nextUrl.pathname.startsWith("/cliente/"));
+  if (previewActive && !localCustomerPreview && !isAllowedPreviewRequest(request.method, request.nextUrl.pathname, localSandbox)) {
     return new NextResponse("A demonstração é somente leitura.", { status: isSafeMethod(request.method) ? 404 : 403 });
   }
 

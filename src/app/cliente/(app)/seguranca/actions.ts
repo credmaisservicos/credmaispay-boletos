@@ -5,6 +5,20 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CUSTOMER_COOKIE, customerRpc, customerToken } from "@/lib/customer/session";
+import { vapidPublicKey } from "@/lib/push/send";
+
+/** Changes push timing only; the database derives the CPF from the validated customer session. */
+export async function setPushReminderPreference(_previousState: string | null, formData: FormData): Promise<string> {
+  const token = await customerToken();
+  if (!token || !vapidPublicKey()) return "unavailable";
+  const days = z.enum(["1", "3", "7"]).safeParse(formData.get("days_before"));
+  if (!days.success) return "invalid";
+  const result = await customerRpc<string>("customer_set_push_pref", { p_token: token, p_days_before: Number(days.data) });
+  if (result === "invalid_session") redirect("/cliente");
+  if (result !== "ok") return result === "invalid" ? "invalid" : "unavailable";
+  revalidatePath("/cliente/seguranca");
+  return "ok";
+}
 
 /** Customer files an LGPD request (access, correction, deletion, consent withdrawal); the database checks the session and limits. */
 export async function requestLgpd(formData: FormData) {

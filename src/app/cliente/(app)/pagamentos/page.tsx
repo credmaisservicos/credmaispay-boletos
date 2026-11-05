@@ -1,20 +1,34 @@
-import { CalendarDays, Lock, Medal } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Lock, Medal, ReceiptText } from "lucide-react";
 import { Progress } from "../progress";
-import { requireCustomerOverview, openItems } from "@/lib/customer/session";
-import { dayLong, localDay, money } from "../format";
+import { requireCustomerOverview, openItems, proofPendingSales } from "@/lib/customer/session";
+import { customerPayments, paymentHref } from "@/lib/customer/payments";
+import { daysLate, dayLong, localDay, money } from "../format";
+import { PayCard } from "../pay-card";
 import { PaymentHistory } from "./payment-history";
 
-/** Due-date calendar and payment history of the customer (installments, agreement installments and entries). */
-export default async function CustomerPaymentsPage() {
+type Params = { status?: string; item?: string; periodo?: string };
+
+export default async function CustomerPaymentsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const overview = await requireCustomerOverview();
-  const payments = overview.purchases.flatMap((purchase) => [
-    ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ key: `${purchase.sale_id}-e`, at: purchase.entry_paid_at ?? purchase.created_at, label: "Entrada", saleId: purchase.sale_id, product: purchase.product, cents: purchase.entry_cents, receipt: "entrada=1" }] : []),
-    ...purchase.installments.filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-${item.number}`, at: item.paid_at!, label: `Parcela ${item.number}/${purchase.installment_count}`, saleId: purchase.sale_id, product: purchase.product, cents: item.paid_amount_cents ?? item.amount_cents, receipt: `parcela=${item.number}` })),
-    ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ key: `${purchase.sale_id}-a${item.number}`, at: item.paid_at!, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, saleId: purchase.sale_id, product: purchase.product, cents: item.paid_amount_cents ?? item.amount_cents, receipt: `acordo=${item.number}` })),
-  ]).sort((a, b) => b.at.localeCompare(a.at));
-  const total = payments.reduce((sum, item) => sum + Number(item.cents), 0);
+  const params = await searchParams;
+  const items = openItems(overview);
+  const payments = customerPayments(overview);
+  const late = items.filter((item) => item.late);
+  const upcoming = items.filter((item) => !item.late);
+  const selected = items.find((item) => item.key === params.item);
+  const status = ["atraso", "aberto", "pagos"].includes(params.status ?? "") ? params.status! : selected ? (selected.late ? "atraso" : "aberto") : late.length ? "atraso" : "aberto";
+  const visible = status === "atraso" ? late : upcoming;
+  const detail = status !== "pagos" && selected && visible.some((item) => item.key === selected.key) ? selected : null;
+  const paidDetail = !detail && params.item ? payments.find((payment) => `${payment.saleId}-${payment.label}` === params.item) : null;
+  const proofPending = proofPendingSales(overview);
+  const total = payments.reduce((sum, item) => sum + item.cents, 0);
   const monthTotals = new Map<string, number>();
-  for (const payment of payments) monthTotals.set(localDay(payment.at).slice(0, 7), (monthTotals.get(localDay(payment.at).slice(0, 7)) ?? 0) + Number(payment.cents));
+  for (const payment of payments) {
+    if (!payment.at) continue;
+    const month = localDay(payment.at).slice(0, 7);
+    monthTotals.set(month, (monthTotals.get(month) ?? 0) + payment.cents);
+  }
   const months = [...monthTotals.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
   const maxMonth = Math.max(1, ...months.map(([, cents]) => cents));
   const paidInstallments = overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.status === "paid" && item.paid_at));
@@ -23,39 +37,58 @@ export default async function CustomerPaymentsPage() {
     { done: paidInstallments.length >= 1, label: "Primeiro pagamento" },
     { done: onTime >= 3, label: "3 parcelas em dia" },
     { done: onTime >= 6, label: "6 parcelas em dia" },
-    { done: overview.purchases.some((purchase) => purchase.status !== "cancelled" && purchase.installments.every((item) => item.status === "paid" || item.status === "cancelled")), label: "Compra quitada" },
+    { done: overview.purchases.some((purchase) => purchase.status !== "cancelled" && purchase.installments.length > 0 && !items.some((item) => item.purchase.sale_id === purchase.sale_id)), label: "Compra quitada" },
     { done: paidInstallments.length > 0 && onTime === paidInstallments.length, label: "Sempre em dia" },
   ];
-  const dueByMonth = new Map<string, ReturnType<typeof openItems>>();
-  for (const item of openItems(overview)) dueByMonth.set(item.due_on.slice(0, 7), [...(dueByMonth.get(item.due_on.slice(0, 7)) ?? []), item]);
+  const dueByMonth = new Map<string, typeof items>();
+  for (const item of items) dueByMonth.set(item.due_on.slice(0, 7), [...(dueByMonth.get(item.due_on.slice(0, 7)) ?? []), item]);
   const monthName = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
   const purchases = overview.purchases.filter((purchase) => payments.some((item) => item.saleId === purchase.sale_id)).map((purchase) => ({ id: purchase.sale_id, product: purchase.product }));
+  const tabs = [{ id: "atraso", label: "Em atraso", count: late.length }, { id: "aberto", label: "A vencer", count: upcoming.length }, { id: "pagos", label: "Pagos", count: payments.length }];
+
   return <>
-    <h1 className="capp-title">Pagamentos</h1>
-    <section className="capp-card">
-      <div className="capp-card-head"><CalendarDays size={18} /><h2>Calendário de vencimentos</h2></div>
-      {dueByMonth.size === 0 ? <p className="capp-muted">Nenhuma parcela a vencer.</p> : [...dueByMonth.entries()].map(([month, items]) => <div key={month} className="capp-list">
-        <div className="capp-split"><strong>{monthName(month)}</strong><span>{money(items.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</span></div>
-        {items.map((item) => <div key={item.key} className="capp-row">
-          <span className="capp-row-icon"><CalendarDays size={18} /></span>
-          <span className="capp-row-main"><strong>{dayLong(item.due_on)}</strong><small>{item.label} · {item.purchase.product}</small></span>
-          <span className="capp-split">{item.late && <span className="capp-pill is-bad">Em atraso</span>}<strong>{money(item.amount_cents)}</strong></span>
-        </div>)}
-      </div>)}
+    <div className="capp-page-heading"><h1 className="capp-title">Pagamentos</h1><p>Suas parcelas, do vencimento ao recibo.</p></div>
+    <nav className="capp-segments" aria-label="Filtrar pagamentos">{tabs.map((tab) => <Link key={tab.id} href={`/cliente/pagamentos?status=${tab.id}`} aria-current={status === tab.id ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
+    {paidDetail && <section className="capp-card capp-payment-confirmed" id="detalhe" aria-label="Pagamento confirmado">
+      <div role="status"><CheckCircle2 size={28} aria-hidden /><h2>Pagamento confirmado</h2><p>{paidDetail.label} · {paidDetail.product}</p><strong className="capp-home-sensitive">{money(paidDetail.cents)}</strong></div>
+      <a className="capp-button" href={`/api/cliente/documento?tipo=recibo&compra=${paidDetail.saleId}&${paidDetail.receipt}`}><ReceiptText size={18} aria-hidden /> Baixar recibo</a>
+      <Link className="capp-button is-secondary" href="/cliente/pagamentos?status=pagos">Ver pagamentos realizados</Link>
+    </section>}
+    {status === "pagos" ? <>
+      <div className="capp-list-summary"><span>Total pago</span><strong className="capp-home-sensitive">{money(total)}</strong></div>
+      <PaymentHistory key={params.periodo ?? "all"} initialPeriod={params.periodo} payments={payments.map(({ at, ...item }) => ({ ...item, day: at ? localDay(at) : null }))} purchases={purchases} today={overview.today} />
+    </> : <>
+      {detail && <section className="capp-section capp-payment-detail" id="detalhe" aria-label="Detalhes do pagamento">
+        <Link className="capp-back-link" href={`/cliente/pagamentos?status=${status}`}><ChevronLeft size={17} aria-hidden /> Voltar à lista</Link>
+        <PayCard key={detail.key} title={detail.label} subtitle={`${detail.purchase.product} · ${detail.purchase.store}`} due_on={detail.due_on} amount_cents={detail.amount_cents}
+          state={detail.late ? "late" : "open"} lateDays={detail.late ? daysLate(detail.due_on, overview.today) : undefined}
+          boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} pix={detail.pix} today={overview.today}
+          pixFor={detail.number ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
+          saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)}
+          lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps } : undefined} />
+        <Link className="capp-back-link" href={`/cliente/compras/${detail.purchase.sale_id}`}>Ver compra e contrato <ChevronRight size={17} aria-hidden /></Link>
+      </section>}
+      <section className="capp-section" aria-label={status === "atraso" ? "Pagamentos em atraso" : "Próximos pagamentos"}>
+        <div className="capp-list-summary"><span>{status === "atraso" ? "Total em atraso" : "Total a vencer"}</span><strong className="capp-home-sensitive">{money(visible.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div>
+        {visible.length === 0 ? <div className="capp-empty"><span><CheckCircle2 size={30} aria-hidden /></span><strong>{status === "atraso" ? "Nenhum pagamento em atraso" : "Nenhum pagamento a vencer"}</strong><small>{status === "atraso" ? "Continue acompanhando os próximos vencimentos." : "Seus próximos pagamentos aparecerão aqui."}</small><Link href={`/cliente/pagamentos?status=${status === "atraso" ? "aberto" : "pagos"}`} className="capp-button is-secondary">{status === "atraso" ? "Ver próximos pagamentos" : "Ver histórico e recibos"}</Link></div>
+          : <div className="capp-payment-list">{visible.map((item) => <Link key={item.key} href={paymentHref(item)} className={`capp-payment-row${item.key === detail?.key ? " is-selected" : ""}`} aria-current={item.key === detail?.key ? "true" : undefined}>
+            <span className={`capp-row-icon${item.late ? " is-late" : ""}`}><ReceiptText size={20} aria-hidden /></span>
+            <span className="capp-row-main"><strong>{item.purchase.product}</strong><small>{item.purchase.store} · {item.label}</small><small className={item.late ? "capp-text-bad" : undefined}>{item.late ? "Venceu" : "Vence"} em {dayLong(item.due_on)}{proofPending.has(item.purchase.sale_id) ? " · Comprovante em análise" : ""}</small></span>
+            <span className="capp-payment-row-end"><strong className="capp-home-sensitive">{money(Number(item.amount_cents))}</strong><span>Ver e pagar <ChevronRight size={14} aria-hidden /></span></span>
+          </Link>)}</div>}
+        {status === "atraso" && late.length > 0 && <Link href="/cliente/atendimento?assunto=renegociacao" className="capp-button is-secondary">Preciso renegociar</Link>}
+      </section>
+      {items.length > 1 && <Link href="/cliente/compras" className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={20} aria-hidden /></span><span className="capp-row-main"><strong>Quer antecipar ou quitar?</strong><small>Escolha uma compra e consulte o valor para hoje.</small></span><ChevronRight size={18} aria-hidden /></Link>}
+    </>}
+
+    <details className="capp-card capp-fold"><summary><CalendarDays size={18} aria-hidden /> Calendário de vencimentos <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
+      {dueByMonth.size === 0 ? <p className="capp-muted">Nenhum pagamento em aberto.</p> : [...dueByMonth.entries()].map(([month, dueItems]) => <div key={month} className="capp-list"><div className="capp-split"><strong>{monthName(month)}</strong><span className="capp-home-sensitive">{money(dueItems.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</span></div>{dueItems.map((item) => <Link key={item.key} href={paymentHref(item)} className="capp-row"><span className="capp-row-main"><strong>{dayLong(item.due_on)}</strong><small>{item.label} · {item.purchase.product}{item.late ? " · Em atraso" : ""}</small></span><strong>{money(Number(item.amount_cents))}</strong></Link>)}</div>)}
       <a className="capp-button is-secondary" href="/api/cliente/calendario">Adicionar à agenda do celular</a>
-    </section>
-    <section className="capp-hero is-good"><span>Total pago</span><strong>{money(total)}</strong><small>{payments.length} pagamento(s) registrado(s)</small></section>
-    {payments.length > 0 && <section className="capp-card">
+    </div></details>
+    {payments.length > 0 && <details className="capp-card capp-fold"><summary><Medal size={18} aria-hidden /> Seu progresso <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
       <h2 className="capp-form-title">Pagamentos por mês</h2>
-      <div className="capp-month-bars" role="list" aria-label="Total pago por mês">{months.map(([month, cents]) => <div key={month} role="listitem" title={money(cents)}><span aria-hidden="true" style={{ height: `${Math.max(4, Math.round(cents / maxMonth * 100))}%` }} /><small><span className="sr-only">{monthName(month)}: {money(cents)}</span><span aria-hidden="true">{month.slice(5)}/{month.slice(2, 4)}</span></small></div>)}</div>
-    </section>}
-    {paidInstallments.length > 0 && <section className="capp-card">
-      <h2 className="capp-form-title">Sua pontualidade</h2>
-      <p className="capp-muted">{onTime} de {paidInstallments.length} parcela(s) pagas até o vencimento.</p>
-      <Progress large value={onTime} max={paidInstallments.length} text={`${onTime} de ${paidInstallments.length} pagas em dia`} />
-      <div className="capp-badges">{badges.map((badge) => <span key={badge.label} className={badge.done ? "is-done" : ""}>{badge.done ? <Medal size={14} className="inline" aria-hidden /> : <Lock size={14} className="inline" aria-hidden />} {badge.label}<span className="sr-only">{badge.done ? " (conquistado)" : " (ainda não)"}</span></span>)}</div>
-    </section>}
-    {payments.length === 0 ? <p className="capp-muted">Nenhum pagamento registrado ainda.</p>
-      : <PaymentHistory payments={payments.map(({ at, ...item }) => ({ ...item, day: localDay(at) }))} purchases={purchases} today={overview.today} />}
+      <div className="capp-month-bars" role="list" aria-label="Total pago por mês">{months.map(([month, cents]) => <div key={month} role="listitem" title={money(cents)}><span aria-hidden style={{ height: `${Math.max(4, Math.round(cents / maxMonth * 100))}%` }} /><small><span className="sr-only">{monthName(month)}: {money(cents)}</span><span aria-hidden>{month.slice(5)}/{month.slice(2, 4)}</span></small></div>)}</div>
+      {paidInstallments.length > 0 && <><h2 className="capp-form-title">Sua pontualidade</h2><p className="capp-muted">{onTime} de {paidInstallments.length} parcelas pagas até o vencimento.</p><Progress large value={onTime} max={paidInstallments.length} text={`${onTime} de ${paidInstallments.length} pagas em dia`} /><div className="capp-badges">{badges.map((badge) => <span key={badge.label} className={badge.done ? "is-done" : ""}>{badge.done ? <Medal size={14} className="inline" aria-hidden /> : <Lock size={14} className="inline" aria-hidden />} {badge.label}<span className="sr-only">{badge.done ? " (conquistado)" : " (ainda não)"}</span></span>)}</div></>}
+    </div></details>}
   </>;
 }

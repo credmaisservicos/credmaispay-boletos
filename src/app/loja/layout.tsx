@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "@/styles/loja-wave.css";
+import "@/styles/loja-mobile.css";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
