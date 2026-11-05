@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
+  // Public landing page of the crediário: static copy in public/site-crediario (built by scripts/build-site-crediario.py).
+  async rewrites() {
+    return [{ source: "/crediario-digital", destination: "/site-crediario/index.html" }];
+  },
   experimental: {
     // Revisiting a page (tabs, back/forward) within 30 s is instant; actions with revalidatePath and the live refresh still clear it.
     staleTimes: { dynamic: 30 },
