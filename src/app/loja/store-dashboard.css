@@ -5,7 +5,24 @@
 .store-shell .store-dashboard .store-dashboard-updated { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 12px; font-size: 12px; }
 .store-shell .store-dashboard .store-dashboard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; max-width: 470px; }
 .store-shell .store-dashboard :is(.button-primary, .button-secondary) { min-height: 44px; height: auto; text-decoration: none; line-height: 1.4; }
-.store-shell .store-dashboard .tv-link { display: inline-flex; }
+.store-shell .store-dashboard > [id] { scroll-margin-top: 96px; }
+.store-shell .store-dashboard-sections { display: flex; flex-wrap: wrap; gap: 8px; }
+.store-shell .store-dashboard-sections a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--brand); font-size: 13px; font-weight: 650; text-decoration: none; }
+.store-shell .store-dashboard-sections a:hover { background: var(--brand-soft); }
+.store-shell .store-dashboard-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.store-shell .store-dashboard-shortcuts a { display: flex; align-items: center; gap: 12px; min-height: 80px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-decoration: none; }
+.store-shell .store-dashboard-shortcuts a > svg { flex: none; color: var(--brand); }
+.store-shell .store-dashboard-shortcuts a > svg:last-child { margin-left: auto; }
+.store-shell .store-dashboard-shortcuts a:hover { border-color: var(--brand); }
+.store-shell .store-dashboard-shortcuts strong { display: block; font-size: 14px; }
+.store-shell .store-dashboard-shortcuts small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.store-shell .store-priority-filter { display: grid; gap: 8px; padding: 0 20px 20px; }
+.store-shell .store-priority-filter label { font-size: 13px; font-weight: 650; }
+.store-shell .store-priority-filter select { width: 100%; min-height: 44px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.store-shell .store-priority-filter p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.store-shell .store-priority-more { padding: 0 20px 20px; }
+.store-shell .store-priority-more button { width: 100%; }
+.store-shell .store-dashboard-news .store-dashboard-notices { padding: 0 20px 20px; }
 .store-shell .store-dashboard-attention { display: grid; gap: 12px; }
 .store-shell .store-dashboard-attention:empty { display: none; }
 .store-shell .store-dashboard-attention > :is(.info-banner, .form-error, .detail-card),
@@ -122,6 +139,12 @@
 
 @media (max-width: 760px) {
   .store-shell .store-dashboard { gap: 24px; }
+  .store-shell .store-dashboard-sections { flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
+  .store-shell .store-dashboard-sections a { flex: none; }
+  .store-shell .store-dashboard-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .store-shell .store-dashboard-shortcuts a { flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+  .store-shell .store-dashboard-shortcuts a > svg:last-child { display: none; }
+  .store-shell .store-priority-filter, .store-shell .store-priority-more { padding-inline: 16px; }
   .store-shell .store-dashboard .store-dashboard-actions { flex-direction: row; gap: 12px; }
   .store-shell .store-dashboard .store-dashboard-actions > a { flex: 1 1 auto; width: auto; min-height: 44px; }
   .store-shell .store-dashboard .store-dashboard-actions > .button-primary { flex-basis: 100%; min-height: 48px; }
@@ -144,8 +167,8 @@
 }
 
 @media (max-width: 390px) {
-  .store-shell .store-dashboard .store-dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
-  .store-shell .store-dashboard .metric-card { min-height: 130px; }
+  .store-shell .store-dashboard .metric-card { min-height: 146px; padding: 12px; }
+  .store-shell .store-dashboard .metric-value { font-size: 23px; }
   .store-shell .store-dashboard-request-data { grid-template-columns: minmax(0, 1fr); }
   .store-shell .store-dashboard-recent .panel-header { flex-wrap: wrap; }
 }

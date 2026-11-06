@@ -263,6 +263,10 @@
   .store-shell .next-step-list a { display: inline-flex; align-items: center; min-height: 48px; }
 }
 
+@media (max-width: 360px) {
+  .store-shell .mobile-tabbar > :is(a, button) { min-width: 44px; font-size: 12px; }
+}
+
 @supports (backdrop-filter: blur(16px)) {
   .store-shell .topbar, .store-shell .mobile-tabbar { background: var(--store-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 }
