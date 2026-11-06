@@ -77,6 +77,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     <section className="inbox-controls" aria-label="Filtrar pendências">
       <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>
       <FilterChips active={group || "todos"} items={[{ key: "todos", label: "Tudo", count: all.length, href: href("") }, ...Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: all.filter(item => item.group === key).length, href: href(key) }))]} />
+      <details className="inbox-search-disclosure" open={Boolean(search || newest)}>
+        <summary className="button-secondary"><Search size={16} aria-hidden="true" /> Buscar e ordenar</summary>
       <form method="get" className="inbox-search" role="search">
         {group && <input type="hidden" name="tipo" value={group} />}
         <div className="form-field"><label htmlFor="inbox-search">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" /></div>
@@ -84,6 +86,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
         <button type="submit" className="button-primary"><Search size={16} aria-hidden="true" /> Aplicar</button>
         {activeFilters && <Link className="button-secondary" href="/operador/caixa">Limpar filtros</Link>}
       </form>
+      </details>
     </section>
     {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span><Link className="button-secondary" href="/operador/conciliacao">Abrir conciliação</Link></div>}
     <section aria-labelledby="inbox-items-heading">
