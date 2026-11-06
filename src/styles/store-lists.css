@@ -44,3 +44,45 @@
 .store-shell .store-list-insights { padding: 16px 20px; }
 .store-shell .store-list-insights > p { margin-top: 16px; }
 .store-shell .store-list-page .panel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; line-height: 1.6; }
+.store-shell .store-finance-overview { display: grid; gap: 16px; }
+.store-shell .store-finance-overview > p { margin: 0; }
+.store-shell :is(.store-receivables, .store-payouts) .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 16px; }
+.store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-card { min-width: 0; padding: 20px; }
+.store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-value { font-size: clamp(24px, 2.1vw, 32px); overflow-wrap: anywhere; }
+.store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-caption { white-space: normal; line-height: 1.5; }
+.store-shell .store-receivable-chart { padding: 24px; overflow-x: auto; }
+.store-shell .store-receivable-chart .month-bars-plot { gap: 10px; height: 210px; }
+.store-shell .store-receivable-chart .month-bar { min-width: 48px; }
+.store-shell .store-receivable-months { display: grid; gap: 12px; margin: 0; padding: 0 20px 20px; list-style: none; }
+.store-shell .store-receivable-months > li { padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
+.store-shell .store-receivable-months > li[aria-current] { border-color: var(--brand); background: var(--brand-soft); }
+.store-shell .store-receivable-months h3 { margin: 0 0 16px; font-size: 16px; }
+.store-shell .store-receivable-months h3 small { font-size: 12px; font-weight: 400; }
+.store-shell .store-receivable-months dl { display: grid; gap: 12px; margin: 0; }
+.store-shell .store-receivable-months dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 14px; }
+.store-shell .store-receivable-months dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.store-shell .store-receivable-forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.store-shell .store-receivable-forecast dt { color: var(--muted); font-size: 13px; }
+.store-shell .store-receivable-forecast dd { margin: 8px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.store-shell .store-catalog-list { display: grid; gap: 20px; }
+.store-shell .store-catalog-list .product-card { padding: 24px; gap: 20px; }
+.store-shell .store-catalog-list h2 { font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.store-shell .store-catalog-list p { margin-top: 12px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.store-shell .store-catalog-list .inline-actions { margin-top: 16px; }
+.store-shell .store-stock .detail-card { display: grid; gap: 16px; padding: 24px; }
+.store-shell .store-stock #movimentar { scroll-margin-top: 96px; }
+.store-shell .store-stock fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.store-shell .store-stock .form-field { min-width: 0; }
+.store-shell .store-stock fieldset:disabled { opacity: .65; }
+@media (max-width: 1000px) {
+  .store-shell :is(.store-receivables, .store-payouts) .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .store-shell .store-receivable-forecast { grid-template-columns: minmax(0, 1fr); }
+  .store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-card { padding: 14px; }
+  .store-shell .store-catalog-list .product-card { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; gap: 16px; }
+  .store-shell .store-stock .detail-card { padding: 20px 16px; }
+  .store-shell .store-receivable-months { padding-inline: 16px; }
+  .store-shell .store-receivable-months > li { padding: 16px; }
+  .store-shell .store-receivable-chart { padding: 20px 16px; }
+}

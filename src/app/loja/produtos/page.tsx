@@ -1,3 +1,5 @@
+import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
@@ -20,7 +22,7 @@ const FILTERS = ["todos", "produtos", "servicos", "baixo", "inativos"] as const;
 const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²" : unit;
 
 /** Products and services the store sells: photo, price, installment estimate and stock at a glance. */
-export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; f?: string; categoria?: string; movimentado?: string; permissao?: string }> }) {
+export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; f?: string; categoria?: string; movimentado?: string; permissao?: string; ordem?: string; pagina?: string }> }) {
   const { client, membership } = await requireStore();
   const canEdit = membership.role === "store_admin";
   const canMove = storeCan(membership, "vender");
@@ -28,7 +30,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const filter = (FILTERS as readonly string[]).includes(params.f ?? "") ? params.f! : "todos";
   const query = (params.q ?? "").trim().toLowerCase().slice(0, 80);
   const categoryFilter = (params.categoria ?? "").slice(0, 80);
-  const [{ data: settings }, { data, error }, { data: variantRows }] = await Promise.all([
+  const [{ data: settings, error: settingsError }, { data, error }, { data: variantRows, error: variantError }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
     client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand").order("active", { ascending: false }).order("name").limit(300),
     // Every variant, page by page (the API caps a response at 1000 rows).
@@ -38,6 +40,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     ? { monthly: settings.default_addon_rate_bps, weekly: settings.default_weekly_rate_bps, fortnightly: settings.default_fortnightly_rate_bps }
     : DEFAULT_PAYMENT_RATES_BPS;
   const estimate = (product: Product) => {
+    if (settingsError) return null;
     const frequency = (PAYMENT_FREQUENCIES as readonly string[]).includes(product.payment_frequency) ? product.payment_frequency as PaymentFrequency : "monthly";
     if (Number(product.entry_cents) >= Number(product.price_cents)) return null;
     return calculateInstallmentTerms({ saleAmountCents: Number(product.price_cents), entryCents: Number(product.entry_cents), count: product.installment_count, rateBps: rates[frequency] }).installmentCents;
@@ -48,14 +51,33 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const all = ((data ?? []) as (Product & { sku: string | null; brand: string | null })[]).map((product) => ({ ...product, stock: variantStock.get(product.id) ?? Number(product.stock_qty) }));
   const isLow = (product: (typeof all)[number]) => product.active && product.track_stock && product.stock <= product.min_stock;
   const categories = [...new Set(all.map((product) => product.category).filter((value): value is string => Boolean(value)))].sort();
-  const products = all.filter((product) => (filter === "inativos" ? !product.active : filter === "todos" || product.active)
+  const filteredProducts = all.filter((product) => (filter === "inativos" ? !product.active : filter === "todos" || product.active)
     && (filter !== "produtos" || product.kind === "product") && (filter !== "servicos" || product.kind === "service") && (filter !== "baixo" || isLow(product))
     && (!categoryFilter || product.category === categoryFilter)
     && (!query || [product.name, product.sku, product.brand, product.category].some((value) => value?.toLowerCase().includes(query))));
-  const href = (f: string) => `/loja/produtos?${new URLSearchParams({ ...(f !== "todos" ? { f } : {}), ...(query ? { q: query } : {}), ...(categoryFilter ? { categoria: categoryFilter } : {}) })}`;
+  const order = ["preco-menor", "preco-maior", "estoque"].includes(params.ordem ?? "") ? params.ordem! : "nome";
+  const stockFilterUnavailable = Boolean(variantError && filter === "baixo");
+  const sorted = (stockFilterUnavailable ? [] : [...filteredProducts]).sort((a, b) => order === "preco-menor" ? Number(a.price_cents) - Number(b.price_cents)
+    : order === "preco-maior" ? Number(b.price_cents) - Number(a.price_cents)
+      : order === "estoque" && !variantError ? a.stock - b.stock : a.name.localeCompare(b.name, "pt-BR"));
+  const PAGE = 24, pages = Math.max(1, Math.ceil(sorted.length / PAGE));
+  const page = Math.min(pages, storeListPage(params.pagina));
+  const products = sorted.slice((page - 1) * PAGE, page * PAGE);
+  const link = (overrides: Record<string, string>) => {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries({ f: filter === "todos" ? "" : filter, q: query, categoria: categoryFilter, ordem: order === "nome" ? "" : order, ...overrides })) if (value) search.set(key, value);
+    return search.size ? `/loja/produtos?${search}` : "/loja/produtos";
+  };
+  const href = (f: string) => link({ f: f === "todos" ? "" : f });
   const active = all.filter((product) => product.active);
+  const activeFilters = [
+    ...(query ? [{ label: `Busca: ${query}`, href: link({ q: "" }) }] : []),
+    ...(categoryFilter ? [{ label: `Categoria: ${categoryFilter}`, href: link({ categoria: "" }) }] : []),
+    ...(filter !== "todos" ? [{ label: `Grupo: ${{ produtos: "Produtos", servicos: "Serviços", baixo: "Estoque baixo", inativos: "Inativos" }[filter]}`, href: link({ f: "" }) }] : []),
+    ...(order !== "nome" ? [{ label: `Ordenação: ${{ "preco-menor": "menor preço", "preco-maior": "maior preço", estoque: "menor estoque" }[order]}`, href: link({ ordem: "" }) }] : []),
+  ];
 
-  return <div className="page-content">
+  return <div className="page-content store-list-page store-catalog">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Produtos e planos</h1><p>Cadastre o que você vende, com fotos, características e estoque. Em &quot;Vender este&quot;, a proposta da nova solicitação já vem preenchida.</p></div>
       {canEdit && <Link className="button-primary" href="/loja/produtos/novo"><Plus size={14} /> Novo produto ou serviço</Link>}</div>
     {params.salvo && <div className="info-banner" role="status">Produto salvo.</div>}
@@ -63,60 +85,67 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro && params.erro !== "gestao" && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
-    {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos. Você pode usá-los na nova solicitação.</div>}
+    {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos.{canMove ? " Você pode usá-los na nova solicitação." : " Seu perfil permite consultar o catálogo e simular parcelas."}</div>}
     <div className="metric-grid">
-      <Metric label="Produtos ativos" value={active.filter((product) => product.kind === "product").length} icon={<Package size={16} />} href={href("produtos")} />
-      <Metric label="Serviços ativos" value={active.filter((product) => product.kind === "service").length} icon={<Wrench size={16} />} href={href("servicos")} />
-      <Metric label="Estoque baixo" value={active.filter(isLow).length} icon={<AlertTriangle size={16} />} href={href("baixo")} accent={active.some(isLow)} />
-      <Metric label="Sem estoque" value={active.filter((product) => product.track_stock && product.stock <= 0).length} icon={<PackageX size={16} />} href="/loja/produtos/estoque" />
+      <Metric label="Produtos ativos" value={error ? "—" : active.filter((product) => product.kind === "product").length} icon={<Package size={16} />} href={href("produtos")} />
+      <Metric label="Serviços ativos" value={error ? "—" : active.filter((product) => product.kind === "service").length} icon={<Wrench size={16} />} href={href("servicos")} />
+      <Metric label="Estoque baixo" value={error || variantError ? "—" : active.filter(isLow).length} icon={<AlertTriangle size={16} />} href={href("baixo")} accent={!error && !variantError && active.some(isLow)} />
+      <Metric label="Sem estoque" value={error || variantError ? "—" : active.filter((product) => product.track_stock && product.stock <= 0).length} icon={<PackageX size={16} />} href={canMove ? "/loja/produtos/estoque" : undefined} />
     </div>
-    <form className="inline-actions mb-2" action="/loja/produtos">
+    <form className="search-form" method="get" role="search" action="/loja/produtos">
       {filter !== "todos" && <input type="hidden" name="f" value={filter} />}
-      <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" defaultValue={query} placeholder="Nome, SKU, marca" maxLength={80} /></div>
+      <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca" maxLength={80} /></div>
       {categories.length > 0 && <div className="form-field"><label htmlFor="categoria">Categoria</label><select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></div>}
+      <label className="store-filter-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option></select></label>
       <button className="button-secondary" type="submit">Filtrar</button>
     </form>
     <FilterChips active={filter} items={[
-      { key: "todos", label: "Todos", href: href("todos"), count: active.length },
+      { key: "todos", label: "Todos", href: href("todos"), count: all.length },
       { key: "produtos", label: "Produtos", href: href("produtos") },
       { key: "servicos", label: "Serviços", href: href("servicos") },
-      { key: "baixo", label: "Estoque baixo", href: href("baixo"), count: active.filter(isLow).length },
+      { key: "baixo", label: "Estoque baixo", href: href("baixo"), count: variantError ? undefined : active.filter(isLow).length },
       { key: "inativos", label: "Inativos", href: href("inativos") },
     ]} />
-    {error && <ErrorNote>Não foi possível carregar os produtos.</ErrorNote>}
+    <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
+    {error && <ErrorNote retry>Não foi possível carregar os produtos.</ErrorNote>}
+    {variantError && <ErrorNote retry>Não foi possível confirmar o estoque das variações. Recarregue antes de usar o filtro ou ordenação de estoque.</ErrorNote>}
+    {settingsError && <ErrorNote retry>Não foi possível consultar as taxas para a estimativa das parcelas.</ErrorNote>}
+    {!error && !stockFilterUnavailable && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={sorted.length} />}
+    {all.length === 300 && <p className="page-footnote">Catálogo limitado aos 300 itens carregados. Busca, contagens e ordenação se referem a esses itens.</p>}
     {!error && all.length === 0 && <div className="empty-state"><Package size={20} /><p>Nenhum produto cadastrado ainda.{canEdit ? " Cadastre o que você mais vende: com o produto salvo, a proposta da solicitação sai pronta." : " Peça ao responsável da loja para cadastrar os produtos."}</p>{canEdit && <Link className="button-primary" href="/loja/produtos/novo"><Plus size={14} /> Cadastrar o primeiro</Link>}</div>}
-    {!error && all.length > 0 && products.length === 0 && <div className="empty-state"><Package size={20} /><p>Nenhum item neste filtro.</p><Link className="button-secondary" href="/loja/produtos">Ver todos</Link></div>}
-    <div className="grid gap-3 mt-3">{products.map((product) => {
+    {!error && !(variantError && filter === "baixo") && all.length > 0 && products.length === 0 && <div className="empty-state"><Package size={20} /><p>Nenhum item neste filtro.</p><Link className="button-secondary" href="/loja/produtos">Ver todos</Link></div>}
+    <div className="store-catalog-list">{products.map((product) => {
       const installment = estimate(product);
       const photo = product.photo_paths?.[0];
       return <section key={product.id} className={`detail-card product-card ${product.active ? "" : "is-muted"}`}>
         {photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
-          ? <img className="product-thumb" src={productPhotoUrl(photo)} alt="" loading="lazy" />
+          ? <img className="product-thumb" src={productPhotoUrl(photo)} alt="" loading="lazy" width={72} height={72} />
           : <span className="product-thumb product-thumb-empty" aria-hidden="true">{product.kind === "service" ? <Wrench size={20} /> : <Package size={20} />}</span>}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2>{product.name}</h2>
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
-            {product.track_stock && (product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
+            {product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span> : product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
               : product.stock <= product.min_stock ? <span className="status-pill status-pending">Estoque baixo · {product.stock} {unitShort(product.unit)}</span>
               : <span className="status-pill status-info">{product.stock} {unitShort(product.unit)}</span>)}
             {!product.active && <span className="status-pill status-cancelled">Inativo</span>}
           </div>
-          <p className="text-[12px] text-muted">{[product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ")}</p>
+          <p className="text-[12px] text-muted">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ")}</p>
           <p className="text-[12px]">{formatCents(Number(product.price_cents))} · entrada {formatCents(Number(product.entry_cents))} · {product.installment_count}x {installment !== null ? `de cerca de ${formatCents(installment)} ` : ""}{PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase()}</p>
           <div className="inline-actions mt-2">
             {product.active && <>
               <Link className="button-secondary" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`}><Calculator size={14} /> Simular</Link>
-              <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={14} /> Vender este</Link>
+              {canMove && <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={14} /> Vender este</Link>}
             </>}
-            <ActionMenu title="Ações do produto">{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
+            {(canEdit || (canMove && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
             {canMove && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
             {canEdit && <><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
-            {canEdit && <form action={toggleProduct}><input type="hidden" name="id" value={product.id} /><input type="hidden" name="active" value={product.active ? "false" : "true"} /><button className="table-link" type="submit">{product.active ? "Desativar" : "Reativar"}</button></form>}</ActionMenu>
+            {canEdit && <ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />}</ActionMenu>}
           </div>
         </div>
       </section>;
     })}</div>
+    {pages > 1 && <nav className="audit-pager" aria-label="Páginas do catálogo">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
   </div>;
 }

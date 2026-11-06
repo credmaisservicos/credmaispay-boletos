@@ -148,7 +148,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           { href: "/loja/consultas/historico", label: "Consultas feitas" }, { href: "/loja/consultas/precos", label: "Preços" }),
         // Quick quote for the customer at the counter: no CPF or documents.
         ...page("/loja/simulador", "Simular parcelas", Calculator),
-        ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, { href: "/loja/produtos/estoque", label: "Estoque" }),
+        ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }, { href: "/loja/caixa", label: "Caixa do dia" }),

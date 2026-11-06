@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchTerm } from "@/lib/queries/applications";
 import { selectByIds } from "@/lib/queries/batch";
+import { storeFilterDay } from "@/lib/store/list-filters";
 
 export const PAYOUT_FILTERS = {
   status: [
@@ -14,12 +15,13 @@ export const PAYOUT_FILTERS = {
     { key: "todas", label: "Entrada e parcelas", source: null },
     { key: "entrada", label: "Só entradas", source: "entry" },
     { key: "parcela", label: "Só parcelas", source: "installment" },
+    { key: "acordo", label: "Parcelas de acordo", source: "agreement" },
   ],
 } as const;
 
 export type PayoutFilterParams = { status?: string; origem?: string; de?: string; ate?: string };
 
-const isoDay = (value: string | undefined) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined);
+const isoDay = (value: string | undefined) => storeFilterDay(value) || undefined;
 
 /** Normalizes the payout filters from the URL (unknown values fall back to "all"). */
 export function readPayoutFilters(params: PayoutFilterParams) {
