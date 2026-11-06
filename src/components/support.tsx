@@ -175,7 +175,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
         <div className="form-field"><label htmlFor="reply-body">{ticket.status === "closed" ? "Responder (reabre o chamado)" : "Responder"}</label>{area === "operator" && <QuickReplies target="reply-body" replies={replies ?? []} />}<textarea id="reply-body" name="body" rows={4} required maxLength={4000} /></div>
         <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Enviando…"><Send size={14} aria-hidden="true" /> Enviar</PendingSubmit></div>
       </form>
-      {ticket.status !== "closed" && <div className="px-4 pb-4"><ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id }} label="Encerrar chamado" warning="Encerre quando o assunto estiver resolvido. O histórico permanece disponível e uma nova mensagem reabre o chamado." confirmLabel="Confirmo que o assunto foi resolvido" /></div>}
+      {ticket.status !== "closed" && <div className="px-4 pb-4 support-close-action"><ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id }} label="Encerrar chamado" warning="Encerre quando o assunto estiver resolvido. O histórico permanece disponível e uma nova mensagem reabre o chamado." confirmLabel="Confirmo que o assunto foi resolvido" /></div>}
     </section>
   </div>;
 }

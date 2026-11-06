@@ -62,8 +62,12 @@
 .store-shell .store-notifications .cancel-confirm { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; }
 .store-shell .store-notifications .cancel-confirm input { width: 20px; height: 20px; min-height: 20px; }
 .store-shell .store-notifications .notification-copy small { display: block; margin-top: 8px; }
+.store-shell .store-notifications .notification-batch { display: grid; gap: 16px; padding: 20px; }
+.store-shell .store-notifications .notification-batch > * { margin: 0; }
 .store-shell .store-support .support-message { max-width: 90%; min-width: 0; padding: 16px; }
 .store-shell .store-support .support-message :is(p, small) { overflow-wrap: anywhere; line-height: 1.65; }
+.store-shell .store-support #responder { display: grid; gap: 16px; margin: 0; padding: 20px; border-top: 1px solid var(--line); }
+.store-shell .store-support .support-close-action { padding: 0 20px 20px; }
 .store-shell .store-support textarea { min-height: 140px; width: 100%; font-size: 16px; }
 .store-shell .store-support .action-item .button-secondary { margin-top: 8px; }
 .store-shell .store-profile .target-form { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
