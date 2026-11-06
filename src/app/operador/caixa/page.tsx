@@ -1,84 +1,105 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, Banknote, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, ShieldAlert, Undo2 } from "lucide-react";
-import { FilterChips } from "@/components/ui";
+import { AlarmClock, ArrowRight, Banknote, ChevronLeft, ChevronRight, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, waitLabel } from "@/lib/ui/labels";
+import "./inbox.css";
 
-type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string };
-
-const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Dinheiro", meus: "Meus lembretes" };
-
+type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string };
+type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string };
+const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Financeiro", meus: "Meus lembretes" };
+const PAGE_SIZE = 30;
 const nowIso = () => new Date().toISOString();
-
-/** The verb shown on each item, so the next step is clear before opening it. */
-const ACTIONS: Record<string, string> = {
-  "Análise": "Analisar", "Análise · cliente na loja": "Analisar agora", "Repasse com falha": "Reenviar repasse", "Dinheiro a conferir": "Conferir",
-  "Pedido LGPD": "Responder", "Suporte da loja": "Responder", "Pedido do cliente": "Atender", "Mensagem na solicitação": "Responder",
-  "Devolução": "Decidir", "Cancelamento": "Decidir", "Lembrete": "Abrir",
-};
-/** Waiting for more than two days: marked in the list. */
 const isOld = (iso: string) => Date.now() - Date.parse(iso) > 2 * 24 * 60 * 60 * 1000;
+const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
-/** Everything waiting for the operator in one place, oldest first. */
-export default async function OperatorInboxPage({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
-  const { client, user } = await requireOperator();
-  const requested = (await searchParams).tipo;
-  const group = requested && GROUPS[requested] ? requested : "";
-  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: reconciliationSummary }] = await Promise.all([
-    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at").neq("status", "closed").order("last_message_at", { ascending: true }).limit(100),
+/** Pending work under the operator's own session and RLS. No action executes from this list. */
+export default async function OperatorInboxPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { client, user, membership } = await requireOperator();
+  const params = await searchParams;
+  const group = typeof params.tipo === "string" && Object.hasOwn(GROUPS, params.tipo) ? params.tipo : "";
+  const search = typeof params.q === "string" ? params.q.trim().slice(0, 160) : "";
+  const newest = params.ordem === "recentes";
+  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const results = await Promise.all([
+    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at").eq("status", "open").order("last_message_at", { ascending: true }).limit(100),
     client.from("customer_requests").select("id, customer_name, kind, message, created_at").eq("status", "open").order("created_at").limit(100),
-    client.rpc("operator_inbox_messages"),
+    client.rpc("operator_inbox_messages").limit(100),
     client.from("sale_cancellation_requests").select("id, store_id, kind, reason, created_at").eq("status", "pending").order("created_at").limit(100),
     client.from("operator_tasks").select("id, title, due_at, application_id").eq("created_by", user.id).is("done_at", null).lte("due_at", nowIso()).order("due_at").limit(100),
-    // Applications waiting for a first look, payouts the bank refused, open data-subject requests.
     client.from("applications").select("id, protocol, store_id, submitted_at, customer_waiting").eq("status", "submitted").order("submitted_at").limit(100),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("status", "failed").order("created_at").limit(100),
     client.from("lgpd_requests").select("id, kind, created_at").eq("status", "open").order("created_at").limit(100),
-    // Money exceptions that did not reconcile on their own (stuck payouts already appear as failed or in Repasses).
     client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
-    client.rpc("operator_reconciliation_summary"),
   ]);
-  const moneyExceptions = ((reconciliation ?? []) as ReconciliationRow[]).filter((row) => row.kind !== "payout_stuck");
-  const moneyToCheck = ((reconciliationSummary ?? []) as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
-  const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...(tickets ?? []).map((row) => row.store_id), ...(cancellations ?? []).map((row) => row.store_id), ...(waiting ?? []).map((row) => row.store_id), ...(failedPayouts ?? []).map((row) => row.store_id)]);
-  const storeName = new Map(stores.map((row) => [row.id, row.name]));
+  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }] = results;
+  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "repasses", "LGPD", "conciliação"];
+  const failedSources = results.flatMap((result, index) => result.error ? [sourceLabels[index]] : []);
+  const limited = results.some(result => Array.isArray(result.data) && result.data.length >= 100);
+  const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id)]);
+  if (storesError) failedSources.push("nomes das lojas");
+  const storeName = new Map(stores.map(row => [row.id, row.name]));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const all: Item[] = [
-    ...(waiting ?? []).map((row) => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Análise · cliente na loja" : "Análise", icon: <FileText size={16} />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, href: `/operador/solicitacoes/${row.id}` })),
-    ...(failedPayouts ?? []).map((row) => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Repasse com falha", icon: <Banknote size={16} />, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta da loja e reenvie.`, at: row.created_at, href: "/operador/repasses" })),
-    ...moneyExceptions.map((row) => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Dinheiro a conferir", icon: <Scale size={16} />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}` })),
-    ...(lgpd ?? []).map((row) => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={16} />, title: `Pedido de ${row.kind}`, detail: "Responda dentro do prazo legal", at: row.created_at, href: "/operador/lgpd" })),
-    ...(tickets ?? []).map((row) => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={16} />, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte?chamado=${row.id}` })),
-    ...(requests ?? []).map((row) => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={16} />, title: row.customer_name, detail: row.message.slice(0, 140), at: row.created_at, href: "/operador/atendimentos" })),
-    ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map((row) => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={16} />, title: `${row.store_name} · ${row.protocol}`, detail: row.body.slice(0, 140), at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa` })),
-    ...(cancellations ?? []).map((row) => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={16} />, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos" })),
-    ...(tasks ?? []).map((row) => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={16} />, title: row.title, detail: row.application_id ? "Ligado a uma solicitação" : "Lembrete pessoal", at: row.due_at, href: row.application_id ? `/operador/solicitacoes/${row.application_id}` : "/operador/tarefas" })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
-  const items = group ? all.filter((item) => item.group === group) : all;
-  const counts = [
-    { label: "Para analisar", value: (waiting ?? []).length, href: "/operador/fila" },
-    { label: "Suporte", value: (tickets ?? []).length, href: "/operador/suporte" },
-    { label: "Clientes", value: (requests ?? []).length, href: "/operador/atendimentos" },
-    { label: "Mensagens", value: (messages ?? []).length, href: "/operador/fila" },
-    { label: "Cancelamentos", value: (cancellations ?? []).length, href: "/operador/cancelamentos" },
-    { label: "Lembretes", value: (tasks ?? []).length, href: "/operador/tarefas" },
-    { label: "Repasses com falha", value: (failedPayouts ?? []).length, href: "/operador/repasses" },
-    { label: "Dinheiro a conferir", value: moneyToCheck, href: "/operador/conciliacao" },
-    { label: "LGPD", value: (lgpd ?? []).length, href: "/operador/lgpd" },
+    ...(waiting ?? []).map(row => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Cliente aguardando na loja" : "Análise de crédito", icon: <FileText size={20} aria-hidden="true" />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, href: `/operador/solicitacoes/${row.id}`, action: canCredit ? "Analisar solicitação" : "Ver solicitação" })),
+    ...(failedPayouts ?? []).map(row => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Repasse com falha", icon: <Banknote size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta de recebimento e a situação do repasse.`, at: row.created_at, href: "/operador/repasses", action: canFinance ? "Conferir repasses" : "Ver repasses" })),
+    ...((reconciliation ?? []) as ReconciliationRow[]).filter(row => row.kind !== "payout_stuck").map(row => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Conciliação", icon: <Scale size={20} aria-hidden="true" />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}`, action: canFinance ? "Conferir valores" : "Ver conciliação" })),
+    ...(lgpd ?? []).map(row => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={20} aria-hidden="true" />, title: `Pedido de ${row.kind}`, detail: "Consulte o pedido do titular e acompanhe o atendimento.", at: row.created_at, href: "/operador/lgpd", action: "Ver pedidos LGPD" })),
+    ...(tickets ?? []).map(row => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={20} aria-hidden="true" />, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte/${row.id}`, action: "Abrir chamado" })),
+    ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: "/operador/atendimentos", action: "Ver atendimentos" })),
+    ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
+    ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
+    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Lembrete ligado a uma solicitação" : "Lembrete pessoal", at: row.due_at, href: `/operador/tarefas#lembrete-${row.id}`, action: "Gerenciar lembrete" })),
   ];
-
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Caixa de entrada</h1><p>Tudo que espera resposta sua, do mais antigo para o mais novo.</p></div></div>
-    {counts.some((count) => count.value > 0) && <nav className="inbox-counts" aria-label="Resumo">{counts.filter((count) => count.value > 0).map((count) => <Link key={count.label} href={count.href} className={count.value ? "has-items" : ""}><strong>{count.value}</strong><span>{count.label}</span></Link>)}</nav>}
-    <FilterChips active={group || "todos"} items={[{ key: "todos", label: `Tudo · ${all.length}`, href: "/operador/caixa" }, ...Object.entries(GROUPS).map(([key, label]) => ({ key, label: `${label} · ${all.filter((item) => item.group === key).length}`, href: `/operador/caixa?tipo=${key}` }))]} />
-    {items.length === 0 ? <div className="empty-state"><Inbox size={22} /><p>Nada esperando por você.</p><Link className="table-link" href="/operador/fila">Ir para a fila de análise</Link></div>
-      : <ul className="inbox-list">{items.map((item) => <li key={item.key} className={isOld(item.at) ? "is-old" : undefined}><Link href={item.href}>
-        <span className="inbox-icon">{item.icon}</span>
-        <span className="inbox-main"><small title={formatDateTime(item.at)}>{item.kind} · {waitLabel(item.at)}</small><strong>{item.title}</strong><span>{item.detail}</span></span>
-        <span className="inbox-action">{ACTIONS[item.kind] ?? "Abrir"} →</span>
-      </Link></li>)}</ul>}
+  const query = normalized(search);
+  const filtered = all.filter(item => (!group || item.group === group) && (!query || normalized(`${item.kind} ${item.title} ${item.detail}`).includes(query)))
+    .sort((a, b) => newest ? Date.parse(b.at) - Date.parse(a.at) : Date.parse(a.at) - Date.parse(b.at));
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(pages, typeof params.pagina === "string" && /^\d{1,5}$/.test(params.pagina) ? Math.max(1, Number(params.pagina)) : 1);
+  const items = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const href = (targetGroup: string, targetPage = 1) => {
+    const next = new URLSearchParams();
+    if (targetGroup) next.set("tipo", targetGroup);
+    if (search) next.set("q", search);
+    if (newest) next.set("ordem", "recentes");
+    if (targetPage > 1) next.set("pagina", String(targetPage));
+    return `/operador/caixa${next.size ? `?${next}` : ""}`;
+  };
+  const activeFilters = Boolean(group || search || newest);
+  return <div className="page-content inbox-page">
+    <div className="page-heading"><div><p className="eyebrow">Sua operação</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div></div>
+    {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
+    <section className="inbox-controls" aria-label="Filtrar pendências">
+      <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>
+      <FilterChips active={group || "todos"} items={[{ key: "todos", label: "Tudo", count: all.length, href: href("") }, ...Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: all.filter(item => item.group === key).length, href: href(key) }))]} />
+      <form method="get" className="inbox-search" role="search">
+        {group && <input type="hidden" name="tipo" value={group} />}
+        <div className="form-field"><label htmlFor="inbox-search">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" /></div>
+        <div className="form-field"><label htmlFor="inbox-order">Ordenar por</label><select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : "antigos"}><option value="antigos">Mais antigos primeiro</option><option value="recentes">Mais recentes primeiro</option></select></div>
+        <button type="submit" className="button-primary"><Search size={16} aria-hidden="true" /> Aplicar</button>
+        {activeFilters && <Link className="button-secondary" href="/operador/caixa">Limpar filtros</Link>}
+      </form>
+    </section>
+    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span><Link className="button-secondary" href="/operador/conciliacao">Abrir conciliação</Link></div>}
+    <section aria-labelledby="inbox-items-heading">
+      <div className="inbox-list-heading"><h2 id="inbox-items-heading">{group ? GROUPS[group] : "Pendências carregadas"}</h2><p>{filtered.length} {filtered.length === 1 ? "item encontrado" : "itens encontrados"} · {newest ? "Mais recentes primeiro" : "Mais antigos primeiro"}</p></div>
+      {items.length === 0 ? <div className="inbox-empty"><Inbox size={28} aria-hidden="true" />
+        <h3>{failedSources.length ? "Sem itens disponíveis neste recorte" : activeFilters ? "Nenhum item com estes filtros" : limited ? "Nenhum item neste recorte" : "Tudo em dia por aqui"}</h3>
+        <p>{failedSources.length ? "Existem fontes indisponíveis. Tente carregar novamente antes de considerar a caixa concluída." : activeFilters ? "Ajuste a busca ou volte para todos os grupos." : limited ? "Consulte as áreas para conferir os demais registros." : "Nenhuma pendência foi encontrada nas fontes consultadas."}</p>
+        <Link className="button-secondary" href={activeFilters ? "/operador/caixa" : "/operador/fila"}>{activeFilters ? "Ver todos os grupos" : "Abrir fila de análise"}</Link>
+      </div> : <ul className="inbox-items">{items.map(item => <li key={item.key} className={`inbox-item${isOld(item.at) ? " is-old" : ""}`}>
+        <div className="inbox-item-heading"><span className="inbox-item-icon">{item.icon}</span><div className="inbox-item-copy"><p className="inbox-item-kind">{item.kind}</p><h3>{item.title}</h3></div><span className="status-pill status-info">{GROUPS[item.group]}</span></div>
+        <p className="inbox-item-description">{item.detail}</p>
+        <div className="inbox-item-footer"><div className="inbox-item-time"><Clock3 size={15} aria-hidden="true" /><div><time dateTime={item.at}>{formatDateTime(item.at)}</time><span>{waitLabel(item.at)}</span></div></div>
+          <Link href={item.href} prefetch={false} className="button-secondary" aria-label={`${item.action}: ${item.title}`}>{item.action}<ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+      </li>)}</ul>}
+      {pages > 1 && <nav className="inbox-pagination" aria-label="Páginas da caixa de entrada">{page > 1 ? <Link href={href(group, page - 1)} className="button-secondary"><ChevronLeft size={16} aria-hidden="true" /> Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link href={href(group, page + 1)} className="button-secondary">Próxima<ChevronRight size={16} aria-hidden="true" /></Link> : <span />}</nav>}
+    </section>
   </div>;
 }

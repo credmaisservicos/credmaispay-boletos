@@ -143,7 +143,10 @@ function createPreviewClient(scope: string | null, user: User) {
       const response = result ? { data: result.data, error: null } : { data: null, error: PREVIEW_ERROR };
       // Like the real builder: awaitable, or narrowed to one row with maybeSingle()/single().
       const one = async () => ({ ...response, data: Array.isArray(response.data) ? response.data[0] ?? null : response.data });
-      return Object.assign(Promise.resolve(response), { maybeSingle: one, single: one });
+      return Object.assign(Promise.resolve(response), {
+        maybeSingle: one, single: one,
+        limit: (count: number) => Promise.resolve({ ...response, data: Array.isArray(response.data) ? response.data.slice(0, count) : response.data }),
+      });
     },
     auth: {
       getUser: async () => ({ data: { user }, error: null }),

@@ -12,7 +12,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
   const head = { count: "exact" as const, head: true };
   const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, lgpd, messages, reconciliation] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
-    count(client.from("support_tickets").select("id", head).neq("status", "closed")),
+    count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
     count(client.from("operator_tasks").select("id", head).eq("created_by", userId).is("done_at", null).lte("due_at", new Date().toISOString())),

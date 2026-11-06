@@ -21,7 +21,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
     (panel === "edit" ? editTrigger : deleteTrigger).current?.focus();
     setPanel(null);
   };
-  return <li className={`reminder-card${task.overdue ? " is-due" : ""}`}>
+  return <li id={`lembrete-${task.id}`} className={`reminder-card${task.overdue ? " is-due" : ""}`}>
     <div className="reminder-card-heading">
       <span className="reminder-icon">{task.done_at ? <CircleCheck size={20} aria-hidden="true" /> : <AlarmClock size={20} aria-hidden="true" />}</span>
       <div className="reminder-copy"><h3>{task.title}</h3><p>
