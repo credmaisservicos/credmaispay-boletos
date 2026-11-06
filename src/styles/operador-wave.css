@@ -1,5 +1,9 @@
 /* Operator panel wave: reconciliation, money tables, charts and shortcuts. Loaded only by src/app/operador/layout.tsx. */
 
+.queue-admin > .saved-filters-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; max-width: 100%; padding: 10px 14px; list-style: none; cursor: pointer; text-decoration: none; }
+.queue-admin > .saved-filters-trigger .count-pill, .queue-admin > .saved-filters-trigger .saved-filters-chevron { flex-shrink: 0; }
+.queue-admin[open] > .saved-filters-trigger .saved-filters-chevron { transform: rotate(180deg); }
+
 /* Five metric cards in one row on wide screens (same breakpoints as .metric-grid). */
 @media (min-width: 851px) {
   .metric-grid.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }

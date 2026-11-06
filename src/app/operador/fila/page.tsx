@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertCircle, Clock3, Search, ShieldCheck, Store, Trash2, UserCheck } from "lucide-react";
+import { AlertCircle, ChevronDown, Clock3, Search, ShieldCheck, Store, Trash2, UserCheck } from "lucide-react";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
@@ -145,7 +145,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       </form>
       <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
       <details className="queue-admin detail-card mt-3" open={Boolean(params.salvo || params.removido || params.erro === "filtro" || savedFiltersError)}>
-        <summary className="table-link cursor-pointer">Filtros salvos ({savedFilters?.length ?? 0}/10)</summary>
+        <summary className="button-secondary saved-filters-trigger"><span>Filtros salvos</span><span className="count-pill">{savedFilters?.length ?? 0}/10</span><ChevronDown className="saved-filters-chevron" size={18} aria-hidden="true" /></summary>
         {savedFiltersError ? <p className="form-error mt-3" role="alert">Não foi possível carregar os filtros salvos.</p> : <>
           {savedFilters?.length ? <ul className="action-list mt-3">{savedFilters.map((saved) => {
             const query = normalizeSavedQueueFilter(saved.query);
