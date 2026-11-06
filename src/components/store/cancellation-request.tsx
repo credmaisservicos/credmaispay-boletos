@@ -15,11 +15,11 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, pr
     {requests.map((request) => <div key={request.id} className="status-explainer">
       <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
       {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : request.status === "withdrawn" ? `Retirado pela loja em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
-      {request.status === "pending" && <details className="mt-1"><summary className="table-link cursor-pointer">Desistir do pedido</summary>
+      {request.status === "pending" && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Desistir do pedido</summary>
         <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><button className="button-secondary" type="submit">Confirmar: retirar o pedido</button></form>
       </details>}
     </div>)}
-    {saleActive && !pending && <details className="mt-1"><summary className="table-link cursor-pointer">Pedir cancelamento ou devolução</summary>
+    {saleActive && !pending && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Pedir cancelamento ou devolução</summary>
       <form action={requestSaleCancellation} className="decision-form mt-2">
         <input type="hidden" name="sale_id" value={saleId} />
         <input type="hidden" name="back" value={back} />

@@ -59,13 +59,13 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
           <div className="min-w-0"><strong>{formatCpf(row.cpf)}</strong><small>{row.reason}</small><small>Incluído em {formatDateTime(row.created_at)}</small>
             {(openByCpf.get(row.cpf) ?? []).map((item) => <small key={item.id}>Solicitação em aberto: <Link className="table-link" href={`/operador/solicitacoes/${item.id}`}>{item.protocol}</Link></small>)}
           </div>
-          {canEdit && <details className="boleto-details shrink-0"><summary className="cursor-pointer font-semibold text-brand">Retirar</summary>
+          {canEdit && <details className="boleto-details shrink-0"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Retirar</summary>
             <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
               <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
               <button className="button-secondary" type="submit">Retirar da lista</button>
             </form></details>}
         </li>)}</ul>
-        {removed.length > 0 && <details className="px-4 pb-4"><summary className="cursor-pointer text-[12px] font-semibold text-muted">{removed.length} retirado(s)</summary>
+        {removed.length > 0 && <details className="px-4 pb-4"><summary className="cursor-pointer text-[12px] font-semibold text-muted disclosure-button">{removed.length} retirado(s)</summary>
           <ul className="action-list mt-2">{removed.map((row) => <li key={row.id} className="action-item"><div className="min-w-0"><strong>{formatCpf(row.cpf)}</strong><small>{row.reason}</small><small>Retirado em {formatDateTime(row.removed_at!)}: {row.removed_reason}</small></div></li>)}</ul>
         </details>}
       </section>

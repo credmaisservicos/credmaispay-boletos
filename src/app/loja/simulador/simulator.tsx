@@ -56,7 +56,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       </div>
       {!valid && <p className="form-error" role="alert">Informe o valor da venda (ex.: 1.500,00) e uma entrada menor que ela.</p>}
       {valid && <p className="status-explainer">A loja recebe {money.format(storeReceives / 100)} conforme o cliente paga.</p>}
-      <details className="mt-2"><summary className="table-link cursor-pointer">Como o valor é calculado</summary>
+      <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Como o valor é calculado</summary>
         <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredMaisPay: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
     </section>
     <section className="panel">
@@ -65,7 +65,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       {valid && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[420px]" aria-live="polite">
         <thead><tr><th>Parcelas</th><th>Valor da parcela</th><th>Total a prazo</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
         <tbody>{table.map((row) => <tr key={row.count}><td>{row.count}x</td><td className="font-bold">{money.format(row.installmentCents / 100)} <small className="text-muted">{unit}</small></td><td>{money.format((row.totalCents + entryCents) / 100)}</td>
-          <td className="text-right"><Link className="table-link" href={prefill(row.count)}><FilePlus2 size={12} className="mr-1 inline" />Abrir solicitação</Link></td></tr>)}</tbody>
+          <td className="text-right"><Link className="table-link action-control" href={prefill(row.count)}><FilePlus2 size={12} className="mr-1 inline" />Abrir solicitação</Link></td></tr>)}</tbody>
       </table></div>}
     </section>
   </div>;

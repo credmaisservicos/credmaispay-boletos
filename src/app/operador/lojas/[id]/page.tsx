@@ -95,7 +95,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
-      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline" href="#conta">Cadastrar agora</a></div>}
+      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href="#conta">Cadastrar agora</a></div>}
       {query.criada && <div className="info-banner">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
       {query.convite && <div className="info-banner">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
@@ -214,7 +214,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
                 <div className="inline-actions"><CopyButton value={openFee.pix_copy_paste!} label="Copiar Pix" /><small className="text-muted">Válido até {formatDateTime(openFee.charge_expires_at!)}</small></div>
               </div> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
             </>}
-            <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block">Ver todas as mensalidades da loja</a>
+            <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block action-control">Ver todas as mensalidades da loja</a>
           </section>
           <section className="detail-card" id="condicoes">
             <h2>Condições desta loja</h2>

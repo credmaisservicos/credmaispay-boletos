@@ -52,7 +52,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
           <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
             <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
           <details>
-            <summary className="capp-pill">{member.active ? "Desativar" : "Reativar"}</summary>
+            <summary className="capp-pill disclosure-button">{member.active ? "Desativar" : "Reativar"}</summary>
             <form action={coordinatorSaveSeller}>
               <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
               <input type="hidden" name="active" value={member.active ? "false" : "true"} />
@@ -61,7 +61,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
           </details>
         </div>)}</div>}
       <details className="capp-card">
-        <summary className="capp-form-title"><UserPlus size={16} className="inline" /> Adicionar vendedor</summary>
+        <summary className="capp-form-title disclosure-button"><UserPlus size={16} className="inline" /> Adicionar vendedor</summary>
         <form action={coordinatorSaveSeller} className="capp-form">
           <label htmlFor="s-name">Nome</label><input id="s-name" name="full_name" required minLength={3} maxLength={120} />
           <label htmlFor="s-email">E-mail (ele recebe o convite)</label><input id="s-email" name="email" type="email" required />

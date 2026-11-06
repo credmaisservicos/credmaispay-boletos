@@ -155,7 +155,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td role="cell" data-label="Vencimento" className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
             <td role="cell" data-label="Valor original" className="font-bold">{formatCents(item.amount_cents)}</td>
             <td role="cell" data-label="Atualizado hoje" className="finance-amount font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</td>
-            <td role="cell" className="finance-actions">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link">Abrir acordo</Link>}</td>
+            <td role="cell" className="finance-actions">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link action-control">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
       </table></div>

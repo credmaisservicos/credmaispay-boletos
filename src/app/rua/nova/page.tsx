@@ -25,7 +25,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
   const { data } = await client.rpc("field_store_list");
   const stores = (data ?? []) as { slug: string; name: string; city: string | null; state: string | null }[];
   return <>
-    <Link href="/rua" className="capp-back">Voltar</Link>
+    <Link href="/rua" className="capp-back action-control">Voltar</Link>
     <FieldForm stores={stores} />
   </>;
 }

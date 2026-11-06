@@ -79,7 +79,7 @@ export function BureauResultView({ results, names }: { results: unknown; names: 
         {lists.map((entry) => <ListTable key={entry.label} label={entry.label} rows={entry.rows} />)}
         {plain.length > 0 && <dl className="cpf-result-grid">{plain.map(([key, value]) => <div key={key}><dt>{human(key)}</dt><dd>{text(value)}</dd></div>)}</dl>}
         {typeof data === "string" && <p>{data}</p>}
-        <details className="mt-2"><summary className="text-[12px] text-muted">Ver dados completos</summary><pre className="overflow-x-auto whitespace-pre-wrap text-[11px]">{JSON.stringify(data, null, 2)}</pre></details>
+        <details className="mt-2"><summary className="text-[12px] text-muted disclosure-button">Ver dados completos</summary><pre className="overflow-x-auto whitespace-pre-wrap text-[11px]">{JSON.stringify(data, null, 2)}</pre></details>
       </>}
     </section>;
   })}</div>;

@@ -111,7 +111,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         </ul>
       </div>
       {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
-      <details className="capp-details"><summary>Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
+      <details className="capp-details"><summary className="disclosure-button">Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
       <ListenContract text={contractText.body} />
       <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
       </>}
@@ -128,7 +128,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <p className="capp-muted"><SensitiveText>{payoff.discount_cents > 0
         ? `Quitar hoje por ${money(payoff.amount_cents)} (desconto de ${money(payoff.discount_cents)} sobre ${money(payoff.original_cents)}). As parcelas que ainda vão vencer saem sem o acréscimo.`
         : `Soma das parcelas em aberto, com multa e juros das atrasadas.`}</SensitiveText></p>
-      <details className="capp-details"><summary>Ver o cálculo por parcela</summary>
+      <details className="capp-details"><summary className="disclosure-button">Ver o cálculo por parcela</summary>
         <ul className="capp-bullets">{payoff.items.map((item) => <li key={item.installment_id}>
           Parcela {item.installment_number} · vence {dayShort(item.due_on)}: <span className="sensitive-value">{money(item.amount_cents)}</span>
           {item.late_charges_cents > 0 && <> + <span className="sensitive-value">{money(item.late_charges_cents)}</span> de multa e juros</>}

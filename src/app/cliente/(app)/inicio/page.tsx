@@ -51,7 +51,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
             <span><CalendarDays size={17} aria-hidden />{featured.due_on === overview.today ? "Vence hoje" : <>{featured.late ? "Venceu" : "Vence"} em <time dateTime={featured.due_on}>{dayShort(featured.due_on)}</time></>}</span>
             <NextLink href={paymentHref(featured)} className="capp-home-hero-cta">Ver e pagar <ArrowUpRight size={18} aria-hidden /></NextLink>
           </div>
-          <Link href="/cliente/pagamentos" className="customer-dashboard-hero-link">Ver todos os pagamentos <ChevronRight size={16} aria-hidden /></Link>
+          <Link href="/cliente/pagamentos" className="customer-dashboard-hero-link action-control">Ver todos os pagamentos <ChevronRight size={16} aria-hidden /></Link>
         </> : <>
           <CheckCircle2 size={30} aria-hidden /><h2 id="customer-priority-title">Nenhum pagamento em aberto</h2>
           <p className="capp-home-hero-detail">{overview.purchases.length ? "Consulte seus recibos e acompanhe os detalhes das suas compras." : "Quando fizer uma compra, os próximos pagamentos aparecem aqui."}</p>
@@ -81,7 +81,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     </section>
 
     <section className="capp-section customer-dashboard-summary" aria-labelledby="customer-summary-title">
-      <div className="capp-section-head"><div><h2 id="customer-summary-title">Resumo do mês</h2><p className="capp-muted capp-month-label">{month.label}</p></div><Link href="/cliente/pagamentos">Ver pagamentos <ChevronRight size={16} aria-hidden /></Link></div>
+      <div className="capp-section-head"><div><h2 id="customer-summary-title">Resumo do mês</h2><p className="capp-muted capp-month-label">{month.label}</p></div><Link className="action-control" href="/cliente/pagamentos">Ver pagamentos <ChevronRight size={16} aria-hidden /></Link></div>
       <div className="capp-month-summary">
         <Link href={`/cliente/pagamentos?status=pagos&periodo=${month.period}`}><span className="capp-stat-icon is-good"><CheckCircle2 size={21} aria-hidden /></span><small>Pago neste mês</small><strong className="sensitive-value">{money(month.paid)}</strong><span className="customer-dashboard-stat-note">Pela data do pagamento registrado</span></Link>
         <Link href={`/cliente/pagamentos?status=aberto&periodo=${month.period}`}><span className="capp-stat-icon"><Wallet size={21} aria-hidden /></span><small>A vencer neste mês</small><strong className="sensitive-value">{money(month.upcoming)}</strong><span className="customer-dashboard-stat-note">Vencimentos ainda em aberto</span></Link>
@@ -91,7 +91,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
 
     <div className="customer-dashboard-details">
       <section className="capp-section capp-home-purchases" aria-labelledby="customer-purchases-title">
-        <div className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><p className="capp-muted">{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</p></div><Link href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></div>
+        <div className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><p className="capp-muted">{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</p></div><Link className="action-control" href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></div>
         {!purchases.length && <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>Sua próxima conquista começa aqui</strong><small>Quando fizer uma compra, acompanhe tudo por aqui.</small><Link href="/cliente/lojas" className="capp-button is-secondary">Conhecer lojas parceiras</Link></div>}
         <div className="capp-list">{purchases.map((purchase) => {
           const pending = items.filter((item) => item.purchase.sale_id === purchase.sale_id);

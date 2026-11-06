@@ -12,7 +12,7 @@ export default function RecoverPasswordPage() {
     <section className="auth-main"><div className="auth-card">
       <p className="eyebrow">CredMaisPay Boletos</p><h2>Esqueci minha senha</h2><p>Informe o e-mail que você usa para entrar.</p>
       <RecoverPasswordForm />
-      <Link href="/entrar" className="auth-preview-link">Voltar para entrar</Link>
+      <Link href="/entrar" className="auth-preview-link action-control">Voltar para entrar</Link>
     </div></section>
   </main>;
 }

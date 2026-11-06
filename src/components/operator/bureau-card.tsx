@@ -89,7 +89,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
       <input type="hidden" name="application_id" value={applicationId} />
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="items" value={DEEP_ITEM} />
-      <details className="cancel-details"><summary>Aprofundar (Serasa) · {(saved ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM)) ? "grátis" : formatCents(deep!.price_cents)}</summary>
+      <details className="cancel-details"><summary className="disclosure-button">Aprofundar (Serasa) · {(saved ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM)) ? "grátis" : formatCents(deep!.price_cents)}</summary>
         <div className="boleto-form">
           <p className="form-microcopy !m-0">Use só quando a consulta simples deixou dúvida: traz score Serasa, SPC e pendências (Pefin).</p>
           <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a consulta Serasa para esta análise.</label>
@@ -101,7 +101,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
       return <div key={row.id} className="mt-3 grid gap-2">
         <p className="text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}
-          {row.cached_at && <> · <strong>resultado guardado de {formatDateTime(row.cached_at)}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
+          {row.cached_at && <> · <strong>resultado guardado de {formatDateTime(row.cached_at)}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link action-control" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
         {row.status === "concluido" && <BureauResultView results={row.results} names={names} />}
       </div>;
     })}

@@ -36,7 +36,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
       </nav>
       {filter === "bons" && <p className="page-footnote px-4">Sem parcela vencida e com ao menos uma compra quitada ou {ON_TIME_MIN} parcelas pagas até o vencimento.</p>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">{raw || filter ? <>Nenhum cliente encontrado. Confira o nome ou CPF digitado, ou <Link className="table-link" href="/operador/clientes">veja todos</Link>.</> : "Nenhum cliente cadastrado ainda. Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</p>}
+      {!error && rows.length === 0 && <p className="empty-state">{raw || filter ? <>Nenhum cliente encontrado. Confira o nome ou CPF digitado, ou <Link className="table-link action-control" href="/operador/clientes">veja todos</Link>.</> : "Nenhum cliente cadastrado ainda. Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[820px]">
         <thead><tr><th>Cliente</th><th>Lojas</th><th>Compras ativas</th><th>Em aberto</th><th>Vencido</th><th><span className="screen-reader-only">Ficha</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.cpf} className={row.overdue ? "is-priority" : ""}>
@@ -47,7 +47,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
           <td>{row.purchases}</td>
           <td>{formatCents(row.open)}</td>
           <td className={row.overdue ? "font-bold text-[var(--bad)]" : ""}>{formatCents(row.overdue)}</td>
-          <td className="text-right"><Link className="table-link" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link></td>
+          <td className="text-right"><Link className="table-link action-control" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link></td>
         </tr>)}</tbody>
       </table></div>}
       {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages} · {total} cliente(s)</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}

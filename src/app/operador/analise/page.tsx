@@ -97,7 +97,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     {restriction && <div className="form-error" role="alert"><strong>CPF na lista de restrição da CredMaisPay:</strong> {restriction.reason}. É um aviso; a decisão é sua.</div>}
     {creditLimit && <div className="info-banner" role="status">Limite manual deste CPF: <strong>{formatCents(Number(creditLimit.limit_cents))}</strong>{creditLimit.reason ? ` · ${creditLimit.reason}` : ""}.</div>}
     {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
-    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
+    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
     {canCredit && <AnalysisShortcuts nextHref={nextHref} />}
     <nav className="analysis-section-links" aria-label="Seções da análise">

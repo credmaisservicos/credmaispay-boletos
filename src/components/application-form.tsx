@@ -550,7 +550,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
               {commissionRateBps > 0 && <dl>
                 <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>
               </dl>}
-              <details><summary className="cursor-pointer">Ver cálculo</summary><dl>
+              <details><summary className="cursor-pointer disclosure-button">Ver cálculo</summary><dl>
                 <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
                 <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
@@ -580,12 +580,12 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
         <DocumentChecklist items={documentItems} />
-        <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
+        <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} />}
           {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} />}
           {showDoc("bank_statement") && <div className="form-microcopy" style={{ gridColumn: "1 / -1" }}>
             <p>Extratos dos últimos 3 meses ({[1, 2, 3].map((number) => monthLabel(monthBefore(today, number))).join(", ")}). Se um único PDF tiver os 3 meses, anexe o mesmo arquivo nos três campos.</p>
-            <details><summary className="cursor-pointer font-semibold">Mudar os meses</summary><div className="inline-actions mt-2">
+            <details><summary className="cursor-pointer font-semibold disclosure-button">Mudar os meses</summary><div className="inline-actions mt-2">
               {[1, 2, 3].map((number) => <label key={number}>Extrato {number} <input className="month-input" aria-label={`Mês do extrato bancário ${number}`} type="month" name={`bank_month_${number}`} defaultValue={monthBefore(today, number)} max={monthBefore(today, 0)} required /></label>)}
             </div></details>
           </div>}

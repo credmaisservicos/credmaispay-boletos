@@ -40,7 +40,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
       footer={<div className="material-admin">
         <small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : material.audience === "store" ? `Só ${storeName.get(material.store_id ?? "") ?? "uma loja"}` : "Todas as lojas"}{material.active ? "" : " · desativado"}</small>
         <form action={setMaterialActive}><input type="hidden" name="id" value={material.id} /><input type="hidden" name="active" value={material.active ? "false" : "true"} /><button className="table-link" type="submit">{material.active ? "Tirar do painel das lojas" : "Voltar a mostrar às lojas"}</button></form>
-        <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+        <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
           <form action={updateMaterial} className="boleto-form">
             <input type="hidden" name="id" value={material.id} />
             <label>Título<input name="title" defaultValue={material.title} required minLength={3} maxLength={120} /></label>

@@ -17,7 +17,7 @@ export default async function SetPasswordPage() {
     </section>
     <section className="auth-main"><div className="auth-card">
       <p className="eyebrow">Acesso CredMaisPay</p><h2>Defina sua senha</h2><p>Depois de salvar, você poderá entrar no painel da sua loja.</p>
-      <SetPasswordForm /><Link href="/entrar" className="auth-preview-link">Voltar para entrar</Link>
+      <SetPasswordForm /><Link href="/entrar" className="auth-preview-link action-control">Voltar para entrar</Link>
     </div></section>
   </main>;
 }

@@ -198,7 +198,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {sale && sale.status === "active" && <p className="mb-3"><Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela: Pix da entrada e QR do contrato</Link></p>}
     <div className="mb-3">
         {application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
           {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
@@ -275,7 +275,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{display.overdue && !item.agreement_id && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{display.overdue && !item.agreement_id && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
             })}
           </tbody></table></div>
         </section>}
@@ -310,13 +310,13 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.{precheckOpen ? " A IA confere cada documento em segundos (só uma ajuda: não impede o envio nem decide a análise)." : ""}</p>
           {(precheckPending.length > 0 || precheckRetry.length > 0) && <PrecheckRunner pending={precheckPending} retry={precheckRetry} />}
           <div className="documents-list-light">
-            {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+            {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link action-control" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
               <small>Abrir</small>
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>)}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
-          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
+          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
             <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
             </a>)}</div>
@@ -324,7 +324,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </section>
 
         <details className="detail-card">
-          <summary className="cursor-pointer"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
+          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
           {((documentAccess ?? []) as DocumentAccess[]).length === 0 && <p className="text-xs text-muted">Nenhum acesso registrado.</p>}
           <ol className="timeline">
             {((documentAccess ?? []) as DocumentAccess[]).map((row, index) => <li key={index}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}
@@ -337,12 +337,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {decision && <RatingCard applicationId={application.id} rating={rating ?? null} />}
         <details className="detail-card">
-          <summary className="cursor-pointer"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Eventos registrados desta solicitação.</p>
+          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Eventos registrados desta solicitação.</p>
           {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}
           <ol className="timeline">
             {(events ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}
           </ol>
-          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted">Decisões anteriores</summary>
+          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">Decisões anteriores</summary>
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
         </details>

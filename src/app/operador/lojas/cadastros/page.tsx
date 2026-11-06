@@ -75,14 +75,14 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
             {ROWS.filter(([key]) => data[key] !== null && data[key] !== undefined && data[key] !== "").map(([key, label]) => <div key={key}><dt className="text-muted"><small>{label}</small></dt><dd>{key.endsWith("_cents") ? brl(data[key]) : String(data[key])}</dd></div>)}
             {address && <div><dt className="text-muted"><small>Endereço</small></dt><dd>{address}</dd></div>}
           </dl>
-          {typeof data.cnpj_card_object_path === "string" && <p className="mt-3"><a className="table-link" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a></p>}
+          {typeof data.cnpj_card_object_path === "string" && <p className="mt-3"><a className="table-link action-control" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a></p>}
           <div className="inline-actions mt-3">
             <form action={approveStoreSignup} className="inline-actions">
               <input type="hidden" name="request_id" value={request.id} />
               <label className="date-field"><span>Identificador</span><input name="slug" defaultValue={String(data.slug ?? "")} pattern="[a-z0-9-]{2,120}" required aria-label="Identificador da loja" /></label>
               <button className="button-primary" type="submit">Aprovar e criar loja</button>
             </form>
-            <details className="cancel-details"><summary>Recusar</summary>
+            <details className="cancel-details"><summary className="disclosure-button">Recusar</summary>
               <form action={rejectStoreSignup} className="boleto-form">
                 <input type="hidden" name="request_id" value={request.id} />
                 <label>Motivo<textarea name="reason" required minLength={3} maxLength={500} rows={3} /></label>
@@ -99,10 +99,10 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       <ul className="action-list px-4 pb-4">{decided.map((request) => <li key={request.id} className="action-item">
         <div className="min-w-0"><strong>{String(request.data.name ?? "Loja")}</strong>
           <small>{request.status === "approved" ? "Aprovado" : `Recusado: ${request.reason ?? ""}`}{request.reviewed_at ? ` · ${formatDateTime(request.reviewed_at)}` : ""}</small></div>
-        {request.status === "approved" && request.store_id && !inactiveStoreIds.has(request.store_id) && typeof request.data.cnpj_card_object_path === "string" && <a className="table-link" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a>}
+        {request.status === "approved" && request.store_id && !inactiveStoreIds.has(request.store_id) && typeof request.data.cnpj_card_object_path === "string" && <a className="table-link action-control" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a>}
         {typeof request.data.cnpj_card_object_path === "string" && (request.status === "rejected" || (request.status === "approved" && request.store_id && inactiveStoreIds.has(request.store_id)))
           && <form action={retryStoreSignupDocumentCleanup}><input type="hidden" name="request_id" value={request.id} /><button className="button-secondary" type="submit">Excluir cartão CNPJ</button></form>}
-        {request.store_id && <a className="table-link" href={`/operador/lojas/${request.store_id}`}>Abrir loja</a>}
+        {request.store_id && <a className="table-link action-control" href={`/operador/lojas/${request.store_id}`}>Abrir loja</a>}
       </li>)}</ul>
     </section>}
   </div>;

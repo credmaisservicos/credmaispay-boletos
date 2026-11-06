@@ -154,7 +154,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           </button>)}
           {items.length === 0 && <p className="notification-empty"><CheckCheck size={17} /> Nenhuma notificação por enquanto.</p>}
         </div>
-        <Link className="notification-enable" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</Link>
+        <Link className="notification-enable action-control" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</Link>
         {browserPermission === "default" && "Notification" in window && <button className="notification-enable" type="button" onClick={() => void enableBrowserNotifications()}>Ativar alertas do navegador</button>}
         {browserPermission === "denied" && <p className="notification-permission-note">Alertas do navegador bloqueados. As notificações continuam guardadas aqui.</p>}
       </section>}

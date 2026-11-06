@@ -15,7 +15,7 @@ export function ManualPaymentForm({ kind, id, returnTo, today, label = "Dar baix
   updatedCents?: number;
 }) {
   return <details className="boleto-details">
-    <summary className="cursor-pointer font-semibold text-brand">{label}</summary>
+    <summary className="cursor-pointer font-semibold text-brand disclosure-button">{label}</summary>
     <form action={kind === "installment" ? markInstallmentPaid : markEntryPaid} className="boleto-form">
       <input type="hidden" name={kind === "installment" ? "installment_id" : "sale_id"} value={id} />
       <input type="hidden" name="return_to" value={returnTo} />

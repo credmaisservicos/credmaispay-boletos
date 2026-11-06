@@ -1,0 +1,93 @@
+/* Native actions and disclosure triggers share one visible control style. */
+body :is(a, button).action-control,
+body summary.disclosure-button,
+body button.table-link,
+body button.underline,
+.capp-hint button.table-link,
+.capp-hint a.action-control,
+.action-item > a.table-link,
+body :is(td, .action-item, .inline-actions, .target-form, .panel-header, .search-form, .empty-state) a.table-link,
+.next-step-list a,
+.capp :is(button, a).capp-link-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--c-line, var(--line));
+  border-radius: 10px;
+  background: var(--c-card, var(--surface));
+  color: var(--c-ink, var(--ink));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  cursor: pointer;
+}
+body summary.disclosure-button { justify-content: space-between; list-style: none; }
+body summary.disclosure-button::after { flex-shrink: 0; }
+body summary.disclosure-button > p { flex-basis: 100%; margin: 0; text-align: left; }
+body summary.disclosure-button:has(> p) { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; text-align: left; }
+body summary.disclosure-button:has(> p) > p { grid-column: 1 / -1; }
+body summary.disclosure-button:has(> p)::after { grid-column: 2; grid-row: 1; }
+body summary.disclosure-button > svg { flex-shrink: 0; }
+body summary.disclosure-button::-webkit-details-marker { display: none; }
+body :is(a, button).action-control:hover,
+body summary.disclosure-button:hover,
+body button.table-link:hover:not(:disabled),
+.action-item > a.table-link:hover,
+body :is(td, .action-item, .inline-actions, .target-form, .panel-header, .search-form, .empty-state) a.table-link:hover,
+.next-step-list a:hover,
+.capp :is(button, a).capp-link-copy:hover { border-color: var(--c-brand, var(--brand)); color: var(--c-brand, var(--brand)); }
+body :is(.action-control, .disclosure-button, button.table-link):focus-visible { outline: 3px solid var(--c-brand, var(--brand)); outline-offset: 3px; }
+body button.table-link:disabled, body button.action-control:disabled { opacity: .6; cursor: not-allowed; }
+.cancel-details > summary.disclosure-button { color: var(--bad); }
+.detail-panel .demo-new-request > summary.disclosure-button { color: var(--ink); }
+details[open] > summary.disclosure-button + :not(style) { margin-top: 16px; }
+
+/* Compact utilities in tables must still keep a usable touch target. */
+body :is(button, a, summary):is(.button-primary, .button-secondary, .action-control, .disclosure-button),
+body :is(button, a).table-link { min-height: 44px !important; }
+body :is(.inline-actions, .target-form, .capp-pay-actions, .capp-offer-options) { gap: 12px; }
+body :is(.operator-shell, .store-shell, .capp) :is(.inline-actions, .target-form, .capp-pay-actions, .capp-offer-options) { gap: 12px; }
+body .action-item:has(form.inline-actions) { align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+body .action-item:has(form.inline-actions) > .min-w-0 { flex: 1 1 280px; }
+body .action-item:has(form.inline-actions) > .inline-actions { flex: 0 1 auto; max-width: 100%; }
+body .search-form > :is(input, select, button, .button-primary, .button-secondary),
+body .target-form > :is(input, select, button),
+body .search-form .date-field { min-height: 44px; height: auto; }
+body .search-form .date-field > input { min-height: 42px; }
+body :is(.search-form, .target-form) > :is(.action-control, .disclosure-button, .button-primary, .button-secondary) { white-space: normal; }
+
+/* Customer text actions need space for their labels; icon controls retain their shape. */
+.capp :is(a, button).action-control { width: fit-content; }
+.capp :is(.action-control, .disclosure-button),
+.capp-hint button.table-link,
+.capp :is(button, a).capp-link-copy { font-size: var(--c-text-sm, 14px); }
+.capp a.capp-link-button.action-control { width: auto; height: auto; min-height: 44px; border-radius: 12px; }
+body a.capp-link-button.action-control { width: fit-content; height: auto; min-height: 44px; }
+.capp :is(.capp-link-button, .capp-install-chip, .capp-sheet-close, .capp-chip) { min-width: 44px; min-height: 44px; }
+.capp .capp-install button { min-height: 44px; }
+.capp-hint:has(button.table-link, a.action-control) { flex-wrap: wrap; align-items: center; gap: 12px; }
+.capp .capp-home-hero .action-control { border-color: rgb(255 255 255 / .5); background: transparent; color: #fff; }
+.capp .capp-home-hero .action-control:hover { border-color: #fff; color: #fff; }
+.capp .capp-home-hero .action-control:focus-visible { outline-color: #fff; }
+.capp :is(.capp-faq, .capp-fold) > summary { min-height: 44px; }
+html[data-theme="contrast"] :is(.action-control, summary.disclosure-button, button.table-link) { border: 2px solid currentColor; }
+
+@media (max-width: 600px) {
+  .target-form:has(> .action-control), .target-form:has(> button.table-link) { align-items: stretch; }
+  .capp a.capp-link-button.action-control { width: 100%; }
+  body a.capp-link-button.action-control { width: 100%; }
+}

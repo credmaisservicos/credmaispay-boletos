@@ -133,7 +133,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
         <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
+        <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary className="table-link cursor-pointer disclosure-button">Mais filtros</summary><div className="search-form mt-2">
         <label className="screen-reader-only" htmlFor="queue-store">Loja</label>
         <select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="queue-min">Valor mínimo</label><input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="De R$" className="!max-w-[90px]" />
@@ -200,7 +200,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       />}
     </section>
     {(operatorCan(role, "credit") || operatorCan(role, "admin")) && <details className="queue-admin detail-card mt-3" open={Boolean(pausedUntil || params.meta || params.erro === "meta" || params.erro === "pausa")}>
-      <summary className="table-link cursor-pointer">Configurar a fila (pausa e meta de resposta)</summary>
+      <summary className="table-link cursor-pointer disclosure-button">Configurar a fila (pausa e meta de resposta)</summary>
     {operatorCan(role, "credit") && <form action={setQueuePause} className="target-form mt-3">
       <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
       <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>

@@ -66,7 +66,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
             {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
-            <details><summary className="table-link cursor-pointer">Editar</summary>
+            <details><summary className="table-link cursor-pointer disclosure-button">Editar</summary>
               <form action={updateStoreCustomerNote} className="decision-form mt-1">
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
                 <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -74,7 +74,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
                 <textarea name="body" rows={2} required maxLength={1000} defaultValue={note.body} aria-label="Texto da nota" />
                 <button className="button-secondary" type="submit">Salvar</button>
               </form></details>
-            <details><summary className="table-link cursor-pointer">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
+            <details><summary className="table-link cursor-pointer disclosure-button">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
           </div>}</li>)}</ol>
       </section>
       <section className="detail-card">
@@ -91,7 +91,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <section className="detail-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
-        <details><summary className="table-link cursor-pointer">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></li>)}</ul>
+        <details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></li>)}</ul>
       {(references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
         <input type="hidden" name="customer_id" value={customer.id} />
         <input name="name" required minLength={2} maxLength={120} placeholder="Nome" aria-label="Nome da referência" />

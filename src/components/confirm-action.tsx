@@ -13,7 +13,7 @@ export function ConfirmAction({ action, hidden, label, warning, confirmLabel, ch
   children?: ReactNode;
 }) {
   return <details className="cancel-details">
-    <summary>{label}</summary>
+    <summary className="disclosure-button">{label}</summary>
     <form action={action} className="boleto-form">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <p className="form-microcopy !m-0">{warning}</p>

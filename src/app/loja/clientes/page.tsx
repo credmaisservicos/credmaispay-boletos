@@ -45,7 +45,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         <input id="customer-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF ou celular" />
         {params.filtro && <input type="hidden" name="filtro" value={params.filtro} />}
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        <details className="w-full" open={Boolean(bairro || minSpentCents !== null)}><summary className="table-link cursor-pointer">Mais filtros</summary><div className="search-form mt-2">
+        <details className="w-full" open={Boolean(bairro || minSpentCents !== null)}><summary className="table-link cursor-pointer disclosure-button">Mais filtros</summary><div className="search-form mt-2">
         <label className="screen-reader-only" htmlFor="customer-neighborhood">Bairro</label>
         <select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="customer-spent">Comprou a partir de (R$)</label>
@@ -71,7 +71,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
             <td>{hidePhone(customer.phone)}<small>{[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}{(birthday || params.filtro === "inativos") && customer.phone.replace(/\D/g, "").length >= 10 ? <> · <a className="table-link" target="_blank" rel="noreferrer" href={`https://wa.me/55${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! A ${storeName} preparou uma condição especial para você comprar no crediário este mês. Passe aqui!` : `Olá, ${customer.full_name.split(" ")[0]}! Sentimos sua falta na ${storeName}. Temos novidades e você pode comprar no crediário de novo. Quer ver?`)}`}>WhatsApp</a></> : null}</small></td>
             <td>{info?.count ?? 0}</td>
             <td>{info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
-            <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link">Ver cliente</Link></td>
+            <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link action-control">Ver cliente</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}

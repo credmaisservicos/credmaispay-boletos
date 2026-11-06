@@ -81,7 +81,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <section className="detail-card">
       <h2>Movimentações{productFilter && byProduct.get(productFilter) ? ` · ${byProduct.get(productFilter)!.name}` : ""}</h2>
       <FilterChips active={reasonFilter || "todos"} items={[{ key: "todos", label: "Todas", href: href("") }, ...Object.entries(REASONS).map(([key, label]) => ({ key, label, href: href(key) }))]} />
-      {productFilter && <Link className="table-link" href={reasonFilter ? `/loja/produtos/estoque?motivo=${reasonFilter}` : "/loja/produtos/estoque"}>Ver de todos os produtos</Link>}
+      {productFilter && <Link className="table-link action-control" href={reasonFilter ? `/loja/produtos/estoque?motivo=${reasonFilter}` : "/loja/produtos/estoque"}>Ver de todos os produtos</Link>}
       {(movements ?? []).length === 0 ? <p className="text-muted mt-2">Nenhuma movimentação ainda.</p>
         : <div className="overflow-x-auto"><table className="data-table min-w-[560px]"><thead><tr><th>Quando</th><th>Produto</th><th>Motivo</th><th>Qtd.</th><th>Observação</th></tr></thead><tbody>
           {(movements ?? []).map((movement) => {

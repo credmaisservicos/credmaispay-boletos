@@ -47,7 +47,7 @@ export function CollectionContactForm({ saleId, installmentId, returnTo, today, 
   saleId: string; installmentId?: string; returnTo: string; today: string; compact?: boolean;
 }) {
   return <details className="boleto-details">
-    <summary className="cursor-pointer font-semibold text-brand">{compact ? "Registrar contato" : <><PhoneCall size={13} className="mr-1 inline" />Registrar contato de cobrança</>}</summary>
+    <summary className="cursor-pointer font-semibold text-brand disclosure-button">{compact ? "Registrar contato" : <><PhoneCall size={13} className="mr-1 inline" />Registrar contato de cobrança</>}</summary>
     <CollectionContactFields saleId={saleId} installmentId={installmentId} returnTo={returnTo} today={today} channels={CONTACT_CHANNELS} outcomes={CONTACT_OUTCOMES} />
   </details>;
 }

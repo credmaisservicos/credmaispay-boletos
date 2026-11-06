@@ -96,7 +96,7 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
               </tr>;
             })}</tbody>
           </table></div>}
-          {active.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-brand">Ver todas as parcelas ({active.length})</summary>
+          {active.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-brand disclosure-button">Ver todas as parcelas ({active.length})</summary>
             <div className="overflow-x-auto"><table className="installment-table mt-2 min-w-[560px]"><thead><tr><th>Compra</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
               <tbody>{[...active].sort((a, b) => a.due_on.localeCompare(b.due_on)).map((row) => <tr key={`${row.sale_id}-${row.installment_number}`}>
                 <td>{saleApp.get(row.sale_id)?.protocol}</td><td>{row.installment_number}</td><td>{formatDay(row.due_on)}</td><td>{formatCents(Number(row.amount_cents))}</td>

@@ -76,17 +76,17 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
         <input type="hidden" name="status" value={status} />
         <label htmlFor="payment-month">Mês de vencimento</label>
         <div className="capp-pay-actions"><input key={period ?? "all"} id="payment-month" type="month" name="periodo" defaultValue={period ?? ""} /><button type="submit" className="capp-button is-secondary">Filtrar</button></div>
-        {period && <p className="capp-muted">{monthName(period)} · <Link href={`/cliente/pagamentos?status=${status}`}>Ver todo o período</Link></p>}
+        {period && <p className="capp-muted">{monthName(period)} · <Link className="action-control" href={`/cliente/pagamentos?status=${status}`}>Ver todo o período</Link></p>}
       </form>
       {detail && <section className="capp-section capp-payment-detail" id="detalhe" aria-label="Detalhes do pagamento">
-        <Link className="capp-back-link" href={`/cliente/pagamentos?status=${status}${periodQuery}`}><ChevronLeft size={17} aria-hidden /> Voltar à lista</Link>
+        <Link className="capp-back-link action-control" href={`/cliente/pagamentos?status=${status}${periodQuery}`}><ChevronLeft size={17} aria-hidden /> Voltar à lista</Link>
         <PayCard key={detail.key} title={detail.label} subtitle={`${detail.purchase.product} · ${detail.purchase.store}`} due_on={detail.due_on} amount_cents={detail.amount_cents}
           state={detail.late ? "late" : "open"} lateDays={detail.late ? daysLate(detail.due_on, overview.today) : undefined}
           boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} pix={detail.pix} today={overview.today}
           pixFor={detail.number ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
           saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)}
           lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps } : undefined} />
-        <Link className="capp-back-link" href={`/cliente/compras/${detail.purchase.sale_id}`}>Ver compra e contrato <ChevronRight size={17} aria-hidden /></Link>
+        <Link className="capp-back-link action-control" href={`/cliente/compras/${detail.purchase.sale_id}`}>Ver compra e contrato <ChevronRight size={17} aria-hidden /></Link>
       </section>}
       <section className="capp-section" aria-label={status === "atraso" ? "Pagamentos em atraso" : "Próximos pagamentos"}>
         <div className="capp-list-summary"><span>{status === "atraso" ? "Total em atraso" : "Total a vencer"}</span><strong className="sensitive-value">{money(visible.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div>

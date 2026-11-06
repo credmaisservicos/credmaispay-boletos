@@ -74,9 +74,9 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             <select id="store-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>Ordenar: {label}</option>)}</select>
             <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
           </form>
-          {incomplete > 0 && filter.key !== "incompleto" && <div className="info-banner" role="status">{incomplete === 1 ? "1 loja está com o cadastro incompleto." : `${incomplete} lojas estão com o cadastro incompleto.`} <Link className="table-link" href={hrefFor("incompleto")}>Ver quais</Link></div>}
+          {incomplete > 0 && filter.key !== "incompleto" && <div className="info-banner" role="status">{incomplete === 1 ? "1 loja está com o cadastro incompleto." : `${incomplete} lojas estão com o cadastro incompleto.`} <Link className="table-link action-control" href={hrefFor("incompleto")}>Ver quais</Link></div>}
           <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
-          {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda. <Link className="table-link" href="/operador/lojas/nova">Cadastrar loja</Link></p>}
+          {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda. <Link className="table-link action-control" href="/operador/lojas/nova">Cadastrar loja</Link></p>}
           {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
           <div className="store-list">
             {visible.map((store) => {

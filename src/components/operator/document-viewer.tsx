@@ -57,7 +57,7 @@ export function DocumentViewer({ documents }: { documents: ViewerDocument[] }) {
       {current.mime.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
         ? <img src={`/api/documentos/${current.id}`} alt={current.label} style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top", transition: "transform .15s" }} />
-        : <object data={`/api/documentos/${current.id}`} type="application/pdf" aria-label={current.label}><a className="table-link" href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
+        : <object data={`/api/documentos/${current.id}`} type="application/pdf" aria-label={current.label}><a className="table-link action-control" href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
     </div>
     <p className="doc-viewer-hint">Teclado: ← → troca de documento, + e − dão zoom, R gira a imagem.</p>
   </div>;

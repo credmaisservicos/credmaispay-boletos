@@ -46,7 +46,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
       <input type="hidden" name="status" value={status} /><button type="submit">Buscar</button>
     </Form>
     <nav className="capp-segments" aria-label="Filtrar compras">{[{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }].map((tab) => <Link key={tab.id} href={`/cliente/compras?${new URLSearchParams({ status: tab.id, ...(q ? { q } : {}) })}`} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
-    {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
+    {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link className="action-control" href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
     {shown.length > 0 ? <div className="capp-list">{shown.map(card)}</div> : <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>{overview.purchases.length ? "Nenhuma compra encontrada" : "Nenhuma compra ainda"}</strong><small>{overview.purchases.length ? "Tente outro produto, loja ou filtro." : "Suas compras no crediário aparecerão aqui."}</small><Link href={overview.purchases.length ? "/cliente/compras" : "/cliente/lojas"} className="capp-button is-secondary">{overview.purchases.length ? "Ver todas as compras" : "Conhecer lojas parceiras"}</Link></div>}
   </>;
 }

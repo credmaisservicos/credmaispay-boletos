@@ -60,7 +60,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
             <div className="goal-head"><strong>{person.user_id ? personName(person.email) : person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
             <div className="progress-line"><span style={{ width: `${pct(goal)}%` }} /></div>
             <form action={saveGoal} className="goal-form">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<input name="target" inputMode="decimal" placeholder="Meta em R$" defaultValue={goal ? (Number(goal.target_cents) / 100).toFixed(2).replace(".", ",") : ""} /><button className="button-secondary" type="submit">Salvar</button></form>
-            {goal && <details className="mt-1"><summary className="table-link cursor-pointer">Remover meta</summary><form action={deleteGoal} className="mt-1">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<button className="table-link" type="submit">Confirmar exclusão</button></form></details>}
+            {goal && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Remover meta</summary><form action={deleteGoal} className="mt-1">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<button className="table-link" type="submit">Confirmar exclusão</button></form></details>}
           </li>;
         })}
       </ul>

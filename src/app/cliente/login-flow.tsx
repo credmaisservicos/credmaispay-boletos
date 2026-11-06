@@ -121,7 +121,7 @@ export function LoginFlow() {
       <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} /> Receber link no WhatsApp</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
-      <p className="capp-hint">Ainda não é cliente? <a className="table-link" href="/lojas">Veja as lojas parceiras</a></p>
+      <p className="capp-hint">Ainda não é cliente? <a className="table-link action-control" href="/lojas">Veja as lojas parceiras</a></p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>
     : <form ref={codeForm} onSubmit={verify} className="capp-form">

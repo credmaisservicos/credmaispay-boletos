@@ -110,7 +110,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td>{formatDay(job.scheduled_on)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>
             <td className="text-muted">{job.last_error_code ? <code className="text-[11px]">{job.last_error_code}</code> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : "—"}</td>
-            <td>{installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link">Abrir carnê</Link>}</td>
+            <td>{installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link action-control">Abrir carnê</Link>}</td>
             <td>{job.status === "failed" && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}</td>
           </tr>;
         })}

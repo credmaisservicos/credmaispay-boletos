@@ -41,14 +41,14 @@ export function AgreementCard({ agreement, area, applicationId, today, policy }:
           <td className="font-bold">{formatCents(item.amount_cents)}{updated ? <small>atualizado {formatCents(updated)}</small> : null}</td>
           <td>{item.status === "paid" ? <span className="status-pill status-approved"><CheckCircle2 size={11} className="mr-1 inline" />Paga{item.paid_at ? ` ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span> : item.status === "cancelled" ? <span className="status-pill status-review">Cancelada</span> : <span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "Em aberto"}</span>}{href && <small><a className="table-link" href={href} target="_blank" rel="noreferrer">boleto</a></small>}</td>
           {area === "operator" && <td>{item.status === "open" && agreement.status === "active" && <div className="grid gap-1">
-            <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Dar baixa</summary><form action={markAgreementInstallmentPaid} className="boleto-form">
+            <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Dar baixa</summary><form action={markAgreementInstallmentPaid} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
               <label>Valor recebido (R$, opcional)<input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder={((updated ?? item.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>
               <label>Observação<input name="note" maxLength={300} /></label>
               <button className="button-primary !min-h-9" type="submit">Confirmar pagamento</button>
             </form></details>
-            {!href && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
+            {!href && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" required /></label>
               <label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label>

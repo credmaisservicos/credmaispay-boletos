@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ThemeSync } from "@/components/theme-sync";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
 import "./globals.css";
+import "@/styles/action-controls.css";
 
 export const metadata: Metadata = {
   title: "CredMaisPay Boletos",

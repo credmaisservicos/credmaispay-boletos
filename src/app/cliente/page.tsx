@@ -25,7 +25,7 @@ export default async function CustomerLoginPage() {
       <h1>Entre no seu crediário</h1>
       <p>Veja parcelas, pague boletos, aceite o contrato e fale com a CredMaisPay. Sem senha: você entra com um código.</p>
       <LoginFlow />
-      {customerDemoEnabled() && <a href="/cliente/demonstracao" className="capp-link-button">Ver demonstração (dados fictícios, sem login)</a>}
+      {customerDemoEnabled() && <a href="/cliente/demonstracao" className="capp-link-button action-control">Ver demonstração (dados fictícios, sem login)</a>}
       <p className="capp-footnote"><ShieldCheck size={13} /> Acesso pessoal. <Link href="/termos">Termos</Link> · <Link href="/privacidade">Privacidade</Link></p>
     </section>
   </main>;

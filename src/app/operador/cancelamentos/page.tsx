@@ -50,7 +50,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
       return <section key={row.id} className="detail-card">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h2><Undo2 size={15} className="mr-1 inline" />{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</h2>
-            <p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</p></div>
+            <p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</p></div>
           <span className={`status-pill ${row.status === "pending" ? "status-pending" : row.status === "approved" ? "status-approved" : row.status === "withdrawn" ? "status-review" : "status-rejected"}`}>{row.status === "pending" ? "Pendente" : row.status === "approved" ? "Aprovado" : row.status === "withdrawn" ? "Retirado pela loja" : "Recusado"}</span>
         </div>
         <p className="decision-reason mt-2">{row.reason}</p>

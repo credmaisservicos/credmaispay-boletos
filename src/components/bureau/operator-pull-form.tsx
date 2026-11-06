@@ -21,7 +21,7 @@ export function OperatorPullForm({ applicationId, back, items, defaults, savedSe
         onChange={(event) => setChosen((current) => event.target.checked ? [...current, item.code] : current.filter((code) => code !== item.code))} />
       <span>{item.name} <small className="text-muted">{freeItems.includes(item.code) ? "guardado · grátis" : money(item.price_cents)}</small></span>
     </label>)}</div>
-    <details className="cancel-details"><summary>Puxar consulta</summary>
+    <details className="cancel-details"><summary className="disclosure-button">Puxar consulta</summary>
       <div className="boleto-form">
         <p className="form-microcopy !m-0">Custo estimado no provedor: <strong>{money(cost)}</strong>{allSaved ? " (usa o resultado guardado)" : ", pago pela CredMaisPay"}. Usa o CPF do cliente desta solicitação.</p>
         <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a consulta para análise de crédito.</label>

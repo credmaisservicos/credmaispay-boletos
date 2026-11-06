@@ -34,7 +34,7 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
   const part = Math.floor(Math.max(0, total - entryCents) / parts);
 
   return <details className="cancel-details">
-    <summary><Handshake size={13} className="mr-1 inline" />Renegociar parcelas (acordo)</summary>
+    <summary className="disclosure-button"><Handshake size={13} className="mr-1 inline" />Renegociar parcelas (acordo)</summary>
     <form action={action} className="boleto-form">
       <input type="hidden" name="sale_id" value={saleId} />
       <input type="hidden" name="application_id" value={applicationId} />

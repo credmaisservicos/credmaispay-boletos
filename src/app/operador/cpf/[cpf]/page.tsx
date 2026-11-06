@@ -61,7 +61,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           {(notes ?? []).length === 0 && <p className="status-explainer">Nenhuma nota ainda.</p>}
           <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span>
             {note.created_by === user.id && <div className="inline-actions">
-              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
                 <form action={updateOperatorCustomerNote} className="boleto-form"><input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="id" value={note.id} /><textarea name="body" rows={2} required maxLength={2000} defaultValue={note.body} aria-label="Nota" /><button className="button-primary !min-h-9" type="submit">Salvar nota</button></form>
               </details>
               <ConfirmAction action={deleteOperatorCustomerNote} hidden={{ cpf, id: note.id }} label="Excluir" warning="A nota é apagada da ficha." confirmLabel="Confirmo a exclusão da nota" />

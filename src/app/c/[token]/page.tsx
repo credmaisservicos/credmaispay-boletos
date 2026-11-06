@@ -65,7 +65,7 @@ function PayOptions({ title, amount, boleto, line, late }: { title: string; amou
   if (!boleto && !line) return null;
   return <>
     <div className="inline-actions">{boleto && <a className="button-primary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {late ? "Abrir boleto (2ª via)" : "Abrir boleto"}</a>}{line && <CopyButton value={line} label="Copiar linha digitável" />}</div>
-    {line && barcodeFromLine(line) && <details className="capp-barcode-box"><summary>Código de barras (lotérica)</summary><BoletoBarcode line={line} /></details>}
+    {line && barcodeFromLine(line) && <details className="capp-barcode-box"><summary className="disclosure-button">Código de barras (lotérica)</summary><BoletoBarcode line={line} /></details>}
     <ShareBoleto title={`${title} · ${formatCents(amount)}`} line={line} url={boleto} />
   </>;
 }
@@ -110,11 +110,11 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       {contract.status === "accepted"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at!))}.</p>
         : <p>Leia o termo e confirme o aceite. Ele formaliza a compra no crediário.</p>}
-      <details open={contract.status !== "accepted"} className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand">Texto do contrato</summary>
+      <details open={contract.status !== "accepted"} className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand disclosure-button">Texto do contrato</summary>
         <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{contract.body}</pre>
       </details>
       {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
-      <p className="mt-2"><a className="table-link" href={`/c/${token}/contrato`}>Baixar o contrato em PDF</a></p>
+      <p className="mt-2"><a className="table-link action-control" href={`/c/${token}/contrato`}>Baixar o contrato em PDF</a></p>
     </section>}
 
     {paid.length > 0 && <section className="portal-card">

@@ -42,7 +42,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
         <strong className="capp-hero-title">Compre no crediário</strong>
         <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredMaisPay analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
       </section>
-      {products.length > 0 && <section className="capp-section"><div className="capp-section-head"><h2>Produtos no crediário</h2><a href={`/simular/${slug}`}>Simular parcelas</a></div>
+      {products.length > 0 && <section className="capp-section"><div className="capp-section-head"><h2>Produtos no crediário</h2><a className="action-control" href={`/simular/${slug}`}>Simular parcelas</a></div>
         <div className="capp-chips">{products.slice(0, 12).map((product) => <span key={product.name} className="capp-chip">{product.name} · {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(product.price_cents) / 100)}</span>)}</div></section>}
       {referrer && <p className="capp-muted">Indicação de {referrer}</p>}
       <SelfServiceForm slug={slug} storeName={store.name} source={ref} referral={referrer ? code : ""} />

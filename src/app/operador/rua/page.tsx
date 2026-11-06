@@ -34,7 +34,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     <div className="min-w-0"><strong>{agent.name}{agent.kind === "coordinator" ? " · Coordenador" : ""}{agent.active ? "" : " (inativo)"}</strong>
       <small>Este mês: {agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe · vendedores que ele adicionar: ${pct(agent.seller_rate_bps)}%` : ""}</small>
       <small>A pagar: <strong>{formatCents(Number(agent.pending_cents))}</strong>{Number(agent.late_customers) > 0 ? ` · ${agent.late_customers} cliente(s) em atraso` : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
-      {canAdmin && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand">Alterar</summary>
+      {canAdmin && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand disclosure-button">Alterar</summary>
         <form action={saveFieldAgent} className="inline-actions mt-1 flex-wrap">
           <input type="hidden" name="user_id" value={agent.id} /><input type="hidden" name="kind" value={agent.kind} /><input type="hidden" name="coordinator_id" value={agent.coordinator_id ?? ""} />
           <input name="full_name" defaultValue={agent.name} required aria-label="Nome" />

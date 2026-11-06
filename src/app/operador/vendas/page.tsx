@@ -32,11 +32,11 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
         <label className="date-field"><span>De</span><input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} /></label>
         <label className="date-field"><span>Até</span><input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
-        {params.toString() && <Link className="table-link" href="/operador/vendas">Limpar</Link>}
+        {params.toString() && <Link className="table-link action-control" href="/operador/vendas">Limpar</Link>}
       </form>
       <div className="panel-header !pt-0"><div><p>{total} venda(s) · página {page} de {pages}</p></div></div>
       {error && <ErrorNote retry>Não foi possível carregar as vendas.</ErrorNote>}
-      {!error && rows.length === 0 && <p className="empty-state">{params.toString() ? <>Nenhuma venda com estes filtros. <Link className="table-link" href="/operador/vendas">Limpar filtros</Link></> : "Nenhuma venda concluída ainda."}</p>}
+      {!error && rows.length === 0 && <p className="empty-state">{params.toString() ? <>Nenhuma venda com estes filtros. <Link className="table-link action-control" href="/operador/vendas">Limpar filtros</Link></> : "Nenhuma venda concluída ainda."}</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
         <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Venda</th><th>Parcelas</th><th>Em aberto</th><th>Situação</th><th>Data</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className={row.overdueCount ? "is-priority" : ""}>

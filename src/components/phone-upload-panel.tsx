@@ -122,7 +122,7 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
       <div><strong>{qr ? "Aponte a câmera do celular para o QR code" : "Link para enviar os documentos"}</strong>
         <p className="form-microcopy">Abra o link, tire a foto de cada documento e ela aparece aqui na hora. Vale 30 minutos.</p>
         <p className="form-microcopy"><strong>{count ? `${count} documento(s) recebido(s) pelo celular.` : "Aguardando as fotos…"}</strong></p>
-        <a className="table-link" href={url} target="_blank" rel="noreferrer">Abrir o link neste aparelho</a></div>
+        <a className="table-link action-control" href={url} target="_blank" rel="noreferrer">Abrir o link neste aparelho</a></div>
     </div>}
     {(message || (mode === "phone" && pollMessage)) && <p className="form-error" role="alert">{message || pollMessage}</p>}
   </div>;

@@ -17,7 +17,7 @@ export function DocumentPreview({ id, mime }: { id: string; mime: string }) {
       {mime.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
         ? <img src={`/api/documentos/${id}`} alt="Pré-visualização do documento" />
-        : <object data={`/api/documentos/${id}`} type="application/pdf" aria-label="Pré-visualização do PDF"><a className="table-link" href={`/api/documentos/${id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
+        : <object data={`/api/documentos/${id}`} type="application/pdf" aria-label="Pré-visualização do PDF"><a className="table-link action-control" href={`/api/documentos/${id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
     </div>}
   </>;
 }

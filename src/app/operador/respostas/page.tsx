@@ -26,7 +26,7 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
     </section>
     {!error && !data?.length && <p className="empty-state mt-3">Nenhuma resposta pronta ainda. Crie a primeira acima; ela aparece para toda a equipe.</p>}
     <div className="grid gap-3 mt-3">{(data ?? []).map((reply) => <section key={reply.id} className="detail-card">
-      <details><summary className="cursor-pointer"><strong>{reply.title}</strong> <small className="text-brand">(toque para editar)</small><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p></summary>
+      <details><summary className="cursor-pointer disclosure-button"><strong>{reply.title}</strong> <small className="text-brand">(toque para editar)</small><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p></summary>
         <form action={saveReplyTemplate} className="decision-form mt-2">
           <input type="hidden" name="id" value={reply.id} />
           <div className="form-field"><label>Título</label><input name="title" defaultValue={reply.title} required minLength={2} maxLength={80} /></div>

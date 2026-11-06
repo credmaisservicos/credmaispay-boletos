@@ -58,7 +58,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       <Metric label="Já repassado" value={formatCents(total(["completed"]))} note={`${count(["completed"])} repasse(s) concluído(s)`} icon={<CheckCircle2 size={16} />} />
       <Metric label="Conta de recebimento" value={store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={store?.payout_destination ? `${maskDestination(store.payout_destination)} · para trocar, fale com a CredMaisPay` : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} href="/loja/suporte" />
     </section>
-    <p className="mb-3"><Link className="table-link" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
+    <p className="mb-3"><Link className="table-link action-control" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{filtering ? `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}${filterCount > payouts.length ? ` · mostrando os ${payouts.length} mais recentes` : ""}` : "Até 500 repasses mais recentes"}</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
@@ -93,7 +93,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           <p>Gerado em {formatDateTime(payout.created_at)}</p>
-          <details><summary>Detalhes do repasse</summary><dl>
+          <details><summary className="disclosure-button">Detalhes do repasse</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
             <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>

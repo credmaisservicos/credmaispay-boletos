@@ -58,7 +58,7 @@ export function PaymentHistory({ payments, purchases, today }: { payments: Payme
     {shown.length === 0 && <p className="capp-muted">Nenhum pagamento neste filtro.</p>}
     <div className="capp-list">{shown.map((item) => <div key={item.key} className="capp-row">
       <span className="capp-row-icon is-good"><CheckCircle2 size={18} aria-hidden /></span>
-      <span className="capp-row-main"><strong>{item.label}</strong><small>{item.product} · {item.day ? dayLong(item.day) : "Data não informada"}</small><a className="table-link capp-receipt-link" href={`/api/cliente/documento?tipo=recibo&compra=${item.saleId}&${item.receipt}`}><Receipt size={16} className="inline" aria-hidden /> Baixar recibo</a></span>
+      <span className="capp-row-main"><strong>{item.label}</strong><small>{item.product} · {item.day ? dayLong(item.day) : "Data não informada"}</small><a className="table-link capp-receipt-link action-control" href={`/api/cliente/documento?tipo=recibo&compra=${item.saleId}&${item.receipt}`}><Receipt size={16} className="inline" aria-hidden /> Baixar recibo</a></span>
       <strong className="sensitive-value">{money(item.cents)}</strong>
     </div>)}</div>
   </section>;

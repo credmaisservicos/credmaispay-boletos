@@ -70,7 +70,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>
             <td className="text-muted">{formatDateTime(row.submitted_at ?? row.created_at)}</td>
-            <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className="table-link">Abrir</Link></td>
+            <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className="table-link action-control">Abrir</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}

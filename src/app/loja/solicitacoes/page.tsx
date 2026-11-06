@@ -127,7 +127,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
         {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem || atStore) && <IntentLink className="button-secondary" href={hrefFor(group.key, false)}>Limpar</IntentLink>}
         <details className="!basis-full" open={Boolean(from || to || params.min || params.max || params.quem || params.ordem || !CHIPS.includes(group.key))}>
-        <summary className="cursor-pointer text-[11px] font-semibold text-muted">Mais filtros</summary>
+        <summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">Mais filtros</summary>
         <div className="search-form !px-0 !pb-0 mt-2">
         <label className="screen-reader-only" htmlFor="store-status">Situação</label>
         <select id="store-status" name="status" defaultValue={group.key}>{[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.key === "todas" ? "Todas as situações" : item.label}</option>)}</select>

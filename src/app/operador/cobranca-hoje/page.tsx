@@ -94,7 +94,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       <small className="text-muted">Mensagem com as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</small>
     </form>}
     {error && <ErrorNote retry>Não foi possível montar a fila de cobrança.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">Ninguém para contatar hoje. Promessas futuras e acordos ativos ficam fora desta lista. <Link className="table-link" href="/operador/vencidas">Ver todas as vencidas</Link></p>}
+    {!error && rows.length === 0 && <p className="empty-state">Ninguém para contatar hoje. Promessas futuras e acordos ativos ficam fora desta lista. <Link className="table-link action-control" href="/operador/vencidas">Ver todas as vencidas</Link></p>}
     <ol className="collect-list">{rows.map((row, index) => {
       const phone = row.phone.replace(/\D/g, "");
       const items = bySale.get(row.sale_id) ?? [];
@@ -118,7 +118,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         </div>
         {canSend && <CollectionContactForm compact saleId={row.sale_id} installmentId={items[0]?.id} returnTo="/operador/cobranca-hoje" today={today} />}
         <details className="collect-details">
-          <summary>Parcelas, baixa manual e acordo</summary>
+          <summary className="disclosure-button">Parcelas, baixa manual e acordo</summary>
           <ul className="collect-installments">{items.map((item) => {
             const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, policy);
             return <li key={item.id}>

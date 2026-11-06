@@ -24,10 +24,10 @@ export default async function StoreBoardPage({ searchParams }: { searchParams: P
       <p className="text-[11px] text-muted">{post.pinned ? <Pin size={12} className="mr-1 inline" /> : null}{post.created_by === user.id ? "Você" : emailOf.get(post.created_by) ?? "Equipe"} · {formatDateTime(post.created_at)}</p>
       <p className="mt-1 whitespace-pre-wrap text-[14px]">{post.body}</p>
       {(post.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions mt-1">
-        <details><summary className="table-link cursor-pointer"><Pencil size={12} className="mr-1 inline" />Editar</summary>
+        <details><summary className="table-link cursor-pointer disclosure-button"><Pencil size={12} className="mr-1 inline" />Editar</summary>
           <form action={updateBoardPost} className="decision-form mt-1"><input type="hidden" name="id" value={post.id} /><textarea name="body" rows={3} required maxLength={1000} defaultValue={post.body} aria-label="Texto do recado" /><button className="button-secondary" type="submit">Salvar</button></form></details>
         {membership.role === "store_admin" && <form action={setBoardPostPinned}><input type="hidden" name="id" value={post.id} /><input type="hidden" name="pinned" value={post.pinned ? "no" : "yes"} /><button className="table-link" type="submit">{post.pinned ? <PinOff size={12} className="mr-1 inline" /> : <Pin size={12} className="mr-1 inline" />}{post.pinned ? "Desafixar" : "Fixar no topo"}</button></form>}
-        <details><summary className="table-link cursor-pointer"><Trash2 size={12} className="mr-1 inline" />Apagar</summary>
+        <details><summary className="table-link cursor-pointer disclosure-button"><Trash2 size={12} className="mr-1 inline" />Apagar</summary>
           <form action={deleteBoardPost} className="mt-1"><input type="hidden" name="id" value={post.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
       </div>}
     </article>)}</div>}

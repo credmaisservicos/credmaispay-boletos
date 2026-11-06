@@ -24,7 +24,7 @@ export function PixCode({ copyPaste, expiresAt, item, poll, regenerate }: {
     </> : <>
       <div className="capp-pay-actions"><CopyButton value={copyPaste} label="Copiar Pix copia e cola" className="capp-button" fallback remember={item} /></div>
       <p className="capp-pay-hint">No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. Válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}.</p>
-      <details className="capp-details"><summary>Mostrar QR code para outro aparelho</summary><PixQr value={copyPaste} /></details>
+      <details className="capp-details"><summary className="disclosure-button">Mostrar QR code para outro aparelho</summary><PixQr value={copyPaste} /></details>
     </>}
     <PixPoll automatic={poll} />
   </>;

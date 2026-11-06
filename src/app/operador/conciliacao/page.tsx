@@ -61,7 +61,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           <td>{row.kind === "payout_stuck"
             ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
             : canFinance
-              ? <details className="cancel-details recon-review"><summary>Marcar como conferido</summary>
+              ? <details className="cancel-details recon-review"><summary className="disclosure-button">Marcar como conferido</summary>
                 <form action={reviewReconciliationItem} className="boleto-form">
                   <input type="hidden" name="kind" value={row.kind} /><input type="hidden" name="ref" value={row.ref} />
                   <div className="form-field"><label htmlFor={`note-${row.ref}`}>O que foi feito</label>

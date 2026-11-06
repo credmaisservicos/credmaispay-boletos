@@ -34,7 +34,7 @@ export function PortalLinkCard({ saleId, customerPhone, active }: {
       {active && <label className="cancel-confirm"><input type="checkbox" required /> Confirmo: o link anterior para de funcionar</label>}
       <button className="button-primary" type="submit" disabled={creating}><Link2 size={14} /> {creating ? "Gerando…" : active ? "Gerar novo link" : "Gerar link do cliente"}</button>
     </form>
-    {active && <details className="cancel-details mt-2"><summary>Revogar link</summary>
+    {active && <details className="cancel-details mt-2"><summary className="disclosure-button">Revogar link</summary>
       <form action={revoke} className="boleto-form">
         <input type="hidden" name="sale_id" value={saleId} />
         <p className="form-microcopy !m-0">O cliente não consegue mais abrir o carnê pelo link atual.</p>

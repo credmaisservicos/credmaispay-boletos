@@ -60,7 +60,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <input type="hidden" name="fee_id" value={fee.id} />
             <button className="button-primary" type="submit"><QrCode size={14} /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</button>
           </form>}
-          {fee.boleto_url && <p className="mt-2 text-[11px]"><a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
+          {fee.boleto_url && <p className="mt-2 text-[11px]"><a className="table-link action-control" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
         </div>
       </section>;
     })}

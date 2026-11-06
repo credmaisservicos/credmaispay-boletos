@@ -44,7 +44,7 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
       return <li key={row.id} className="action-item">
         <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
         {canEdit && <div className="grid gap-1">
-          <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand">Editar</summary>
+          <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
             <form action={updateCustomerAnnouncement} className="boleto-form">
               <input type="hidden" name="id" value={row.id} />
               <label>Título<input name="title" defaultValue={row.title} required minLength={3} maxLength={120} /></label>

@@ -17,7 +17,7 @@ export async function BureauSettingsSection({ client, saved, error }: { client: 
   const markup = Number(settings?.bureau_markup_bps ?? 5000);
   const defaults: string[] = settings?.bureau_default_items ?? [];
   return <section className="detail-card" id="bureau">
-    <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consultas de crédito (bureau)</h2><p>Preço da loja = preço do provedor + margem, por item. Consultas da análise são pagas pela CredMaisPay, sem margem. <Link className="table-link" href="/operador/consultas">Ver consultas e saldos</Link></p></div></div>
+    <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consultas de crédito (bureau)</h2><p>Preço da loja = preço do provedor + margem, por item. Consultas da análise são pagas pela CredMaisPay, sem margem. <Link className="table-link action-control" href="/operador/consultas">Ver consultas e saldos</Link></p></div></div>
     {saved && <div className="info-banner" role="status">Configuração das consultas salva.</div>}
     {error && <div className="form-error" role="alert">Confira a margem (0% a 500%), o prazo (0 a 365 dias) e o limite de 15 itens por lista. Nos itens padrão da análise, escolha apenas opções de CPF do catálogo.</div>}
     <SettingsForm formKey="saveBureauSettings" action={saveBureauSettings} className="decision-form">

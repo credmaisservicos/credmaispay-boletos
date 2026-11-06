@@ -104,7 +104,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <label className="screen-reader-only" htmlFor="payout-to">Gerado até</label>
         <input id="payout-to" type="date" name="ate" defaultValue={filters.to} title="Gerado até" />
         <button className="button-secondary" type="submit">Filtrar</button>
-        {filtered && <Link className="table-link" href={`/operador/repasses?filtro=${filter.key}`}>Limpar</Link>}
+        {filtered && <Link className="table-link action-control" href={`/operador/repasses?filtro=${filter.key}`}>Limpar</Link>}
       </form>
       {error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
       {!error && payouts.length === 0 && <p className="empty-state">{filtered ? "Nenhum repasse com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhum repasse ainda. Eles surgem quando o cliente paga uma parcela ou entrada."}</p>}

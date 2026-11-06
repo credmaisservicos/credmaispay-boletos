@@ -22,7 +22,7 @@ export function CancelForm({ action, hidden, summary, warning, button, confirm =
   preview?: ReactNode;
 }) {
   return <details className="cancel-details">
-    <summary>{summary}</summary>
+    <summary className="disclosure-button">{summary}</summary>
     <form action={action} className="boleto-form">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <p className="form-microcopy !m-0">{warning}</p>

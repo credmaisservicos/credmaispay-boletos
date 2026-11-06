@@ -77,11 +77,11 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
         {(storeId || type || group || from || to || person) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
       </form>
       {error && <ErrorNote retry>Não foi possível carregar a auditoria.</ErrorNote>}
-      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros. <Link className="table-link" href="/operador/auditoria">Limpar filtros</Link></p>}
+      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros. <Link className="table-link action-control" href="/operador/auditoria">Limpar filtros</Link></p>}
       {(events ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
         <thead><tr><th>Quando</th><th>Evento</th><th>Loja</th><th>Autor</th><th>Detalhes</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>
         <tbody>{events!.map((event) => <tr key={event.id}>
-          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}<small className="md:!hidden !whitespace-normal"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</small>{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link md:!hidden">Abrir solicitação</Link>}</td>
+          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}<small className="md:!hidden !whitespace-normal"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</small>{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link md:!hidden action-control">Abrir solicitação</Link>}</td>
           <td><strong className="block">{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong></td>
           <td>{storeName.get(event.store_id) ?? "—"}</td>
           <td>{event.actor_id ? emailById.get(event.actor_id) ?? <span title={event.actor_id}>Usuário …{String(event.actor_id).slice(-6)}</span> : <span className="text-muted">Sistema / banco</span>}</td>
