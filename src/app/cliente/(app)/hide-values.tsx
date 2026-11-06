@@ -25,5 +25,8 @@ export function HideValues({ initial }: { initial: boolean }) {
     document.cookie = `cmp-hide-values=${next ? "1" : "0"}; path=/cliente; max-age=${YEAR}; samesite=lax`;
     try { window.localStorage.setItem("cmp-hide-values", next ? "1" : "0"); } catch { /* storage blocked */ }
   };
-  return <button type="button" className="capp-link-button" onClick={toggle} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}>{hidden ? <EyeOff size={18} /> : <Eye size={18} />}</button>;
+  return <>
+    <button type="button" className="capp-link-button" onClick={toggle} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores na tela" : "Ocultar valores na tela"} aria-describedby="values-privacy-note">{hidden ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}</button>
+    <span id="values-privacy-note" className="sr-only" role="status">{hidden ? "Valores ocultos visualmente. A leitura por tecnologias assistivas continua disponível." : "Valores visíveis na tela."}</span>
+  </>;
 }

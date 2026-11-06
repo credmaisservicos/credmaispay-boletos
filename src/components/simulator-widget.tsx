@@ -20,12 +20,12 @@ export function SimulatorWidget({ rates, variant = "panel" }: { rates: Simulatio
   const app = variant === "app";
   return <div className={app ? "capp-card capp-form" : "detail-card decision-form"}>
     <div className={app ? "capp-form-row" : "form-grid"}>
-      <div className={app ? "" : "form-field"}><label htmlFor="sim-amount">Valor da compra (R$)</label><input id="sim-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-      <div className={app ? "" : "form-field"}><label htmlFor="sim-entry">Entrada (R$)</label><input id="sim-entry" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} /></div>
+      <div className={app ? "" : "form-field"}><label htmlFor="sim-amount">Valor da compra (R$)</label><input id="sim-amount" className="sensitive-value" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+      <div className={app ? "" : "form-field"}><label htmlFor="sim-entry">Entrada (R$)</label><input id="sim-entry" className="sensitive-value" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} /></div>
     </div>
     <div className={app ? "" : "form-field"}><label htmlFor="sim-frequency">Pagamento</label><select id="sim-frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as PaymentFrequency)}>{(["monthly", "fortnightly", "weekly"] as const).map((item) => <option key={item} value={item}>{PAYMENT_FREQUENCY_LABELS[item]}</option>)}</select></div>
     {options.length === 0 ? <p className={app ? "capp-muted" : "status-explainer"}>Informe um valor maior que a entrada.</p> : <ul className="sim-options">{options.map((option) => <li key={option.count}>
-      <strong>{option.count}x de {money(option.installmentCents)}</strong><small>total {money(option.totalCents + entryCents)}</small>
+      <strong>{option.count}x de <span className="sensitive-value">{money(option.installmentCents)}</span></strong><small>total <span className="sensitive-value">{money(option.totalCents + entryCents)}</span></small>
     </li>)}</ul>}
     <small className={app ? "capp-muted" : "text-muted"}>Simulação com as taxas atuais. As condições finais dependem da análise de crédito da CredMaisPay.</small>
   </div>;

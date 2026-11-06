@@ -27,9 +27,9 @@ export async function AgreementOffers({ token, saleId, result }: { token: string
     {message && <p className={`capp-toast ${message[1] ? "is-good" : "is-bad"}`} role={message[1] ? "status" : "alert"}>{message[0]}</p>}
     {offers.map((offer) => <section key={offer.sale_id} className="capp-card capp-proposal capp-offer">
       <div className="capp-card-head"><Handshake size={18} /><h2>Acordo para regularizar</h2>{offer.requested && <span className="capp-pill is-info">Pedido enviado</span>}</div>
-      <p className="capp-muted">Compra {offer.protocol}{offer.product ? ` · ${offer.product}` : ""}. {offer.installments} parcela(s) em atraso, sem juros novos{Number(offer.discount_cents) > 0 ? ` e com ${money(offer.discount_cents)} de desconto na multa e nos juros` : ""}.</p>
+      <p className="capp-muted">Compra {offer.protocol}{offer.product ? ` · ${offer.product}` : ""}. {offer.installments} parcela(s) em atraso, sem juros novos{Number(offer.discount_cents) > 0 && <> e com <span className="sensitive-value">{money(offer.discount_cents)}</span> de desconto na multa e nos juros</>}.</p>
       <div className="capp-grid">
-        <div><span>Total do acordo</span><strong>{money(offer.total_cents)}</strong></div>
+        <div><span>Total do acordo</span><strong className="sensitive-value">{money(offer.total_cents)}</strong></div>
         <div><span>1º vencimento</span><strong>{dayLong(offer.first_due_on)}</strong></div>
       </div>
       {offer.requested
@@ -38,7 +38,7 @@ export async function AgreementOffers({ token, saleId, result }: { token: string
           <input type="hidden" name="sale_id" value={offer.sale_id} />
           <input type="hidden" name="back" value={saleId ? "compra" : "inicio"} />
           {offer.options.map((option) => <button key={option.count} className="capp-button is-secondary" type="submit" name="count" value={option.count}>
-            {option.count}x de até {money(option.part_cents)}
+            {option.count}x de até <span className="sensitive-value">{money(option.part_cents)}</span>
           </button>)}
         </form>}
       <small className="capp-muted">Ao tocar, o pedido vai para a equipe da CredMaisPay, que confirma o acordo. As parcelas em atraso são trocadas pelas do acordo.</small>

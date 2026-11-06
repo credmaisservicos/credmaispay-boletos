@@ -4,6 +4,7 @@ import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/custo
 import { noticeText, type CustomerNotice } from "@/lib/customer/notices";
 import { dayLong, localDay, money } from "../format";
 import { MarkNoticesSeen } from "../notice-dot";
+import { SensitiveText } from "../sensitive-text";
 
 type Announcement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
 type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
@@ -33,7 +34,7 @@ export default async function CustomerNoticesPage() {
     {announcements.length > 0 && <section className="capp-section">
       <div className="capp-section-head"><h2>Da CredMaisPay</h2></div>
       {announcements.map((item) => <article key={item.id} className={`capp-notice is-${item.tone}`}>
-        <Megaphone size={18} /><div><strong>{item.title}</strong><small>{dayLong(localDay(item.visible_from))}</small><p>{item.body}</p></div>
+        <Megaphone size={18} /><div><strong><SensitiveText>{item.title}</SensitiveText></strong><small>{dayLong(localDay(item.visible_from))}</small><p><SensitiveText>{item.body}</SensitiveText></p></div>
       </article>)}
     </section>}
     <section className="capp-section">
@@ -41,7 +42,7 @@ export default async function CustomerNoticesPage() {
       {events.length === 0 && <div className="capp-empty"><span><Bell size={30} aria-hidden /></span><strong>Nada por aqui ainda</strong><small>Pagamentos, contratos, respostas, pré-aprovados e indicações aparecem aqui.</small></div>}
       <div className="capp-list">{events.map(({ key, at, icon: Icon, title, text, href }) => <Link key={key} href={href} className="capp-row">
         <span className="capp-row-icon"><Icon size={18} /></span>
-        <span className="capp-row-main"><strong>{title}</strong><small>{dayLong(localDay(at))}{text ? ` · ${text}` : ""}</small></span>
+        <span className="capp-row-main"><strong><SensitiveText>{title}</SensitiveText></strong><small>{dayLong(localDay(at))}{text && <> · <SensitiveText>{text}</SensitiveText></>}</small></span>
       </Link>)}</div>
     </section>
   </>;

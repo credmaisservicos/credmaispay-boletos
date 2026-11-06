@@ -103,9 +103,8 @@ const OUTCOMES = ["no_answer", "promised", "refused", "wrong_contact", "paid_rep
 
 /** Only relative operator paths are accepted as the return address. */
 const safeReturn = (value: string) => /^\/operador\/[A-Za-z0-9_./?=&%-]*$/.test(value) && !value.startsWith("//") ? value : "/operador/vencidas";
-const withParam = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
 
-export async function recordCollectionContact(formData: FormData) {
+export async function recordCollectionContact(formData: FormData): Promise<{ error?: string; success?: boolean }> {
   const context = await requireOperatorAction("finance");
   const back = safeReturn(field(formData, "return_to"));
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
@@ -116,16 +115,19 @@ export async function recordCollectionContact(formData: FormData) {
   const promisedRaw = field(formData, "promised_on");
   const note = field(formData, "note").slice(0, 1000);
   if (!saleId.success || installment?.success === false || !channel.success || !outcome.success || (promisedRaw && !/^\d{4}-\d{2}-\d{2}$/.test(promisedRaw))) {
-    redirect(withParam(back, "erro=contato"));
+    return { error: "Confira os dados do contato e tente novamente." };
   }
   const needsDate = outcome.data === "promised" || outcome.data === "callback";
+  if (needsDate && !promisedRaw) return { error: "Informe a data prometida ou do retorno." };
   const { error } = await context.client.rpc("record_collection_contact", {
     p_sale_id: saleId.data, p_installment_id: installment?.data ?? null, p_channel: channel.data, p_outcome: outcome.data,
     p_promised_on: needsDate ? promisedRaw || null : null, p_note: note || null,
   });
-  if (error) redirect(withParam(back, "erro=contato"));
+  if (error) return { error: "Não foi possível registrar o contato. Confira a data (entre hoje e 60 dias) e tente novamente." };
   revalidatePath("/operador/vencidas");
-  redirect(withParam(back, "contato=1"));
+  revalidatePath("/operador/cobranca-hoje");
+  revalidatePath(back.split("?")[0]);
+  return { success: true };
 }
 
 // Message templates --------------------------------------------------------------------------

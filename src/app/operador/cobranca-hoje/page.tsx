@@ -5,6 +5,7 @@ import { confirmAgreementProposal } from "@/app/actions/wave2";
 import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { CollectionContactForm } from "@/components/billing/collection-contact";
+import { CollectionContactFeedback } from "@/components/operator/collection-contact-form";
 import { ErrorNote, Metric } from "@/components/ui";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
@@ -16,7 +17,7 @@ type Installment = { id: string; sale_id: string; installment_number: number; du
 type OfferRequest = { id: string; sale_id: string; installment_count: number; part_cents: number; total_cents: number; first_due_on: string; created_at: string; installment_ids: string[] };
 
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
-export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string }> }) {
+export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string; contato?: string }> }) {
   const { client, membership } = await requireOperator();
   const canSend = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -46,7 +47,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const total = rows.reduce((sum, row) => sum + Number(row.overdue_cents), 0);
   const broken = rows.filter((row) => row.broken_promise).length;
 
-  return <div className="page-content">
+  return <div className="page-content"><CollectionContactFeedback>
     <div className="page-heading"><div><p className="eyebrow">Cobrança</p><h1>Cobrança do dia</h1><p>Na ordem de prioridade: promessas quebradas, promessas para hoje, sem contato recente e maior atraso. Quem tem promessa futura ou acordo ativo fica de fora.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/vencidas">Todas as vencidas</Link><Link className="button-secondary" href="/operador/cobrancas/lote">Baixas em lote</Link></div></div>
     {params.cobranca === "enviada" && <div className="info-banner" role="status">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</div>}
@@ -55,6 +56,8 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.cobranca === "erro" && <ErrorNote>Escolha WhatsApp e/ou e-mail.</ErrorNote>}
     {params.cobranca === "permissao" && <ErrorNote>Só o financeiro ou um administrador envia cobrança ao cliente.</ErrorNote>}
     {params.baixa && <div className="info-banner" role="status">Baixa registrada. O repasse da loja foi gerado.</div>}
+    {params.contato === "1" && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
+    {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</ErrorNote>}
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje) e o valor: ele não pode passar da parcela com multa e juros da data.</ErrorNote>}
     {params.acordo && <div className="info-banner" role="status">Acordo criado com os termos pedidos pelo cliente. Os boletos do acordo aparecem na venda.</div>}
     {params.erro === "proposta" && <ErrorNote>Não foi possível criar o acordo: as parcelas mudaram (pagas ou em outro acordo) ou falta permissão do financeiro.</ErrorNote>}
@@ -130,5 +133,5 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         </details>
       </li>;
     })}</ol>
-  </div>;
+  </CollectionContactFeedback></div>;
 }

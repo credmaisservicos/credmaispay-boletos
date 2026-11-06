@@ -15,6 +15,7 @@ import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/pa
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
+import { queueReturnHref } from "@/app/operador/queue-context";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
 
@@ -350,7 +351,9 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   revalidatePath(`/operador/solicitacoes/${id.data}`);
   revalidatePath("/loja");
   revalidatePath(`/loja/solicitacoes/${id.data}`);
-  redirect(value(formData, "mode") === "analise" ? `/operador/analise?feito=${id.data}` : `/operador/solicitacoes/${id.data}?decidida=1`);
+  const queueReturn = value(formData, "queue_return");
+  const queueContext = queueReturn ? `&queue_return=${encodeURIComponent(queueReturnHref(queueReturn))}` : "";
+  redirect(value(formData, "mode") === "analise" ? `/operador/analise?feito=${id.data}${queueContext}` : `/operador/solicitacoes/${id.data}?decidida=1${queueContext}`);
 }
 
 export async function completeSale(formData: FormData) {

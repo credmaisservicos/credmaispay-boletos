@@ -14,6 +14,7 @@ export function customerPayments(overview: CustomerOverview) {
 export function customerMonthSummary(overview: CustomerOverview, items: OpenItem[]) {
   const month = overview.today.slice(0, 7);
   return {
+    period: month,
     label: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`)),
     paid: customerPayments(overview).filter((payment) => payment.at && localDay(payment.at).startsWith(month)).reduce((sum, payment) => sum + payment.cents, 0),
     upcoming: items.filter((item) => !item.late && item.due_on.startsWith(month)).reduce((sum, item) => sum + Number(item.amount_cents), 0),
@@ -21,6 +22,6 @@ export function customerMonthSummary(overview: CustomerOverview, items: OpenItem
   };
 }
 
-export function paymentHref(item: OpenItem) {
-  return `/cliente/pagamentos?status=${item.late ? "atraso" : "aberto"}&item=${encodeURIComponent(item.key)}#detalhe`;
+export function paymentHref(item: OpenItem, period?: string) {
+  return `/cliente/pagamentos?status=${item.late ? "atraso" : "aberto"}&item=${encodeURIComponent(item.key)}${period ? `&periodo=${encodeURIComponent(period)}` : ""}#detalhe`;
 }

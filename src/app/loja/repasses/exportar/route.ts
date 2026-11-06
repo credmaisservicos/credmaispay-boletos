@@ -2,7 +2,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
+import { findPayoutSaleIds, loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
 import { PAYOUT_STATUS } from "@/lib/ui/labels";
 
 const brazilDateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -25,7 +25,9 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const filters = readPayoutFilters(Object.fromEntries(url.searchParams));
-  const { rows, error } = await loadStorePayouts(context.client, storeId, filters, 10_000);
+  const rawQuery = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+  const saleIds = rawQuery ? await findPayoutSaleIds(context.client, storeId, rawQuery) : null;
+  const { rows, error } = await loadStorePayouts(context.client, storeId, filters, 10_000, saleIds);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const [sales, { data: installments }] = await Promise.all([
     loadSaleContexts(context.client, rows.map((row) => row.sale_id)),

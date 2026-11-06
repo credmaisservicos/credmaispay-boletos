@@ -61,14 +61,14 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
       <span className={`capp-pill ${tone}`}>{state === "late" && lateDays ? `${lateDays} dia${lateDays === 1 ? "" : "s"} em atraso` : pill}</span>
     </div>
     <div className="capp-pay-amount">
-      <strong>{money(amount_cents)}</strong>
+      <strong className="sensitive-value">{money(amount_cents)}</strong>
       <span>{state === "paid" ? `Vencimento ${dayLong(due_on)}` : isPix ? "Pagamento por Pix" : daysLeft === 0 ? "Vence hoje" : daysLeft === 1 ? "Vence amanhã" : daysLeft !== null && daysLeft <= 10 ? `Vence em ${daysLeft} dias` : `Vence ${dayLong(due_on)}`}</span>
     </div>
     {proofPending && payable && <p className="capp-pay-note"><span className="capp-pill is-info"><FileSearch size={13} aria-hidden /> Comprovante em análise</span></p>}
     {lateCharges && amount_cents > lateCharges.original_cents && <p className="capp-pay-hint">
       {fee !== null && interest !== null
-        ? <>Original {money(lateCharges.original_cents)} + multa {money(fee)} ({percent(lateCharges.fee_bps!)}) + juros {money(interest)} ({percent(lateCharges.interest_bps ?? 0)} ao mês) = <strong>{money(amount_cents)} hoje</strong></>
-        : <>Valor original {money(lateCharges.original_cents)} + multa e juros = <strong>{money(amount_cents)} hoje</strong></>}
+        ? <>Original <span className="sensitive-value">{money(lateCharges.original_cents)}</span> + multa <span className="sensitive-value">{money(fee)}</span> ({percent(lateCharges.fee_bps!)}) + juros <span className="sensitive-value">{money(interest)}</span> ({percent(lateCharges.interest_bps ?? 0)} ao mês) = <strong><span className="sensitive-value">{money(amount_cents)}</span> hoje</strong></>
+        : <>Valor original <span className="sensitive-value">{money(lateCharges.original_cents)}</span> + multa e juros = <strong><span className="sensitive-value">{money(amount_cents)}</span> hoje</strong></>}
     </p>}
     {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} aria-hidden /> {justPaid ? "Pagamento recebido" : paidText ?? "Paga"}</p>}
     {state === "paid" && receiptHref && <p className="capp-pay-hint"><a className="table-link" href={receiptHref}><Receipt size={13} className="inline" aria-hidden /> Baixar recibo</a></p>}

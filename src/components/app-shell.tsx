@@ -194,6 +194,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
+        {area === "store" && <div className="store-sidebar-tools"><span className="sidebar-group-label">Busca e preferências</span>{!blocked && <TopbarTools area="store" />}<InstallApp variant="compact" /></div>}
         <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {groups.map((group) => <div key={group.label} className="grid gap-px">
@@ -210,7 +211,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           </div>)}
           <span className="rail-spacer" />
         </nav>
-        {area === "store" && <div className="store-sidebar-tools"><span className="sidebar-group-label">Preferências e busca</span>{!blocked && <TopbarTools area="store" />}<InstallApp variant="compact" /></div>}
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
         <form action={signOut} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
       </aside>
@@ -229,7 +229,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {children}
         </main>
       </div>
-      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>
+      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, auto)` } : undefined}>
         {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span>{area === "store" && badge(counts[href] ?? 0)}</Link>)}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
       </nav>}

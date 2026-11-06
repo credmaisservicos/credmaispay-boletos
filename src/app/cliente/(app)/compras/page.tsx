@@ -20,7 +20,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
   const shown = matches.filter((purchase) => status === "todas" || (status === "quitadas" ? isDone(purchase) : purchase.status !== "cancelled" && !isDone(purchase)))
     .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || b.created_at.localeCompare(a.created_at));
   const card = (purchase: CustomerPurchase) => {
-    const agreement = purchase.agreement?.status === "active";
+    const agreement = purchase.agreement?.status === "active" || purchase.agreement?.status === "completed";
     const installments = agreement ? purchase.agreement!.installments : purchase.installments;
     const paid = installments.filter((item) => item.status === "paid").length;
     const open = openOf(purchase);
@@ -34,7 +34,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
       <div className="capp-purchase-head"><span className="capp-row-icon"><ShoppingBag size={21} aria-hidden /></span><div><strong>{purchase.product}</strong><small><Store size={12} className="inline" aria-hidden /> {purchase.store} · {dayLong(localDay(purchase.created_at))}</small></div><ChevronRight size={18} className="capp-chevron" aria-hidden /></div>
       <Progress value={paid} max={installments.length} text={`${paid} de ${installments.length} parcelas pagas${agreement ? " no acordo" : ""}`} />
       <div className="capp-split"><span>{paid} de {installments.length} pagas{agreement ? " no acordo" : ""}</span>{purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span> : <span className={`capp-pill ${lateCount ? "is-bad" : "is-info"}`}>{lateCount ? `${lateCount} em atraso` : "Em andamento"}</span>}</div>
-      <div className="capp-grid"><div><span>Total pago</span><strong>{money(paidCents)}</strong></div><div><span>{finished || purchase.status === "cancelled" ? "Total da compra" : "Em aberto hoje"}</span><strong>{money(finished || purchase.status === "cancelled" ? total : open.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div></div>
+      <div className="capp-grid"><div><span>Total pago</span><strong className="sensitive-value">{money(paidCents)}</strong></div><div><span>{finished || purchase.status === "cancelled" ? "Total da compra" : "Em aberto hoje"}</span><strong className="sensitive-value">{money(finished || purchase.status === "cancelled" ? total : open.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div></div>
       {finished && <span className="capp-seal"><Medal size={14} className="inline" aria-hidden /> Compra quitada</span>}
     </Link>;
   };

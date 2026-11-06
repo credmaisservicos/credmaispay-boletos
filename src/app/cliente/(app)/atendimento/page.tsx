@@ -3,6 +3,7 @@ import { requireCustomerOverview } from "@/lib/customer/session";
 import { requestFeedback } from "@/app/actions/wave2";
 import { dayLong, KIND_LABELS, localDay } from "../format";
 import { Stars } from "../progress";
+import { SensitiveText } from "../sensitive-text";
 
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
@@ -42,8 +43,8 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
       {overview.requests.map((request) => <article key={request.id} className="capp-card">
         <div className="capp-installment-head"><strong>{KIND_LABELS[request.kind] ?? request.kind}</strong><span className={`capp-pill ${request.status === "open" ? "is-info" : "is-good"}`}>{request.status === "open" ? "Aguardando" : request.status === "answered" ? "Respondido" : "Encerrado"}</span></div>
         <p className="capp-muted">Protocolo #{request.id.slice(0, 8).toUpperCase()} · {dayLong(localDay(request.created_at))}{request.protocol ? ` · compra ${request.protocol}` : ""}</p>
-        <p>{request.message}</p>
-        {request.response && <p className="capp-answer"><strong>CredMaisPay:</strong> {request.response}</p>}
+        <p><SensitiveText>{request.message}</SensitiveText></p>
+        {request.response && <p className="capp-answer"><strong>CredMaisPay:</strong> <SensitiveText>{request.response}</SensitiveText></p>}
         <form action="/api/cliente/anexo" method="post" encType="multipart/form-data" className="capp-attach">
           <input type="hidden" name="request_id" value={request.id} />
           <label>Anexar comprovante ou documento (foto ou PDF)<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required /></label>

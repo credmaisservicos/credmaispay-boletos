@@ -3,6 +3,7 @@ import { Gift } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { dayShort, localDay } from "../format";
 import { ReferralShare } from "./referral-share";
+import { SensitiveText } from "../sensitive-text";
 
 type Partner = { name: string; city: string | null; slug: string };
 type Program = {
@@ -36,7 +37,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
   return <>
     <h1 className="capp-title">Indique e ganhe</h1>
     <section className="capp-card">
-      <div className="capp-card-head"><h2><Gift size={18} className="inline" /> {program.benefit ?? "Indique um amigo"}</h2></div>
+      <div className="capp-card-head"><h2><Gift size={18} className="inline" /> <SensitiveText>{program.benefit ?? "Indique um amigo"}</SensitiveText></h2></div>
       <p className="capp-muted">Envie o link da ficha de uma loja parceira. Quando seu amigo fizer a primeira compra no crediário, a CredMaisPay entra em contato para dar o benefício.</p>
       {slug ? <ReferralShare stores={partners} defaultSlug={slug} code={program.code} base={process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : ""} />
         : <p className="capp-muted">Nenhuma loja parceira disponível agora.</p>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AnalysisShortcuts } from "@/components/operator/analysis-shortcuts";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-react";
 import { DecisionForm } from "@/components/decision-form";
+import { queueReturnHref } from "@/app/operador/queue-context";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
@@ -18,9 +19,11 @@ import { selectByIds } from "@/lib/queries/batch";
 import { DOCUMENT_LABELS, formatCents, formatCpf, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 /** Analysis mode: documents on the left, data, aids and decision on the right; "next" goes down the queue. */
-export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string }> }) {
+export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const params = await searchParams;
+  const queueReturn = queueReturnHref(params.queue_return);
+  const queueContext = `queue_return=${encodeURIComponent(queueReturn)}`;
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const isAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
 
@@ -36,15 +39,16 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const requested = params.id && /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : null;
   const currentId = requested ?? ordered.find((row) => row.id !== params.feito)?.id ?? null;
   const nextId = ordered.find((row) => row.id !== currentId && row.id !== params.feito)?.id ?? null;
+  const nextHref = nextId ? `/operador/analise?id=${nextId}&${queueContext}` : null;
 
   if (!currentId) return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Analisar em sequência</p><h1>Fila vazia</h1><p>Nenhuma solicitação aguardando análise.</p></div></div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
-    <Link className="button-secondary" href="/operador/fila">Voltar à fila</Link>
+    <Link className="button-secondary" href={queueReturn}>Voltar à fila</Link>
   </div>;
 
   const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, store_notes").eq("id", currentId).maybeSingle();
-  if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href="/operador/analise" className="button-secondary">Próxima da fila</Link></div>;
+  if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href={`/operador/analise?${queueContext}`} className="button-secondary">Próxima da fila</Link><Link href={queueReturn} className="button-secondary">Voltar à fila</Link></div>;
   const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, city, state, occupation, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("name, city, state").eq("id", application.store_id).maybeSingle(),
@@ -84,8 +88,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <div><p className="eyebrow">Analisar em sequência · {ordered.length} na fila</p><h1>{customer?.full_name ?? "Cliente"}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="status-pill status-pending">Cliente aguardando na loja</span>}</p></div>
       <div className="inline-actions">
-        <Link className="button-secondary" href={`/operador/solicitacoes/${application.id}`}><ExternalLink size={14} /> Ficha completa</Link>
-        {nextId && <Link className="button-primary" href={`/operador/analise?id=${nextId}`}>Próxima <ArrowRight size={14} /></Link>}
+        <Link className="button-secondary" href={queueReturn}>Voltar à fila</Link>
+        <Link className="button-secondary" href={`/operador/solicitacoes/${application.id}?${queueContext}`}><ExternalLink size={14} /> Ficha completa</Link>
+        {nextHref && <Link className="button-primary" href={nextHref}>Próxima <ArrowRight size={14} /></Link>}
       </div>
     </div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
@@ -94,11 +99,14 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
     {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
-    {canCredit && <AnalysisShortcuts nextHref={nextId ? `/operador/analise?id=${nextId}` : null} />}
-    <div className="analysis-grid">
-      <DocumentViewer documents={viewerDocuments} />
-      <div className="side-stack">
-        <section className="detail-card">
+    {canCredit && <AnalysisShortcuts nextHref={nextHref} />}
+    <nav className="analysis-section-links" aria-label="Seções da análise">
+      <a href="#analysis-proposal" className="button-secondary">Proposta</a>
+      <a href="#analysis-documents" className="button-secondary">Documentos ({viewerDocuments.length})</a>
+      {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <a href="#analysis-decision" className="button-primary">Registrar decisão</a>}
+    </nav>
+    <div className="analysis-grid" key={application.id}>
+        <section className="detail-card analysis-proposal" id="analysis-proposal" tabIndex={-1}>
           <h2>Proposta</h2>
           <dl className="analysis-facts">
             <div><dt>Valor</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
@@ -115,13 +123,20 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {application.store_notes && <p className="status-explainer">Nota da loja: {application.store_notes}</p>}
           {lastDecision && <p className="status-explainer">Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}
         </section>
+      <section className="analysis-documents" id="analysis-documents" aria-label="Documentos da solicitação" tabIndex={-1}>
+        <DocumentViewer key={application.id} documents={viewerDocuments} />
+      </section>
+      <div className="side-stack analysis-context">
         <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
         <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />
         {application.status === "submitted" && !takenByOther && !canCredit && <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         {application.status === "submitted" && !takenByOther && canCredit && <p className="status-explainer">Ao registrar a decisão, a solicitação fica com você.</p>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <DecisionForm mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
+        {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <div id="analysis-decision" tabIndex={-1}>
+          <p className="analysis-decision-context"><strong>{customer?.full_name ?? "Cliente"}</strong><span>{store?.name} · {application.protocol}</span></p>
+          <DecisionForm key={application.id} queueReturn={queueReturn} mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />
+        </div>}
         {!["submitted", "in_review"].includes(application.status) && <p className="status-explainer">Esta solicitação não está na fila de análise.</p>}
       </div>
     </div>

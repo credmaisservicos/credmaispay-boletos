@@ -37,7 +37,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const pct = (part: number, total: number) => total ? `${(Math.round(part / total * 1000) / 10).toString().replace(".", ",")}%` : "—";
 
   // Safra and bad-debt provision are summed in the database (one API request returns at most 1000 rows).
-  const [{ data: cohortData }, { data: bucketData, error: provisionError }] = await Promise.all([
+  const [{ data: cohortData, error: cohortError }, { data: bucketData, error: provisionError }] = await Promise.all([
     client.rpc("sales_cohort_report", { p_from: from }),
     client.rpc("overdue_buckets", { p_mins: PROVISION_BUCKETS.map((bucket) => bucket.min), p_maxs: PROVISION_BUCKETS.map((bucket) => bucket.max) }),
   ]);
@@ -54,8 +54,10 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Relatórios financeiros</h1><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios/atendimentos">Atendimentos</Link><a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div></div>
     <FilterChips active={period.key} items={REPORT_PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/relatorios?periodo=${item.key}` }))} />
-    {(monthError || agingError) && <ErrorNote retry>Não foi possível carregar os relatórios.</ErrorNote>}
-
+    {monthError ? <section className="panel mt-3 mb-3" aria-label="Resultado do período indisponível">
+      <div className="panel-header"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
+      <ErrorNote retry>Não foi possível carregar o resultado financeiro deste período.</ErrorNote>
+    </section> : <>
     <section className="metric-grid mt-3" aria-label="Resultado do período">
       <Metric label="Recebido de clientes" value={formatCents(received)} note="entradas + parcelas (com encargos)" icon={<Wallet size={16} />} />
       <Metric label="Receita CredMaisPay" value={formatCents(revenue)} note="recebido − repasses + mensalidades" icon={<TrendingUp size={16} />} accent />
@@ -88,9 +90,11 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       </table></div>}
     </section>
 
+    </>}
+
     <section className="panel mb-3">
       <div className="panel-header"><div><h2>Safras de venda</h2><p>Vendas de cada mês e como estão as parcelas hoje · inadimplência = vencido ÷ total das parcelas da safra</p></div></div>
-      {cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
+      {cohortError ? <ErrorNote retry>Não foi possível carregar as safras de venda.</ErrorNote> : cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
         <thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Parcelas (total)</th><th>Pago</th><th>Vencido hoje</th><th>Mais de 30 dias</th><th>Inadimplência</th></tr></thead>
         <tbody>{cohorts.map((row) => <tr key={row.month}>
           <td className="font-semibold capitalize">{formatMonth(`${row.month}-01`)}</td>
@@ -104,9 +108,10 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</p></div></div>
+      <div className="panel-header"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
+      {agingError && <ErrorNote retry>Não foi possível carregar a carteira em aberto.</ErrorNote>}
       {!agingError && aging.length === 0 && <p className="empty-state">Nenhuma parcela em aberto.</p>}
-      {aging.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
+      {!agingError && aging.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
         <thead><tr><th>Loja</th><th>A vencer</th><th>1–30 dias</th><th>31–60 dias</th><th>61–90 dias</th><th>Mais de 90</th><th>Inadimplência</th></tr></thead>
         <tbody>{aging.map((row) => {
           const overdue = row.d1_30_cents + row.d31_60_cents + row.d61_90_cents + row.d90_plus_cents;
@@ -122,7 +127,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
     <section className="panel mt-3">
       <div className="panel-header"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto (sem as baixadas como perda) · não é lançamento contábil</p></div></div>
-      {provisionError ? <ErrorNote>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
+      {provisionError ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
         <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
         <tbody>{provision.map((row) => <tr key={row.label}>
           <td className="font-semibold">{row.label}</td><td>{row.count}</td><td>{formatCents(row.amount)}</td><td>{row.bps / 100}%</td><td>{formatCents(row.provision)}</td>

@@ -190,8 +190,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
     {((application.status === "approved" && approvalValid) || (sale && sale.status === "active")) && <NextStepCard steps={[
       { key: "venda", label: "Concluir a venda", done: Boolean(sale), href: "#concluir", hint: "Confira as condições aprovadas e confirme a venda com o cliente na loja." },
-      { key: "codigo", label: "Confirmar o código do cliente", done: (verifications ?? []).some((row) => row.verified_at), href: "#verificacao", hint: "Envie o código ao celular ou e-mail do cliente e digite o que ele receber." },
-      { key: "aceite", label: "Aceite do contrato", done: Boolean(sale) && contractRow?.status !== "pending", href: "#aceite", hint: "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
+      { key: "codigo", label: "Confirmar o código do cliente", done: contractRow?.status === "accepted" || verifiedRecently, href: "#verificacao", hint: "Confirme o código recebido pelo cliente. A confirmação vale por 24 horas para aceitar o contrato no balcão." },
+      { key: "aceite", label: "Aceite do contrato", done: contractRow?.status === "accepted", href: contractRow?.status === "pending" ? "#aceite" : "#contrato-status", hint: !contractRow ? "O contrato ainda não foi gerado. Fale com a CredMaisPay para disponibilizá-lo antes do aceite." : contractRow.status === "cancelled" ? "O contrato está cancelado. Fale com a CredMaisPay para regularizar a situação." : "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
       ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
     {sale && sale.status === "active" && <p className="mb-3"><Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela: Pix da entrada e QR do contrato</Link></p>}
@@ -259,7 +259,18 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <Data label="Em atraso" value={late.length ? `${late.length} parcela(s)` : "Nenhuma"} />
             </div>;
           })()}
-          <div className="mt-3 overflow-x-auto"><table className="installment-table min-w-[540px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th></tr></thead><tbody>
+          <ul className="store-financial-cards store-installment-cards" aria-label="Parcelas da venda">{(installments ?? []).map((item) => {
+            const display = installmentDisplay(item.status, item.due_on, today);
+            const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
+            return <li key={item.id}>
+              <div className="store-financial-card-heading"><strong>Parcela {item.installment_number}/{sale.installment_count}</strong><strong className="store-financial-amount">{formatCents(item.amount_cents)}</strong></div>
+              <p>Vencimento: {formatDay(item.due_on)}</p>
+              <span className={`status-pill ${item.agreement_id ? "status-review" : display.tone}`}>{item.agreement_id ? "Renegociada" : display.label}</span>
+              {display.overdue && !item.agreement_id && <p>Valor atualizado: <strong>{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</strong></p>}
+              {href ? <a className="button-secondary" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <p>{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "Boleto não disponível"}</p>}
+            </li>;
+          })}</ul>
+          <div className="store-financial-table mt-3 overflow-x-auto"><table className="installment-table min-w-[540px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
@@ -288,10 +299,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
-        {sale && <ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />}
+        {sale && <div id="contrato-status"><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} preview={cancellationPreview as SaleCancellationPreview | null} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
-          <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><select name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
+          <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
         {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
         <section className="detail-card">

@@ -94,3 +94,69 @@
 .store-metrics b { color: var(--ink); font-weight: 700; }
 .store-metrics b.is-bad { color: var(--bad); }
 .panel > .info-banner { margin: 4px 14px 10px; }
+
+/* Analysis keeps one reading order: proposal, documents, supporting context and decision. */
+.analysis-section-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.analysis-grid > .analysis-proposal { grid-column: 2; grid-row: 1; margin: 0; }
+.analysis-grid > .analysis-documents { grid-column: 1; grid-row: 1 / 3; min-width: 0; position: sticky; top: 80px; }
+.analysis-grid > .analysis-context { grid-column: 2; grid-row: 2; min-width: 0; }
+.analysis-documents .doc-viewer { position: static; background: var(--surface); }
+.analysis-mode :is(#analysis-proposal, #analysis-documents, #analysis-decision) { scroll-margin-top: 90px; }
+.analysis-mode .analysis-facts div, .analysis-mode .doc-viewer-frame { background: var(--surface-soft); }
+.analysis-mode .analysis-facts dt, .analysis-mode .doc-viewer-hint { font-size: var(--text-caption, 13px); }
+.analysis-mode .analysis-facts dd { font-size: var(--text-small, 14px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.analysis-mode .doc-viewer-tabs button { min-height: 44px; height: auto; padding-block: 8px; background: var(--surface); color: var(--ink); font-size: var(--text-small, 14px); }
+.analysis-mode .doc-viewer-tabs button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.analysis-mode .doc-viewer-bar { flex-wrap: wrap; }
+.analysis-mode .doc-viewer-bar span { white-space: normal; overflow-wrap: anywhere; }
+.analysis-mode .doc-viewer-bar :is(button, a) { width: 44px; height: 44px; flex: none; background: var(--surface); }
+.analysis-decision-context { display: grid; gap: 4px; margin: 0 0 10px; font-size: var(--text-small, 14px); }
+.analysis-decision-context span { color: var(--muted); }
+.operator-finance-table .finance-amount { font-variant-numeric: tabular-nums; }
+.operator-finance-table :is(button, a, summary):focus-visible,
+.analysis-mode :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.operator-finance-table .boleto-form[aria-busy="true"] { cursor: progress; }
+
+@media (max-width: 1100px) {
+  .analysis-grid > :is(.analysis-proposal, .analysis-documents, .analysis-context) { grid-column: 1; grid-row: auto; }
+  .analysis-grid > .analysis-documents { position: static; }
+  .analysis-mode .doc-viewer-frame { min-height: 35vh; max-height: 55vh; }
+  .analysis-mode .doc-viewer-frame object { height: 52vh; }
+}
+
+/* The same table rows become cards on small screens; actions and form state are not duplicated. */
+@media (max-width: 767px) {
+  .operator-finance-scroll { overflow: visible; padding-inline: 12px; }
+  .operator-finance-scroll .operator-finance-table { display: block; width: 100%; min-width: 0; }
+  .operator-finance-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .operator-finance-table tbody { display: grid; gap: 12px; }
+  .operator-finance-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .operator-finance-table tbody tr.is-priority { border-color: var(--warn); background: var(--warn-soft); }
+  .operator-finance-table tbody td { display: block; min-width: 0; padding: 0; border: 0; background: transparent; font-size: var(--text-small, 14px); overflow-wrap: anywhere; white-space: normal; }
+  .operator-finance-table tbody tr.is-priority td { background: transparent; box-shadow: none; }
+  .operator-finance-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: var(--text-caption, 13px); font-weight: 500; }
+  .operator-finance-table td.finance-identity { grid-column: 1 / -1; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .operator-finance-table .finance-identity .row-title { font-size: var(--text-body, 16px); }
+  .operator-finance-table td.finance-actions { grid-column: 1 / -1; display: grid; gap: 8px; }
+  .operator-finance-table td.finance-amount { font-size: var(--text-body, 16px); }
+  .operator-finance-table td small, .collect-main small, .collect-offer-list small { font-size: var(--text-caption, 13px); line-height: 1.5; }
+  .operator-finance-table .boleto-form { width: 100%; min-width: 0; max-width: none; }
+  .operator-finance-table :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+  .operator-finance-table :is(summary, .table-link), .collect-list summary { display: flex; align-items: center; min-height: 44px; }
+  .operator-finance-table :is(.button-primary, .button-secondary), .collect-list :is(.button-primary, .button-secondary) { min-height: var(--control-height, 48px) !important; white-space: normal; }
+  .operator-finance-table .form-microcopy { font-size: var(--text-caption, 13px); }
+  .analysis-mode .analysis-facts dd { font-size: var(--text-body, 16px); }
+  .analysis-section-links > a { min-height: var(--control-height, 48px); }
+  .analysis-mode .doc-viewer-bar span { flex-basis: calc(100% - 104px); }
+  .collect-list > li { min-width: 0; }
+  .collect-main, .collect-details, .collect-list .inline-actions { min-width: 0; max-width: 100%; }
+  .collect-installments > li { flex-wrap: wrap; gap: 8px; }
+}
+
+@media (max-width: 380px) {
+  .operator-finance-table tbody tr { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-mode .doc-viewer-frame img { transition: none !important; }
+}

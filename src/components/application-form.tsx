@@ -62,6 +62,18 @@ const FILE_LABELS: Record<string, string> = {
   payslip: "holerite",
   other_income: "outro comprovante de renda",
 };
+const FORM_STEPS = ["Cliente", "Proposta", "Documentos", "Revisão"] as const;
+const DOCUMENT_GROUPS = [
+  { group: "identity", label: "Identidade (RG ou CNH)", slots: ["identity"], all: true },
+  { group: "address", label: "Comprovante de endereço", slots: ["address"], all: true },
+  { group: "bank_statement", label: "Extratos dos 3 meses", slots: ["bank_statement_1", "bank_statement_2", "bank_statement_3"], all: true },
+  { group: "income", label: "Comprovante de renda", slots: ["payslip", "other_income"], all: false },
+];
+
+function allowedInstallmentCount(value: string | number | undefined, maximum: number) {
+  const count = Number(value ?? 6);
+  return String(Math.min(maximum, Math.max(1, Number.isFinite(count) ? Math.trunc(count) : 6)));
+}
 
 function fileExtension(mime: string) {
   if (mime === "application/pdf") return "pdf";
@@ -78,17 +90,32 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
   const errorRef = useRef<HTMLDivElement>(null);
+  const dirty = useRef(false);
+  const leaving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
+  const [activeStep, setActiveStep] = useState(initialRequestKey && requestedDocuments.length ? 2 : 0);
+  const [reviewReady, setReviewReady] = useState(false);
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [sectionComplete, setSectionComplete] = useState([false, false]);
+  const [draftRestored, setDraftRestored] = useState(false);
   // Photos received from the phone (QR code), by file slot.
   const [phoneFiles, setPhoneFiles] = useState<Record<string, PhoneFile>>(initialPhoneFiles ?? {});
+  const phoneFilesSignature = useRef("");
   // Photos already received with a self-service form stay; new phone photos are added on top.
-  const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => setPhoneFiles({ ...(initialPhoneFiles ?? {}), ...files }), [initialPhoneFiles]);
+  const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => {
+    const signature = JSON.stringify(Object.entries(files).map(([slot, file]) => [slot, file.object_path]).sort());
+    if (signature === phoneFilesSignature.current) return;
+    phoneFilesSignature.current = signature;
+    setPhoneFiles({ ...(initialPhoneFiles ?? {}), ...files });
+    setReviewReady(false);
+    if (Object.keys(files).length) dirty.current = true;
+  }, [initialPhoneFiles]);
   const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
   // Files chosen on this device, by slot, with the photo warning (feeds the document checklist).
-  const [picked, setPicked] = useState<Record<string, { has: boolean; warning: string }>>({});
-  const onPick = useCallback((name: string, has: boolean, warning: string) => setPicked((current) => ({ ...current, [name]: { has, warning } })), []);
+  const [picked, setPicked] = useState<Record<string, { has: boolean; warning: string; invalid: boolean }>>({});
+  const onPick = useCallback((name: string, has: boolean, warning: string, invalid = false) => setPicked((current) => ({ ...current, [name]: { has, warning, invalid } })), []);
   const requested = (group: string) => requestedDocuments.includes(group);
   // Resubmission with specific documents requested: show only those (data sections stay collapsed).
   const focus = resubmission && requestedDocuments.length > 0;
@@ -99,6 +126,45 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
     ...(requested("income") || requested("other") ? ["payslip"] : []),
   ] : undefined;
   const formRef = useRef<HTMLFormElement>(null);
+  const refreshForm = useCallback(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const values: Record<string, string> = {};
+    for (const [name, value] of new FormData(form)) if (typeof value === "string") values[name] = value;
+    setFormValues(values);
+    setSectionComplete([0, 1].map((step) => {
+      const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-form-step="${step}"] input, [data-form-step="${step}"] select`);
+      return Array.from(fields).every((field) => field.validity.valid) && (step !== 0 || (validCpf(values.cpf ?? "") && validPhone(values.phone ?? "")));
+    }));
+  }, []);
+  useEffect(() => {
+    const frame = requestAnimationFrame(refreshForm);
+    return () => cancelAnimationFrame(frame);
+  }, [refreshForm]);
+
+  function openStep(step: number) {
+    setActiveStep(step);
+    requestAnimationFrame(() => {
+      const heading = formRef.current?.querySelector<HTMLElement>(`#application-step-${step} > summary`);
+      heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+      heading?.focus({ preventScroll: true });
+    });
+  }
+
+  function continueStep(step: number) {
+    if (step === 0 && formRef.current) {
+      const cpf = formRef.current.elements.namedItem("cpf") as HTMLInputElement;
+      const phone = formRef.current.elements.namedItem("phone") as HTMLInputElement;
+      cpf.setCustomValidity(validCpf(cpf.value) ? "" : "Informe um CPF válido.");
+      phone.setCustomValidity(validPhone(phone.value) ? "" : "Informe um telefone válido com DDD.");
+    }
+    const section = formRef.current?.querySelector(`[data-form-step="${step}"]`);
+    const invalid = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? []).find((field) => !field.validity.valid);
+    if (invalid) { invalid.reportValidity(); return; }
+    if (step === 1 && entryTooHigh) { fail("A entrada precisa ser menor que o valor da venda.", formRef.current?.elements.namedItem("proposed_entry") as HTMLElement); return; }
+    refreshForm();
+    openStep(step + 1);
+  }
   const [emailHint, setEmailHint] = useState("");
   // Warn before leaving the page with data typed and not sent.
   useEffect(() => {
@@ -114,7 +180,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
-  const [installmentCount, setInstallmentCount] = useState(initialValues.proposed_installment_count ?? "6");
+  const [installmentCount, setInstallmentCount] = useState(allowedInstallmentCount(initialValues.proposed_installment_count, maxInstallments));
   // Product sold (stock goes down when the sale is completed); only products of the store are listed.
   const [productId, setProductId] = useState(products.some((item) => item.id === initialValues.product_id) ? initialValues.product_id! : "");
   const [variantId, setVariantId] = useState(initialValues.variant_id ?? "");
@@ -168,21 +234,34 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
     }
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), values })); } catch { /* storage full or blocked */ }
   }
+  function markChanged() {
+    dirty.current = true;
+    setReviewReady(false);
+    requestAnimationFrame(() => { refreshForm(); saveDraft(); });
+  }
   function restoreDraft() {
     try {
-      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { values: Record<string, string> } | null;
-      if (!saved || !formRef.current) return;
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
+      if (!saved || !formRef.current || !Number.isFinite(saved.at) || Date.now() - saved.at >= 24 * 3600_000) return;
       for (const [name, value] of Object.entries(saved.values)) {
         const element = formRef.current.elements.namedItem(name);
         if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
-        else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) element.value = value;
+        else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) { element.value = value; element.setCustomValidity(""); }
       }
       if (saved.values.proposed_sale_amount) setSaleAmount(saved.values.proposed_sale_amount);
       if (saved.values.proposed_entry) setEntryAmount(saved.values.proposed_entry);
-      if (saved.values.proposed_installment_count) setInstallmentCount(saved.values.proposed_installment_count);
+      if (saved.values.proposed_installment_count) setInstallmentCount(allowedInstallmentCount(saved.values.proposed_installment_count, maxInstallments));
+      setPaymentFrequency(PAYMENT_FREQUENCIES.find((frequency) => frequency === saved.values.proposed_payment_frequency) ?? "monthly");
       if (saved.values.monthly_income) setIncome(saved.values.monthly_income);
       if (saved.values.product_id !== undefined) setProductId(products.some((item) => item.id === saved.values.product_id) ? saved.values.product_id : "");
       if (saved.values.variant_id !== undefined) setVariantId(saved.values.variant_id);
+      const consent = formRef.current.elements.namedItem("consent");
+      if (consent instanceof HTMLInputElement) consent.checked = false;
+      dirty.current = true;
+      setReviewReady(false);
+      setDraftRestored(true);
+      openStep(1);
+      requestAnimationFrame(refreshForm);
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
@@ -196,8 +275,6 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   }, [busy]);
 
   // Unsaved changes: confirm before leaving by a link (menu, Cancelar, Voltar) or closing the tab.
-  const dirty = useRef(false);
-  const leaving = useRef(false);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (dirty.current && !leaving.current) event.preventDefault(); };
     const onClick = (event: MouseEvent) => {
@@ -222,9 +299,18 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
     setMessage(text);
     if (field) {
       // The field may sit in a collapsed section (e.g. "Mudar os meses").
-      field.closest("details")?.setAttribute("open", "");
-      field.scrollIntoView({ behavior: "smooth", block: "center" });
-      field.focus({ preventScroll: true });
+      const step = field.closest<HTMLElement>("[data-form-step]")?.dataset.formStep;
+      if (step !== undefined) setActiveStep(Number(step));
+      requestAnimationFrame(() => {
+        let parent = field.parentElement;
+        while (parent && parent !== formRef.current) {
+          if (parent instanceof HTMLDetailsElement) parent.open = true;
+          parent = parent.parentElement;
+        }
+        field.scrollIntoView({ behavior: "smooth", block: "center" });
+        field.focus({ preventScroll: true });
+        if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.reportValidity();
+      });
     } else {
       requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
     }
@@ -232,12 +318,17 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setMessage("");
     const form = event.currentTarget;
     const cpfInput = form.elements.namedItem("cpf") as HTMLInputElement;
     cpfInput.setCustomValidity(validCpf(cpfInput.value) ? "" : "Informe um CPF válido.");
-    if (!form.reportValidity()) return;
+    const phoneInput = form.elements.namedItem("phone") as HTMLInputElement;
+    phoneInput.setCustomValidity(validPhone(phoneInput.value) ? "" : "Informe um telefone válido com DDD.");
+    const invalid = Array.from(form.elements).find((field) => (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && !field.validity.valid) as HTMLInputElement | HTMLSelectElement | undefined;
+    if (invalid) { fail(invalid.validationMessage, invalid); return; }
     if (entryTooHigh) return fail("A entrada precisa ser menor que o valor da venda.", form.elements.namedItem("proposed_entry") as HTMLElement);
+    if (!Number.isInteger(count) || count < 1 || count > maxInstallments) return fail(`Escolha de 1 a ${maxInstallments} parcelas.`, form.elements.namedItem("proposed_installment_count") as HTMLElement);
 
     const data = new FormData(form);
     const localFile = (key: string) => data.get(key) instanceof File && (data.get(key) as File).size > 0;
@@ -257,6 +348,8 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
       if (resubmission && !statementKeys.every(hasFile)) return fail("Para trocar os extratos, anexe os três meses.", form.elements.namedItem(statementKeys.find((key) => !hasFile(key))!) as HTMLElement);
     }
     if (!resubmission && !hasFile("payslip") && !hasFile("other_income")) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
+    const missingRequested = DOCUMENT_GROUPS.find((item) => (requested(item.group) || (item.group === "income" && requested("other"))) && !(item.all ? item.slots.every(hasFile) : item.slots.some(hasFile)));
+    if (missingRequested) return fail(`Anexe o documento pedido: ${missingRequested.label}.`, form.elements.namedItem(missingRequested.slots.find((slot) => !hasFile(slot)) ?? missingRequested.slots[0]) as HTMLElement);
 
     const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File | null; phone?: PhoneFile }[] = [];
     for (const slot of fileFields) {
@@ -268,7 +361,14 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
         return fail(`Anexe o arquivo: ${FILE_LABELS[slot.key]}.`, field);
       }
       if (!allowedTypes.includes(item.type) || item.size > maxFileSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até 20 MB.`, field);
-      files.push({ key: slot.key, type: slot.type, month: slot.month, file: await compressImage(item) });
+      files.push({ key: slot.key, type: slot.type, month: slot.month, file: item });
+    }
+
+    if (!reviewReady || activeStep !== 3) {
+      refreshForm();
+      setReviewReady(true);
+      openStep(3);
+      return;
     }
 
     // One key per form instance: retries of this same submission reuse the draft, a new form never does.
@@ -315,6 +415,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
           continue;
         }
         if (!entry.file) continue;
+        entry.file = await compressImage(entry.file);
         const path = `${draft.storeId}/${draft.applicationId}/${crypto.randomUUID()}.${fileExtension(entry.file.type)}`;
         setProgress(`Enviando documento ${index + 1} de ${files.length}…`);
         const { error } = await client.storage.from(bucket).upload(path, entry.file, {
@@ -356,12 +457,27 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   }
 
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
+  const documentItems = DOCUMENT_GROUPS.filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
+    const attached = item.slots.filter((slot) => Boolean(picked[slot]?.has || phoneFiles[slot])).length;
+    const kept = resubmission && attached === 0 && !requested(item.group) && !(item.group === "income" && requested("other"));
+    return { label: item.label, done: !item.slots.some((slot) => picked[slot]?.invalid) && (kept || (item.all ? attached === item.slots.length : attached > 0)), kept, progress: item.all && item.slots.length > 1 ? `${attached}/${item.slots.length}` : "", warning: item.slots.map((slot) => picked[slot]?.warning).find(Boolean) ?? "" };
+  });
+  const bankMonths = [1, 2, 3].map((number) => formValues[`bank_month_${number}`]);
+  const documentsComplete = documentItems.every((item) => item.done) && (!showDoc("bank_statement") || (bankMonths.every((month) => Boolean(month) && month <= monthBefore(today, 0)) && new Set(bankMonths).size === 3));
+  const completedSteps = [sectionComplete[0], sectionComplete[1] && Boolean(quote) && !entryTooHigh, documentsComplete, reviewReady && formValues.consent === "yes"];
+  const completedCount = completedSteps.filter(Boolean).length;
 
-  return <form ref={formRef} className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={() => { dirty.current = true; saveDraft(); }}>
+  return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
     {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste aparelho ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
+    {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {currency.format(saleAmountCents / 100)} · entrada de {currency.format(entryAmountCents / 100)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
     <fieldset disabled={busy} className="application-fieldset">
-      <details open={!focus} className={focus ? "data-sections is-collapsible" : "data-sections"}>
-      <summary>Precisa corrigir algum dado do cliente ou da proposta? Abrir os campos</summary>
+      <nav className="application-journey" aria-label="Etapas da solicitação">
+        <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span></p>
+        <progress max={4} value={completedCount} aria-label={`${completedCount} de 4 etapas completas`} />
+        <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
+      </nav>
+      <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage">
+      <summary onClick={(event) => { event.preventDefault(); openStep(0); }}><span>1. Cliente</span><small>{completedSteps[0] ? "Dados preenchidos · editar" : "Dados pessoais e endereço"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
@@ -369,7 +485,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
           <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} onBlur={(event) => { const field = event.currentTarget; const digits = field.value.replace(/\D/g, ""); field.setCustomValidity(digits.length === 11 && !validCpf(digits) ? "CPF inválido: confira os dígitos." : ""); if (digits.length === 11) field.reportValidity(); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
           <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
-          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); }}>{emailHint}</button>?</small>}</div>
+          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); markChanged(); }}>{emailHint}</button>?</small>}</div>
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
         </div>
@@ -378,7 +494,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço</h2><p>Informe o endereço atual do cliente.</p></div></div>
         <div className="form-grid form-grid-address">
-          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => { masked(maskCep)(event); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
+          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => { masked(maskCep)(event); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }).then(() => { refreshForm(); saveDraft(); }); }} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
           <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
           <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
           <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
@@ -387,7 +503,11 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
           <div className="form-field"><label htmlFor="state">UF</label><input id="state" name="state" defaultValue={v("state")} onChange={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/[^a-z]/gi, "").toUpperCase(); }} required minLength={2} maxLength={2} pattern="[A-Z]{2}" autoComplete="address-level1" placeholder="SP" /></div>
         </div>
       </section>
+      <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => continueStep(0)}>Continuar para proposta <ArrowRight size={16} /></button></div>
+      </details>
 
+      <details id="application-step-1" data-form-step="1" open={activeStep === 1} className="application-stage">
+      <summary onClick={(event) => { event.preventDefault(); openStep(1); }}><span>2. Proposta</span><small>{completedSteps[1] ? `${count} parcelas · ${PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · editar` : "Valores e condições da compra"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
         <div className="proposal-layout">
@@ -401,7 +521,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
               if (description instanceof HTMLInputElement) description.value = product.name;
               setSaleAmount((product.price_cents / 100).toFixed(2));
               setEntryAmount((product.entry_cents / 100).toFixed(2));
-              setInstallmentCount(String(product.installment_count));
+              setInstallmentCount(allowedInstallmentCount(product.installment_count, maxInstallments));
               setPaymentFrequency(product.payment_frequency);
             }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {(product.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</option>)}</select></div>}
             {productVariants.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_variant">Variação (tamanho, cor...)</label><select id="saved_variant" name="variant_id" value={variantId} onChange={(event) => {
@@ -433,8 +553,8 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
                 <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
               </dl></details>
-              <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(48, count + 3)])].map((option) => {
-                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => setInstallmentCount(String(option))}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
+              <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(maxInstallments, count + 3)])].map((option) => {
+                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
               })}</div>
               {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
                 ? "A parcela cabe em até 30% da renda informada."
@@ -447,25 +567,17 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
         </div>
         <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>
       </section>
+      <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => continueStep(1)}>Continuar para documentos <ArrowRight size={16} /></button></div>
       </details>
 
+      <details id="application-step-2" data-form-step="2" open={activeStep === 2} className="application-stage">
+      <summary onClick={(event) => { event.preventDefault(); openStep(2); }}><span>3. Documentos</span><small>{documentsComplete ? "Documentos disponíveis · conferir" : documentItems.some((item) => !item.done) ? `${documentItems.filter((item) => !item.done).length} grupo(s) de documentos pendente(s)` : "Confira os meses dos extratos"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Máximo de 20 MB por arquivo."}</p></div></div>
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
-        <DocumentChecklist items={[
-          { group: "identity", label: "Identidade (RG ou CNH)", slots: ["identity"], all: true },
-          { group: "address", label: "Comprovante de endereço", slots: ["address"], all: true },
-          { group: "bank_statement", label: "Extratos dos 3 meses", slots: ["bank_statement_1", "bank_statement_2", "bank_statement_3"], all: true },
-          { group: "income", label: "Comprovante de renda", slots: ["payslip", "other_income"], all: false },
-        ].filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
-          const has = (slot: string) => Boolean(picked[slot]?.has || phoneFiles[slot]);
-          const count = item.slots.filter(has).length;
-          // Resubmission: what was not requested is already with the analysis.
-          const kept = resubmission && !requested(item.group) && !(item.group === "income" && requested("other"));
-          return { label: item.label, done: kept || (item.all ? count === item.slots.length : count > 0), kept, progress: item.all && item.slots.length > 1 ? `${count}/${item.slots.length}` : "", warning: item.slots.map((slot) => picked[slot]?.warning).find(Boolean) ?? "" };
-        })} />
+        <DocumentChecklist items={documentItems} />
         <details open={uploadMode === "here"} className="documents-here"><summary>{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} />}
           {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} />}
@@ -480,8 +592,22 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
           {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} />}
         </div></details>
       </section>
+      <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => reviewReady ? openStep(3) : formRef.current?.requestSubmit()}>Revisar solicitação <ArrowRight size={16} /></button></div>
+      </details>
 
-      <label className="consent-check"><input name="consent" type="checkbox" value="yes" required /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
+      <details id="application-step-3" data-form-step="3" open={activeStep === 3} className="application-stage">
+        <summary onClick={(event) => { event.preventDefault(); if (reviewReady) openStep(3); else formRef.current?.requestSubmit(); }}><span>4. Revisão</span><small>{reviewReady ? "Confira os dados antes de enviar" : "Disponível após conferir as etapas anteriores"}</small></summary>
+        <section className="application-review form-panel">
+          <h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p>
+          <div className="application-review-heading"><h3>Cliente</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>Editar cliente</button></div>
+          <dl><div><dt>Nome e CPF</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div><div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(Number(formValues.monthly_income)) : "Renda não informada"}</dd></div></dl>
+          <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
+          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {currency.format(entryAmountCents / 100)}</dd></div><div><dt>Parcelamento estimado</dt><dd>{count} × {quote ? currency.format(quote.installmentCents / 100) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
+          <div className="application-review-heading"><h3>Documentos</h3><button type="button" className="button-secondary" onClick={() => openStep(2)}>Conferir documentos</button></div>
+          <DocumentChecklist items={documentItems} />
+          <label className="consent-check"><input name="consent" type="checkbox" value="yes" required={reviewReady} /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
+        </section>
+      </details>
     </fieldset>
     {message && <div className="form-error" role="alert" ref={errorRef}>{message}</div>}
     <div className="form-submit-row">
@@ -490,7 +616,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
         : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Voltar</Link>}
       <div className="submit-action">
         {progress && <span className="upload-progress" role="status"><LoaderCircle size={14} className="spin" />{progress}</span>}
-        <button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar para análise"}<ArrowRight size={15} /></button>
+        <button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : reviewReady && activeStep === 3 ? "Confirmar e enviar para análise" : "Revisar antes de enviar"}<ArrowRight size={15} /></button>
       </div>
     </div>
     <p className="privacy-note"><ShieldCheck size={14} /> Os documentos ficam em armazenamento privado e só podem ser acessados pela loja responsável e pela equipe autorizada.</p>
@@ -537,7 +663,7 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
   /** Requested by the analyst in the last decision. */
   highlight?: boolean;
   /** Tells the checklist whether this slot has a valid file and any photo warning. */
-  onPick?: (name: string, has: boolean, warning: string) => void;
+  onPick?: (name: string, has: boolean, warning: string, invalid?: boolean) => void;
 }) {
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
@@ -552,7 +678,7 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
     setError(problem);
     setFile(problem ? null : { name: selected.name, size: selected.size });
     setQuality("");
-    onPick?.(name, !problem, "");
+    onPick?.(name, !problem, "", Boolean(problem));
     if (!problem && selected.type.startsWith("image/")) void photoQualityWarning(selected).then((warning) => { setQuality(warning); onPick?.(name, true, warning); });
   }
 

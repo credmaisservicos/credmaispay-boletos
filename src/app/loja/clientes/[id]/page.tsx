@@ -59,7 +59,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-grid"><div className="form-field"><label htmlFor="note-kind">Tipo</label><select id="note-kind" name="kind" defaultValue="nota">{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
             <div className="form-field"><label htmlFor="note-remind">Lembrar em (opcional)</label><input id="note-remind" name="remind_on" type="date" /></div></div>
-          <textarea name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
+          <label htmlFor="customer-note-body">Nota sobre o cliente</label>
+          <textarea id="customer-note-body" name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
           <button className="button-secondary" type="submit">Salvar</button>
         </form>
         <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>

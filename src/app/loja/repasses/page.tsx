@@ -29,6 +29,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   if (filters.source.key !== "todas") exportSearch.set("origem", filters.source.key);
   if (filters.from) exportSearch.set("de", filters.from);
   if (filters.to) exportSearch.set("ate", filters.to);
+  if (rawQuery) exportSearch.set("q", rawQuery);
   const filtering = exportSearch.size > 0 || Boolean(rawQuery);
   // Quick periods for the most common questions ("quanto recebi este mês?").
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -51,7 +52,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Repasses</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div></div>
     {!store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
 
-    <section className="metric-grid" aria-label="Resumo dos repasses">
+    <p className="page-footnote !mt-0">Resumo de todos os repasses da loja. Os filtros abaixo se aplicam ao histórico e ao CSV.</p>
+    <section className="metric-grid" aria-label="Resumo de todos os repasses">
       <Metric label="Liberado, aguardando envio" value={formatCents(total(["pending", "processing", "failed"]))} note={`${count(["pending", "processing", "failed"])} repasse(s) em andamento`} icon={<Clock3 size={16} />} accent />
       <Metric label="Já repassado" value={formatCents(total(["completed"]))} note={`${count(["completed"])} repasse(s) concluído(s)`} icon={<CheckCircle2 size={16} />} />
       <Metric label="Conta de recebimento" value={store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={store?.payout_destination ? `${maskDestination(store.payout_destination)} · para trocar, fale com a CredMaisPay` : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} href="/loja/suporte" />
@@ -78,11 +80,29 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
         {filtering && <Link className="button-secondary" href="/loja/repasses">Limpar</Link>}
       </form>
+      <p className="payout-export-context">CSV: {filters.from || filters.to ? `gerados de ${filters.from ?? "qualquer data"} até ${filters.to ?? "qualquer data"}` : "todos os períodos"} · {filters.status.label} · {filters.source.label}{rawQuery ? ` · busca: “${rawQuery}”` : ""}. Até 10.000 registros.</p>
       {(error || summaryError) && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
         ? <div className="empty-state"><p>Nenhum repasse neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todos os repasses</Link></div>
         : <div className="empty-state"><p>Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela, e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona o repasse</Link></div>)}
-      {payouts.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
+      {payouts.length > 0 && <ul className="store-financial-cards" aria-label="Repasses no filtro">{payouts.map((payout) => {
+        const sale = sales.get(payout.sale_id);
+        const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+        return <li key={payout.id}>
+          <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
+          <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
+          {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
+          <p>Gerado em {formatDateTime(payout.created_at)}</p>
+          <details><summary>Detalhes do repasse</summary><dl>
+            <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
+            <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
+            <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
+            <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
+            <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
+          </dl></details>
+        </li>;
+      })}</ul>}
+      {payouts.length > 0 && <div className="store-financial-table overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente / protocolo</th><th>Origem</th><th>Valor pago pelo cliente</th><th>Comissão CredMaisPay</th><th>Valor repassado</th><th>Situação</th><th>Gerado em</th><th>Concluído em</th></tr></thead>
         <tbody>{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);

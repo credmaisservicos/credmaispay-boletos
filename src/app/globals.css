@@ -1,6 +1,19 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --text-caption: .8125rem;
+  --text-small: .875rem;
+  --text-body: 1rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --control-height: 44px;
   --canvas: #f3f5f8;
   --surface: #ffffff;
   --surface-soft: #f7f8fa;
@@ -17,6 +30,14 @@
   --warn-soft: #fff5df;
   --bad: #b53636;
   --bad-soft: #fff0ef;
+  --c-bg: var(--canvas);
+  --c-card: var(--surface);
+  --c-line: var(--line);
+  --c-ink: var(--ink);
+  --c-muted: var(--muted);
+  --c-brand: var(--brand);
+  --c-brand-2: #0a4fc0;
+  --c-soft: var(--lime);
 }
 
 @theme inline {
@@ -26,7 +47,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-brand: var(--brand);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: var(--font-ui);
 }
 
 * { box-sizing: border-box; }
@@ -38,13 +59,13 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }
 
 button, input, select, textarea { font: inherit; }
 button, a { touch-action: manipulation; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--brand), white 30%);
   outline-offset: 3px;
 }
@@ -775,41 +796,41 @@ a.sidebar-account[aria-current="page"] strong { color: var(--brand); }
 .payout-filters select, .payout-filters input[type="date"] { min-height: 36px; padding: 0 10px; border: 1px solid var(--line, #d9dde3); border-radius: 9px; background: #fff; font-size: 12px; }
 
 /* Customer portal (public link) */
-.portal-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 16px 40px; background: #f3f6fb; }
-.portal-card { width: 100%; max-width: 640px; padding: 18px; border: 1px solid #e3e8ef; border-radius: 16px; background: #fff; }
+.portal-page { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: 24px 16px max(40px, env(safe-area-inset-bottom)); background: var(--canvas); }
+.portal-card { width: 100%; max-width: 640px; padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .portal-card h1 { margin: 6px 0; font-size: 22px; }
 .portal-card h2 { margin: 0 0 8px; font-size: 16px; }
-.portal-card p { margin: 6px 0; font-size: 13px; line-height: 1.55; }
+.portal-card p { margin: 6px 0; font-size: var(--text-body); line-height: 1.55; }
 .portal-logo { width: 150px; height: auto; margin-bottom: 10px; }
-.portal-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.portal-summary div { padding: 10px; border-radius: 12px; background: #f3f6fb; }
-.portal-summary small { display: block; color: #5f6773; font-size: 11px; }
+.portal-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.portal-summary div { padding: var(--space-3); border-radius: var(--radius-control); background: var(--surface-soft); }
+.portal-summary small { display: block; color: var(--muted); font-size: var(--text-caption); }
 .portal-summary strong { font-size: 15px; }
 .portal-installments { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.portal-installments li { padding: 12px; border: 1px solid #e3e8ef; border-radius: 12px; }
-.portal-installments li.is-late { border-color: #f1b4b4; background: #fff7f7; }
+.portal-installments li { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.portal-installments li.is-late { border-color: var(--bad); background: var(--bad-soft); }
 .portal-installments li.is-paid { opacity: .75; }
 .portal-installment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 @media (max-width: 480px) { .portal-summary { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------------------------------------------
-   Density pass (both panels): compact controls, consistent forms, tighter cards and lists.
+   Shared form scale: readable labels and comfortable controls in both panels.
    ------------------------------------------------------------------------------------------------ */
 input, select, textarea, button { font: inherit; }
 .form-field { gap: 5px; margin: 0 0 11px; }
-.form-field label { font-size: 11px; }
+.form-field label { font-size: var(--text-small); }
 .form-field input, .form-field select, .form-field textarea,
 .decision-form select, .decision-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
-  width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #dfe3e8; border-radius: 9px; background: #fff; color: var(--ink); font-size: 12px;
+  width: 100%; min-width: 0; height: var(--control-height); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: var(--text-small);
 }
-.form-field textarea, .decision-form textarea { height: auto; min-height: 72px; padding: 8px 10px !important; border: 1px solid #dfe3e8; border-radius: 9px; font-size: 12px; line-height: 1.55; resize: vertical; }
-.form-field input[type="file"] { height: auto; padding: 7px 9px; border-style: dashed; font-size: 11px; }
-.form-field small, .form-microcopy { font-size: 11px; line-height: 1.45; }
+.form-field textarea, .decision-form textarea { height: auto; min-height: 96px; padding: 10px 12px !important; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-small); line-height: 1.55; resize: vertical; }
+.form-field input[type="file"] { height: auto; min-height: var(--control-height); padding: 9px 12px; border-style: dashed; font-size: var(--text-caption); }
+.form-field small, .form-microcopy { font-size: var(--text-caption); line-height: 1.5; }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: var(--brand); outline: 2px solid color-mix(in srgb, var(--brand) 18%, transparent); outline-offset: 0; }
-.percent-input input { height: 36px; border-radius: 9px; font-size: 12px; }
-.detail-card label, .panel label, .boleto-form label, .cancel-confirm { font-size: 11px; }
+.percent-input input { height: var(--control-height); border-radius: var(--radius-control); font-size: var(--text-small); }
+.detail-card label, .panel label, .boleto-form label, .cancel-confirm { font-size: var(--text-small); }
 .detail-card input[type="checkbox"], .panel input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--brand); vertical-align: -2px; }
-details > summary { font-size: 11px; }
+details > summary { font-size: var(--text-small); cursor: pointer; }
 .boleto-details summary, .cancel-details summary { list-style-position: inside; }
 
 /* Forms: grids instead of one field per line; buttons sized to their label. */
@@ -891,12 +912,12 @@ details > summary { font-size: 11px; }
 
 /* Topbar tools: global search, text size; platform notice banner. */
 .topbar-tools { display: flex; align-items: center; gap: 8px; }
-.topbar-search { display: flex; align-items: center; gap: 6px; width: min(340px, 30vw); height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); }
+.topbar-search { display: flex; align-items: center; gap: 8px; width: min(340px, 30vw); height: var(--control-height); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); }
 .topbar-search:focus-within { border-color: var(--brand); }
-.topbar-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 12px; }
+.topbar-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: var(--text-small); }
 .topbar-search kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 10px; }
 .font-steps { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-.font-steps button { height: 32px; padding: 0 8px; border: 0; background: #fff; color: #4a525c; font-size: 11px; font-weight: 700; cursor: pointer; }
+.font-steps button { min-width: 44px; height: var(--control-height); padding: 0 8px; border: 0; background: var(--surface); color: var(--ink); font-size: var(--text-small); font-weight: 700; cursor: pointer; }
 .font-steps button + button { border-left: 1px solid var(--line); }
 .font-steps button:disabled { color: #c1c7cf; cursor: default; }
 .platform-notice { margin: 0; padding: 8px 22px; border-bottom: 1px solid #f0dfb9; background: #fff8e9; color: #785413; font-size: 12px; font-weight: 650; }
@@ -1521,7 +1542,7 @@ details > summary { font-size: 11px; }
 .capp-faq p { margin: 8px 0 0 !important; color: #4b5563; font-size: 14px; line-height: 1.5; }
 .capp-link-copy { min-height: 44px; border: 0; border-radius: 14px; background: transparent; color: var(--c-brand, #0867f2); font-weight: 700; cursor: pointer; }
 .capp-contract-summary { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: #f3f8ff; }
-.capp.hide-values :is(.capp-hero > strong, .capp-pay-amount strong, .capp-split strong, .capp-grid strong, .capp-big, .capp-row-main small) { filter: blur(7px); user-select: none; }
+.capp.hide-values .sensitive-value { filter: blur(7px); user-select: none; }
 
 /* Store */
 .goal-list { display: grid; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
@@ -1638,6 +1659,7 @@ html[data-theme="dark"] :is(.analysis-facts div, .capp-grid > div, .capp-doc-lis
 html[data-theme="dark"] :is(.info-banner) { background: #142338; color: #cfe0ff; border-color: #24426b; }
 html[data-theme="dark"] .capp-hero { box-shadow: none; }
 html[data-theme="dark"] img[src*="credmaispay.png"] { filter: brightness(1.8) saturate(.9); }
+html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
 
 html[data-theme="contrast"] {
   --canvas: #ffffff; --surface: #ffffff; --surface-soft: #ffffff; --ink: #000000; --muted: #1f1f1f; --line: #000000; --brand: #0033cc;
@@ -1647,10 +1669,6 @@ html[data-theme="contrast"] :is(.detail-card, .panel, .metric-card, .capp-card, 
 html[data-theme="contrast"] :is(a, .table-link) { text-decoration: underline; }
 html[data-theme="contrast"] :focus-visible { outline: 3px solid #ff8c00 !important; outline-offset: 2px; }
 html[data-theme="contrast"] .capp-hero { background: #000; color: #fff; }
-
-/* Larger text in the customer app (A+) */
-html[data-font="large"] .capp { font-size: 112%; }
-html[data-font="large"] .capp :is(p, small, span, label, li, strong) { font-size: 1.08em; }
 
 /* ---------- Wave 3 ---------- */
 .capp-timeline { display: grid; gap: 10px; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--c-line, #e6eaf1); list-style: none; }
@@ -1871,4 +1889,30 @@ button[data-pending]::after { content: ""; width: 12px; height: 12px; margin-lef
 @media (max-width: 850px) {
   .app-sidebar.demo-sidebar { display: none; }
   .mobile-tabbar.demo-mobile-tabbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Shared appearance control: native selection, persistent labels and full touch target. */
+.theme-picker, .capp .theme-picker.capp-link-button {
+  display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 0;
+  min-height: var(--control-height); height: auto; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); box-shadow: none;
+}
+.theme-picker > svg { flex: none; }
+.theme-picker select {
+  width: auto; max-width: 160px; min-height: var(--control-height); padding: 0 2px;
+  border: 0; border-radius: 0; background: transparent; color: inherit;
+  font-size: var(--text-small); font-weight: 600; cursor: pointer;
+}
+.theme-picker:focus-within { outline: 3px solid color-mix(in srgb, var(--brand), white 30%); outline-offset: 3px; }
+.theme-picker select:focus-visible { outline: none; }
+.theme-picker option { background: var(--surface); color: var(--ink); }
+.capp-preference-row { gap: 12px; flex-wrap: wrap; }
+.portal-page .theme-picker { align-self: flex-end; }
+.portal-page .capp-button { min-height: 48px; }
+html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
+@media (max-width: 850px) {
+  :root { --control-height: 48px; }
+  .form-field :is(input, select, textarea), .decision-form :is(input, select, textarea) { font-size: var(--text-body); }
+  .theme-picker select { font-size: var(--text-body); }
 }

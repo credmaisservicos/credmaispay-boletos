@@ -10,6 +10,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
+import { queueReturnHref } from "@/app/operador/queue-context";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { AgreementForm } from "@/components/billing/agreement-form";
@@ -46,7 +47,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string }>;
+  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -57,6 +58,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     searchParams,
   ]);
   const { erro, boleto, baixa, cancelado, entrada } = query;
+  const queueReturn = queueReturnHref(query.queue_return);
+  const analysisHref = `/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`;
   const [{ data: commitment }, { data: signals }] = await Promise.all([
     client.rpc("application_income_commitment", { p_application_id: id }),
     client.rpc("application_attention_signals", { p_application_id: id }),
@@ -177,13 +180,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <span className="inline-flex items-center gap-1"><Clock3 size={12} /> Recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</span>
         </p>
       </div>
-      <div className="inline-actions">{nextId && <Link href="/operador/analise" className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link><Link href="/operador/fila" className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link></div>
+      <div className="inline-actions">{nextId && <Link href={analysisHref} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link><Link href={queueReturn} className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link></div>
     </div>
 
     <StatusSteps status={application.status} />
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
-    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href="/operador/analise" className="button-primary">Analisar a próxima</Link>}</div>}
+    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}
     {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
@@ -317,7 +320,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <DecisionForm applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
+        {["submitted", "in_review"].includes(application.status) && canCredit && <DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>

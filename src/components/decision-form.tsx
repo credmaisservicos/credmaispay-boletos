@@ -42,7 +42,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7, mode, aiRequest }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null }) {
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7, mode, aiRequest, queueReturn }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -65,6 +65,7 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
     <div className="form-panel-heading"><div><h2>Registrar decisão</h2><p>A decisão é manual e fica registrada com autor e horário.</p></div></div>
     <form action={formAction} className="decision-form">
       {mode && <input type="hidden" name="mode" value={mode} />}<input type="hidden" name="application_id" value={applicationId} />
+      {queueReturn && <input type="hidden" name="queue_return" value={queueReturn} />}
       <fieldset className="decision-choice">
         <legend className="screen-reader-only">Resultado da análise</legend>
         {ACTIONS.map(({ value, label, icon: Icon }) => <label key={value} className={`is-${value}`}>

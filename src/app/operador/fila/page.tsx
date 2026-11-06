@@ -102,11 +102,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, pageCount)) : 1;
   const pageStart = (page - 1) * QUEUE_PAGE_SIZE;
   const pageRows = sorted.slice(pageStart, pageStart + QUEUE_PAGE_SIZE);
+  const queueReturn = hrefFor(filter.key, page);
 
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
-      <div className="inline-actions">{rows.some(FILTERS[2].test) && <Link className="button-primary" href="/operador/analise">Analisar em sequência ({rows.filter(FILTERS[2].test).length})</Link>}<span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
+      <div className="inline-actions">{rows.some(FILTERS[2].test) && <Link className="button-primary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>Analisar em sequência ({rows.filter(FILTERS[2].test).length})</Link>}<span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
     </div>
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
@@ -174,6 +175,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
       {visible.length > 0 && <QueueResults
+        returnTo={queueReturn}
         totalCount={visible.length}
         page={page}
         pageCount={pageCount}

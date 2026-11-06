@@ -11,7 +11,7 @@
   --store-glass: rgb(255 255 255 / 94%);
   background: var(--canvas);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -113,6 +113,83 @@
 .store-shell .store-home-insights > :not(summary) { margin-right: 16px; margin-left: 16px; }
 .store-shell .store-home-insights > .metric-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 
+/* Store tasks share a readable scale and keep the financial context beside the action. */
+.store-shell { font-size: var(--text-body); }
+.store-shell :is(.button-primary, .button-secondary) { min-height: 48px; font-size: 14px; }
+.store-shell :is(.form-field label, .form-field small, .form-panel-heading p, .panel-header p, .status-explainer, .page-footnote, .form-microcopy, .privacy-note, .consent-check, .waiting-check, .upload-label span, .upload-status, .doc-checklist, .quote-card p, .quote-card dl, .detail-card p) { font-size: 14px; line-height: 1.5; }
+.store-shell :is(.form-field input, .form-field select, .form-field textarea) { min-height: 48px; font-size: 16px; }
+.store-shell .status-pill { font-size: 13px; }
+.store-shell .store-financial-cards { display: none; }
+.store-shell .payout-export-context { margin: 0; padding: 0 20px 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.store-shell .nps-card fieldset { min-width: 0; padding: 0; border: 0; }
+.store-shell .nps-card legend { font-size: 16px; font-weight: 600; line-height: 1.5; }
+.store-shell .nps-card > label { display: block; margin-block: 12px 6px; font-size: 14px; }
+.store-shell .application-form { max-width: 1120px; margin-inline: 0; }
+.store-shell .application-journey { padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.store-shell .application-journey > p { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.store-shell .application-journey > p > span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.store-shell .application-journey progress { display: block; width: 100%; height: 8px; margin-bottom: 16px; accent-color: var(--brand); }
+.store-shell .application-journey ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.store-shell .application-journey button { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 64px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left; font-size: 14px; font-weight: 600; }
+.store-shell .application-journey button[aria-current="step"] { border-color: var(--brand); background: var(--brand-soft); }
+.store-shell .application-journey button > span { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; color: var(--brand); }
+.store-shell .application-journey button small { flex-basis: 100%; color: var(--muted); font-size: 13px; font-weight: 400; }
+.store-shell .application-stage { min-width: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); scroll-margin-top: 96px; }
+.store-shell .application-stage > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 64px; padding: 18px 20px; list-style: none; cursor: pointer; font-size: 18px; font-weight: 650; }
+.store-shell .application-stage > summary::-webkit-details-marker { display: none; }
+.store-shell .application-stage > summary small { color: var(--muted); font-size: 14px; font-weight: 400; }
+.store-shell .application-stage[open] > summary { border-bottom: 1px solid var(--line); }
+.store-shell .application-stage > .form-panel { margin: 0; padding: 20px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.store-shell .application-stage .form-panel-heading h2 { font-size: 18px; }
+.store-shell .application-stage .form-step { display: none; }
+.store-shell .application-stage-actions { display: flex; justify-content: flex-end; padding: 0 20px 20px; }
+.store-shell .application-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.store-shell .application-review h3 { font-size: 16px; }
+.store-shell .application-review dl { display: grid; gap: 12px; margin: 12px 0; }
+.store-shell .application-review dl > div { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); gap: 12px; }
+.store-shell .application-review dt { color: var(--muted); font-size: 14px; }
+.store-shell .application-review dd { margin: 0; overflow-wrap: anywhere; font-size: 16px; font-variant-numeric: tabular-nums; }
+.store-shell .application-stage .quote-compare { flex-wrap: wrap; }
+.store-shell .application-stage .quote-compare button { min-height: 48px; font-size: 14px; }
+.store-shell .application-stage .documents-here > summary { min-height: 48px; font-size: 14px; }
+.store-shell .application-form .form-error { font-size: 14px; }
+.store-shell :is(.doc-checklist small, .waiting-check small, .quote-card > small, .form-field small, .detail-data-grid small) { font-size: 14px; }
+.store-shell .application-stage .form-field :is(input, select, textarea) { height: auto; min-height: 48px; font-size: 16px; }
+.store-shell .store-sidebar-tools .theme-picker { flex: 1 1 100%; }
+.store-shell .store-sidebar-tools .theme-picker select { width: 100%; min-height: 48px; font-size: 14px; }
+
+@media (max-width: 760px) {
+  .store-shell .store-financial-table { display: none; }
+  .store-shell .store-financial-cards { display: grid; gap: 12px; margin: 0; padding: 0 16px 16px; list-style: none; }
+  .store-shell .store-financial-cards > li { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .store-shell .store-financial-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .store-shell .store-financial-card-heading > div { flex: 1; min-width: min(140px, 100%); }
+  .store-shell .store-financial-card-heading :is(a, strong) { overflow-wrap: anywhere; font-size: 16px; }
+  .store-shell .store-financial-card-heading a { color: var(--brand); font-weight: 650; }
+  .store-shell .store-financial-card-heading small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
+  .store-shell .store-financial-card-heading .store-financial-amount { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .store-shell .store-financial-cards p { margin: 8px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .store-shell .store-financial-cards details { margin-top: 8px; border-top: 1px solid var(--line); }
+  .store-shell .store-financial-cards summary { display: flex; align-items: center; min-height: 48px; color: var(--brand); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .store-shell .store-financial-cards dl { display: grid; gap: 12px; margin: 0; }
+  .store-shell .store-financial-cards dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; }
+  .store-shell .store-financial-cards dt { color: var(--muted); }
+  .store-shell .store-financial-cards dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .store-shell .store-installment-cards { margin-top: 16px; padding: 0; }
+  .store-shell .store-installment-cards .button-secondary { width: 100%; margin-top: 12px; justify-content: center; }
+  .store-shell .application-journey { padding: 16px; }
+  .store-shell .application-journey ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .store-shell .application-stage > summary { padding: 16px; }
+  .store-shell .application-stage > .form-panel { padding: 16px; }
+  .store-shell .application-stage-actions { padding: 0 16px 16px; }
+  .store-shell .application-stage-actions .button-primary { width: 100%; justify-content: center; }
+  .store-shell .application-review dl > div { grid-template-columns: 1fr; gap: 4px; }
+  .store-shell .application-review-heading { flex-wrap: wrap; }
+  .store-shell .form-submit-row { align-items: stretch; flex-direction: column-reverse; gap: 12px; }
+  .store-shell .form-submit-row :is(.button-primary, .button-secondary, .submit-action) { width: 100%; justify-content: center; }
+  .store-shell .submit-action { flex-wrap: wrap; }
+}
+
 @media (max-width: 850px) {
   .store-shell .dashboard-frame { display: block; }
   .store-shell .dashboard-main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
@@ -161,8 +238,10 @@
   .store-shell .store-home-insights > .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .store-shell .metric-card { min-width: 0; padding: 14px; }
   .store-shell .metric-value { font-size: 24px; overflow-wrap: anywhere; }
+  .store-shell .metric-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .store-shell .mobile-tabbar { inset: auto max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 2px; padding: 7px; border: 1px solid var(--line); border-radius: 25px; background: var(--surface); box-shadow: 0 8px 32px rgb(18 32 56 / 14%); }
-  .store-shell .mobile-tabbar > :is(a, button) { position: relative; min-width: 0; min-height: 56px; gap: 5px; border-radius: 18px; color: var(--muted); font-size: 10px; font-weight: 600; }
+  .store-shell .mobile-tabbar > :is(a, button) { position: relative; min-width: 0; min-height: 56px; gap: 5px; padding-inline: 2px; border-radius: 18px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .store-shell .mobile-tabbar > :is(a, button) > span { white-space: nowrap; }
   .store-shell .mobile-tabbar > a[aria-current="page"], .store-shell .mobile-tabbar > button[aria-expanded="true"] { background: var(--brand-soft); color: var(--brand); }
   .store-shell .mobile-tabbar .nav-count { position: absolute; top: 2px; right: 4px; min-width: 16px; min-height: 16px; padding: 1px 4px; border: 2px solid var(--surface); border-radius: 12px; background: var(--brand); color: #fff; font-size: 9px; line-height: 1.2; }
   .store-shell .notification-popover { right: -50px; width: min(350px, calc(100vw - 32px)); border-radius: 18px; }
@@ -173,12 +252,12 @@
   .store-shell .data-table.store-cards tr { padding: 16px; border-radius: 17px; background: var(--surface); }
   .store-shell .data-table.store-cards td { padding: 5px 0; }
   .store-shell .data-table.store-cards td:first-child strong, .store-shell .data-table.store-cards .row-title { font-size: 15px; }
-  .store-shell .data-table.store-cards td:first-child .button-primary { min-height: 44px !important; margin-block: 10px; }
-  .store-shell .data-table.store-cards td small { font-size: 12px; }
+  .store-shell .data-table.store-cards td:first-child .button-primary { min-height: 48px !important; margin-block: 10px; }
+  .store-shell .data-table.store-cards td small { font-size: 14px; }
   .store-shell .nps-scale { flex-wrap: wrap; gap: 8px; }
-  .store-shell .nps-scale label span { min-width: 44px; min-height: 44px; }
+  .store-shell .nps-scale label span { min-width: 48px; min-height: 48px; }
   .store-shell .nps-scale label:has(input:focus-visible) span { outline: 3px solid var(--brand); outline-offset: 3px; }
-  .store-shell .next-step-list a { display: inline-flex; align-items: center; min-height: 44px; }
+  .store-shell .next-step-list a { display: inline-flex; align-items: center; min-height: 48px; }
 }
 
 @supports (backdrop-filter: blur(16px)) {
@@ -205,6 +284,8 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
   .store-shell *, .store-shell *::before, .store-shell *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 @media print {
+  .store-shell .store-financial-table { display: block; }
+  .store-shell .store-financial-cards { display: none; }
   .store-shell .store-home-insights { border: 0; }
   .store-shell .store-home-insights > summary { display: none; }
 }

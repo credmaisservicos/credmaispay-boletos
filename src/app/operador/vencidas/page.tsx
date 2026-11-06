@@ -114,7 +114,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     </section>}
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 1000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>
+      <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 5.000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>
       <form method="get" className="search-form" role="search">
         {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}
         <label className="screen-reader-only" htmlFor="overdue-search">Buscar cliente, protocolo ou loja</label>
@@ -124,38 +124,38 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
       {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
-      {visible.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[1020px]">
-        <thead><tr><th>Cliente / loja</th><th>Parcela e vencimento</th><th>Valor / atualizado</th><th>Lembretes</th><th>Contato com o cliente</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody>{visible.map(({ item, sale, late }) => {
+      {visible.length > 0 && <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table data-table min-w-[1020px]" role="table" aria-label={`Parcelas vencidas · ${bucket.label}`}>
+        <thead role="rowgroup"><tr role="row"><th scope="col">Cliente / loja</th><th scope="col">Parcela e vencimento</th><th scope="col">Valor / atualizado</th><th scope="col">Lembretes</th><th scope="col">Contato com o cliente</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody role="rowgroup">{visible.map(({ item, sale, late }) => {
           const customer = customerById.get(sale?.customerId ?? "");
           const phone = customer?.phone.replace(/\D/g, "") ?? "";
           const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
-          return <tr key={item.id} className={late > 30 ? "is-priority" : ""}>
-            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small><small className="md:!hidden"><strong className="text-[var(--bad)]">{late} dia{late === 1 ? "" : "s"}</strong> · {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje{phone ? <> · <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a></> : null}</small></td>
-            <td><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small>{item.written_off_at && <span className="status-pill status-declined">baixada como perda</span>}</td>
-            <td className="font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
-            <td>{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
-            <td>{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
-            <td className="grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}{canFinance && <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} />}{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</td>
+          return <tr key={item.id} role="row" className={late > 30 ? "is-priority" : ""}>
+            <td role="cell" className="finance-identity">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
+            <td role="cell" data-label="Parcela e vencimento"><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small>{item.written_off_at && <span className="status-pill status-declined">baixada como perda</span>}</td>
+            <td role="cell" data-label="Valor original / hoje" className="finance-amount font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
+            <td role="cell" data-label="Lembretes">{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
+            <td role="cell" data-label="Contato com o cliente">{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
+            <td role="cell" className="finance-actions grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}{canFinance && <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} />}{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
     </section>
     {agreementLate.length > 0 && <section className="panel">
       <div className="panel-header"><div><h2>Parcelas de acordo vencidas</h2><p>Renegociações em atraso · baixa e boleto na tela da venda</p></div><span className="count-pill">{agreementLate.length}</span></div>
-      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Atualizado hoje</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody>{agreementLate.map((item) => {
+      <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table data-table min-w-[860px]" role="table" aria-label="Parcelas de acordo vencidas">
+        <thead role="rowgroup"><tr role="row"><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Atualizado hoje</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody role="rowgroup">{agreementLate.map((item) => {
           const sale = agreementSales.get(agreementById.get(item.agreement_id)!.sale_id);
           const lateDays = daysBetween(item.due_on, today);
-          return <tr key={item.id} className={lateDays > 30 ? "is-priority" : ""}>
-            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
-            <td>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
-            <td className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
-            <td className="font-bold">{formatCents(item.amount_cents)}</td>
-            <td className="font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</td>
-            <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link">Abrir acordo</Link>}</td>
+          return <tr key={item.id} role="row" className={lateDays > 30 ? "is-priority" : ""}>
+            <td role="cell" className="finance-identity">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td role="cell" data-label="Loja">{storeName.get(item.store_id) ?? "Loja"}</td>
+            <td role="cell" data-label="Parcela">{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
+            <td role="cell" data-label="Vencimento" className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
+            <td role="cell" data-label="Valor original" className="font-bold">{formatCents(item.amount_cents)}</td>
+            <td role="cell" data-label="Atualizado hoje" className="finance-amount font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</td>
+            <td role="cell" className="finance-actions">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
       </table></div>

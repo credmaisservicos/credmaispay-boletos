@@ -30,5 +30,8 @@ export function FontSize({ initial }: { initial: boolean }) {
     document.cookie = `cmp-font=${next ? "large" : "normal"}; path=/cliente; max-age=${YEAR}; samesite=lax`;
     try { window.localStorage.setItem("cmp-font", next ? "large" : "normal"); } catch { /* storage blocked */ }
   };
-  return <button type="button" className="capp-link-button" onClick={toggle} aria-pressed={large} aria-label={large ? "Texto normal" : "Aumentar o texto"}><strong>{large ? "A" : "A+"}</strong></button>;
+  return <>
+    <button type="button" className="capp-link-button" onClick={toggle} aria-pressed={large} aria-label={large ? "Usar tamanho de texto normal" : "Aumentar o texto"}><strong aria-hidden>{large ? "A" : "A+"}</strong></button>
+    <span className="sr-only" role="status">{large ? "Texto ampliado." : "Texto em tamanho normal."}</span>
+  </>;
 }
