@@ -6,6 +6,7 @@ export const SETTING_LABELS: Record<string, string> = {
   commission_rate_bps: "Comissão", monthly_fee_cents: "Mensalidade", setup_fee_cents: "Setup", trial_days: "Dias grátis", setup_block_days: "Dias de setup em atraso para bloquear",
   beneficiary_legal_name: "Razão social no carnê", beneficiary_cnpj: "CNPJ no carnê", support_phone: "Telefone de atendimento", support_email: "E-mail de atendimento",
   late_fee_bps: "Multa por atraso", late_interest_monthly_bps: "Juros ao mês", reminder_days_before: "Lembrete antes do vencimento (dias)", overdue_reminder_days: "Lembretes após o vencimento (dias)",
+  max_installments: "Limite padrão de parcelas", max_installments_by_segment: "Limites por segmento",
   approval_valid_days: "Validade da aprovação (dias)", auto_approve_enabled: "Aprovação automática", auto_approve_max_cents: "Valor máximo da aprovação automática", auto_approve_min_paid: "Parcelas pagas exigidas",
   agreement_max_discount_bps: "Desconto máximo em acordos", notice_text: "Aviso nos painéis", notice_until: "Aviso até", hours_start: "Início do atendimento (hora)", hours_end: "Fim do atendimento (hora)",
   hours_days: "Dias de atendimento", require_operator_mfa: "Exigir 2FA dos operadores", operation_goal_cents: "Meta mensal de vendas",

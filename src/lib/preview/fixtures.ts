@@ -520,7 +520,7 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
   ],
   user_notifications: userNotifications,
   platform_settings: [{
-    singleton: true, default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, hours_start: 9, hours_end: 18, hours_days: [1, 2, 3, 4, 5],
+    singleton: true, max_installments: 12, max_installments_by_segment: { otica: 6 }, lgpd_retention_years: 5, default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, hours_start: 9, hours_end: 18, hours_days: [1, 2, 3, 4, 5],
     response_target_minutes: 30, queue_paused_until: null, queue_pause_message: null, commission_rate_bps: 500, late_fee_bps: 200, late_interest_monthly_bps: 100,
     monthly_fee_cents: 9990, setup_fee_cents: 29900, trial_days: 30, setup_block_days: 7, support_phone: "(11) 99876-5432", support_email: "suporte@exemplo.com.br", updated_at: at(-10),
   }],
