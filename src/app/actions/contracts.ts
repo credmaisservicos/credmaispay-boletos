@@ -17,11 +17,11 @@ export async function saveContractTemplate(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const body = field(formData, "body").replace(/\r\n/g, "\n").trim();
-  if (body.length < 50 || body.length > 50000) redirect("/operador/configuracoes?erro=contrato");
+  if (body.length < 50 || body.length > 50000) redirect("/operador/configuracoes/contrato?erro=contrato");
   const { error } = await context.client.rpc("save_contract_template", { p_body: body });
-  if (error) redirect("/operador/configuracoes?erro=contrato");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?contrato=1#contrato");
+  if (error) redirect("/operador/configuracoes/contrato?erro=contrato");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/contrato?contrato=1");
 }
 
 /** Operator (finance/admin) generates or regenerates the pending contract of a sale. */

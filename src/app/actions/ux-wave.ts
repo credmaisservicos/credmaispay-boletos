@@ -98,7 +98,7 @@ export async function saveBureauBundles(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/operador/fila?sem-permissao=1");
   const { error } = await context.client.rpc("set_bureau_bundles", { p_quick: bundleItems(formData, "quick"), p_full: bundleItems(formData, "full") });
-  if (error) redirect("/operador/configuracoes?erro=bureau#bureau");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?bureau=1#bureau");
+  if (error) redirect("/operador/configuracoes/consultas?erro=bureau");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/consultas?bureau=1");
 }

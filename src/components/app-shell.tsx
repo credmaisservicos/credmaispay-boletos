@@ -128,7 +128,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
       { label: "Sistema", items: [
-        ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Geral", admin: true }, { href: "/operador/feriados", label: "Feriados" }),
+        ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
         ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
         ...page("/operador/equipe", "Equipe", Users, true),
         ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }, { href: "/operador/lgpd", label: "LGPD" }, { href: "/operador/saude", label: "Saúde do sistema" }),
@@ -225,7 +225,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
-          {current && current.item.tabs.length > 1 && <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
+          {current && current.item.tabs.length > 1 && !pathname.startsWith("/operador/configuracoes") && <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
             {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
           </nav>}
           {children}

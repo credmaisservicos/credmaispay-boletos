@@ -22,11 +22,11 @@ export async function saveReferralSettings(formData: FormData) {
   const context = await requireOperatorWith("admin");
   const enabled = formData.get("referral_enabled") === "on";
   const benefit = field(formData, "referral_benefit_text");
-  if (benefit.length > 160 || (benefit && benefit.length < 3) || (enabled && !benefit)) redirect("/operador/configuracoes?indicacao=erro#indicacao");
+  if (benefit.length > 160 || (benefit && benefit.length < 3) || (enabled && !benefit)) redirect("/operador/configuracoes/indicacoes?indicacao=erro");
   const { error } = await context.client.rpc("set_referral_settings", { p_enabled: enabled, p_benefit: benefit });
-  if (error) redirect("/operador/configuracoes?indicacao=erro#indicacao");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?indicacao=salvo#indicacao");
+  if (error) redirect("/operador/configuracoes/indicacoes?indicacao=erro");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/indicacoes?indicacao=salvo");
 }
 
 /** Admin or finance marks the benefit as granted (or cancels the referral); the database writes the audit event. */

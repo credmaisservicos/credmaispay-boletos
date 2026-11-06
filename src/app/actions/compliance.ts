@@ -41,11 +41,11 @@ const moneyToCents = (value: string) => {
 export async function saveAgreementMaxDiscount(formData: FormData) {
   const context = await requireOperatorAction("admin");
   const bps = percentToBps(field(formData, "max_discount_percent"));
-  if (!Number.isInteger(bps)) redirect("/operador/configuracoes?erro=desconto#desconto");
+  if (!Number.isInteger(bps)) redirect("/operador/configuracoes/descontos?erro=desconto");
   const { error } = await context.client.rpc("set_agreement_max_discount", { p_bps: bps });
-  if (error) redirect("/operador/configuracoes?erro=desconto#desconto");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?desconto=1#desconto");
+  if (error) redirect("/operador/configuracoes/descontos?erro=desconto");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/descontos?desconto=1");
 }
 
 /** Admin sets the store's own commission and monthly fee (empty = platform default; fee 0 = exempt). */

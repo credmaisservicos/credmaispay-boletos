@@ -38,9 +38,9 @@ export async function savePlatformNotice(formData: FormData) {
   const text = field(formData, "notice_text").slice(0, 300);
   const until = day(field(formData, "notice_until"));
   const { error } = await context.client.rpc("set_platform_notice", { p_text: text, p_until: until ? `${until}T23:59:59-03:00` : null });
-  if (error) redirect("/operador/configuracoes?erro=aviso#aviso");
+  if (error) redirect("/operador/configuracoes/avisos?erro=aviso");
   revalidatePath("/", "layout");
-  redirect("/operador/configuracoes?aviso=1#aviso");
+  redirect("/operador/configuracoes/avisos?aviso=1");
 }
 
 export async function saveServiceHours(formData: FormData) {
@@ -48,9 +48,9 @@ export async function saveServiceHours(formData: FormData) {
   const start = Number(field(formData, "hours_start")), end = Number(field(formData, "hours_end"));
   const days = formData.getAll("hours_days").map(Number).filter((value) => Number.isInteger(value) && value >= 0 && value <= 6);
   const { error } = await context.client.rpc("set_service_hours", { p_start: start, p_end: end, p_days: days, p_require_mfa: field(formData, "require_mfa") === "1" });
-  if (error) redirect("/operador/configuracoes?erro=horario#horario");
+  if (error) redirect("/operador/configuracoes/atendimento?erro=horario");
   revalidatePath("/operador", "layout");
-  redirect("/operador/configuracoes?horario=1#horario");
+  redirect("/operador/configuracoes/atendimento?horario=1");
 }
 
 // Stores ----------------------------------------------------------------------------------------

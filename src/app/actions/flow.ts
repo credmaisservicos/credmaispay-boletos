@@ -21,9 +21,9 @@ export async function saveApprovalValidity(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
   const days = Number(field(formData, "approval_valid_days"));
   const { error } = await context.client.rpc("set_approval_validity", { p_days: days });
-  if (error) redirect("/operador/configuracoes?erro=validade#validade");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?validade=1#validade");
+  if (error) redirect("/operador/configuracoes/validade?erro=validade");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/validade?validade=1");
 }
 
 export async function saveAutoApproval(formData: FormData) {
@@ -31,11 +31,11 @@ export async function saveAutoApproval(formData: FormData) {
   if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
   const maxCents = parseMoneyCents(field(formData, "auto_max_reais"));
   const minPaid = Number(field(formData, "auto_min_paid"));
-  if (!Number.isSafeInteger(maxCents) || maxCents > 10_000_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes?erro=automatica#automatica");
+  if (!Number.isSafeInteger(maxCents) || maxCents > 10_000_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
   const { error } = await context.client.rpc("set_auto_approval", { p_enabled: formData.get("auto_enabled") === "on", p_max_cents: maxCents, p_min_paid: minPaid });
-  if (error) redirect("/operador/configuracoes?erro=automatica#automatica");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?automatica=1#automatica");
+  if (error) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/aprovacao-automatica?automatica=1");
 }
 
 // Phone upload session (QR code) -----------------------------------------------------------------------

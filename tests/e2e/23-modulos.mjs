@@ -49,7 +49,7 @@ try {
   check("analista entra no painel", anMenu.includes(`href="/operador/fila"`));
   const anBar = tabBar(await page(ADMIN_HOST, "/operador/respostas", analyst));
   check("analista não vê abas de admin", !anBar.includes('href="/operador/whatsapp"') && !anBar.includes('href="/operador/mensagens"'));
-  check("analista vê feriados no menu", anMenu.includes('href="/operador/feriados"'));
+  check("analista vê feriados no menu", anMenu.includes('href="/operador/configuracoes/feriados"'));
 
   // Store.
   for (const [path, tabs] of [

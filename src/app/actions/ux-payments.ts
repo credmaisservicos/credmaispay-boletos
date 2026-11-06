@@ -26,11 +26,11 @@ async function operatorAdmin() {
 export async function savePayoutBatching(formData: FormData) {
   const context = await operatorAdmin();
   const minCents = field(formData, "min_reais") ? parseMoneyCents(field(formData, "min_reais")) : 0;
-  if (!Number.isSafeInteger(minCents) || minCents < 0 || minCents > 10_000_000) redirect("/operador/configuracoes?erro=repasse#repasse");
+  if (!Number.isSafeInteger(minCents) || minCents < 0 || minCents > 10_000_000) redirect("/operador/configuracoes/repasses?erro=repasse");
   const { error } = await context.client.rpc("set_payout_batching", { p_enabled: formData.get("enabled") === "on", p_min_cents: minCents });
-  if (error) redirect("/operador/configuracoes?erro=repasse#repasse");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?repasse=1#repasse");
+  if (error) redirect("/operador/configuracoes/repasses?erro=repasse");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/repasses?repasse=1");
 }
 
 /** Admin sets the fixed rules of the agreement offers shown in the customer app. */
@@ -42,15 +42,15 @@ export async function saveAgreementOfferRules(formData: FormData) {
   const discountBps = percentToBps(field(formData, "discount_percent") || "0");
   if (!Number.isInteger(maxInstallments) || maxInstallments < 2 || maxInstallments > 24 || !Number.isSafeInteger(minPartCents) || minPartCents < 100 || minPartCents > 10_000_000
     || !Number.isInteger(maxOverdueDays) || maxOverdueDays < 1 || maxOverdueDays > 720 || !Number.isInteger(discountBps)) {
-    redirect("/operador/configuracoes?erro=ofertas#ofertas");
+    redirect("/operador/configuracoes/ofertas?erro=ofertas");
   }
   const { error } = await context.client.rpc("set_agreement_offer_rules", {
     p_enabled: formData.get("enabled") === "on", p_max_installments: maxInstallments, p_min_part_cents: minPartCents,
     p_max_overdue_days: maxOverdueDays, p_discount_bps: discountBps,
   });
-  if (error) redirect("/operador/configuracoes?erro=ofertas#ofertas");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?ofertas=1#ofertas");
+  if (error) redirect("/operador/configuracoes/ofertas?erro=ofertas");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/ofertas?ofertas=1");
 }
 
 /** Customer asks for one of the ready agreement offers (session, ownership and rules checked by the database). */

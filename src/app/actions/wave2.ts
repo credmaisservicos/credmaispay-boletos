@@ -147,21 +147,21 @@ export async function setQueuePause(formData: FormData) {
 export async function addHoliday(formData: FormData) {
   const context = await operator();
   const day = field(formData, "day"), name = field(formData, "name").slice(0, 80);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || name.length < 2) redirect("/operador/feriados?erro=1");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || name.length < 2) redirect("/operador/configuracoes/feriados?erro=1");
   const { error } = await context.client.from("holidays").insert({ day, name });
-  if (error) redirect("/operador/feriados?erro=1");
-  revalidatePath("/operador/feriados");
-  redirect("/operador/feriados?salvo=1");
+  if (error) redirect("/operador/configuracoes/feriados?erro=1");
+  revalidatePath("/operador/configuracoes/feriados");
+  redirect("/operador/configuracoes/feriados?salvo=1");
 }
 
 export async function removeHoliday(formData: FormData) {
   const context = await operator();
   const day = field(formData, "day");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) redirect("/operador/feriados?erro=1");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) redirect("/operador/configuracoes/feriados?erro=1");
   const { error } = await context.client.from("holidays").delete().eq("day", day);
-  if (error) redirect("/operador/feriados?erro=1");
-  revalidatePath("/operador/feriados");
-  redirect("/operador/feriados?salvo=1");
+  if (error) redirect("/operador/configuracoes/feriados?erro=1");
+  revalidatePath("/operador/configuracoes/feriados");
+  redirect("/operador/configuracoes/feriados?salvo=1");
 }
 
 export async function notifyStoreAboutLateCustomer(formData: FormData) {

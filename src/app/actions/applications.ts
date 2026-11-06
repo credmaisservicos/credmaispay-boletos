@@ -506,16 +506,16 @@ export async function saveDefaultAddonRate(formData: FormData) {
   const monthly = rateSchema.safeParse(value(formData, "monthly_percent"));
   const weekly = rateSchema.safeParse(value(formData, "weekly_percent"));
   const fortnightly = rateSchema.safeParse(value(formData, "fortnightly_percent"));
-  if (!monthly.success || !weekly.success || !fortnightly.success) redirect("/operador/configuracoes?erro=taxa");
+  if (!monthly.success || !weekly.success || !fortnightly.success) redirect("/operador/configuracoes/taxas?erro=taxa");
   const { error } = await context.client.rpc("set_default_payment_rates", {
     p_monthly_rate_bps: monthly.data,
     p_weekly_rate_bps: weekly.data,
     p_fortnightly_rate_bps: fortnightly.data,
   });
-  if (error) redirect("/operador/configuracoes?erro=taxa");
-  revalidatePath("/operador/configuracoes");
+  if (error) redirect("/operador/configuracoes/taxas?erro=taxa");
+  revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/operador/fila");
-  redirect("/operador/configuracoes?salvo=1");
+  redirect("/operador/configuracoes/taxas?salvo=1");
 }
 
 export async function createStore(formData: FormData) {

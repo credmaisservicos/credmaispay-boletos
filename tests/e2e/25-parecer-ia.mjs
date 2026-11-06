@@ -97,7 +97,7 @@ try {
   check("decisão manual guarda o analista", manual?.operator_id === analyst.id);
   await service("DELETE", `/rest/v1/cpf_restrictions?cpf=eq.${customer.cpf}`, undefined, { Prefer: "return=minimal" });
 
-  const settingsPage = await page("/operador/configuracoes", A);
+  const settingsPage = await page("/operador/configuracoes/aprovacao-automatica", A);
   check("configurações mostram a aprovação automática", settingsPage.includes("Aprovação automática (IA)") && settingsPage.includes('name="auto_max_reais"'));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

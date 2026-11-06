@@ -88,15 +88,15 @@ const percentToBps = (value: string) => {
 export async function saveBureauSettings(formData: FormData) {
   const context = await operatorContext("admin");
   const markup = percentToBps(field(formData, "markup_percent"));
-  if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes?erro=bureau#bureau");
+  if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes/consultas?erro=bureau");
   const days = Number(field(formData, "reuse_days"));
-  if (!Number.isInteger(days) || days < 0 || days > 365) redirect("/operador/configuracoes?erro=bureau#bureau");
+  if (!Number.isInteger(days) || days < 0 || days > 365) redirect("/operador/configuracoes/consultas?erro=bureau");
   const { error } = await context.client.rpc("set_bureau_settings_full", {
     p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: items(formData), p_reuse_days: days,
   });
-  if (error) redirect("/operador/configuracoes?erro=bureau#bureau");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?bureau=1#bureau");
+  if (error) redirect("/operador/configuracoes/consultas?erro=bureau");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/consultas?bureau=1");
 }
 
 /** Admin: fetch the provider catalog now (prices). */

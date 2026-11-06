@@ -90,12 +90,12 @@ export async function savePlatformFees(formData: FormData) {
   const blockDays = Number(field(formData, "setup_block_days"));
   if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365
     || !Number.isInteger(blockDays) || blockDays < 0 || blockDays > 90) {
-    redirect("/operador/configuracoes?erro=tarifas");
+    redirect("/operador/configuracoes/tarifas?erro=tarifas");
   }
   const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
-  if (error) redirect("/operador/configuracoes?erro=tarifas");
-  revalidatePath("/operador/configuracoes");
-  redirect("/operador/configuracoes?tarifas=1");
+  if (error) redirect("/operador/configuracoes/tarifas?erro=tarifas");
+  revalidatePath("/operador/configuracoes", "layout");
+  redirect("/operador/configuracoes/tarifas?tarifas=1");
 }
 
 /** Operator sets the CredMaisPay contact printed on the carnet (beneficiary of the boletos). */
@@ -109,12 +109,12 @@ export async function saveBeneficiaryContact(formData: FormData) {
     phone: z.string().max(30),
     email: z.union([z.email(), z.literal("")]),
   }).safeParse({ legalName: field(formData, "legal_name"), cnpj: field(formData, "cnpj"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase() });
-  if (!parsed.success) redirect("/operador/configuracoes?erro=contato");
+  if (!parsed.success) redirect("/operador/configuracoes/contato?erro=contato");
   const { error } = await context.client.rpc("set_beneficiary_contact", { p_legal_name: parsed.data.legalName, p_cnpj: parsed.data.cnpj, p_phone: parsed.data.phone, p_email: parsed.data.email });
-  if (error) redirect("/operador/configuracoes?erro=contato");
-  revalidatePath("/operador/configuracoes");
+  if (error) redirect("/operador/configuracoes/contato?erro=contato");
+  revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/crediario/carnes/[saleId]", "page");
-  redirect("/operador/configuracoes?contato=1");
+  redirect("/operador/configuracoes/contato?contato=1");
 }
 
 /** Operator sets fine, monthly interest and the reminder schedule. */
@@ -133,11 +133,11 @@ export async function saveCollectionPolicy(formData: FormData) {
   if (!Number.isInteger(fee) || fee < 0 || fee > 200 || !Number.isInteger(interest) || interest < 0 || interest > 100
     || !Number.isInteger(before) || before < 0 || before > 10
     || after.length > 5 || after.some((days) => !Number.isInteger(days) || days < 1 || days > 60)) {
-    redirect("/operador/configuracoes?erro=cobranca");
+    redirect("/operador/configuracoes/cobranca?erro=cobranca");
   }
   const { error } = await context.client.rpc("set_collection_policy", { p_late_fee_bps: fee, p_late_interest_monthly_bps: interest, p_reminder_days_before: before, p_overdue_reminder_days: after });
-  if (error) redirect("/operador/configuracoes?erro=cobranca");
-  revalidatePath("/operador/configuracoes");
+  if (error) redirect("/operador/configuracoes/cobranca?erro=cobranca");
+  revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/operador/vencidas");
-  redirect("/operador/configuracoes?cobranca=1");
+  redirect("/operador/configuracoes/cobranca?cobranca=1");
 }
