@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
+import { parseTaskDateTime } from "@/lib/operator/task-date";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const withParam = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -32,13 +33,14 @@ export async function updateTask(formData: FormData) {
   const context = await operatorAction(null, back);
   const id = z.uuid().safeParse(field(formData, "id"));
   const title = field(formData, "title");
-  const dueAt = localDateTime(field(formData, "due_at"));
+  const dueAt = parseTaskDateTime(field(formData, "due_at"));
   if (!id.success || title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(withParam(back, "erro=editar"));
   // A new time makes the reminder notify again.
   const { data, error } = await context.client.from("operator_tasks").update({ title, due_at: dueAt.toISOString(), notified_at: null })
-    .eq("id", id.data).eq("created_by", context.user.id).select("id");
+    .eq("id", id.data).eq("created_by", context.user.id).is("done_at", null).select("id");
   if (error || !data?.length) redirect(withParam(back, "erro=editar"));
   revalidatePath(back);
+  revalidatePath("/operador/caixa");
   redirect(withParam(back, "editada=1"));
 }
 

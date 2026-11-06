@@ -519,6 +519,12 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     { id: uid(12, 5), store_id: OTHER_STORE_ID, application_id: null, actor_id: null, event_type: "store.created", details: {}, created_at: at(-45) },
   ],
   user_notifications: userNotifications,
+  operator_tasks: [
+    { id: uid(60, 1), title: "Ligar para combinar o retorno do cliente", due_at: at(-1), application_id: applications[0].id, sale_id: null, created_by: PREVIEW_OPERATOR_ID, done_at: null, notified_at: at(-1) },
+    { id: uid(60, 2), title: "Conferir os documentos e acompanhar a solicitação antes de retornar para a loja sobre as informações que ainda precisam ser enviadas", due_at: at(1), application_id: applications[1].id, sale_id: null, created_by: PREVIEW_OPERATOR_ID, done_at: null, notified_at: null },
+    { id: uid(60, 3), title: "Revisar os acompanhamentos da semana", due_at: at(2), application_id: null, sale_id: null, created_by: PREVIEW_OPERATOR_ID, done_at: null, notified_at: null },
+    { id: uid(60, 4), title: "Confirmar o recebimento dos documentos", due_at: at(-2), application_id: applications[2].id, sale_id: null, created_by: PREVIEW_OPERATOR_ID, done_at: at(-1), notified_at: at(-2) },
+  ],
   platform_settings: [{
     singleton: true, max_installments: 12, max_installments_by_segment: { otica: 6 }, lgpd_retention_years: 5, default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, hours_start: 9, hours_end: 18, hours_days: [1, 2, 3, 4, 5],
     response_target_minutes: 30, queue_paused_until: null, queue_pause_message: null, commission_rate_bps: 500, late_fee_bps: 200, late_interest_monthly_bps: 100,

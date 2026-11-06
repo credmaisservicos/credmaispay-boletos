@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { emailLayout } from "@/lib/email/layout";
+import { parseTaskDateTime } from "@/lib/operator/task-date";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 
@@ -174,7 +175,7 @@ export async function createTask(formData: FormData) {
   const title = field(formData, "title");
   const due = field(formData, "due_at");
   const back = /^\/operador(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(field(formData, "back")) ? field(formData, "back") : "/operador/tarefas";
-  const dueAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due) ? new Date(`${due}:00-03:00`) : null;
+  const dueAt = parseTaskDateTime(due);
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
@@ -184,28 +185,34 @@ export async function createTask(formData: FormData) {
   });
   if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
   revalidatePath("/operador/tarefas");
+  revalidatePath("/operador/caixa");
+  revalidatePath(back.split("?")[0]);
   redirect(`${back}${back.includes("?") ? "&" : "?"}tarefa=1`);
 }
 
 export async function setTaskDone(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (!id.success) redirect("/operador/tarefas?erro=salvar");
-  const done = field(formData, "done") === "true";
-  const { data, error } = await context.client.from("operator_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id.data).eq("created_by", context.user.id).select("id");
+  const target = field(formData, "done");
+  if (!id.success || (target !== "true" && target !== "false")) redirect("/operador/tarefas?erro=salvar");
+  const done = target === "true";
+  const { data, error } = await context.client.from("operator_tasks").update(done ? { done_at: new Date().toISOString() } : { done_at: null, notified_at: null }).eq("id", id.data).eq("created_by", context.user.id).select("id");
   if (error || !data?.length) redirect("/operador/tarefas?erro=salvar");
   revalidatePath("/operador/tarefas");
-  redirect(done ? "/operador/tarefas?feita=1" : "/operador/tarefas?filtro=feitas&reaberta=1");
+  revalidatePath("/operador/caixa");
+  redirect(done ? "/operador/tarefas?feita=1" : "/operador/tarefas?reaberta=1");
 }
 
 export async function deleteTask(formData: FormData) {
   const context = await operatorContext();
+  const filter = field(formData, "filtro") === "feitas" ? "filtro=feitas&" : "";
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (!id.success) redirect("/operador/tarefas?erro=excluir");
+  if (!id.success) redirect(`/operador/tarefas?${filter}erro=excluir`);
   const { data, error } = await context.client.from("operator_tasks").delete().eq("id", id.data).eq("created_by", context.user.id).select("id");
-  if (error || !data?.length) redirect("/operador/tarefas?erro=excluir");
+  if (error || !data?.length) redirect(`/operador/tarefas?${filter}erro=excluir`);
   revalidatePath("/operador/tarefas");
-  redirect("/operador/tarefas?excluida=1");
+  revalidatePath("/operador/caixa");
+  redirect(`/operador/tarefas?${filter}excluida=1`);
 }
 
 // ---- 15. LGPD requests ------------------------------------------------------------------------
