@@ -14,6 +14,7 @@ import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applica
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import "./store-dashboard.css";
 
 /** True when the instant is older than `days` days. */
 const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
@@ -35,9 +36,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     { data: pinned },
     { count: newForms },
     [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees],
-    { data: summaryData },
+    { data: summaryData, error: summaryError },
     [todayApps, todayApprovals],
-    [{ data: reminders }, { data: entryPending }, { data: contractPending }, { data: birthdays }],
+    [{ data: reminders, error: remindersError }, { data: entryPending, error: entryPendingError }, { data: contractPending, error: contractPendingError }, { data: birthdays }],
     { data: repurchase },
     setup,
   ] = await Promise.all([
@@ -58,7 +59,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     loadApplicationRows(client, { storeId, limit: 200, ascending: false, statuses: ["needs_information", "approved"] }),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "sale_completed"),
-    seesMoney ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null },
+    seesMoney ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null, error: null },
     seesMoney ? client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6) : { data: null, error: null },
     client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
@@ -96,7 +97,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
-  const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(".", "");
+  const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(". de ", "/").replace(" de ", "/");
+  const chartPeriod = `${monthLabel(monthKeys[0])} a ${monthLabel(monthKeys[5])}`;
   type MonthTotal = { month: string; cents: number };
   const summary = summaryData as { sold_by_month: MonthTotal[]; paid_by_month: MonthTotal[]; today_sales: { count: number; cents: number }; today_payouts: { count: number; cents: number };
     late_sales: number; decisions_final: number; decisions_approved: number; avg_wait_minutes: number | null; waiting_now: number } | null;
@@ -162,6 +164,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ] : [];
   // The card leaves once the essentials are done (the team and the link are optional).
   const showSetup = setupSteps.some((step) => ["dados", "solicitacao", "venda"].includes(step.key) && !step.done);
+  const consultedAt = new Date().toISOString();
+  const summaryUnavailable = Boolean(summaryError || !summary);
+  const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError);
+  const goalTarget = Number(storeGoal?.target_cents ?? 0);
+  const goalProgress = goalTarget > 0 ? Math.max(0, Math.min(100, Math.round(Number(storeGoal?.done_cents ?? 0) / goalTarget * 100))) : 0;
 
   // Notices in priority order (the approvals about to expire are already in "Próximas ações").
   const notices = [
@@ -175,96 +182,103 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
   ].filter(Boolean);
 
-  return <div className="page-content store-home">
-    <div className="page-heading store-home-heading">
-      <div><p className="eyebrow">Seu negócio, de perto</p><h1>Seu dia na loja</h1><p>Uma visão clara das vendas e do que precisa de você.</p></div>
-      <div className="inline-actions flex-wrap"><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link><Link className="button-secondary" href="/loja/simulador"><Calculator size={18} /> Simular parcelas</Link>{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} /> Nova solicitação</Link>}</div>
+  return <div className="page-content store-home store-dashboard">
+    <header className="page-heading store-home-heading">
+      <div><p className="eyebrow">Seu negócio, de perto</p><h1>Seu dia na loja</h1><p>Acompanhe o atendimento, conclua vendas e veja os resultados.</p><p className="store-dashboard-updated"><Clock3 size={14} aria-hidden /> Dados consultados em <time dateTime={consultedAt}>{formatDateTime(consultedAt)}</time></p></div>
+      <div className="inline-actions store-dashboard-actions">{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} aria-hidden /> Nova solicitação</Link>}<Link className="button-secondary" href="/loja/simulador"><Calculator size={18} aria-hidden /> Simular parcelas</Link><Link className="button-secondary tv-link" href="/loja/tv">Painel para TV</Link></div>
+    </header>
+
+    <div className="store-dashboard-attention">
+      {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
+      <QueuePauseNotice client={client} />
+      {notices.slice(0, 3)}
+      {notices.length > 3 && <details className="store-dashboard-more"><summary>Ver mais {notices.length - 3} aviso(s)</summary><div className="store-dashboard-notices">{notices.slice(3)}</div></details>}
+      {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     </div>
 
-    {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-    <section className="store-home-glance" aria-label="Resumo da loja">
-      <IntentLink href="/loja/solicitacoes?status=vendidas"><span>Vendas hoje</span><strong>{todaySalesCount}</strong><small>{formatCents(todaySoldCents)}</small></IntentLink>
-      <IntentLink href="/loja/solicitacoes?status=andamento"><span>Em análise</span><strong>{inReview.count ?? 0}</strong><small>Acompanhar pedidos <ArrowRight size={12} /></small></IntentLink>
-      {seesMoney && <Link href="/loja/repasses"><span>A receber</span><strong>{formatCents(toReceive)}</strong><small>Liberado para envio <ArrowRight size={12} /></small></Link>}
-    </section>
-    {showSetup && <div className="mb-3"><p className="eyebrow mb-1">Primeiros passos</p><NextStepCard steps={setupSteps} /></div>}
-    <section className="panel store-home-pending mb-3">
-      <div className="panel-header"><div><h2>Próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill">{todos.length}</span></div>
-      {todos.length === 0
-        ? <p className="side-empty"><CheckCircle2 size={15} /> Nada pendente para a loja agora.</p>
-        : <ul className="action-list">{todos.slice(0, 8).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
+    <div className={`store-dashboard-priority${canSell || showSetup ? " has-tools" : ""}`}>
+      <section className="panel store-home-pending" aria-labelledby="store-next-actions">
+        <div className="panel-header"><div><p className="eyebrow">Prioridade agora</p><h2 id="store-next-actions">Próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
+        {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações. Atualize a página para consultar as pendências.</ErrorNote>}
+        {todos.length === 0 && !todosUnavailable && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
+        {todos.length > 0 && <ul className="action-list">{todos.slice(0, 4).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
           <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{detail}</small></div>
           <Link href={href} className="button-secondary shrink-0">{cta}</Link>
         </li>)}</ul>}
-      {todos.length > 8 && <details><summary className="panel-more cursor-pointer">Ver mais {todos.length - 8} pendência(s)</summary><ul className="action-list">{todos.slice(8).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
+        {todos.length > 4 && <details className="store-dashboard-more"><summary>Ver mais {todos.length - 4} ação(ões)</summary><ul className="action-list">{todos.slice(4).map(({ key, name, tone, title, detail, href, cta }) => <li key={key} className={`action-item is-${tone}`}>
           <div className="min-w-0"><strong>{name}</strong><small>{title}</small><small>{detail}</small></div>
           <Link href={href} className="button-secondary shrink-0">{cta}</Link>
         </li>)}</ul></details>}
-    </section>
-    {notices.slice(0, 3)}
-    {notices.length > 3 && <details className="mb-3"><summary className="table-link cursor-pointer">Ver mais {notices.length - 3} aviso(s)</summary><div className="mt-2">{notices.slice(3)}</div></details>}
-    {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês: <strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(Number(storeGoal.target_cents))}</span><span className="progress-line"><span style={{ width: `${Math.min(100, Math.round(Number(storeGoal.done_cents) / Number(storeGoal.target_cents) * 100))}%` }} /></span></Link>}
-    {!terms && <form action={acceptStaffTerms} className="detail-card terms-card mb-3"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
-    {askNps && terms && <form action={sendStoreNps} className="detail-card nps-card mb-3"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar</button></form>}
-    <QueuePauseNotice client={client} />
-    <CpfLookup compact />
-    {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner mb-3"><Repeat size={15} className="mr-1 inline" />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
-    <details className="store-home-insights">
-      <summary><span>Resultados da loja<small>Indicadores do dia e evolução das vendas</small></span><ArrowRight size={18} /></summary>
-    <section className="metric-grid" aria-label="Hoje na loja">
-      <Metric label="Enviadas hoje" value={todayApps.count ?? 0} note="solicitações para análise" icon={<FilePlus2 size={16} />} href="/loja/solicitacoes" />
-      <Metric label="Aprovadas hoje" value={todayApprovals.count ?? 0} note="pelo operador CredMaisPay" icon={<CheckCircle2 size={16} />} href="/loja/solicitacoes?status=acao" />
-      <Metric label="Vendas hoje" value={todaySalesCount} note={formatCents(todaySoldCents)} icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      {seesMoney && <Metric label="Repasses hoje" value={formatCents(todayPaidCents)} note={`${todayPayoutCount} repasse(s) gerado(s)`} icon={<Banknote size={16} />} href="/loja/repasses" />}
-      <Metric label="Esperando na loja" value={waitingNow} note="clientes aguardando a análise" icon={<Hourglass size={16} />} accent={waitingNow > 0} href="/loja/solicitacoes?status=andamento&loja=1" />
-    </section>
-    <section className="metric-grid" aria-label="Resumo da loja">
-      <Metric label="Em análise" value={inReview.count ?? 0} note="com o operador CredMaisPay" icon={<Clock3 size={16} />} href="/loja/solicitacoes?status=andamento" />
-      <Metric label="Vendas concluídas" value={completed.count ?? 0} note="no crediário CredMaisPay" icon={<ShoppingBag size={16} />} href="/loja/solicitacoes?status=vendidas" />
-      {seesMoney && <Metric label="Liberado, aguardando envio" value={formatCents(toReceive)} note={`já repassado: ${formatCents(payoutTotal(["completed"]))}`} icon={<Banknote size={16} />} href="/loja/repasses" />}
-    </section>
-
-    {(approvalRate !== null || avgWait !== null) && <p className="page-footnote !mt-0 mb-3">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · resposta da análise em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-    <div className="settings-columns mb-3">
-      <section className="panel p-4"><MonthBars title="Vendas por mês" caption="Valor vendido no crediário · últimos 6 meses" points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>
-      {seesMoney && <section className="panel p-4"><MonthBars title="Repasses por mês" caption="Gerados quando o cliente paga · últimos 6 meses" points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></section>}
+        <Link href="/loja/solicitacoes?status=acao" className="panel-more">Acompanhar solicitações <ArrowRight size={15} aria-hidden /></Link>
+      </section>
+      {(canSell || showSetup) && <aside className="store-dashboard-tools" aria-label="Ferramentas de atendimento">
+        {canSell && <CpfLookup compact />}
+        {showSetup && <details className="panel store-dashboard-more store-dashboard-setup"><summary>Primeiros passos da loja <span>{setupSteps.filter((step) => step.done).length}/{setupSteps.length}</span></summary><NextStepCard steps={setupSteps} /></details>}
+      </aside>}
     </div>
-    </details>
 
-    <div className="content-grid">
-      <section className="panel">
-        <div className="panel-header"><div><h2>Solicitações recentes</h2><p>Somente registros desta loja</p></div><Link href="/loja/solicitacoes" className="button-secondary">Ver todas <ArrowRight size={13} /></Link></div>
-        {recent.error && <ErrorNote>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
-        {!recent.error && recent.rows.length === 0 && <div className="empty-state"><p>Nenhuma solicitação enviada ainda.</p><Link href="/loja/solicitacoes/nova" className="button-primary mt-4"><FilePlus2 size={14} /> Criar primeira solicitação</Link></div>}
-        {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[640px]">
-          <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-          <tbody>{recent.rows.map((row) => <tr key={row.id}>
-            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small>{row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<IntentLink href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</IntentLink></td>
-            <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td><ApplicationStatus status={row.status} store /></td>
-            <td className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link">Abrir</IntentLink></td>
-          </tr>)}</tbody>
-        </table></div>}
+    <section className="store-dashboard-section" aria-labelledby="store-today">
+      <div className="store-dashboard-section-heading"><div><p className="eyebrow">Visão geral</p><h2 id="store-today">O movimento da loja</h2><p>Vendas de hoje e situação atual do atendimento.</p></div><span className="store-dashboard-period">Hoje · {formatDay(today)}</span></div>
+      {(summaryUnavailable || inReview.error || (seesMoney && payoutSummary.error) || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
+      <div className="metric-grid store-dashboard-metrics">
+        <Metric label="Vendas hoje" value={summaryUnavailable ? "—" : todaySalesCount} note={summaryUnavailable ? "Valor indisponível" : formatCents(todaySoldCents)} icon={<ShoppingBag size={18} />} href="/loja/solicitacoes?status=vendidas" />
+        <Metric label="Em análise" value={inReview.error ? "—" : inReview.count ?? 0} note="Solicitações na fila da CredMaisPay" icon={<Clock3 size={18} />} href="/loja/solicitacoes?status=andamento" />
+        <Metric label="Esperando na loja" value={summaryUnavailable ? "—" : waitingNow} note="Clientes aguardando a análise agora" icon={<Hourglass size={18} />} accent={!summaryUnavailable && waitingNow > 0} href="/loja/solicitacoes?status=andamento&loja=1" />
+        {seesMoney
+          ? <Metric label="A receber" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Pendente, em processamento ou revisão" icon={<Banknote size={18} />} href="/loja/repasses" />
+          : <Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} href="/loja/solicitacoes?status=acao" />}
+      </div>
+      <details className="panel store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
+        <div><dt>Solicitações enviadas hoje</dt><dd><Link href="/loja/solicitacoes">{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</Link></dd></div>
+        {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd><Link href="/loja/solicitacoes?status=acao">{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</Link></dd></div>}
+        <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?status=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
+        {seesMoney && <><div><dt>Repasses gerados hoje · exceto cancelados</dt><dd><Link href="/loja/repasses">{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount} repasse(s)`}</Link></dd></div><div><dt>Repasses concluídos · todo o histórico</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
+      </dl></details>
+      {storeGoal && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês <ArrowRight size={15} aria-hidden /></span><span><strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span></Link>}
+    </section>
+
+    <section className="store-dashboard-section" aria-labelledby="store-evolution">
+      <div className="store-dashboard-section-heading"><div><p className="eyebrow">Evolução</p><h2 id="store-evolution">Resultados ao longo dos meses</h2><p>Últimos 6 meses, incluindo o mês atual em andamento.</p></div><span className="store-dashboard-period">{chartPeriod}</span></div>
+      {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <div className={`store-dashboard-charts${seesMoney ? " has-payouts" : ""}`}>
+        <div className="panel store-dashboard-chart"><MonthBars title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>
+        {seesMoney && <div className="panel store-dashboard-chart"><MonthBars title="Repasses gerados" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>}
+      </div>}
+      {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="page-footnote store-dashboard-analysis">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
+    </section>
+
+    <div className={`store-dashboard-recent${seesMoney ? " has-payouts" : ""}`}>
+      <section className="panel" aria-labelledby="store-recent-applications">
+        <div className="panel-header"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>Até 8 registros mais recentes, conforme seu perfil</p></div><Link href="/loja/solicitacoes" className="button-secondary">Ver todas <ArrowRight size={15} aria-hidden /></Link></div>
+        {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
+        {!recent.error && recent.rows.length === 0 && <div className="empty-state"><p>Nenhuma solicitação enviada ainda.</p>{canSell && <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={16} aria-hidden /> Criar primeira solicitação</Link>}</div>}
+        {recent.rows.length > 0 && <ul className="store-dashboard-requests">{recent.rows.map((row) => <li key={row.id}>
+          <div className="store-dashboard-request-heading"><div><strong>{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small></div><ApplicationStatus status={row.status} store /></div>
+          {row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}
+          <div className="store-dashboard-request-data"><div><span>Proposta</span><strong>{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></div><div><span>Criada em</span><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></div></div>
+          <IntentLink href={`/loja/solicitacoes/${row.id}`} className="button-secondary" aria-label={`Abrir solicitação ${row.protocol}`}>Abrir solicitação <ArrowRight size={15} aria-hidden /></IntentLink>
+        </li>)}</ul>}
       </section>
 
-      {seesMoney && <div className="side-stack">
-        <section className="panel">
-          <div className="panel-header"><div><h2>Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay</p></div><Banknote size={16} className="text-muted" /></div>
-          {recentPayouts.error && <ErrorNote>Não foi possível carregar os repasses.</ErrorNote>}
-          {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={15} /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
-          {payouts.length > 0 && <ul className="due-list">{payouts.map((payout) => {
-            const sale = saleContexts.get(payout.sale_id);
-            const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-            return <li key={payout.id}>
-              <span className="due-date">{formatDateTime(payout.created_at).slice(0, 5)}</span>
-              <span className="min-w-0"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"} · {sale?.protocol ?? ""}</small></span>
-              <span className="text-right"><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</small></span>
-            </li>;
-          })}</ul>}
-          <Link href="/loja/repasses" className="panel-more">Abrir repasses <ArrowRight size={13} /></Link>
-        </section>
-      </div>}
+      {seesMoney && <section className="panel" aria-labelledby="store-recent-payouts">
+        <div className="panel-header"><div><h2 id="store-recent-payouts">Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
+        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
+        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
+        {payouts.length > 0 && <ul className="store-dashboard-payouts">{payouts.map((payout) => {
+          const sale = saleContexts.get(payout.sale_id);
+          const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+          return <li key={payout.id}>
+            <div><strong>{sale?.customerName ?? "Cliente"}</strong><strong className="store-dashboard-payout-value">{formatCents(payout.amount_cents)}</strong></div>
+            <small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
+            <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
+          </li>;
+        })}</ul>}
+        <Link href="/loja/repasses" className="panel-more">Ver todos os repasses <ArrowRight size={15} aria-hidden /></Link>
+      </section>}
     </div>
+
+    {(repurchaseCount > 0 || (askNps && terms)) && <section className="store-dashboard-section store-dashboard-relationship" aria-label="Relacionamento com a loja">
+      {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner"><Repeat size={18} className="mr-1 inline" aria-hidden />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
+      {askNps && terms && <details className="panel store-dashboard-more"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="detail-card nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
+    </section>}
   </div>;
 }

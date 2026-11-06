@@ -1,0 +1,109 @@
+.operator-dashboard { display: grid; gap: 32px; min-width: 0; }
+.operator-dashboard .page-heading, .operator-dashboard .metric-grid { margin: 0; }
+.operator-dashboard h2 { margin: 0; font-size: 18px; }
+.operator-dashboard p { line-height: 1.6; }
+.operator-dashboard .page-heading { align-items: flex-start; gap: 24px; }
+.operator-dashboard .dashboard-stamp { margin-top: 12px; color: var(--muted); font-size: 12px; }
+.operator-dashboard .dashboard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.operator-dashboard :is(.button-primary, .button-secondary, .filter-chip) { min-height: 44px; gap: 8px; white-space: normal; text-align: center; }
+.operator-dashboard :is(button, summary) { min-height: 44px; }
+.operator-dashboard .panel-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0; padding: 16px; font-size: 13px; line-height: 1.5; }
+.operator-dashboard .retry-button { margin: 0; padding: 10px 14px; }
+.operator-dashboard .dashboard-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.operator-dashboard .dashboard-section-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.operator-dashboard .dashboard-priorities { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.operator-dashboard .dashboard-priorities > a { display: flex; align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.operator-dashboard .dashboard-priorities > a > svg { flex-shrink: 0; color: var(--brand); }
+.operator-dashboard .dashboard-priorities span { display: grid; gap: 12px; font-size: 13px; min-width: 0; }
+.operator-dashboard .dashboard-priorities strong { font-size: 30px; font-variant-numeric: tabular-nums; }
+.operator-dashboard .dashboard-priorities small { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.operator-dashboard .dashboard-priorities a:hover { border-color: var(--brand); }
+.operator-dashboard .dashboard-document-link { margin-top: 16px; justify-content: space-between; }
+.operator-dashboard .dashboard-controls, .operator-dashboard .dashboard-block { padding: 24px; min-width: 0; }
+.operator-dashboard .chip-row { display: flex; flex-wrap: wrap; overflow: visible; gap: 12px; padding: 0; margin: 0; }
+.operator-dashboard .dashboard-date-form, .operator-dashboard .dashboard-store-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.operator-dashboard .dashboard-date-form { margin-top: 20px; }
+.operator-dashboard .form-field { margin: 0; min-width: 0; }
+.operator-dashboard .dashboard-store-search { margin-bottom: 24px; }
+.operator-dashboard .dashboard-store-search .form-field { flex: 1 1 240px; }
+.operator-dashboard :is(input, select) { min-height: 44px; width: 100%; min-width: 0; background: var(--surface); color: var(--ink); }
+.operator-dashboard .metric-grid { gap: 16px; }
+.operator-dashboard .dashboard-main-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.operator-dashboard .metric-card { padding: 22px; border-radius: 16px; min-width: 0; }
+.operator-dashboard .metric-value { font-size: clamp(20px, 2vw, 29px); overflow-wrap: anywhere; }
+.operator-dashboard .metric-caption { line-height: 1.6; overflow: visible; white-space: normal; }
+.operator-dashboard .dashboard-secondary-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.operator-dashboard .dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-width: 0; }
+.operator-dashboard .dashboard-portfolio-values { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; }
+.operator-dashboard .dashboard-portfolio-values > div { display: grid; gap: 8px; }
+.operator-dashboard dt { font-size: 13px; color: var(--muted); }
+.operator-dashboard dd { margin: 0; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.operator-dashboard .dashboard-portfolio-bar { display: flex; height: 16px; margin: 8px 0 24px; overflow: hidden; border-radius: 20px; background: var(--line); }
+.operator-dashboard .dashboard-portfolio-bar > span:first-child { background: var(--brand); }
+.operator-dashboard .dashboard-portfolio-bar > span:last-child { background: var(--warn); }
+.operator-dashboard .dashboard-worklist { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+.operator-dashboard .dashboard-worklist > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.operator-dashboard .dashboard-worklist li > div { display: grid; gap: 8px; min-width: 0; }
+.operator-dashboard .dashboard-worklist :is(strong, span, small) { overflow-wrap: anywhere; }
+.operator-dashboard .dashboard-worklist :is(span, small) { font-size: 12px; color: var(--muted); }
+.operator-dashboard .dashboard-disclosure > summary { cursor: pointer; width: fit-content; }
+.operator-dashboard .dashboard-disclosure > summary::after { content: "+"; margin-left: 12px; }
+.operator-dashboard .dashboard-disclosure[open] > summary::after { content: "−"; }
+.operator-dashboard .dashboard-controls .dashboard-disclosure { margin-top: 20px; }
+.operator-dashboard .dashboard-disclosure[open] > summary { margin-bottom: 24px; }
+.operator-dashboard .dashboard-approval-history { margin-top: 24px; }
+.operator-dashboard .ranking-list { gap: 12px; }
+.operator-dashboard .ranking-list a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.operator-dashboard .action-list .action-item { gap: 16px; padding: 16px; }
+.operator-dashboard .action-item strong { overflow-wrap: anywhere; }
+.operator-dashboard .dashboard-table-wrap { max-width: 100%; overflow-x: auto; }
+.operator-dashboard .dashboard-stores-table { min-width: 1150px; }
+.operator-dashboard .dashboard-stores-table :is(td, th) { padding: 16px 12px; }
+.operator-dashboard .dashboard-stores-table td { font-variant-numeric: tabular-nums; }
+.operator-dashboard .dashboard-stores-table td:first-child { max-width: 220px; overflow-wrap: anywhere; }
+.operator-dashboard .dashboard-stores-table td:first-child a { margin-top: 12px; }
+.operator-dashboard .dashboard-store-details { display: none; }
+.operator-dashboard .dashboard-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.operator-dashboard #lojas { scroll-margin-top: 110px; }
+@media (max-width: 1100px) {
+  .operator-dashboard .dashboard-priorities, .operator-dashboard .dashboard-main-metrics, .operator-dashboard .dashboard-secondary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .operator-dashboard { gap: 24px; }
+  .operator-dashboard .page-heading, .operator-dashboard .dashboard-section-head { flex-direction: column; }
+  .operator-dashboard .page-heading > a, .operator-dashboard .dashboard-section-head > a { width: 100%; }
+  .operator-dashboard .dashboard-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .operator-dashboard .dashboard-actions a { padding: 12px; }
+  .operator-dashboard .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
+  .operator-dashboard .dashboard-controls, .operator-dashboard .dashboard-block { padding: 20px 16px; }
+  .operator-dashboard .dashboard-controls .dashboard-actions { grid-template-columns: minmax(0, 1fr); }
+  .operator-dashboard .dashboard-disclosure > summary { width: 100%; }
+  .operator-dashboard .dashboard-date-form > *, .operator-dashboard .dashboard-store-search > * { width: 100%; }
+  .operator-dashboard .dashboard-priorities { gap: 12px; }
+  .operator-dashboard .dashboard-priorities > a { padding: 16px 12px; flex-direction: column; gap: 10px; }
+  .operator-dashboard .dashboard-priorities small { min-height: 32px; }
+  .operator-dashboard .metric-card { padding: 16px 12px; }
+  .operator-dashboard .metric-label { align-items: flex-start; gap: 8px; min-height: 36px; }
+  .operator-dashboard .dashboard-worklist > li { align-items: stretch; flex-direction: column; }
+  .operator-dashboard .action-item { flex-wrap: wrap; }
+  .operator-dashboard .ranking-list li { grid-template-columns: 20px minmax(0, 1fr); }
+  .operator-dashboard .ranking-list li > strong { grid-column: 2; }
+  .operator-dashboard .dashboard-table-wrap { overflow: visible; }
+  .operator-dashboard .dashboard-stores-table { min-width: 0; display: block; }
+  .operator-dashboard .dashboard-stores-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .operator-dashboard .dashboard-stores-table tbody { display: grid; gap: 20px; }
+  .operator-dashboard .dashboard-stores-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .operator-dashboard .dashboard-stores-table td { display: block; padding: 0; border: 0; text-align: left; }
+  .operator-dashboard .dashboard-stores-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 5px; font-size: 11px; color: var(--muted); }
+  .operator-dashboard .dashboard-stores-table td:first-child { max-width: none; font-size: 15px; grid-column: 1 / -1; }
+  .operator-dashboard .dashboard-stores-table td:nth-child(2), .operator-dashboard .dashboard-stores-table td:nth-child(3), .operator-dashboard .dashboard-stores-table td:nth-child(4), .operator-dashboard .dashboard-stores-table td:nth-child(5), .operator-dashboard .dashboard-stores-table td:nth-child(7), .operator-dashboard .dashboard-stores-table td:nth-child(10) { display: none; }
+  .operator-dashboard .dashboard-store-details { display: block; margin-top: 12px; }
+  .operator-dashboard .dashboard-store-details > summary { width: 100%; cursor: pointer; }
+  .operator-dashboard .dashboard-store-details dl { display: grid; gap: 16px; margin: 20px 0; }
+  .operator-dashboard .dashboard-store-details dl > div { display: grid; gap: 6px; }
+  .operator-dashboard .dashboard-stores-table td:first-child a { width: 100%; }
+  .operator-dashboard :is(input, select) { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .operator-dashboard .dashboard-main-metrics, .operator-dashboard .dashboard-secondary-metrics, .operator-dashboard > .dashboard-actions { grid-template-columns: minmax(0, 1fr); }
+}
