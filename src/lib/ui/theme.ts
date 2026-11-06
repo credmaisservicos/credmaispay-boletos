@@ -10,7 +10,7 @@ export const THEME_STORAGE_KEY = "cmp-theme";
 export const THEME_CHANGE_EVENT = "cmp-theme-change";
 
 export function parseTheme(value: string | null | undefined): ThemePreference {
-  return THEME_OPTIONS.find((option) => option.value === value)?.value ?? "system";
+  return THEME_OPTIONS.find((option) => option.value === value)?.value ?? "light";
 }
 
 export function applyTheme(preference: ThemePreference) {
@@ -22,4 +22,4 @@ export function applyTheme(preference: ThemePreference) {
 }
 
 // Runs before first paint; this static script contains no account or request data.
-export const THEME_INIT_SCRIPT = `(function(){var p='system';try{var v=localStorage.getItem('cmp-theme');if(['system','light','dark','contrast'].indexOf(v)!==-1)p=v;}catch(e){}var r=document.documentElement;r.dataset.themePreference=p;r.dataset.theme=p==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;})();`;
+export const THEME_INIT_SCRIPT = `(function(){var p='light';try{var v=localStorage.getItem('cmp-theme');if(['system','light','dark','contrast'].indexOf(v)!==-1)p=v;}catch(e){}var r=document.documentElement;r.dataset.themePreference=p;r.dataset.theme=p==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;})();`;

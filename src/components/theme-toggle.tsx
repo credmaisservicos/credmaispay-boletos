@@ -9,7 +9,7 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(THEME_CHANGE_EVENT, onChange);
 }
 const getSnapshot = () => parseTheme(document.documentElement.dataset.themePreference);
-const getServerSnapshot = () => "system" as const;
+const getServerSnapshot = () => "light" as const;
 
 /** An explicit, accessible appearance choice, shared across all app areas. */
 export function ThemeToggle({ className = "button-secondary" }: { className?: string }) {
