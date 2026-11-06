@@ -1,9 +1,13 @@
+import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { storeContactPhone, storeFilterDay, storeListPage } from "@/lib/store/list-filters";
+import { storeCan } from "@/lib/store/permissions";
+import { searchTerm } from "@/lib/queries/applications";
 import { ActionMenu } from "@/components/action-menu";
 import Link from "next/link";
-import { Camera, ClipboardList, Megaphone } from "lucide-react";
+import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
 import { setPreApplicationStatus } from "@/app/actions/store-tools";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 
@@ -21,30 +25,63 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string }> }) {
-  const { client, storeId, storeName } = await requireStore();
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string; ordem?: string; de?: string; ate?: string }> }) {
+  const { client, storeId, storeName, membership } = await requireStore();
   const params = await searchParams;
-  const filter = ["abertas", "todas", "descartadas"].includes(params.filtro ?? "") ? params.filtro! : "abertas";
-  const page = Math.max(1,Math.floor(Number(params.pagina)) || 1);
+  const canSell = storeCan(membership, "vender");
+  const filters = [{ key: "abertas", label: "Para atender" }, { key: "novas", label: "Somente novas" }, { key: "atendimento", label: "Em atendimento" }, { key: "todas", label: "Todas" }, { key: "descartadas", label: "Descartadas" }];
+  const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : "abertas";
+  const rawQuery = (params.q ?? "").trim().slice(0, 100), term = searchTerm(rawQuery);
+  const source = (params.origem ?? "").trim().slice(0, 100);
+  const order = params.ordem === "antigas" ? "antigas" : "recentes";
+  const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);
+  let page = storeListPage(params.pagina);
   const PAGE = 50;
-  let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit", {count:"exact"}).eq("store_id", storeId).order("created_at", { ascending: false }).order("id").range((page-1)*PAGE,page*PAGE-1);
-  if (filter === "abertas") query = query.in("status", ["new", "opened"]);
-  if (filter === "descartadas") query = query.eq("status", "discarded");
-  const [{ data, error, count }, { data: visitRows }] = await Promise.all([
-    query,
-    client.from("store_page_visits").select("source, visits").gte("day", daysAgo(30)),
+  const buildQuery = (n: number) => {
+    let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit", { count: "exact" }).eq("store_id", storeId).order("created_at", { ascending: order === "antigas" }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
+    if (filter === "abertas") query = query.in("status", ["new", "opened"]);
+    if (filter === "novas") query = query.eq("status", "new");
+    if (filter === "atendimento") query = query.eq("status", "opened");
+    if (filter === "descartadas") query = query.eq("status", "discarded");
+    if (term) query = query.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*,phone.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
+    if (source) query = query.eq("source", source);
+    if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
+    if (to) query = query.lt("created_at", new Date(Date.parse(`${to}T00:00:00-03:00`) + 86_400_000).toISOString());
+    return query;
+  };
+  const [initial, { data: visitRows, error: visitsError }] = await Promise.all([
+    buildQuery(page), client.from("store_page_visits").select("source, visits").eq("store_id", storeId).gte("day", daysAgo(30)),
   ]);
+  let { data, error, count } = initial;
+  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
+  if (!error && page > pages) {
+    page = pages;
+    const last = await buildQuery(page);
+    data = last.data; error = last.error; count = last.count;
+  }
   const rows = (data ?? []) as PreApplication[];
-  const pages = Math.max(1,Math.ceil((count ?? 0)/PAGE));
-  const pageLink = (n:number) => `/loja/fichas?${new URLSearchParams({filtro:filter,pagina:String(n)})}`;
+  const link = (extra: Record<string, string>) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries({ filtro: filter, q: rawQuery, origem: source, ordem: order === "antigas" ? order : "", de: from, ate: to, ...extra })) if (value) query.set(key, value);
+    return `/loja/fichas?${query}`;
+  };
+  const pageLink = (n: number) => link({ pagina: String(n) });
+  const activeFilters = [
+    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
+    ...(filter !== "abertas" ? [{ label: filters.find((item) => item.key === filter)!.label, href: link({ filtro: "abertas" }) }] : []),
+    ...(source ? [{ label: `Origem: ${sourceLabel(source)}`, href: link({ origem: "" }) }] : []),
+    ...(from ? [{ label: `Desde ${from}`, href: link({ de: "" }) }] : []),
+    ...(to ? [{ label: `Até ${to}`, href: link({ ate: "" }) }] : []),
+    ...(order === "antigas" ? [{ label: "Mais antigas primeiro", href: link({ ordem: "" }) }] : []),
+  ];
   const visits = new Map<string, number>();
   for (const row of visitRows ?? []) visits.set(row.source || "direto", (visits.get(row.source || "direto") ?? 0) + Number(row.visits));
   const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
   const sessions = rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []);
   const cpfs = [...new Set(rows.map((row) => row.cpf))];
-  const [{ data: files }, { data: customers }, { data: referrals }] = await Promise.all([
-    sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[] }),
-    cpfs.length ? client.from("customers").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [] as { id: string; cpf: string }[] }),
+  const [{ data: files, error: filesError }, { data: customers, error: customersError }, { data: referrals }] = await Promise.all([
+    sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[], error: null }),
+    cpfs.length ? client.from("customers").select("id, cpf").eq("store_id", storeId).in("cpf", cpfs) : Promise.resolve({ data: [] as { id: string; cpf: string }[], error: null }),
     rows.length ? client.from("referrals").select("pre_application_id, referrer_first_name").in("pre_application_id", rows.map((row) => row.id)) : Promise.resolve({ data: [] as { pre_application_id: string; referrer_first_name: string }[] }),
   ]);
   const referrerOf = new Map((referrals ?? []).map((row) => [row.pre_application_id, row.referrer_first_name]));
@@ -56,41 +93,63 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   }
   // A form becomes "converted" once this CPF has an application sent after the form was received.
   const customerIds = (customers ?? []).map((row) => row.id);
-  const { data: applications } = customerIds.length
-    ? await client.from("applications").select("id, customer_id, submitted_at").in("customer_id", customerIds).not("submitted_at", "is", null)
-    : { data: [] as { id: string; customer_id: string; submitted_at: string }[] };
+  const { data: applications, error: applicationsError } = customerIds.length
+    ? await client.from("applications").select("id, customer_id, submitted_at").in("customer_id", customerIds).not("submitted_at", "is", null).order("submitted_at", { ascending: false })
+    : { data: [] as { id: string; customer_id: string; submitted_at: string }[], error: null };
+  const relatedUnavailable = Boolean(customersError || applicationsError);
   const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
   const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
 
-  return <div className="page-content">
+  return <div className="page-content store-list-page">
     <div className="page-heading">
       <div><p className="eyebrow">Área da loja</p><h1>Fichas recebidas</h1><p>Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/loja/divulgacao"><Megaphone size={14} /> Link e cartaz da loja</Link></div>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
     {params.restaurada && <div className="info-banner" role="status">Ficha restaurada. Ela voltou para “Para atender”.</div>}
-    <p className="status-explainer mb-3">Últimos 30 dias: <strong>{totalVisits}</strong> visita(s) à sua ficha online{visits.size ? ` (${[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([source, count]) => `${source}: ${count}`).join(" · ")})` : ""}. Crie links com origem em Link e cartaz (ex.: por vendedor ou por material).</p>
-    <FilterChips active={filter} items={[{ key: "abertas", label: "Para atender", href: "/loja/fichas" }, { key: "todas", label: "Todas", href: "/loja/fichas?filtro=todas" }, { key: "descartadas", label: "Descartadas", href: "/loja/fichas?filtro=descartadas" }]} />
-    {error && <ErrorNote>Não foi possível carregar as fichas.</ErrorNote>}
-    {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={20} /><p>Nenhuma ficha {filter === "abertas" ? "para atender" : "recebida"}. Divulgue o link da loja para os clientes preencherem de casa.</p><Link className="button-primary" href="/loja/divulgacao">Ver link e cartaz</Link></div>}
-    <div className="grid gap-3">{rows.map((row) => {
+    <section className="panel" aria-labelledby="forms-filter-title">
+      <div className="panel-header"><div><h2 id="forms-filter-title">Organizar atendimento</h2><p>Busque nas fichas permitidas ao seu perfil.</p></div></div>
+      <form method="get" className="search-form" role="search">
+        <label className="store-filter-field" htmlFor="forms-search">Buscar ficha<input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone…" /></label>
+        <label className="store-filter-field" htmlFor="forms-status">Situação<select id="forms-status" name="filtro" defaultValue={filter}>{filters.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+        <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
+        <details className="w-full" open={Boolean(source || from || to || order === "antigas")}><summary className="disclosure-button">Origem, período e ordenação</summary><div className="store-filter-grid">
+          <label className="store-filter-field" htmlFor="forms-source">Origem exata<input id="forms-source" name="origem" defaultValue={source} list="forms-sources" autoComplete="off" maxLength={100} placeholder="Todas as origens" /><datalist id="forms-sources">{[...new Set(["whatsapp", "instagram", "facebook", "qr", "equipe_rua", ...[...visits.keys()].filter((value) => value !== "direto")])].map((value) => <option key={value} value={value} />)}</datalist></label>
+          <label className="store-filter-field" htmlFor="forms-from">Recebida a partir de<input id="forms-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
+          <label className="store-filter-field" htmlFor="forms-to">Recebida até<input id="forms-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
+          <label className="store-filter-field" htmlFor="forms-order">Ordenação<select id="forms-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas primeiro</option></select></label>
+          <button className="button-secondary" type="submit">Aplicar filtros</button>
+        </div></details>
+      </form>
+      <StoreActiveFilters items={activeFilters} clearHref="/loja/fichas" />
+      {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
+      {!error && <StoreResultSummary page={page} count={rows.length} total={count ?? 0} />}
+    </section>
+    <details className="panel store-list-insights"><summary className="disclosure-button">Visitas ao link nos últimos 30 dias</summary>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <p className="status-explainer">{totalVisits} visita(s){visits.size ? ` · ${[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([source, count]) => `${sourceLabel(source)}: ${count}`).join(" · ")}` : ""}. Identifique a origem dos links em Link e cartaz da loja.</p>}</details>
+    {error && <ErrorNote retry>Não foi possível carregar as fichas.</ErrorNote>}
+    {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
+    {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={24} aria-hidden /><p>Nenhuma ficha corresponde aos filtros atuais.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/fichas">Limpar filtros</Link><Link className="button-primary" href="/loja/divulgacao">Divulgar link da loja</Link></div></div>}
+    <div className="store-form-list">{rows.map((row) => {
       const application = applicationFor(row);
-      const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status];
+      const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status] ?? { label: "Situação não reconhecida", tone: "status-review" };
       const photos = row.upload_session_id ? photoSlots.get(row.upload_session_id)?.size ?? 0 : 0;
-      const phone = row.phone.replace(/\D/g, "");
-      return <section key={row.id} className="detail-card">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><h2>{row.full_name}</h2><p className="mt-1 text-[12px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.product ? ` · ${row.product}` : ""}{row.amount_cents ? ` · ${formatCents(Number(row.amount_cents))}` : ""}</p></div>
+      const phone = storeContactPhone(row.phone);
+      const converted = Boolean(application) || row.status === "converted";
+      return <section key={row.id} className="detail-card store-form-card">
+        <div className="store-form-card-heading">
+          <div><h2>{row.full_name}</h2><p className="text-sm text-muted">CPF {formatCpf(row.cpf)}</p></div>
           <span className="inline-actions">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
         </div>
-        {(row.source || row.preferred_visit) && <p className="mt-1 text-[12px] text-muted">{row.source ? `Veio por: ${sourceLabel(row.source)}` : ""}{row.source && row.preferred_visit ? " · " : ""}{row.preferred_visit ? `Quer ir à loja: ${row.preferred_visit}` : ""}</p>}
-        <p className="mt-2 text-[12px]"><Camera size={13} className="mr-1 inline" />{photos ? `${photos} de 6 fotos de documento enviadas${photos < 4 ? " (faltam documentos: peça pelo WhatsApp ou na loja)" : ""}` : "O cliente ainda não enviou fotos dos documentos: peça pelo WhatsApp ou tire na loja ao abrir a solicitação"}</p>
+        <dl className="store-form-details"><div><dt>Recebida em</dt><dd><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></dd></div><div><dt>Produto e valor pretendido</dt><dd>{row.product || "Produto não informado"}{row.amount_cents !== null ? ` · ${formatCents(Number(row.amount_cents))}` : " · valor não informado"}</dd></div><div><dt>Origem</dt><dd>{row.source ? sourceLabel(row.source) : "Link direto"}</dd></div><div><dt>Preferência de visita</dt><dd>{row.preferred_visit || "Não informada"}</dd></div></dl>
+        <p className="store-form-documents"><Camera size={16} className="mr-1 inline" aria-hidden />{filesError ? "Documentos indisponíveis. Tente novamente antes de orientar o cliente." : photos ? `${photos} de 6 espaços de documento preenchidos. ${photos < 4 ? "Confira os documentos que faltam com o cliente." : "Revise legibilidade e validade antes de enviar para análise."}` : "Nenhuma foto enviada. Peça os documentos ou fotografe na loja durante o atendimento."}</p>
+        {converted && <p className="status-explainer">Esta ficha já originou uma solicitação. Acompanhe a análise na proposta existente.</p>}
+        {row.status === "discarded" && <p className="status-explainer">Ficha fora da fila. Restaure somente se o cliente quiser continuar.</p>}
         <div className="inline-actions mt-3">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}`}>Ver solicitação</Link>
-            : row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><button className="button-primary" type="submit">Abrir na nova solicitação</button></form>}
-          <ActionMenu title="Ações da ficha">{phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Recebemos sua ficha do crediário. ${photos ? "Quando pode vir à loja para concluirmos?" : "Para seguir, precisamos das fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Pode mandar por aqui ou trazer na loja?"}`)}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
-          {!application && row.status !== "discarded" && <details><summary className="button-secondary cursor-pointer">Descartar</summary><form action={setPreApplicationStatus} className="mt-2"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Confirmar: descartar a ficha de {row.full_name.split(" ")[0]}</button></form></details>}
-          {row.status === "discarded" && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><button className="button-secondary" type="submit">Restaurar</button></form>}</ActionMenu>
+            : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.cpf)}`}>Buscar solicitação</Link> : canSell && !relatedUnavailable && row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><button className="button-primary" type="submit">{row.status === "opened" ? "Continuar atendimento" : "Conferir e criar solicitação"}</button></form>}
+          {(phone || (canSell && !relatedUnavailable && !converted)) && <ActionMenu title={`Ficha de ${row.full_name}`}>{phone && <a className="button-secondary" href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Recebemos sua ficha do crediário. ${filesError ? "Podemos conferir os documentos e combinar o atendimento?" : photos >= 4 ? "Quando pode vir à loja para conferirmos os documentos?" : "Para seguir, precisamos das fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Pode mandar por aqui ou trazer na loja?"}`)}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+          {canSell && !relatedUnavailable && !converted && row.status !== "discarded" && <details><summary className="button-secondary cursor-pointer">Descartar</summary><form action={setPreApplicationStatus} className="mt-2"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Confirmar: descartar a ficha de {row.full_name.split(" ")[0]}</button></form></details>}
+          {canSell && !relatedUnavailable && !converted && row.status === "discarded" && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><button className="button-secondary" type="submit">Restaurar</button></form>}</ActionMenu>}
         </div>
       </section>;
     })}</div>

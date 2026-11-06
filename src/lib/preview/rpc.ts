@@ -36,6 +36,37 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  // Read-only fixtures for the customer list; never used for authenticated production data.
+  if (name === "store_customer_neighborhoods" && scope) {
+    return { data: [...new Set(mine("customers").map((row) => String(row.neighborhood ?? "").trim()).filter(Boolean))].sort().map((neighborhood) => ({ neighborhood })) };
+  }
+  if (name === "store_customer_list" && scope) {
+    if (args.p_store_id !== scope) return { data: [] };
+    const query = String(args.p_query ?? "").trim().toLocaleLowerCase("pt-BR"), digits = query.replace(/\D/g, "");
+    const filter = String(args.p_filter ?? ""), hood = String(args.p_neighborhood ?? "").trim().toLocaleLowerCase("pt-BR");
+    const size = Math.min(200, Math.max(1, Number(args.p_page_size) || 50)), page = Math.max(1, Number(args.p_page) || 1);
+    const sixMonthsAgo = new Date(`${today()}T12:00:00Z`); sixMonthsAgo.setUTCMonth(sixMonthsAgo.getUTCMonth() - 6);
+    const rows = mine("customers").map((customer): Row & { purchase_count: number; spent_cents: number; is_late: boolean; open: boolean } => {
+      const apps = mine("applications").filter((app) => app.customer_id === customer.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      const sales = mine("sales").filter((sale) => apps.some((app) => app.id === sale.application_id));
+      const installments = table("installments").filter((item) => sales.some((sale) => sale.id === item.sale_id && sale.status === "active") && isOpen(item));
+      const agreements = table("agreements").filter((item) => item.status === "active" && sales.some((sale) => sale.id === item.sale_id && sale.status === "active"));
+      const openAgreement = table("agreement_installments").some((item) => agreements.some((agreement) => agreement.id === item.agreement_id) && isOpen(item));
+      const open = installments.length > 0 || openAgreement || sales.some((sale) => sale.status === "active" && Number(sale.entry_cents) > 0 && sale.entry_status === "pending");
+      return { ...customer, purchase_count: sales.length, spent_cents: sum(sales.filter((sale) => sale.status !== "cancelled").map((sale) => Number(sale.sale_amount_cents))), is_late: installments.some((item) => String(item.due_on) < today()), last_status: apps[0]?.status ?? null, last_at: apps[0]?.created_at ?? null, application_count: apps.length, open };
+    }).filter((row) => {
+      const birth = String(row.birth_date ?? "");
+      const matchesSegment = !filter || filter === "arquivados" || (filter === "atraso" && row.is_late) || (filter === "recorrentes" && row.purchase_count >= 2)
+        || (filter === "aniversario" && birth.slice(5, 7) === today().slice(5, 7)) || (filter === "aniversario_hoje" && birth.slice(5) === today().slice(5))
+        || (filter === "inativos" && String(row.last_at ?? row.created_at) < sixMonthsAgo.toISOString()) || (filter === "lembretes" && mine("store_customer_notes").some((note) => note.customer_id === row.id && !note.done && note.remind_on));
+      return (filter === "arquivados" ? Boolean(row.archived_at) : !row.archived_at || row.open) && matchesSegment
+        && (!query || String(row.full_name).toLocaleLowerCase("pt-BR").includes(query) || (digits.length >= 3 && [row.cpf, row.phone].some((value) => String(value).replace(/\D/g, "").includes(digits))))
+        && (!hood || String(row.neighborhood ?? "").trim().toLocaleLowerCase("pt-BR") === hood)
+        && (args.p_min_spent_cents == null || row.spent_cents >= Number(args.p_min_spent_cents));
+    }).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR"));
+    return { data: rows.slice((page - 1) * size, page * size).map((row) => ({ ...row, total_count: rows.length })) };
+  }
+
   if (name === "operator_customer_contact_info" && !scope) {
     const customer = table("customers").find(row => row.id === args.p_customer_id);
     return { data: customer ? { phone: customer.phone, email: customer.email, history: [] } : null };

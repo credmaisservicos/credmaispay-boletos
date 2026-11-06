@@ -1,0 +1,46 @@
+.store-shell .store-list-page { display: grid; gap: 24px; min-width: 0; }
+.store-shell .store-list-page > * { min-width: 0; margin: 0; }
+.store-shell .store-list-page .page-heading { gap: 20px; }
+.store-shell .store-list-page .inline-actions { flex-wrap: wrap; gap: 12px; }
+.store-shell .store-list-page :is(.button-primary, .button-secondary, .disclosure-button) { min-height: 44px; height: auto; line-height: 1.4; white-space: normal; }
+.store-shell .store-list-page .search-form { gap: 12px; align-items: end; }
+.store-shell .store-list-page .search-form > .store-filter-field:has(input[type="search"]) { flex: 1 1 280px; }
+.store-shell .store-list-page .store-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; padding: 16px 0 0; }
+.store-shell .store-list-page .store-filter-field { display: grid; align-content: start; min-width: 0; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.store-shell .store-list-page :is(input, select) { max-width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.store-shell .store-filter-grid :is(input, select) { width: 100%; }
+.store-shell .store-active-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; }
+.store-shell .store-active-filters a { gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.store-shell .store-result-summary { margin: 0; padding: 16px 20px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.store-shell .store-list-page .data-table td { vertical-align: top; }
+.store-shell .store-list-page .data-table :is(strong, small, a) { overflow-wrap: anywhere; }
+.store-shell .store-list-page .data-table td:last-child .inline-actions { justify-content: flex-end; }
+.store-shell .store-list-page .table-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; }
+.store-shell .store-list-page .audit-pager { flex-wrap: wrap; gap: 12px; padding: 16px 20px; }
+.store-shell .store-form-list { display: grid; gap: 20px; }
+.store-shell .store-form-card { display: grid; gap: 16px; padding: 24px; }
+.store-shell .store-form-card h2 { overflow-wrap: anywhere; }
+.store-shell .store-form-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.store-shell .store-form-card-heading > div { min-width: 0; }
+.store-shell .store-form-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.store-shell .store-form-details > div { min-width: 0; }
+.store-shell .store-form-details dt { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.store-shell .store-form-details dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.store-shell .store-form-documents { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; line-height: 1.6; }
+.store-shell .store-form-card .status-explainer { margin: 0; font-size: 13px; }
+@media (max-width: 760px) {
+  .store-shell .store-list-page .page-heading { flex-direction: column; align-items: stretch; }
+  .store-shell .store-list-page .page-heading > .inline-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
+  .store-shell .store-list-page .data-table.store-cards { min-width: 0; }
+  .store-shell .store-list-page .data-table.store-cards td:last-child { display: block; padding-top: 16px; }
+  .store-shell .store-list-page .data-table.store-cards td:last-child .inline-actions { justify-content: flex-start; }
+  .store-shell .store-list-page .data-table.store-cards td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .store-shell .store-form-card { padding: 20px 16px; }
+  .store-shell .store-form-details { grid-template-columns: minmax(0, 1fr); }
+  .store-shell .store-form-card > .inline-actions { align-items: stretch; }
+  .store-shell .store-form-card > .inline-actions > form { flex: 1 1 100%; }
+  .store-shell .store-form-card > .inline-actions > form > button { width: 100%; }
+}
+.store-shell .store-list-insights { padding: 16px 20px; }
+.store-shell .store-list-insights > p { margin-top: 16px; }
+.store-shell .store-list-page .panel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; line-height: 1.6; }
