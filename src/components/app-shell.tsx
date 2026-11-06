@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { AlarmClock, Bell, ChevronDown, Monitor, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Bell, ChevronDown, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -158,7 +158,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       { label: "Loja", items: [
         ...page("/loja/perfil", "Dados da loja", Building2),
         ...page("/loja/notificacoes", "Notificações", Bell),
-        ...page("/loja/tv", "Painel para TV", Monitor),
         // Team management is for the store admin only; the page re-checks the role.
         ...page("/loja/equipe", "Equipe", Users, true),
         ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }),
@@ -197,7 +196,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
-        {area === "store" && <div className="store-sidebar-tools"><span className="sidebar-group-label">Busca e preferências</span>{!blocked && <TopbarTools area="store" />}<InstallApp variant="compact" /></div>}
         <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {groups.map((group) => <div key={group.label} className="grid gap-px">

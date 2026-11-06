@@ -1,87 +1,87 @@
-# ConclusÃ£o dos mÃ³dulos operacionais â€” plano
+# Conclusão dos módulos operacionais — plano
 
-> **For agentic workers:** usar execuÃ§Ã£o por tarefas e revisÃ£o independente; mÃ³dulos com ownership separado. NÃ£o pedir aprovaÃ§Ãµes jÃ¡ concedidas.
+> **For agentic workers:** usar execução por tarefas e revisão independente; módulos com ownership separado. Não pedir aprovações já concedidas.
 
-**Goal:** corrigir os defeitos e concluir os fluxos do relatÃ³rio de mÃ³dulos, mantendo dependÃªncias externas explÃ­citas.
+**Goal:** corrigir os defeitos e concluir os fluxos do relatório de módulos, mantendo dependências externas explícitas.
 
-**Architecture:** reutilizar aÃ§Ãµes, componentes, autenticaÃ§Ã£o e RPCs existentes. AlteraÃ§Ãµes de integridade entram em migrations aditivas com RLS, bloqueios e auditoria. IntegraÃ§Ãµes externas sÃ³ sÃ£o declaradas prontas com evidÃªncia real.
+**Architecture:** reutilizar ações, componentes, autenticação e RPCs existentes. Alterações de integridade entram em migrations aditivas com RLS, bloqueios e auditoria. Integrações externas só são declaradas prontas com evidência real.
 
 **Tech Stack:** Next.js 16.4.3, React 19, Supabase/Postgres auto-hospedado, TypeScript.
 
-**Spec:** relatÃ³rio aprovado em `C:/Users/lopes/OneDrive/Desktop/sistema boletos/.superpowers/module-audit-20261106/RELATORIO.md`.
+**Spec:** relatório aprovado em `C:/Users/lopes/OneDrive/Desktop/sistema boletos/.superpowers/module-audit-20261106/RELATORIO.md`.
 
-## RestriÃ§Ãµes
+## Restrições
 
-- Preservar o tema claro e cores atuais, autenticaÃ§Ã£o nativa, centavos inteiros e isolamento por loja.
-- Verificar perfil/capacidade em pÃ¡gina, aÃ§Ã£o e SQL; chave de serviÃ§o apenas apÃ³s autorizaÃ§Ã£o.
-- NÃ£o inventar credenciais, identificaÃ§Ã£o empresarial, polÃ­tica de retenÃ§Ã£o ou API bancÃ¡ria.
-- NÃ£o enviar mensagens ou movimentar dinheiro real durante validaÃ§Ã£o. NÃ£o adicionar nem executar suÃ­tes de testes sem pedido; usar lint, tipos, build, revisÃ£o, prÃ©via e conferÃªncias de schema/permissÃµes autorizadas na publicaÃ§Ã£o.
-- NÃ£o alterar dependÃªncias nem construir no VPS. Publicar automaticamente apÃ³s validaÃ§Ã£o, com backup, artefato do commit e rollback.
-- Segredos nunca em saÃ­da de ferramentas, documentaÃ§Ã£o, Git ou cÃ³digo cliente.
+- Preservar o tema claro e cores atuais, autenticação nativa, centavos inteiros e isolamento por loja.
+- Verificar perfil/capacidade em página, ação e SQL; chave de serviço apenas após autorização.
+- Não inventar credenciais, identificação empresarial, política de retenção ou API bancária.
+- Não enviar mensagens ou movimentar dinheiro real durante validação. Não adicionar nem executar suítes de testes sem pedido; usar lint, tipos, build, revisão, prévia e conferências de schema/permissões autorizadas na publicação.
+- Não alterar dependências nem construir no VPS. Publicar automaticamente após validação, com backup, artefato do commit e rollback.
+- Segredos nunca em saída de ferramentas, documentação, Git ou código cliente.
 
-## ReferÃªncias e decisÃµes de interface
+## Referências e decisões de interface
 
-Refero remoto indisponÃ­vel por assinatura (`NO_SUBSCRIPTION`). ReferÃªncias usadas: craft-details.md e copywriting.md da skill Refero; Apple HIG Feedback, Entering Data e Managing Accounts; interface atual do produto como alvo principal autorizado.
+Refero remoto indisponível por assinatura (`NO_SUBSCRIPTION`). Referências usadas: craft-details.md e copywriting.md da skill Refero; Apple HIG Feedback, Entering Data e Managing Accounts; interface atual do produto como alvo principal autorizado.
 
-- Preservar componentes `ActionMenu`, `ConfirmAction`, `PendingSubmit` e classes existentes; tocar alvos de 44 px e espaÃ§amento de 12â€“20 px.
-- FormulÃ¡rios de contatos em etapas explÃ­citas: informar, verificar, concluir. Nunca informar sucesso antes de comprovar a operaÃ§Ã£o.
-- Rotinas mostram pendÃªncia, falha e resultado desconhecido separadamente; aÃ§Ãµes irreversÃ­veis exigem motivo e confirmaÃ§Ã£o.
-- Pesquisa/paginaÃ§Ã£o em URL, estados vazios e de erro honestos; cabeÃ§alho e botÃ£o principal permanecem consistentes com o produto.
+- Preservar componentes `ActionMenu`, `ConfirmAction`, `PendingSubmit` e classes existentes; tocar alvos de 44 px e espaçamento de 12–20 px.
+- Formulários de contatos em etapas explícitas: informar, verificar, concluir. Nunca informar sucesso antes de comprovar a operação.
+- Rotinas mostram pendência, falha e resultado desconhecido separadamente; ações irreversíveis exigem motivo e confirmação.
+- Pesquisa/paginação em URL, estados vazios e de erro honestos; cabeçalho e botão principal permanecem consistentes com o produto.
 - Fontes: https://developer.apple.com/design/human-interface-guidelines/feedback ; https://developer.apple.com/design/human-interface-guidelines/entering-data ; https://developer.apple.com/design/human-interface-guidelines/managing-accounts .
 
-## Pontos prioritÃ¡rios de revisÃ£o
+## Pontos prioritários de revisão
 
-1. Pix renovado nÃ£o perde vÃ­nculo com pagamento antigo; repetiÃ§Ã£o nÃ£o duplica baixa/repasse.
-2. Resultado de entrega desconhecido nÃ£o vira reenvio cego; ausÃªncia de CPF nÃ£o pode ser deduzida pelas respostas de login.
-3. Contato novo sÃ³ passa a autenticar apÃ³s verificaÃ§Ã£o; recuperaÃ§Ã£o administrativa exige motivo e vÃ­nculo auditado.
-4. RetenÃ§Ã£o nÃ£o apaga caso ativo, evidÃªncia pendente ou documento ainda protegido. Sem prazo aprovado, exclusÃ£o automÃ¡tica fica desligada.
-5. Backup restaurado deve incluir funÃ§Ãµes privadas, identidades, permissÃµes e arquivos; falha nÃ£o pode virar sucesso por contar tabelas.
+1. Pix renovado não perde vínculo com pagamento antigo; repetição não duplica baixa/repasse.
+2. Resultado de entrega desconhecido não vira reenvio cego; ausência de CPF não pode ser deduzida pelas respostas de login.
+3. Contato novo só passa a autenticar após verificação; recuperação administrativa exige motivo e vínculo auditado.
+4. Retenção não apaga caso ativo, evidência pendente ou documento ainda protegido. Sem prazo aprovado, exclusão automática fica desligada.
+5. Backup restaurado deve incluir funções privadas, identidades, permissões e arquivos; falha não pode virar sucesso por contar tabelas.
 
-## Tarefa 1 â€” financeiro (agente)
+## Tarefa 1 — financeiro (agente)
 
-Ownership: `src/lib/bank/installment-charge.ts`, webhook bancÃ¡rio e arquivos novos de conciliaÃ§Ã£o; `src/app/operador/conciliacao/page.tsx`; migration **202611060123_payment_completion.sql**. NÃ£o tocar actions financeiras compartilhadas de outro trabalho sem necessidade.
+Ownership: `src/lib/bank/installment-charge.ts`, webhook bancário e arquivos novos de conciliação; `src/app/operador/conciliacao/page.tsx`; migration **202611060123_payment_completion.sql**. Não tocar actions financeiras compartilhadas de outro trabalho sem necessidade.
 
-- [x] Corrigir reutilizaÃ§Ã£o atÃ© expiraÃ§Ã£o e concorrÃªncia da vinculaÃ§Ã£o.
-- [x] Persistir histÃ³rico de cobranÃ§as e reconhecer confirmaÃ§Ãµes tardias, com auditoria e idempotÃªncia.
-- [x] Acrescentar resoluÃ§Ã£o assistida de exceÃ§Ã£o: vÃ­nculo/reprocessamento comprovados e registro de tratamento externo com motivo/evidÃªncia; nÃ£o inventar API de devoluÃ§Ã£o nem tratar anotaÃ§Ã£o como dinheiro movido.
-- [x] Revisar todas as variantes de Pix/baixa afetadas, permissÃµes e situaÃ§Ãµes concorrentes; produzir relatÃ³rio.
+- [x] Corrigir reutilização até expiração e concorrência da vinculação.
+- [x] Persistir histórico de cobranças e reconhecer confirmações tardias, com auditoria e idempotência.
+- [x] Acrescentar resolução assistida de exceção: vínculo/reprocessamento comprovados e registro de tratamento externo com motivo/evidência; não inventar API de devolução nem tratar anotação como dinheiro movido.
+- [x] Revisar todas as variantes de Pix/baixa afetadas, permissões e situações concorrentes; produzir relatório.
 
-## Tarefa 2 â€” mensagens e login (agente)
+## Tarefa 2 — mensagens e login (agente)
 
-Ownership: login-code/link endpoints e UI `src/app/cliente/login-flow.tsx`; `src/lib/messages/*`; cron de notificaÃ§Ãµes; migration **202611060124_delivery_completion.sql** e helpers novos. NÃ£o editar seguranÃ§a/contatos do cliente da tarefa 3.
+Ownership: login-code/link endpoints e UI `src/app/cliente/login-flow.tsx`; `src/lib/messages/*`; cron de notificações; migration **202611060124_delivery_completion.sql** e helpers novos. Não editar segurança/contatos do cliente da tarefa 3.
 
-- [x] Tratar disponibilidade/entrega no login com resposta que preserve nÃ£o enumeraÃ§Ã£o.
-- [x] Corrigir reservas de promessas, contratos e relatÃ³rios: confirmaÃ§Ã£o, falha recuperÃ¡vel e resultado desconhecido.
-- [x] Acrescentar recuperaÃ§Ã£o visÃ­vel apropriada ao operador, sem quebrar jobs antigos ou repetir envios incertos.
-- [x] Documentar limites dos provedores e realizar revisÃ£o de locks, repetiÃ§Ã£o e dados pessoais.
+- [x] Tratar disponibilidade/entrega no login com resposta que preserve não enumeração.
+- [x] Corrigir reservas de promessas, contratos e relatórios: confirmação, falha recuperável e resultado desconhecido.
+- [x] Acrescentar recuperação visível apropriada ao operador, sem quebrar jobs antigos ou repetir envios incertos.
+- [x] Documentar limites dos provedores e realizar revisão de locks, repetição e dados pessoais.
 
-## Tarefa 3 â€” contatos do cliente (agente)
+## Tarefa 3 — contatos do cliente (agente)
 
-Ownership: componentes/rotas novos de troca/recuperaÃ§Ã£o de contato, `src/app/cliente/(app)/seguranca/page.tsx`, componentes de cadastro de cliente se necessÃ¡rio; migration **202611060125_customer_contact_verification.sql**. NÃ£o editar login-flow nem lib/messages/welcome.ts (tarefa 2).
+Ownership: componentes/rotas novos de troca/recuperação de contato, `src/app/cliente/(app)/seguranca/page.tsx`, componentes de cadastro de cliente se necessário; migration **202611060125_customer_contact_verification.sql**. Não editar login-flow nem lib/messages/welcome.ts (tarefa 2).
 
-- [x] Permitir troca verificada de telefone/e-mail pelo cliente autenticado, sem mudanÃ§a silenciosa de identidade.
-- [x] RecuperaÃ§Ã£o assistida pelo administrador com motivo e confirmaÃ§Ã£o do novo contato; histÃ³rico e invalidaÃ§Ã£o de sessÃµes/credenciais conforme o risco.
+- [x] Permitir troca verificada de telefone/e-mail pelo cliente autenticado, sem mudança silenciosa de identidade.
+- [x] Recuperação assistida pelo administrador com motivo e confirmação do novo contato; histórico e invalidação de sessões/credenciais conforme o risco.
 - [x] Limitar validade/tentativas/reenvios, proteger hashes e validar posse do CPF/loja em cada camada.
-- [x] Revisar caminhos legados de alteraÃ§Ã£o de contato; comunicar dependÃªncia compartilhada ao coordenador antes de editar ownership alheio.
+- [x] Revisar caminhos legados de alteração de contato; comunicar dependência compartilhada ao coordenador antes de editar ownership alheio.
 
-## Tarefa 4 â€” atendimento e operaÃ§Ã£o (coordenador)
+## Tarefa 4 — atendimento e operação (coordenador)
 
-Ownership: suporte/atendimentos (paginaÃ§Ã£o/busca), saÃºde, backup/deploy e configuraÃ§Ãµes; migration **202611060126_support_pagination.sql**. ApÃ³s concluir financeiro, o mesmo implementador assume retenÃ§Ã£o em arquivos prÃ³prios e migration **202611060127_document_retention.sql**; relatÃ³rios e revisÃ£o permanecem separados.
+Ownership: suporte/atendimentos (paginação/busca), saúde, backup/deploy e configurações; migration **202611060126_support_pagination.sql**. Após concluir financeiro, o mesmo implementador assume retenção em arquivos próprios e migration **202611060127_document_retention.sql**; relatórios e revisão permanecem separados.
 
-- [x] Paginar filas e mensagens, manter recentes acessÃ­veis e filtros estÃ¡veis.
-- [x] Corrigir falso alerta da rotina de saÃºde.
-- [x] Corrigir backup/restauraÃ§Ã£o e incluir Storage/configuraÃ§Ã£o em rotina recuperÃ¡vel, com falha explÃ­cita.
-- [x] PolÃ­tica de retenÃ§Ã£o configurÃ¡vel, desligada atÃ© definiÃ§Ã£o de prazo, com revisÃ£o/remoÃ§Ã£o autorizadas e tratamento de Storage.
-- [x] Consultar configuraÃ§Ã£o existente do projeto sem expor segredos; preparar banco e WhatsApp e solicitar somente informaÃ§Ãµes externas ausentes.
-- [ ] Preencher identificaÃ§Ã£o somente com dados oficiais fornecidos/confirmados; nÃ£o alterar MFA/aprovaÃ§Ã£o automÃ¡tica sem decisÃ£o especÃ­fica.
+- [x] Paginar filas e mensagens, manter recentes acessíveis e filtros estáveis.
+- [x] Corrigir falso alerta da rotina de saúde.
+- [x] Corrigir backup/restauração e incluir Storage/configuração em rotina recuperável, com falha explícita.
+- [x] Política de retenção configurável, desligada até definição de prazo, com revisão/remoção autorizadas e tratamento de Storage.
+- [x] Consultar configuração existente do projeto sem expor segredos; preparar banco e WhatsApp e solicitar somente informações externas ausentes.
+- [ ] Preencher identificação somente com dados oficiais fornecidos/confirmados; não alterar MFA/aprovação automática sem decisão específica.
 
-## Tarefa 5 â€” integraÃ§Ã£o e publicaÃ§Ã£o
+## Tarefa 5 — integração e publicação
 
-- [x] RevisÃ£o cruzada independente, correÃ§Ãµes e lint/tipos/build do snapshot final.
-- [x] PrÃ©via desktop/celular, schema e permissÃµes em cÃ³pia isolada com proprietÃ¡rios originais.
-- [ ] Sincronizar main, CI do commit exato, backup anterior e migrations em transaÃ§Ã£o.
-- [ ] Publicar artefato exato sem build no VPS, atualizar scripts recorrentes do projeto e verificar saÃºde.
-- [ ] Registrar entregas e dependÃªncias externas pendentes, sem declarar homologaÃ§Ã£o ou entrega real nÃ£o executadas.
+- [x] Revisão cruzada independente, correções e lint/tipos/build do snapshot final.
+- [x] Prévia desktop/celular, schema e permissões em cópia isolada com proprietários originais.
+- [ ] Sincronizar main, CI do commit exato, backup anterior e migrations em transação.
+- [ ] Publicar artefato exato sem build no VPS, atualizar scripts recorrentes do projeto e verificar saúde.
+- [ ] Registrar entregas e dependências externas pendentes, sem declarar homologação ou entrega real não executadas.
 
 ## Situação antes da publicação
 
