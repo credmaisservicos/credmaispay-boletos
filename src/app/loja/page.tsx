@@ -19,6 +19,8 @@ const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now(
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
+  // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
+  const seesMoney = storeCan(membership, "financeiro");
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
@@ -55,9 +57,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     loadApplicationRows(client, { storeId, limit: 200, ascending: false, statuses: ["needs_information", "approved"] }),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "sale_completed"),
-    client.rpc("payout_summary", { p_store_id: storeId }),
-    client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
-      .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6),
+    seesMoney ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null },
+    seesMoney ? client.from("store_payouts").select("id, sale_id, source, amount_cents, status, created_at")
+      .eq("store_id", storeId).order("created_at", { ascending: false }).limit(6) : { data: null, error: null },
     client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
    ]),
    // Charts, "today" money tiles, late sales and analysis stats: summed in the database (lists are capped at 1000 rows).
@@ -89,8 +91,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
   const askNps = membership.role === "store_admin" && (!lastNps || olderThanDays(lastNps.created_at, 90));
-  // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
-  const seesMoney = storeCan(membership, "financeiro");
   const canSell = storeCan(membership, "vender");
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 

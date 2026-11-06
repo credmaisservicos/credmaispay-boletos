@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/loja-wave.css";
 import "@/styles/loja-mobile.css";
 import { AppShell } from "@/components/app-shell";
@@ -11,10 +11,11 @@ import { loadStoreCounts } from "@/lib/nav-counts";
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const { storeName, storeId, membership, blocked, client } = await requireStore(true);
-  const [notice, counts] = await Promise.all([loadPlatformNotice(client), blocked ? {} : loadStoreCounts(client, storeId)]);
+  const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
+  const notice = await loadPlatformNotice(client);
   return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice} counts={counts}>
     <PreviewStrip area="store" />
     <ConnectionNotice />
-    <div className="loja-wave"><FeeBlockBanner client={client} storeId={storeId} blocked={blocked} />{children}</div>
+    <div className="loja-wave"><Suspense fallback={null}><FeeBlockBanner client={client} storeId={storeId} blocked={blocked} /></Suspense>{children}</div>
   </AppShell>;
 }

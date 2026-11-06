@@ -1,25 +1,18 @@
 import Link from "next/link";
-import QRCode from "qrcode";
-import { AlertTriangle, ArrowUpRight, BadgeCheck, CheckCircle2, ChevronRight, FileSignature, Gift, Headset, Megaphone, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
-import { customerRpc, customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
+import { Suspense } from "react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
+import { customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
 import { customerMonthSummary, paymentHref } from "@/lib/customer/payments";
-import { maskCpf } from "@/lib/ui/masks";
 import { Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { AgreementOffers } from "../agreement-offers";
 import { dayShort, money } from "../format";
-import { SensitiveText } from "../sensitive-text";
+import { HomeExtras } from "./home-extras";
 
 export default async function CustomerHomePage({ searchParams }: { searchParams: Promise<{ acordo?: string; oferta?: string }> }) {
   const overview = await requireCustomerOverview();
   const token = await customerToken();
-  const [{ acordo: answered, oferta: offerResult }, announcements, preapproval, referralBenefit] = await Promise.all([
-    searchParams,
-    token ? customerRpc<{ id: string; title: string; tone: string }[]>("customer_announcements_list", { p_token: token }) : null,
-    token ? customerRpc<{ amount_cents: number; max_installments: number | null; valid_until: string }>("customer_preapproval", { p_token: token }) : null,
-    token ? customerRpc<string>("public_referral_program", {}) : null,
-  ]);
-  const preapprovalQr = preapproval ? await QRCode.toString(overview.cpf, { type: "svg", margin: 1, errorCorrectionLevel: "M" }).catch(() => null) : null;
+  const { acordo: answered, oferta: offerResult } = await searchParams;
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const items = openItems(overview);
@@ -63,7 +56,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
-    <Proposals token={token} /><AgreementOffers token={token} result={offerResult} />
+    <Suspense fallback={null}><Proposals token={token} /></Suspense><Suspense fallback={null}><AgreementOffers token={token} result={offerResult} /></Suspense>
 
     <section className="capp-section">
       <div className="capp-section-head"><div><h2>Seu mês em números</h2><p className="capp-muted capp-month-label">{month.label}</p></div><Link href="/cliente/pagamentos">Ver tudo <ChevronRight size={14} aria-hidden /></Link></div>
@@ -90,13 +83,6 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       })}</div>
     </section>
 
-    {announcements?.[0] && <Link href="/cliente/avisos" className={`capp-notice capp-notice-link is-${announcements[0].tone}`}><Megaphone size={19} aria-hidden /><div><strong><SensitiveText>{announcements[0].title}</SensitiveText></strong><small>Ver aviso{announcements.length > 1 ? ` e mais ${announcements.length - 1}` : ""}</small></div></Link>}
-    {preapproval && <section className="capp-card capp-preapproval" id="pre-aprovado">
-      <div className="capp-card-head"><BadgeCheck size={18} aria-hidden /><h2>Mostre na loja</h2></div><p className="capp-big"><span className="sensitive-value">{money(Number(preapproval.amount_cents))}</span></p>
-      <p className="capp-muted">Pré-aprovado para comprar nas lojas parceiras{preapproval.max_installments ? `, em até ${preapproval.max_installments}x` : ""}. Válido até {dayShort(preapproval.valid_until.slice(0, 10))}. A compra ainda passa pela análise.</p>
-      <details className="capp-preapproval-code"><summary>Mostrar código para a loja</summary>{preapprovalQr && <div className="capp-preapproval-qr" role="img" aria-label="QR code com o seu CPF" dangerouslySetInnerHTML={{ __html: preapprovalQr }} />}<p className="capp-muted">A loja lê o QR code ou consulta o CPF: <strong>{maskCpf(overview.cpf)}</strong></p></details>
-      <Link className="capp-button is-secondary" href="/cliente/lojas">Ver lojas parceiras</Link>
-    </section>}
-    {referralBenefit && <Link href="/cliente/indique" className="capp-alert is-info"><Gift size={20} aria-hidden /><span><strong>Indique e ganhe</strong><small><SensitiveText>{referralBenefit}</SensitiveText></small></span><ChevronRight size={18} aria-hidden /></Link>}
+    <Suspense fallback={null}><HomeExtras token={token} cpf={overview.cpf} /></Suspense>
   </>;
 }

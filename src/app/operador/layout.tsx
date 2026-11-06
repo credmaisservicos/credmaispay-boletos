@@ -11,10 +11,10 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const context = await requireOperator();
   const mfaEnabled = "mfaEnabled" in context ? context.mfaEnabled : true;
   const operatorRole = "membership" in context ? context.membership.operator_role ?? "admin" : "admin";
-  const [notice, { data: mfaRequired }, counts] = await Promise.all([
+  const counts = loadOperatorCounts(context.client, context.user.id).catch(() => ({}));
+  const [notice, { data: mfaRequired }] = await Promise.all([
     loadPlatformNotice(context.client),
     context.client.rpc("operator_mfa_required"),
-    loadOperatorCounts(context.client, context.user.id),
   ]);
   return <AppShell area="operator" role="operator" operatorRole={operatorRole} notice={notice} counts={counts}>
     <PreviewStrip area="operator" />

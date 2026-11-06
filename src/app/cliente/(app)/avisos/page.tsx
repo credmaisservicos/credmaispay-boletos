@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { BadgeCheck, Bell, CheckCircle2, FileSignature, Gift, Headset, Megaphone, ShoppingBag } from "lucide-react";
-import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
-import { noticeText, type CustomerNotice } from "@/lib/customer/notices";
+import { customerAnnouncements, customerNotices, customerToken, requireCustomerOverview } from "@/lib/customer/session";
+import { noticeText } from "@/lib/customer/notices";
 import { dayLong, localDay, money } from "../format";
 import { MarkNoticesSeen } from "../notice-dot";
 import { SensitiveText } from "../sensitive-text";
 
-type Announcement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
 type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
 
 /** Notification center: announcements from CredMaisPay and the latest events of the customer's purchases. */
@@ -14,8 +13,8 @@ export default async function CustomerNoticesPage() {
   const overview = await requireCustomerOverview();
   const token = (await customerToken())!;
   const [announcements, notices] = await Promise.all([
-    customerRpc<Announcement[]>("customer_announcements_list", { p_token: token }).then((rows) => rows ?? []),
-    customerRpc<CustomerNotice[]>("customer_notices_list", { p_token: token }).then((rows) => rows ?? []),
+    customerAnnouncements(token).then((rows) => rows ?? []),
+    customerNotices(token).then((rows) => rows ?? []),
   ]);
   const events: Event[] = [
     ...overview.purchases.map((purchase) => ({ key: `c-${purchase.sale_id}`, at: purchase.created_at, icon: ShoppingBag, title: "Compra registrada", text: `${purchase.product} · ${purchase.store}`, href: `/cliente/compras/${purchase.sale_id}` })),

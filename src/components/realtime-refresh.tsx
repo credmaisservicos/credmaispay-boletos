@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Radio, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
+import { createVisibleTask } from "@/lib/ui/visible-task.mjs";
+import { useRouteRefresh } from "@/components/use-route-refresh";
 
 type InboxItem = NotificationItem;
 const notificationCopy = (item: InboxItem, area: "operator" | "store") => notificationText(item, area);
@@ -34,7 +35,7 @@ function alertNewRequest() {
 }
 
 export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
-  const router = useRouter();
+  const { router, refresh } = useRouteRefresh();
   const [connected, setConnected] = useState(false);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxItem[]>([]);
@@ -49,7 +50,8 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
     const client = configuredClient;
     let channel: ReturnType<typeof client.channel> | null = null;
     let active = true;
-    let toastTimer: ReturnType<typeof setTimeout> | undefined;
+    const toastTimers = new Set<ReturnType<typeof setTimeout>>();
+    const updates = createVisibleTask(refresh, { delayMs: 100 });
 
     async function connect() {
       const { data: { user } } = await client.auth.getUser();
@@ -71,9 +73,13 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           if (entry?.id) {
             setItems((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 12));
             if (!entry.read_at) setUnreadCount((count) => count + 1);
-            if (muted()) return;
+            if (muted()) { updates.request(); return; }
             setToasts((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 3));
-            window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== entry.id)), 8000);
+            const timer = setTimeout(() => {
+              toastTimers.delete(timer);
+              setToasts((current) => current.filter((item) => item.id !== entry.id));
+            }, 8000);
+            toastTimers.add(timer);
             // New request for the operator: short beep and a flashing tab title until the tab is focused.
             if ((area === "operator" && entry.event_type === "application.submitted") || (area === "store" && ["application.approved", "application.rejected", "application.needs_information"].includes(entry.event_type))) alertNewRequest();
             if ("Notification" in window && Notification.permission === "granted") {
@@ -88,21 +94,22 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
               };
             }
           }
-          router.refresh();
+          updates.request();
         })
         .on("postgres_changes", {
           event: "*", schema: "public", table: "applications",
-        }, () => router.refresh())
+        }, () => updates.request())
         .subscribe((status) => setConnected(status === "SUBSCRIBED"));
     }
 
     void connect();
     return () => {
       active = false;
-      if (toastTimer) clearTimeout(toastTimer);
+      updates.stop();
+      for (const timer of toastTimers) clearTimeout(timer);
       if (channel) void client.removeChannel(channel);
     };
-  }, [area, router]);
+  }, [area, router, refresh]);
 
   const unread = unreadCount;
 

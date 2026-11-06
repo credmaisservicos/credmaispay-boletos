@@ -11,10 +11,12 @@ import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
 import { InstallApp } from "@/app/cliente/install-app";
+import { NavigationCount } from "@/components/shell/navigation-count";
+import type { NavCounts } from "@/lib/nav-counts";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
-export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts = {} }: {
+export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
@@ -28,7 +30,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   /** Maintenance or service notice set by an admin (shown on every page until it expires). */
   notice?: string | null;
   /** Pending items per page href, shown as badges on the menu and the tabs. */
-  counts?: Record<string, number>;
+  counts?: Promise<NavCounts>;
 }) {
   const pathname = usePathname();
   // Mobile: the sidebar becomes a drawer opened from the top bar or the bottom bar.
@@ -168,7 +170,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] },
     ];
 
-  const badge = (n: number) => n > 0 ? <span className="nav-count" aria-label={`${n} pendente(s)`}>{n > 99 ? "99+" : n}</span> : null;
+  const badge = (...paths: string[]) => counts ? <NavigationCount counts={counts} paths={paths} /> : null;
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
@@ -188,7 +190,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
         <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
         <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
-          <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
+          <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} sizes="166px" priority />
         </Link>
         <div className="sidebar-workspace">
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
@@ -201,12 +203,12 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
             <span className="sidebar-group-label">{group.label}</span>
             {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
               const active = itemTabs.some((tab) => tab.href === current?.tab.href);
-              const count = itemTabs[0]?.href === "/operador/caixa" ? counts["/operador/caixa"] ?? 0 : itemTabs.reduce((sum, tab) => sum + (counts[tab.href] ?? 0), 0);
+              const countPaths = itemTabs[0]?.href === "/operador/caixa" ? ["/operador/caixa"] : itemTabs.map((tab) => tab.href);
               if (area === "store" && itemTabs.length > 1) return <details key={href} className="store-nav-module" open={active}>
-                <summary className="rail-button"><Icon size={18} /><span>{label}</span>{badge(count)}<ChevronDown size={15} className="store-nav-chevron" /></summary>
-                <div className="store-nav-pages">{itemTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current?.tab.href ? "page" : undefined}><span>{tab.label}</span>{badge(counts[tab.href] ?? 0)}</Link>)}</div>
+                <summary className="rail-button"><Icon size={18} /><span>{label}</span>{badge(...countPaths)}<ChevronDown size={15} className="store-nav-chevron" /></summary>
+                <div className="store-nav-pages">{itemTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current?.tab.href ? "page" : undefined}><span>{tab.label}</span>{badge(tab.href)}</Link>)}</div>
               </details>;
-              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(count)}</Link>;
+              return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(...countPaths)}</Link>;
             })}
           </div>)}
           <span className="rail-spacer" />
@@ -217,20 +219,20 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
-          {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>}
+          {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} sizes="112px" /></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
           <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
           {current && current.item.tabs.length > 1 && <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
-            {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}{badge(counts[tab.href] ?? 0)}</Link>)}
+            {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
           </nav>}
           {children}
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, auto)` } : undefined}>
-        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span>{area === "store" && badge(counts[href] ?? 0)}</Link>)}
+        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span>{area === "store" && badge(href)}</Link>)}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
       </nav>}
     </div>

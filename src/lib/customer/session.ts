@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { logger } from "@/lib/logger";
 import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled, demoCustomerOverview } from "@/lib/customer/demo";
+import type { CustomerNotice } from "@/lib/customer/notices";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
 export const CUSTOMER_COOKIE = "cmp_cliente";
@@ -64,6 +65,12 @@ export async function customerRpc<T>(name: string, args: Record<string, unknown>
   const result = await customerRpcResult<T>(name, args);
   return result.ok ? result.data : null;
 }
+
+export type CustomerAnnouncement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
+
+/** Shared reads are deduplicated only within this server render, never across customer sessions. */
+export const customerAnnouncements = cache((token: string) => customerRpc<CustomerAnnouncement[]>("customer_announcements_list", { p_token: token }));
+export const customerNotices = cache((token: string) => customerRpc<CustomerNotice[]>("customer_notices_list", { p_token: token }));
 
 export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
 export type CustomerPurchase = {
@@ -143,8 +150,8 @@ export const latestNoticeAt = cache(async () => {
   const [token, overview] = await Promise.all([customerToken(), loadCustomerOverview()]);
   if (!token || !overview) return null;
   const [announcements, notices] = await Promise.all([
-    customerRpc<{ visible_from: string }[]>("customer_announcements_list", { p_token: token }),
-    customerRpc<{ created_at: string }[]>("customer_notices_list", { p_token: token }),
+    customerAnnouncements(token),
+    customerNotices(token),
   ]);
   const times = [...(announcements ?? []).map((item) => item.visible_from), ...(notices ?? []).map((item) => item.created_at), ...overview.requests.map((request) => request.responded_at)]
     .filter((value): value is string => Boolean(value)).map((value) => Date.parse(value)).filter(Number.isFinite);

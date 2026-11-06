@@ -5,7 +5,7 @@ import { requireCustomerOverview, openItems, proofPendingSales } from "@/lib/cus
 import { customerPayments, paymentHref } from "@/lib/customer/payments";
 import { daysLate, dayLong, localDay, money } from "../format";
 import { PayCard } from "../pay-card";
-import { PaymentHistory } from "./payment-history";
+import { PaymentHistory, PaymentTabs, type PaymentCounts } from "./payment-history";
 import { isMonthPeriod } from "../payment-period";
 
 type Params = { status?: string; item?: string; periodo?: string; compra?: string };
@@ -47,18 +47,30 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
   for (const item of items) dueByMonth.set(item.due_on.slice(0, 7), [...(dueByMonth.get(item.due_on.slice(0, 7)) ?? []), item]);
   const monthName = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
   const purchases = overview.purchases.filter((purchase) => payments.some((item) => item.saleId === purchase.sale_id)).map((purchase) => ({ id: purchase.sale_id, product: purchase.product }));
-  const tabs = [{ id: "atraso", label: "Em atraso", count: late.length }, { id: "aberto", label: "A vencer", count: upcoming.length }, { id: "pagos", label: "Pagos", count: payments.filter((item) => !period || (item.at && localDay(item.at).startsWith(period))).length }];
+  const counts = { atraso: items.filter((item) => item.late).length, aberto: items.filter((item) => !item.late).length, pagos: payments.length };
+  const monthCounts: Record<string, PaymentCounts> = {};
+  for (const item of items) {
+    const month = item.due_on.slice(0, 7);
+    const count = monthCounts[month] ??= { atraso: 0, aberto: 0, pagos: 0 };
+    count[item.late ? "atraso" : "aberto"]++;
+  }
+  for (const payment of payments) {
+    if (!payment.at) continue;
+    const month = localDay(payment.at).slice(0, 7);
+    const count = monthCounts[month] ??= { atraso: 0, aberto: 0, pagos: 0 };
+    count.pagos++;
+  }
 
   return <>
     <div className="capp-page-heading"><h1 className="capp-title">Pagamentos</h1><p>Suas parcelas, do vencimento ao recibo.</p></div>
-    <nav className="capp-segments" aria-label="Filtrar pagamentos">{tabs.map((tab) => <Link key={tab.id} href={`/cliente/pagamentos?status=${tab.id}${periodQuery}`} aria-current={status === tab.id ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
+    <PaymentTabs status={status} counts={counts} monthCounts={monthCounts} />
     {paidDetail && <section className="capp-card capp-payment-confirmed" id="detalhe" aria-label="Pagamento confirmado">
       <div role="status"><CheckCircle2 size={28} aria-hidden /><h2>Pagamento confirmado</h2><p>{paidDetail.label} · {paidDetail.product}</p><strong className="sensitive-value">{money(paidDetail.cents)}</strong></div>
       <a className="capp-button" href={`/api/cliente/documento?tipo=recibo&compra=${paidDetail.saleId}&${paidDetail.receipt}`}><ReceiptText size={18} aria-hidden /> Baixar recibo</a>
       <Link className="capp-button is-secondary" href={`/cliente/pagamentos?status=pagos${periodQuery}`}>Ver pagamentos realizados</Link>
     </section>}
     {status === "pagos" ? <>
-      <PaymentHistory initialPeriod={params.periodo} initialSale={params.compra} payments={payments.map(({ at, ...item }) => ({ ...item, day: at ? localDay(at) : null }))} purchases={purchases} today={overview.today} />
+      <PaymentHistory payments={payments.map(({ at, ...item }) => ({ ...item, day: at ? localDay(at) : null }))} purchases={purchases} today={overview.today} />
     </> : <>
       <form action="/cliente/pagamentos" className="capp-form capp-period-filter">
         <input type="hidden" name="status" value={status} />

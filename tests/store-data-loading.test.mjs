@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import { storeCan } from "../src/lib/store/permissions.ts";
+
+const require = createRequire(import.meta.url);
+const today = "2026-11-06";
+const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+
+// Execute the actual server page with deterministic data at its imported I/O boundaries.
+function loadPage(path, overrides) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  });
+  const compiled = { exports: {} };
+  const dependencies = {
+    "@/lib/store/permissions": { storeCan },
+    "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_PAYOUT_STATUS: {} },
+    "@/lib/ui/masks": { hideCpf: String },
+    "@/lib/ui/dates": { addDays: () => "2026-10-31" },
+    "@/lib/billing/payment-terms": { PAYMENT_FREQUENCY_LABELS: { monthly: "Mensal" } },
+    ...overrides,
+  };
+  new Function("require", "module", "exports", outputText)((name) => {
+    if (name === "react/jsx-runtime") return require(name);
+    if (Object.hasOwn(dependencies, name)) return dependencies[name];
+    if (name === "next/link") return { __esModule: true, default: "Link" };
+    if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
+    throw new Error(`Unexpected import: ${name}`);
+  }, compiled, compiled.exports);
+  return compiled.exports.default;
+}
+
+function nodes(tree, predicate) {
+  if (Array.isArray(tree)) return tree.flatMap((node) => nodes(node, predicate));
+  if (!tree || typeof tree !== "object") return [];
+  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+}
+
+function applications() {
+  const rows = Array.from({ length: 120 }, (_, index) => ({
+    id: `application-${index}`, customer_id: `customer-${index}`, protocol: `CP-${index}`, store_id: "store-1", created_by: index % 2 ? "other-user" : "user-1",
+    status: "sale_completed", created_at: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
+    proposed_sale_amount_cents: 10000 + index, proposed_installment_count: 2, proposed_installment_cents: 5000,
+    proposed_payment_frequency: "monthly", customer_waiting: false,
+  }));
+  rows.push(...["approved", "approved", "submitted"].map((status, index) => ({ ...rows[index], id: `special-${index}`, protocol: `SPECIAL-${index}`, status, customer_waiting: index === 2 })));
+  return {
+    rows,
+    customers: new Map(rows.map((row) => [row.customer_id, `Cliente ${row.customer_id}`])),
+    customerCpfs: new Map(), stores: new Map(), error: null,
+  };
+}
+
+function applicationPage(result = applications(), { onLoad, onMembers, onPhone, onValidity } = {}) {
+  const selected = [];
+  const page = loadPage("../src/app/loja/solicitacoes/page.tsx", {
+    "@/lib/store/context": { requireStore: async () => ({ client: {
+      rpc: async () => { await onMembers?.(); return { data: [{ user_id: "other-user", email: "outro@example.test" }] }; },
+      from: () => ({ select() { return this; }, like() { return this; }, async limit() { await onPhone?.(); return { data: [{ id: "customer-0" }] }; } }),
+    }, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }) },
+    "@/lib/queries/applications": {
+      loadApplicationRows: async () => { await onLoad?.(); return result; },
+      loadApprovalValidity: async () => { await onValidity?.(); return new Map([["special-0", "2026-11-10"], ["special-1", "2026-11-05"]]); },
+    },
+    "@/lib/queries/batch": { selectByIds: async (_client, table, _columns, ids) => {
+      selected.push({ table, ids: [...ids] });
+      return { data: table === "sales"
+        ? ids.map((id) => ({ id: `sale-${id}`, application_id: id, entry_cents: 100, entry_status: "paid" }))
+        : ids.map((id) => ({ sale_id: id, status: Number(id.split("-").at(-1)) % 2 === 0 ? "pending" : "accepted" })), error: null };
+    } },
+  });
+  return { render: async (params = {}) => page({ searchParams: Promise.resolve(params) }), selected };
+}
+
+const renderedRows = (tree) => nodes(tree, (node) => node.type === "tbody").flatMap((tbody) => tbody.props.children);
+const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
+const chips = (tree) => nodes(tree, (node) => node.type === "FilterChips")[0].props.items;
+
+test("application page hydrates only the 50 displayed rows and keeps global chip counts", async () => {
+  const { render, selected } = applicationPage();
+  const tree = await render({ status: "vendidas", pagina: "2" });
+  const expected = Array.from({ length: 50 }, (_, index) => `application-${69 - index}`);
+  assert.deepEqual(rowIds(tree), expected);
+  assert.deepEqual(selected.find((call) => call.table === "sales").ids, expected);
+  assert.equal(selected.find((call) => call.table === "sale_contracts").ids.length, 50);
+  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["andamento", 1], ["vendidas", 120]]);
+  assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?status=vendidas")).length);
+});
+
+test("contract filter checks all candidate sales before paging, with unchanged totals", async () => {
+  const { render, selected } = applicationPage();
+  const tree = await render({ status: "contrato", pagina: "2" });
+  assert.deepEqual(rowIds(tree), Array.from({ length: 10 }, (_, index) => `application-${18 - index * 2}`));
+  assert.equal(selected.find((call) => call.table === "sales").ids.length, 120);
+  assert.equal(chips(tree).find((chip) => chip.key === "vendidas").count, 120);
+});
+
+test("expiry, owner, waiting, period, amount, sorting and phone filters preserve results", async () => {
+  const expired = applicationPage();
+  assert.deepEqual(rowIds(await expired.render({ status: "expiradas" })), ["special-1"]);
+  assert.equal(expired.selected.find((call) => call.table === "sales").ids.length, 0);
+  const filtered = applicationPage();
+  assert.deepEqual(rowIds(await filtered.render({ quem: "eu", ordem: "valor", de: "2026-10-31", ate: "2026-11-01", min: "101,15", max: "101,19" })), ["application-118", "application-116"]);
+  const waiting = applicationPage();
+  assert.deepEqual(rowIds(await waiting.render({ loja: "1" })), ["special-2"]);
+  const phone = applicationPage();
+  assert.deepEqual(new Set(rowIds(await phone.render({ q: "99998888" }))), new Set(["application-0", "special-0"]));
+});
+
+test("independent member and phone reads start before applications finish; validity does not wait for members", async () => {
+  const events = [];
+  const { render } = applicationPage(applications(), {
+    onLoad: async () => { await new Promise((resolve) => setImmediate(resolve)); events.push("applications done"); },
+    onMembers: async () => { events.push("members start"); await new Promise((resolve) => setImmediate(() => setImmediate(resolve))); events.push("members done"); },
+    onPhone: () => events.push("phone start"),
+    onValidity: () => events.push("validity start"),
+  });
+  await render({ q: "99998888" });
+  assert.ok(events.indexOf("members start") < events.indexOf("applications done"), events.join(", "));
+  assert.ok(events.indexOf("phone start") < events.indexOf("applications done"), events.join(", "));
+  assert.ok(events.indexOf("validity start") < events.indexOf("members done"), events.join(", "));
+});
+
+test("home omits financial reads for sellers and keeps them for financial profiles", async () => {
+  for (const staffProfile of ["vendedor", "caixa", "gerente"]) {
+    const reads = [];
+    const client = {
+      from(table) {
+        const query = new Proxy({}, { get: (_, key) => key === "then"
+          ? (resolve) => { reads.push(table); resolve({ data: null, count: 0, error: null }); }
+          : () => query });
+        return query;
+      },
+      async rpc(name) { reads.push(name); return { data: null, error: null }; },
+    };
+    const empty = { rows: [], customers: new Map(), error: null };
+    const page = loadPage("../src/app/loja/page.tsx", {
+      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: staffProfile } }) },
+      "@/lib/queries/applications": { loadApplicationRows: async () => empty, loadApprovalValidity: async () => new Map() },
+      "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+    });
+    const tree = await page({ searchParams: Promise.resolve({}) });
+    const seesMoney = staffProfile !== "vendedor";
+    assert.equal(reads.includes("payout_summary"), seesMoney, staffProfile);
+    assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
+    assert.ok(reads.includes("store_home_summary"));
+    assert.ok(reads.includes("store_fees"));
+    assert.equal(nodes(tree, (node) => node.props?.className === "side-stack").length, Number(seesMoney));
+  }
+});

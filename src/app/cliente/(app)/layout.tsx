@@ -1,17 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { latestNoticeAt, loadCustomerOverviewResult } from "@/lib/customer/session";
+import { loadCustomerOverviewResult } from "@/lib/customer/session";
 import { CustomerNav } from "./customer-nav";
 import { HideValues } from "./hide-values";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { ConnectionNotice } from "@/components/store/connection-notice";
-import { NoticeDot } from "./notice-dot";
+import { NoticeIndicator } from "./notice-indicator";
 import { ReloadButton } from "./reload-button";
 import { CustomerServiceWorker } from "../service-worker";
 import "@/styles/cliente-home.css";
@@ -31,10 +32,10 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   const jar = await cookies();
   const hidden = jar.get("cmp-hide-values")?.value === "1";
   const large = jar.get("cmp-font")?.value === "large";
-  const latest = overview === "unavailable" ? null : await latestNoticeAt();
+  const notice = overview === "unavailable" ? null : <Suspense fallback={null}><NoticeIndicator /></Suspense>;
   const header = <header className="capp-top">
     <Link href="/cliente/inicio" aria-label="CredMaisPay — início"><Image src="/brand/credmaispay.png" alt="" width={130} height={44} className="capp-logo-small" priority /></Link>
-    <div className="capp-top-actions"><HideValues initial={hidden} /><Link href="/cliente/avisos" className="capp-link-button" aria-label="Abrir avisos"><span className="capp-nav-icon"><Bell size={20} aria-hidden /><NoticeDot latest={latest} /></span></Link></div>
+    <div className="capp-top-actions"><HideValues initial={hidden} /><Link href="/cliente/avisos" className="capp-link-button" aria-label="Abrir avisos"><span className="capp-nav-icon"><Bell size={20} aria-hidden />{notice}</span></Link></div>
   </header>;
   // Database or network failure: keep the session and offer to try again (no redirect to the login).
   if (overview === "unavailable") return <div className="capp" data-font={large ? "large" : undefined}>
@@ -57,6 +58,6 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
       <ConnectionNotice className="capp-toast is-bad capp-offline" message="Sem conexão com a internet. Os valores podem estar desatualizados e pagamentos feitos agora só aparecem quando a conexão voltar." />
       {children}
     </main>
-    <CustomerNav latest={latest} />
+    <CustomerNav notice={notice} />
   </div>;
 }

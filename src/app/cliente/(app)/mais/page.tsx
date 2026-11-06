@@ -1,18 +1,19 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { Bell, BookOpen, Calculator, ChevronRight, FolderOpen, Gift, Headset, KeyRound, LogOut, ShieldAlert, Store, UserRound } from "lucide-react";
-import { customerRpc, customerToken, latestNoticeAt, requireCustomerOverview } from "@/lib/customer/session";
+import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { maskCpf } from "@/lib/ui/masks";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FontSize } from "../font-size";
-import { NoticeDot } from "../notice-dot";
+import { NoticeIndicator } from "../notice-indicator";
 import { InstallApp } from "../../install-app";
 
 export default async function CustomerMorePage() {
   const overview = await requireCustomerOverview();
   const token = await customerToken();
-  const [benefit, latest, jar] = await Promise.all([
-    token ? customerRpc<string>("public_referral_program", {}) : Promise.resolve(null), latestNoticeAt(), cookies(),
+  const [benefit, jar] = await Promise.all([
+    token ? customerRpc<string>("public_referral_program", {}) : Promise.resolve(null), cookies(),
   ]);
   const groups = [
     { title: "Minha conta", items: [
@@ -42,7 +43,7 @@ export default async function CustomerMorePage() {
       <div className="capp-section-head"><h2>{group.title}</h2></div>
       <div className="capp-account-group">{group.items.map(({ href, icon: Icon, title, text }) => <Link key={href} href={href} className="capp-row">
         <span className="capp-row-icon"><Icon size={20} aria-hidden /></span>
-        <span className="capp-row-main"><strong>{title}{href === "/cliente/avisos" && <> <NoticeDot latest={latest} /></>}</strong><small>{text}</small></span>
+        <span className="capp-row-main"><strong>{title}{href === "/cliente/avisos" && <> <Suspense fallback={null}><NoticeIndicator /></Suspense></>}</strong><small>{text}</small></span>
         <ChevronRight size={17} aria-hidden />
       </Link>)}</div>
     </section>)}

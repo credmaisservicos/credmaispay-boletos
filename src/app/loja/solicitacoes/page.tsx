@@ -34,17 +34,20 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const group = GROUPS.find((item) => item.key === params.status)
     ?? (params.status && APPLICATION_STATUS_LABELS[params.status] ? { key: params.status, label: APPLICATION_STATUS_LABELS[params.status], statuses: [params.status] } : GROUPS[0]);
 
-  const result = await loadApplicationRows(client, { storeId, limit: 5000, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
-  // Phone search (8+ digits): customers whose phone contains the digits typed.
-  const { data: phoneMatches } = digits.length >= 8 ? await client.from("customers").select("id").like("phone", `%${digits.slice(-8)}%`).limit(200) : { data: [] as { id: string }[] };
+  const resultPromise = loadApplicationRows(client, { storeId, limit: 5000, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
+  const [result, { data: phoneMatches }, { data: members }, validUntil] = await Promise.all([
+    resultPromise,
+    // Phone search (8+ digits): customers whose phone contains the digits typed.
+    digits.length >= 8 ? client.from("customers").select("id").like("phone", `%${digits.slice(-8)}%`).limit(200) : { data: [] as { id: string }[] },
+    membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : { data: [] },
+    resultPromise.then((result) => loadApprovalValidity(client, result.rows.filter((row) => row.status === "approved").map((row) => row.id))),
+  ]);
   const phoneIds = new Set((phoneMatches ?? []).map((row) => row.id));
-  const { data: members } = membership.role === "store_admin" ? await client.rpc("store_member_emails", { p_store_id: storeId }) : { data: [] };
   const memberList = (members ?? []) as { user_id: string; email: string }[];
   const who = params.quem === "eu" ? user.id : memberList.some((member) => member.user_id === params.quem) ? params.quem! : "";
   const order = ["valor", "antigas", "cliente"].includes(params.ordem ?? "") ? params.ordem! : "recentes";
   // Approvals past their validity are not actionable: they get their own filter and a new-request action.
   const today = todayInBrazil();
-  const validUntil = await loadApprovalValidity(client, result.rows.filter((row) => row.status === "approved").map((row) => row.id));
   const expired = new Set([...validUntil].filter(([, until]) => until < today).map(([id]) => id));
   const statusOf = (row: { id: string; status: string }) => row.status === "approved" && expired.has(row.id) ? "expired" : row.status;
   const matchesQuery = result.rows.filter((row) => !q
@@ -65,14 +68,18 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   // "Cliente na loja": customers waiting at the counter for the analysis, served first.
   const waitingCount = periodFiltered.filter(isWaiting).length;
   const filtered = atStore ? periodFiltered.filter(isWaiting) : periodFiltered;
-  // Entry and contract status of completed sales (shown in the list; the "contrato" filter needs all of them).
-  const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "id, application_id, entry_cents, entry_status", filtered.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
-  const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
-  const { data: contractRows } = await selectByIds<{ sale_id: string; status: string }>(client, "sale_contracts", "sale_id, status", saleRows.map((row) => row.id), "sale_id");
-  const contractBySale = new Map(contractRows.map((row) => [row.sale_id, row.status]));
-  const contractOf = (id: string) => { const sale = entryByApp.get(id); return sale ? contractBySale.get(sale.id) : undefined; };
+  const loadSaleDetails = async (applications: typeof filtered) => {
+    const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string }>(client, "sales", "id, application_id, entry_cents, entry_status", applications.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+    const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
+    const { data: contractRows } = await selectByIds<{ sale_id: string; status: string }>(client, "sale_contracts", "sale_id, status", saleRows.map((row) => row.id), "sale_id");
+    const contractBySale = new Map(contractRows.map((row) => [row.sale_id, row.status]));
+    const contractOf = (id: string) => { const sale = entryByApp.get(id); return sale ? contractBySale.get(sale.id) : undefined; };
+    return { entryByApp, contractOf };
+  };
+  // Only the contract filter needs sale details before pagination; other groups hydrate the visible page.
+  const contractDetails = group.key === "contrato" ? await loadSaleDetails(filtered) : null;
   const inGroup = (item: { key: string; statuses: string[] | null }, row: (typeof filtered)[number]) => item.key === "contrato"
-    ? row.status === "sale_completed" && contractOf(row.id) === "pending"
+    ? row.status === "sale_completed" && contractDetails?.contractOf(row.id) === "pending"
     : !item.statuses || item.statuses.includes(statusOf(row));
   const grouped = filtered.filter((row) => inGroup(group, row));
   const allRows = [...grouped].sort((a, b) => order === "valor" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents)
@@ -83,6 +90,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const pages = Math.max(1, Math.ceil(allRows.length / PAGE));
   const page = Math.min(pages, Math.max(1, Number(params.pagina) || 1));
   const rows = allRows.slice((page - 1) * PAGE, page * PAGE);
+  const { entryByApp, contractOf } = contractDetails ?? await loadSaleDetails(rows);
   const daysLeft = (id: string) => { const until = validUntil.get(id); return until ? Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null; };
   const hrefFor = (key: string, withQuery = true) => {
     const search = new URLSearchParams();
