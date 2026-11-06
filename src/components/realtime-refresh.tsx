@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Radio, X } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import Link from "next/link";
 import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { createVisibleTask } from "@/lib/ui/visible-task.mjs";
 import { useRouteRefresh } from "@/components/use-route-refresh";
 
 type InboxItem = NotificationItem;
+type BrowserClient = NonNullable<ReturnType<typeof import("@/lib/supabase/client").createSupabaseBrowserClient>>;
 const notificationCopy = (item: InboxItem, area: "operator" | "store") => notificationText(item, area);
 
 /** Beep (Web Audio, no file) and "(nova) ..." in the tab title until the operator looks at the tab. */
@@ -45,27 +46,31 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">("default");
 
   useEffect(() => {
-    const configuredClient = createSupabaseBrowserClient();
-    if (!configuredClient) return;
-    const client = configuredClient;
-    let channel: ReturnType<typeof client.channel> | null = null;
+    let client: BrowserClient | null = null;
+    let channel: ReturnType<BrowserClient["channel"]> | null = null;
     let active = true;
     const toastTimers = new Set<ReturnType<typeof setTimeout>>();
     const updates = createVisibleTask(refresh, { delayMs: 100 });
 
     async function connect() {
-      const { data: { user } } = await client.auth.getUser();
+      // Keep the live SDK out of the JavaScript required to hydrate the shell.
+      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
+      if (!active) return;
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      client = supabase;
+      const { data: { user } } = await supabase.auth.getUser();
       if (!active || !user) return;
       const [{ data }, { count }] = await Promise.all([
-        client.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at")
+        supabase.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at")
           .order("created_at", { ascending: false }).limit(12),
-        client.from("user_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+        supabase.from("user_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
       ]);
       if (!active) return;
       setItems((data ?? []) as InboxItem[]);
       setUnreadCount(count ?? 0);
 
-      channel = client.channel(`user-events-${user.id}`)
+      channel = supabase.channel(`user-events-${user.id}`)
         .on("postgres_changes", {
           event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}`,
         }, (payload) => {
@@ -89,7 +94,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
               });
               desktopNotice.onclick = () => {
                 window.focus();
-                void client.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", entry.id).is("read_at", null);
+                void supabase.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", entry.id).is("read_at", null);
                 router.push(notificationHref(entry, area));
               };
             }
@@ -102,18 +107,19 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
         .subscribe((status) => setConnected(status === "SUBSCRIBED"));
     }
 
-    void connect();
+    void connect().catch(() => { if (active) setConnected(false); });
     return () => {
       active = false;
       updates.stop();
       for (const timer of toastTimers) clearTimeout(timer);
-      if (channel) void client.removeChannel(channel);
+      if (channel) void client?.removeChannel(channel);
     };
   }, [area, router, refresh]);
 
   const unread = unreadCount;
 
   async function openNotification(item: InboxItem) {
+    const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
     const client = createSupabaseBrowserClient();
     if (client && !item.read_at) {
       await client.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", item.id).is("read_at", null);
@@ -148,7 +154,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           </button>)}
           {items.length === 0 && <p className="notification-empty"><CheckCheck size={17} /> Nenhuma notificação por enquanto.</p>}
         </div>
-        <a className="notification-enable" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</a>
+        <Link className="notification-enable" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</Link>
         {browserPermission === "default" && "Notification" in window && <button className="notification-enable" type="button" onClick={() => void enableBrowserNotifications()}>Ativar alertas do navegador</button>}
         {browserPermission === "denied" && <p className="notification-permission-note">Alertas do navegador bloqueados. As notificações continuam guardadas aqui.</p>}
       </section>}

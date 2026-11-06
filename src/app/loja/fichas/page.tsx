@@ -26,9 +26,11 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const filter = ["abertas", "todas"].includes(params.filtro ?? "") ? params.filtro! : "abertas";
   let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200);
   if (filter === "abertas") query = query.in("status", ["new", "opened"]);
-  const { data, error } = await query;
+  const [{ data, error }, { data: visitRows }] = await Promise.all([
+    query,
+    client.from("store_page_visits").select("source, visits").gte("day", daysAgo(30)),
+  ]);
   const rows = (data ?? []) as PreApplication[];
-  const { data: visitRows } = await client.from("store_page_visits").select("source, visits").gte("day", daysAgo(30));
   const visits = new Map<string, number>();
   for (const row of visitRows ?? []) visits.set(row.source || "direto", (visits.get(row.source || "direto") ?? 0) + Number(row.visits));
   const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
@@ -40,8 +42,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     rows.length ? client.from("referrals").select("pre_application_id, referrer_first_name").in("pre_application_id", rows.map((row) => row.id)) : Promise.resolve({ data: [] as { pre_application_id: string; referrer_first_name: string }[] }),
   ]);
   const referrerOf = new Map((referrals ?? []).map((row) => [row.pre_application_id, row.referrer_first_name]));
-  const photoCount = new Map<string, number>();
-  for (const file of files ?? []) photoCount.set(file.session_id, new Set([...(files ?? []).filter((item) => item.session_id === file.session_id).map((item) => item.slot)]).size);
+  const photoSlots = new Map<string, Set<string>>();
+  for (const file of files ?? []) {
+    const slots = photoSlots.get(file.session_id) ?? new Set<string>();
+    slots.add(file.slot);
+    photoSlots.set(file.session_id, slots);
+  }
   // A form becomes "converted" once this CPF has an application sent after the form was received.
   const customerIds = (customers ?? []).map((row) => row.id);
   const { data: applications } = customerIds.length
@@ -64,7 +70,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     <div className="grid gap-3">{rows.map((row) => {
       const application = applicationFor(row);
       const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status];
-      const photos = row.upload_session_id ? photoCount.get(row.upload_session_id) ?? 0 : 0;
+      const photos = row.upload_session_id ? photoSlots.get(row.upload_session_id)?.size ?? 0 : 0;
       const phone = row.phone.replace(/\D/g, "");
       return <section key={row.id} className="detail-card">
         <div className="flex flex-wrap items-start justify-between gap-2">

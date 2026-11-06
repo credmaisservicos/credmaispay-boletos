@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Fingerprint, Link2, LoaderCircle, MessageCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 import { LAST_CODE_KEY } from "@/components/copy-button";
@@ -67,10 +66,13 @@ export function LoginFlow() {
   }
 
   async function passkey() {
-    if (!browserSupportsWebAuthn()) { setMessage("Este aparelho não aceita entrar com biometria. Use o código."); return; }
+    if (typeof globalThis.PublicKeyCredential !== "function") { setMessage("Este aparelho não aceita entrar com biometria. Use o código."); return; }
     setBusy(true); setMessage("");
     try {
-      const options = await (await fetch("/api/cliente/biometria", { cache: "no-store" })).json();
+      const [{ startAuthentication }, options] = await Promise.all([
+        import("@simplewebauthn/browser"),
+        fetch("/api/cliente/biometria", { cache: "no-store" }).then((response) => response.json()),
+      ]);
       if (options.error) throw new Error(options.error);
       const response = await startAuthentication({ optionsJSON: options });
       const data = await (await fetch("/api/cliente/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response, remember: stay }) })).json() as { ok?: boolean };

@@ -24,11 +24,12 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const { client, storeId } = await requireStoreCan("financeiro");
   const requested = (await searchParams).dias;
   const days = ["30", "90", "180"].includes(requested ?? "") ? Number(requested) : 30;
-  const [{ data, error }, { data: insightData }, { data: benchData }] = await Promise.all([
+  const [{ data, error }, { data: insightData }, { data: benchData }, { data: fillRows }] = await Promise.all([
     client.rpc("store_benchmarks"),
     client.rpc("store_portfolio_health", { p_days: days }),
     client.rpc("store_insights", { p_days: days }),
-  ]).then(([bench, health, insight]) => [health, insight, bench] as const);
+    client.rpc("store_fill_time", { p_store_id: storeId }),
+  ]).then(([bench, health, insight, fill]) => [health, insight, bench, fill] as const);
   const bench = benchData as { segment: string | null; store_ticket_cents: number; segment_ticket_cents: number; store_approval: number | null; segment_approval: number | null; refusal_reasons: { reason: string; count: number }[] } | null;
   const insights = insightData as Insights | null;
   const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
@@ -38,7 +39,6 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const before = health?.periods.find((period) => Number(period.offset) === 1);
   const rate = (period?: Period) => period && period.approved + period.rejected ? period.approved / (period.approved + period.rejected) : 0;
   // Form filling time at the counter (draft created -> sent), last 90 days, averaged in the database.
-  const { data: fillRows } = await client.rpc("store_fill_time", { p_store_id: storeId });
   const fill = (fillRows as { avg_minutes: number | null; form_count: number }[] | null)?.[0];
   const avgFill = fill?.avg_minutes == null ? null : Number(fill.avg_minutes);
   const fillCount = Number(fill?.form_count ?? 0);

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Paperclip, QrCode } from "lucide-react";
 import { createUploadSession } from "@/app/actions/flow";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { createVisibleTask } from "@/lib/ui/visible-task.mjs";
 
 export type PhoneFile = { object_path: string; mime_type: string; file_size_bytes: number };
@@ -32,6 +31,9 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
   const readFiles = useCallback((sessionId: string) => {
     // Final recovery and a poll already in flight must finish in order before renewing the link.
     const next = reading.current.catch(() => {}).then(async () => {
+      if (!alive.current) return;
+      if (document.visibilityState !== "visible" || !navigator.onLine) throw new Error("upload read paused");
+      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
       if (!alive.current) return;
       if (document.visibilityState !== "visible" || !navigator.onLine) throw new Error("upload read paused");
       const client = createSupabaseBrowserClient();
@@ -65,6 +67,8 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
         const result = await createUploadSession().catch(() => ({ ok: false, url: "", sessionId: "", message: "O sistema foi atualizado ou a conexão caiu. Recarregue a página e tente de novo." }));
         if (!alive.current) return;
         if (!result.ok || !result.url || !result.sessionId) { setMessage(result.message ?? "Não foi possível gerar o QR code."); return; }
+        const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
+        if (!alive.current) return;
         const client = createSupabaseBrowserClient();
         const validity = client ? await client.from("upload_sessions").select("expires_at").eq("id", result.sessionId).maybeSingle() : null;
         if (!alive.current) return;

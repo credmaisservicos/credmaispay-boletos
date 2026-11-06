@@ -35,11 +35,13 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const params = await searchParams;
   const period = PERIODS.find((item) => item.key === params.periodo)?.key ?? "mes";
   const [from, to] = range(period);
-  const { data, error } = await client.rpc("store_team_performance", { p_from: from, p_to: to });
+  const [{ data, error }, { data: insights }] = await Promise.all([
+    client.rpc("store_team_performance", { p_from: from, p_to: to }),
+    client.rpc("store_insights", { p_days: 30 }),
+  ]);
   const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
     .sort((a, b) => b.sales_cents - a.sales_cents || b.applications - a.applications);
   const total = rows.reduce((sum, row) => sum + row.sales_cents, 0);
-  const { data: insights } = await client.rpc("store_insights", { p_days: 30 });
   const goals = ((insights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []);
   const goalOf = (userId: string | null) => goals.find((goal) => goal.user_id === userId);
   const pct = (goal?: { target_cents: number; done_cents: number }) => goal ? Math.min(100, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : 0;

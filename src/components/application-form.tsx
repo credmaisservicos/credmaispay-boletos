@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
@@ -91,6 +90,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   const requestKey = useRef(initialRequestKey ?? "");
   const errorRef = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
+  const changeFrame = useRef<number | null>(null);
   const leaving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -139,7 +139,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   }, []);
   useEffect(() => {
     const frame = requestAnimationFrame(refreshForm);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); if (changeFrame.current !== null) cancelAnimationFrame(changeFrame.current); changeFrame.current = null; };
   }, [refreshForm]);
 
   function openStep(step: number) {
@@ -237,7 +237,8 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
   function markChanged() {
     dirty.current = true;
     setReviewReady(false);
-    requestAnimationFrame(() => { refreshForm(); saveDraft(); });
+    if (changeFrame.current !== null) return;
+    changeFrame.current = requestAnimationFrame(() => { changeFrame.current = null; refreshForm(); saveDraft(); });
   }
   function restoreDraft() {
     try {
@@ -381,8 +382,9 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
     setProgress("Salvando os dados do cliente…");
 
     let draft;
+    let browserModule: typeof import("@/lib/supabase/client");
     try {
-      draft = await createDraftApplication(data);
+      [draft, browserModule] = await Promise.all([createDraftApplication(data), import("@/lib/supabase/client")]);
     } catch {
       setProgress("");
       setBusy(false);
@@ -398,7 +400,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
       return;
     }
 
-    const client = createSupabaseBrowserClient();
+    const client = browserModule.createSupabaseBrowserClient();
     if (!client) {
       setProgress("");
       setBusy(false);

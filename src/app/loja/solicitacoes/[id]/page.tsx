@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -77,7 +78,13 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ]);
   if (!application) notFound();
 
-  const [{ data: customer }, { data: documents }, { data: decisions }, { data: sale }, { data: events }] = await Promise.all([
+  const today = todayInBrazil();
+  const [
+    { data: customer }, { data: documents }, { data: decisions }, { data: sale }, { data: events },
+    { data: verifications }, { data: flags }, { data: rating }, { data: messageRows },
+    { data: precheckRows }, { data: members }, { data: holidays },
+    { data: feeSettings }, { data: storeFees }, { data: documentAccess },
+  ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
@@ -88,59 +95,53 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("application_id", id).maybeSingle(),
     client.from("audit_events").select("id, event_type, created_at")
       .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
-  ]);
-  if (!customer) notFound();
-  const { erro, cancelado, entrada, venda, enviada } = query;
-  const { data: verifications } = await client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10);
-  const [{ data: flags }, { data: rating }] = await Promise.all([
+    client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("document_reviews").select("document_id, issue").eq("application_id", id),
     client.from("application_ratings").select("rating, comment").eq("application_id", id).maybeSingle(),
-  ]);
-  const [{ data: messageRows }, { data: cancellationRows }] = await Promise.all([
     client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
-    sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
-  ]);
-  const [{ data: precheckRows }, { data: cancellationPreview }] = await Promise.all([
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
-    sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
-  ]);
-  const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
-  const [{ data: delivery }, { data: members }] = await Promise.all([
-    sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
     membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
-  ]);
-  const { data: holidays } = await client.from("holidays").select("day, name").gte("day", todayInBrazil()).lte("day", addDays(todayInBrazil(), 120));
-  const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
-  const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
-  const decision = decisions?.[0];
-  const [{ data: feeSettings }, { data: storeFees }, { data: documentAccess }] = await Promise.all([
+    client.from("holidays").select("day, name").gte("day", todayInBrazil()).lte("day", addDays(todayInBrazil(), 120)),
     client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
+  if (!customer) notFound();
+  const { erro, cancelado, entrada, venda, enviada } = query;
+  const [
+    { data: cancellationRows }, { data: cancellationPreview }, { data: delivery },
+    { data: installments }, { data: contractRow }, { data: agreementRows }, { data: portalLink },
+  ] = await Promise.all([
+    sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
+    sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
+    sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
+    sale
+      ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
+        .eq("sale_id", sale.id).order("installment_number", { ascending: true })
+      : { data: [] },
+    sale
+      ? client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+      : { data: null },
+    sale
+      ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
+        .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
+      : { data: [] },
+    sale
+      ? client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : { data: null },
+  ]);
+  const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
+  const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
+  const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
+  const decision = decisions?.[0];
   const policy = readCollectionPolicy(feeSettings);
   // The store's own commission (per-store terms) wins over the platform default.
   const commissionBps = Number(storeFees?.commission_rate_bps ?? feeSettings?.commission_rate_bps ?? 0);
-  const { data: installments } = sale
-    ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
-      .eq("sale_id", sale.id).order("installment_number", { ascending: true })
-    : { data: [] };
-  const today = todayInBrazil();
-  const { data: contractRow } = sale
-    ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
-    : { data: null };
-  const { data: agreementRows } = sale
-    ? await client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
-      .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
-    : { data: [] };
   const agreementRow = agreementRows?.[0];
   const { data: agreementInstallments } = agreementRow
     ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line").eq("agreement_id", agreementRow.id).order("number")
     : { data: [] };
   const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
-  const { data: portalLink } = sale
-    ? await client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
-    : { data: null };
   const approvalValid = decision?.action === "approved" && decision.valid_until >= today;
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const activeDocuments = (documents ?? []).filter((document) => document.active);
@@ -170,7 +171,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
     <StatusSteps status={application.status} store />
     {STATUS_HELP[application.status] && <p className="status-explainer mb-3">{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>}
-    {["submitted", "in_review"].includes(application.status) && <AnalysisTimeNote client={client} />}
+    {["submitted", "in_review"].includes(application.status) && <Suspense fallback={null}><AnalysisTimeNote client={client} /></Suspense>}
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
 
     {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
@@ -298,7 +299,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} /></div>}
         {sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
-        {sale && <SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} />}
+        {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
         {sale && <div id="contrato-status"><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} preview={cancellationPreview as SaleCancellationPreview | null} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>

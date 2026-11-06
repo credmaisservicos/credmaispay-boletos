@@ -10,12 +10,14 @@ type Event = { key: string; at: string; icon: typeof Bell; title: string; text: 
 
 /** Notification center: announcements from CredMaisPay and the latest events of the customer's purchases. */
 export default async function CustomerNoticesPage() {
-  const overview = await requireCustomerOverview();
-  const token = (await customerToken())!;
-  const [announcements, notices] = await Promise.all([
-    customerAnnouncements(token).then((rows) => rows ?? []),
-    customerNotices(token).then((rows) => rows ?? []),
+  const token = await customerToken();
+  const [overview, announcementRows, noticeRows] = await Promise.all([
+    requireCustomerOverview(),
+    token ? customerAnnouncements(token) : null,
+    token ? customerNotices(token) : null,
   ]);
+  const announcements = announcementRows ?? [];
+  const notices = noticeRows ?? [];
   const events: Event[] = [
     ...overview.purchases.map((purchase) => ({ key: `c-${purchase.sale_id}`, at: purchase.created_at, icon: ShoppingBag, title: "Compra registrada", text: `${purchase.product} · ${purchase.store}`, href: `/cliente/compras/${purchase.sale_id}` })),
     ...overview.purchases.filter((purchase) => purchase.contract?.accepted_at).map((purchase) => ({ key: `k-${purchase.sale_id}`, at: purchase.contract!.accepted_at!, icon: FileSignature, title: "Contrato aceito", text: purchase.product, href: `/cliente/compras/${purchase.sale_id}` })),

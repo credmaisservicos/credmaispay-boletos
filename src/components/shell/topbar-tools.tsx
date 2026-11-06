@@ -4,6 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { MuteAlerts } from "@/components/shell/mute-alerts";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Form from "next/form";
 import { Search } from "lucide-react";
 
 const SCALES = [0.95, 1, 1.08, 1.16];
@@ -44,12 +45,12 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
   return <div className="topbar-tools">
     <ThemeToggle />
     <MuteAlerts />
-    <form role="search" action={area === "operator" ? "/operador/busca" : "/loja/busca"} className="topbar-search">
+    <Form role="search" action={area === "operator" ? "/operador/busca" : "/loja/busca"} className="topbar-search">
       <Search size={14} aria-hidden />
       <label className="screen-reader-only" htmlFor="global-search">Buscar cliente, CPF ou protocolo</label>
       <input ref={input} id="global-search" name="q" type="search" placeholder={area === "operator" ? "Buscar cliente, CPF, protocolo ou loja" : "Buscar cliente, CPF ou protocolo"} minLength={2} maxLength={100} />
       <kbd aria-hidden>/</kbd>
-    </form>
+    </Form>
     <div className="font-steps" role="group" aria-label="Tamanho do texto">
       <button type="button" onClick={() => step(-1)} aria-label="Diminuir texto">A−</button>
       <button type="button" onClick={() => step(1)} aria-label="Aumentar texto">A+</button>

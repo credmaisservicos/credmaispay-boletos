@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
@@ -14,6 +15,14 @@ import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string; produto?: string; variacao?: string }> }) {
   const { client } = await requireStoreCan("vender");
   const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha, produto, variacao } = await searchParams;
+  const catalogAndSettings = Promise.all([
+    client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200),
+    // Every variant, page by page (the API caps a response at 1000 rows).
+    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").order("id").range(from, to)),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
+    client.rpc("my_max_installments"),
+  ]);
   let initialPhoneFiles: Record<string, PhoneFile> | undefined;
   let fromFicha: string | undefined;
   let initialRequestKey: string | undefined;
@@ -29,24 +38,22 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       .eq("id", retomar)
       .maybeSingle();
     if (application && ["draft", "needs_information"].includes(application.status)) {
-      const { data: customer } = await client.from("customers")
-        .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
-        .eq("id", application.customer_id)
-        .maybeSingle();
+      const [{ data: customer }, { data: lastDecision }, { data: decision }, { data: documents }] = await Promise.all([
+        client.from("customers")
+          .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
+          .eq("id", application.customer_id)
+          .maybeSingle(),
+        application.status === "needs_information" ? client.from("application_decisions").select("requested_documents").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+        application.status === "needs_information" ? client.from("application_decisions").select("reason").eq("application_id", application.id).eq("action", "needs_information")
+          .order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+        application.status === "needs_information" ? client.from("application_documents").select("document_type, statement_month").eq("application_id", application.id).eq("active", true)
+          .order("document_type").order("statement_month") : Promise.resolve({ data: [] }),
+      ]);
       if (customer) {
         initialRequestKey = application.request_key;
         resumeStatus = application.status;
         if (application.status === "needs_information") {
-          const { data: lastDecision } = await client.from("application_decisions").select("requested_documents").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
           requestedDocuments = (lastDecision?.requested_documents as string[] | undefined) ?? [];
-        }
-        if (application.status === "needs_information") {
-          const [{ data: decision }, { data: documents }] = await Promise.all([
-            client.from("application_decisions").select("reason").eq("application_id", application.id).eq("action", "needs_information")
-              .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-            client.from("application_documents").select("document_type, statement_month").eq("application_id", application.id).eq("active", true)
-              .order("document_type").order("statement_month"),
-          ]);
           requestReason = decision?.reason ?? undefined;
           existingDocuments = (documents ?? []).map((document) => ({
             label: DOCUMENT_LABELS[document.document_type] ?? document.document_type,
@@ -134,10 +141,14 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     };
   }
 
-  const [{ data: productRows }, { data: variantRows }] = await Promise.all([
-    client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("active", true).order("name").limit(200),
-    // Every variant, page by page (the API caps a response at 1000 rows).
-    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").order("id").range(from, to)),
+  // The CPF is ready before the independent catalog/configuration queries finish.
+  const preapprovalCpf = !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
+  const [
+    [{ data: productRows }, { data: variantRows }, { data: settings }, { data: storeFees }, { data: maxInstallmentsData }],
+    { data: preapproval },
+  ] = await Promise.all([
+    catalogAndSettings,
+    preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : Promise.resolve({ data: null }),
   ]);
   const products = (productRows ?? []).map((row) => ({
     ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
@@ -153,14 +164,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       ...(variant?.price_cents ? { proposed_sale_amount: (variant.price_cents / 100).toFixed(2) } : {}),
     };
   }
-  // Pre-approved offer of a known CPF (new proposal only): a badge, never an approval or a block.
-  const preapprovalCpf = !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
-  const [{ data: settings }, { data: storeFees }, { data: maxInstallmentsData }, { data: preapproval }] = await Promise.all([
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
-    client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
-    client.rpc("my_max_installments"),
-    preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : Promise.resolve({ data: null }),
-  ]);
   // Installment limit of the store segment (ótica 6, others 12); the database enforces it too.
   const maxInstallments = Number(maxInstallmentsData ?? 12) || 12;
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> = settings ? {
@@ -177,8 +180,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
         <Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="button-secondary">Cancelar</Link>
       </div>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
-      <QueuePauseNotice client={client} />
-      <AnalysisTimeNote client={client} />
+      <Suspense fallback={null}><QueuePauseNotice client={client} /><AnalysisTimeNote client={client} /></Suspense>
       {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}

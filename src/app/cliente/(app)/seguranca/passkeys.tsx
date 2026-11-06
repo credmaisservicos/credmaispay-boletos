@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint, LoaderCircle } from "lucide-react";
 
 const device = () => { const agent = navigator.userAgent; return /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Windows" : /mac/i.test(agent) ? "Mac" : "Aparelho"; };
@@ -13,10 +12,13 @@ export function EnablePasskey() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function enable() {
-    if (!browserSupportsWebAuthn()) { setMessage("Este aparelho ou navegador não aceita entrar com biometria."); return; }
+    if (typeof globalThis.PublicKeyCredential !== "function") { setMessage("Este aparelho ou navegador não aceita entrar com biometria."); return; }
     setBusy(true); setMessage("");
     try {
-      const options = await (await fetch("/api/cliente/biometria/registro", { cache: "no-store" })).json();
+      const [{ startRegistration }, options] = await Promise.all([
+        import("@simplewebauthn/browser"),
+        fetch("/api/cliente/biometria/registro", { cache: "no-store" }).then((response) => response.json()),
+      ]);
       if (options.error) throw new Error(options.error);
       const response = await startRegistration({ optionsJSON: options });
       const saved = await (await fetch("/api/cliente/biometria/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response, device: device() }) })).json();
