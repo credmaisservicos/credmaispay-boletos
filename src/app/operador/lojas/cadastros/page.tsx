@@ -3,7 +3,8 @@ import { ActionMenu } from "@/components/action-menu";
 import { SignupCorrectionForm } from "@/components/operator/signup-correction-form";
 import { reanalyzeStoreSignup } from "@/app/actions/admin-management";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
-import { Building2, Link2 } from "lucide-react";
+import { ArrowLeft, Building2, Link2 } from "lucide-react";
+import Link from "next/link";
 import { approveStoreSignup, rejectStoreSignup, retryStoreSignupDocumentCleanup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
 import { ErrorNote } from "@/components/ui";
@@ -29,19 +30,25 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Store signup by link: generate single-use links and approve or reject what the stores send. */
-export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string }> }) {
+export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string; pagina?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const [{ data: requests, error }, { data: invites }] = await Promise.all([
-    client.from("store_signup_requests").select("id, data, status, origin, submitted_at, reviewed_at, reason, store_id, parent_request_id").order("submitted_at", { ascending: false }).limit(100),
+  const requestedPage = Number(params.pagina);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
+  const pageSize = 50;
+  const columns = "id, data, status, origin, submitted_at, reviewed_at, reason, store_id, parent_request_id";
+  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites }] = await Promise.all([
+    client.from("store_signup_requests").select(columns, { count: "exact" }).eq("status", "pending").order("submitted_at", { ascending: true }).order("id", { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1),
+    client.from("store_signup_requests").select(columns).neq("status", "pending").order("submitted_at", { ascending: false }).order("id", { ascending: false }).limit(20),
     client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
       .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
   ]);
-  const rows = (requests ?? []) as SignupRequest[];
+  const pending = (pendingRows ?? []) as SignupRequest[];
+  const decided = (decidedRows ?? []) as SignupRequest[];
+  const rows = [...pending, ...decided];
   const ids = rows.map(row => row.id);
   const { data: history } = ids.length ? await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "signup").in("entity_id", ids).order("created_at", { ascending: false }).limit(1000) : { data: [] };
-  const pending = rows.filter((row) => row.status === "pending");
-  const decided = rows.filter((row) => row.status !== "pending").slice(0, 20);
+  const totalPages = Math.max(1, Math.ceil((pendingCount ?? 0) / pageSize));
   const approvedStoreIds = [...new Set(decided.filter((row) => row.status === "approved" && row.store_id).map((row) => row.store_id as string))];
   const { data: stores } = approvedStoreIds.length > 0
     ? await client.from("stores").select("id, active").in("id", approvedStoreIds)
@@ -49,32 +56,17 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const inactiveStoreIds = new Set((stores ?? []).filter((store) => !store.active).map((store) => store.id));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Lojas que se cadastraram pelo site (botão “Cadastre sua loja”) ou por um link enviado por você. Confira os dados e aprove: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Revise os dados enviados pelo site ou por link e decida se a loja pode entrar na operação. Ao aprovar, a loja é criada e o envio do convite de acesso é solicitado.</p></div><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={15} aria-hidden="true" />Voltar para lojas</Link></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
-    <div className="detail-main mb-3">
-      <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><Link2 size={15} /></span><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
-        <SignupInviteForm />
-      </section>
-      <section className="detail-card">
-        <h2>Links abertos</h2>
-        {(invites ?? []).length === 0 ? <p className="status-explainer">Nenhum link aguardando cadastro.</p>
-          : <ul className="action-list">{(invites as Invite[]).map((invite) => <li key={invite.id} className="action-item">
-            <div className="min-w-0"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></div>
-            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="button-secondary" type="submit">Cancelar</button></form>
-          </li>)}</ul>}
-      </section>
-    </div>
-
-    <section className="panel">
-      <div className="panel-header"><div><h2>Aguardando aprovação</h2><p>{pending.length} cadastro(s) enviado(s) pelas lojas.</p></div></div>
+    <section id="pendentes" className="panel scroll-mt-24" aria-labelledby="pending-signups-heading">
+      <div className="panel-header"><div><h2 id="pending-signups-heading">Aguardando aprovação</h2><p>{!error && typeof pendingCount === "number" ? `${pendingCount} cadastro(s) aguardando. ` : ""}Confira os dados e o documento. Use Aprovar e criar loja ou abra Ações para devolver para correção ou recusar.</p></div></div>
       {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
-      {!error && pending.length === 0 && <p className="empty-state">Nenhum cadastro aguardando. Gere um link acima e envie para a loja.</p>}
+      {!error && pending.length === 0 && <p className="empty-state">{page > 1 ? "Nenhum cadastro nesta página." : "Nenhum cadastro aguardando."} {page > 1 ? <Link className="table-link action-control" href="/operador/lojas/cadastros#pendentes">Voltar à primeira página</Link> : <Link className="table-link action-control" href="#novo-link">Gerar link de cadastro</Link>}</p>}
       <ul className="action-list px-4 pb-4">{pending.map((request) => {
         const data = request.data;
         const address = [data.address_line, data.address_number, data.address_complement, data.neighborhood, data.city && `${data.city}/${data.state ?? ""}`, data.postal_code].filter(Boolean).join(", ");
@@ -102,8 +94,31 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
           </div>
         </li>;
       })}</ul>
+      {!error && (totalPages > 1 || page > 1) && <nav className="panel-header" aria-label="Páginas de cadastros pendentes">
+        <p>Página {page} de {totalPages} · {pendingCount ?? 0} pendentes</p>
+        <div className="inline-actions">
+          {page > 1 && <Link className="button-secondary" href={`/operador/lojas/cadastros?pagina=${page - 1}#pendentes`}>Anterior</Link>}
+          {page < totalPages && <Link className="button-secondary" href={`/operador/lojas/cadastros?pagina=${page + 1}#pendentes`}>Próxima</Link>}
+        </div>
+      </nav>}
     </section>
 
+    <div id="novo-link" className="detail-main mt-3 mb-3 scroll-mt-24">
+      <section className="detail-card">
+        <div className="form-panel-heading"><span className="form-step"><Link2 size={15} /></span><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
+        <SignupInviteForm />
+      </section>
+      <section className="detail-card">
+        <h2>Links abertos</h2>
+        {(invites ?? []).length === 0 ? <p className="status-explainer">Nenhum link aguardando cadastro.</p>
+          : <ul className="action-list">{(invites as Invite[]).map((invite) => <li key={invite.id} className="action-item">
+            <div className="min-w-0"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></div>
+            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="button-secondary" type="submit">Cancelar</button></form>
+          </li>)}</ul>}
+      </section>
+    </div>
+
+    {decidedError && <ErrorNote retry>Não foi possível carregar as decisões recentes. Atualize a página para tentar novamente.</ErrorNote>}
     {decided.length > 0 && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Decididos recentemente</h2></div></div>
       <ul className="action-list px-4 pb-4">{decided.map((request) => <li key={request.id} className="action-item">

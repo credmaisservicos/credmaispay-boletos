@@ -1,19 +1,24 @@
 import Link from "next/link";
-import { ArrowRight, Search, Store } from "lucide-react";
+import { ArrowRight, ClipboardList, Search, Store } from "lucide-react";
 import { FilterChips } from "@/components/ui";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
 export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string }> }) {
-  const { client } = await requireOperator();
-  const [{ data: stores, error }, { data: memberships }, { data: openApplications }, { data: performance }, params] = await Promise.all([
+  const { client, membership } = await requireOperator();
+  const canReviewSignups = operatorCan(membership.operator_role ?? "admin", "admin");
+  const [{ data: stores, error }, { data: memberships }, { data: openApplications }, { data: performance }, signups, params] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, phone, email, postal_code, address_line, city, state").order("name", { ascending: true }),
     client.from("user_memberships").select("user_id, store_id, role, active"),
     client.from("applications").select("store_id").in("status", ["submitted", "in_review", "needs_information"]).limit(2000),
     // Same database aggregation as the management panel (last 30 days; balances are current).
     client.rpc("operator_dashboard", { p_since: addDays(todayInBrazil(), -30) }),
+    canReviewSignups
+      ? client.from("store_signup_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
+      : Promise.resolve({ count: null, error: null }),
     searchParams,
   ]);
   const counts = new Map<string, { users: number; active: number }>();
@@ -62,6 +67,19 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a><Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link></div></div>
       {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
+      {canReviewSignups && <section className="panel mb-4" aria-labelledby="store-signups-heading">
+        <div className="panel-header">
+          <div>
+            <h2 id="store-signups-heading"><ClipboardList size={18} className="inline-block mr-2" aria-hidden="true" />Cadastros recebidos {typeof signups.count === "number" && !signups.error && <span className="count-pill" aria-label={`${signups.count} aguardando aprovação`}>{signups.count}</span>}</h2>
+            <p>{signups.error || typeof signups.count !== "number" ? "Não foi possível consultar a quantidade. Abra a fila para conferir os cadastros." : signups.count === 0 ? "Nenhum cadastro aguardando aprovação." : `${signups.count === 1 ? "1 cadastro aguarda" : `${signups.count} cadastros aguardam`} sua revisão e aprovação.`}</p>
+            <p>As lojas enviam seus dados pelo site ou por link. Revise, aprove, devolva para correção ou recuse com motivo.</p>
+          </div>
+          <div className="inline-actions">
+            <Link href="/operador/lojas/cadastros#pendentes" className="button-primary">Revisar cadastros <ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link href="/operador/lojas/cadastros#novo-link" className="button-secondary">Gerar link de cadastro</Link>
+          </div>
+        </div>
+      </section>}
       <div className="stores-layout">
         <section className="panel">
           <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{visible.length}</span></div>
