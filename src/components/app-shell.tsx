@@ -13,6 +13,7 @@ import { TopbarTools } from "@/components/shell/topbar-tools";
 import { InstallApp } from "@/app/cliente/install-app";
 import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
+import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
@@ -214,14 +215,14 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           <span className="rail-spacer" />
         </nav>
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
-        <form action={signOut} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
+        <form action={signOut} onSubmit={clearSettingsDrafts} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
       </aside>
         <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} sizes="112px" /></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
-          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

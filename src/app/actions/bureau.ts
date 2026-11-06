@@ -90,9 +90,10 @@ export async function saveBureauSettings(formData: FormData) {
   const markup = percentToBps(field(formData, "markup_percent"));
   if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes/consultas?erro=bureau");
   const days = Number(field(formData, "reuse_days"));
-  if (!Number.isInteger(days) || days < 0 || days > 365) redirect("/operador/configuracoes/consultas?erro=bureau");
+  const defaultItems = z.array(z.string().regex(/^[a-z0-9_]{2,60}$/)).max(15).safeParse(formData.getAll("items"));
+  if (!Number.isInteger(days) || days < 0 || days > 365 || !defaultItems.success) redirect("/operador/configuracoes/consultas?erro=bureau");
   const { error } = await context.client.rpc("set_bureau_settings_full", {
-    p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: items(formData), p_reuse_days: days,
+    p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: defaultItems.data, p_reuse_days: days,
   });
   if (error) redirect("/operador/configuracoes/consultas?erro=bureau");
   revalidatePath("/operador/configuracoes", "layout");

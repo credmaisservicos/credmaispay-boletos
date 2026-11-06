@@ -38,6 +38,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - As rotas do projeto (`/etc/easypanel/traefik/config/crediario.yaml`) só aceitam conexões vindas do Cloudflare (middleware `cloudflare-only`, `ipAllowList`). O acesso direto ao IP do servidor responde 403, o que protege `cf-connecting-ip` usado nos limites de login e no IP do aceite. Se o Cloudflare mudar as faixas (https://www.cloudflare.com/ips/), atualize o middleware. O firewall do servidor está inativo e o servidor é compartilhado: não o ligue sem avaliar os outros projetos.
 - Publicação: o GitHub Actions gera a imagem. No VPS carregue o artefato do mesmo commit, deixe uma tag de rollback e rode `docker compose up -d --no-build`. Não compile no VPS.
 - Antes de publicar, rode `git fetch` e sincronize com `origin/main`. Publique, aplique migrations ou altere produção somente quando o usuário pedir.
+- Autorização contínua do usuário (2026-11-06): ao concluir alterações e as validações necessárias, faça o deploy automaticamente. Não peça confirmação de publicação novamente; mantenha o artefato do mesmo commit, rollback e conferência de saúde.
 
 ## Conduta
 

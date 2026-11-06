@@ -90,14 +90,17 @@ export async function saveLowBalanceAlert(formData: FormData) {
   redirect("/loja/consultas?alerta=1");
 }
 
-const bundleItems = (formData: FormData, key: string) => formData.getAll(key).filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
+const bundleItems = z.array(z.string().regex(/^[a-z0-9_]{2,60}$/)).max(15);
 
 /** Admin: items of the "Análise rápida" and "Completa" bundles offered to the stores. */
 export async function saveBureauBundles(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/operador/fila?sem-permissao=1");
-  const { error } = await context.client.rpc("set_bureau_bundles", { p_quick: bundleItems(formData, "quick"), p_full: bundleItems(formData, "full") });
+  const quick = bundleItems.safeParse(formData.getAll("quick"));
+  const full = bundleItems.safeParse(formData.getAll("full"));
+  if (!quick.success || !full.success) redirect("/operador/configuracoes/consultas?erro=bureau");
+  const { error } = await context.client.rpc("set_bureau_bundles", { p_quick: quick.data, p_full: full.data });
   if (error) redirect("/operador/configuracoes/consultas?erro=bureau");
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/consultas?bureau=1");

@@ -12,7 +12,19 @@ export const SETTING_LABELS: Record<string, string> = {
   payout_daily_batch: "Repasse diário agrupado", payout_batch_min_cents: "Valor mínimo do repasse agrupado",
   agreement_offers_enabled: "Ofertas de acordo no app", agreement_offer_max_installments: "Ofertas: parcelas no máximo", agreement_offer_min_part_cents: "Ofertas: parcela mínima",
   agreement_offer_max_overdue_days: "Ofertas: atraso máximo (dias)", agreement_offer_discount_bps: "Ofertas: desconto na multa e nos juros",
+  bureau_markup_bps: "Margem das consultas", bureau_store_enabled: "Consultas para lojas", bureau_reuse_days: "Reaproveitamento de consultas (dias)",
+  bureau_default_items: "Itens padrão da análise", bureau_quick_items: "Pacote de análise rápida", bureau_full_items: "Pacote completo",
+  referral_enabled: "Programa Indique e ganhe", referral_benefit_text: "Benefício da indicação",
 };
+
+/** Only trigger-generated before/after records belong in the settings history. */
+export function settingsDifferences(details: unknown): [string, { de: unknown; para: unknown }][] {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return [];
+  return Object.entries(details).filter((entry): entry is [string, { de: unknown; para: unknown }] => {
+    const value: unknown = entry[1];
+    return value !== null && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "de") && Object.hasOwn(value, "para");
+  });
+}
 
 /** A changed setting shown the way the form shows it (percent, R$, sim/não), not the raw database value. */
 export function settingValue(key: string, value: unknown) {

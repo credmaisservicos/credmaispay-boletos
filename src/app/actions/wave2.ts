@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { operatorCan } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
@@ -146,6 +147,7 @@ export async function setQueuePause(formData: FormData) {
 
 export async function addHoliday(formData: FormData) {
   const context = await operator();
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const day = field(formData, "day"), name = field(formData, "name").slice(0, 80);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || name.length < 2) redirect("/operador/configuracoes/feriados?erro=1");
   const { error } = await context.client.from("holidays").insert({ day, name });
@@ -156,6 +158,7 @@ export async function addHoliday(formData: FormData) {
 
 export async function removeHoliday(formData: FormData) {
   const context = await operator();
+  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const day = field(formData, "day");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) redirect("/operador/configuracoes/feriados?erro=1");
   const { error } = await context.client.from("holidays").delete().eq("day", day);

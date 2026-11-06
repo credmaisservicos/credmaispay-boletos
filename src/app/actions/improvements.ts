@@ -35,8 +35,9 @@ const applicationPath = (id: string) => `/operador/solicitacoes/${id}`;
 
 export async function savePlatformNotice(formData: FormData) {
   const context = await operator("admin");
-  const text = field(formData, "notice_text").slice(0, 300);
-  const until = day(field(formData, "notice_until"));
+  const text = field(formData, "notice_text");
+  const until = field(formData, "notice_until");
+  if (text.length > 300 || (until && !z.iso.date().safeParse(until).success)) redirect("/operador/configuracoes/avisos?erro=aviso");
   const { error } = await context.client.rpc("set_platform_notice", { p_text: text, p_until: until ? `${until}T23:59:59-03:00` : null });
   if (error) redirect("/operador/configuracoes/avisos?erro=aviso");
   revalidatePath("/", "layout");
