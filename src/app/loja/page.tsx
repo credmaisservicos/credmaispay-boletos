@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
@@ -182,8 +183,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
     {noPermission && <div className="form-error mb-4" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
     <section className="store-home-glance" aria-label="Resumo da loja">
-      <Link href="/loja/solicitacoes?status=vendidas"><span>Vendas hoje</span><strong>{todaySalesCount}</strong><small>{formatCents(todaySoldCents)}</small></Link>
-      <Link href="/loja/solicitacoes?status=andamento"><span>Em análise</span><strong>{inReview.count ?? 0}</strong><small>Acompanhar pedidos <ArrowRight size={12} /></small></Link>
+      <IntentLink href="/loja/solicitacoes?status=vendidas"><span>Vendas hoje</span><strong>{todaySalesCount}</strong><small>{formatCents(todaySoldCents)}</small></IntentLink>
+      <IntentLink href="/loja/solicitacoes?status=andamento"><span>Em análise</span><strong>{inReview.count ?? 0}</strong><small>Acompanhar pedidos <ArrowRight size={12} /></small></IntentLink>
       {seesMoney && <Link href="/loja/repasses"><span>A receber</span><strong>{formatCents(toReceive)}</strong><small>Liberado para envio <ArrowRight size={12} /></small></Link>}
     </section>
     {showSetup && <div className="mb-3"><p className="eyebrow mb-1">Primeiros passos</p><NextStepCard steps={setupSteps} /></div>}
@@ -238,11 +239,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[640px]">
           <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
           <tbody>{recent.rows.map((row) => <tr key={row.id}>
-            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small>{row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<Link href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</Link></td>
+            <td><strong className="block">{recent.customers.get(row.customer_id) ?? "Cliente"}</strong><small>{row.protocol}</small>{row.customer_waiting && ["submitted", "in_review"].includes(row.status) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<IntentLink href={`/loja/solicitacoes/${row.id}`} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">Abrir</IntentLink></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td><ApplicationStatus status={row.status} store /></td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><Link href={`/loja/solicitacoes/${row.id}`} className="table-link">Abrir</Link></td>
+            <td className="text-right"><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link">Abrir</IntentLink></td>
           </tr>)}</tbody>
         </table></div>}
       </section>

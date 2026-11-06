@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import QRCode from "qrcode";
 import { BadgeCheck, ChevronRight, Gift, Megaphone } from "lucide-react";
 import { customerAnnouncements, customerRpc } from "@/lib/customer/session";

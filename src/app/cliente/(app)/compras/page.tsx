@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Form from "next/form";
 import { ChevronRight, Medal, Search, ShoppingBag, Store } from "lucide-react";
 import { Progress } from "../progress";

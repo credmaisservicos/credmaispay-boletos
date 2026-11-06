@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Lock, Medal, ReceiptText } from "lucide-react";
 import { Progress } from "../progress";
 import { requireCustomerOverview, openItems, proofPendingSales } from "@/lib/customer/session";

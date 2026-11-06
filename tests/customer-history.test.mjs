@@ -23,6 +23,7 @@ function historyHarness(query = "status=pagos") {
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
     "next/navigation": { useSearchParams: () => current.searchParams, useRouter: () => ({ replace: (url) => navigations.push(url) }) },
     "next/link": { default: "link" },
+    "@/components/intent-link": { IntentLink: "link" },
     "lucide-react": { CheckCircle2: "check", Receipt: "receipt" },
     "../format": { dayLong: (day) => day, money: (cents) => `${cents}` },
   };

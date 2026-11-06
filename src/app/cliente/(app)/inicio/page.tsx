@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
+import NextLink from "next/link";
 import { Suspense } from "react";
 import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
@@ -32,10 +33,10 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
         <div className="capp-hero-eyebrow"><span>{featured.late ? "Vamos colocar em dia?" : featured.label === "Entrada" ? "Sua entrada" : "Seu próximo pagamento"}</span><Wallet size={21} aria-hidden /></div>
         <strong className="sensitive-value capp-home-hero-amount">{money(Number(featured.amount_cents))}</strong>
         <span className="capp-home-hero-detail">{featured.purchase.store} · {featured.label}</span>
-        <div className="capp-hero-bottom"><span>{featured.late ? "Venceu" : "Vence"} em {dayShort(featured.due_on)}</span><Link href={paymentHref(featured)} className="capp-home-hero-cta">Pagar <ArrowUpRight size={18} aria-hidden /></Link></div>
+        <div className="capp-hero-bottom"><span>{featured.late ? "Venceu" : "Vence"} em {dayShort(featured.due_on)}</span><NextLink href={paymentHref(featured)} className="capp-home-hero-cta">Pagar <ArrowUpRight size={18} aria-hidden /></NextLink></div>
       </> : <>
         <CheckCircle2 size={27} aria-hidden /><span className="capp-home-hero-label">Seu crediário</span><strong className="capp-home-hero-amount">Tudo em dia!</strong>
-        <span className="capp-home-hero-detail">Você não tem pagamentos em aberto.</span><Link href="/cliente/compras" className="capp-home-hero-cta">Ver minhas compras <ChevronRight size={17} aria-hidden /></Link>
+        <span className="capp-home-hero-detail">Você não tem pagamentos em aberto.</span><NextLink href="/cliente/compras" className="capp-home-hero-cta">Ver minhas compras <ChevronRight size={17} aria-hidden /></NextLink>
       </>}
     </section>
     <nav className="capp-quick" aria-label="Acesso rápido">

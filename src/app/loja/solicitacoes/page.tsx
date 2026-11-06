@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntentLink } from "@/components/intent-link";
 import { Download, FilePlus2, Search } from "lucide-react";
 import { selectByIds } from "@/lib/queries/batch";
 import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
@@ -124,7 +125,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <label className="screen-reader-only" htmlFor="store-search">Buscar por cliente, CPF ou protocolo</label>
         <input id="store-search" name="q" type="search" defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem || atStore) && <Link className="button-secondary" href={hrefFor(group.key, false)}>Limpar</Link>}
+        {(rawQuery || from || to || params.min || params.max || params.quem || params.ordem || atStore) && <IntentLink className="button-secondary" href={hrefFor(group.key, false)}>Limpar</IntentLink>}
         <details className="!basis-full" open={Boolean(from || to || params.min || params.max || params.quem || params.ordem || !CHIPS.includes(group.key))}>
         <summary className="cursor-pointer text-[11px] font-semibold text-muted">Mais filtros</summary>
         <div className="search-form !px-0 !pb-0 mt-2">
@@ -147,11 +148,11 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         count: filtered.filter((row) => inGroup(item, row)).length,
       }))} />
       <nav className="chip-row !pt-0" aria-label="Atalhos de período">
-        <Link className="filter-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></Link>
-        {periods.map((period) => { const active = from === period.de && to === period.ate; return <Link key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</Link>; })}
+        <IntentLink className="filter-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>
+        {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
       </nav>
       {result.error && <ErrorNote>Falha ao carregar solicitações. Atualize a página.</ErrorNote>}
-      {!result.error && rows.length === 0 && <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <Link href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</Link>}</div>}
+      {!result.error && rows.length === 0 && <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[760px]">
         <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => {
@@ -167,18 +168,18 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
               : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
           return <tr key={row.id}>
-            <td><Link href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<Link href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</Link></td>
+            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<IntentLink href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</IntentLink></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}
               {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><Link href={action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{action.label}</Link></td>
+            <td className="text-right"><IntentLink href={action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{action.label}</IntentLink></td>
           </tr>;
         })}</tbody>
       </table></div>}
-      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page - 1}`}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page + 1}`}>Próxima</Link> : <span />}</nav>}
+      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <IntentLink className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page - 1}`}>Anterior</IntentLink> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <IntentLink className="button-secondary" href={`${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page + 1}`}>Próxima</IntentLink> : <span />}</nav>}
     </section>
   </div>;
 }

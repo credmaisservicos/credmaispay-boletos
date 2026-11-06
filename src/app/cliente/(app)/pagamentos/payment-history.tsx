@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { CheckCircle2, Receipt } from "lucide-react";
 import { dayLong, money } from "../format";
 import { isMonthPeriod, paymentInPeriod, validPaymentPeriod } from "../payment-period";
