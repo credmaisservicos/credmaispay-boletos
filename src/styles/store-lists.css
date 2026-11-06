@@ -2,7 +2,7 @@
 .store-shell .store-list-page > * { min-width: 0; margin: 0; }
 .store-shell .store-list-page .page-heading { gap: 20px; }
 .store-shell .store-list-page .inline-actions { flex-wrap: wrap; gap: 12px; }
-.store-shell .store-list-page :is(.button-primary, .button-secondary, .disclosure-button) { min-height: 44px; height: auto; line-height: 1.4; white-space: normal; }
+.store-shell .store-list-page :is(.button-primary, .button-secondary, .disclosure-button, .retry-button) { min-height: 44px; height: auto; line-height: 1.4; white-space: normal; }
 .store-shell .store-list-page .search-form { gap: 12px; align-items: end; }
 .store-shell .store-list-page .search-form > .store-filter-field:has(input[type="search"]) { flex: 1 1 280px; }
 .store-shell .store-list-page .store-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; padding: 16px 0 0; }
@@ -44,6 +44,41 @@
 .store-shell .store-list-insights { padding: 16px 20px; }
 .store-shell .store-list-insights > p { margin-top: 16px; }
 .store-shell .store-list-page .panel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; line-height: 1.6; }
+.store-shell :is(.store-team, .store-support, .store-profile) :is(.detail-main, .store-profile-form) { display: grid; gap: 24px; min-width: 0; }
+.store-shell :is(.store-team, .store-support, .store-profile) .detail-card { display: grid; gap: 20px; min-width: 0; padding: 24px; }
+.store-shell :is(.store-team, .store-support, .store-profile) :is(.decision-form, .target-form, .form-field) { min-width: 0; }
+.store-shell :is(.store-team, .store-support, .store-profile) .decision-form { gap: 16px; }
+.store-shell :is(.store-team, .store-support, .store-profile) :is(.detail-card, .store-profile-form) > .button-secondary { justify-self: start; }
+.store-shell :is(.store-team, .store-support, .store-profile) :is(.status-explainer, .form-microcopy) { margin: 0; line-height: 1.6; }
+.store-shell :is(.store-team, .store-support, .store-profile) [id] { scroll-margin-top: 110px; }
+.store-shell :is(.store-team, .store-notifications, .store-support) .action-item { gap: 16px; padding: 20px; align-items: start; }
+.store-shell :is(.store-team, .store-notifications, .store-support) .action-item :is(strong, small) { white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
+.store-shell .store-team-list > .action-item > .min-w-0 { flex: 1; }
+.store-shell .store-team-list small { display: block; margin-top: 8px; }
+.store-shell .store-team-edit { margin-top: 16px; }
+.store-shell .store-team-edit > form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: 16px 0 0; }
+.store-shell .store-team-edit .store-filter-field { width: 100%; }
+.store-shell .store-notifications .action-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; }
+.store-shell .store-notifications .cancel-confirm { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; }
+.store-shell .store-notifications .cancel-confirm input { width: 20px; height: 20px; min-height: 20px; }
+.store-shell .store-notifications .notification-copy small { display: block; margin-top: 8px; }
+.store-shell .store-support .support-message { max-width: 90%; min-width: 0; padding: 16px; }
+.store-shell .store-support .support-message :is(p, small) { overflow-wrap: anywhere; line-height: 1.65; }
+.store-shell .store-support textarea { min-height: 140px; width: 100%; font-size: 16px; }
+.store-shell .store-support .action-item .button-secondary { margin-top: 8px; }
+.store-shell .store-profile .target-form { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.store-shell .store-profile .target-form > label { flex: 1 1 240px; }
+@media (max-width: 760px) {
+  .store-shell :is(.store-team, .store-support, .store-profile) .detail-card { padding: 20px 16px; }
+  .store-shell .store-team-edit > form { grid-template-columns: minmax(0, 1fr); }
+  .store-shell .store-team-list > .action-item { flex-direction: column; align-items: stretch; }
+  .store-shell .store-notifications .action-item { grid-template-columns: 44px minmax(0, 1fr); }
+  .store-shell .store-notifications .action-item > :is(a, .record-actions) { grid-column: 2; justify-self: start; }
+  .store-shell .store-support .action-item { flex-direction: column; align-items: stretch; }
+  .store-shell :is(.store-team, .store-notifications, .store-support) .chip-row { flex-wrap: wrap; overflow: visible; }
+  .store-shell .store-support .support-message { max-width: 100%; }
+  .store-shell .store-profile .form-grid-address { grid-template-columns: minmax(0, 1fr); }
+}
 .store-shell .store-finance-overview { display: grid; gap: 16px; }
 .store-shell .store-finance-overview > p { margin: 0; }
 .store-shell :is(.store-receivables, .store-payouts) .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 16px; }

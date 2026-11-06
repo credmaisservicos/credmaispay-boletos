@@ -8,6 +8,10 @@ import { STAFF_PROFILES } from "@/lib/store/permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
+import { PendingSubmit } from "@/components/pending-submit";
+import { ListPagination } from "@/components/list-pagination";
+import { storeListPage } from "@/lib/store/list-filters";
+import { RetryButton } from "@/components/retry-button";
 
 const MESSAGES: Record<string, string> = {
   email: "Informe um e-mail válido.",
@@ -23,23 +27,37 @@ const MESSAGES: Record<string, string> = {
   perfil: "O convite foi enviado, mas não foi possível salvar o perfil ou o nome. Ajuste na lista abaixo.",
 };
 
-export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string; sessoes?: string }> }) {
+export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string; sessoes?: string; q?: string; filtro?: string; pagina?: string }> }) {
   const { client, storeId, membership, user } = await requireStore();
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
-  const [{ data: members, error }, { data: emails }, params, { data: storeRow }] = await Promise.all([
+  const [{ data: members, error }, { data: emails, error: accessError }, params, { data: storeRow, error: visibilityError }] = await Promise.all([
     client.from("user_memberships").select("user_id, role, active, created_at, staff_profile, display_name").eq("store_id", storeId).order("created_at", { ascending: true }),
     client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
     client.from("stores").select("staff_sees_own_only").eq("id", storeId).maybeSingle(),
   ]);
   const ownOnly = storeRow?.staff_sees_own_only === true;
+  const visibilityUnavailable = Boolean(visibilityError || !storeRow);
   const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).map((row) => [row.user_id, row]));
   const message = params.erro ? MESSAGES[params.erro] : undefined;
+  const pendingInvite = (id: string) => !accessError && accessById.has(id) && !accessById.get(id)?.last_sign_in_at;
+  const term = (params.q ?? "").trim().slice(0, 100);
+  const filter = ["ativos", "inativos", "pendentes"].includes(params.filtro ?? "") ? params.filtro! : "todos";
+  const unavailablePending = filter === "pendentes" && Boolean(accessError);
+  const rows = (members ?? []).filter(member => (!term || `${member.display_name ?? ""} ${accessById.get(member.user_id)?.email ?? ""}`.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"))) && (filter === "todos" || (filter === "ativos" && member.active) || (filter === "inativos" && !member.active) || (filter === "pendentes" && member.active && pendingInvite(member.user_id))));
+  const pageSize = 20, page = Math.min(storeListPage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
+  const href = (nextPage = 1, nextFilter = filter, query = term) => {
+    const search = new URLSearchParams();
+    if (query) search.set("q", query);
+    if (nextFilter !== "todos") search.set("filtro", nextFilter);
+    if (nextPage > 1) search.set("pagina", String(nextPage));
+    return `/loja/equipe${search.size ? `?${search}` : ""}`;
+  };
 
-  return <div className="page-content">
+  return <div className="page-content store-list-page store-team">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={14} /> Desempenho por vendedor</Link></div></div>
+      <div className="inline-actions"><Link className="button-primary" href="#convidar"><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</Link><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={16} aria-hidden="true" /> Desempenho</Link><Link className="button-secondary" href="#permissoes">Permissões</Link></div></div>
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
@@ -48,46 +66,53 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
     <div className="detail-main">
       <section className="panel">
-        <div className="panel-header"><div><h2>Pessoas com acesso</h2><p>Funcionários cadastram e acompanham propostas; só o responsável altera dados da loja e a equipe.</p></div><span className="count-pill">{members?.length ?? 0}</span></div>
-        {error && <p className="panel-error">Não foi possível carregar a equipe.</p>}
-        <ul className="action-list">
-          {(members ?? []).map((member) => {
+        <div className="panel-header" id="pessoas"><div><h2>Pessoas com acesso</h2><p>{error ? "Equipe indisponível" : `${members?.length ?? 0} pessoa(s) · ${(members ?? []).filter(m => m.active).length} ativa(s) · ${(members ?? []).filter(m => !m.active).length} inativa(s) · ${accessError ? "convites indisponíveis" : `${(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} convite(s) pendente(s)`}`}</p></div></div>
+        {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
+        {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
+        <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
+        <nav className="chip-row" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="filter-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
+        {!error && !unavailablePending && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
+        <ul className="action-list store-team-list">
+          {(!error && !unavailablePending ? rows.slice((page - 1) * pageSize, page * pageSize) : []).map((member) => {
             const self = member.user_id === user.id;
             const access = accessById.get(member.user_id);
-            const pending = Boolean(access) && !access?.last_sign_in_at;
+            const pending = pendingInvite(member.user_id);
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
-              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {!member.active ? "acesso desativado" : pending ? "convite pendente (ainda não entrou)" : `último acesso ${formatDateTime(access!.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+                <details className="store-team-edit"><summary className="disclosure-button">Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</summary>
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
-                  <select name="profile" defaultValue={member.staff_profile ?? "gerente"} aria-label="Perfil de acesso">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-                  <button className="table-link" type="submit">Salvar perfil</button></form>}
-                <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">{member.display_name ? "Mudar nome" : "Dar um nome"}</summary><form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><input name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} placeholder="Nome" aria-label="Nome" required /><button className="table-link" type="submit">Salvar nome</button></form></details>
-                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><button className="table-link" type="submit">Reenviar convite</button></form>}</div>
+                  <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+                  <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
+                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></details>
+                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…">Reenviar convite</PendingSubmit></form>}</div>
               {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label={pending ? "Cancelar convite" : "Desativar"} warning={pending ? "Desativa o acesso deste convite. O link de e-mail não concede acesso à loja." : "O acesso desta pessoa é bloqueado na hora."} confirmLabel={pending ? "Confirmo cancelar o convite" : "Confirmo a desativação"} />
-                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}</ActionMenu>}
+                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><PendingSubmit className="button-secondary" pendingLabel="Reativando…">Reativar</PendingSubmit></form>)}</ActionMenu>}
             </li>;
           })}
         </ul>
+        {!error && !unavailablePending && <ListPagination page={page} count={rows.length} pageSize={pageSize} href={href} label="Páginas da equipe" />}
       </section>
 
-      <section className="detail-card">
+      <section className="detail-card" id="convidar">
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Cada e-mail pode pertencer a uma única loja.</p></div></div>
         <form action={inviteStaffMember} className="decision-form">
           <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
           <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
           <div className="form-field"><label htmlFor="staff-profile">O que a pessoa pode fazer</label><select id="staff-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-          <button className="button-primary" type="submit">Enviar convite</button>
+          <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
         </form>
         <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê repasses nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
+        <Link className="button-secondary" href="#pessoas">Voltar à equipe</Link>
       </section>
 
-      <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
-        <form action={setStaffVisibility} className="decision-form">
+      <section className="detail-card" id="permissoes">
+        <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{visibilityUnavailable ? "Não foi possível consultar a configuração atual. Tente novamente antes de alterar." : ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
+        {visibilityUnavailable ? <RetryButton /> : <form action={setStaffVisibility} className="decision-form">
           <input type="hidden" name="own_only" value={ownOnly ? "false" : "true"} />
-          <button className={ownOnly ? "button-secondary" : "button-primary"} type="submit">{ownOnly ? "Liberar tudo para os funcionários" : "Cada funcionário vê só o que cadastrou"}</button>
-        </form>
+          <PendingSubmit className="button-secondary">{ownOnly ? "Permitir visualizar todos os cadastros" : "Restringir aos próprios cadastros"}</PendingSubmit>
+        </form>}
         <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
       </section>
     </div>

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { parseReportDefinition } from "@/lib/operator/report-presets";
+import { storeListPage } from "@/lib/store/list-filters";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 
@@ -16,6 +17,8 @@ export async function manageNotifications(data: FormData) {
   const filter = ["nao-lidas", "arquivadas"].includes(field(data, "filtro")) ? field(data, "filtro") : "";
   const path = `${area}/notificacoes`;
   const search = new URLSearchParams(filter ? { filtro: filter } : {});
+  const page = storeListPage(field(data, "pagina"));
+  if (page > 1) search.set("pagina", String(page));
   const ids = z.array(z.uuid()).min(1).max(200).safeParse([...new Set(data.getAll("ids").map(String))]);
   const action = z.enum(["read", "unread", "archive", "restore"]).safeParse(field(data, "operation"));
   let failed = !ids.success || !action.success;
