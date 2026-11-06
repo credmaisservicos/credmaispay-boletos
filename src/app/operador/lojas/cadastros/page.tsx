@@ -55,7 +55,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     : { data: [] as { id: string; active: boolean }[] };
   const inactiveStoreIds = new Set((stores ?? []).filter((store) => !store.active).map((store) => store.id));
 
-  return <div className="page-content">
+  return <div className="page-content store-signup-page">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Revise os dados enviados pelo site ou por link e decida se a loja pode entrar na operação. Ao aprovar, a loja é criada e o envio do convite de acesso é solicitado.</p></div><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={15} aria-hidden="true" />Voltar para lojas</Link></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}

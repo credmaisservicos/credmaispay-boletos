@@ -67,10 +67,10 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   return <div className="page-content">
       <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a><Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link></div></div>
       {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
-      {canReviewSignups && <section className="panel mb-4" aria-labelledby="store-signups-heading">
+      {canReviewSignups && <section className="panel store-signup-entry" aria-labelledby="store-signups-heading">
         <div className="panel-header">
           <div>
-            <h2 id="store-signups-heading"><ClipboardList size={18} className="inline-block mr-2" aria-hidden="true" />Cadastros recebidos {typeof signups.count === "number" && !signups.error && <span className="count-pill" aria-label={`${signups.count} aguardando aprovação`}>{signups.count}</span>}</h2>
+            <h2 id="store-signups-heading"><ClipboardList size={18} aria-hidden="true" />Cadastros recebidos {typeof signups.count === "number" && !signups.error && <span className="count-pill" aria-label={`${signups.count} aguardando aprovação`}>{signups.count}</span>}</h2>
             <p>{signups.error || typeof signups.count !== "number" ? "Não foi possível consultar a quantidade. Abra a fila para conferir os cadastros." : signups.count === 0 ? "Nenhum cadastro aguardando aprovação." : `${signups.count === 1 ? "1 cadastro aguarda" : `${signups.count} cadastros aguardam`} sua revisão e aprovação.`}</p>
             <p>As lojas enviam seus dados pelo site ou por link. Revise, aprove, devolva para correção ou recuse com motivo.</p>
           </div>

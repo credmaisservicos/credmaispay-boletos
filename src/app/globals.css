@@ -1772,6 +1772,16 @@ html[data-theme="contrast"] .queue-assigned-tag { background: #fff; color: #000;
 
 /* Operator: store list and its page layout (classes were used without styles). */
 .stores-layout { display: grid; gap: 14px; margin: 0 4px; }
+.store-signup-entry { margin: 0 4px 20px; }
+.store-signup-entry .panel-header { flex-wrap: wrap; gap: 16px 24px; padding-bottom: 18px; }
+.store-signup-entry .panel-header > div:first-child { flex: 1 1 360px; min-width: 0; }
+.store-signup-entry h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.store-signup-entry .inline-actions { gap: 12px; }
+.store-signup-page > :is(.panel, .detail-main) { margin-bottom: 20px; scroll-margin-top: 110px; }
+@media (max-width: 600px) {
+  .store-signup-entry .inline-actions { width: 100%; }
+  .store-signup-entry .inline-actions > a { flex: 1 1 180px; }
+}
 .store-list { display: grid; gap: 6px; padding: 0 11px 12px; }
 .store-list-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; background: var(--surface); }
 .store-list-item:hover { border-color: var(--brand); }
