@@ -12,5 +12,5 @@ export default async function OperatorEditCustomerPage({params}:{params:Promise<
     client.rpc("customer_contact_locked",{p_customer_id:id}),
   ]);
   if(!customer) notFound();
-  return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Cliente</p><h1>Editar cadastro da loja</h1><p>A alteração pertence somente a este cadastro. O CPF permanece fixo.</p></div><Link className="button-secondary" href={`/operador/cpf/${customer.cpf}`}>Voltar à ficha</Link></div><section className="detail-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false}/></section></div>;
+  return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Cliente</p><h1>Editar cadastro da loja</h1><p>A alteração pertence somente a este cadastro. O CPF permanece fixo.</p></div><Link className="button-secondary" href={`/operador/cpf/${customer.cpf}`}>Voltar à ficha</Link></div><section className="detail-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false} recoveryHref={operatorCan(membership.operator_role,"admin") ? `/operador/clientes/${id}/contatos` : undefined}/></section></div>;
 }

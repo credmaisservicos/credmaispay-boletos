@@ -13,6 +13,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     <SettingsPageHeading section="contato" />
     {params.contato && <div className="info-banner" role="status">Contato da CredMaisPay atualizado. Os carnês já mostram os novos dados.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Confira o CNPJ (14 dígitos válidos) e o e-mail de atendimento.</div>}
+    {(!settings.beneficiary_legal_name || !settings.beneficiary_cnpj || !settings.support_phone || !settings.support_email) && <div className="info-banner" role="status">O cadastro da administradora está incompleto. Preencha os dados oficiais da empresa e os canais de atendimento antes de emitir novos documentos. Contratos já aceitos preservam a identificação original.</div>}
     <div className="settings-section-body">
 <section className="detail-card" id="carne">
       <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contato no carnê</h2><p>Dados da CredMaisPay (administradora do crediário) impressos no carnê e no contrato do cliente. Campos vazios não aparecem.</p></div></div>

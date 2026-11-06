@@ -130,7 +130,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] },
       { label: "Sistema", items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
-        ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
+        ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/entregas", label: "Entregas e recuperação" }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
         ...page("/operador/equipe", "Equipe", Users, true),
         ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }, { href: "/operador/lgpd", label: "LGPD" }, { href: "/operador/saude", label: "Saúde do sistema" }),
         ...page("/operador/ajuda", "Ajuda", CircleHelp),

@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { after, NextResponse } from "next/server";
 import { finishCustomerLogin, newSessionToken, sha256 } from "@/lib/customer/session";
-import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { customerMessageAvailability, deliveryOutcome, sendCustomerMessageDelivery } from "@/lib/messages/delivery";
+import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validCpf } from "@/lib/validation/cpf";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
@@ -41,18 +43,23 @@ export async function POST(request: Request) {
   if (!validCpf(cpf)) return NextResponse.json({ error: "invalid_cpf" }, { status: 400 });
   const base = appBase();
   if (!base) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  const { data: contacts } = await admin.rpc("customer_login_contacts", { p_cpf: cpf });
-  const phones = [...new Set(((contacts ?? []) as { phone: string }[]).map((contact) => contact.phone).filter(Boolean))];
-  if (phones.length) {
-    const link = newSessionToken();
-    const { data: started } = await admin.rpc("start_customer_login_link", { p_cpf: cpf, p_token_hash: sha256(link) });
-    if (started === "too_many") return NextResponse.json({ error: "too_many" }, { status: 429 });
-    if (started === "ok") {
+  if (!(await customerMessageAvailability()).whatsapp) return NextResponse.json({ error: "delivery_unavailable" }, { status: 503 });
+  const link = newSessionToken();
+  const { data: started, error } = await admin.rpc("start_customer_login_link", { p_cpf: cpf, p_token_hash: sha256(link) });
+  if (error || (started !== "ok" && started !== "too_many")) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  if (started === "too_many") return NextResponse.json({ error: "too_many" }, { status: 429 });
+  after(async () => {
+    try {
+      const { data: contacts, error: lookupError } = await admin.rpc("customer_login_contacts", { p_cpf: cpf });
+      if (lookupError) { logger.warn({}, "Customer login link contact lookup failed"); return; }
+      const phones = [...new Set(((contacts ?? []) as { phone: string }[]).map((contact) => contact.phone).filter(Boolean))];
+      const requestId = randomUUID();
       const text = `CredMaisPay: toque no link para entrar no app do cliente. Vale por 10 minutos e funciona uma vez só. Não encaminhe.\n\n${base}/cliente/link#${link}`;
-      for (const phone of phones) {
-        await sendCustomerMessage({ phone, email: null, whatsappText: text, emailSubject: "", emailText: "", idempotencyKey: `credmaispay-login-link-${cpf}-${Date.now()}` });
+      for (const [index, phone] of phones.entries()) {
+        const result = await sendCustomerMessageDelivery({ phone, email: null, whatsappText: text, emailSubject: "", emailText: "", idempotencyKey: `credmaispay-login-link-${requestId}-${index}` });
+        if (deliveryOutcome(result) !== "sent") logger.warn({ outcome: deliveryOutcome(result) }, "Customer login link message not confirmed");
       }
-    }
-  }
-  return NextResponse.json({ ok: true });
+    } catch { logger.warn({}, "Customer login link delivery interrupted"); }
+  });
+  return NextResponse.json({ ok: true, status: "requested" });
 }

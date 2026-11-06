@@ -1,37 +1,95 @@
-#!/bin/sh
-# Daily backup of the crediario Supabase database only (container crediario_supabase-db-1).
-# Keeps 14 daily dumps. On Sundays it restores the latest dump into a scratch database in the same
-# container, checks the main tables and drops it. Writes a status line read by /api/cron/saude.
-set -eu
+#!/bin/bash
+# Project-only backup: full database/roles, Storage and app configuration.
+set -euo pipefail
+umask 077
 DB=crediario_supabase-db-1
+APP=/opt/crediario-boletos
 DIR=/root/crediario-backups/diario
-STATUS=/opt/crediario-boletos/backup-status
+STATUS=$APP/backup-status
 mkdir -p "$DIR"
 chmod 700 "$DIR"
-ts=$(date +%Y%m%d-%H%M%S)
-file="$DIR/crediario-$ts.dump"
+exec 9>"$APP/backup.lock"
+flock -n 9 || exit 0
 
-fail() { echo "error $(date -u +%Y-%m-%dT%H:%M:%SZ) $1" > "$STATUS"; echo "backup: $1" >&2; exit 1; }
+fail() { printf 'error %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$STATUS"; echo "backup: $1" >&2; exit 1; }
+scratch=''
+scratch_created=0
+cleanup() {
+  if [[ "$scratch_created" = 1 && "$scratch" =~ ^crediario_restore_[0-9]{8}_[0-9]{6}$ ]]; then
+    docker exec "$DB" dropdb -U supabase_admin "$scratch" >/dev/null || echo 'backup: scratch cleanup failed' >&2
+  fi
+}
+trap cleanup EXIT
+trap 'fail unexpected_failure' ERR
 
-docker exec "$DB" pg_dump -U postgres -d postgres -Fc -Z 6 > "$file.tmp" || fail dump
-[ -s "$file.tmp" ] || fail empty
-mv "$file.tmp" "$file"
-chmod 600 "$file"
-# Retention: 14 days.
-find "$DIR" -name 'crediario-*.dump' -mtime +14 -delete
+ts=$(date -u +%Y%m%d_%H%M%S)
+snapshot=$DIR/snapshot-$ts
+mkdir -m 700 "$snapshot" || fail snapshot_directory
+docker exec "$DB" pg_dump -U postgres -d postgres -Fc -Z 6 > "$snapshot/database.dump" || fail database_dump
+docker exec "$DB" pg_dumpall -U postgres | gzip -6 > "$snapshot/cluster.sql.gz" || fail cluster_dump
+gzip -t "$snapshot/cluster.sql.gz" || fail cluster_archive
+gzip -dc "$snapshot/cluster.sql.gz" | tail -5 | grep -q 'PostgreSQL database cluster dump complete' || fail cluster_incomplete
+docker exec -i "$DB" pg_restore --list < "$snapshot/database.dump" > "$snapshot/archive.list" || fail archive_list
 
-restore="skipped"
-if [ "$(date +%u)" = "7" ] || [ "${FORCE_RESTORE:-}" = "1" ]; then
-  scratch=restore_check
-  docker exec -e PGOPTIONS="-c client_min_messages=warning" "$DB" psql -U postgres -d postgres -qc "drop database if exists $scratch" >/dev/null
-  docker exec "$DB" psql -U postgres -d postgres -qc "create database $scratch" >/dev/null
-  # Roles/extensions already exist in the cluster; ownership errors are expected and ignored.
-  docker exec -i "$DB" pg_restore -U postgres -d "$scratch" --no-owner --no-privileges --schema=public < "$file" >/dev/null 2>&1 || true
-  count=$(docker exec "$DB" psql -U postgres -d "$scratch" -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('stores','customers','applications','sales','installments','store_payouts','store_fees')" || echo 0)
-  docker exec -e PGOPTIONS="-c client_min_messages=warning" "$DB" psql -U postgres -d postgres -qc "drop database if exists $scratch" >/dev/null
-  [ "$count" = "7" ] || fail "restore_check_$count"
-  restore="ok"
+storage=$(docker inspect crediario_supabase-storage-1 --format '{{range .Mounts}}{{if eq .Destination "/var/lib/storage"}}{{println .Source}}{{end}}{{end}}')
+storage=$(realpath "$storage") || fail storage_path
+case "$storage" in /etc/easypanel/projects/crediario/*) ;; *) fail storage_outside_project ;; esac
+docker inspect crediario_supabase-storage-1 | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; e=dict(x.split("=",1) for x in c["Config"]["Env"] if "=" in x); assert e.get("STORAGE_BACKEND")=="file"; print(json.dumps({"image":c["Config"]["Image"],"bucket":e.get("GLOBAL_S3_BUCKET","stub"),"tenant":e.get("TENANT_ID","stub"),"separator":e.get("TUS_USE_FILE_VERSION_SEPARATOR", "false").lower()=="true"}))' > "$snapshot/storage-layout.json" || fail storage_layout
+tar --format=pax --xattrs --xattrs-include='user.supabase.*' -czf "$snapshot/storage.tar.gz" -C "$storage" . || fail storage_archive
+tar -tzf "$snapshot/storage.tar.gz" > "$snapshot/storage-files.txt" || fail storage_archive_invalid
+config_files=(app.env docker-compose.yml cron.sh backup.sh backup-verify.py)
+[[ ! -f "$APP/backup.env" ]] || config_files+=(backup.env)
+tar -czf "$snapshot/app-config.tar.gz" -C "$APP" "${config_files[@]}" || fail configuration_archive
+tar -tzf "$snapshot/app-config.tar.gz" >/dev/null || fail configuration_archive_invalid
+
+# Include only this Easypanel project; database pages and Storage content have their own archives.
+project=/etc/easypanel/projects/crediario
+[[ "$(realpath "$project")" = "$project" ]] || fail supabase_configuration_path
+dbdata=$(docker inspect "$DB" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{println .Source}}{{end}}{{end}}')
+dbdata=$(realpath "$dbdata") || fail database_data_path
+case "$dbdata" in "$project"/*) ;; *) fail database_data_outside_project ;; esac
+tar --exclude='./*/.git' --exclude='./*/node_modules' --exclude="./${storage#"$project"/}" --exclude="./${dbdata#"$project"/}" -czf "$snapshot/supabase-config.tar.gz" -C "$project" . || fail supabase_configuration_archive
+tar -tzf "$snapshot/supabase-config.tar.gz" >/dev/null || fail supabase_configuration_archive_invalid
+docker exec "$DB" tar -czf - -C /etc/postgresql-custom . > "$snapshot/postgres-config.tar.gz" || fail postgres_configuration_archive
+tar -tzf "$snapshot/postgres-config.tar.gz" >/dev/null || fail postgres_configuration_archive_invalid
+containers=$(docker ps -aq --filter 'name=^/crediario_supabase-')
+[[ -n "$containers" ]] || fail supabase_containers_absent
+docker inspect $containers > "$snapshot/supabase-containers.json" || fail supabase_container_configuration
+cp /etc/easypanel/traefik/config/crediario.yaml "$snapshot/crediario-traefik.yaml" || fail project_routes
+
+restore=ok
+  scratch=crediario_restore_$ts
+  [[ "$scratch" =~ ^crediario_restore_[0-9]{8}_[0-9]{6}$ ]] || fail scratch_name
+  docker exec "$DB" createdb -U supabase_admin -O postgres "$scratch" || fail scratch_create
+  scratch_created=1
+  # pg_graphql creates this wrapper lazily. Exclude only its unrelated extension ACL.
+  sed '/ACL.*graphql_public.*FUNCTION graphql(/d' "$snapshot/archive.list" > "$snapshot/restore.list"
+  docker cp "$snapshot/restore.list" "$DB:/tmp/crediario-restore-$ts.list" >/dev/null || fail restore_list
+  docker exec -i "$DB" pg_restore -U supabase_admin -d "$scratch" --exit-on-error --use-list="/tmp/crediario-restore-$ts.list" < "$snapshot/database.dump" > "$snapshot/restore.log" 2>&1 || fail restore_failed
+  python3 "$APP/backup-verify.py" "$snapshot/database.dump" "$scratch" > "$snapshot/restore-verification.json" || fail restore_content
+  docker exec "$DB" dropdb -U supabase_admin "$scratch" || fail scratch_drop
+  scratch_created=0
+  docker exec "$DB" rm -f "/tmp/crediario-restore-$ts.list"
+
+(cd "$snapshot" && sha256sum database.dump cluster.sql.gz storage.tar.gz storage-layout.json app-config.tar.gz supabase-config.tar.gz postgres-config.tar.gz supabase-containers.json crediario-traefik.yaml > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null) || fail checksums
+printf 'completed_at=%s\nrestore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$restore" > "$snapshot/COMPLETE"
+
+# Optional external copy over SSH; no credentials are stored in the repository.
+offsite=not_configured
+if [[ -f "$APP/backup.env" ]]; then
+  [[ "$(stat -c %a "$APP/backup.env")" = 600 && "$(stat -c %u "$APP/backup.env")" = 0 ]] || fail unsafe_backup_configuration
+  source "$APP/backup.env"
+fi
+if [[ -n "${BACKUP_OFFSITE_DEST:-}" ]]; then
+  [[ "$BACKUP_OFFSITE_DEST" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:/[A-Za-z0-9._/-]+$ ]] || fail invalid_offsite_destination
+  command -v rsync >/dev/null || fail rsync_unavailable
+  rsync -a --protect-args -- "$snapshot/" "${BACKUP_OFFSITE_DEST%/}/snapshot-$ts/" > "$snapshot/offsite.log" 2>&1 || fail offsite_copy
+  offsite=ok
 fi
 
-size=$(wc -c < "$file")
-echo "ok $(date -u +%Y-%m-%dT%H:%M:%SZ) size=$size restore=$restore" > "$STATUS"
+# Retention is limited to the fixed project directory, after a complete new backup.
+[[ "$(realpath "$DIR")" = /root/crediario-backups/diario ]] || fail retention_path
+find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +14 -exec rm -rf -- {} +
+find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +14 -delete
+size=$(du -sb "$snapshot" | cut -f1)
+printf 'ok %s size=%s restore=%s storage=ok offsite=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$size" "$restore" "$offsite" > "$STATUS"

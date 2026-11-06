@@ -73,7 +73,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("id, name, slug").eq("id", application.store_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at")
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
       .eq("application_id", id).order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
@@ -348,6 +348,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <section className="detail-card" id="documentos">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>
           <div className="documents-list-light">
+            {(documents ?? []).filter((document) => document.storage_removed_at).map((document) => <p key={document.id} className="form-microcopy">{document.file_name} · Arquivo removido pela política de retenção em {formatDateTime(document.storage_removed_at!)}. Metadados e versões preservados.</p>)}
             {activeDocuments.map((document) => { const flag = flagByDocument.get(document.id); return <div key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
               <div className="document-link">
                 <a className="document-link-main" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></a>
@@ -355,7 +356,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               </div>
               {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
               <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
-              {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · <a className="table-link action-control" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a></small> : null; })()}
+              {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a>}</small> : null; })()}
               {canCredit && <details className="boleto-details"><summary className="cursor-pointer text-brand disclosure-button">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
                 <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
                   <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>

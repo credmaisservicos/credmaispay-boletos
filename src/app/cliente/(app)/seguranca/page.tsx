@@ -8,6 +8,9 @@ import { dayLong, localDay } from "../format";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
 import { PushReminderPreference } from "./push-reminder-preference";
+import { loadCustomerContacts } from "@/app/actions/customer-contacts";
+import { CustomerContactVerification } from "@/components/customer-contact-verification";
+import { CustomerContactHistory } from "@/components/customer-contact-history";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -25,13 +28,14 @@ const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.te
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
 export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string }> }) {
   const token = await customerToken();
-  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query] = await Promise.all([
+  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo] = await Promise.all([
     customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
     customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token }),
     customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token }),
     token ? customerRpc<{ days_before: number; blocked_all: boolean }>("customer_push_prefs", { p_token: token }) : null,
     customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token }),
     searchParams,
+    loadCustomerContacts(),
   ]);
   const sessions = sessionRows ?? [];
   const passkeys = passkeyRows ?? [];
@@ -44,6 +48,14 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
   return <>
     <h1 className="capp-title">Segurança e privacidade</h1>
     {signedOut && <p className="capp-toast is-good" role="status">Aparelho desconectado.</p>}
+    <section className="capp-card" id="contatos">
+      <div className="capp-card-head"><Smartphone size={18} /><h2>Meus contatos de acesso</h2></div>
+      {contactInfo ? <>
+        <p className="capp-muted">Telefone: {contactInfo.phone} · E-mail: {contactInfo.email}</p>
+        <CustomerContactVerification active={contactInfo.history.find((change) => change.status === "active" && !change.expired)} />
+        <CustomerContactHistory history={contactInfo.history} />
+      </> : <p className="capp-muted" role="status">{token ? "Não foi possível carregar seus contatos. Atualize a página para tentar novamente." : "Na demonstração, a troca de contatos fica desativada."}</p>}
+    </section>
     <section className="capp-card">
       <div className="capp-card-head"><Smartphone size={18} /><h2>Aparelhos conectados</h2></div>
       <div className="capp-list">{sessions.map((session) => <form key={session.id} action={revokeSession} className="capp-row">

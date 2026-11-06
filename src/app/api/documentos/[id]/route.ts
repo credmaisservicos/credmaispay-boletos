@@ -13,8 +13,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!["operator", "store_admin", "store_staff"].includes(context.membership.role)) return new Response("Acesso negado.", { status: 403 });
 
   const { data: document, error } = await context.client.from("application_documents")
-    .select("id, object_path").eq("id", id).maybeSingle();
+    .select("id, object_path, storage_removed_at").eq("id", id).maybeSingle();
   if (error || !document) return new Response("Documento não encontrado.", { status: 404 });
+  if (document.storage_removed_at) return new Response("Arquivo removido pela política de retenção. O histórico foi preservado.", { status: 410, headers: { "Cache-Control": "no-store, private" } });
 
   const { error: auditError } = await context.client.rpc("audit_document_access", { p_document_id: document.id });
   if (auditError) return new Response("Não foi possível registrar o acesso ao documento.", { status: 503 });

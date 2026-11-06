@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   if (type === "charge.paid") {
     const chargeId = text(data.chargeId);
     const bodyCents = amountToCents(data.amount, "cents");
-    if (!chargeId || !Number.isSafeInteger(bodyCents) || bodyCents <= 0) return NextResponse.json({ error: "invalid_event" }, { status: 400 });
+    if (!chargeId || chargeId.length > 120 || !Number.isSafeInteger(bodyCents) || bodyCents <= 0) return NextResponse.json({ error: "invalid_event" }, { status: 400 });
     let amountCents = bodyCents;
     let amountDiffers = false;
 
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     if (data.method === "PIX") {
       try {
         const charge = await getPixCharge(config, chargeId);
-        if (charge.status !== "paid") {
+        if (charge.id !== chargeId || charge.status !== "paid") {
           logger.warn({ eventId, status: charge.status }, "Bank webhook charge not paid on confirmation");
           return NextResponse.json({ outcome: "not_confirmed" }, { status: 409 });
         }
@@ -58,7 +58,8 @@ export async function POST(request: Request) {
           amountDiffers = apiCents !== bodyCents;
           amountCents = apiCents;
         } else {
-          logger.warn({ eventId }, "Bank charge amount unreadable; using the webhook amount");
+          logger.warn({ eventId }, "Bank charge amount unreadable");
+          return NextResponse.json({ error: "confirmation_unavailable" }, { status: 503 });
         }
       } catch {
         return NextResponse.json({ error: "confirmation_unavailable" }, { status: 503 });

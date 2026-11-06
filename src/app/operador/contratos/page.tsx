@@ -19,9 +19,9 @@ export default async function PendingContractsPage({ searchParams }: { searchPar
   ]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Contratos aguardando aceite</h1><p>O sistema já lembra o cliente sozinho (até 3 vezes, a cada 2 dias). Aqui você pode lembrar na hora: o cliente recebe o link do app por WhatsApp ou e-mail.</p></div></div>
-    {params.enviado && <div className="info-banner" role="status">Lembrete enviado ao cliente.</div>}
-    {params.erro && <ErrorNote>{params.erro === "canal" ? "Não foi possível enviar: sem canal disponível ou o cliente pediu para não ser contatado." : "Não foi possível enviar."}</ErrorNote>}
+    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Contratos aguardando aceite</h1><p>Até 3 lembretes aceitos pelo provedor, somando envios manuais e automáticos. A rotina aguarda 2 dias entre eles; o envio manual pode antecipar o próximo após 1 hora. Falhas confirmadas não consomem o limite.</p></div><Link href="/operador/entregas" className="button-secondary">Conferir entregas</Link></div>
+    {params.enviado && <div className="info-banner" role="status">Pedido de envio aceito por pelo menos um provedor. Isso não comprova recebimento nem leitura pelo cliente.</div>}
+    {params.erro && <ErrorNote>{params.erro === "canal" ? "Nenhum canal aceitou o envio: confira a disponibilidade e o contato autorizado. A falha ficou registrada para recuperação." : params.erro === "incerto" ? "O envio pode ter ocorrido. Confira o provedor em Entregas antes de liberar outra tentativa." : params.erro === "pendente" ? "Já existe uma entrega pendente, incerta ou recente, o contrato mudou ou o limite de 3 lembretes foi atingido. Confira as entregas antes de tentar de novo." : "Não foi possível solicitar o envio."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os contratos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhum contrato aguardando aceite. Todos os clientes já aceitaram.</p>}
     {rows.length === 300 && <p className="form-microcopy">Mostrando os 300 contratos mais antigos.</p>}

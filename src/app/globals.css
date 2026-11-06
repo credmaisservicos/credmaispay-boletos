@@ -877,6 +877,13 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .member-main { display: grid; gap: 2px; min-width: 0; }
 .member-main strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .member-main small { color: var(--muted); font-size: 11px; }
+.member-row-has-actions { grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; padding: 12px; gap: 12px; }
+.member-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
+.confirm-action { min-width: 0; max-width: 100%; }
+.confirm-action > summary { white-space: nowrap; flex-shrink: 0; }
+.confirm-action .boleto-form { min-width: 0; width: min(360px, 100%); }
+.member-actions .confirm-action[open] { flex-basis: 100%; }
+.member-actions .confirm-action > summary { min-height: 44px; white-space: nowrap; overflow-wrap: normal; }
 .data-table th { padding: 8px 9px; font-size: 10px; }
 .data-table td { padding: 9px; }
 .installment-table th, .installment-table td { padding: 8px 7px; }

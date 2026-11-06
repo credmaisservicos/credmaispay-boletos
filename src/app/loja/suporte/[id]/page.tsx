@@ -3,7 +3,7 @@ import { requireStore } from "@/lib/store/context";
 
 export default async function StoreSupportTicketPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ aberto?: string; enviado?: string; fechado?: string; erro?: string }>;
+  searchParams: Promise<{ aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string }>;
 }) {
   const { client, user } = await requireStore(true);
   const [{ id }, query] = await Promise.all([params, searchParams]);

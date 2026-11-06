@@ -16,14 +16,17 @@ export type InstallmentPixResult = { ok: true; pix: InstallmentPix } | { ok: fal
  * Creates (or reuses) the Pix of a target the database already checked and priced, and attaches it with the
  * service role. An active Pix is reused, so repeated taps do not create new charges.
  */
-async function chargeTarget(target: AgreementTarget & { id: string }, options: { description: string; reference: string; key: string; attach: string; idParam: string; log: Record<string, unknown> }): Promise<InstallmentPixResult> {
+async function chargeTarget(target: AgreementTarget & { id: string }, options: { description: string; reference: string; key: string; log: Record<string, unknown> }): Promise<InstallmentPixResult> {
   const amountCents = Number(target.amount_cents);
-  if (target.pix_copy_paste && target.pix_expires_at && new Date(target.pix_expires_at).getTime() > Date.now() + 5 * 60_000) {
-    return { ok: true, pix: { copyPaste: target.pix_copy_paste, expiresAt: target.pix_expires_at, amountCents } };
-  }
-  const config = getBankConfig();
   const admin = createSupabaseAdminClient();
-  if (!config || !admin) return { ok: false, reason: "not_configured" };
+  if (!admin) return { ok: false, reason: "not_configured" };
+  // Re-read under the debt lock: validity and the emitted amount can differ from the initial quote.
+  const { data: current, error: readError } = await admin.rpc("complete_installment_pix", { p_kind: options.reference, p_id: target.id });
+  if (readError) return { ok: false, reason: "failed" };
+  if (current?.unavailable) return { ok: false, reason: "not_found" };
+  if (current) return { ok: true, pix: current as InstallmentPix };
+  const config = getBankConfig();
+  if (!config) return { ok: false, reason: "not_configured" };
   // A new key per previous charge and amount: the same tap returns the same charge, a new day (late charges) a new one.
   const previous = target.charge_id ? String(target.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   try {
@@ -36,14 +39,15 @@ async function chargeTarget(target: AgreementTarget & { id: string }, options: {
       idempotencyKey: `${options.key}-${target.id}-${amountCents}-${previous}`,
     });
     if (!charge.id || !charge.copyPaste) return { ok: false, reason: "failed" };
-    const { error } = await admin.rpc(options.attach, {
-      [options.idParam]: target.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
+    const { data: attached, error } = await admin.rpc("complete_installment_pix", {
+      p_kind: options.reference, p_id: target.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
     });
     if (error) {
       logger.error({ code: error.code, ...options.log }, "Failed to attach installment charge");
       return { ok: false, reason: "failed" };
     }
-    return { ok: true, pix: { copyPaste: charge.copyPaste, expiresAt: charge.expiresAt, amountCents } };
+    if (!attached || attached.unavailable) return { ok: false, reason: "failed" };
+    return { ok: true, pix: attached as InstallmentPix };
   } catch (caught) {
     logger.warn({ ...options.log, code: caught instanceof Error ? caught.message : "unknown" }, "Installment Pix creation failed");
     return { ok: false, reason: "failed" };
@@ -55,7 +59,7 @@ const installmentCharge = (target: Target | undefined, number: number, log: Reco
   if (target.has_boleto) return { ok: false, reason: "has_boleto" };
   return chargeTarget({ ...target, agreement_installment_id: target.installment_id, id: target.installment_id }, {
     description: `Parcela ${number} ${target.protocol} - CredMaisPay`, reference: "installment", key: "parcela",
-    attach: "attach_installment_charge", idParam: "p_installment_id", log,
+    log,
   });
 };
 
@@ -89,7 +93,7 @@ export async function issuePayLinkAgreementPix(linkToken: string, number: number
   if (!target) return { ok: false, reason: "not_found" };
   return chargeTarget({ ...target, id: target.agreement_installment_id }, {
     description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
-    attach: "attach_agreement_installment_charge", idParam: "p_id", log: { payLink: true, agreementNumber: number },
+    log: { payLink: true, agreementNumber: number },
   });
 }
 
@@ -103,6 +107,6 @@ export async function issueAgreementInstallmentPix(token: string, saleId: string
   if (!target) return { ok: false, reason: "not_found" };
   return chargeTarget({ ...target, id: target.agreement_installment_id }, {
     description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
-    attach: "attach_agreement_installment_charge", idParam: "p_id", log: { saleId, agreementNumber: number },
+    log: { saleId, agreementNumber: number },
   });
 }

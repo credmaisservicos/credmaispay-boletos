@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
+import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/reconciliation-actions";
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
-import { reviewReconciliationItem } from "@/app/actions/reconciliation";
 import { retryStorePayout } from "@/app/actions/payments";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -36,11 +36,11 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const history = params.historico === "1";
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.pagina ?? "1", 10) || 1));
   const { data: reviews, error: historyError } = history
-    ? await client.from("reconciliation_reviews").select("id, kind, ref, note, reviewed_by, created_at, reopened_at, reopened_by, reopen_reason").order("created_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
+    ? await client.from("reconciliation_reviews").select("id, kind, ref, note, reviewed_by, created_at, reopened_at, reopened_by, reopen_reason, resolution_type, evidence, payment_outcome").order("created_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
     : { data: null, error: null };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Conciliação</h1><p>Dinheiro que entrou ou saiu e não fechou sozinho: pagamentos sem dono, em duplicidade ou abaixo do devido e repasses sem confirmação. Nada aqui muda saldo; confira no extrato do banco e registre o que foi feito.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Conciliação</h1><p>Confira a origem e o extrato. Pagamentos comprovados podem ser vinculados e reprocessados pela regra da dívida. Devoluções e créditos feitos fora do sistema exigem evidência; registrá-los aqui não movimenta dinheiro.</p></div>
       <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
@@ -62,8 +62,8 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
         {reviews.slice(0, 100).map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {review.reviewed_by}</small></td>
           <td>{review.kind === "payment" ? "Pagamento" : "Repasse"}<small><code>{review.ref}</code></small></td>
-          <td>{review.note}</td>
-          <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {review.reopened_by}</small></> : "Conferida"}</td>
+          <td><strong className="block">{RESOLUTION_LABELS[review.resolution_type] ?? "Conferência anterior"}</strong>{review.note}{review.evidence && <small>Evidência: {review.evidence}</small>}</td>
+          <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {review.reopened_by}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
           <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
         </tr>)}
       </tbody></table></div>}
@@ -80,21 +80,15 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           <td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : <span className="text-muted">Não identificada</span>}</td>
           <td><code className="recon-ref">{row.charge_id ?? row.ref}</code>{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" && <small>evento anterior à conciliação (sem cobrança gravada)</small>}</td>
           <td className="is-money font-bold">{row.amount_cents ? formatCents(Number(row.amount_cents)) : "—"}</td>
-          <td className="text-muted">{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : outcomeLabel(row.outcome)}</td>
+          <td className="text-muted">{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}</td>
           <td>{row.kind === "payout_stuck"
             ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
             : canFinance
-              ? <details className="cancel-details recon-review"><summary className="disclosure-button">Marcar como conferido</summary>
-                <form action={reviewReconciliationItem} className="boleto-form">
-                  <input type="hidden" name="kind" value={row.kind} /><input type="hidden" name="ref" value={row.ref} />
-                  <div className="form-field"><label htmlFor={`note-${row.ref}`}>O que foi feito</label>
-                    <textarea id={`note-${row.ref}`} name="note" required minLength={3} maxLength={500} rows={2} placeholder="Ex.: devolvido ao cliente por Pix em 04/11" /></div>
-                  <button className="button-secondary !min-h-9" type="submit">Registrar conferência</button>
-                </form></details>
+              ? <ReconciliationActions row={row} />
               : <small className="text-muted">Financeiro confere</small>}</td>
         </tr>)}</tbody>
       </table></div>}
     </section>}
-    <p className="page-footnote">Conferir não move dinheiro: só registra, na auditoria, quem conferiu e o que foi feito (devolução, baixa manual, crédito). Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
+    <p className="page-footnote">Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Registrar tratamento externo só guarda autoria, motivo e evidência. Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
   </div>;
 }

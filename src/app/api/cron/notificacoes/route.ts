@@ -1,4 +1,5 @@
-import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { sendCustomerMessageDelivery, sendDeliveryEmail } from "@/lib/messages/delivery";
+import { beginOperationalDelivery, finishOperationalDelivery, type DeliveryClaim } from "@/lib/messages/operational";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -169,6 +170,8 @@ export async function POST(request: Request) {
 
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
+  const { error: expiredDeliveryError } = await admin.rpc("expire_operational_deliveries");
+  if (expiredDeliveryError) logger.error({ code: expiredDeliveryError.code }, "Failed to expire operational delivery claims");
   // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
@@ -314,9 +317,11 @@ type PromiseReminder = { contact_id: string; sale_id: string; customer_name: str
 
 /** On the promised day: reminds the customer (contacts already without opt-outs) with the Pix payment link. */
 async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean) {
-  const { data, error } = await admin.rpc("claim_promise_reminders", { p_limit: 50, p_pix: pix });
+  const { data, error } = await admin.rpc("claim_promise_deliveries", { p_limit: 50, p_pix: pix });
   if (error) { logger.warn({ code: error.code }, "Failed to claim promise reminders"); return; }
-  for (const row of (data ?? []) as PromiseReminder[]) {
+  for (const claim of (data ?? []) as DeliveryClaim<PromiseReminder>[]) {
+    if (!await beginOperationalDelivery(admin, claim)) continue;
+    const row = claim.payload;
     const link = row.pay_token && storeBase() ? `${storeBase()}/pagar/${row.pay_token}` : `${storeBase()}/cliente`;
     const text = `Olá, ${row.customer_name.split(" ")[0] || "cliente"}! Hoje é o dia combinado com a CredMaisPay para o pagamento da sua compra (protocolo ${row.protocol}). Valor em aberto hoje: ${money(Number(row.open_cents))}.
 
@@ -325,7 +330,8 @@ ${row.pay_token ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
 ${link}
 
 Se já pagou, desconsidere.`;
-    await sendCustomerMessage({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: row.pay_token ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-promessa-${row.contact_id}` });
+    const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: row.pay_token ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
+    await finishOperationalDelivery(admin, claim, result);
   }
 }
 
@@ -434,57 +440,102 @@ async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSup
 
 /** Reminds customers with a contract waiting for acceptance (max. 3, every 2 days), respecting opt-outs. */
 async function sendContractReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
-  const { data, error } = await admin.rpc("claim_contract_reminders", { p_limit: 50 });
+  const { data, error } = await admin.rpc("claim_contract_deliveries", { p_limit: 50 });
   if (error) { logger.warn({ code: error.code }, "Failed to claim contract reminders"); return; }
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  for (const row of (data ?? []) as { sale_id: string; name: string; phone: string | null; email: string | null; store_name: string; protocol: string; cpf: string }[]) {
-    const { data: optouts } = await admin.from("contact_optouts").select("channel").eq("cpf", row.cpf);
-    const blocked = new Set((optouts ?? []).map((item) => item.channel));
-    if (blocked.has("all")) continue;
+  for (const claim of (data ?? []) as DeliveryClaim<{ sale_id: string; name: string; phone: string | null; email: string | null; store_name: string; protocol: string }>[]) {
+    if (!await beginOperationalDelivery(admin, claim)) continue;
+    const row = claim.payload;
     const text = `Olá, ${row.name.split(" ")[0]}! O contrato da sua compra na ${row.store_name} (protocolo ${row.protocol}) está esperando o seu aceite. Leva menos de um minuto:
 
 ${base}/cliente
 
 Entre com o seu CPF e um código. Dúvidas? Fale com a CredMaisPay pelo app.`;
-    await sendCustomerMessage({ phone: blocked.has("whatsapp") ? null : row.phone, email: blocked.has("email") ? null : row.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-contrato-${row.sale_id}-${new Date().toISOString().slice(0, 10)}` });
+    const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
+    await finishOperationalDelivery(admin, claim, result);
   }
 }
 
 /** On the first days of a month: e-mails each store and the operators a summary of the previous month (once). */
 async function sendMonthlyReports(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
-  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  if (!apiKey || !from || Number(today.slice(8, 10)) > 3) return;
   const [year, month] = today.slice(0, 7).split("-").map(Number);
   const previous = month === 1 ? `${year - 1}-12-01` : `${year}-${String(month - 1).padStart(2, "0")}-01`;
+  if (Number(today.slice(8, 10)) <= 3) {
+    const { error } = await admin.rpc("ensure_monthly_deliveries", { p_month: previous });
+    if (error) logger.warn({ code: error.code }, "Failed to materialize monthly report intents");
+  }
+  const months = new Map<string, Set<string>>();
+  const { data: retries, error } = await admin.from("operational_deliveries").select("scope, report_month")
+    .eq("kind", "monthly").in("status", ["pending", "failed"]).or("status.eq.pending,attempts.lt.5")
+    .lte("retry_after", new Date().toISOString()).order("retry_after").limit(200);
+  if (error) logger.warn({ code: error.code }, "Failed to read monthly report retries");
+  for (const row of retries ?? []) {
+    if (!row.report_month || !row.scope) continue;
+    const scopes = months.get(row.report_month) ?? new Set<string>();
+    scopes.add(row.scope); months.set(row.report_month, scopes);
+  }
+  for (const [reportMonth, scopes] of months) await sendMonthlyReportMonth(admin, reportMonth, scopes);
+}
+
+async function sendMonthlyReportMonth(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, previous: string, scopes: Set<string>) {
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${previous}T12:00:00Z`));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  const send = (to: string[], subject: string, html: string) => fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to, subject, html }) }).catch(() => null);
+  const send = async (claim: DeliveryClaim<unknown>, to: string[], subject: string, html: string) => {
+    if (!await beginOperationalDelivery(admin, claim)) return;
+    const email = to.length ? await sendDeliveryEmail({ to, subject, html, idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` }) : "skipped";
+    await finishOperationalDelivery(admin, claim, { whatsapp: "skipped", email });
+  };
+  const claim = async (scope: string) => {
+    const { data, error } = await admin.rpc("claim_monthly_delivery", { p_scope: scope, p_month: previous });
+    if (error) logger.warn({ code: error.code }, "Failed to reserve monthly report");
+    return ((data ?? []) as DeliveryClaim<unknown>[])[0];
+  };
   const emailsOf = async (role: string, storeId?: string) => {
     let query = admin.from("user_memberships").select("user_id").eq("role", role).eq("active", true);
     if (storeId) query = query.eq("store_id", storeId);
-    const { data } = await query;
-    return (await Promise.all((data ?? []).map(async (row) => (await admin.auth.admin.getUserById(row.user_id)).data.user?.email))).filter((email): email is string => Boolean(email) && !/^qa-.*@example\.com$/.test(email!));
+    const { data, error } = await query;
+    if (error) throw new Error("report_memberships_unavailable");
+    return [...new Set((await Promise.all((data ?? []).map(async (row) => {
+      const { data, error } = await admin.auth.admin.getUserById(row.user_id);
+      if (error) throw new Error("report_recipient_unavailable");
+      return data.user?.email;
+    }))).filter((email): email is string => Boolean(email) && !/^qa-.*@example\.com$/.test(email!)))].sort();
   };
-  const { data: stores } = await admin.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%");
+  const claimedOperator = scopes.has("operator") ? await claim("operator") : null;
+  const { data: stores, error: storesError } = await admin.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%");
+  if (storesError) {
+    logger.warn({ code: storesError.code }, "Failed to read monthly report stores");
+    if (claimedOperator) await finishOperationalDelivery(admin, claimedOperator, { whatsapp: "skipped", email: "failed" });
+    return;
+  }
   const totals = { submitted: 0, approved: 0, sales: 0, sales_cents: 0, payouts_cents: 0, forms: 0 };
+  let totalsComplete = true;
   for (const store of stores ?? []) {
+    const claimed = scopes.has(`store:${store.id}`) ? await claim(`store:${store.id}`) : null;
     const { data: summary } = await admin.rpc("store_month_summary", { p_store_id: store.id, p_month: previous });
     const row = summary as typeof totals | null;
-    if (!row) continue;
+    if (!row) {
+      totalsComplete = false;
+      if (claimed) await finishOperationalDelivery(admin, claimed, { whatsapp: "skipped", email: "failed" });
+      continue;
+    }
     for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += Number(row[key] ?? 0);
-    const { data: claimed } = await admin.rpc("claim_monthly_report", { p_scope: `store:${store.id}`, p_month: previous });
-    if (claimed !== true) continue;
-    const to = await emailsOf("store_admin", store.id);
-    if (!to.length) continue;
+    if (!claimed) continue;
     const html = emailLayout({ title: `Resumo de ${label}`, paragraphs: [`Veja como foi o crediário da ${store.name} no mês.`], rows: [["Fichas online", String(row.forms)], ["Solicitações enviadas", String(row.submitted)], ["Aprovadas", String(row.approved)], ["Vendas", `${row.sales} · ${money(row.sales_cents)}`], ["Repasses gerados", money(row.payouts_cents)]], button: { label: "Abrir o painel da loja", url: `${base}/loja/relatorios` } });
-    await send(to, `CredMaisPay: resumo de ${label}`, html);
+    let to: string[];
+    try { to = await emailsOf("store_admin", store.id); }
+    catch { await finishOperationalDelivery(admin, claimed, { whatsapp: "skipped", email: "failed" }); continue; }
+    await send(claimed, to, `CredMaisPay: resumo de ${label}`, html);
   }
-  const { data: claimedOperator } = await admin.rpc("claim_monthly_report", { p_scope: "operator", p_month: previous });
-  if (claimedOperator === true) {
-    const to = await emailsOf("operator");
+  if (claimedOperator) {
+    if (!totalsComplete) { await finishOperationalDelivery(admin, claimedOperator, { whatsapp: "skipped", email: "failed" }); return; }
     const adminBase = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
-    if (to.length) await send(to, `CredMaisPay: fechamento de ${label}`, emailLayout({ title: `Operação em ${label}`, paragraphs: ["Resumo de todas as lojas no mês. O fechamento completo está no painel."], rows: [["Fichas online", String(totals.forms)], ["Solicitações", String(totals.submitted)], ["Aprovadas", String(totals.approved)], ["Vendas", `${totals.sales} · ${money(totals.sales_cents)}`], ["Repasses gerados", money(totals.payouts_cents)]], button: { label: "Abrir o fechamento", url: `${adminBase}/operador/fechamento?mes=${previous.slice(0, 7)}` } }));
+    const html = emailLayout({ title: `Operação em ${label}`, paragraphs: ["Resumo de todas as lojas no mês. O fechamento completo está no painel."], rows: [["Fichas online", String(totals.forms)], ["Solicitações", String(totals.submitted)], ["Aprovadas", String(totals.approved)], ["Vendas", `${totals.sales} · ${money(totals.sales_cents)}`], ["Repasses gerados", money(totals.payouts_cents)]], button: { label: "Abrir o fechamento", url: `${adminBase}/operador/fechamento?mes=${previous.slice(0, 7)}` } });
+    let to: string[];
+    try { to = await emailsOf("operator"); }
+    catch { await finishOperationalDelivery(admin, claimedOperator, { whatsapp: "skipped", email: "failed" }); return; }
+    await send(claimedOperator, to, `CredMaisPay: fechamento de ${label}`, html);
   }
 }

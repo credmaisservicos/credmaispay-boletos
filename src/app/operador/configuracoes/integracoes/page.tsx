@@ -1,12 +1,21 @@
 import "server-only";
 import Link from "next/link";
+import { Suspense } from "react";
 import { BrainCircuit, Building2, Mail, MessageCircle, Search } from "lucide-react";
 import { AI_REVIEW_FALLBACK_MODEL, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/credmaispay";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { getEvolutionConfig } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
 import { SettingsPageHeading } from "../settings-page-heading";
+
+async function WhatsAppConnectionStatus() {
+  const config = getEvolutionConfig();
+  if (!config) return null;
+  const state = await getConnectionState(config).catch(() => "unknown");
+  const connected = state === "open";
+  return <span className={`status-pill ${connected ? "status-approved" : "status-pending"}`}>{connected ? "WhatsApp conectado" : state === "close" || state === "connecting" ? "Conecte o número pelo QR code" : "Conexão indisponível para consulta"}</span>;
+}
 
 export default async function IntegrationsSettingsPage() {
   await requireOperatorPermission("admin");
@@ -19,7 +28,7 @@ export default async function IntegrationsSettingsPage() {
     {
       id: "banco", title: "Banco CredMaisPay", icon: Building2, configured: Boolean(bank),
       description: "Cobranças Pix e repasses usam a configuração bancária do servidor.",
-      detail: "A emissão de boleto pela API ainda não está confirmada. O operador continua registrando o boleto manualmente.",
+      detail: bank ? "A emissão de boleto pela API ainda não está confirmada. O operador continua registrando o boleto manualmente." : "Aguardando as credenciais do banco. Pix automático e repasses bancários ficam indisponíveis. O boleto continua sendo registrado manualmente pelo operador.",
       environment: bank ? (bank.environment === "production" ? "Produção" : "Sandbox") : null,
       links: [{ href: "/operador/saude", label: "Ver rotinas de cobrança e repasse" }],
     },
@@ -37,7 +46,7 @@ export default async function IntegrationsSettingsPage() {
       configured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
       description: "O envio pela Resend depende de credencial e remetente definidos no servidor.",
       detail: "A configuração presente não confirma a validação do remetente nem a entrega das mensagens.",
-      links: [{ href: "/operador/mensagens", label: "Editar mensagens ao cliente" }],
+      links: [{ href: "/operador/mensagens", label: "Editar mensagens ao cliente" }, { href: "/operador/entregas", label: "Conferir entregas e falhas" }],
     },
     {
       id: "whatsapp", title: "WhatsApp", icon: MessageCircle, configured: Boolean(getEvolutionConfig()),
@@ -59,7 +68,7 @@ export default async function IntegrationsSettingsPage() {
   return <>
     <SettingsPageHeading section="integracoes" />
     <div className="info-banner">
-      Este painel confere apenas a configuração disponível no servidor. A conexão com os serviços não foi verificada aqui.
+      O painel mostra a configuração disponível no servidor e consulta a conexão do WhatsApp. Os demais serviços precisam de conferência própria; configuração presente não comprova entrega nem operação bancária.
       Para alterar credenciais, solicite o ajuste à equipe técnica.
     </div>
     <div className="settings-section-body">
@@ -70,7 +79,7 @@ export default async function IntegrationsSettingsPage() {
         </div>
         <div className="inline-actions mb-3">
           <span className={`status-pill ${configured ? "status-approved" : "status-pending"}`}>{configured ? "Configuração presente" : "Configuração pendente"}</span>
-          <span className="status-pill status-review">Conexão não verificada</span>
+          {id === "whatsapp" ? <Suspense fallback={<span className="status-pill status-review">Consultando conexão…</span>}><WhatsAppConnectionStatus /></Suspense> : <span className="status-pill status-review">Conexão não verificada</span>}
           {environment && <span className="status-pill status-info">{environment}</span>}
         </div>
         <p>{detail}</p>

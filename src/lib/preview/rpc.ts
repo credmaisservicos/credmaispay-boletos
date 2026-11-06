@@ -36,6 +36,40 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_customer_contact_info" && !scope) {
+    const customer = table("customers").find(row => row.id === args.p_customer_id);
+    return { data: customer ? { phone: customer.phone, email: customer.email, history: [] } : null };
+  }
+  if (name === "customer_request_history_pages" && !scope) {
+    const ids = Array.isArray(args.p_request_ids) ? args.p_request_ids : [];
+    return { data: Object.fromEntries(ids.map(id => {
+      const events = table("customer_request_events").filter(row => row.request_id === id).sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
+      const page = id === args.p_focus ? Math.max(1, Number(args.p_page) || 1) : 1;
+      return [String(id), { count: events.length, items: events.slice((page - 1) * 20, page * 20) }];
+    })) };
+  }
+
+  if (name === "support_inbox_page" || (name === "customer_request_inbox_page" && !scope)) {
+    const support = name === "support_inbox_page";
+    const query = String(args.p_query ?? "").trim().toLowerCase();
+    const filter = String(args.p_filter ?? "abertos");
+    const rows = table(support ? "support_tickets" : "customer_requests").filter(inScope).filter(row => {
+      const store = table("stores").find(store => store.id === row.store_id);
+      const sale = table("sales").find(sale => sale.id === row.sale_id);
+      const app = table("applications").find(app => app.id === (support ? row.application_id : sale?.application_id));
+      const stateMatches = filter === "todos" || (filter === "abertos" && (support ? row.status !== "closed" : row.status === "open")) || (filter === "encerrados" && (row.status === "closed" || (!support && row.status === "cancelled"))) || (filter === "respondidos" && row.status === "answered") || (filter === "nao-reconhece" && row.kind === "nao_reconheco");
+      const text = [row.subject, row.customer_name, row.cpf, row.message, store?.name, app?.protocol].filter(Boolean).join(" ").toLowerCase();
+      const cpfQuery = /^[\d.\s-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+      return stateMatches && (!query || text.includes(query) || (cpfQuery.length >= 3 && String(row.cpf ?? "").includes(cpfQuery)));
+    });
+    const orderKey = support ? "last_message_at" : "created_at";
+    rows.sort((a, b) => String(b[orderKey]).localeCompare(String(a[orderKey])) || String(b.id).localeCompare(String(a.id)));
+    const size = Math.min(100, Math.max(1, Number(args.p_page_size) || 50));
+    const page = Math.min(1_000_000, Math.max(1, Number(args.p_page) || 1));
+    const items = rows.slice((page - 1) * size, page * size).map(row => support ? { ...row, first_reply_at: table("support_messages").filter(message => message.ticket_id === row.id && message.from_operator).map(message => String(message.created_at)).sort()[0] ?? null } : row);
+    return { data: { items, count: rows.length } };
+  }
+
   if (name === "store_member_emails") {
     if (scope && scope !== args.p_store_id) return null;
     return { data: memberEmails(args.p_store_id).map((row) => ({ user_id: row.user_id, email: row.email })) };

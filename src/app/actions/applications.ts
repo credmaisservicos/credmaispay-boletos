@@ -149,13 +149,13 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     const { cpf: _cpf, ...updatable } = customerValues;
     void _cpf;
     const { error } = await client.from("customers").update(updatable).eq("id", customerId);
-    if (error) return { ok: false, message: error.code === "55000" ? "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." : "Não foi possível atualizar os dados deste cliente." };
+    if (error) return { ok: false, message: error.code === "55001" ? "Este contato já foi verificado. O cliente deve alterá-lo em Segurança no aplicativo ou solicitar recuperação ao administrador." : error.code === "55000" ? "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." : "Não foi possível atualizar os dados deste cliente." };
   } else {
     const { data: createdCustomer, error } = await client.from("customers")
       .insert({ ...customerValues, store_id: storeId, created_by: context.user.id })
       .select("id").single();
     if (error || !createdCustomer) {
-      return { ok: false, message: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja. Atualize a página e tente novamente." : "Não foi possível cadastrar o cliente." };
+      return { ok: false, message: error?.code === "55001" ? "Use o contato já verificado deste cliente. Para alterá-lo, o cliente deve acessar Segurança no aplicativo ou solicitar recuperação ao administrador." : error?.code === "23505" ? "Este CPF já está cadastrado nesta loja. Atualize a página e tente novamente." : "Não foi possível cadastrar o cliente." };
     }
     customerId = createdCustomer.id;
   }

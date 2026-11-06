@@ -1,37 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
-import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-
-import { emailFromText, type EmailContent } from "@/lib/email/layout";
+import { sendCustomerMessageDelivery, type CustomerMessage } from "@/lib/messages/delivery";
 
 /** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
-export async function sendCustomerMessage({ phone, email, whatsappText, emailSubject, emailText, idempotencyKey, emailTitle, emailButton, emailCode, emailNote, emailTone }: {
-  phone?: string | null; email?: string | null; whatsappText: string; emailSubject: string; emailText: string; idempotencyKey: string;
-  emailTitle?: string; emailButton?: string; emailCode?: string; emailNote?: string; emailTone?: EmailContent["tone"];
-}) {
-  const result = { whatsapp: false, email: false };
-  const config = getEvolutionConfig();
-  const number = phone ? toWhatsAppNumber(phone) : null;
-  if (config && number) {
-    try {
-      if (await getConnectionState(config) === "open") { await sendText(config, number, whatsappText); result.whatsapp = true; }
-    } catch { logger.warn({}, "Customer WhatsApp message failed"); }
-  }
-  const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
-  if (apiKey && from && email) {
-    try {
-      const html = emailFromText(emailText, { title: emailTitle ?? emailSubject, buttonLabel: emailButton, code: emailCode, note: emailNote, tone: emailTone });
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST", signal: AbortSignal.timeout(15_000),
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify({ from, to: [email], subject: emailSubject.slice(0, 200), html }),
-      });
-      result.email = response.ok;
-    } catch { logger.warn({}, "Customer e-mail failed"); }
-  }
-  return result;
+export async function sendCustomerMessage(message: CustomerMessage) {
+  const result = await sendCustomerMessageDelivery(message);
+  return { whatsapp: result.whatsapp === "accepted", email: result.email === "accepted" };
 }
 
 /**

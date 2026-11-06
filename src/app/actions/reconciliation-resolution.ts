@@ -1,0 +1,120 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { FinancialState } from "@/app/actions/financial-management";
+import { getAccessContext } from "@/lib/auth/access";
+import { amountToCents, getBankConfig, getPixCharge } from "@/lib/bank/credmaispay";
+import { operatorCan } from "@/lib/operator/permissions";
+import { isPreviewMode } from "@/lib/preview/client";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const field = (data: FormData, key: string) => { const value = data.get(key); return typeof value === "string" ? value.trim() : ""; };
+const schema = z.object({
+  ref: z.string().min(1).max(120),
+  kind: z.enum(["unknown_charge", "duplicate_payment", "payment_problem", "payout_event"]),
+  outcome: z.string().min(1).max(200),
+  reason: z.string().min(3).max(300),
+  evidence: z.string().min(3).max(500),
+  confirm: z.literal("yes"),
+  mode: z.enum(["reprocess", "external"]),
+});
+
+const failure = { error: "O item mudou ou a origem ainda não permite baixa. Atualize a página e confira o vínculo, valor e situação da dívida. Nenhuma baixa foi forçada." };
+
+type LinkApproval = { request_id: string; charge_id: string; amount_cents: number; reference: string; label: string; customer_name: string | null; store_name: string; reason: string; evidence: string };
+export type ReconciliationLinkState = FinancialState & { approval?: LinkApproval };
+
+async function financeContext() {
+  if (await isPreviewMode()) return null;
+  const context = await getAccessContext();
+  return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role ?? "admin", "finance") ? context : null;
+}
+
+/** Resolves the bank's exact external reference into a named debt for human confirmation. */
+export async function prepareReconciliationLink(_previous: ReconciliationLinkState, data: FormData): Promise<ReconciliationLinkState> {
+  const context = await financeContext();
+  if (!context) return { error: "Entre com um perfil financeiro no ambiente conectado para consultar esta cobrança." };
+  const parsed = z.object({ ref: z.uuid(), reason: z.string().min(3).max(300), evidence: z.string().min(3).max(500), confirm: z.literal("yes") })
+    .safeParse(Object.fromEntries(["ref", "reason", "evidence", "confirm"].map((key) => [key, field(data, key)])));
+  if (!parsed.success) return { error: "Informe o motivo, a evidência e confirme a conferência da origem." };
+  const config = getBankConfig();
+  if (!config) return { error: "A consulta bancária não está configurada. Mantenha o item em aberto até comprovar a cobrança no banco." };
+  const { data: event, error } = await context.client.rpc("inspect_reconciliation_payment", { p_id: parsed.data.ref });
+  if (error || !event) return failure;
+  const payment = event as { charge_id: string; amount_cents: number };
+  try {
+    const charge = await getPixCharge(config, payment.charge_id);
+    const cents = amountToCents(charge.amount, "reais");
+    if (charge.id !== payment.charge_id || charge.status !== "paid" || !Number.isSafeInteger(cents) || cents !== Number(payment.amount_cents)) return { error: "O banco não comprovou Pix pago e o mesmo valor do evento. O item continua em aberto." };
+    const reference = charge.externalReference?.split(":") ?? [];
+    const kind = z.enum(["installment", "agreement_installment", "entry", "fee", "topup"]).safeParse(reference[0]);
+    const target = z.uuid().safeParse(reference[1]);
+    if (reference.length !== 2 || !kind.success || !target.success) return { error: "A cobrança não possui referência exata de uma dívida individual. Quitações e grupos de parcelas exigem o vínculo original. Confira com o banco e registre o tratamento externo comprovado." };
+    const { data: approval, error: approvalError } = await context.client.rpc("request_reconciliation_link", {
+      p_id: parsed.data.ref, p_kind: kind.data, p_target: target.data, p_reason: parsed.data.reason, p_evidence: parsed.data.evidence,
+    });
+    if (approvalError || !approval) return failure;
+    return { approval: approval as LinkApproval };
+  } catch {
+    return { error: "Não foi possível consultar a cobrança no banco. O item continua em aberto; tente novamente mais tarde." };
+  }
+}
+
+/** Rechecks the session, bank evidence and database snapshot after the operator confirms the named debt. */
+export async function confirmReconciliationLink(_previous: FinancialState, data: FormData): Promise<FinancialState> {
+  const context = await financeContext();
+  if (!context) return { error: "Seu perfil não permite confirmar esta conciliação." };
+  const requestId = z.uuid().safeParse(field(data, "request_id"));
+  if (!requestId.success || field(data, "confirm") !== "yes") return { error: "Confirme a dívida e o valor exibidos antes de dar baixa." };
+  const { data: approval, error } = await context.client.rpc("inspect_reconciliation_link", { p_request: requestId.data });
+  if (error || !approval) return { error: "A conferência venceu ou o item mudou. Consulte o banco novamente para preparar outra confirmação." };
+  const request = approval as LinkApproval;
+  const config = getBankConfig();
+  if (!config) return { error: "A consulta bancária está indisponível. O item continua em aberto." };
+  try {
+    const charge = await getPixCharge(config, request.charge_id);
+    const cents = amountToCents(charge.amount, "reais");
+    if (charge.id !== request.charge_id || charge.status !== "paid" || !Number.isSafeInteger(cents) || cents !== Number(request.amount_cents) || charge.externalReference !== request.reference) return { error: "A comprovação do banco mudou. O item continua em aberto; consulte novamente antes de concluir." };
+    const admin = createSupabaseAdminClient();
+    if (!admin) return { error: "O serviço de conciliação está indisponível. O item continua em aberto." };
+    const { error: completeError } = await admin.rpc("complete_reconciliation_link", {
+      p_request: request.request_id, p_charge_id: charge.id, p_amount_cents: cents, p_reference: charge.externalReference,
+    });
+    if (completeError) return failure;
+  } catch {
+    return { error: "Não foi possível confirmar a cobrança no banco. O item continua em aberto; consulte novamente mais tarde." };
+  }
+  refreshFinancialPages();
+  return { success: "Pagamento comprovado vinculado e baixado. O resultado e a evidência ficaram na auditoria." };
+}
+
+function refreshFinancialPages() {
+  for (const path of ["/operador/conciliacao", "/operador/saude", "/operador/cobrancas", "/operador/repasses", "/operador/mensalidades", "/loja/mensalidade", "/cliente", "/cliente/compras"]) revalidatePath(path);
+  revalidatePath("/operador/solicitacoes/[id]", "page");
+  revalidatePath("/loja/solicitacoes/[id]", "page");
+}
+
+/** Replays the original confirmed payment or records a separate, evidenced external procedure. */
+export async function resolveReconciliation(_previous: FinancialState, data: FormData): Promise<FinancialState> {
+  if (await isPreviewMode()) return { error: "A prévia não grava alterações. Entre no ambiente conectado para concluir." };
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return { error: "Seu perfil não permite resolver esta exceção." };
+  const parsed = schema.safeParse(Object.fromEntries(["ref", "kind", "outcome", "reason", "evidence", "confirm", "mode"].map((key) => [key, field(data, key)])));
+  if (!parsed.success) return { error: "Informe o motivo, a evidência e marque a confirmação." };
+  const item = parsed.data;
+  if (item.mode === "reprocess") {
+    if (item.kind === "payout_event" || !z.uuid().safeParse(item.ref).success) return failure;
+    const { error } = await context.client.rpc("reprocess_reconciliation_payment", { p_id: item.ref, p_expected_outcome: item.outcome, p_reason: item.reason, p_evidence: item.evidence });
+    if (error) return failure;
+  } else {
+    const resolution = z.enum(["external_refund", "external_credit", "external_adjustment", "verified_no_movement"]).safeParse(field(data, "resolution"));
+    if (!resolution.success) return { error: "Selecione o procedimento comprovado fora do sistema." };
+    const { error } = await context.client.rpc("record_external_reconciliation", {
+      p_kind: item.kind, p_ref: item.ref, p_expected_outcome: item.outcome, p_resolution: resolution.data, p_reason: item.reason, p_evidence: item.evidence,
+    });
+    if (error) return failure;
+  }
+  refreshFinancialPages();
+  return { success: item.mode === "external" ? "Tratamento externo registrado com evidência. Este registro não movimentou dinheiro nem deu baixa na dívida." : "Pagamento comprovado vinculado e baixado pela regra da dívida. Resultado registrado na auditoria." };
+}

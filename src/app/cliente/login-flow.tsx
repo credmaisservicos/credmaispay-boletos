@@ -9,6 +9,7 @@ import { LAST_CODE_KEY } from "@/components/copy-button";
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Muitos códigos pedidos. Aguarde uma hora e tente de novo.",
   wrong_code: "Código incorreto. Confira a mensagem recebida.", expired: "O código expirou. Peça outro.", locked: "Tentativas esgotadas. Peça outro código.",
+  delivery_unavailable: "O envio está indisponível agora. Tente mais tarde, use a biometria já ativada ou procure a loja onde comprou.",
 };
 
 /** CPF remembered on this device by choice (only the digits, needed to ask for the code; shown masked). */
@@ -102,7 +103,7 @@ export function LoginFlow() {
   }
 
   if (step === "link") return <div className="capp-form">
-    <p className="capp-toast" role="status">Link enviado para o WhatsApp cadastrado na compra. Abra a mensagem e toque no link: ele vale por 10 minutos e funciona uma vez só.</p>
+    <p className="capp-toast" role="status">Solicitação recebida. Se este CPF tiver uma compra e um WhatsApp cadastrado, tentaremos enviar o link. Ao receber, toque nele: vale por 10 minutos e funciona uma vez só.</p>
     <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode(undefined, "link")} disabled={busy}>Reenviar link</button>} · <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Receber código</button> · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
     {message && <p className="form-error" role="alert">{message}</p>}
   </div>;
@@ -120,12 +121,12 @@ export function LoginFlow() {
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
       <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} /> Receber link no WhatsApp</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
-      <p className="capp-hint"><MessageCircle size={14} /> Enviamos um código para o WhatsApp e o e-mail cadastrados na compra.</p>
+      <p className="capp-hint"><MessageCircle size={14} /> O acesso usa o WhatsApp ou o e-mail cadastrados na compra.</p>
       <p className="capp-hint">Ainda não é cliente? <a className="table-link action-control" href="/lojas">Veja as lojas parceiras</a></p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>
     : <form ref={codeForm} onSubmit={verify} className="capp-form">
-      <p className="capp-toast" role="status">Código enviado para o WhatsApp e o e-mail cadastrados na compra. Pode levar até 1 minuto.</p>
+      <p className="capp-toast" role="status">Solicitação recebida. Se este CPF tiver uma compra e um contato cadastrado, tentaremos enviar o código. Confira o WhatsApp, o e-mail e o spam.</p>
       <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
       <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required
         value={code} onChange={(event) => {
@@ -136,7 +137,7 @@ export function LoginFlow() {
         }} />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
       <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
-      <p className="capp-hint">Mudou de telefone ou e-mail? Fale com a loja onde comprou para atualizar o cadastro; depois o código chega no contato novo.</p>
+      <p className="capp-hint">Não recebeu ou perdeu o contato cadastrado? Procure a loja onde comprou para recuperar o acesso com verificação de identidade.</p>
       {message && <p className="form-error" role="alert">{message}</p>}
     </form>;
 }

@@ -19,5 +19,6 @@ grep -qE "^ECREDPRO_API_KEY=.+" "$ENVF" && call /api/cron/bureau
 grep -qE "^CREDMAISPAY_BANK_API_KEY=.+" "$ENVF" && call /api/cron/repasses
 # Health check every 10 minutes, carrying the status line of the daily backup.
 if [ "$(date +%M | cut -c2)" = "0" ]; then
+  call /api/cron/retencao
   call /api/cron/saude "$(head -c 200 /opt/crediario-boletos/backup-status 2>/dev/null || true)"
 fi

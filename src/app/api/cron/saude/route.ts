@@ -49,7 +49,8 @@ export async function POST(request: Request) {
   }
   // Repasses only run with the bank key; without it its heartbeat is not expected.
   const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => beat.job !== "repasses" || process.env.CREDMAISPAY_BANK_API_KEY);
-  const jobProblems = heartbeatProblems(heartbeats.filter((beat) => beat.job !== "saude" && beat.job !== "alerta"));
+  // This run records its own result below; do not report the monitor as missing by removing its heartbeat.
+  const jobProblems = heartbeatProblems(heartbeats).filter((problem) => problem.job !== "saude");
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));

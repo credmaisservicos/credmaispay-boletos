@@ -139,12 +139,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <div className="panel-header !p-0 !pb-3"><div><h2>Usuários da loja</h2><p>O acesso é revogado imediatamente quando desativado.</p></div><span className="count-pill">{memberships?.length ?? 0}</span></div>
             {userLookupFailed && <p className="decision-reason mb-3">Não foi possível consultar os e-mails dos usuários agora.</p>}
             {!memberships?.length && <p className="empty-state !py-8">Ainda não há usuários vinculados.</p>}
-            <div className="member-list">{(memberships ?? []).map((membership) => <div className="member-row" key={membership.user_id}>
+            <div className="member-list">{(memberships ?? []).map((membership) => <div className="member-row member-row-has-actions" key={membership.user_id}>
               <span className="member-avatar">{(emailById.get(membership.user_id) ?? "U").slice(0, 1).toUpperCase()}</span>
               <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
               <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : "Desativado"}</span>
+              <div className="member-actions">
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
               {canAdmin && membership.active && <ConfirmAction action={endUserSessions} hidden={{ user_id: membership.user_id, return_to: `/operador/lojas/${store.id}` }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}
+              </div>
             </div>)}</div>
           </section>
           {registration && <section className="detail-card">

@@ -97,18 +97,22 @@ export async function remindContract(formData: FormData) {
   const context = await operator();
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success) redirect("/operador/contratos");
-  const { data: sale } = await context.client.from("sales").select("application_id, store_id").eq("id", saleId.data).maybeSingle();
-  const { data: app } = sale ? await context.client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
-  const [{ data: person }, { data: store }] = await Promise.all([
-    app ? context.client.from("customers").select("full_name, phone, email, cpf").eq("id", app.customer_id).maybeSingle() : Promise.resolve({ data: null }),
-    sale ? context.client.from("stores").select("name").eq("id", sale.store_id).maybeSingle() : Promise.resolve({ data: null }),
+  // The session RPC validates the operator and the contract before the service key is created.
+  const { data, error } = await context.client.rpc("claim_manual_contract_delivery", { p_sale_id: saleId.data });
+  if (error) redirect("/operador/contratos?erro=1");
+  const [{ createSupabaseAdminClient }, { beginOperationalDelivery, finishOperationalDelivery }, { deliveryOutcome, sendCustomerMessageDelivery }] = await Promise.all([
+    import("@/lib/supabase/admin"), import("@/lib/messages/operational"), import("@/lib/messages/delivery"),
   ]);
-  if (!person || !app) redirect("/operador/contratos?erro=1");
-  const { data: optouts } = await context.client.from("contact_optouts").select("channel").eq("cpf", person.cpf);
-  const blocked = new Set((optouts ?? []).map((row) => row.channel));
+  const claim = ((data ?? []) as { delivery_id: string; delivery_token: string; payload: { name: string; phone: string | null; email: string | null; store_name: string; protocol: string } }[])[0];
+  if (!claim) redirect("/operador/contratos?erro=pendente");
+  const admin = createSupabaseAdminClient();
+  if (!admin || !await beginOperationalDelivery(admin, claim)) redirect("/operador/contratos?erro=pendente");
+  const person = claim.payload;
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  const text = `Olá, ${person.full_name.split(" ")[0]}! O contrato da sua compra na ${store?.name ?? "loja"} (protocolo ${app.protocol}) está esperando o seu aceite:\n\n${base}/cliente\n\nEntre com o seu CPF e um código. Leva menos de um minuto.`;
-  const { sendCustomerMessage } = await import("@/lib/messages/welcome");
-  const sent = blocked.has("all") ? { whatsapp: false, email: false } : await sendCustomerMessage({ phone: blocked.has("whatsapp") ? null : person.phone, email: blocked.has("email") ? null : person.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-contrato-manual-${saleId.data}-${Date.now()}` });
-  redirect(`/operador/contratos?${sent.whatsapp || sent.email ? "enviado=1" : "erro=canal"}`);
+  const text = `Olá, ${person.name.split(" ")[0]}! O contrato da sua compra na ${person.store_name} (protocolo ${person.protocol}) está esperando o seu aceite:\n\n${base}/cliente\n\nEntre com o seu CPF e um código. Leva menos de um minuto.`;
+  const sent = await sendCustomerMessageDelivery({ phone: person.phone, email: person.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
+  await finishOperationalDelivery(admin, claim, sent);
+  revalidatePath("/operador/entregas");
+  const outcome = deliveryOutcome(sent);
+  redirect(`/operador/contratos?${outcome === "sent" ? "enviado=1" : outcome === "unknown" ? "erro=incerto" : "erro=canal"}`);
 }

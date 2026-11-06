@@ -25,9 +25,11 @@ export default async function OperatorHealthPage() {
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Saúde do sistema</h1><p>Rotinas automáticas, backup e filas que precisam de uma pessoa. Problemas geram aviso por e-mail aos operadores, no máximo a cada 6 horas.</p></div>
       <div className="inline-actions"><span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span>
+        <Link className="button-secondary" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link>
         <Link className="button-secondary" href="/operador/saude" prefetch={false}><RefreshCw size={14} /> Atualizar</Link></div></div>
     <p className="health-checked">Verificado em {formatDateTime(new Date(now).toISOString())}. Rotinas atrasadas ou com falha e filas marcadas como alerta geram e-mail; as demais são só informativas.</p>
     {(beatsError || checksError) && <ErrorNote retry>Não foi possível carregar a saúde do sistema.</ErrorNote>}
+    {String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured") && <div className="info-banner" role="status">O backup está no servidor. Falta configurar uma cópia externa para proteção em caso de perda do VPS.</div>}
 
     <section className="panel">
       <div className="panel-header"><div><h2>Rotinas automáticas</h2><p>Última execução e último sucesso de cada rotina</p></div><Activity size={16} className="text-muted" /></div>
