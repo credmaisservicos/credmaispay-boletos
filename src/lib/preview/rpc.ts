@@ -170,6 +170,37 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     } };
   }
 
+  if (name === "store_daily_cash" && scope && args.p_store_id === scope) {
+    const day = String(args.p_day ?? today());
+    const onDay = (value: unknown) => Boolean(value) && brazilDay(value) === day;
+    const total = (rows: Row[], amount: (row: Row) => number) => ({ count: rows.length, amount_cents: sum(rows.map(amount)) });
+    const methods = (rows: Row[], key: string, amount: (row: Row) => number) => {
+      const groups = new Map<string, Row[]>();
+      for (const row of rows) { const method = String(row[key] ?? "other"); groups.set(method, [...(groups.get(method) ?? []), row]); }
+      return [...groups].map(([method, items]) => ({ method, ...total(items, amount) }));
+    };
+    const sold = liveSales().filter(row => onDay(row.created_at));
+    const entries = mine("sales").filter(row => row.entry_status === "paid" && onDay(row.entry_paid_at));
+    const installments = mine("installments").filter(row => row.status === "paid" && onDay(row.paid_at));
+    const paidAmount = (row: Row) => Number(row.paid_amount_cents ?? row.amount_cents);
+    const sellers = new Map<string, Row[]>();
+    const members = memberEmails(scope);
+    for (const sale of sold) {
+      const id = String(appOf(sale)?.created_by ?? ""); sellers.set(id, [...(sellers.get(id) ?? []), sale]);
+    }
+    return { data: {
+      day,
+      sales: { ...total(sold, row => Number(row.sale_amount_cents)), entry_cents: sum(sold.map(row => Number(row.entry_cents))) },
+      entries: methods(entries, "entry_paid_method", row => Number(row.entry_cents)),
+      installments: methods(installments, "paid_method", paidAmount),
+      agreement_installments: total(mine("agreement_installments").filter(row => row.status === "paid" && onDay(row.paid_at)), paidAmount),
+      cancellations: total(mine("sales").filter(row => row.status === "cancelled" && mine("audit_events").some(event => event.event_type === "sale.cancelled" && onDay(event.created_at) && (event.details as Row | null)?.sale_id === row.id)), row => Number(row.sale_amount_cents)),
+      payouts_created: total(mine("store_payouts").filter(row => row.status !== "cancelled" && onDay(row.created_at)), row => Number(row.amount_cents)),
+      payouts_completed: total(mine("store_payouts").filter(row => row.status === "completed" && onDay(row.completed_at)), row => Number(row.amount_cents)),
+      sellers: [...sellers].map(([id, rows]) => { const member = members.find(row => row.user_id === id); return { name: String(member?.display_name ?? member?.email ?? "Sem vendedor"), ...total(rows, row => Number(row.sale_amount_cents)) }; }).sort((a, b) => b.amount_cents - a.amount_cents),
+    } };
+  }
+
   if (name === "store_team_performance" && scope) {
     const from = String(args.p_from ?? "");
     const to = String(args.p_to ?? today());

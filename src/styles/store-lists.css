@@ -44,6 +44,58 @@
 .store-shell .store-list-insights { padding: 16px 20px; }
 .store-shell .store-list-insights > p { margin-top: 16px; }
 .store-shell .store-list-page .panel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; line-height: 1.6; }
+.store-shell :is(.store-daily-cash, .store-reports, .store-performance) [id] { scroll-margin-top: 110px; }
+.store-shell :is(.store-daily-cash, .store-reports, .store-performance) .metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; margin: 0; }
+.store-shell :is(.store-daily-cash, .store-performance) .metric-card { min-width: 0; padding: 24px; }
+.store-shell :is(.store-daily-cash, .store-performance) .metric-value { font-size: clamp(24px, 2.1vw, 32px); overflow-wrap: anywhere; }
+.store-shell :is(.store-daily-cash, .store-performance) .metric-caption { white-space: normal; line-height: 1.6; }
+.store-shell .store-dashboard-shortcuts { padding: 16px 20px 20px; }
+.store-shell :is(.store-daily-cash, .store-performance) .overflow-x-auto:has(> .store-cards) { padding: 0 20px 20px; }
+.store-shell .store-daily-cash .search-form { padding-bottom: 0; }
+.store-shell .store-report-section { display: grid; gap: 16px; min-width: 0; }
+.store-shell .store-report-section > div > h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.4; }
+.store-shell .store-report-section > div > p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.store-shell .store-reports .health-grid { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 20px; }
+.store-shell .store-reports .health-card { min-width: 0; gap: 12px; padding: 24px; align-content: start; background: var(--surface); }
+.store-shell .store-reports .health-card > span { font-size: 14px; line-height: 1.5; }
+.store-shell .store-reports .health-card > strong { font-size: clamp(26px, 2.2vw, 34px); overflow-wrap: anywhere; }
+.store-shell .store-reports .health-card :is(small, .health-delta) { font-size: 13px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
+.store-shell .store-reports .health-card > .button-secondary { justify-self: start; }
+.store-shell .store-reports .top-products { display: grid; gap: 16px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.store-shell .store-reports .top-products :is(li, strong) { min-width: 0; overflow-wrap: anywhere; }
+.store-shell .store-reports .top-products small { display: block; color: var(--muted); margin-top: 4px; }
+.store-shell .report-hour-scroll { overflow-x: auto; min-width: 0; padding-top: 12px; }
+.store-shell .store-reports .hour-bars { height: 140px; margin: 0; min-width: 100%; width: max-content; gap: 8px; }
+.store-shell .store-reports .hour-bars > div { flex: 1 0 36px; }
+.store-shell .store-reports .hour-bars small { font-size: 12px; }
+.store-shell .report-chart-values { min-width: 0; }
+.store-shell .report-values { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.store-shell .report-values > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 1.6; }
+.store-shell .report-values strong { font-variant-numeric: tabular-nums; }
+.store-shell .store-performance #metas { display: grid; gap: 20px; padding: 24px; }
+.store-shell .store-performance #metas > .button-secondary { justify-self: start; }
+.store-shell .store-performance .goal-list { gap: 20px; margin: 0; }
+.store-shell .store-performance .store-goal-card { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; min-width: 0; }
+.store-shell .store-performance .goal-head { flex-wrap: wrap; align-items: start; gap: 12px; }
+.store-shell .store-performance .goal-head h3 { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.store-shell .store-performance .goal-head span { font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.store-shell .store-performance .goal-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; margin: 16px 0 0; }
+.store-shell .store-performance .goal-form input { width: 100%; min-height: 44px; }
+.store-shell .store-performance .store-goal-card .form-microcopy { margin: 0; line-height: 1.6; }
+.store-shell .store-performance .store-goal-card progress { display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 8px; background: var(--surface-soft); color: var(--brand); accent-color: var(--brand); }
+.store-shell .store-performance progress::-webkit-progress-bar { background: var(--surface-soft); }
+.store-shell .store-performance progress::-webkit-progress-value { background: var(--brand); }
+.store-shell .store-performance progress::-moz-progress-bar { background: var(--brand); }
+.store-shell .store-performance .data-table td:first-child strong { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 760px) {
+  .store-shell :is(.store-daily-cash, .store-reports, .store-performance) .chip-row { flex-wrap: wrap; overflow: visible; }
+  .store-shell :is(.store-daily-cash, .store-performance) .metric-card { padding: 20px 16px; }
+  .store-shell .store-reports .health-card { padding: 20px 16px; }
+  .store-shell .store-performance #metas { padding: 20px 16px; }
+  .store-shell .store-performance .store-goal-card { padding: 16px; }
+  .store-shell .store-performance .goal-form { grid-template-columns: minmax(0, 1fr); }
+  .store-shell :is(.store-daily-cash, .store-performance) .data-table.store-cards td:last-child { padding-top: 4px; }
+}
 .store-shell :is(.store-team, .store-support, .store-profile) :is(.detail-main, .store-profile-form) { display: grid; gap: 24px; min-width: 0; }
 .store-shell :is(.store-team, .store-support, .store-profile) .detail-card { display: grid; gap: 20px; min-width: 0; padding: 24px; }
 .store-shell :is(.store-team, .store-support, .store-profile) :is(.decision-form, .target-form, .form-field) { min-width: 0; }

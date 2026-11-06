@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -99,16 +100,22 @@ export async function deleteBoardPost(formData: FormData) {
 // ---- Store goals (store admin only, like saveGoal) --------------------------------------------
 export async function deleteGoal(formData: FormData) {
   const context = await store(true);
+  const path = performanceHref(readPerformanceFilters({ periodo: field(formData, "periodo"), q: field(formData, "q"), ordem: field(formData, "ordem"), pagina: field(formData, "pagina") }));
   const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (formData.has("user_id") && !userId.success) redirect(flag(path, "erro=pessoa"));
+  if (userId.success) {
+    const { data: member, error } = await context.client.from("user_memberships").select("user_id, role").eq("store_id", context.membership!.store_id).eq("user_id", userId.data).maybeSingle();
+    if (error || !member || !["store_admin", "store_staff"].includes(member.role)) redirect(flag(path, "erro=pessoa"));
+  }
   // Same month and person lookup as saveGoal (RLS limits it to this store).
   const month = `${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7)}-01`;
-  let query = context.client.from("store_goals").delete().eq("month", month);
+  let query = context.client.from("store_goals").delete().eq("store_id", context.membership!.store_id).eq("month", month);
   query = userId.success ? query.eq("user_id", userId.data) : query.is("user_id", null);
   const { data, error } = await query.select("id");
-  if (error || !data?.length) redirect("/loja/desempenho?erro=remover");
+  if (error || !data?.length) redirect(flag(path, "erro=remover"));
   revalidatePath("/loja/desempenho");
   revalidatePath("/loja");
-  redirect("/loja/desempenho?meta=removida");
+  redirect(flag(path, "meta=removida"));
 }
 
 // ---- Online forms: restore a discarded form ---------------------------------------------------

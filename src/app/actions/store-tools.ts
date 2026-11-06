@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { operatorCan } from "@/lib/operator/permissions";
 import type { Preapproval } from "@/components/store/preapproval-badge";
+import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -142,19 +143,27 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
 // ---- Goals (store admin) ----------------------------------------------------------------------
 export async function saveGoal(formData: FormData) {
   const context = await storeContext(true);
+  const path = performanceHref(readPerformanceFilters({ periodo: field(formData, "periodo"), q: field(formData, "q"), ordem: field(formData, "ordem"), pagina: field(formData, "pagina") }));
+  const resultPath = `${path}${path.includes("?") ? "&" : "?"}`;
   const target = cents(field(formData, "target"));
   const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (formData.has("user_id") && !userId.success) redirect(`${resultPath}erro=pessoa`);
+  if (userId.success) {
+    const { data: member, error } = await context.client.from("user_memberships").select("user_id, role").eq("store_id", context.membership!.store_id).eq("user_id", userId.data).maybeSingle();
+    if (error || !member || !["store_admin", "store_staff"].includes(member.role)) redirect(`${resultPath}erro=pessoa`);
+  }
   const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const month = `${now.slice(0, 7)}-01`;
-  if (!Number.isSafeInteger(target) || target <= 0) redirect("/loja/desempenho?erro=meta");
-  let existing = context.client.from("store_goals").select("id").eq("month", month);
+  if (!Number.isSafeInteger(target) || target <= 0) redirect(`${resultPath}erro=meta`);
+  let existing = context.client.from("store_goals").select("id").eq("store_id", context.membership!.store_id).eq("month", month);
   existing = userId.success ? existing.eq("user_id", userId.data) : existing.is("user_id", null);
-  const { data: found } = await existing.maybeSingle();
-  const { error } = found
-    ? await context.client.from("store_goals").update({ target_cents: target }).eq("id", found.id)
-    : await context.client.from("store_goals").insert({ store_id: context.membership!.store_id, month, user_id: userId.success ? userId.data : null, target_cents: target, created_by: context.user.id });
-  if (error) redirect("/loja/desempenho?erro=meta");
+  const { data: found, error: lookupError } = await existing.maybeSingle();
+  if (lookupError) redirect(`${resultPath}erro=consulta`);
+  const { data: saved, error } = found
+    ? await context.client.from("store_goals").update({ target_cents: target }).eq("store_id", context.membership!.store_id).eq("id", found.id).select("id").maybeSingle()
+    : await context.client.from("store_goals").insert({ store_id: context.membership!.store_id, month, user_id: userId.success ? userId.data : null, target_cents: target, created_by: context.user.id }).select("id").single();
+  if (error || !saved) redirect(`${resultPath}erro=salvar`);
   revalidatePath("/loja/desempenho");
   revalidatePath("/loja");
-  redirect("/loja/desempenho?meta=1");
+  redirect(`${resultPath}meta=1`);
 }

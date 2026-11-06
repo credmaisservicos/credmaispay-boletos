@@ -1,18 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Target, Trophy } from "lucide-react";
+import { FileText, ShoppingBag, Target, Trophy, Wallet } from "lucide-react";
 import { deleteGoal } from "@/app/actions/store-edits";
 import { saveGoal } from "@/app/actions/store-tools";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ConfirmAction } from "@/components/confirm-action";
+import { PendingSubmit } from "@/components/pending-submit";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
-import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { PERFORMANCE_PERIODS, PERFORMANCE_SORTS, performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
+import { formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
 type Row = { user_id: string; email: string; role: string; applications: number; approved: number; rejected: number; sales: number; sales_cents: number };
-/** The part before the @: staff accounts have no name field. */
-const personName = (email: string) => email.includes("@") ? email.split("@")[0] : email;
-const PERIODS = [
-  { key: "mes", label: "Este mês" }, { key: "30", label: "30 dias" }, { key: "90", label: "90 dias" }, { key: "anterior", label: "Mês passado" },
-];
+type Goal = { user_id: string | null; target_cents: number; done_cents: number };
+/** The RPC returns a display name in email when available; otherwise omit the e-mail domain. */
+const personName = (name: string) => name.includes("@") ? name.split("@")[0] : name;
+const ERRORS: Record<string, string> = {
+  remover: "Não foi possível remover a meta. Tente novamente.",
+  meta: "Informe uma meta em reais maior que zero.",
+  pessoa: "Não foi possível confirmar a pessoa nesta loja. Atualize a página antes de tentar novamente.",
+  consulta: "Não foi possível consultar a meta atual. Nenhuma alteração foi feita. Tente novamente.",
+  salvar: "Não foi possível confirmar o salvamento da meta. Atualize a página e confira o valor.",
+};
 
 function range(key: string) {
   const today = todayInBrazil();
@@ -28,56 +37,75 @@ function range(key: string) {
   return [`${year}-${pad(month)}-01`, today];
 }
 
-/** Results per seller: who sent applications, approvals and the value sold (base for commissions). */
-export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string; meta?: string; erro?: string }> }) {
-  const { client, membership } = await requireStore();
+/** Period ranking and current-month goals are independent reads with explicit time references. */
+export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string; meta?: string; erro?: string; q?: string; ordem?: string; pagina?: string }> }) {
+  const { client, membership, storeId } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja");
-  const params = await searchParams;
-  const period = PERIODS.find((item) => item.key === params.periodo)?.key ?? "mes";
-  const [from, to] = range(period);
-  const [{ data, error }, { data: insights }] = await Promise.all([
+  const params = await searchParams, filters = readPerformanceFilters(params);
+  const [from, to] = range(filters.period);
+  const [{ data, error }, { data: insights, error: goalError }, { data: accessRows, error: accessError }] = await Promise.all([
     client.rpc("store_team_performance", { p_from: from, p_to: to }),
     client.rpc("store_insights", { p_days: 30 }),
+    client.rpc("store_member_access", { p_store_id: storeId }),
   ]);
-  const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
-    .sort((a, b) => b.sales_cents - a.sales_cents || b.applications - a.applications);
-  const total = rows.reduce((sum, row) => sum + row.sales_cents, 0);
-  const goals = ((insights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []);
-  const goalOf = (userId: string | null) => goals.find((goal) => goal.user_id === userId);
-  const pct = (goal?: { target_cents: number; done_cents: number }) => goal ? Math.min(100, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : 0;
+  const emails = new Map(((accessRows ?? []) as { user_id: string; email: string }[]).map(row => [row.user_id, row.email]));
+  const rankingUnavailable = Boolean(error || !data);
+  const allRows = (rankingUnavailable ? [] : (data as Row[])).map(row => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
+    .sort((a, b) => b.sales_cents - a.sales_cents || b.applications - a.applications || a.email.localeCompare(b.email, "pt-BR"));
+  const ranks = new Map(allRows.map((row, index) => [row.user_id, index + 1]));
+  const term = filters.term.toLocaleLowerCase("pt-BR");
+  const rows = allRows.filter(row => !term || `${row.email} ${emails.get(row.user_id) ?? ""}`.toLocaleLowerCase("pt-BR").includes(term)).sort((a, b) => {
+    const diff = filters.sort === "vendas" ? b.sales - a.sales : filters.sort === "enviadas" ? b.applications - a.applications : filters.sort === "nome" ? 0 : b.sales_cents - a.sales_cents || b.applications - a.applications;
+    return diff || personName(a.email).localeCompare(personName(b.email), "pt-BR");
+  });
+  const pageSize = 20, page = Math.min(filters.page, Math.max(1, Math.ceil(rows.length / pageSize)));
+  const href = (nextPage: number) => performanceHref({ ...filters, page: nextPage });
+  const total = allRows.reduce((sum, row) => ({ cents: sum.cents + row.sales_cents, sales: sum.sales + row.sales, applications: sum.applications + row.applications }), { cents: 0, sales: 0, applications: 0 });
+  const rawGoals = (insights as { goals?: Goal[] } | null)?.goals;
+  const goals = Array.isArray(rawGoals) ? rawGoals : [];
+  const goalsUnavailable = Boolean(goalError || !Array.isArray(rawGoals) || goals.some(goal => !Number.isFinite(Number(goal.target_cents)) || Number(goal.target_cents) <= 0 || !Number.isFinite(Number(goal.done_cents)) || Number(goal.done_cents) < 0));
+  const month = `${todayInBrazil().slice(0, 7)}-01`;
+  const returnFields = { periodo: filters.period, q: filters.term, ordem: filters.sort, pagina: String(page) };
+  const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...allRows.map(row => ({ user_id: row.user_id as string | null, email: row.email }))];
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Desempenho por vendedor</h1><p>Solicitações enviadas, aprovações e valor vendido por quem cadastrou a venda. Use como base para comissões.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/equipe">Voltar para a equipe</Link></div></div>
-    {params.meta && <div className="info-banner" role="status">{params.meta === "removida" ? "Meta removida." : "Meta salva."}</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{params.erro === "remover" ? "Não foi possível remover a meta." : "Informe uma meta em reais maior que zero."}</div>}
-    <section className="detail-card mb-3">
-      <div className="form-panel-heading"><span className="form-step"><Target size={15} /></span><div><h2>Metas do mês</h2><p>Valor vendido no crediário neste mês. Defina a meta da loja e de cada vendedor.</p></div></div>
-      <ul className="goal-list">
-        {[{ user_id: null as string | null, email: "Loja (total)" }, ...rows.map((row) => ({ user_id: row.user_id as string | null, email: row.email }))].map((person) => {
-          const goal = goalOf(person.user_id);
-          return <li key={person.user_id ?? "loja"}>
-            <div className="goal-head"><strong>{person.user_id ? personName(person.email) : person.email}</strong><span>{goal ? `${formatCents(Number(goal.done_cents))} de ${formatCents(Number(goal.target_cents))} · ${pct(goal)}%` : "sem meta"}</span></div>
-            <div className="progress-line"><span style={{ width: `${pct(goal)}%` }} /></div>
-            <form action={saveGoal} className="goal-form">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<input name="target" inputMode="decimal" placeholder="Meta em R$" defaultValue={goal ? (Number(goal.target_cents) / 100).toFixed(2).replace(".", ",") : ""} /><button className="button-secondary" type="submit">Salvar</button></form>
-            {goal && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Remover meta</summary><form action={deleteGoal} className="mt-1">{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<button className="table-link" type="submit">Confirmar exclusão</button></form></details>}
-          </li>;
-        })}
-      </ul>
+  return <div className="page-content store-list-page store-performance">
+    <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Desempenho por vendedor</h1><p>Solicitações, decisões e vendas atribuídas a quem cadastrou o pedido. O ranking usa o período escolhido; metas são sempre do mês atual.</p></div><div className="inline-actions"><Link className="button-primary" href="#metas">Metas do mês</Link><Link className="button-secondary" href="/loja/equipe">Gerenciar equipe</Link></div></div>
+    {params.meta && <div className="info-banner" role="status">{params.meta === "removida" ? "Meta removida." : "Meta salva."} Referência: {formatMonth(month)}.</div>}
+    {params.erro && <div className="form-error" role="alert">{ERRORS[params.erro] ?? "Não foi possível concluir a alteração. Atualize a página e tente novamente."}</div>}
+    <section className="panel performance-period" aria-label="Escolher período"><div className="panel-header"><div><h2>Período do ranking</h2><p>{formatDay(from)} a {formatDay(to)}. Metas mensais não mudam com este filtro.</p></div></div><FilterChips active={filters.period} items={PERFORMANCE_PERIODS.map(item => ({ key: item.key, label: item.label, href: performanceHref({ ...filters, period: item.key, page: 1 }) }))} /></section>
+    {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : <section className="metric-grid" aria-label="Totais da equipe no período, antes da busca">
+      <Metric label="Valor vendido pela equipe" value={formatCents(total.cents)} note="Total do período, antes da busca." icon={<Wallet size={16} aria-hidden="true" />} />
+      <Metric label="Vendas da equipe" value={String(total.sales)} note={`${allRows.length} pessoa(s) no ranking.`} icon={<ShoppingBag size={16} aria-hidden="true" />} />
+      <Metric label="Solicitações enviadas" value={String(total.applications)} note="Total da equipe no período." icon={<FileText size={16} aria-hidden="true" />} />
+    </section>}
+    <section className="panel" id="ranking">
+      <div className="panel-header"><div><h2>Ranking da equipe</h2><p>Posição por valor vendido no período. A busca e a ordenação não alteram a posição geral.</p></div></div>
+      {accessError && <ErrorNote retry>Não foi possível consultar os e-mails da equipe. Use o nome exibido na busca ou tente novamente.</ErrorNote>}
+      <form method="get" className="search-form" role="search"><input type="hidden" name="periodo" value={filters.period} /><label className="store-filter-field" htmlFor="performance-search">Nome ou e-mail<input id="performance-search" type="search" name="q" maxLength={100} defaultValue={filters.term} placeholder="Buscar pessoa…" /></label><label className="store-filter-field" htmlFor="performance-sort">Ordenar por<select id="performance-sort" name="ordem" defaultValue={filters.sort}>{PERFORMANCE_SORTS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label><button className="button-secondary" type="submit">Aplicar</button>{(filters.term || filters.sort !== "valor") && <Link className="button-secondary" href={performanceHref({ ...filters, term: "", sort: "valor", page: 1 })}>Limpar busca e ordem</Link>}</form>
+      {!rankingUnavailable && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : filters.term ? "Nenhuma pessoa encontrada. Ajuste a busca ou limpe os filtros." : "Nenhuma pessoa disponível neste período."}</p>}
+      {!rankingUnavailable && rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards"><thead><tr><th>Vendedor</th><th>Enviadas</th><th>Aprovadas</th><th>Recusadas</th><th>Taxa de aprovação</th><th>Vendas</th><th>Valor vendido</th></tr></thead><tbody>{rows.slice((page - 1) * pageSize, page * pageSize).map(row => <tr key={row.user_id}>
+        <td data-label="Vendedor"><strong>{ranks.get(row.user_id)}º · {personName(row.email)}{ranks.get(row.user_id) === 1 && row.sales_cents > 0 && <Trophy size={14} aria-label="Maior valor vendido" />}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}</small>{emails.get(row.user_id) && emails.get(row.user_id) !== row.email && <small>{emails.get(row.user_id)}</small>}</td>
+        <td data-label="Enviadas">{row.applications}</td><td data-label="Aprovadas">{row.approved}</td><td data-label="Recusadas">{row.rejected}</td><td data-label="Taxa de aprovação">{row.approved + row.rejected ? `${Math.round(row.approved / (row.approved + row.rejected) * 100)}%` : "Sem decisões"}</td><td data-label="Vendas">{row.sales}</td><td data-label="Valor vendido"><strong>{formatCents(row.sales_cents)}</strong></td>
+      </tr>)}</tbody></table></div>}
+      {!rankingUnavailable && <ListPagination page={page} count={rows.length} pageSize={pageSize} href={href} label="Páginas do ranking" />}
     </section>
-    <FilterChips active={period} items={PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/loja/desempenho?periodo=${item.key}` }))} />
-    {error && <ErrorNote>Não foi possível carregar o desempenho.</ErrorNote>}
-    <section className="panel">
-      <div className="panel-header"><div><h2>Ranking</h2><p>{from.split("-").reverse().join("/")} a {to.split("-").reverse().join("/")} · total vendido {formatCents(total)}</p></div></div>
-      {rows.length === 0 && !error && <p className="empty-state">Nenhuma solicitação enviada neste período. Os vendedores aparecem aqui assim que enviarem pedidos.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]"><thead><tr><th>Vendedor</th><th>Enviadas</th><th>Aprovadas</th><th>Recusadas</th><th>Taxa de aprovação</th><th>Vendas</th><th>Valor vendido</th></tr></thead><tbody>
-        {rows.map((row, index) => <tr key={row.user_id}>
-          <td><strong title={row.email}>{index === 0 && row.sales_cents > 0 ? <Trophy size={13} className="mr-1 inline text-[#c58a00]" /> : null}{personName(row.email)}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}</small><small className="md:!hidden"><strong>{formatCents(row.sales_cents)}</strong> · {row.sales} venda(s)</small></td>
-          <td>{row.applications}</td><td>{row.approved}</td><td>{row.rejected}</td>
-          <td>{row.approved + row.rejected ? `${Math.round(row.approved / (row.approved + row.rejected) * 100)}%` : "—"}</td>
-          <td>{row.sales}</td><td className="font-bold">{formatCents(row.sales_cents)}</td>
-        </tr>)}
-      </tbody></table></div>}
+    <section className="detail-card" id="metas">
+      <div className="form-panel-heading"><span className="form-step"><Target size={16} aria-hidden="true" /></span><div><h2>Metas de {formatMonth(month)}</h2><p>Valores vendidos neste mês. Esta lista não é filtrada pela busca ou pelo período do ranking.</p></div></div>
+      {goalsUnavailable ? <ErrorNote retry>Não foi possível consultar as metas atuais. A edição fica indisponível até os valores carregarem.</ErrorNote> : <>
+        {rankingUnavailable && <ErrorNote retry>A meta geral está disponível. As metas individuais dependem da identificação da equipe, que não pôde ser carregada.</ErrorNote>}
+        <ul className="goal-list">{people.map(person => {
+          const goal = goals.find(item => item.user_id === person.user_id);
+          const target = Number(goal?.target_cents ?? 0), done = Number(goal?.done_cents ?? 0);
+          const percent = target > 0 ? Math.round(done / target * 100) : 0;
+          const title = person.user_id ? personName(person.email) : person.email;
+          return <li key={person.user_id ?? "loja"} className="store-goal-card"><div className="goal-head"><h3>{title}</h3><span>{goal ? `${formatCents(done)} de ${formatCents(target)} · ${percent}%` : "Sem meta definida"}</span></div>
+            {goal && <><progress max={100} value={Math.min(100, percent)} aria-label={`Meta mensal de ${title}`} aria-valuetext={`${percent}% da meta de ${formatCents(target)}`} /><p className="form-microcopy">{done < target ? `Faltam ${formatCents(target - done)} para atingir a meta.` : done > target ? `Meta superada em ${formatCents(done - target)}.` : "Meta atingida."}</p></>}
+            <details className="store-goal-edit"><summary className="disclosure-button">{goal ? "Editar meta mensal" : "Definir meta mensal"}</summary><form action={saveGoal} className="goal-form">{Object.entries(returnFields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<label className="store-filter-field" htmlFor={`goal-${person.user_id ?? "loja"}`}>Meta de {formatMonth(month)} em reais<input id={`goal-${person.user_id ?? "loja"}`} name="target" inputMode="decimal" autoComplete="off" maxLength={20} required placeholder="Ex.: 10.000,00" defaultValue={goal ? (target / 100).toFixed(2).replace(".", ",") : ""} /></label><PendingSubmit className="button-secondary">Salvar meta</PendingSubmit></form></details>
+            {goal && <ConfirmAction action={deleteGoal} hidden={{ ...returnFields, ...(person.user_id ? { user_id: person.user_id } : {}) }} label="Remover meta mensal" warning={`Remove a meta de ${title} de ${formatMonth(month)}. Vendas e histórico financeiro são preservados.`} confirmLabel="Confirmo a remoção desta meta" />}
+          </li>;
+        })}</ul>
+      </>}
+      <Link className="button-secondary" href="#ranking">Voltar ao ranking</Link>
     </section>
   </div>;
 }

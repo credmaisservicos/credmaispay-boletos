@@ -1,4 +1,5 @@
 import { todayInBrazil } from "@/lib/ui/labels";
+import { storeFilterDay } from "@/lib/store/list-filters";
 
 type Total = { count: number; amount_cents: number };
 type ByMethod = Total & { method: "bank" | "manual" | "other" };
@@ -23,9 +24,8 @@ export const PAID_METHOD_LABELS: Record<ByMethod["method"], string> = {
 /** The requested day (YYYY-MM-DD, not in the future), or today in Brazil. */
 export function cashDay(value?: string | null) {
   const today = todayInBrazil();
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return today;
-  // Rejects impossible dates such as 2026-02-31 (they would not round-trip).
-  return !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) && shiftDay(value, 0) === value ? value : today;
+  const day = storeFilterDay(value ?? undefined);
+  return !day || day > today ? today : day;
 }
 
 export const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
