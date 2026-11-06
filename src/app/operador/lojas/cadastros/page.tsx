@@ -1,3 +1,8 @@
+import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
+import { ActionMenu } from "@/components/action-menu";
+import { SignupCorrectionForm } from "@/components/operator/signup-correction-form";
+import { reanalyzeStoreSignup } from "@/app/actions/admin-management";
+import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Building2, Link2 } from "lucide-react";
 import { approveStoreSignup, rejectStoreSignup, retryStoreSignupDocumentCleanup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
@@ -7,7 +12,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 
 type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
 type SignupData = Record<string, string | number | null | undefined>;
-type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null };
+type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null; parent_request_id: string | null };
 
 const ROWS: [string, string][] = [
   ["legal_name", "Razão social"], ["cnpj", "CNPJ"], ["owner_cpf", "CPF (pessoa física)"], ["segment", "Segmento"], ["segment_other", "Outro segmento"], ["state_registration", "Inscrição estadual"], ["opening_date", "Abertura"],
@@ -17,21 +22,24 @@ const ROWS: [string, string][] = [
 ];
 const brl = (cents: unknown) => cents === null || cents === undefined || cents === "" || Number.isNaN(Number(cents)) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 const MESSAGES: Record<string, string> = {
+  "novo-documento": "O cartão CNPJ original não está disponível. Use Devolver para correção para a loja enviar um documento novo.",
   link: "Não foi possível cancelar o link.", aprovar: "Não foi possível aprovar o cadastro.", recusar: "Informe o motivo da recusa (3 a 500 caracteres).",
   exclusao: "A decisão foi salva, mas não foi possível confirmar a exclusão do cartão. Tente novamente.", "loja-ativa": "O cartão de uma loja ativa deve ser mantido.",
   identificador: "Use no identificador só letras minúsculas, números e hífen.",
 };
 
 /** Store signup by link: generate single-use links and approve or reject what the stores send. */
-export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string }> }) {
+export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
   const [{ data: requests, error }, { data: invites }] = await Promise.all([
-    client.from("store_signup_requests").select("id, data, status, origin, submitted_at, reviewed_at, reason, store_id").order("submitted_at", { ascending: false }).limit(100),
+    client.from("store_signup_requests").select("id, data, status, origin, submitted_at, reviewed_at, reason, store_id, parent_request_id").order("submitted_at", { ascending: false }).limit(100),
     client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
       .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
   ]);
   const rows = (requests ?? []) as SignupRequest[];
+  const ids = rows.map(row => row.id);
+  const { data: history } = ids.length ? await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "signup").in("entity_id", ids).order("created_at", { ascending: false }).limit(1000) : { data: [] };
   const pending = rows.filter((row) => row.status === "pending");
   const decided = rows.filter((row) => row.status !== "pending").slice(0, 20);
   const approvedStoreIds = [...new Set(decided.filter((row) => row.status === "approved" && row.store_id).map((row) => row.store_id as string))];
@@ -43,6 +51,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Lojas que se cadastraram pelo site (botão “Cadastre sua loja”) ou por um link enviado por você. Confira os dados e aprove: a loja é criada e o responsável recebe o acesso por e-mail.</p></div></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
+    {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
@@ -70,7 +79,8 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         const data = request.data;
         const address = [data.address_line, data.address_number, data.address_complement, data.neighborhood, data.city && `${data.city}/${data.state ?? ""}`, data.postal_code].filter(Boolean).join(", ");
         return <li key={request.id} className="detail-card">
-          <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>{String(data.name ?? "Loja")}</h2><p>Enviado {formatDateTime(request.submitted_at)} · {request.origin === "site" ? "pelo site (Cadastre sua loja)" : "por link"} · {data.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}</p></div></div>
+          <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>{String(data.name ?? "Loja")}</h2><p>Enviado {formatDateTime(request.submitted_at)} · {request.origin === "revision" ? "por reanálise" : request.origin === "site" ? "pelo site (Cadastre sua loja)" : "por link"} · {data.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}</p></div></div>
+          {request.parent_request_id && <p className="status-explainer">Revisão vinculada ao cadastro {request.parent_request_id}.</p>}
           <dl className="detail-grid">
             {ROWS.filter(([key]) => data[key] !== null && data[key] !== undefined && data[key] !== "").map(([key, label]) => <div key={key}><dt className="text-muted"><small>{label}</small></dt><dd>{key.endsWith("_cents") ? brl(data[key]) : String(data[key])}</dd></div>)}
             {address && <div><dt className="text-muted"><small>Endereço</small></dt><dd>{address}</dd></div>}
@@ -82,13 +92,13 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
               <label className="date-field"><span>Identificador</span><input name="slug" defaultValue={String(data.slug ?? "")} pattern="[a-z0-9-]{2,120}" required aria-label="Identificador da loja" /></label>
               <button className="button-primary" type="submit">Aprovar e criar loja</button>
             </form>
-            <details className="cancel-details"><summary className="disclosure-button">Recusar</summary>
+            <ActionMenu title={String(data.name ?? "Loja")}><SignupCorrectionForm id={request.id} /><AdminManagementHistory entries={((history ?? []) as AdminHistoryEntry[]).filter(event => event.entity_id === request.id)} /><details className="cancel-details"><summary className="disclosure-button">Recusar</summary>
               <form action={rejectStoreSignup} className="boleto-form">
                 <input type="hidden" name="request_id" value={request.id} />
                 <label>Motivo<textarea name="reason" required minLength={3} maxLength={500} rows={3} /></label>
                 <button className="button-secondary" type="submit">Recusar cadastro</button>
               </form>
-            </details>
+            </details></ActionMenu>
           </div>
         </li>;
       })}</ul>
@@ -98,10 +108,17 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       <div className="panel-header"><div><h2>Decididos recentemente</h2></div></div>
       <ul className="action-list px-4 pb-4">{decided.map((request) => <li key={request.id} className="action-item">
         <div className="min-w-0"><strong>{String(request.data.name ?? "Loja")}</strong>
-          <small>{request.status === "approved" ? "Aprovado" : `Recusado: ${request.reason ?? ""}`}{request.reviewed_at ? ` · ${formatDateTime(request.reviewed_at)}` : ""}</small></div>
+          <small>{request.status === "approved" ? "Aprovado" : request.status === "needs_correction" ? `Aguardando correção: ${request.reason ?? ""}` : `Recusado: ${request.reason ?? ""}`}{request.reviewed_at ? ` · ${formatDateTime(request.reviewed_at)}` : ""}</small></div>
         {request.status === "approved" && request.store_id && !inactiveStoreIds.has(request.store_id) && typeof request.data.cnpj_card_object_path === "string" && <a className="table-link action-control" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Ver cartão CNPJ</a>}
         {typeof request.data.cnpj_card_object_path === "string" && (request.status === "rejected" || (request.status === "approved" && request.store_id && inactiveStoreIds.has(request.store_id)))
           && <form action={retryStoreSignupDocumentCleanup}><input type="hidden" name="request_id" value={request.id} /><button className="button-secondary" type="submit">Excluir cartão CNPJ</button></form>}
+        <ActionMenu title={String(request.data.name ?? "Loja")}>
+          <details><summary className="disclosure-button">Consultar cadastro enviado</summary><dl>{ROWS.filter(([key]) => request.data[key] != null && request.data[key] !== "").map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{key.endsWith("_cents") ? brl(request.data[key]) : String(request.data[key])}</dd></div>)}</dl></details>
+          <AdminManagementHistory entries={((history ?? []) as AdminHistoryEntry[]).filter(event => event.entity_id === request.id)} />
+          {request.parent_request_id && <p className="form-microcopy">Revisão de {request.parent_request_id}</p>}
+          {(request.status === "rejected" || request.status === "needs_correction") && <SignupCorrectionForm id={request.id} />}
+          {request.status === "rejected" && <details><summary className="disclosure-button">Reanalisar recusa</summary><form action={reanalyzeStoreSignup} className="boleto-form"><input type="hidden" name="id" value={request.id} /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Cria análise nova mantendo a recusa original. Se o cartão CNPJ já foi eliminado, devolva para novo envio.</p><SettingsSubmitButton className="button-secondary">Criar nova análise</SettingsSubmitButton></form></details>}
+        </ActionMenu>
         {request.store_id && <a className="table-link action-control" href={`/operador/lojas/${request.store_id}`}>Abrir loja</a>}
       </li>)}</ul>
     </section>}

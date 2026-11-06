@@ -16,6 +16,8 @@ export type ApplicationListRow = {
   proposed_payment_frequency: PaymentFrequency;
   sale_description: string | null;
   customer_waiting: boolean;
+  archived_at?: string | null;
+  discarded_at?: string | null;
   submitted_at: string | null;
   created_at: string;
 };
@@ -26,6 +28,7 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   ascending?: boolean;
   limit?: number;
   waitingFirst?: boolean;
+  managementState?: "active" | "archived" | "discarded";
   /** Search in the database (not only in the loaded page): customer name, CPF digits or protocol. */
   search?: string;
 } = {}) {
@@ -42,10 +45,13 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   }
   const build = () => {
     let query = client.from("applications")
-      .select("id, protocol, status, store_id, customer_id, created_by, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at");
+      .select("id, protocol, status, store_id, customer_id, created_by, proposed_sale_amount_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, sale_description, customer_waiting, submitted_at, created_at, archived_at, discarded_at");
     if (options.waitingFirst) query = query.order("customer_waiting", { ascending: false });
     query = query.order("created_at", { ascending: options.ascending ?? false }).order("id");
     if (options.storeId) query = query.eq("store_id", options.storeId);
+    if (options.managementState === "active") query = query.is("archived_at", null).is("discarded_at", null);
+    if (options.managementState === "archived") query = query.not("archived_at", "is", null);
+    if (options.managementState === "discarded") query = query.not("discarded_at", "is", null);
     if (options.statuses?.length) query = query.in("status", options.statuses);
     return filter ? query.or(filter) : query;
   };

@@ -1,3 +1,4 @@
+import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { Download, FilePlus2, Search } from "lucide-react";
@@ -22,6 +23,8 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "recusadas", label: "Recusadas", statuses: ["rejected"] },
   { key: "canceladas", label: "Canceladas", statuses: ["cancelled"] },
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
+  { key: "arquivadas", label: "Arquivadas", statuses: null },
+  { key: "descartados", label: "Rascunhos descartados", statuses: ["draft"] },
 ];
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
@@ -35,7 +38,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const group = GROUPS.find((item) => item.key === params.status)
     ?? (params.status && APPLICATION_STATUS_LABELS[params.status] ? { key: params.status, label: APPLICATION_STATUS_LABELS[params.status], statuses: [params.status] } : GROUPS[0]);
 
-  const resultPromise = loadApplicationRows(client, { storeId, limit: 5000, ascending: false, search: digits.length >= 8 ? "" : rawQuery });
+  const resultPromise = loadApplicationRows(client, { storeId, limit: 5000, managementState: group.key === "arquivadas" ? "archived" : group.key === "descartados" ? "discarded" : "active", ascending: false, search: digits.length >= 8 ? "" : rawQuery });
   const [result, { data: phoneMatches }, { data: members }, validUntil] = await Promise.all([
     resultPromise,
     // Phone search (8+ digits): customers whose phone contains the digits typed.
@@ -51,7 +54,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const today = todayInBrazil();
   const expired = new Set([...validUntil].filter(([, until]) => until < today).map(([id]) => id));
   const statusOf = (row: { id: string; status: string }) => row.status === "approved" && expired.has(row.id) ? "expired" : row.status;
-  const matchesQuery = result.rows.filter((row) => !q
+  const matchesQuery = result.rows.filter((row) => group.key === "arquivadas" ? Boolean(row.archived_at) : group.key === "descartados" ? Boolean(row.discarded_at) : !row.archived_at && !row.discarded_at).filter((row) => !q
     || result.customers.get(row.customer_id)?.toLocaleLowerCase("pt-BR").includes(q)
     || row.protocol.toLocaleLowerCase("pt-BR").includes(q)
     || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits))
@@ -168,14 +171,14 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
               : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
           return <tr key={row.id}>
-            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<IntentLink href={action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{action.label}</IntentLink></td>
+            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""}</small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}<IntentLink href={row.discarded_at ? `/loja/solicitacoes/${row.id}` : action.href} className="button-primary !min-h-8 !px-3 !mt-1.5 md:!hidden">{row.discarded_at ? "Ver rascunho" : action.label}</IntentLink></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td>{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}
               {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><IntentLink href={action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{action.label}</IntentLink></td>
+            <td className="text-right"><div className="inline-actions"><IntentLink href={row.discarded_at ? `/loja/solicitacoes/${row.id}` : action.href} className={(row.status === "approved" && status !== "expired") || row.status === "needs_information" ? "button-primary !min-h-8 !px-3" : "table-link"}>{row.discarded_at ? "Ver rascunho" : action.label}</IntentLink>{storeCan(membership,"vender") && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
           </tr>;
         })}</tbody>
       </table></div>}

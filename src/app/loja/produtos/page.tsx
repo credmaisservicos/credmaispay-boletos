@@ -1,3 +1,6 @@
+import { ActionMenu } from "@/components/action-menu";
+import { ConfirmAction } from "@/components/confirm-action";
+import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes, Calculator, FilePlus2, Package, PackageX, Pencil, Plus, Wrench } from "lucide-react";
@@ -58,7 +61,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.salvo && <div className="info-banner" role="status">Produto salvo.</div>}
     {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
     {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
-    {params.erro && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
+    {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
+    {params.erro && params.erro !== "gestao" && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos. Você pode usá-los na nova solicitação.</div>}
     <div className="metric-grid">
       <Metric label="Produtos ativos" value={active.filter((product) => product.kind === "product").length} icon={<Package size={16} />} href={href("produtos")} />
@@ -106,9 +110,10 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
               <Link className="button-secondary" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`}><Calculator size={14} /> Simular</Link>
               <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={14} /> Vender este</Link>
             </>}
-            {canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
+            <ActionMenu title="Ações do produto">{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
             {canMove && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
-            {canEdit && <form action={toggleProduct}><input type="hidden" name="id" value={product.id} /><input type="hidden" name="active" value={product.active ? "false" : "true"} /><button className="table-link" type="submit">{product.active ? "Desativar" : "Reativar"}</button></form>}
+            {canEdit && <><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
+            {canEdit && <form action={toggleProduct}><input type="hidden" name="id" value={product.id} /><input type="hidden" name="active" value={product.active ? "false" : "true"} /><button className="table-link" type="submit">{product.active ? "Desativar" : "Reativar"}</button></form>}</ActionMenu>
           </div>
         </div>
       </section>;

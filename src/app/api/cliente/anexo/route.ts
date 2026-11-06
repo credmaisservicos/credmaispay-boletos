@@ -15,6 +15,6 @@ export async function POST(request: Request) {
     const attachment = error instanceof BodyTooLargeError ? "too_large" : "erro";
     return new Response(null, { status: 303, headers: { Location: `/cliente/atendimento?anexo=${attachment}` } });
   }
-  const flag = await attachCustomerFile(token, String(form?.get("request_id") ?? ""), form?.get("file"));
+  const flag = await attachCustomerFile(token, String(form?.get("request_id") ?? ""), form?.get("file"), String(form?.get("previous_id") ?? "") || undefined);
   return new Response(null, { status: 303, headers: { Location: `/cliente/atendimento?anexo=${flag}` } });
 }

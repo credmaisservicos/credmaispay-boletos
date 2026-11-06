@@ -51,6 +51,18 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
     let active = true;
     const toastTimers = new Set<ReturnType<typeof setTimeout>>();
     const updates = createVisibleTask(refresh, { delayMs: 100 });
+    async function readInbox(supabase: BrowserClient) {
+      const [{ data, error }, { count, error: countError }] = await Promise.all([
+        supabase.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(12),
+        supabase.from("user_notifications").select("id", { count: "exact", head: true }).is("read_at", null).is("archived_at", null),
+      ]);
+      if (!active || error || countError) return;
+      const latest = (data ?? []) as InboxItem[];
+      setItems(latest);
+      setUnreadCount(count ?? 0);
+      setToasts((current) => current.filter((item) => latest.some((row) => row.id === item.id)));
+    }
+    const inboxUpdates = createVisibleTask(async () => { if (client) await readInbox(client); }, { delayMs: 150 });
 
     async function connect() {
       // Keep the live SDK out of the JavaScript required to hydrate the shell.
@@ -61,14 +73,8 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       client = supabase;
       const { data: { user } } = await supabase.auth.getUser();
       if (!active || !user) return;
-      const [{ data }, { count }] = await Promise.all([
-        supabase.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at")
-          .order("created_at", { ascending: false }).limit(12),
-        supabase.from("user_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
-      ]);
+      await readInbox(supabase);
       if (!active) return;
-      setItems((data ?? []) as InboxItem[]);
-      setUnreadCount(count ?? 0);
 
       channel = supabase.channel(`user-events-${user.id}`)
         .on("postgres_changes", {
@@ -102,6 +108,9 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           updates.request();
         })
         .on("postgres_changes", {
+          event: "UPDATE", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}`,
+        }, () => inboxUpdates.request())
+        .on("postgres_changes", {
           event: "*", schema: "public", table: "applications",
         }, () => updates.request())
         .subscribe((status) => setConnected(status === "SUBSCRIBED"));
@@ -111,6 +120,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
     return () => {
       active = false;
       updates.stop();
+      inboxUpdates.stop();
       for (const timer of toastTimers) clearTimeout(timer);
       if (channel) void client?.removeChannel(channel);
     };

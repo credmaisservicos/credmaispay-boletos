@@ -20,8 +20,9 @@ async function removeAttachmentObject(admin: NonNullable<ReturnType<typeof creat
  * session and that the request is theirs; the file goes to the private bucket with the admin key
  * (AGENTS.md exception: customer app attachments). Returns the flag shown on the Atendimento page.
  */
-export async function attachCustomerFile(token: string, requestId: string, file: unknown): Promise<"1" | "tipo" | "limite" | "erro"> {
+export async function attachCustomerFile(token: string, requestId: string, file: unknown, previousId?: string): Promise<"1" | "tipo" | "limite" | "erro"> {
   if (!/^[0-9a-f-]{36}$/i.test(requestId) || !(file instanceof File) || file.size < 1 || file.size > MAX) return "erro";
+  if (previousId && !/^[0-9a-f-]{36}$/i.test(previousId)) return "erro";
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(await file.arrayBuffer()); }
   catch { return "erro"; }
@@ -43,8 +44,9 @@ export async function attachCustomerFile(token: string, requestId: string, file:
   }
 
   try {
-    const { data: result, error } = await admin.rpc("register_customer_attachment", {
+    const { data: result, error } = await admin.rpc("register_customer_attachment_version", {
       p_token: token, p_request_id: requestId, p_object_path: path, p_mime: kind.mime, p_size: bytes.length,
+      p_previous_id: previousId || null,
     });
     if (!error && result === "ok") return "1";
     if (!error) {

@@ -24,6 +24,11 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
   const month = String(fee.reference_month).slice(0, 7);
   const previous = fee.charge_id ? String(fee.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   const cnpj = String(store.cnpj ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  // Reserve the current amount before HTTP so a concurrent local correction cannot race issuance.
+  const { error: reservationError } = await client.rpc("reserve_store_fee_charge", {
+    p_id: fee.id, p_expected_amount: Number(fee.amount_cents), p_previous_charge: fee.charge_id ?? null,
+  });
+  if (reservationError) return "failed";
   try {
     const charge = await createPixCharge(config, {
       amountCents: Number(fee.amount_cents),

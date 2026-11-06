@@ -1,0 +1,69 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
+import { validCpf } from "@/lib/validation/cpf";
+import { parseMoneyCents } from "@/lib/ui/money";
+import { todayInBrazil } from "@/lib/ui/labels";
+
+const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
+async function access() {
+  const context = await getAccessContext();
+  const membership = context?.membership;
+  if (!membership?.active || !(storeCan(membership, "vender") || (membership.role === "operator" && operatorCan(membership.operator_role, "credit")))) redirect("/acesso-negado");
+  return { ...context!, membership };
+}
+const schema = z.object({
+  full_name: z.string().trim().min(2).max(180), cpf: z.string().refine(validCpf, "Informe um CPF válido."),
+  phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254),
+  birth_date: z.iso.date().refine((v) => v >= "1900-01-01" && v < todayInBrazil()).nullable(),
+  postal_code: z.string().regex(/^\d{8}$/).nullable(), address_line: z.string().max(180).nullable(), address_number: z.string().max(30).nullable(),
+  address_complement: z.string().max(100).nullable(), neighborhood: z.string().max(100).nullable(), city: z.string().max(100).nullable(),
+  state: z.string().regex(/^[A-Z]{2}$/).nullable(), occupation: z.string().max(120).nullable(), monthly_income_cents: z.number().int().min(0).max(99_999_999_999).nullable(),
+});
+export type CustomerRegistrationState = { error?: string };
+export async function saveCustomerRegistration(_previous: CustomerRegistrationState, data: FormData): Promise<CustomerRegistrationState> {
+  const { client, membership } = await access();
+  const id = field(data, "id"), operator = membership.role === "operator";
+  const storeId = operator ? field(data, "store_id") : membership.store_id!;
+  if ((id && !z.uuid().safeParse(id).success) || !z.uuid().safeParse(storeId).success || (operator && !id)) return { error: "Cadastro inválido. Abra a ficha novamente." };
+  const optional = (key: string) => field(data, key) || null;
+  const parsed = schema.safeParse({
+    full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email: field(data, "email"),
+    birth_date: optional("birth_date"), postal_code: field(data,"postal_code").replace(/\D/g, "") || null,
+    address_line: optional("address_line"), address_number: optional("address_number"), address_complement: optional("address_complement"), neighborhood: optional("neighborhood"),
+    city: optional("city"), state: optional("state")?.toUpperCase() ?? null, occupation: optional("occupation"), monthly_income_cents: optional("monthly_income") ? parseMoneyCents(field(data,"monthly_income")) : null,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais." };
+  const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
+  if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente." };
+  revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes");
+  revalidatePath(`/loja/clientes/${savedId}`); revalidatePath(`/operador/cpf/${parsed.data.cpf}`);
+  redirect(operator ? `/operador/cpf/${parsed.data.cpf}?cadastro=1` : `/loja/clientes/${savedId}?cadastro=1`);
+}
+export async function manageCustomerRegistration(data: FormData) {
+  const { client, membership } = await access();
+  const id = field(data,"id"), action = field(data,"operation");
+  if (!z.uuid().safeParse(id).success || !["archive","restore","delete"].includes(action)) redirect("/acesso-negado");
+  const operator = membership.role === "operator";
+  const { data: customer } = await client.from("customers").select("cpf").eq("id",id).maybeSingle();
+  const back = operator && customer ? `/operador/cpf/${customer.cpf}` : `/loja/clientes/${id}`;
+  const { error } = await client.rpc("manage_customer_registration", { p_id:id, p_action:action });
+  if (error) redirect(`${back}?erro=gestao`);
+  revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes"); revalidatePath(back);
+  redirect(action === "delete" ? `${operator ? "/operador/clientes" : "/loja/clientes"}?cadastro=1` : `${back}?cadastro=1`);
+}
+export async function updateCustomerReference(data: FormData) {
+  const { client, membership } = await access();
+  const id=field(data,"id"), customer=field(data,"customer_id"), name=field(data,"name"), phone=field(data,"phone").replace(/\D/g,""), relation=field(data,"relation");
+  if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(customer).success) redirect("/loja/clientes");
+  const { data: row } = await client.from("customers").select("cpf").eq("id",customer).maybeSingle();
+  const back=membership.role === "operator" && row ? `/operador/cpf/${row.cpf}` : `/loja/clientes/${customer}`;
+  if (name.length<2 || name.length>120 || !/^\d{10,11}$/.test(phone) || !["familiar","conjuge","amigo","trabalho","vizinho","outro"].includes(relation)) redirect(`${back}?erro=referencia`);
+  const { error }=await client.rpc("update_customer_reference",{p_id:id,p_customer_id:customer,p_name:name,p_phone:phone,p_relation:relation});
+  revalidatePath(back); redirect(`${back}?${error ? "erro=referencia" : "referencia=1"}`);
+}

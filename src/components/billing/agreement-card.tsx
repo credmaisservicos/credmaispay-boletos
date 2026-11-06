@@ -1,4 +1,8 @@
 import { CheckCircle2, Handshake } from "lucide-react";
+import { ActionMenu } from "@/components/action-menu";
+import { BoletoCorrection } from "@/components/billing/boleto-correction";
+import { FinancialForm } from "@/components/billing/financial-form";
+import { reverseAgreementPayment } from "@/app/actions/financial-management";
 import { cancelAgreement, markAgreementInstallmentPaid, registerAgreementBoleto } from "@/app/actions/agreements";
 import { CancelForm } from "@/components/cancel-form";
 import { lateChargesCents, type CollectionPolicy } from "@/lib/billing/late-charges";
@@ -7,14 +11,14 @@ import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 export type AgreementView = {
   id: string; status: string; original_cents: number; late_charges_cents: number; discount_cents: number; total_cents: number;
   entry_cents: number; store_share_cents: number; note: string | null; created_at: string;
-  installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; boleto_url: string | null; digitable_line: string | null }[];
+  installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_method?: string | null; payment_version?: number; paid_amount_cents: number | null; boleto_url: string | null; digitable_line: string | null }[];
 };
 
 const STATUS: Record<string, string> = { active: "Ativo", completed: "Quitado", cancelled: "Cancelado" };
 
 /** Agreement summary and installments. Operator gets write-off, boleto and cancel actions; the store only reads. */
-export function AgreementCard({ agreement, area, applicationId, today, policy }: {
-  agreement: AgreementView; area: "operator" | "store"; applicationId: string; today: string; policy: CollectionPolicy;
+export function AgreementCard({ agreement, area, applicationId, today, policy, canManage = false }: {
+  agreement: AgreementView; area: "operator" | "store"; applicationId: string; today: string; policy: CollectionPolicy; canManage?: boolean;
 }) {
   const paid = agreement.installments.filter((item) => item.status === "paid").length;
   const anyPaid = paid > 0;
@@ -40,7 +44,7 @@ export function AgreementCard({ agreement, area, applicationId, today, policy }:
           <td>{formatDay(item.due_on)}</td>
           <td className="font-bold">{formatCents(item.amount_cents)}{updated ? <small>atualizado {formatCents(updated)}</small> : null}</td>
           <td>{item.status === "paid" ? <span className="status-pill status-approved"><CheckCircle2 size={11} className="mr-1 inline" />Paga{item.paid_at ? ` ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span> : item.status === "cancelled" ? <span className="status-pill status-review">Cancelada</span> : <span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "Em aberto"}</span>}{href && <small><a className="table-link" href={href} target="_blank" rel="noreferrer">boleto</a></small>}</td>
-          {area === "operator" && <td>{item.status === "open" && agreement.status === "active" && <div className="grid gap-1">
+          {area === "operator" && <td>{canManage && item.status === "open" && agreement.status === "active" && <div className="grid gap-1">
             <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Dar baixa</summary><form action={markAgreementInstallmentPaid} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
@@ -54,11 +58,14 @@ export function AgreementCard({ agreement, area, applicationId, today, policy }:
               <label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label>
               <button className="button-primary !min-h-9" type="submit">Salvar boleto</button>
             </form></details>}
-          </div>}</td>}
+          </div>}{canManage && (item.status === "open" && agreement.status === "active" && href || item.status === "paid" && item.paid_method === "manual" && item.paid_at) && <ActionMenu>
+            {item.status === "open" && href && <BoletoCorrection kind="agreement" id={item.id} url={href} line={item.digitable_line} />}
+            {item.status === "paid" && item.paid_method === "manual" && item.paid_at && <FinancialForm action={reverseAgreementPayment} hidden={{ id: item.id, paid_at: item.paid_at, payment_version: String(item.payment_version ?? 0) }} label="Estornar baixa manual" warning="A parcela e o acordo voltam a ficar em aberto; repasse e aviso de pagamento ainda pendentes são cancelados. Pix emitido, evidência bancária, repasse já tentado ou aviso com envio em andamento/incerto exigem conciliação e impedem este estorno. Não reativa lembretes cancelados." confirmLabel="Confirmo que a baixa foi registrada por engano e não houve pagamento" />}
+          </ActionMenu>}</td>}
         </tr>;
       })}
     </tbody></table></div>
-    {area === "operator" && agreement.status === "active" && !anyPaid && <div className="mt-3"><CancelForm action={cancelAgreement} hidden={{ agreement_id: agreement.id, application_id: applicationId }} summary="Cancelar acordo" warning="Sem parcelas pagas, as parcelas originais voltam a valer como estavam." button="Cancelar acordo" /></div>}
+    {area === "operator" && canManage && agreement.status === "active" && !anyPaid && <div className="mt-3"><CancelForm action={cancelAgreement} hidden={{ agreement_id: agreement.id, application_id: applicationId }} summary="Cancelar acordo" warning="Sem parcelas pagas, as parcelas originais voltam a valer como estavam." button="Cancelar acordo" /></div>}
     {area === "store" && <p className="status-explainer">Acordo feito pela CredMaisPay com o cliente. A loja recebe a mesma parte das parcelas renegociadas, conforme o acordo for pago.</p>}
   </section>;
 }

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { publicOrigin } from "@/lib/public-origin";
 
-const allowedEmailTypes = new Set<EmailOtpType>(["invite", "signup", "email", "recovery", "magiclink"]);
+const allowedEmailTypes = new Set<EmailOtpType>(["invite", "signup", "email", "email_change", "recovery", "magiclink"]);
 
 /**
  * GET never spends a one-time e-mail token: mail scanners and link previews open links before the person does,
@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
   if (!code) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin));
   const { error } = await client.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin));
+  if (url.searchParams.get("email_change") === "1") return NextResponse.redirect(new URL("/entrar?email=confirmado", origin));
   return NextResponse.redirect(new URL("/definir-senha", origin));
 }
 
@@ -43,6 +44,10 @@ export async function POST(request: NextRequest) {
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(tokenHash) || !allowedEmailTypes.has(type)) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
 
   const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
+  if (type === "email_change") {
+    if (error) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
+    return NextResponse.redirect(new URL("/entrar?email=confirmado", origin), 303);
+  }
   if (error) {
     const { data } = await client.auth.getUser();
     if (!data.user) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);

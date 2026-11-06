@@ -106,7 +106,7 @@ export async function saveFieldAgent(formData: FormData) {
     p_phone: field(formData, "phone"), p_rate_bps: rate, p_override_bps: kind.data === "coordinator" ? override : 0,
     p_active: field(formData, "active") !== "false",
   });
-  if (error) redirect(`/operador/rua?erro=${error.message.includes("another panel") ? "outro-painel" : error.message.includes("team change") ? "equipe" : "salvar"}`);
+  if (error) redirect(`/operador/rua?erro=${error.message.includes("explicit reassignment") ? "transferencia" : error.message.includes("another panel") ? "outro-painel" : error.message.includes("team change") ? "equipe" : "salvar"}`);
   if (kind.data === "coordinator") {
     const sellerRate = percentBps(field(formData, "seller_rate").replace("%", ""));
     if (!Number.isFinite(sellerRate) || sellerRate > 3000) redirect("/operador/rua?erro=dados");

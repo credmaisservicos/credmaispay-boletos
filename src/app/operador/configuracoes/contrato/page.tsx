@@ -1,3 +1,6 @@
+import { ActionMenu } from "@/components/action-menu";
+import Link from "next/link";
+import { ContractPreview } from "@/components/operator/contract-preview";
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { ReceiptText, Save } from "lucide-react";
 import { saveContractTemplate } from "@/app/actions/contracts";
@@ -9,9 +12,13 @@ import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const { data: templates, error: loadError } = await client.from("contract_templates").select("version, body, created_at").order("version", { ascending: false }).limit(1);
-  if (loadError) throw new Error("Não foi possível carregar o modelo de contrato.");
-  const template = templates?.[0];
+  const historyPage = Math.min(10000, Math.max(1, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const [{ data: latest, error: loadError }, { data: templates, error: historyError }] = await Promise.all([
+    client.from("contract_templates").select("version, body, created_at").order("version", { ascending: false }).limit(1),
+    client.from("contract_templates").select("version, body, created_at").order("version", { ascending: false }).range((historyPage - 1) * 50, historyPage * 50 - 1),
+  ]);
+  if (loadError || historyError) throw new Error("Não foi possível carregar o modelo de contrato.");
+  const template = latest?.[0];
   return <>
     <SettingsPageHeading section="contrato" />
     {params.contrato && <div className="info-banner" role="status">Modelo de contrato salvo como nova versão. Vale para as vendas concluídas daqui em diante.</div>}
@@ -23,9 +30,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <div className="form-field"><label htmlFor="contract-body">Texto do modelo</label><textarea id="contract-body" name="body" rows={16} defaultValue={template?.body ?? DEFAULT_CONTRACT_TEMPLATE} minLength={50} maxLength={50000} required aria-describedby="contract-body-help" /></div>
         <p className="form-microcopy" id="contract-body-help">Campos preenchidos automaticamente: {CONTRACT_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
         {!template && <p className="decision-error">O texto inicial é só um modelo. Revise com o jurídico antes de salvar e usar com clientes.</p>}
+        <ContractPreview />
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar nova versão do contrato</SettingsSubmitButton></div>
       </SettingsForm>
     </section>
+      <section className="detail-card is-wide mt-3"><h2>Histórico de versões</h2><p>Reutilizar cria uma versão nova. Documentos de vendas já aceitos mantém o texto original.</p>
+        {(templates ?? []).map(item => <div key={item.version} className="action-item"><div><strong>Versão {item.version}</strong><small>{formatDateTime(item.created_at)}</small></div><ActionMenu title={`Versão ${item.version}`}>
+          <details><summary className="disclosure-button">Consultar texto</summary><pre className="whitespace-pre-wrap font-sans text-sm">{item.body}</pre></details>
+          <form action={saveContractTemplate}><input type="hidden" name="body" value={item.body} /><SettingsSubmitButton className="button-secondary">Reutilizar como nova versão</SettingsSubmitButton></form>
+        </ActionMenu></div>)}
+        <nav className="inline-actions" aria-label="Páginas do histórico">{historyPage > 1 && <Link className="button-secondary" href={`?pagina=${historyPage - 1}`}>Versões mais recentes</Link>}{templates?.length === 50 && <Link className="button-secondary" href={`?pagina=${historyPage + 1}`}>Versões anteriores</Link>}</nav>
+      </section>
     </div>
   </>;
 }

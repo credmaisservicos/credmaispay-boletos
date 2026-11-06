@@ -1,7 +1,8 @@
 import { NotificationList } from "@/components/notification-list";
 import { requireStore } from "@/lib/store/context";
 
-export default async function StoreNotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
+export default async function StoreNotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; atualizadas?: string; erro?: string }> }) {
   const { client } = await requireStore(true);
-  return <NotificationList client={client} area="store" onlyUnread={(await searchParams).filtro === "nao-lidas"} />;
+  const params = await searchParams;
+  return <NotificationList client={client} area="store" onlyUnread={params.filtro === "nao-lidas"} archived={params.filtro === "arquivadas"} updated={params.atualizadas === "1"} failed={Boolean(params.erro)} />;
 }

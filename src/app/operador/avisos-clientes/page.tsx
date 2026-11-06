@@ -1,5 +1,7 @@
 import { Megaphone } from "lucide-react";
-import { updateCustomerAnnouncement } from "@/app/actions/operator-edits";
+import { editCustomerAnnouncement, duplicateAnnouncement } from "@/app/actions/admin-management";
+import { ActionMenu } from "@/components/action-menu";
+import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { createCustomerAnnouncement, deleteCustomerAnnouncement } from "@/app/actions/wave5";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote } from "@/components/ui";
@@ -13,7 +15,7 @@ const brDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Ame
 const TONES: Record<string, string> = { info: "Informação", aviso: "Atenção", promo: "Novidade / promoção" };
 
 /** Announcements shown to every customer in the app (home banner and the Avisos screen). */
-export default async function CustomerAnnouncementsPage({ searchParams }: { searchParams: Promise<{ criado?: string; removido?: string; editado?: string; erro?: string }> }) {
+export default async function CustomerAnnouncementsPage({ searchParams }: { searchParams: Promise<{ criado?: string; removido?: string; editado?: string; duplicado?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
   const canEdit = operatorCan(membership.operator_role ?? "admin", "admin");
   const params = await searchParams;
@@ -21,6 +23,7 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
   const now = new Date().toISOString();
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Avisos no app do cliente</h1><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p></div></div>
+    {params.duplicado && <div className="info-banner" role="status">Novo aviso agendado.</div>}
     {params.criado && <div className="info-banner" role="status">Aviso publicado.</div>}
     {params.removido && <div className="info-banner" role="status">Aviso removido.</div>}
     {params.editado && <div className="info-banner" role="status">Aviso atualizado.</div>}
@@ -43,19 +46,21 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";
       return <li key={row.id} className="action-item">
         <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
-        {canEdit && <div className="grid gap-1">
+        {canEdit && <ActionMenu title={row.title}>
           <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
-            <form action={updateCustomerAnnouncement} className="boleto-form">
+            <form action={editCustomerAnnouncement} className="boleto-form">
               <input type="hidden" name="id" value={row.id} />
               <label>Título<input name="title" defaultValue={row.title} required minLength={3} maxLength={120} /></label>
               <label>Texto<textarea name="body" defaultValue={row.body} rows={3} required minLength={3} maxLength={1500} /></label>
+              <label>Tipo<select name="tone" defaultValue={row.tone}>{Object.entries(TONES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
               <label>Mostrar a partir de<input name="visible_from" type="date" defaultValue={brDay(row.visible_from)} required /></label>
               <label>Até (opcional)<input name="visible_until" type="date" defaultValue={row.visible_until ? brDay(row.visible_until) : ""} /></label>
               <button className="button-primary !min-h-9" type="submit">Salvar alterações</button>
             </form>
           </details>
+          <details><summary className="disclosure-button">Duplicar aviso</summary><form action={duplicateAnnouncement} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="customer" value="yes" /><label>Mostrar em (futuro)<input name="visible_from" type="datetime-local" required /></label><p className="form-microcopy">Cria outro aviso agendado, sem copiar a data final anterior.</p><SettingsSubmitButton className="button-secondary">Criar novo aviso</SettingsSubmitButton></form></details>
           <ConfirmAction action={deleteCustomerAnnouncement} hidden={{ id: row.id }} label="Remover" warning="O aviso sai do app de todos os clientes." confirmLabel="Confirmo a remoção do aviso" />
-        </div>}
+        </ActionMenu>}
       </li>;
     })}</ul>
   </div>;

@@ -1,3 +1,4 @@
+import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
@@ -65,14 +66,14 @@ function elapsed(iso: string) {
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string; entrega?: string; transferida?: string }>;
+  searchParams: Promise<{ gestao?: string; erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string; entrega?: string; transferida?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, membership, storeId } = await requireStore();
   const [{ data: application }, query] = await Promise.all([
     // (query keeps every flag; the old names below come from it)
-    client.from("applications").select("id, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
@@ -159,6 +160,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
 
   return <div className="page-content">
+    {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
+    {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
+    {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
+    {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
+    {storeCan(membership,"vender") && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)}/>}
     <div className="page-heading">
       <div>
         <p className="eyebrow flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="table-link no-print" /></p>
@@ -206,7 +212,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
           </form>
         </section>}
-        {(application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
+        {!application.discarded_at && (application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
           <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
           <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
           <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>

@@ -1,13 +1,16 @@
+import { ActionMenu } from "@/components/action-menu";
+import { ConfirmAction } from "@/components/confirm-action";
+import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ProductForm, type EditableProduct, type EditableVariant } from "@/app/loja/produtos/product-form";
 import { requireStore } from "@/lib/store/context";
 
 /** Edit a product or service (store admin). Stock is changed on the stock page, never here. */
-export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aviso?: string }> }) {
+export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aviso?: string; duplicado?: string }> }) {
   const { client, membership, storeId } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
-  const [{ id }, { aviso }] = await Promise.all([params, searchParams]);
+  const [{ id }, { aviso, duplicado }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [{ data: product }, { data: variants }, { data: maxInstallments }] = await Promise.all([
     client.from("store_products").select("id, kind, niche, category, name, brand, sku, barcode, unit, description, price_cents, cost_cents, entry_cents, installment_count, payment_frequency, attributes, track_stock, stock_qty, min_stock, photo_paths")
@@ -19,8 +22,9 @@ export default async function EditProductPage({ params, searchParams }: { params
   const row = { ...product, price_cents: Number(product.price_cents), entry_cents: Number(product.entry_cents), cost_cents: product.cost_cents === null ? null : Number(product.cost_cents), attributes: product.attributes ?? {}, photo_paths: product.photo_paths ?? [] } as EditableProduct;
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Produtos e planos</p><h1>{product.name}</h1><p>Altere os dados, as fotos e as variações. Para entrada, perda ou ajuste de estoque, use Movimentar estoque.</p></div>
-      <div className="inline-actions">{product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}>Movimentar estoque</Link>}<Link className="button-secondary" href="/loja/produtos">Voltar</Link></div></div>
+      <div className="inline-actions"><ActionMenu title="Ações do produto"><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem estoque, movimentos, fotos, SKU ou código de barras." confirmLabel="Criar cópia deste produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Exige ausência de propostas, movimentos e saldo. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></ActionMenu>{product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}>Movimentar estoque</Link>}<Link className="button-secondary" href="/loja/produtos">Voltar</Link></div></div>
     {aviso === "estoque" && <div className="info-banner" role="status">Produto salvo, mas o estoque inicial não entrou. Lance a entrada em Movimentar estoque.</div>}
+    {duplicado && <p className="info-banner" role="status">Cópia criada inativa, sem estoque nem identificadores. Confira os dados e reative pela lista de produtos quando estiver pronta.</p>}
     <ProductForm maxInstallments={Number(maxInstallments ?? 12) || 12} storeId={storeId} product={row} variants={(variants ?? []).map((variant) => ({ ...variant, price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })) as EditableVariant[]} defaultNiche={null} />
   </div>;
 }

@@ -1,3 +1,4 @@
+import { AccessEmailForm } from "@/components/access-email-form";
 import { KeyRound, UserRound } from "lucide-react";
 import { SetPasswordForm } from "@/components/set-password-form";
 import { TwoFactorSettings } from "@/components/two-factor-settings";
@@ -13,13 +14,14 @@ export function AccountPanel({ email, role, storeName, since, factor = null }: {
     <div className="page-heading"><div><p className="eyebrow">Minha conta</p><h1>{email}</h1><p>{ROLE_LABELS[role] ?? role}{storeName ? ` · ${storeName}` : ""}</p></div></div>
     <div className="detail-main">
       <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Para trocar o e-mail ou o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>
         <div className="detail-data-grid">
           <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
           <div className="data-item"><small>Perfil</small><strong>{ROLE_LABELS[role] ?? role}</strong></div>
           {storeName && <div className="data-item"><small>Loja</small><strong>{storeName}</strong></div>}
           {since && <div className="data-item"><small>Acesso desde</small><strong>{since}</strong></div>}
         </div>
+        <AccessEmailForm />
       </section>
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>

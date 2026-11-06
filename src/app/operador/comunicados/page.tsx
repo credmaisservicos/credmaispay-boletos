@@ -1,5 +1,8 @@
+import { editStoreAnnouncement, duplicateAnnouncement } from "@/app/actions/admin-management";
+import { ActionMenu } from "@/components/action-menu";
+import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Megaphone } from "lucide-react";
-import { cancelStoreAnnouncement, updateStoreAnnouncement } from "@/app/actions/operator-edits";
+import { cancelStoreAnnouncement } from "@/app/actions/operator-edits";
 import { createAnnouncement } from "@/app/actions/operator-tools";
 import { CancelForm } from "@/components/cancel-form";
 import { ErrorNote } from "@/components/ui";
@@ -16,9 +19,10 @@ const ERRORS: Record<string, string> = {
 };
 
 /** Announcements to all stores, a segment or one store: panel notice + optional e-mail, with read count. */
-export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string }> }) {
+export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string; duplicado?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
+  const now = new Date().toISOString();
   const [{ data: announcements, error }, { data: stores }] = await Promise.all([
     client.from("store_announcements").select("id, title, body, audience, segment, store_id, created_at, visible_from, notified_at, cancelled_at").order("created_at", { ascending: false }).limit(50),
     client.from("stores").select("id, name, segment").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(500),
@@ -33,6 +37,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Comunicados</h1><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p></div></div>
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}
+    {params.duplicado && <div className="info-banner" role="status">Nova publicação agendada. Leituras e notificações anteriores não foram copiadas.</div>}
     {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
     {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
@@ -56,20 +61,27 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
       {error ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda. Use o formulário acima para avisar as lojas.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
         <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
-          {item.cancelled_at ? <span className="status-pill status-declined">Cancelado em {formatDateTime(item.cancelled_at)}</span> : <div className="mt-1 grid gap-1">
+          {item.cancelled_at ? <span className="status-pill status-declined">Cancelado em {formatDateTime(item.cancelled_at)}</span> : <ActionMenu title={item.title}>
             <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
-              <form action={updateStoreAnnouncement} className="boleto-form">
+              <form action={editStoreAnnouncement} className="boleto-form">
                 <input type="hidden" name="id" value={item.id} />
                 <label>Título<input name="title" defaultValue={item.title} required minLength={3} maxLength={120} /></label>
                 <label>Mensagem<textarea name="body" defaultValue={item.body} rows={4} required minLength={3} maxLength={4000} /></label>
                 {!item.notified_at && <input type="hidden" name="original_from" value={brDateTime(item.visible_from)} />}
                 {!item.notified_at && <label>Publicar em<input name="visible_from" type="datetime-local" defaultValue={brDateTime(item.visible_from)} /></label>}
+                {!item.notified_at && item.visible_from > now && <>
+                  <label>Público<select name="audience" defaultValue={item.audience}><option value="all">Todas as lojas</option><option value="segment">Um segmento</option><option value="store">Uma loja</option></select></label>
+                  <label>Segmento<select name="segment" defaultValue={item.segment ?? ""}><option value="">—</option>{segments.map(key => <option key={key} value={key}>{SEGMENTS[key] ?? key}</option>)}</select></label>
+                  <label>Loja<select name="store_id" defaultValue={item.store_id ?? ""}><option value="">—</option>{(stores ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+                </>}
                 <p className="form-microcopy !m-0">{item.notified_at ? "Já publicado: as lojas veem o texto novo, sem nova notificação." : "Ainda agendado: as lojas são avisadas na data marcada."}</p>
                 <button className="button-primary !min-h-9" type="submit">Salvar alterações</button>
               </form>
             </details>
             <CancelForm action={cancelStoreAnnouncement} hidden={{ id: item.id }} summary="Cancelar comunicado" warning="O comunicado sai do painel das lojas (e, se agendado, não é enviado). Continua aqui no histórico." button="Cancelar comunicado" />
-          </div>}</div>
+          </ActionMenu>}
+          <ActionMenu title={`Duplicar ${item.title}`} label="Nova publicação"><details><summary className="disclosure-button">Duplicar como nova publicação</summary><form action={duplicateAnnouncement} className="boleto-form"><input type="hidden" name="id" value={item.id} /><label>Publicar em (futuro)<input name="visible_from" type="datetime-local" required /></label><p className="form-microcopy">Cria um comunicado agendado com o mesmo texto e público; você pode revisar antes do envio.</p><SettingsSubmitButton className="button-secondary">Criar nova publicação</SettingsSubmitButton></form></details></ActionMenu>
+          </div>
         <span className="count-pill" title="Lojas que leram / lojas que receberam">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
       </li>)}</ul>}
     </section>

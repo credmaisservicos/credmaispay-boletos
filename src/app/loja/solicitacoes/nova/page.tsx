@@ -35,7 +35,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application } = await client.from("applications")
       .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id")
-      .eq("id", retomar)
+      .eq("id", retomar).is("discarded_at",null)
       .maybeSingle();
     if (application && ["draft", "needs_information"].includes(application.status)) {
       const [{ data: customer }, { data: lastDecision }, { data: decision }, { data: documents }] = await Promise.all([

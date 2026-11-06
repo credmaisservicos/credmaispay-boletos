@@ -1,4 +1,7 @@
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
+import { editHoliday } from "@/app/actions/admin-management";
+import { ActionMenu } from "@/components/action-menu";
 import { CalendarOff } from "lucide-react";
 import { addHoliday, removeHoliday } from "@/app/actions/wave2";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -12,6 +15,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const canEdit = operatorCan(membership.operator_role ?? "admin", "admin");
   const params = await searchParams;
   const { data, error: loadError } = await client.from("holidays").select("day, name").gte("day", todayInBrazil(-30)).order("day").limit(200);
+  const { data: history } = await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "holiday").order("created_at", { ascending: false }).limit(100);
   if (loadError) throw new Error("Não foi possível carregar os feriados.");
   return <div className="settings-holidays">
     <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Feriados</h1><p>Usados para avisar a loja quando o 1º vencimento cai em feriado ou fim de semana. Inclua os feriados municipais das cidades das lojas.</p></div></div>
@@ -23,6 +27,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       <div className="form-field"><label htmlFor="holiday-name">Nome do feriado</label><input id="holiday-name" name="name" required minLength={2} maxLength={80} placeholder="Ex.: aniversário da cidade" /></div>
       <SettingsSubmitButton className="button-primary" pendingLabel="Adicionando…"><CalendarOff size={16} aria-hidden="true" />Adicionar feriado</SettingsSubmitButton>
     </SettingsForm>}
-    {(data ?? []).length === 0 ? <p className="status-explainer">Nenhum feriado cadastrado neste período.</p> : <ul className="action-list">{(data ?? []).map((row) => <li key={row.day} className="action-item"><div className="min-w-0"><strong>{formatDay(row.day)}</strong><small>{row.name}</small></div>{canEdit && <ConfirmAction action={removeHoliday} hidden={{ day: row.day }} label="Remover" warning="A loja deixa de ser avisada quando o vencimento cair neste dia." confirmLabel="Confirmo a remoção do feriado" />}</li>)}</ul>}
+    {(data ?? []).length === 0 ? <p className="status-explainer">Nenhum feriado cadastrado neste período.</p> : <ul className="action-list">{(data ?? []).map((row) => <li key={row.day} className="action-item"><div className="min-w-0"><strong>{formatDay(row.day)}</strong><small>{row.name}</small></div>{canEdit && <ActionMenu title={row.name}><details><summary className="disclosure-button">Editar feriado</summary><form action={editHoliday} className="boleto-form"><input type="hidden" name="original_day" value={row.day} /><label>Data<input name="day" type="date" defaultValue={row.day} required /></label><label>Nome<input name="name" defaultValue={row.name} required minLength={2} maxLength={80} /></label><SettingsSubmitButton className="button-primary">Salvar feriado</SettingsSubmitButton></form></details><ConfirmAction action={removeHoliday} hidden={{ day: row.day }} label="Remover" warning="A loja deixa de ser avisada quando o vencimento cair neste dia." confirmLabel="Confirmo a remoção do feriado" /></ActionMenu>}</li>)}</ul>}
+    <AdminManagementHistory entries={(history ?? []) as AdminHistoryEntry[]} />
   </div>;
 }

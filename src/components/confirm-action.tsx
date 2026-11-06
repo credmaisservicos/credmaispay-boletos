@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PendingSubmit } from "@/components/pending-submit";
 
 /**
  * Destructive action behind an explicit confirmation (collapsed form + required checkbox), so a
@@ -19,7 +20,7 @@ export function ConfirmAction({ action, hidden, label, warning, confirmLabel, ch
       <p className="form-microcopy !m-0">{warning}</p>
       {children}
       <label className="cancel-confirm"><input type="checkbox" required /> {confirmLabel}</label>
-      <button className="button-secondary button-danger !min-h-9" type="submit">{label}</button>
+      <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Confirmando…">{label}</PendingSubmit>
     </form>
   </details>;
 }

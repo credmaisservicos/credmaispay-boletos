@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ActionMenu } from "@/components/action-menu";
+import { FinancialForm } from "@/components/billing/financial-form";
+import { reopenReconciliation } from "@/app/actions/financial-management";
 import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
 import { reviewReconciliationItem } from "@/app/actions/reconciliation";
 import { retryStorePayout } from "@/app/actions/payments";
@@ -17,7 +20,7 @@ const ERRORS: Record<string, string> = {
   conferir: "Não foi possível registrar a conferência. Tente de novo.",
 };
 
-export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string }> }) {
+export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
@@ -30,6 +33,11 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const open = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.count ?? 0), 0);
   const rows = (data ?? []) as ReconciliationRow[];
   const shown = kind ? totals.get(kind)?.count ?? rows.length : open;
+  const history = params.historico === "1";
+  const page = Math.max(1, Math.min(10000, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const { data: reviews, error: historyError } = history
+    ? await client.from("reconciliation_reviews").select("id, kind, ref, note, reviewed_by, created_at, reopened_at, reopened_by, reopen_reason").order("created_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
+    : { data: null, error: null };
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Conciliação</h1><p>Dinheiro que entrou ou saiu e não fechou sozinho: pagamentos sem dono, em duplicidade ou abaixo do devido e repasses sem confirmação. Nada aqui muda saldo; confira no extrato do banco e registre o que foi feito.</p></div>
@@ -45,7 +53,22 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       })}
     </section>
 
-    <section className="panel">
+    <nav className="inline-actions mb-4" aria-label="Visão da conciliação"><Link className="button-secondary" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="button-secondary" href="/operador/conciliacao?historico=1" aria-current={history ? "page" : undefined}>Histórico de conferências</Link></nav>
+    {history ? <section className="panel">
+      <div className="panel-header"><div><h2>Histórico de conferências</h2><p>Até 100 por página. Reabrir mantém a conferência anterior e volta a mostrar a exceção se ainda houver pendência na origem.</p></div></div>
+      {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
+      {!historyError && !reviews?.length && <p className="empty-state">Nenhuma conferência nesta página.</p>}
+      {!!reviews?.length && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+        {reviews.slice(0, 100).map((review) => <tr key={review.id}>
+          <td>{formatDateTime(review.created_at)}<small>Responsável: {review.reviewed_by}</small></td>
+          <td>{review.kind === "payment" ? "Pagamento" : "Repasse"}<small><code>{review.ref}</code></small></td>
+          <td>{review.note}</td>
+          <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {review.reopened_by}</small></> : "Conferida"}</td>
+          <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
+        </tr>)}
+      </tbody></table></div>}
+      <nav className="inline-actions p-3" aria-label="Páginas do histórico">{page > 1 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page - 1}`}>Anterior</Link>}{(reviews?.length ?? 0) > 100 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page + 1}`}>Próxima</Link>}</nav>
+    </section> : <section className="panel">
       <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Mostra até 200 por vez."}</p></div><span className="count-pill">{shown}</span></div>
       <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: totals.get(key)?.count ?? 0 }))]} />
       {!error && rows.length === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="table-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
@@ -71,7 +94,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
               : <small className="text-muted">Financeiro confere</small>}</td>
         </tr>)}</tbody>
       </table></div>}
-    </section>
+    </section>}
     <p className="page-footnote">Conferir não move dinheiro: só registra, na auditoria, quem conferiu e o que foi feito (devolução, baixa manual, crédito). Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
   </div>;
 }

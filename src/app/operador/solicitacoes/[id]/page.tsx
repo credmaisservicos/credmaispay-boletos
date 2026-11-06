@@ -1,3 +1,4 @@
+import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -47,13 +48,13 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string }>;
+  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, membership: operatorMembership, user } = await requireOperator();
   const [{ data: application }, query] = await Promise.all([
-    client.from("applications").select("id, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
@@ -100,7 +101,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     ? await client.from("sale_payoffs").select("id, status, original_cents, discount_cents, amount_cents, installment_ids, charge_expires_at, paid_at, paid_amount_cents, created_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(5)
     : { data: [] };
   const { data: agreementInstallments } = agreementRow
-    ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line").eq("agreement_id", agreementRow.id).order("number")
+    ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line, paid_method, payment_version").eq("agreement_id", agreementRow.id).order("number")
     : { data: [] };
   const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
   const { data: policyRow } = await client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
@@ -170,6 +171,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       : settings?.default_addon_rate_bps ?? 1299;
 
   return <div className="page-content">
+    {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
+    {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
+    {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
+    {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
+    {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
     <div className="page-heading">
       <div>
         <p className="eyebrow">{store?.name ?? "Loja"} · {application.protocol}</p>
@@ -305,7 +311,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
-        {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} />}
+        {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} canManage={canFinance} />}
         {sale && (payoffs ?? []).length > 0 && <section className="detail-card">
           <h2>Quitação antecipada (Pix do cliente)</h2>
           <p className="status-explainer">O cliente gera no app. As parcelas futuras saem sem o acréscimo; o repasse da loja (principal) não muda.</p>

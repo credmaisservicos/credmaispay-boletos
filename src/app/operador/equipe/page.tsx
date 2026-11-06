@@ -1,3 +1,4 @@
+import { ActionMenu } from "@/components/action-menu";
 import { ShieldCheck, UserPlus } from "lucide-react";
 import { inviteOperator, setOperatorAccess } from "@/app/actions/operator-team";
 import { resetUserMfa } from "@/app/actions/improvements";
@@ -53,6 +54,8 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
                 <ul className="mt-1 grid gap-0.5 text-[11px] text-muted">{(sessions.get(member.user_id) ?? []).map((session, index) => <li key={index}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}
               {member.mfa_enabled && !self && <div className="mt-1"><ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" /></div>}
               {!self && (sessions.get(member.user_id) ?? []).length > 0 && <div className="mt-1"><ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" /></div>}</div>
+            <ActionMenu title={member.email}>
+            {!self && member.active && !member.last_sign_in_at && <ConfirmAction action={setOperatorAccess} hidden={{ user_id: member.user_id, operator_role: member.operator_role, active: "false" }} label="Cancelar convite" warning="Desativa o acesso deste convite. O histórico é preservado e o link de e-mail não concede acesso ao painel." confirmLabel="Confirmo cancelar o convite" />}
             <form action={setOperatorAccess} className="inline-actions shrink-0">
               <input type="hidden" name="user_id" value={member.user_id} />
               <label className="screen-reader-only" htmlFor={`role-${member.user_id}`}>Papel</label>
@@ -60,7 +63,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
               <label className="screen-reader-only" htmlFor={`active-${member.user_id}`}>Situação</label>
               <select id={`active-${member.user_id}`} name="active" defaultValue={String(member.active)}><option value="true">Ativo</option><option value="false">Desativado</option></select>
               <button className="button-secondary" type="submit">Salvar acesso</button>
-            </form>
+            </form></ActionMenu>
           </li>;
         })}</ul>
       </section>

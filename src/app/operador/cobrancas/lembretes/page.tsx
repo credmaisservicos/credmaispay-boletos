@@ -1,12 +1,16 @@
 import Link from "next/link";
+import { ActionMenu } from "@/components/action-menu";
+import { FinancialForm } from "@/components/billing/financial-form";
+import { manageScheduledNotification } from "@/app/actions/financial-management";
 import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { formatCents, formatDay, formatDateTime } from "@/lib/ui/labels";
+import { formatCents, formatDay, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 
 const STATUS = {
   scheduled: { label: "Programada", tone: "status-pending" },
@@ -24,7 +28,9 @@ const FILTERS = [
 ] as { key: string; label: string; statuses: string[] | null }[];
 
 export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; q?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const today = todayInBrazil();
   const params = await searchParams;
   // Status counts come from the database, so old history never hides new failures.
   const statusCount = (status: string) => client.from("notification_jobs").select("id", { count: "exact", head: true }).eq("status", status);
@@ -34,7 +40,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   };
   const failedCount = counts.failed;
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
-  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, agreement_installment_id, channel, scheduled_on, status, attempts, last_error_code, sent_at, reminder_kind");
+  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, agreement_installment_id, channel, scheduled_on, status, attempts, last_error_code, provider_message_id, sent_at, reminder_kind");
   if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
   // Pending work oldest first; failures, sent and "all" newest first.
   const ascending = filter.key === "programadas" || filter.key === "enviando";
@@ -111,7 +117,15 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{job.attempts} tentativa{job.attempts === 1 ? "" : "s"}</small></td>
             <td className="text-muted">{job.last_error_code ? <code className="text-[11px]">{job.last_error_code}</code> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : "—"}</td>
             <td>{installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="table-link action-control">Abrir carnê</Link>}</td>
-            <td>{job.status === "failed" && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}</td>
+            <td>{canFinance && job.status === "failed" && job.last_error_code !== "delivery_result_unknown" && !job.provider_message_id && !job.sent_at && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reagendar</button></form>}
+              {(job.status === "sending" || job.status === "failed" && (job.last_error_code === "delivery_result_unknown" || job.provider_message_id || job.sent_at)) && <small>Confira o resultado no provedor. Envio incerto não pode ser repetido por aqui; solicite conciliação ao responsável.</small>}
+              {canFinance && job.status === "scheduled" && <ActionMenu>
+                <FinancialForm action={manageScheduledNotification} hidden={{ id: job.id, mode: "reschedule", previous_on: job.scheduled_on }} label="Reagendar" warning="Muda a data deste envio ainda programado. Se o processamento já começou, a alteração será recusada." confirmLabel="Confirmo a nova data do envio">
+                  <label>Data do envio<input name="scheduled_on" type="date" min={today} defaultValue={job.scheduled_on < today ? today : job.scheduled_on} required /></label>
+                </FinancialForm>
+                <FinancialForm action={manageScheduledNotification} hidden={{ id: job.id, mode: "cancel", previous_on: job.scheduled_on }} label="Cancelar envio" warning="Cancela somente este lembrete programado. A dívida e os demais lembretes continuam válidos." confirmLabel="Confirmo o cancelamento deste envio" />
+              </ActionMenu>}
+            </td>
           </tr>;
         })}
       </tbody></table></div>}

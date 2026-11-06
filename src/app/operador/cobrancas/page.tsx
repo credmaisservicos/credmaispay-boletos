@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ActionMenu } from "@/components/action-menu";
+import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { AlertTriangle, CalendarClock, CheckCircle2, Search, WalletCards } from "lucide-react";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
@@ -11,7 +13,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
-type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null; paid_method: string | null };
+type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null; digitable_line: string | null; paid_method: string | null };
 
 const OPEN = "(paid,cancelled)";
 const FILTERS: {
@@ -41,7 +43,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[1];
   const listQuery = () => {
     const where = filter.where;
-    let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, paid_method");
+    let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, paid_method");
     if (storeFilter) query = query.eq("store_id", storeFilter);
     if (where.open) query = query.not("status", "in", OPEN);
     if (where.overdue) query = query.lt("due_on", today);
@@ -127,7 +129,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td role="cell" data-label="Valor" className="finance-amount font-bold">{formatCents(item.amount_cents)}</td>
             <td role="cell" data-label="Situação"><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
             <td role="cell" data-label="Lembretes"><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
-            <td role="cell" data-label="Boleto" className="finance-actions">{href ? <a href={href} target="_blank" rel="noreferrer" className="table-link action-control">Abrir boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : "—"}</td>
+            <td role="cell" data-label="Boleto" className="finance-actions">{href ? <a href={href} target="_blank" rel="noreferrer" className="table-link action-control">Abrir boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></details> : "—"}{canFinance && href && !["paid", "cancelled"].includes(item.status) && <ActionMenu><BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} /></ActionMenu>}</td>
             <td role="cell" data-label="Pagamento" className="finance-actions">{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} /> : <span className="text-muted">Em aberto</span>}</td>
           </tr>;
         })}

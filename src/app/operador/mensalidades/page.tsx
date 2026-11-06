@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { ActionMenu } from "@/components/action-menu";
+import { BoletoCorrection } from "@/components/billing/boleto-correction";
+import { FinancialForm } from "@/components/billing/financial-form";
+import { correctOpenFee } from "@/app/actions/financial-management";
 import { AlertTriangle, CheckCircle2, Clock3, QrCode, ReceiptText, Search } from "lucide-react";
 import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFeeBoleto } from "@/app/actions/fees";
 import { reopenStoreFee } from "@/app/actions/operator-edits";
@@ -36,7 +40,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
 
-  let query = client.from("store_fees").select("id, store_id, kind, reference_month, amount_cents, due_on, status, charge_id, boleto_url, paid_at, paid_method, note");
+  let query = client.from("store_fees").select("id, store_id, kind, reference_month, amount_cents, due_on, status, charge_id, charge_requested_at, boleto_url, digitable_line, paid_at, paid_method, note");
   if (storeFilter) query = query.eq("store_id", storeFilter);
   if (filter.key === "abertas") query = query.eq("status", "open");
   if (filter.key === "atrasadas") query = query.eq("status", "open").lt("due_on", today);
@@ -100,6 +104,13 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
               {fee.boleto_url ? <a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a> : fee.status === "open" && <details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details>}
             </td>
             <td>{fee.status === "open" ? <div className="grid gap-1">
+              {canFinance && <ActionMenu>
+                {fee.boleto_url && <BoletoCorrection kind="fee" id={fee.id} url={fee.boleto_url} line={fee.digitable_line} />}
+                {fee.charge_id || fee.boleto_url || fee.charge_requested_at ? <p className="form-microcopy">Valor e vencimento exigem substituição da cobrança: confira a emissão e o cancelamento no banco com o financeiro antes de gerar outra fatura. Não alteramos uma cobrança emitida por aqui.</p> : <FinancialForm action={correctOpenFee} hidden={{ id: fee.id, previous_amount: String(fee.amount_cents), previous_due_on: fee.due_on }} label="Corrigir valor ou vencimento" warning="Corrige esta fatura aberta sem cobrança emitida. Os valores anteriores ficam na auditoria. Pode afetar o prazo de bloqueio por setup em atraso." confirmLabel="Conferi os dados e confirmo a correção da fatura">
+                  <label>Valor (R$)<input name="amount" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" defaultValue={(Number(fee.amount_cents) / 100).toFixed(2).replace(".", ",")} required /></label>
+                  <label>Vencimento<input name="due_on" type="date" defaultValue={fee.due_on} required /></label>
+                </FinancialForm>}
+              </ActionMenu>}
               <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Dar baixa</summary><form action={markStoreFeePaid} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label><label>Observação<input name="note" maxLength={300} /></label><label className="cancel-confirm"><input type="checkbox" required /> Confirmo que o valor entrou na conta</label><button className="button-primary !min-h-9" type="submit">Confirmar</button></form></details>
               <CancelForm action={cancelStoreFee} hidden={{ fee_id: fee.id }} summary="Cancelar" warning="A fatura deixa de ser cobrada (ex.: isenção combinada com a loja)." button="Cancelar mensalidade" />
             </div> : fee.status === "paid" && fee.paid_method === "manual" && canFinance ? <ConfirmAction action={reopenStoreFee} hidden={{ fee_id: fee.id }} label="Reabrir" warning="Desfaz a baixa manual feita por engano: a mensalidade volta a ficar em aberto. Fica registrado na auditoria." confirmLabel="Confirmo que o pagamento não entrou">

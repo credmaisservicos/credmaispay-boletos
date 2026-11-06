@@ -1,3 +1,4 @@
+import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BarChart3, EyeOff, UserPlus } from "lucide-react";
@@ -61,10 +62,10 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                   <button className="table-link" type="submit">Salvar perfil</button></form>}
                 <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">{member.display_name ? "Mudar nome" : "Dar um nome"}</summary><form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><input name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} placeholder="Nome" aria-label="Nome" required /><button className="table-link" type="submit">Salvar nome</button></form></details>
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><button className="table-link" type="submit">Reenviar convite</button></form>}</div>
-              {!self && <div className="inline-actions shrink-0"><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
+              {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
-                ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" />
-                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}</div>}
+                ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label={pending ? "Cancelar convite" : "Desativar"} warning={pending ? "Desativa o acesso deste convite. O link de e-mail não concede acesso à loja." : "O acesso desta pessoa é bloqueado na hora."} confirmLabel={pending ? "Confirmo cancelar o convite" : "Confirmo a desativação"} />
+                : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar</button></form>)}</ActionMenu>}
             </li>;
           })}
         </ul>

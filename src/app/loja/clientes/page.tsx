@@ -1,3 +1,4 @@
+import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
 import { Download, FilePlus2, Search, UserRound } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
@@ -17,7 +18,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const neighborhoodKey = (value: string | null) => (value ?? "").trim().toLocaleLowerCase("pt-BR");
   const bairro = neighborhoodKey(params.bairro ?? "").slice(0, 100);
   const minSpentCents = /^\d{1,9}([.,]\d{1,2})?$/.test(params.valor ?? "") ? Math.round(Number(params.valor!.replace(",", ".")) * 100) : null;
-  const filter = ["atraso", "recorrentes", "aniversario", "aniversario_hoje", "inativos", "lembretes"].includes(params.filtro ?? "") ? params.filtro! : "";
+  const filter = ["atraso", "recorrentes", "aniversario", "aniversario_hoje", "inativos", "lembretes", "arquivados"].includes(params.filtro ?? "") ? params.filtro! : "";
   const birthday = filter === "aniversario" || filter === "aniversario_hoje";
   const PAGE = 50;
   type CustomerRow = { id: string; full_name: string; cpf: string; phone: string; neighborhood: string | null; city: string | null; created_at: string; birth_date: string | null; purchase_count: number; spent_cents: number; is_late: boolean; last_status: string | null; last_at: string | null; application_count: number; total_count: number };
@@ -28,6 +29,10 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     client.rpc("store_customer_neighborhoods", { p_store_id: storeId }),
   ]);
   const rows = (list ?? []) as CustomerRow[];
+  const { data: actionStates, error: actionStatesError } = rows.length && storeCan(membership, "vender")
+    ? await client.from("customers").select("id, archived_at").in("id", rows.map((row) => row.id))
+    : { data: [], error: null };
+  const archivedById = new Map((actionStates ?? []).map((row) => [String(row.id), Boolean(row.archived_at)]));
   const total = Number(rows[0]?.total_count ?? 0);
   const lateCount = Number((lateList as CustomerRow[] | null)?.[0]?.total_count ?? 0);
   const neighborhoods = ((hoods ?? []) as { neighborhood: string }[]).map((row) => row.neighborhood);
@@ -37,7 +42,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
+      <div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/clientes/novo">Cadastrar cliente</Link>}<Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja, em ordem alfabética</p></div><span className="count-pill">{total}</span></div>
       <form method="get" className="search-form" role="search">
@@ -53,7 +58,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         <button className="button-secondary" type="submit">Aplicar</button></div></details>
         {(rawQuery || bairro || minSpentCents !== null) && <Link className="button-secondary" href={params.filtro ? `/loja/clientes?filtro=${encodeURIComponent(params.filtro)}` : "/loja/clientes"}>Limpar</Link>}
       </form>
-      <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{lateCount}</span></Link><Link className="filter-chip" href={link({ filtro: "aniversario_hoje", pagina: "" })} aria-current={params.filtro === "aniversario_hoje" ? "true" : undefined}>Aniversário hoje</Link><Link className="filter-chip" href={link({ filtro: "aniversario", pagina: "" })} aria-current={params.filtro === "aniversario" ? "true" : undefined}>Aniversariantes do mês</Link><Link className="filter-chip" href={link({ filtro: "lembretes", pagina: "" })} aria-current={params.filtro === "lembretes" ? "true" : undefined}>Com lembrete</Link><Link className="filter-chip" href={link({ filtro: "inativos", pagina: "" })} aria-current={params.filtro === "inativos" ? "true" : undefined}>Sem compra há 6 meses</Link></nav>
+      <nav className="chip-row" aria-label="Filtros"><Link className="filter-chip" href={link({ filtro: "arquivados", pagina: "" })} aria-current={params.filtro === "arquivados" ? "true" : undefined}>Arquivados</Link><Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!params.filtro ? "true" : undefined}>Todos</Link><Link className="filter-chip" href={link({ filtro: "recorrentes", pagina: "" })} aria-current={params.filtro === "recorrentes" ? "true" : undefined}>Recorrentes</Link><Link className="filter-chip" href={link({ filtro: "atraso", pagina: "" })} aria-current={params.filtro === "atraso" ? "true" : undefined}>Com parcela em atraso <span className="chip-count">{lateCount}</span></Link><Link className="filter-chip" href={link({ filtro: "aniversario_hoje", pagina: "" })} aria-current={params.filtro === "aniversario_hoje" ? "true" : undefined}>Aniversário hoje</Link><Link className="filter-chip" href={link({ filtro: "aniversario", pagina: "" })} aria-current={params.filtro === "aniversario" ? "true" : undefined}>Aniversariantes do mês</Link><Link className="filter-chip" href={link({ filtro: "lembretes", pagina: "" })} aria-current={params.filtro === "lembretes" ? "true" : undefined}>Com lembrete</Link><Link className="filter-chip" href={link({ filtro: "inativos", pagina: "" })} aria-current={params.filtro === "inativos" ? "true" : undefined}>Sem compra há 6 meses</Link></nav>
       {filter === "lembretes" && <p className="status-explainer px-4">Clientes com lembrete aberto nas notas (“Lembrar em”). Abra o cliente e marque como feito depois do contato.</p>}
       {(birthday || params.filtro === "inativos") && <p className="status-explainer px-4">{birthday ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
       {error && <ErrorNote>Não foi possível carregar os clientes.</ErrorNote>}
@@ -61,7 +66,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         ? <div className="empty-state"><p>Nenhum cliente encontrado. Se for a primeira compra, faça uma nova solicitação.</p><Link href="/loja/solicitacoes/nova" className="button-primary mt-4"><FilePlus2 size={14} /> Nova solicitação</Link></div>
         : filter || bairro || minSpentCents !== null
           ? <div className="empty-state"><p>Nenhum cliente neste filtro.</p><Link href="/loja/clientes" className="button-secondary mt-3">Ver todos os clientes</Link></div>
-          : <div className="empty-state"><p>Nenhum cliente cadastrado ainda. Eles aparecem ao enviar a primeira solicitação, ou importe a sua lista de clientes.</p><div className="inline-actions mt-4 justify-center"><Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link><Link href="/loja/clientes/importar" className="button-secondary">Importar planilha</Link></div></div>)}
+          : <div className="empty-state"><p>Nenhum cliente cadastrado ainda. Cadastre um cliente ou importe a sua lista de clientes.</p><div className="inline-actions mt-4 justify-center"><Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link><Link href="/loja/clientes/importar" className="button-secondary">Importar planilha</Link></div></div>)}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[720px]">
         <thead><tr><th>Cliente</th><th>Contato</th><th>Propostas</th><th>Última proposta</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((customer) => {
@@ -71,7 +76,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
             <td>{hidePhone(customer.phone)}<small>{[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}{(birthday || params.filtro === "inativos") && customer.phone.replace(/\D/g, "").length >= 10 ? <> · <a className="table-link" target="_blank" rel="noreferrer" href={`https://wa.me/55${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! A ${storeName} preparou uma condição especial para você comprar no crediário este mês. Passe aqui!` : `Olá, ${customer.full_name.split(" ")[0]}! Sentimos sua falta na ${storeName}. Temos novidades e você pode comprar no crediário de novo. Quer ver?`)}`}>WhatsApp</a></> : null}</small></td>
             <td>{info?.count ?? 0}</td>
             <td>{info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
-            <td className="text-right"><Link href={`/loja/clientes/${customer.id}`} className="table-link action-control">Ver cliente</Link></td>
+            <td className="text-right"><div className="inline-actions"><Link href={`/loja/clientes/${customer.id}`} className="table-link action-control">Ver cliente</Link>{storeCan(membership,"vender") && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}/>}</div></td>
           </tr>;
         })}</tbody>
       </table></div>}

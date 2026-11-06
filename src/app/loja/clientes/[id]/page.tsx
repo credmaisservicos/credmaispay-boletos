@@ -1,3 +1,7 @@
+import { CustomerManagementMenu } from "@/components/customer-management-menu";
+import { updateCustomerReference } from "@/app/actions/customer-management";
+import { ActionMenu } from "@/components/action-menu";
+import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Star, UserRound } from "lucide-react";
@@ -12,12 +16,12 @@ const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Côn
 const NOTE_KINDS: Record<string, string> = { nota: "Nota", ligacao: "Ligação", whatsapp: "WhatsApp", visita: "Visita à loja", retorno: "Retornar contato" };
 
 /** Customer file for the store: registration, financial summary, purchases and history (this store only). */
-export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nota?: string; etiquetas?: string; referencia?: string; erro?: string }> }) {
+export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, storeId, storeName, user, membership } = await requireStore();
-  const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at")
+  const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
   if (!customer) notFound();
   const [{ data: notes }, { data: tagRow }, { data: references }] = await Promise.all([
@@ -31,6 +35,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <div className="page-heading">
       <div><p className="eyebrow">Cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
       <div className="inline-actions">
+        {storeCan(membership,"vender") && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
         <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
         {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
         {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><Phone size={14} /> Ligar</a>}
@@ -38,8 +43,11 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>
       </div>
     </div>
+    {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
+    {query.cadastro && <p className="info-banner" role="status">Cadastro atualizado.</p>}
+    {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <section className="detail-card mb-3">
-      <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Atualizados a cada nova solicitação.</p>
+      <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
       <div className="detail-data-grid">
         <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
         <Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} /><Data label="Profissão" value={customer.occupation ?? "—"} />
@@ -91,8 +99,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <section className="detail-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
-        <details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></li>)}</ul>
-      {(references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
+        {storeCan(membership,"vender") && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></ActionMenu>}</li>)}</ul>
+      {storeCan(membership,"vender") && (references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
         <input type="hidden" name="customer_id" value={customer.id} />
         <input name="name" required minLength={2} maxLength={120} placeholder="Nome" aria-label="Nome da referência" />
         <input name="phone" required inputMode="tel" maxLength={16} placeholder="Telefone com DDD" aria-label="Telefone da referência" />

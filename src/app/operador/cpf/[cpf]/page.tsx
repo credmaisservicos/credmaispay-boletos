@@ -1,3 +1,6 @@
+import { updateCustomerReference } from "@/app/actions/customer-management";
+import { ActionMenu } from "@/components/action-menu";
+import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { linkCpf, unlinkCpf } from "@/app/actions/compliance";
@@ -15,14 +18,14 @@ import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 /** Read-only view of one CPF across every store: requests, sales, open balance and restrictions. */
-export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ limite?: string; preaprovado?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
+export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ cadastro?: string; referencia?: string; limite?: string; preaprovado?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
   if (cpf.length !== 11) notFound();
   const { client, membership, user } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const [{ data: customers }, { data: restriction }, { data: limit }, { data: preapproval }] = await Promise.all([
-    client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at").eq("cpf", cpf),
+    client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at, archived_at").eq("cpf", cpf),
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", cpf).is("removed_at", null).maybeSingle(),
     client.from("cpf_credit_limits").select("limit_cents, reason, set_at").eq("cpf", cpf).maybeSingle(),
     client.from("cpf_preapprovals").select("id, amount_cents, max_installments, valid_until, note, created_at").eq("cpf", cpf).is("revoked_at", null).maybeSingle(),
@@ -33,7 +36,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     client.from("operator_customer_notes").select("id, body, created_at, created_by").eq("cpf", cpf).order("created_at", { ascending: false }).limit(50),
     client.from("operator_customer_tags").select("tags").eq("cpf", cpf).maybeSingle(),
     client.from("contact_optouts").select("channel, reason").eq("cpf", cpf),
-    customerIds.length ? client.from("customer_references").select("id, name, phone, relation").in("customer_id", customerIds).order("created_at") : Promise.resolve({ data: [] as { id: string; name: string; phone: string; relation: string }[] }),
+    customerIds.length ? client.from("customer_references").select("id, customer_id, name, phone, relation").in("customer_id", customerIds).order("created_at") : Promise.resolve({ data: [] as { id: string; customer_id: string; name: string; phone: string; relation: string }[] }),
   ]);
   const blockedChannels = new Set((optouts ?? []).map((row) => row.channel));
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", (customers ?? []).map((row) => row.store_id));
@@ -44,7 +47,11 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const links = await loadCpfLinks(client, cpf);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Ficha do cliente · todas as lojas</p><h1>{name}</h1><p>{formatCpf(cpf)} · somente leitura. A decisão de crédito continua manual em cada solicitação.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Ficha do cliente · todas as lojas</p><h1>{name}</h1><p>{formatCpf(cpf)}. A decisão de crédito continua manual em cada solicitação.</p></div></div>
+    {query.referencia && <p className="info-banner" role="status">Referência atualizada.</p>}
+    {query.erro === "referencia" && <p className="form-error" role="alert">Não foi possível salvar a referência. Confira nome, telefone com DDD e relação.</p>}
+    {query.cadastro && <p className="info-banner" role="status">Cadastro atualizado.</p>}
+    {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de vínculos e histórico de acesso.</p>}
     {query.limite && <div className="info-banner" role="status">Limite de crédito atualizado.</div>}
     {query.preaprovado && <div className="info-banner" role="status">{query.preaprovado === "revogado" ? "Pré-aprovação revogada." : "Pré-aprovação salva."}</div>}
     {query.erro === "preaprovado" && <div className="form-error" role="alert">Não foi possível salvar a pré-aprovação. Confira o valor (mínimo R$ 1,00), as parcelas (1 a 24) e a validade (de hoje até 1 ano).</div>}
@@ -87,8 +94,8 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     <div className="settings-columns mb-3">
         <section className="detail-card">
           <h2>Cadastros</h2><p>Dados informados por cada loja.</p>
-          <ol className="timeline">{(customers ?? []).map((row) => <li key={row.id}><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDay(row.created_at.slice(0, 10))}</small><span>{row.phone} · {row.email} · {[row.city, row.state].filter(Boolean).join("/")}</span></li>)}</ol>
-          {(references ?? []).length > 0 && <><h3 className="mt-3 text-sm font-semibold">Contatos de referência</h3><ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{ref.relation} · {ref.phone}</small></div></li>)}</ul></>}
+          <ol className="timeline">{(customers ?? []).map((row) => <li key={row.id}><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDay(row.created_at.slice(0, 10))}</small><span>{row.phone} · {row.email} · {[row.city, row.state].filter(Boolean).join("/")}{row.archived_at ? " · arquivado na loja" : ""}</span>{canCredit && <CustomerManagementMenu id={row.id} archived={Boolean(row.archived_at)} operator/>}</li>)}</ol>
+          {(references ?? []).length > 0 && <><h3 className="mt-3 text-sm font-semibold">Contatos de referência</h3><ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{ref.relation} · {ref.phone}</small></div>{canCredit && <ActionMenu title="Ações da referência"><details><summary className="table-link disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={ref.customer_id}/><label>Nome<input name="name" required minLength={2} maxLength={120} defaultValue={ref.name}/></label><label>Telefone com DDD<input name="phone" type="tel" required maxLength={18} defaultValue={ref.phone}/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{[["familiar","Familiar"],["conjuge","Cônjuge"],["amigo","Amigo(a)"],["trabalho","Trabalho"],["vizinho","Vizinho(a)"],["outro","Outro"]].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details></ActionMenu>}</li>)}</ul></>}
         </section>
         <section className="detail-card">
           <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>

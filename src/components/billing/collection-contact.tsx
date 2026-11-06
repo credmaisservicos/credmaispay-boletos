@@ -1,4 +1,7 @@
 import { PhoneCall } from "lucide-react";
+import { ActionMenu } from "@/components/action-menu";
+import { FinancialForm } from "@/components/billing/financial-form";
+import { changeCollectionPromise } from "@/app/actions/financial-management";
 import { closeCollectionPromise } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CollectionContactFields } from "@/components/operator/collection-contact-form";
@@ -31,15 +34,19 @@ export function contactSummary(contact: CollectionContact) {
 
 /** Finance marks an open promise as kept or cancels it (the database re-checks the role). */
 export function PromiseActions({ contact, returnTo }: { contact: CollectionContact; returnTo: string }) {
-  if (!isOpenPromise(contact)) return null;
-  return <div className="inline-actions">
+  if (!contact.promised_on) return null;
+  const correction = <FinancialForm action={changeCollectionPromise} hidden={{ id: contact.id, mode: isOpenPromise(contact) ? "edit" : "reopen", previous_due_on: contact.promised_on, previous_status: contact.promise_status ?? "open" }} label={isOpenPromise(contact) ? "Corrigir data" : "Reabrir promessa"} warning="Preserva o contato e registra a data e situação anteriores na auditoria. A promessa aberta volta à agenda e pode gerar alerta de atraso." confirmLabel="Confirmo a atualização da promessa ou retorno">
+    <label>Nova data<input name="due_on" type="date" required defaultValue={contact.promised_on} /></label>
+  </FinancialForm>;
+  if (!isOpenPromise(contact)) return <ActionMenu>{correction}</ActionMenu>;
+  return <ActionMenu>{correction}
     <ConfirmAction action={closeCollectionPromise} hidden={{ contact_id: contact.id, status: "kept", return_to: returnTo }} label="Promessa cumprida" warning="A promessa sai da agenda e não gera mais alerta de promessa quebrada." confirmLabel="Confirmo que a promessa foi cumprida">
       <label>Observação (opcional)<input name="reason" maxLength={300} /></label>
     </ConfirmAction>
     <ConfirmAction action={closeCollectionPromise} hidden={{ contact_id: contact.id, status: "cancelled", return_to: returnTo }} label="Cancelar promessa" warning="A promessa sai da agenda e não gera mais alerta. O contato continua no histórico." confirmLabel="Confirmo o cancelamento da promessa">
       <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label>
     </ConfirmAction>
-  </div>;
+  </ActionMenu>;
 }
 
 /** Finance/admin records a manual collection contact (the database re-checks the role). */

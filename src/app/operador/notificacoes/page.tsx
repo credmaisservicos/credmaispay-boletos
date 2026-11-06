@@ -1,7 +1,8 @@
 import { NotificationList } from "@/components/notification-list";
 import { requireOperator } from "@/lib/operator/context";
 
-export default async function OperatorNotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
+export default async function OperatorNotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; atualizadas?: string; erro?: string }> }) {
   const { client } = await requireOperator();
-  return <NotificationList client={client} area="operator" onlyUnread={(await searchParams).filtro === "nao-lidas"} />;
+  const params = await searchParams;
+  return <NotificationList client={client} area="operator" onlyUnread={params.filtro === "nao-lidas"} archived={params.filtro === "arquivadas"} updated={params.atualizadas === "1"} failed={Boolean(params.erro)} />;
 }

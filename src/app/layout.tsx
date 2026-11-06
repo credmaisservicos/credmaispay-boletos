@@ -4,6 +4,7 @@ import { ThemeSync } from "@/components/theme-sync";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
 import "./globals.css";
 import "@/styles/action-controls.css";
+import "@/styles/record-actions.css";
 
 export const metadata: Metadata = {
   title: "CredMaisPay Boletos",
