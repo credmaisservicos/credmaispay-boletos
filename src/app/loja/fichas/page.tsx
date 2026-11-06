@@ -53,11 +53,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     buildQuery(page), client.from("store_page_visits").select("source, visits").eq("store_id", storeId).gte("day", daysAgo(30)),
   ]);
   let { data, error, count } = initial;
-  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
-  if (!error && page > pages) {
-    page = pages;
+  let pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
+  if (page > 1 && ((!error && page > pages) || error?.code === "PGRST103")) {
+    page = error ? 1 : pages;
     const last = await buildQuery(page);
     data = last.data; error = last.error; count = last.count;
+    pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   }
   const rows = (data ?? []) as PreApplication[];
   const link = (extra: Record<string, string>) => {
