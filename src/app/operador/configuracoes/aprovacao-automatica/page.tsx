@@ -1,13 +1,11 @@
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Save, Sparkles } from "lucide-react";
 import { saveAutoApproval } from "@/app/actions/flow";
-import { requireOperatorPermission } from "@/lib/operator/context";
+import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const { client } = await requireOperatorPermission("admin");
-  const { data: settings, error: loadError } = await client.from("platform_settings").select("auto_approve_enabled, auto_approve_max_cents, auto_approve_min_paid").eq("singleton", true).maybeSingle();
-  if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
+  const settings = await readPrivatePlatformSettings("approval");
   const params = await searchParams;
   return <>
     <SettingsPageHeading section="aprovacao-automatica" />

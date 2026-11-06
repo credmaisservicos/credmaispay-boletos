@@ -1,18 +1,10 @@
 import Link from "next/link";
 import { Files, LockKeyhole, ShieldCheck } from "lucide-react";
-import { requireOperatorPermission } from "@/lib/operator/context";
-import { isPreviewMode } from "@/lib/preview/client";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading } from "../settings-page-heading";
 
 export default async function SettingsPage() {
-  const { client: sessionClient } = await requireOperatorPermission("admin");
-  // This restricted column has no authenticated SELECT grant; authorize before using the server client.
-  const client = await isPreviewMode() ? sessionClient : createSupabaseAdminClient();
-  if (!client) throw new Error("Não foi possível carregar as regras de privacidade.");
-  const { data: settings, error: loadError } = await client.from("platform_settings")
-    .select("lgpd_retention_years").eq("singleton", true).maybeSingle();
-  if (loadError || !settings) throw new Error("Não foi possível carregar as regras de privacidade.");
+  const settings = await readPrivatePlatformSettings("privacy");
   const retentionYears = settings.lgpd_retention_years;
 
   return <>

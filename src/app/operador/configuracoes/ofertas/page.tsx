@@ -1,15 +1,13 @@
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Save, Handshake } from "lucide-react";
 import { saveAgreementOfferRules } from "@/app/actions/ux-payments";
-import { requireOperatorPermission } from "@/lib/operator/context";
+import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const { client } = await requireOperatorPermission("admin");
-  const { data: settings, error: loadError } = await client.from("platform_settings").select("agreement_offers_enabled, agreement_offer_max_installments, agreement_offer_min_part_cents, agreement_offer_max_overdue_days, agreement_offer_discount_bps").eq("singleton", true).maybeSingle();
-  if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
+  const settings = await readPrivatePlatformSettings("offers");
   const params = await searchParams;
   return <>
     <SettingsPageHeading section="ofertas" />

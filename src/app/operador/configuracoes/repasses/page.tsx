@@ -1,13 +1,11 @@
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Save, Banknote } from "lucide-react";
 import { savePayoutBatching } from "@/app/actions/ux-payments";
-import { requireOperatorPermission } from "@/lib/operator/context";
+import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const { client } = await requireOperatorPermission("admin");
-  const { data: settings, error: loadError } = await client.from("platform_settings").select("payout_daily_batch, payout_batch_min_cents").eq("singleton", true).maybeSingle();
-  if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
+  const settings = await readPrivatePlatformSettings("payouts");
   const params = await searchParams;
   return <>
     <SettingsPageHeading section="repasses" />
