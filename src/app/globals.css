@@ -1659,7 +1659,7 @@ html[data-theme="dark"] :is(.analysis-facts div, .capp-grid > div, .capp-doc-lis
 html[data-theme="dark"] :is(.info-banner) { background: #142338; color: #cfe0ff; border-color: #24426b; }
 html[data-theme="dark"] .capp-hero { box-shadow: none; }
 html[data-theme="dark"] img[src*="credmaispay.png"] { filter: brightness(1.8) saturate(.9); }
-html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
+html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
 
 html[data-theme="contrast"] {
   --canvas: #ffffff; --surface: #ffffff; --surface-soft: #ffffff; --ink: #000000; --muted: #1f1f1f; --line: #000000; --brand: #0033cc;
