@@ -4,6 +4,7 @@ import { BureauError, bureauConfigured, createBureauConsultation, getBureauConsu
 import { bureauStorePrice } from "@/lib/bureau/items";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isPreviewMode } from "@/lib/preview/client";
 
 export type PendingConsultation = {
   id: string; provider_id: string | null; items: string[]; item_prices: Record<string, { provider: number; store: number }>; created_at: string; status: string;
@@ -94,7 +95,7 @@ export async function refreshConsultation(admin: SupabaseClient, row: PendingCon
 export async function refreshOwnConsultation(client: SupabaseClient, id: string) {
   const { data: row } = await client.from("bureau_consultations").select(PENDING_COLUMNS).eq("id", id).maybeSingle<PendingConsultation>();
   if (!row) return null;
-  if (row.status !== "processando" || !bureauConfigured()) return row.status;
+  if (row.status !== "processando" || !bureauConfigured() || await isPreviewMode()) return row.status;
   const admin = createSupabaseAdminClient();
   return admin ? refreshConsultation(admin, row) : row.status;
 }
@@ -104,17 +105,19 @@ export async function refreshOwnConsultation(client: SupabaseClient, id: string)
  * only, no user data), then reads it with the caller's session, with the markup. Falls back to the last cached prices.
  */
 export async function loadBureauCatalog(client: SupabaseClient) {
-  const admin = createSupabaseAdminClient();
+  const preview = await isPreviewMode();
+  const admin = preview ? null : createSupabaseAdminClient();
   if (admin) await syncBureauCatalog(admin);
-  const [{ data: items }, { data: settings }] = await Promise.all([
+  const [{ data: items, error: itemsError }, { data: settings, error: settingsError }] = await Promise.all([
     client.from("bureau_items").select("code, name, price_cents, documents, requires_cep, updated_at").eq("active", true).order("price_cents"),
     client.from("platform_settings").select("bureau_markup_bps, bureau_store_enabled, bureau_default_items, bureau_quick_items, bureau_full_items").eq("singleton", true).maybeSingle(),
   ]);
   const markupBps = Number(settings?.bureau_markup_bps ?? 5000);
-  const list = (items ?? []).map((item) => ({ ...item, price_cents: Number(item.price_cents), store_cents: bureauStorePrice(Number(item.price_cents), markupBps) }));
+  const loadError = Boolean(itemsError || settingsError || !settings);
+  const list = (loadError ? [] : items ?? []).map((item) => ({ ...item, price_cents: Number(item.price_cents), store_cents: bureauStorePrice(Number(item.price_cents), markupBps) }));
   const updatedAt = list.map((item) => item.updated_at).sort().at(-1) ?? null;
-  return { items: list, markupBps, storeEnabled: settings?.bureau_store_enabled !== false, defaultItems: (settings?.bureau_default_items ?? []) as string[],
-    bundles: [{ name: "Análise rápida", items: (settings?.bureau_quick_items ?? []) as string[] }, { name: "Completa", items: (settings?.bureau_full_items ?? []) as string[] }], updatedAt, configured: bureauConfigured() };
+  return { items: list, markupBps, loadError, preview, storeEnabled: !loadError && settings?.bureau_store_enabled !== false, defaultItems: (settings?.bureau_default_items ?? []) as string[],
+    bundles: [{ name: "Análise rápida", items: (settings?.bureau_quick_items ?? []) as string[] }, { name: "Completa", items: (settings?.bureau_full_items ?? []) as string[] }], updatedAt, configured: bureauConfigured() && !preview };
 }
 
 export { PENDING_COLUMNS };

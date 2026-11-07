@@ -2,24 +2,27 @@ import Link from "next/link";
 import { BureauPoller } from "@/components/bureau/poller";
 import { BUREAU_STATUS, maskDocument } from "@/lib/bureau/items";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { isPreviewMode } from "@/lib/preview/client";
 
 export type BureauRow = { id: string; document: string; document_type: string; items: string[]; status: string; charged_cents: number; refunded_cents: number; created_at: string };
 
 /** Store list of consultations: document masked except the last digits, net cost, status (pending ones refresh). */
-export function BureauHistory({ rows }: { rows: BureauRow[] }) {
+export async function BureauHistory({ rows }: { rows: BureauRow[] }) {
   if (!rows.length) return <p className="empty-state">Nenhuma consulta ainda.</p>;
+  const preview = await isPreviewMode();
   return <div className="overflow-x-auto px-3 pb-3">
-    <BureauPoller ids={rows.filter((row) => row.status === "processando").map((row) => row.id)} />
-    <table className="data-table min-w-[600px]">
-      <thead><tr><th>Data</th><th>Documento</th><th>Itens</th><th>Custo</th><th>Situação</th></tr></thead>
+    {!preview && <BureauPoller ids={rows.filter((row) => row.status === "processando").map((row) => row.id)} />}
+    <table className="data-table store-cards">
+      <thead><tr><th>Data</th><th>Documento</th><th>Itens</th><th>Custo líquido</th><th>Situação</th><th>Ações</th></tr></thead>
       <tbody>{rows.map((row) => {
         const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
         return <tr key={row.id}>
-          <td><Link className="table-link" href={`/loja/consultas/${row.id}`}>{formatDateTime(row.created_at)}</Link></td>
-          <td>{row.document_type.toUpperCase()} {maskDocument(row.document)}</td>
-          <td className="text-muted">{row.items.length}</td>
-          <td className="font-bold">{formatCents(Number(row.charged_cents) - Number(row.refunded_cents))}{Number(row.refunded_cents) > 0 && <small className="block text-muted">estorno {formatCents(Number(row.refunded_cents))}</small>}</td>
-          <td><span className={`status-pill ${tone}`}>{label}</span></td>
+          <td data-label="Data">{formatDateTime(row.created_at)}</td>
+          <td data-label="Documento">{row.document_type.toUpperCase()} {maskDocument(row.document)}</td>
+          <td data-label="Itens" className="text-muted">{row.items.length}</td>
+          <td data-label="Custo líquido" className="font-bold">{formatCents(Number(row.charged_cents) - Number(row.refunded_cents))}{Number(row.refunded_cents) > 0 && <small className="block text-muted">Estorno {formatCents(Number(row.refunded_cents))}</small>}</td>
+          <td data-label="Situação"><span className={`status-pill ${tone}`}>{label}</span></td>
+          <td data-label="Ações"><Link className="button-secondary" href={`/loja/consultas/${row.id}`}>Abrir consulta</Link></td>
         </tr>;
       })}</tbody>
     </table>

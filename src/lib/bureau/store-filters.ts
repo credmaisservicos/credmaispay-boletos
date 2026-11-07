@@ -1,0 +1,32 @@
+import { BUREAU_STATUS } from "@/lib/bureau/items";
+import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
+import { isFutureInstant } from "@/lib/ui/labels";
+
+export const CREDIT_LEDGER_KINDS: Record<string, string> = { topup: "Recarga", consulta: "Consulta", estorno: "Estorno", ajuste: "Ajuste CredMaisPay" };
+
+export function readBureauHistoryFilters(params: { situacao?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string }) {
+  const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);
+  return {
+    status: Object.hasOwn(BUREAU_STATUS, params.situacao ?? "") ? params.situacao! : "",
+    document: ["cpf", "cnpj"].includes(params.documento ?? "") ? params.documento! : "",
+    kind: Object.hasOwn(CREDIT_LEDGER_KINDS, params.tipo ?? "") ? params.tipo! : "",
+    from, to, invalidRange: Boolean(from && to && from > to),
+    page: storeListPage(params.pagina), ledgerPage: storeListPage(params.extrato),
+  };
+}
+
+export function bureauHistoryHref(filters: ReturnType<typeof readBureauHistoryFilters>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of [["situacao", filters.status], ["documento", filters.document], ["tipo", filters.kind], ["de", filters.from], ["ate", filters.to]]) if (value) query.set(key, value);
+  if (filters.page > 1) query.set("pagina", String(filters.page));
+  if (filters.ledgerPage > 1) query.set("extrato", String(filters.ledgerPage));
+  return `/loja/consultas/historico${query.size ? `?${query}` : ""}`;
+}
+
+export function bureauTopupState(row: { status: string; pix_copy_paste: string | null; charge_expires_at: string | null }) {
+  if (row.status === "paid") return { label: "Paga", tone: "status-approved" };
+  if (row.status !== "open") return { label: "Situação não reconhecida", tone: "status-review" };
+  if (!row.pix_copy_paste) return { label: "Pix não gerado", tone: "status-review" };
+  if (!row.charge_expires_at) return { label: "Validade não informada", tone: "status-review" };
+  return isFutureInstant(row.charge_expires_at) ? { label: "Aguardando pagamento", tone: "status-pending" } : { label: "Pix expirado", tone: "status-review" };
+}

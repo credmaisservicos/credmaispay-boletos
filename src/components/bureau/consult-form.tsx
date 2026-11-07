@@ -6,15 +6,17 @@ import { runStoreConsultation } from "@/app/actions/bureau";
 import { maskCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf } from "@/lib/ui/masks";
 import { BUREAU_DESCRIPTIONS, BUREAU_GROUPS, bureauGroup, documentLabel, type BureauItem } from "@/lib/bureau/items";
+import { PendingSubmit } from "@/components/pending-submit";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Store form: document (CPF or CNPJ), items grouped with the store price, LGPD confirmation, total. */
 /** `bundles`: presets set by CredMaisPay ("Análise rápida", "Completa"); items that do not apply to the document are skipped. */
-export function BureauConsultForm({ items, balanceCents, initialDocument = "", bundles = [] }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; initialDocument?: string; bundles?: { name: string; items: string[] }[] }) {
+export function BureauConsultForm({ items, balanceCents, initialDocument = "", bundles = [], preview = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean }) {
   const [document, setDocument] = useState(initialDocument);
   const [cep, setCep] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
+  const [consent, setConsent] = useState(false);
   const raw = document.toUpperCase().replace(/[^0-9A-Z]/g, "");
   const type = raw.length > 11 || /[A-Z]/.test(raw) ? "cnpj" : "cpf";
   const usable = items.filter((item) => item.documents.includes(type));
@@ -22,31 +24,33 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const total = selected.reduce((sum, item) => sum + item.store_cents, 0);
   const needsCep = selected.some((item) => item.requires_cep);
 
-  return <form action={runStoreConsultation} className="grid gap-3">
+  return <form action={runStoreConsultation} className="bureau-consult-form">
+    {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="form-field"><label htmlFor="bureau-document">CPF ou CNPJ</label>
-        <input id="bureau-document" name="document" required inputMode={type === "cpf" ? "numeric" : "text"} placeholder="000.000.000-00" value={document} maxLength={18}
-          onChange={(event) => { const value = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""); setDocument(value.length > 11 || /[A-Z]/.test(value) ? maskCnpj(value) : maskCpf(value)); }} />
+        <input id="bureau-document" name="document" required inputMode={type === "cpf" ? "numeric" : "text"} autoComplete="off" spellCheck={false} autoCapitalize="characters" placeholder={type === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} value={document} maxLength={18}
+          onChange={(event) => { const value = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""); const nextType = value.length > 11 || /[A-Z]/.test(value) ? "cnpj" : "cpf"; setDocument(nextType === "cnpj" ? maskCnpj(value) : maskCpf(value)); setConsent(false); setCep(""); if (nextType !== type) setChosen(current => current.filter(code => items.some(item => item.code === code && item.documents.includes(nextType)))); }} />
       </div>
       {needsCep && <div className="form-field"><label htmlFor="bureau-cep">CEP do consultado</label><input id="bureau-cep" name="cep" required inputMode="numeric" placeholder="00000-000" value={cep} onChange={(event) => setCep(maskCep(event.target.value))} /></div>}
     </div>
     {bundles.some((bundle) => bundle.items.some((code) => usable.some((item) => item.code === code))) && <div className="bureau-bundles" role="group" aria-label="Pacotes prontos">
       {bundles.map((bundle) => {
-        const codes = bundle.items.filter((code) => usable.some((item) => item.code === code));
+        const codes = [...new Set(bundle.items.filter((code) => usable.some((item) => item.code === code)))].slice(0, 15);
         if (!codes.length) return null;
         const price = usable.filter((item) => codes.includes(item.code)).reduce((sum, item) => sum + item.store_cents, 0);
         const active = codes.length === chosen.length && codes.every((code) => chosen.includes(code));
         return <button key={bundle.name} type="button" className={`filter-chip${active ? " is-active" : ""}`} aria-pressed={active} onClick={() => setChosen(codes)}><strong>{bundle.name}</strong> · {codes.length} item(ns) · {money(price)}</button>;
       })}
     </div>}
-    <fieldset className="grid gap-3"><legend className="font-bold text-[13px]">O que consultar ({type.toUpperCase()})</legend>
+    <div className="inline-actions"><span className="form-microcopy" aria-live="polite">{selected.length} de 15 itens selecionados · {type.toUpperCase()}</span>{selected.length > 0 && <button className="button-secondary" type="button" onClick={() => setChosen([])}>Limpar seleção</button>}</div>
+    <fieldset className="bureau-item-groups"><legend>O que consultar ({type.toUpperCase()})</legend>
       {BUREAU_GROUPS.map((group) => {
         const groupItems = usable.filter((item) => bureauGroup(item.code) === group);
         if (!groupItems.length) return null;
         return <div key={group}><p className="eyebrow !mb-1">{group}</p><div className="grid gap-1.5 sm:grid-cols-2">
-          {groupItems.map((item) => <label key={item.code} className="cancel-confirm !items-start">
-            <input type="checkbox" name="items" value={item.code} checked={chosen.includes(item.code)}
-              onChange={(event) => setChosen((current) => event.target.checked ? [...current, item.code] : current.filter((code) => code !== item.code))} />
+          {groupItems.map((item) => <label key={item.code} className="cancel-confirm bureau-item-option">
+            <input type="checkbox" name="items" value={item.code} checked={chosen.includes(item.code)} disabled={!chosen.includes(item.code) && selected.length >= 15}
+              onChange={(event) => setChosen((current) => event.target.checked ? [...current, item.code].slice(0, 15) : current.filter((code) => code !== item.code))} />
             <span><strong>{item.name}</strong> · {money(item.store_cents)}<br /><small className="text-muted">{BUREAU_DESCRIPTIONS[item.code] ?? ""} {documentLabel(item.documents)}{item.requires_cep ? " · precisa do CEP" : ""}</small></span>
           </label>)}
         </div></div>;
@@ -54,15 +58,15 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
     </fieldset>
     <label className="cancel-confirm !items-start"><input type="checkbox" name="fresh" />
       <span>Fazer consulta nova. Sem marcar, se este documento já foi consultado nos últimos dias, o resultado guardado aparece na hora (com a data dele).</span></label>
-    <label className="cancel-confirm !items-start"><input type="checkbox" name="consent" required />
+    <label className="cancel-confirm !items-start"><input type="checkbox" name="consent" required checked={consent} onChange={event => setConsent(event.target.checked)} />
       <span>Tenho autorização do consultado ou finalidade legítima (análise de crédito / prevenção à fraude) — LGPD.</span></label>
     {selected.length > 0 && <dl className="bureau-total" aria-live="polite">
-      <div><dt>Total desta consulta</dt><dd>{money(total)}</dd></div>
+      <div><dt>Total estimado</dt><dd>{money(total)}</dd></div>
       <div><dt>Saldo agora</dt><dd>{money(balanceCents)}</dd></div>
       <div><dt>Saldo depois</dt><dd className={total > balanceCents ? "text-[var(--bad)]" : ""}>{total > balanceCents ? "insuficiente" : money(balanceCents - total)}</dd></div>
     </dl>}
     <div className="inline-actions">
-      <button className="button-primary" type="submit" disabled={!selected.length || total > balanceCents}><Search size={14} /> Consultar · {money(total)}</button>
+      <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || total > balanceCents || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
       <small className={total > balanceCents ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{total > balanceCents ? " · saldo insuficiente, recarregue" : ""}</small>
     </div>
   </form>;

@@ -7,6 +7,8 @@ import { loadBureauCatalog } from "@/lib/bureau/run";
 import { storeCan } from "@/lib/store/permissions";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { ErrorNote } from "@/components/ui";
+import { PendingSubmit } from "@/components/pending-submit";
 
 const BUREAU_ERRORS: Record<string, string> = {
   indisponivel: "Consulta indisponível no momento. Nada foi cobrado.",
@@ -24,7 +26,7 @@ const BUREAU_ERRORS: Record<string, string> = {
 export default async function StoreBureauPage({ searchParams }: { searchParams: Promise<{ erro?: string; documento?: string; alerta?: string }> }) {
   const { client, storeId, membership } = await requireStoreCan("vender");
   const params = await searchParams;
-  const [catalog, { data: balance }, { data: recent }] = await Promise.all([
+  const [catalog, { data: balance, error: balanceError }, { data: recent, error: recentError }] = await Promise.all([
     loadBureauCatalog(client),
     client.from("store_credit_balances").select("balance_cents, low_balance_cents").eq("store_id", storeId).maybeSingle(),
     client.from("bureau_consultations").select("id, document, document_type, items, status, charged_cents, refunded_cents, created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(5),
@@ -32,36 +34,38 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const balanceCents = Number(balance?.balance_cents ?? 0);
   // Default alert R$ 30,00 (also the database default); 0 turns it off.
   const thresholdCents = Number(balance?.low_balance_cents ?? 3000);
-  const lowBalance = thresholdCents > 0 && balanceCents < thresholdCents;
+  const lowBalance = !balanceError && thresholdCents > 0 && balanceCents < thresholdCents;
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(params.documento ?? "") ? params.documento! : "";
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Consultas de crédito</h1><p>Score, restrições SPC/Serasa/Boa Vista, protestos e Receita de CPF ou CNPJ, pagos com o saldo da loja.</p></div></div>
+  return <div className="page-content store-list-page store-bureau">
+    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Consultas de crédito</h1><p>Consulte os itens disponíveis para CPF ou CNPJ, com os preços e a estimativa de consumo do saldo antes do envio.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/precos">Tabela de preços</Link><Link className="button-secondary" href="/loja/consultas/historico">Histórico e extrato</Link>{storeCan(membership, "financeiro") && <Link className="button-primary" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div></div>
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
     {params.alerta && <div className="info-banner" role="status">Alerta de saldo baixo salvo.</div>}
     {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
     <section className="detail-card mb-3"><div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="eyebrow !mb-0"><Wallet size={13} className="mr-1 inline" />Saldo para consultas</p><strong className="metric-value">{formatCents(balanceCents)}</strong></div>
+      <div><p className="eyebrow !mb-0"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className="metric-value">{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
       {storeCan(membership, "financeiro") && <Link className="button-secondary" href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
-      <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Alerta de saldo baixo: {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
+      {balanceError ? <ErrorNote retry>Não foi possível consultar o saldo e o alerta. A consulta e a edição do alerta ficam indisponíveis até os valores carregarem.</ErrorNote> : <details className="mt-2"><summary className="disclosure-button">Alerta de saldo baixo: {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
         <form action={saveLowBalanceAlert} className="inline-actions mt-2">
           <label className="form-field !m-0">Avisar quando o saldo ficar abaixo de (R$)<input name="threshold" inputMode="decimal" defaultValue={(thresholdCents / 100).toFixed(2).replace(".", ",")} pattern="\d{1,5}([.,]\d{1,2})?" required /></label>
-          <button className="button-secondary" type="submit">Salvar alerta</button>
+          <PendingSubmit className="button-secondary" disabled={catalog.preview}>Salvar alerta</PendingSubmit>
           <small className="text-muted">Aviso no sino e nesta tela. Use 0 para desligar.</small>
         </form>
-      </details>
+      </details>}
     </section>
-    {!catalog.configured ? <p className="form-error" role="alert">Consulta indisponível no momento.</p>
+    {catalog.loadError ? <ErrorNote retry>Não foi possível consultar os itens ou as configurações de preço. Nenhuma estimativa de preço foi presumida.</ErrorNote>
+      : !catalog.configured && !catalog.preview ? <p className="form-error" role="alert">Consulta indisponível no momento. Veja o histórico ou fale com a CredMaisPay.</p>
       : !catalog.storeEnabled ? <p className="form-error" role="alert">{BUREAU_ERRORS.consulta_desligada}</p>
-      : <section className="detail-card mb-3">
-        <BureauConsultForm items={catalog.items} balanceCents={balanceCents} initialDocument={initialDocument} bundles={catalog.bundles} />
+      : catalog.items.length === 0 ? <p className="empty-state">Nenhum item de consulta disponível no catálogo. Fale com a CredMaisPay.</p>
+      : !balanceError && <section className="detail-card mb-3" id="consultar">
+        <BureauConsultForm items={catalog.items} balanceCents={balanceCents} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
         <p className="mt-2 text-[11px] text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="table-link action-control" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
       </section>}
     <section className="panel">
-      <div className="panel-header"><div><h2>Últimas consultas</h2><p><Link className="table-link action-control" href="/loja/consultas/historico">Ver histórico completo</Link></p></div></div>
-      <BureauHistory rows={recent ?? []} />
+      <div className="panel-header"><div><h2>Últimas consultas</h2><p>Até 5 consultas mais recentes.</p></div><Link className="button-secondary" href="/loja/consultas/historico">Ver histórico completo</Link></div>
+      {recentError ? <ErrorNote retry>Não foi possível carregar as consultas recentes.</ErrorNote> : <BureauHistory rows={recent ?? []} />}
     </section>
   </div>;
 }
