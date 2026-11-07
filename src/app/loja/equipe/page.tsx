@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -42,7 +43,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).map((row) => [row.user_id, row]));
   const message = params.erro ? MESSAGES[params.erro] : undefined;
   const pendingInvite = (id: string) => !accessError && accessById.has(id) && !accessById.get(id)?.last_sign_in_at;
-  const term = (params.q ?? "").trim().slice(0, 100);
+  const term = queryText(params.q);
   const filter = ["ativos", "inativos", "pendentes"].includes(params.filtro ?? "") ? params.filtro! : "todos";
   const unavailablePending = filter === "pendentes" && Boolean(accessError);
   const rows = (members ?? []).filter(member => (!term || `${member.display_name ?? ""} ${accessById.get(member.user_id)?.email ?? ""}`.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"))) && (filter === "todos" || (filter === "ativos" && member.active) || (filter === "inativos" && !member.active) || (filter === "pendentes" && member.active && pendingInvite(member.user_id))));

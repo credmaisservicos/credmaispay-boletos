@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
@@ -28,7 +29,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const canMove = storeCan(membership, "vender");
   const params = await searchParams;
   const filter = (FILTERS as readonly string[]).includes(params.f ?? "") ? params.f! : "todos";
-  const query = (params.q ?? "").trim().toLowerCase().slice(0, 80);
+  const query = queryText(params.q, 80).toLowerCase();
   const categoryFilter = (params.categoria ?? "").slice(0, 80);
   const [{ data: settings, error: settingsError }, { data, error }, { data: variantRows, error: variantError }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),

@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
@@ -13,7 +14,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const { client, storeId } = await requireStoreCan("financeiro");
   const params = await searchParams;
   const filters = readPayoutFilters(params);
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   // Customer/protocol search resolved to sale ids in the database, so it covers every payout.
   const saleIds = rawQuery ? await findPayoutSaleIds(client, storeId, rawQuery) : null;
   const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, { rows: allPayouts, error }, { data: customerRows, error: customerError }] = await Promise.all([

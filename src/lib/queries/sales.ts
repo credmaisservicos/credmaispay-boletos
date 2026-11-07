@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectByIds } from "@/lib/queries/batch";
@@ -20,7 +21,7 @@ export async function loadSales(client: SupabaseClient, filters: SaleFilters, to
   if (filters.status === "active" || filters.status === "cancelled") query = query.eq("status", filters.status);
   if (filters.de && DAY.test(filters.de)) query = query.gte("created_at", `${filters.de}T00:00:00-03:00`);
   if (filters.ate && DAY.test(filters.ate)) query = query.lte("created_at", `${filters.ate}T23:59:59-03:00`);
-  const q = (filters.q ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 100);
+  const q = queryText(filters.q).replace(/[%_,()]/g, " ").slice(0, 100);
   if (q.length >= 2) {
     const digits = q.replace(/\D/g, "");
     const [{ data: customers }, { data: apps }] = await Promise.all([

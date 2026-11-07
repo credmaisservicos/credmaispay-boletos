@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Download, Search, UserRound } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -13,7 +14,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const { client, membership } = await requireOperator();
   const canExport = operatorCan(membership.operator_role ?? "admin", "admin");
   const params = await searchParams;
-  const raw = (params.q ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 100);
+  const raw = queryText(params.q).replace(/[%_,()]/g, " ").slice(0, 100);
   const filter = params.filtro && params.filtro in CUSTOMER_FILTERS ? params.filtro : "";
   const page = Math.max(1, Math.floor(Number(params.pagina)) || 1);
   const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE);

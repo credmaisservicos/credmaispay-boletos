@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { storeListPage } from "@/lib/store/list-filters";
 
 export const PERFORMANCE_PERIODS = [
@@ -12,7 +13,7 @@ export const PERFORMANCE_SORTS = [
 export function readPerformanceFilters(params: { periodo?: string; q?: string; ordem?: string; pagina?: string }) {
   return {
     period: PERFORMANCE_PERIODS.find(item => item.key === params.periodo)?.key ?? "mes",
-    term: (params.q ?? "").trim().slice(0, 100),
+    term: queryText(params.q),
     sort: PERFORMANCE_SORTS.find(item => item.key === params.ordem)?.key ?? "valor",
     page: storeListPage(params.pagina),
   };

@@ -7,12 +7,14 @@ import ts from "typescript";
 test("security page starts independent reads together and retains the customer token on every request", async () => {
   const requests = [];
   const pending = [];
+  const rpc = (name, args) => { requests.push({ name, args }); return new Promise((resolve) => pending.push(() => resolve(name === "customer_sessions_list" || name === "customer_passkeys_list" || name === "customer_lgpd_requests" ? [] : null))); };
   const overrides = {
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
     "@/lib/customer/session": {
       customerToken: async () => "customer-token",
-      customerRpc: (name, args) => { requests.push({ name, args }); return new Promise((resolve) => pending.push(() => resolve(name === "customer_sessions_list" || name === "customer_passkeys_list" || name === "customer_lgpd_requests" ? [] : null))); },
+      customerRpc: rpc,
     },
+    "@/app/actions/customer-contacts": { loadCustomerContacts: async () => rpc("customer_contact_info", { p_token: "customer-token" }) },
     "@/lib/push/send": { vapidPublicKey: () => null },
   };
   const source = readFileSync(new URL("../src/app/cliente/(app)/seguranca/page.tsx", import.meta.url), "utf8");
@@ -21,7 +23,7 @@ test("security page starts independent reads together and retains the customer t
   vm.runInNewContext(output, { module, exports: module.exports, require: (name) => overrides[name] ?? {} });
   const result = module.exports.default({ searchParams: Promise.resolve({}) });
   await new Promise(setImmediate);
-  assert.deepEqual(requests.map(({ name }) => name).sort(), ["customer_contact_prefs", "customer_lgpd_requests", "customer_passkeys_list", "customer_push_prefs", "customer_sessions_list"]);
+  assert.deepEqual(requests.map(({ name }) => name).sort(), ["customer_contact_info", "customer_contact_prefs", "customer_lgpd_requests", "customer_passkeys_list", "customer_push_prefs", "customer_sessions_list"]);
   assert.ok(requests.every(({ args }) => args.p_token === "customer-token"));
   for (const resolve of pending) resolve();
   assert.ok((await result).props.children);

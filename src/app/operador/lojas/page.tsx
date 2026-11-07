@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Search, Store } from "lucide-react";
 import { FilterChips } from "@/components/ui";
@@ -44,7 +45,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     { key: "bloqueadas", label: "Bloqueadas", test: (store: NonNullable<typeof stores>[number]) => blockedIds.has(store.id) },
     { key: "inativas", label: "Inativas", test: (store: NonNullable<typeof stores>[number]) => !store.active },
   ];
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const filter = filters.find((item) => item.key === params.filtro) ?? filters[0];
   const searched = (stores ?? []).filter((store) => !q || [store.name, store.city].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q)));

@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
@@ -69,7 +70,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   ]);
   const notifications = new Map(jobs.filter((job) => job.reminder_kind === "due").map((job) => [`${job.installment_id}:${job.channel}`, job.status]));
 
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const items = q ? listed.filter((item) => {
     const sale = sales.get(item.sale_id);

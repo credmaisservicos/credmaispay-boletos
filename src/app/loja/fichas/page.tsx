@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { storeCan } from "@/lib/store/permissions";
@@ -31,7 +32,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const canSell = storeCan(membership, "vender");
   const filters = [{ key: "abertas", label: "Para atender" }, { key: "novas", label: "Somente novas" }, { key: "atendimento", label: "Em atendimento" }, { key: "todas", label: "Todas" }, { key: "descartadas", label: "Descartadas" }];
   const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : "abertas";
-  const rawQuery = (params.q ?? "").trim().slice(0, 100), term = searchTerm(rawQuery);
+  const rawQuery = queryText(params.q), term = searchTerm(rawQuery);
   const source = (params.origem ?? "").trim().slice(0, 100);
   const order = params.ordem === "antigas" ? "antigas" : "recentes";
   const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);

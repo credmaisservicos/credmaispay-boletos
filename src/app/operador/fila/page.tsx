@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { AlertCircle, ChevronDown, Clock3, Search, ShieldCheck, Store, Trash2, UserCheck } from "lucide-react";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -65,7 +66,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const toCents = (value: string | undefined) => { const cents = value ? parseMoneyCents(value) : Number.NaN; return Number.isFinite(cents) ? cents : null; };
   const minCents = toCents(params.min), maxCents = toCents(params.max);
   const storeFilter = params.loja && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja) ? params.loja : "";
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const qDigits = q.replace(/\D/g, "");
   const searched = rows

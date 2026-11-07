@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { revokePreapproval } from "@/app/actions/preapprovals";
@@ -17,8 +18,8 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const q = (params.q ?? "").trim().slice(0, 80);
-  const filter: Filter = params.filtro && params.filtro in FILTERS ? params.filtro as Filter : "active";
+  const q = queryText(params.q, 80);
+  const filter: Filter = typeof params.filtro === "string" && Object.hasOwn(FILTERS, params.filtro) ? params.filtro as Filter : "active";
   const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
   const { data, error } = await client.rpc("operator_preapproval_list", { p_query: q, p_filter: filter, p_page: page, p_page_size: PAGE_SIZE });
   const rows = (data ?? []) as Row[];

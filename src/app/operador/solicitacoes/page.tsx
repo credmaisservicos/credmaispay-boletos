@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
@@ -18,7 +19,7 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
 export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; loja?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
   const group = GROUPS.find((item) => item.key === params.status) ?? GROUPS[0];

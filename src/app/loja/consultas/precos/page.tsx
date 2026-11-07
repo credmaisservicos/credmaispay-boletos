@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BUREAU_DESCRIPTIONS, BUREAU_GROUPS, bureauGroup, documentLabel } from "@/lib/bureau/items";
@@ -14,7 +15,7 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
   const { client, membership } = await requireStore();
   if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
   const [catalog, params] = await Promise.all([loadBureauCatalog(client), searchParams]);
-  const term = (params.q ?? "").trim().slice(0, 100), document = ["cpf", "cnpj"].includes(params.documento ?? "") ? params.documento! : "";
+  const term = queryText(params.q), document = ["cpf", "cnpj"].includes(params.documento ?? "") ? params.documento! : "";
   const group = BUREAU_GROUPS.find(value => value === params.grupo) ?? "";
   const order = params.ordem === "nome" ? "nome" : "preco";
   const items = catalog.items.filter(item => (!document || item.documents.includes(document)) && (!group || bureauGroup(item.code) === group) && (!term || searchable(`${item.name} ${item.code} ${BUREAU_DESCRIPTIONS[item.code] ?? ""}`).includes(searchable(term))))

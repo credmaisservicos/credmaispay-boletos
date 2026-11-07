@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import * as listFilters from "../src/lib/store/list-filters.ts";
 
 const require = createRequire(import.meta.url);
 const today = "2026-11-06";
@@ -18,6 +19,8 @@ function loadPage(path, overrides) {
   const compiled = { exports: {} };
   const dependencies = {
     "@/lib/store/permissions": { storeCan },
+    "@/lib/store/list-filters": listFilters,
+    "@/lib/ui/search-params.mjs": { queryText: listFilters.storeQueryText },
     "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_PAYOUT_STATUS: {} },
     "@/lib/ui/masks": { hideCpf: String },
     "@/lib/ui/dates": { addDays: () => "2026-10-31" },
@@ -25,6 +28,7 @@ function loadPage(path, overrides) {
     ...overrides,
   };
   new Function("require", "module", "exports", outputText)((name) => {
+    if (name.endsWith(".css")) return {};
     if (name === "react/jsx-runtime") return require(name);
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     if (name === "next/link") return { __esModule: true, default: "Link" };
@@ -79,6 +83,17 @@ function applicationPage(result = applications(), { onLoad, onMembers, onPhone, 
 const renderedRows = (tree) => nodes(tree, (node) => node.type === "tbody").flatMap((tbody) => tbody.props.children);
 const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
 const chips = (tree) => nodes(tree, (node) => node.type === "FilterChips")[0].props.items;
+
+test("repeated search parameters cannot break the application list", async () => {
+  const { render } = applicationPage();
+  assert.equal(rowIds(await render({ q: ["um", "dois"] })).length, 50);
+});
+
+test("an inherited object key is not an application status", async () => {
+  const { render } = applicationPage();
+  const tree = await render({ status: "__proto__" });
+  assert.equal(nodes(tree, node => node.type === "FilterChips")[0].props.active, "todas");
+});
 
 test("application page hydrates only the 50 displayed rows and keeps global chip counts", async () => {
   const { render, selected } = applicationPage();
@@ -149,6 +164,6 @@ test("home omits financial reads for sellers and keeps them for financial profil
     assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
     assert.ok(reads.includes("store_home_summary"));
     assert.ok(reads.includes("store_fees"));
-    assert.equal(nodes(tree, (node) => node.props?.className === "side-stack").length, Number(seesMoney));
+    assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
   }
 });

@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
@@ -16,7 +17,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const canSell = storeCan(membership, "vender");
   const canExport = storeCan(membership, "vender") && storeCan(membership, "financeiro");
   const params = await searchParams;
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
 
   // Filters and paging run in the database (the caller's row-level security applies), so every customer is reachable.
   const neighborhoodKey = (value: string | null) => (value ?? "").trim().toLocaleLowerCase("pt-BR");

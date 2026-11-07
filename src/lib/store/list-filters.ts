@@ -1,7 +1,4 @@
-/** Repeated or malformed URL text never reaches string methods in list filters. */
-export function storeQueryText(value: unknown, maxLength = 100) {
-  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
-}
+export { queryText as storeQueryText } from "../ui/search-params.mjs";
 
 /** Bound URL input before it reaches database paging or array slicing. */
 export function storeListPage(value?: string) {

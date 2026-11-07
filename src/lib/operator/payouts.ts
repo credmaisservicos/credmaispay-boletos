@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -20,7 +21,7 @@ export function readOperatorPayoutFilters(params: OperatorPayoutParams, fallback
     store: params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "",
     from: params.de && DAY.test(params.de) ? params.de : "",
     to: params.ate && DAY.test(params.ate) ? params.ate : "",
-    q: (params.q ?? "").trim().slice(0, 40),
+    q: queryText(params.q, 40),
   };
 }
 

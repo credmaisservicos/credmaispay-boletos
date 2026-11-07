@@ -10,9 +10,9 @@ const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL
 const typed = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 // Installment counts that make sense for each frequency.
 const COUNTS: Record<PaymentFrequency, number[]> = {
-  monthly: [2, 3, 4, 5, 6, 8, 10, 12],
-  fortnightly: [2, 4, 6, 8, 10, 12, 16, 20, 24],
-  weekly: [4, 6, 8, 10, 12, 16, 20, 24],
+  monthly: [1, 2, 3, 4, 5, 6, 8, 10, 12],
+  fortnightly: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24],
+  weekly: [1, 4, 6, 8, 10, 12, 16, 20, 24],
 };
 
 export type SimProduct = { id: string; name: string; price_cents: number; entry_cents: number; payment_frequency: string };

@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { QuickReplies } from "@/components/operator/quick-replies";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,7 +45,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   const active = ["abertos", "encerrados", "todos"].includes(filter ?? "") ? filter! : "abertos";
   let page = storeListPage(pageParam);
   const pageSize = 50;
-  const term = (search ?? "").trim().slice(0, 100);
+  const term = queryText(search);
   const selectedStore = area === "operator" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(storeId ?? "") ? storeId! : "";
   const load = (at: number) => client.rpc("support_inbox_page", { p_filter: active, p_query: term, p_store_id: selectedStore || null, p_page: at, p_page_size: pageSize });
   let response = await load(page);

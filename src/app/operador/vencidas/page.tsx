@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
@@ -63,7 +64,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const customerById = new Map(customers.map((customer) => [customer.id, customer]));
   const sentLate = new Set(jobs.filter((job) => job.reminder_kind !== "due" && job.status === "sent").map((job) => `${job.installment_id}:${job.reminder_kind}`));
 
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const rows = overdue.map((item) => ({ item, sale: sales.get(item.sale_id), late: daysBetween(item.due_on, today) }));
   const searched = q ? rows.filter(({ item, sale }) => [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;

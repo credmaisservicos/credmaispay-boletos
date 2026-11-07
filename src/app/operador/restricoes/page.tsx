@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { addCpfRestriction, removeCpfRestriction } from "@/app/actions/operations";
@@ -22,7 +23,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canEdit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const q = (params.q ?? "").replace(/\D/g, "").slice(0, 11);
+  const q = queryText(params.q).replace(/\D/g, "").slice(0, 11);
   let query = client.from("cpf_restrictions").select("id, cpf, reason, created_at, removed_at, removed_reason").order("created_at", { ascending: false }).limit(300);
   if (q) query = query.like("cpf", `%${q}%`);
   const { data, error } = await query;

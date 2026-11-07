@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
@@ -66,7 +67,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const storeName = new Map(stores.map((item) => [item.id, item.name]));
   const sales = await loadSaleContexts(client, [...installmentById.values()].map((item) => item.sale_id).filter(Boolean));
 
-  const rawQuery = (params.q ?? "").trim().slice(0, 100);
+  const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const rows = q ? all.filter((job) => {
     const sale = sales.get(targetOf(job)?.sale_id ?? "");

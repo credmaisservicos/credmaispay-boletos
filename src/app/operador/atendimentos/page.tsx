@@ -1,3 +1,4 @@
+import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Headset } from "lucide-react";
 import { answerCustomerRequest } from "@/app/actions/customer-requests";
@@ -23,7 +24,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const { client } = await requireOperator();
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
-  const term = (params.q ?? "").trim().slice(0, 100), page = positivePage(params.pagina), pageSize = 50;
+  const term = queryText(params.q), page = positivePage(params.pagina), pageSize = 50;
   const storeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";
   const [{ data, error }, { data: replies }, { data: storeOptions }] = await Promise.all([
     client.rpc("customer_request_inbox_page", { p_filter: filter, p_query: term, p_store_id: storeId || null, p_page: page, p_page_size: pageSize }),
