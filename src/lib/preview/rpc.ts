@@ -113,6 +113,13 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
 
   if (name === "store_billing_block") return { data: false };
   if (name === "store_effective_fees") return { data: [{ commission_rate_bps: 500, monthly_fee_cents: 9990 }] };
+  // This fictitious dataset has no credit offers. Never call the real service in preview.
+  if (name === "store_customer_preapprovals" && scope) return { data: [] };
+  if (name === "my_max_installments" && scope) {
+    const settings = table("platform_settings")[0];
+    const segment = String(table("stores").find(row => row.id === scope)?.segment ?? "");
+    return { data: (settings.max_installments_by_segment as Record<string, number> | undefined)?.[segment] ?? settings.max_installments };
+  }
   if (name === "public_simulation_rates") {
     const settings = table("platform_settings")[0];
     return { data: { monthly_bps: settings.default_addon_rate_bps, weekly_bps: settings.default_weekly_rate_bps, fortnightly_bps: settings.default_fortnightly_rate_bps } };

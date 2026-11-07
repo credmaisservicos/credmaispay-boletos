@@ -1,39 +1,45 @@
-import { HelpPage } from "@/components/help-page";
+import { HelpPage, type HelpSection } from "@/components/help-page";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
 
-/** How the service works for the store, with the current fees read from the platform settings. */
 export default async function StoreHelpPage() {
-  const { client } = await requireStore(true);
-  const [{ data: settings }, { data: storeFees }] = await Promise.all([
+  const { client, membership } = await requireStore(true);
+  const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }] = await Promise.all([
     client.from("platform_settings").select("commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, hours_start, hours_end, support_phone, support_email").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null; monthly_fee_cents: number | null }>(),
   ]);
-  // The store's own terms win over the platform defaults.
-  const commission = `${(Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps ?? 500) / 100).toFixed(2).replace(".", ",")}%`;
-  const monthlyFeeCents = Number(storeFees?.monthly_fee_cents ?? settings?.monthly_fee_cents ?? 9990);
-  return <HelpPage eyebrow="Área da loja" title="Como funciona" intro="O crediário da CredMaisPay: você vende, a CredMaisPay analisa, cobra o cliente e repassa a sua parte." shortcuts={["/ — ir para a busca", "n — nova solicitação", "A− / A+ no topo — tamanho do texto"]} sections={[
+  const ready = !settingsError && !feesError && Boolean(settings && storeFees);
+  const commission = ready ? `${(Number(storeFees?.commission_rate_bps ?? settings!.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}%` : null;
+  const monthly = ready ? Number(storeFees?.monthly_fee_cents ?? settings!.monthly_fee_cents) : null;
+  const sections: HelpSection[] = [
     { title: "Venda no crediário", items: [
-      { q: "1. Simule", a: "Veja as parcelas antes de preencher a ficha.", href: "/loja/simulador", link: "Simulador" },
-      { q: "2. Envie a ficha", a: "Dados do cliente, proposta e documentos (RG/CNH, comprovante de endereço, 3 extratos e holerite). PDF, JPG ou PNG até 20 MB.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
-      { q: "3. Aguarde a análise", a: `Uma pessoa da CredMaisPay analisa, em geral das ${settings?.hours_start ?? 9}h às ${settings?.hours_end ?? 18}h. Marque “cliente aguardando na loja” para ter prioridade.` },
-      { q: "4. Conclua a venda", a: "Com a aprovação, confirme o primeiro vencimento e entregue o carnê. A aprovação tem validade." },
+      { q: "1. Simule", a: "Mostre as parcelas ao cliente antes de preencher a ficha. Simulação não é aprovação.", href: "/loja/simulador", link: "Simular parcelas" },
+      { q: "2. Envie a ficha", a: "Confira os dados e os documentos: RG/CNH, endereço, três extratos e comprovante de renda. PDF, JPG ou PNG até 20 MB.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
+      { q: "3. Aguarde a análise", a: `A equipe CredMaisPay toma a decisão. ${settings && !settingsError ? `Atendimento informado: das ${settings.hours_start}h às ${settings.hours_end}h.` : "Confira os horários no suporte."} Marque cliente aguardando somente quando ele estiver na loja.` },
+      { q: "4. Conclua a venda", a: "Respeite a validade da aprovação, confirme o vencimento e siga o aceite do contrato antes de entregar o produto.", href: "/loja/solicitacoes", link: "Acompanhar solicitações" },
     ] },
-    { title: "Dinheiro", items: [
-      { q: "Quem cobra o cliente?", a: "A CredMaisPay, em nome dela: boletos, lembretes e cobrança dos atrasos. A loja não cobra." },
-      { q: "Quanto a loja recebe?", a: `A entrada e o valor do produto (sem o acréscimo das parcelas), menos a comissão de ${commission}, conforme o cliente paga.`, href: "/loja/repasses", link: "Repasses" },
-      { q: "Multa e juros", a: "Ficam com a CredMaisPay e não mudam o seu repasse." },
-      { q: "Mensalidade", a: `Depois de ${settings?.trial_days ?? 30} dias grátis: taxa de adesão de ${formatCents(Number(settings?.setup_fee_cents ?? 9990))} e ${monthlyFeeCents > 0 ? `mensalidade de ${formatCents(monthlyFeeCents)}` : "sem mensalidade"}.`, href: "/loja/mensalidade", link: "Mensalidade" },
+    { title: "Dinheiro e condições da loja", items: [
+      { q: "Quem cobra o cliente?", a: "A CredMaisPay cobra as parcelas. A loja não recebe parcelas no caixa nem emite boletos por conta própria." },
+      { q: "Quanto a loja recebe?", a: commission ? `A parte do principal e a entrada, descontada a comissão de ${commission}, conforme as condições do contrato e os pagamentos confirmados. Multa e juros ficam com a CredMaisPay.` : "Não foi possível conferir sua comissão. Consulte o suporte antes de considerar um valor de repasse.", href: "/loja/repasses", link: "Consultar repasses" },
+      { q: "Adesão e mensalidade", a: ready && monthly !== null ? `Período inicial: ${settings!.trial_days} dias. Adesão: ${formatCents(Number(settings!.setup_fee_cents))}. ${monthly > 0 ? `Mensalidade: ${formatCents(monthly)}.` : "Sem mensalidade."} Confira vencimentos e cobranças na tela de mensalidade.` : "As condições financeiras não puderam ser carregadas. Abra Mensalidade ou confirme com o suporte; nenhum valor padrão foi presumido.", href: "/loja/mensalidade", link: "Ver mensalidade" },
+      { q: "Integração bancária", a: "Disponibilidade de Pix e confirmação automática depende da configuração do banco. O sistema deve informar indisponibilidade; não considere pagamento confirmado somente por um comprovante enviado." },
     ] },
     { title: "Vender mais", items: [
-      { q: "Mande a simulação ao cliente", a: "No simulador, escolha o produto e toque em “Mandar ao cliente”: o WhatsApp abre com as opções de parcela.", href: "/loja/simulador", link: "Simular parcelas" },
-      { q: "Divulgue a ficha online", a: "O cliente preenche a ficha e manda as fotos de casa. Crie um link por vendedor ou rede social para saber de onde vêm as fichas.", href: "/loja/divulgacao", link: "Link e cartaz" },
-      { q: "Chame quem pode comprar de novo", a: "Clientes que pagam em dia aparecem em “Prontos para nova compra”, com a mensagem pronta para o WhatsApp.", href: "/loja/recompra", link: "Clientes para nova compra" },
+      { q: "Ficha pelo link", a: "O cliente envia os dados e as fotos. Revise a ficha recebida e abra a solicitação para análise; cadastro pelo link não significa crédito aprovado.", href: "/loja/fichas", link: "Revisar fichas online" },
+      { q: "Divulgação", a: "Use o link exclusivo e o QR da loja. Links com origem ajudam a identificar vendedor ou rede social.", href: "/loja/divulgacao", link: "Link e cartaz" },
+      { q: "Nova compra", a: "A lista usa histórico de pagamentos. O convite é comercial e a nova proposta passa pela análise normal.", href: "/loja/recompra", link: "Clientes para nova compra" },
     ] },
-    { title: "Dúvidas e suporte", items: [
-      { q: "Falar com a CredMaisPay", a: "Abra um chamado (também pela tela da solicitação).", href: "/loja/suporte", link: "Suporte" },
-      { q: "Contato", a: [settings?.support_phone, settings?.support_email].filter(Boolean).join(" · ") || "Pelo suporte no sistema." },
-      { q: "Segurança", a: "Ative a verificação em duas etapas em Minha conta. Cada pessoa da equipe deve ter o próprio acesso.", href: "/loja/conta", link: "Minha conta" },
+    { title: "Equipe, segurança e suporte", items: [
+      { q: "Treinamento", a: "Leia os três módulos e responda os quizzes. A conclusão só aparece após o resultado ser salvo.", href: "/loja/treinamento", link: "Abrir treinamento" },
+      { q: "Contato", a: settings && !settingsError ? [settings.support_phone, settings.support_email].filter(Boolean).join(" · ") || "Use o suporte no sistema." : "Contatos indisponíveis agora. Use o suporte no sistema.", href: "/loja/suporte#novo", link: "Abrir chamado" },
+      { q: "Segurança", a: "Cada pessoa deve ter seu próprio acesso. Ative a verificação em duas etapas e proteja os documentos dos clientes.", href: "/loja/conta", link: "Minha conta" },
     ] },
-  ]} />;
+  ];
+  const sellingRoutes = ["/loja/simulador", "/loja/solicitacoes", "/loja/recompra", "/loja/fichas"];
+  const visible = sections.map(section => ({ ...section, items: section.items.map(item => {
+    const forbidden = item.href && ((sellingRoutes.some(route => item.href!.startsWith(route)) && !storeCan(membership, "vender")) || (["/loja/repasses", "/loja/mensalidade"].some(route => item.href!.startsWith(route)) && !storeCan(membership, "financeiro")));
+    return forbidden ? { ...item, href: undefined, link: undefined } : item;
+  }) }));
+  return <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Área da loja" title="Como funciona" intro="Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={visible} />;
 }

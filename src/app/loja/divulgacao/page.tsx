@@ -6,20 +6,23 @@ import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { requireStore } from "@/lib/store/context";
 import { OriginLink } from "./origin-link";
 import { StoryMaker } from "./story-maker";
+import Link from "next/link";
+import { ErrorNote } from "@/components/ui";
+import { publicStoreLink } from "@/lib/store/public-link";
 
 /** Store link and printable poster: customers scan, fill the form at home and the store receives it. */
 export default async function StorePromotionPage() {
   const { client, storeId, storeName } = await requireStore();
-  const { data: store } = await client.from("stores").select("slug, city, state").eq("id", storeId).maybeSingle();
-  const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  const link = `${base}/ficha/${store?.slug ?? ""}`;
+  const { data: store, error } = await client.from("stores").select("slug, city, state").eq("id", storeId).maybeSingle();
+  const link = publicStoreLink("ficha", store?.slug);
+  if (error || !link) return <div className="page-content store-list-page store-complete"><h1>Link e cartaz da loja</h1><ErrorNote retry>{error ? "Não foi possível carregar os dados da loja." : "O endereço público da loja ainda não está disponível. Fale com o suporte antes de divulgar."}</ErrorNote><Link className="button-secondary" href="/loja/suporte#novo">Falar com o suporte</Link></div>;
   const qr = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const share = `Compre no crediário da ${storeName}! Preencha sua ficha pelo celular, sem sair de casa: ${link}`;
 
-  return <div className="page-content">
+  return <div className="page-content store-list-page store-complete store-promotion">
     <div className="page-heading no-print">
       <div><p className="eyebrow">Área da loja</p><h1>Link e cartaz da loja</h1><p>Divulgue o link: o cliente preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p></div>
-      <div className="inline-actions"><PrintCarnetButton label="Imprimir cartaz" /></div>
+      <div className="inline-actions"><PrintCarnetButton label="Imprimir cartaz" /><Link className="button-secondary" href="/loja/fichas">Ver fichas recebidas</Link><Link className="button-secondary" href="/loja/etiquetas">Criar etiquetas de preço</Link></div>
     </div>
 
     <section className="detail-card no-print">

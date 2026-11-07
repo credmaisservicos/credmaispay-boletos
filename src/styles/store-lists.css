@@ -1,5 +1,59 @@
 .store-shell .store-list-page { display: grid; gap: 24px; min-width: 0; }
 .store-shell .store-list-page > * { min-width: 0; margin: 0; }
+.store-shell .store-complete :is(.complete-card-list, .complete-card, .complete-editor) { display: grid; min-width: 0; gap: 20px; }
+.store-shell .store-complete .complete-card { padding: 24px; }
+.store-shell .store-complete .complete-card > :is(h2, p, ul, dl) { margin: 0; }
+.store-shell .store-complete .complete-card :is(p, dd, a, h2) { overflow-wrap: anywhere; }
+.store-shell .store-complete .complete-card-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.store-shell .store-complete .complete-card-heading > div { min-width: 0; }
+.store-shell .store-complete .complete-card-heading p, .store-shell .store-complete time { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.store-shell .store-complete .complete-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px; }
+.store-shell .store-complete .complete-facts dt { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.store-shell .store-complete .complete-facts dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.store-shell .store-list-page.store-complete .complete-filters { padding: 20px; }
+.store-shell .store-complete .store-filter-field :is(input, select, textarea) { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.store-shell .store-complete :is(input, select, textarea, button, a, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.store-shell .store-complete .complete-filters > .inline-actions { align-self: end; }
+.store-shell .store-complete .complete-comment { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.store-shell .store-complete .complete-rating-average { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.store-shell .store-complete .complete-rating-average small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.store-shell .store-complete .complete-rating-distribution { display: grid; list-style: none; padding: 0; gap: 12px; }
+.store-shell .store-complete .complete-rating-distribution li { display: grid; grid-template-columns: 100px minmax(0, 1fr) 36px; align-items: center; gap: 12px; font-size: 13px; }
+.store-shell .store-complete .complete-rating-distribution meter { width: 100%; height: 12px; accent-color: var(--brand); }
+.store-shell .store-complete .complete-editor textarea { min-width: 0; width: 100%; min-height: 120px; padding: 12px; resize: vertical; font-size: 16px; line-height: 1.6; }
+.store-shell .store-complete .complete-editor .cancel-confirm { display: flex; align-items: start; gap: 12px; min-height: 44px; }
+.store-shell .store-complete input:is([type="checkbox"], [type="radio"]) { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin-top: 2px; }
+.store-shell .store-complete .complete-post-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 16px; }
+.store-shell .store-complete .complete-post-actions > details { flex: 1 1 230px; }
+.store-shell .store-complete .complete-post-actions .complete-editor { margin-top: 16px; }
+.store-shell .store-complete .complete-timeline { margin: 0; padding: 0 24px 24px; }
+.store-shell .store-complete .complete-timeline li { display: grid; justify-items: start; gap: 12px; padding: 20px 0; }
+.store-shell .store-complete :is(section, form, article)[id] { scroll-margin-top: 110px; }
+.store-shell .store-complete .quiz { display: grid; gap: 24px; }
+.store-shell .store-complete .quiz fieldset { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.store-shell .store-complete .quiz legend { font-weight: 600; line-height: 1.6; padding-bottom: 12px; }
+.store-shell .store-complete .quiz label { display: flex; align-items: start; gap: 12px; min-height: 44px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.store-shell .store-complete .quiz label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.store-shell .store-complete .news-list { display: grid; gap: 12px; padding-left: 20px; line-height: 1.7; }
+.store-shell .store-complete .complete-link-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.store-shell .store-complete .complete-link-grid > a { justify-content: space-between; min-height: 64px; padding: 16px; }
+.store-shell .store-complete :is(.material-grid, .settings-columns) { gap: 24px; }
+.store-shell .store-complete .help-list > div { display: grid; gap: 12px; padding: 20px 0; }
+.store-shell .store-complete .help-list dd { display: grid; justify-items: start; gap: 12px; margin: 0; line-height: 1.7; }
+.store-shell .store-complete .settings-columns > .detail-card { padding: 24px; }
+.store-shell .store-complete .cpf-lookup-form { display: flex; flex-wrap: wrap; gap: 12px; }
+.store-shell .store-complete .cpf-lookup-form input { flex: 1 1 200px; min-width: 0; }
+.store-shell .store-complete .quiz button { justify-self: start; }
+.store-shell .store-complete progress { width: 100%; accent-color: var(--brand); }
+.store-shell .store-complete .pix-box textarea { width: 100%; min-width: 0; padding: 12px; font-size: 16px; }
+.store-shell .store-complete .material-card .inline-actions { align-items: stretch; }
+.store-shell .store-complete .price-tag .no-print, .store-shell .store-complete .price-poster .no-print { margin-top: 12px; min-height: 44px; }
+@media (max-width: 760px) {
+  .store-shell .store-complete .complete-card { padding: 20px 16px; }
+  .store-shell .store-complete .complete-post-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .store-shell .store-complete .complete-post-actions > form > button { width: 100%; }
+  .store-shell .store-list-page.store-complete .complete-filters { padding: 20px 16px; }
+}
 .store-shell .store-list-page .page-heading { gap: 20px; }
 .store-shell .store-list-page .inline-actions { flex-wrap: wrap; gap: 12px; }
 .store-shell .store-list-page :is(.button-primary, .button-secondary, .disclosure-button, .retry-button) { min-height: 44px; height: auto; line-height: 1.4; white-space: normal; }

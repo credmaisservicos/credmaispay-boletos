@@ -8,6 +8,7 @@ import { parseMoneyCents } from "@/lib/ui/money";
 import { operatorCan } from "@/lib/operator/permissions";
 import type { Preapproval } from "@/components/store/preapproval-badge";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
+import { storeCan } from "@/lib/store/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -28,17 +29,19 @@ export type CpfLookup = {
   open_cents: number; late_installments: number; max_days_late: number; paid_installments: number; pending_applications: number;
   restricted: boolean; limit_cents: number | null; preapproval?: Preapproval | null;
 };
-export type CpfLookupState = { result?: CpfLookup; error?: string };
+export type CpfLookupState = { result?: CpfLookup; error?: string; cpf?: string };
 
 export async function lookupCpf(_previous: CpfLookupState, formData: FormData): Promise<CpfLookupState> {
   const context = await storeContext();
   const cpf = field(formData, "cpf").replace(/\D/g, "");
-  if (cpf.length !== 11) return { error: "Digite os 11 números do CPF." };
+  if (!storeCan(context.membership!, "vender")) return { cpf, error: "Seu perfil não pode consultar clientes para uma nova proposta." };
+  if (cpf.length !== 11) return { cpf, error: "Digite os 11 números do CPF." };
   const { data, error } = await context.client.rpc("store_cpf_lookup", { p_cpf: cpf });
-  if (error) return { error: "Não foi possível consultar agora. Tente de novo." };
+  if (error || !data) return { cpf, error: "Não foi possível consultar agora. Tente de novo." };
   const result = data as CpfLookup & { error?: string };
-  if (result.error === "invalid_cpf") return { error: "CPF inválido. Confira os números." };
-  if (result.error === "too_many") return { error: "Muitas consultas em pouco tempo. Aguarde alguns minutos." };
+  if (result.error === "invalid_cpf") return { cpf, error: "CPF inválido. Confira os números." };
+  if (result.error === "too_many") return { cpf, error: "Muitas consultas em pouco tempo. Aguarde alguns minutos." };
+  if (result.error || result.cpf !== cpf || typeof result.known !== "boolean") return { cpf, error: "A resposta não pôde ser conferida. Tente novamente." };
   // Offer only (shown as a badge); a failure here never hides the lookup result.
   const { data: preapproval } = await context.client.rpc("store_cpf_preapproval", { p_cpf: cpf });
   return { result: { ...result, preapproval: (preapproval as Preapproval | null) ?? null } };

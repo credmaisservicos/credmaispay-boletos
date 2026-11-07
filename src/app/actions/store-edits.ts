@@ -72,7 +72,7 @@ export async function updateBoardPost(formData: FormData) {
   if (error || !data?.length) redirect("/loja/mural?erro=permissao");
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural");
+  redirect("/loja/mural?salvo=1");
 }
 
 export async function setBoardPostPinned(formData: FormData) {
@@ -83,7 +83,7 @@ export async function setBoardPostPinned(formData: FormData) {
   if (error || !data?.length) redirect("/loja/mural?erro=permissao");
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural");
+  redirect("/loja/mural?salvo=1");
 }
 
 export async function deleteBoardPost(formData: FormData) {
@@ -94,7 +94,7 @@ export async function deleteBoardPost(formData: FormData) {
   if (error || !data?.length) redirect("/loja/mural?erro=permissao");
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural");
+  redirect("/loja/mural?salvo=1");
 }
 
 // ---- Store goals (store admin only, like saveGoal) --------------------------------------------

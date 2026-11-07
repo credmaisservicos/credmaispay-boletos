@@ -86,10 +86,10 @@ export async function postBoard(formData: FormData) {
   const body = field(formData, "body").slice(0, 1000);
   if (!body) redirect("/loja/mural?erro=1");
   const { error } = await context.client.from("store_board_posts").insert({ store_id: context.membership!.store_id, body, pinned: field(formData, "pinned") === "yes" && context.membership!.role === "store_admin", created_by: context.user.id });
-  if (error) redirect("/loja/mural?erro=1");
+  if (error) redirect("/loja/mural?erro=salvar");
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural");
+  redirect("/loja/mural?salvo=1");
 }
 
 // ---- Operator: customer notes, tags and opt-outs -----------------------------------------------

@@ -1,23 +1,24 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
+import { storeCan, type StoreCapability } from "@/lib/store/permissions";
 
-const NEWS: { date: string; items: [string, string][] }[] = [
-  { date: "Novembro de 2026", items: [
-    ["Consulta rápida de CPF", "/loja/consulta"], ["Fichas online e cartaz com QR", "/loja/fichas"], ["Produtos e planos salvos", "/loja/produtos"],
-    ["Recebíveis mês a mês", "/loja/recebiveis"], ["Saúde da carteira com indicadores", "/loja/relatorios"], ["Clientes para nova compra", "/loja/recompra"],
-    ["Materiais de divulgação da CredMaisPay", "/loja/materiais"], ["Etiquetas de preço e simulador público", "/loja/etiquetas"], ["Mural da equipe", "/loja/mural"],
-    ["Metas do mês por vendedor", "/loja/desempenho"], ["Avaliações dos clientes", "/loja/avaliacoes"], ["Notas e etiquetas na ficha do cliente", "/loja/clientes"],
+type Item = { title: string; href: string; cap?: StoreCapability };
+const GROUPS: { title: string; description: string; items: Item[] }[] = [
+  { title: "Atendimento e vendas", description: "Do primeiro contato ao acompanhamento da proposta.", items: [
+    { title: "Visão geral e tarefas", href: "/loja" }, { title: "Clientes e cadastro", href: "/loja/clientes", cap: "vender" }, { title: "Fichas recebidas pelo link", href: "/loja/fichas", cap: "vender" }, { title: "Solicitações e contratos", href: "/loja/solicitacoes", cap: "vender" }, { title: "Consultar CPF", href: "/loja/consulta", cap: "vender" }, { title: "Clientes para nova compra", href: "/loja/recompra", cap: "vender" }, { title: "Avaliações da loja", href: "/loja/avaliacoes" },
+  ] },
+  { title: "Financeiro e acompanhamento", description: "Filtros, extratos e detalhes para conferir os valores.", items: [
+    { title: "Caixa diário", href: "/loja/caixa", cap: "financeiro" }, { title: "Recebíveis por mês", href: "/loja/recebiveis", cap: "financeiro" }, { title: "Repasses e comprovantes", href: "/loja/repasses", cap: "financeiro" }, { title: "Consultas de crédito e saldo", href: "/loja/consultas", cap: "vender" }, { title: "Recargas e Pix", href: "/loja/consultas/recarga", cap: "financeiro" }, { title: "Histórico da loja", href: "/loja/historico" },
+  ] },
+  { title: "Divulgação e equipe", description: "Ferramentas para organizar a rotina e preparar materiais.", items: [
+    { title: "Produtos salvos", href: "/loja/produtos", cap: "vender" }, { title: "Link e cartaz da loja", href: "/loja/divulgacao" }, { title: "Materiais de divulgação", href: "/loja/materiais" }, { title: "Etiquetas de preço", href: "/loja/etiquetas" }, { title: "Mural da equipe", href: "/loja/mural" }, { title: "Treinamento", href: "/loja/treinamento" },
   ] },
 ];
-
-/** What changed in the store panel. */
 export default async function StoreNewsPage() {
-  await requireStore();
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Novidades</p><h1>O que mudou</h1><p>Novos recursos do painel da loja. Sugestões? Abra um chamado em Suporte com o assunto “Sugestão”.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/suporte#novo">Enviar sugestão</Link></div></div>
-    {NEWS.map((group) => <section key={group.date} className="detail-card mb-3"><h2><Sparkles size={15} className="mr-1 inline" />{group.date}</h2>
-      <ul className="news-list">{group.items.map(([label, href]) => <li key={href}><Link className="table-link" href={href}>{label}</Link></li>)}</ul></section>)}
-  </div>;
+  const { membership } = await requireStore();
+  return <div className="page-content store-list-page store-complete store-news"><div className="page-heading"><div><p className="eyebrow">Novidades</p><h1>Recursos do painel</h1><p>Acesso às áreas organizadas por tarefa. As opções respeitam as permissões do seu perfil.</p></div><div className="inline-actions"><Link className="button-primary" href="/loja/suporte#novo">Enviar sugestão</Link><Link className="button-secondary" href="/loja/ajuda">Como funciona</Link></div></div>{GROUPS.map(group => {
+    const items = group.items.filter(item => !item.cap || storeCan(membership, item.cap));
+    return items.length ? <section key={group.title} className="detail-card complete-card"><h2>{group.title}</h2><p>{group.description}</p><div className="complete-link-grid">{items.map(item => <Link className="button-secondary" key={item.href} href={item.href}>{item.title}<ArrowRight size={16} aria-hidden /></Link>)}</div></section> : null;
+  })}</div>;
 }

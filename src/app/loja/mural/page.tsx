@@ -1,35 +1,45 @@
-import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Pin } from "lucide-react";
 import { deleteBoardPost, setBoardPostPinned, updateBoardPost } from "@/app/actions/store-edits";
 import { postBoard } from "@/app/actions/wave2";
+import { PendingSubmit } from "@/components/pending-submit";
+import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
+import { storeListPage, storeQueryText } from "@/lib/store/list-filters";
+import { isPreviewMode } from "@/lib/preview/client";
 import { formatDateTime } from "@/lib/ui/labels";
 
-/** Team board: notices between the store's people (only this store sees). */
-export default async function StoreBoardPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const { client, membership, user } = await requireStore();
-  const error = (await searchParams).erro;
-  const [{ data: posts }, { data: members }] = await Promise.all([
-    client.from("store_board_posts").select("id, body, pinned, created_by, created_at").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(100),
-    membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: membership.store_id! }) : Promise.resolve({ data: [] }),
-  ]);
-  const emailOf = new Map(((members ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Mural da equipe</h1><p>Recados para todos da loja: metas do dia, campanhas, avisos. Só a sua loja vê.</p></div></div>
-    {error && <p className="form-error mb-3" role="alert">{error === "permissao" ? "Não foi possível alterar o recado. Só quem escreveu ou o responsável da loja pode mudar." : "Escreva o recado."}</p>}
-    <form action={postBoard} className="detail-card decision-form mb-3">
-      <textarea name="body" rows={3} required maxLength={1000} placeholder="Escreva um recado para a equipe…" />
-      <div className="inline-actions">{membership.role === "store_admin" && <label className="cancel-confirm"><input type="checkbox" name="pinned" value="yes" /> Fixar no topo</label>}<button className="button-primary" type="submit">Publicar</button></div>
-    </form>
-    {(posts ?? []).length === 0 ? <p className="empty-state">Nenhum recado ainda.</p> : <div className="grid gap-3">{(posts ?? []).map((post) => <article key={post.id} className={`detail-card ${post.pinned ? "board-pinned" : ""}`}>
-      <p className="text-[11px] text-muted">{post.pinned ? <Pin size={12} className="mr-1 inline" /> : null}{post.created_by === user.id ? "Você" : emailOf.get(post.created_by) ?? "Equipe"} · {formatDateTime(post.created_at)}</p>
-      <p className="mt-1 whitespace-pre-wrap text-[14px]">{post.body}</p>
-      {(post.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions mt-1">
-        <details><summary className="table-link cursor-pointer disclosure-button"><Pencil size={12} className="mr-1 inline" />Editar</summary>
-          <form action={updateBoardPost} className="decision-form mt-1"><input type="hidden" name="id" value={post.id} /><textarea name="body" rows={3} required maxLength={1000} defaultValue={post.body} aria-label="Texto do recado" /><button className="button-secondary" type="submit">Salvar</button></form></details>
-        {membership.role === "store_admin" && <form action={setBoardPostPinned}><input type="hidden" name="id" value={post.id} /><input type="hidden" name="pinned" value={post.pinned ? "no" : "yes"} /><button className="table-link" type="submit">{post.pinned ? <PinOff size={12} className="mr-1 inline" /> : <Pin size={12} className="mr-1 inline" />}{post.pinned ? "Desafixar" : "Fixar no topo"}</button></form>}
-        <details><summary className="table-link cursor-pointer disclosure-button"><Trash2 size={12} className="mr-1 inline" />Apagar</summary>
-          <form action={deleteBoardPost} className="mt-1"><input type="hidden" name="id" value={post.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
-      </div>}
-    </article>)}</div>}
+type Params = { erro?: string; salvo?: string; q?: string; filtro?: string; pagina?: string };
+export default async function StoreBoardPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { client, membership, user, storeId } = await requireStore();
+  const [params, preview] = await Promise.all([searchParams, isPreviewMode()]);
+  const q = storeQueryText(params.q), filter = ["meus", "fixados"].includes(params.filtro ?? "") ? params.filtro! : "", pageSize = 20;
+  let page = storeListPage(params.pagina);
+  const load = (at: number) => {
+    let query = client.from("store_board_posts").select("id, body, pinned, created_by, created_at", { count: "exact" }).eq("store_id", storeId);
+    if (q) query = query.ilike("body", `%${q.replace(/[%_*\\]/g, "")}%`);
+    if (filter === "meus") query = query.eq("created_by", user.id);
+    if (filter === "fixados") query = query.eq("pinned", true);
+    return query.order("pinned", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).range((at - 1) * pageSize, at * pageSize - 1);
+  };
+  const [initial, members] = await Promise.all([load(page), membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [], error: null })]);
+  let list = initial;
+  if (page > 1 && (list.error?.code === "PGRST103" || (!list.error && page > Math.max(1, Math.ceil((list.count ?? 0) / pageSize))))) { page = list.error ? 1 : Math.max(1, Math.ceil((list.count ?? 0) / pageSize)); list = await load(page); }
+  const emailOf = new Map(((members.data ?? []) as { user_id: string; email: string }[]).map(row => [row.user_id, row.email]));
+  const href = (next: number) => `/loja/mural?${new URLSearchParams({ q, filtro: filter, pagina: String(next) })}`;
+  return <div className="page-content store-list-page store-complete store-board">
+    <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Mural da equipe</h1><p>Recados para as pessoas da sua loja. Avisos fixados aparecem primeiro. Você pode editar os seus recados; o responsável gerencia todos.</p></div><div className="inline-actions"><Link className="button-primary" href="#novo-recado">Escrever recado</Link><Link className="button-secondary" href="/loja/treinamento">Treinamento</Link></div></div>
+    {preview && <p className="info-banner">Demonstração: publicação e alterações de recados estão desativadas.</p>}
+    {params.salvo && <p className="info-banner" role="status">Mural atualizado.</p>}
+    {params.erro && <p className="form-error" role="alert">{params.erro === "permissao" ? "Não foi possível alterar o recado. Confira se ainda existe e se você tem permissão." : params.erro === "salvar" ? "Não foi possível publicar o recado. Tente novamente." : "Escreva um recado de até 1.000 caracteres."}</p>}
+    <form action={postBoard} className="detail-card complete-card complete-editor" id="novo-recado"><h2>Novo recado</h2><label className="store-filter-field" htmlFor="board-body">Mensagem para a equipe<textarea id="board-body" name="body" rows={4} required maxLength={1000} disabled={preview} placeholder="Escreva um recado para a equipe…" /></label><p className="form-microcopy">Até 1.000 caracteres. Não inclua documentos ou dados sigilosos de clientes.</p><div className="inline-actions">{membership.role === "store_admin" && <label className="cancel-confirm"><input type="checkbox" name="pinned" value="yes" disabled={preview} />Fixar no topo</label>}<PendingSubmit className="button-primary" pendingLabel="Publicando…" disabled={preview}>Publicar recado</PendingSubmit></div></form>
+    <section className="panel"><form method="get" className="store-filter-grid complete-filters"><label className="store-filter-field">Buscar nos recados<input name="q" type="search" maxLength={100} defaultValue={q} placeholder="Texto do recado…" /></label><label className="store-filter-field">Mostrar<select name="filtro" defaultValue={filter}><option value="">Todos os recados</option><option value="meus">Escritos por mim</option><option value="fixados">Fixados</option></select></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(q || filter) && <Link className="button-secondary" href="/loja/mural">Limpar filtros</Link>}</div></form>{!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} recado(s) neste filtro.</p>}</section>
+    {members.error && <ErrorNote retry>Os nomes da equipe não puderam ser carregados. Os recados continuam disponíveis.</ErrorNote>}
+    {list.error ? <ErrorNote retry>Não foi possível carregar o mural.</ErrorNote> : <>{!(list.data ?? []).length && <div className="empty-state"><p>{q || filter ? "Nenhum recado corresponde aos filtros." : "Nenhum recado publicado ainda."}</p><Link className="button-secondary" href={q || filter ? "/loja/mural" : "#novo-recado"}>{q || filter ? "Limpar filtros" : "Escrever primeiro recado"}</Link></div>}<div className="complete-card-list">{(list.data ?? []).map(post => <article key={post.id} className={`detail-card complete-card ${post.pinned ? "board-pinned" : ""}`}><div className="complete-card-heading"><p>{post.created_by === user.id ? "Você" : emailOf.get(post.created_by) ?? "Equipe"} · <time dateTime={post.created_at}>{formatDateTime(post.created_at)}</time></p>{post.pinned && <span className="status-pill status-review"><Pin size={14} aria-hidden />Fixado</span>}</div><p className="complete-comment">{post.body}</p>
+      {(post.created_by === user.id || membership.role === "store_admin") && <div className="complete-post-actions"><details><summary className="disclosure-button">Editar recado</summary><form action={updateBoardPost} className="complete-editor"><input type="hidden" name="id" value={post.id} /><label className="store-filter-field">Mensagem<textarea name="body" rows={4} required maxLength={1000} defaultValue={post.body} disabled={preview} /></label><PendingSubmit className="button-secondary" disabled={preview}>Salvar alterações</PendingSubmit></form></details>
+        {membership.role === "store_admin" && <form action={setBoardPostPinned}><input type="hidden" name="id" value={post.id} /><input type="hidden" name="pinned" value={post.pinned ? "no" : "yes"} /><PendingSubmit className="button-secondary" disabled={preview}>{post.pinned ? "Desafixar recado" : "Fixar no topo"}</PendingSubmit></form>}
+        <details><summary className="disclosure-button">Apagar recado</summary><form action={deleteBoardPost} className="complete-editor"><input type="hidden" name="id" value={post.id} /><p>Esta exclusão é permanente. Confirme somente para remover este recado.</p><label className="cancel-confirm"><input type="checkbox" required disabled={preview} />Confirmo a exclusão deste recado</label><PendingSubmit className="button-secondary" pendingLabel="Apagando…" disabled={preview}>Confirmar exclusão</PendingSubmit></form></details></div>}
+    </article>)}</div><ListPagination page={page} count={list.count ?? 0} pageSize={pageSize} href={href} label="Páginas de recados" /></>}
   </div>;
 }

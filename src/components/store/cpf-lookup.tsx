@@ -13,17 +13,20 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 export function CpfLookup({ compact = false }: { compact?: boolean }) {
   const [state, action, pending] = useActionState<CpfLookupState, FormData>(lookupCpf, {});
   const [cpf, setCpf] = useState("");
-  const result = state.result;
+  const raw = cpf.replace(/\D/g, "");
+  const result = !pending && state.result?.cpf === raw ? state.result : undefined;
   const tone = !result ? "" : result.restricted || result.late_installments > 0 ? "is-bad" : result.known ? "is-info" : "is-good";
 
   return <section className={`detail-card cpf-lookup ${compact ? "is-compact" : ""}`}>
     <div className="form-panel-heading"><span className="form-step"><Search size={15} /></span><div><h2>Consulta rápida de CPF</h2><p>Veja o histórico do cliente no crediário antes de preencher a ficha.</p></div></div>
     <form action={action} className="cpf-lookup-form">
       <label className="screen-reader-only" htmlFor={compact ? "lookup-cpf-compact" : "lookup-cpf"}>CPF do cliente</label>
-      <input id={compact ? "lookup-cpf-compact" : "lookup-cpf"} name="cpf" inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} maxLength={14} required />
-      <button className="button-primary" type="submit" disabled={pending}><Search size={14} /> {pending ? "Consultando…" : "Consultar"}</button>
+      <input id={compact ? "lookup-cpf-compact" : "lookup-cpf"} name="cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} readOnly={pending} onChange={(event) => setCpf(maskCpf(event.target.value))} maxLength={14} required />
+      <button className="button-primary" type="submit" disabled={pending || raw.length !== 11} aria-busy={pending}><Search size={14} aria-hidden /> {pending ? "Consultando…" : "Consultar CPF"}</button>
+      {cpf && <button className="button-secondary" type="button" disabled={pending} onClick={() => setCpf("")}>Limpar CPF</button>}
     </form>
-    {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    <p className="form-microcopy" aria-live="polite">{pending ? "Consultando o histórico. Aguarde…" : "Consulta ao histórico da CredMaisPay. Uma consulta paga aos birôs é uma ação separada."}</p>
+    {!pending && state.cpf === raw && state.error && <p className="form-error" role="alert">{state.error}</p>}
     {result && <div className={`cpf-result ${tone}`} role="status">
       <div className="cpf-result-head">
         {result.restricted ? <ShieldAlert size={20} /> : result.late_installments > 0 ? <AlertTriangle size={20} /> : result.known ? <UserRound size={20} /> : <CheckCircle2 size={20} />}

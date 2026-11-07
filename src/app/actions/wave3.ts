@@ -8,6 +8,8 @@ import { getAccessContext } from "@/lib/auth/access";
 import { validCpf } from "@/lib/validation/cpf";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
+import { trainingScore } from "@/lib/store/training";
+import { isPreviewMode } from "@/lib/preview/client";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 
@@ -23,11 +25,15 @@ async function operator() {
   return context;
 }
 
-export async function completeTraining(module: string, score: number) {
+export async function completeTraining(module: string, answers: number[]): Promise<{ ok: true; score: number } | { ok: false; error: string }> {
   const context = await store();
-  if (!/^[a-z0-9-]{2,40}$/.test(module) || !Number.isInteger(score) || score < 0 || score > 100) return;
-  await context.client.from("store_training").upsert({ user_id: context.user.id, store_id: context.membership!.store_id, module, score, completed_at: new Date().toISOString() });
+  if (await isPreviewMode()) return { ok: false, error: "Demonstração: a conclusão não será gravada." };
+  const score = trainingScore(module, answers);
+  if (score === null || score < 50) return { ok: false, error: "Confira as respostas. É preciso acertar pelo menos metade das perguntas." };
+  const { error } = await context.client.from("store_training").upsert({ user_id: context.user.id, store_id: context.membership!.store_id, module, score, completed_at: new Date().toISOString() });
+  if (error) return { ok: false, error: "Não foi possível salvar sua conclusão. Tente novamente." };
   revalidatePath("/loja/treinamento");
+  return { ok: true, score };
 }
 
 export async function acceptStaffTerms() {

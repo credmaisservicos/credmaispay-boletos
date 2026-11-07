@@ -1,18 +1,33 @@
+import Link from "next/link";
 import { Star } from "lucide-react";
+import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
+import { storeListPage } from "@/lib/store/list-filters";
 import { formatDateTime } from "@/lib/ui/labels";
 
-const stars = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
+const stars = (value: number) => "★".repeat(Math.min(5, Math.max(0, value))) + "☆".repeat(Math.max(0, 5 - value));
+type Params = { nota?: string; comentario?: string; ordem?: string; pagina?: string };
 
-/** What customers said about the store in the customer app. */
-export default async function StoreRatingsPage() {
-  const { client } = await requireStore();
-  const { data } = await client.from("customer_ratings").select("id, store_stars, comment, created_at").order("created_at", { ascending: false }).limit(200);
-  const rows = data ?? [];
-  const average = rows.length ? rows.reduce((sum, row) => sum + row.store_stars, 0) / rows.length : 0;
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Avaliações da loja</h1><p>Notas e comentários que os clientes deixaram no app depois da compra.</p></div></div>
-    <section className="metric-grid" aria-label="Resumo"><article className="metric-card"><div className="metric-label"><span>Nota média</span><Star size={16} /></div><strong className="metric-value">{rows.length ? average.toFixed(1).replace(".", ",") : "—"}</strong><span className="metric-caption">{rows.length} avaliação(ões)</span></article></section>
-    {rows.length === 0 ? <p className="empty-state">Nenhuma avaliação ainda.</p> : <div className="grid gap-3">{rows.map((row) => <article key={row.id} className="detail-card"><p className="rating-stars" aria-label={`${row.store_stars} de 5`}>{stars(row.store_stars)}</p><p className="text-[11px] text-muted">{formatDateTime(row.created_at)}</p>{row.comment && <p className="mt-1 text-[14px]">{row.comment}</p>}</article>)}</div>}
+export default async function StoreRatingsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { client, storeId } = await requireStore();
+  const params = await searchParams, note = /^[1-5]$/.test(params.nota ?? "") ? params.nota! : "", comments = params.comentario === "sim", oldest = params.ordem === "antigas", pageSize = 25;
+  let page = storeListPage(params.pagina);
+  const load = (at: number) => {
+    let query = client.from("customer_ratings").select("id, store_stars, comment, created_at", { count: "exact" }).eq("store_id", storeId);
+    if (note) query = query.eq("store_stars", Number(note));
+    if (comments) query = query.not("comment", "is", null).neq("comment", "");
+    return query.order("created_at", { ascending: oldest }).order("id", { ascending: oldest }).range((at - 1) * pageSize, at * pageSize - 1);
+  };
+  const [initial, distribution] = await Promise.all([load(page), Promise.all([1, 2, 3, 4, 5].map(value => client.from("customer_ratings").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("store_stars", value)))]);
+  let list = initial;
+  if (page > 1 && (list.error?.code === "PGRST103" || (!list.error && page > Math.max(1, Math.ceil((list.count ?? 0) / pageSize))))) { page = list.error ? 1 : Math.max(1, Math.ceil((list.count ?? 0) / pageSize)); list = await load(page); }
+  const summaryError = distribution.some(item => item.error), total = distribution.reduce((sum, item) => sum + (item.count ?? 0), 0), average = total ? distribution.reduce((sum, item, index) => sum + (item.count ?? 0) * (index + 1), 0) / total : 0;
+  const href = (next: number) => `/loja/avaliacoes?${new URLSearchParams({ nota: note, comentario: comments ? "sim" : "", ordem: oldest ? "antigas" : "recentes", pagina: String(next) })}`;
+  return <div className="page-content store-list-page store-complete store-ratings">
+    <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Avaliações da loja</h1><p>Notas e comentários enviados pelos clientes após a compra. O resumo considera todas as avaliações da loja; os filtros valem para a lista.</p></div><Link className="button-secondary" href="/loja/suporte#novo">Preciso de ajuda</Link></div>
+    <section className="detail-card complete-card"><h2><Star size={18} className="mr-2 inline" aria-hidden />Resumo da loja</h2>{summaryError ? <ErrorNote retry>Não foi possível calcular o resumo das avaliações.</ErrorNote> : <><p className="complete-rating-average">{total ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(average) : "—"}<small> de 5 · {total} avaliação(ões)</small></p><ul className="complete-rating-distribution" aria-label="Distribuição das notas">{distribution.map((item, index) => <li key={index}><span>{index + 1} estrela(s)</span><meter aria-label={`${index + 1} estrelas`} min={0} max={Math.max(1, total)} value={item.count ?? 0} /><strong>{item.count ?? 0}</strong></li>)}</ul></>}</section>
+    <section className="panel"><form className="store-filter-grid complete-filters" method="get"><label className="store-filter-field">Nota<select name="nota" defaultValue={note}><option value="">Todas</option>{[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} estrela(s)</option>)}</select></label><label className="store-filter-field">Comentário<select name="comentario" defaultValue={comments ? "sim" : ""}><option value="">Com ou sem comentário</option><option value="sim">Somente com comentário</option></select></label><label className="store-filter-field">Ordenação<select name="ordem" defaultValue={oldest ? "antigas" : "recentes"}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option></select></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(note || comments || oldest) && <Link className="button-secondary" href="/loja/avaliacoes">Limpar filtros</Link>}</div></form>{!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} avaliação(ões) neste filtro.</p>}</section>
+    {list.error ? <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote> : <>{!(list.data ?? []).length && <div className="empty-state"><p>{note || comments ? "Nenhuma avaliação corresponde aos filtros." : "Nenhuma avaliação enviada até agora."}</p>{(note || comments) && <Link className="button-secondary" href="/loja/avaliacoes">Limpar filtros</Link>}</div>}<div className="complete-card-list">{(list.data ?? []).map(row => <article key={row.id} className="detail-card complete-card"><p className="rating-stars" aria-label={`${row.store_stars} de 5 estrelas`}>{stars(row.store_stars)}</p><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><p className="complete-comment">{row.comment || "Sem comentário."}</p></article>)}</div><ListPagination page={page} count={list.count ?? 0} pageSize={pageSize} href={href} label="Páginas de avaliações" /></>}
   </div>;
 }
