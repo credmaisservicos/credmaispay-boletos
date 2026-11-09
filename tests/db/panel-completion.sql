@@ -34,6 +34,7 @@ do $$declare p jsonb;i jsonb;n int;begin
  if (public.customer_timeline_inbox(current_setting('qa.timeline.token'),1,'interesse',true)->>'count')::int<>n-1 then raise exception 'read did not remove exact event';end if;
  perform public.customer_timeline_read(current_setting('qa.timeline.token'),i->>'id',(i->>'created_at')::timestamptz,false);
  if (public.customer_timeline_inbox(current_setting('qa.timeline.token'),1,'interesse',true)->>'count')::int<>n then raise exception 'unread failed';end if;
+ if exists(select 1 from jsonb_array_elements(public.customer_activity_preferences(current_setting('qa.timeline.token')))pref where pref->>'event_key' like 'timeline:%') then raise exception 'timeline preferences displaced legacy notices';end if;
  if public.customer_timeline_inbox(current_setting('qa.timeline.expired')) is not null then raise exception 'expired session';end if;
 end$$;
 reset role;

@@ -94,6 +94,18 @@ end$$;
 revoke all on function public.customer_timeline_read(text,text,timestamptz,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.customer_timeline_read(text,text,timestamptz,boolean) to anon,authenticated;
 
+-- Timeline records must not consume the legacy notice center's 2,000-record window.
+create or replace function public.customer_activity_preferences(p_token text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_cpf text:=private.customer_session_cpf(p_token);
+begin
+ if v_cpf is null then return null;end if;
+ return coalesce((select jsonb_agg(to_jsonb(t)) from (
+  select event_key,event_at,read_at,archived_at from public.customer_activity_preferences
+  where cpf=v_cpf and event_key not like 'timeline:%' order by event_at desc limit 2000
+ )t),'[]'::jsonb);
+end$$;
+
 -- Preserve the previous API and ordering while reusing the single public-event definition.
 create or replace function public.customer_timeline_page(p_token text,p_page integer default 1,p_kind text default '')
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
