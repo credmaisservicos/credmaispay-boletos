@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PendingSubmit } from "@/components/pending-submit";
 import { saveOpportunity } from "@/app/actions/customer-field-modules";
 import { FIELD_STAGES, type FieldModulePanel, type FieldOpportunity } from "@/lib/customer-field-modules-data";
-export function FieldModuleNav(){return <nav aria-label="Comercial de rua" className="capp-form-row"><Link href="/rua/agenda" className="capp-button is-secondary">Agenda</Link><Link href="/rua/oportunidades" className="capp-button is-secondary">Oportunidades</Link><Link href="/rua/metas" className="capp-button is-secondary">Metas</Link></nav>;}
+export function FieldModuleNav(){return <nav aria-label="Comercial de rua" className="capp-form-row"><Link href="/rua/agenda" className="capp-button is-secondary">Agenda</Link><Link href="/rua/oportunidades" className="capp-button is-secondary">Oportunidades</Link><Link href="/rua/metas" className="capp-button is-secondary">Metas</Link><Link href="/rua/comissoes" className="capp-button is-secondary">Comissões</Link></nav>;}
 export function FieldModuleFeedback({error,saved}:{error?:string;saved?:string}){return <>{error&&<p className="capp-toast is-bad" role="alert">Não foi possível salvar. Confira os dados e seu acesso à equipe. Tente novamente.</p>}{saved&&<p className="capp-toast is-good" role="status">Registro salvo.</p>}</>;}
 export function OpportunityForm({panel,stores,item}:{panel:FieldModulePanel;stores:{slug:string;name:string}[];item?:FieldOpportunity}) {
  const prefix=item?.id??"new";

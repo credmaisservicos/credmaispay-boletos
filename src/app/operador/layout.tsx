@@ -1,3 +1,4 @@
+import { OperatorDeadlineAlerts } from "@/components/operator/deadline-alerts";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
@@ -19,6 +20,6 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   return <AppShell area="operator" role="operator" operatorRole={operatorRole} notice={notice} counts={counts}>
     <PreviewStrip area="operator" />
     {!mfaEnabled && !mfaRequired && <div className="info-banner !mx-[22px] !mt-3 !mb-0" role="status">Sua conta de operador ainda não usa verificação em duas etapas. <a href="/operador/conta" className="font-bold underline">Ativar agora</a></div>}
-    <MfaGate required={mfaRequired === true}>{children}</MfaGate>
+    <MfaGate required={mfaRequired === true}><OperatorDeadlineAlerts />{children}</MfaGate>
   </AppShell>;
 }

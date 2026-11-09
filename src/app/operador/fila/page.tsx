@@ -8,18 +8,15 @@ import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { loadApplicationRows } from "@/lib/queries/applications";
+import type { ApplicationListRow } from "@/lib/queries/applications";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
-import { selectByIds } from "@/lib/queries/batch";
-import { QueueResults, QUEUE_PAGE_SIZE } from "@/components/operator/queue-results";
+import { QueueResults } from "@/components/operator/queue-results";
 
-/** Minutes since an instant (server render). */
-const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
 const isFuture = (iso: string) => Date.parse(iso) > Date.now();
 
-const QUEUE_STATUSES = ["submitted", "in_review", "needs_information"];
+type QueuePage = {items:(ApplicationListRow & {customer_name:string;store_name:string;assigned_to:string|null;recommendation:string|null;late:boolean})[];count:number;page:number;page_count:number;total_open:number;late_count:number;late_waiting_count:number;waiting_count:number;counts:Record<string,number>;open_counts:Record<string,number>};
 /** Sort choices. The default keeps the queue order: customer waiting in the store first, then the oldest. */
 const ORDER: Record<string, string> = { espera: "Mais antigas primeiro", maior: "Maior valor", menor: "Menor valor", recentes: "Mais recentes" };
 const FILTERS = [
@@ -34,55 +31,35 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const { client, user, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const params = await searchParams;
-  // shortcut: loads every OPEN request (cap 3000) and filters/counts in memory; move search, counts and paging to an RPC when the open queue passes ~500.
-  const loaded = await loadApplicationRows(client, { statuses: QUEUE_STATUSES, ascending: true, limit: 3000 });
-  const { customers, customerCpfs, stores, error } = loaded;
-  // Priority only for a customer waiting in the store on an unclaimed request; then oldest submission.
-  const priority = (row: { status: string; customer_waiting: boolean }) => (row.customer_waiting && row.status === "submitted" ? 0 : 1);
-  const rows = [...loaded.rows].sort((a, b) => priority(a) - priority(b)
-    || (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
-  const [{ data: assignments }, { data: settings }, { data: storeList }, { data: aiReviews }, { data: savedFilters, error: savedFiltersError }] = await Promise.all([
-    selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", rows.map((row) => row.id), "application_id"),
-    client.from("platform_settings").select("hours_start, hours_end, hours_days, response_target_minutes, queue_paused_until, queue_pause_message").eq("singleton", true).maybeSingle(),
-    client.from("stores").select("id, name").order("name").limit(500),
-    selectByIds<{ application_id: string; recommendation: string }>(client, "application_ai_reviews", "application_id, recommendation", rows.map((row) => row.id), "application_id"),
-    client.from("operator_saved_filters").select("id, name, query").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+  const toCents = (value: string | undefined) => { const cents=value?parseMoneyCents(value):Number.NaN;return Number.isFinite(cents)?cents:null; };
+  const minCents=toCents(params.min),maxCents=toCents(params.max);
+  const storeFilter=params.loja&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja)?params.loja:"";
+  const rawQuery=queryText(params.q).slice(0,100);
+  const filter=FILTERS.find(item=>item.key===params.filtro)??FILTERS[0];
+  const order=params.ordem&&ORDER[params.ordem]?params.ordem:"espera";
+  const requestedPage=Number(params.pagina??"1");
+  const [queueResult,{data:settings},{data:storeList},{data:savedFilters,error:savedFiltersError},{data:stats}]=await Promise.all([
+    client.rpc("operator_analysis_queue",{p_page:Number.isInteger(requestedPage)?Math.max(1,Math.min(1000000,requestedPage)):1,p_filter:filter.key,p_query:rawQuery,p_store:storeFilter||null,p_min:minCents,p_max:maxCents,p_mine:Boolean(params.minhas),p_order:order}),
+    client.from("platform_settings").select("hours_start,hours_end,hours_days,response_target_minutes,queue_paused_until,queue_pause_message").eq("singleton",true).maybeSingle(),
+    client.from("stores").select("id,name").order("name").limit(500),
+    client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).order("created_at",{ascending:false}).limit(10),
+    client.rpc("analyst_stats"),
   ]);
+  const result=queueResult.data as QueuePage|null,error=queueResult.error;
+  const pageRows=result?.items??[],page=result?.page??1,pageCount=result?.page_count??1;
+  const counts=result?.counts??{},openCounts=result?.open_counts??{};
+  const waitingInStore=result?.waiting_count??0;
   // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
   const AI_TAG: Record<string, { label: string; className: string }> = {
     approve: { label: "IA: aprovar", className: "!bg-[var(--good-soft)] !text-[var(--good)]" },
     reject: { label: "IA: recusar", className: "!bg-[var(--bad-soft)] !text-[var(--bad)]" },
     request_info: { label: "IA: pedir informação", className: "!bg-[var(--warn-soft)] !text-[var(--warn)]" },
   };
-  const aiOf = new Map(aiReviews.map((row) => [row.application_id, row.recommendation]));
-  const assignedTo = new Map(assignments.map((row) => [row.application_id, row.user_id]));
   // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const openNow = Boolean(settings) && (settings!.hours_days as number[]).includes(now.getDay()) && now.getHours() >= settings!.hours_start && now.getHours() < settings!.hours_end;
   const target = Number(settings?.response_target_minutes ?? 30);
   const pausedUntil = settings?.queue_paused_until && isFuture(settings.queue_paused_until) ? new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(settings.queue_paused_until)) : null;
-  const { data: stats } = await client.rpc("analyst_stats");
-  const lateIds = new Set(rows.filter((row) => row.status === "submitted" && minutesSince(row.submitted_at ?? row.created_at) > target).map((row) => row.id));
-  const toCents = (value: string | undefined) => { const cents = value ? parseMoneyCents(value) : Number.NaN; return Number.isFinite(cents) ? cents : null; };
-  const minCents = toCents(params.min), maxCents = toCents(params.max);
-  const storeFilter = params.loja && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja) ? params.loja : "";
-  const rawQuery = queryText(params.q);
-  const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const qDigits = q.replace(/\D/g, "");
-  const searched = rows
-    .filter((row) => !q || [customers.get(row.customer_id), row.protocol, stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))
-      || (qDigits.length >= 3 && customerCpfs.get(row.customer_id)?.includes(qDigits)))
-    .filter((row) => !storeFilter || row.store_id === storeFilter)
-    .filter((row) => minCents === null || Number(row.proposed_sale_amount_cents) >= minCents)
-    .filter((row) => maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents)
-    .filter((row) => !params.minhas || assignedTo.get(row.id) === user.id);
-  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
-  const visible = searched.filter(filter.test);
-  const order = params.ordem && ORDER[params.ordem] ? params.ordem : "espera";
-  const sorted = order === "espera" ? visible : [...visible].sort((a, b) => order === "maior" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents)
-    : order === "menor" ? Number(a.proposed_sale_amount_cents) - Number(b.proposed_sale_amount_cents)
-    : (b.submitted_at ?? b.created_at).localeCompare(a.submitted_at ?? a.created_at));
-  const waitingInStore = rows.filter(FILTERS[1].test).length;
   const hrefFor = (key: string, page = 1) => {
     const search = new URLSearchParams();
     if (key !== "todos") search.set("filtro", key);
@@ -98,17 +75,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   };
   const currentHref = hrefFor(filter.key);
   const currentQuery = normalizeSavedQueueFilter(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
-  const pageCount = Math.max(1, Math.ceil(visible.length / QUEUE_PAGE_SIZE));
-  const requestedPage = Number(params.pagina ?? "1");
-  const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, pageCount)) : 1;
-  const pageStart = (page - 1) * QUEUE_PAGE_SIZE;
-  const pageRows = sorted.slice(pageStart, pageStart + QUEUE_PAGE_SIZE);
   const queueReturn = hrefFor(filter.key, page);
 
   return <div className="page-content">
     <div className="page-heading">
       <div><p className="eyebrow">Painel do operador</p><h1>Fila de análise</h1><p>Cliente aguardando na loja aparece primeiro; depois, os pedidos mais antigos.</p></div>
-      <div className="inline-actions">{rows.some(FILTERS[2].test) && <Link className="button-primary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>Analisar em sequência ({rows.filter(FILTERS[2].test).length})</Link>}<span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
+      <div className="inline-actions">{(openCounts.aguardando??0)>0 && <Link className="button-primary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>Analisar em sequência ({openCounts.aguardando??0})</Link>}<span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
     </div>
     {settings && !openNow && <div className="info-banner" role="status">Fora do horário de atendimento ({settings.hours_start}h às {settings.hours_end}h). As lojas veem que a análise pode levar mais tempo.</div>}
     {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
@@ -120,15 +92,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     {params.erro === "pausa" && <div className="form-error mb-4" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}
     {pausedUntil && <div className="form-error mb-4" role="status">Fila pausada até {pausedUntil}. As lojas veem o aviso{settings?.queue_pause_message ? `: “${settings.queue_pause_message}”` : ""}.</div>}
     {stats && <p className="analyst-stats">Suas análises: <strong>{Number(stats.today)}</strong> hoje · <strong>{Number(stats.week)}</strong> em 7 dias{stats.avg_minutes_week !== null ? <> · tempo médio de resposta <strong>{Number(stats.avg_minutes_week)} min</strong></> : null}</p>}
-    {lateIds.size > 0 && <div className="form-error mb-4" role="alert">{lateIds.size} solicitação(ões) passaram da meta de {target} min sem resposta{rows.some((row) => lateIds.has(row.id) && row.customer_waiting) ? ", com cliente esperando na loja" : ""}.</div>}
+    {(result?.late_count??0) > 0 && <div className="form-error mb-4" role="alert">{(result?.late_count??0)} solicitação(ões) passaram da meta de {target} min sem resposta{(result?.late_waiting_count??0)>0 ? ", com cliente esperando na loja" : ""}.</div>}
     <section className="metric-grid" aria-label="Resumo da fila">
       <Metric label="Cliente na loja" value={waitingInStore} note="prioridade máxima" icon={<Store size={16} />} accent={waitingInStore > 0} href={hrefFor("na-loja")} />
-      <Metric label="Aguardando análise" value={rows.filter(FILTERS[2].test).length} note="ninguém assumiu ainda" icon={<Clock3 size={16} />} href={hrefFor("aguardando")} />
-      <Metric label="Em análise" value={rows.filter(FILTERS[3].test).length} note="assumidas por operador" icon={<UserCheck size={16} />} href={hrefFor("em-analise")} />
-      <Metric label="Aguardando a loja" value={rows.filter(FILTERS[4].test).length} note="pedido de informação enviado" icon={<AlertCircle size={16} />} href={hrefFor("informacao")} />
+      <Metric label="Aguardando análise" value={openCounts.aguardando??0} note="ninguém assumiu ainda" icon={<Clock3 size={16} />} href={hrefFor("aguardando")} />
+      <Metric label="Em análise" value={openCounts["em-analise"]??0} note="assumidas por operador" icon={<UserCheck size={16} />} href={hrefFor("em-analise")} />
+      <Metric label="Aguardando a loja" value={openCounts.informacao??0} note="pedido de informação enviado" icon={<AlertCircle size={16} />} href={hrefFor("informacao")} />
     </section>
     <section className="panel">
-      <div className="panel-header"><div><h2>Solicitações abertas</h2><p>Atualiza sozinha quando uma loja envia ou complementa uma solicitação</p></div><span className="count-pill">{visible.length}</span></div>
+      <div className="panel-header"><div><h2>Solicitações abertas</h2><p>Atualiza sozinha quando uma loja envia ou complementa uma solicitação</p></div><span className="count-pill">{(result?.count??0)}</span></div>
       <form method="get" className="search-form" role="search">
         {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
         <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
@@ -144,7 +116,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         <label className="inline-flex items-center gap-1 text-[12px]"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
         <button className="button-secondary" type="submit">Aplicar</button></div></details>
       </form>
-      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
+      <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: counts[item.key]??0 }))} />
       <details className="queue-admin detail-card mt-3" open={Boolean(params.salvo || params.removido || params.erro === "filtro" || savedFiltersError)}>
         <summary className="button-secondary saved-filters-trigger"><span>Filtros salvos</span><span className="count-pill">{savedFilters?.length ?? 0}/10</span><ChevronDown className="saved-filters-chevron" size={18} aria-hidden="true" /></summary>
         {savedFiltersError ? <p className="form-error mt-3" role="alert">Não foi possível carregar os filtros salvos.</p> : <>
@@ -174,10 +146,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </>}
       </details>
       {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
-      {!error && visible.length === 0 && <p className="empty-state">{rows.length === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
-      {visible.length > 0 && <QueueResults
+      {!error && (result?.count??0) === 0 && <p className="empty-state">{(result?.total_open??0) === 0 ? "Nenhuma solicitação aberta no momento." : "Nenhum pedido neste filtro."}</p>}
+      {(result?.count??0) > 0 && <QueueResults
         returnTo={queueReturn}
-        totalCount={visible.length}
+        totalCount={(result?.count??0)}
         page={page}
         pageCount={pageCount}
         previousHref={page > 1 ? hrefFor(filter.key, page - 1) : null}
@@ -185,18 +157,18 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         items={pageRows.map((row) => ({
         id: row.id,
         protocol: row.protocol,
-        customerName: customers.get(row.customer_id) ?? "Cliente",
-        storeName: stores.get(row.store_id) ?? "Loja",
+        customerName: row.customer_name,
+        storeName: row.store_name,
         amount: formatCents(row.proposed_sale_amount_cents),
         description: row.sale_description || "Venda parcelada",
         installments: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
         status: row.status,
         waiting: waitLabel(row.submitted_at ?? row.created_at),
         inStore: row.customer_waiting && row.status === "submitted",
-        late: lateIds.has(row.id),
-        assigned: assignedTo.get(row.id) === user.id ? "mine" : assignedTo.has(row.id) ? "other" : null,
-        aiLabel: AI_TAG[aiOf.get(row.id) ?? ""]?.label ?? null,
-        aiClassName: AI_TAG[aiOf.get(row.id) ?? ""]?.className ?? null,
+        late: row.late,
+        assigned: row.assigned_to === user.id ? "mine" : row.assigned_to ? "other" : null,
+        aiLabel: AI_TAG[row.recommendation ?? ""]?.label ?? null,
+        aiClassName: AI_TAG[row.recommendation ?? ""]?.className ?? null,
       }))}
       />}
     </section>

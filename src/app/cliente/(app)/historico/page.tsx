@@ -1,3 +1,5 @@
+import { readTimelineEvent } from "@/app/actions/panel-completion";
+import { PendingSubmit } from "@/components/pending-submit";
 import Link from "next/link";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { CUSTOMER_TIMELINE_KINDS, customerTimelineHref, customerTimelineKind } from "@/lib/customer/timeline.mjs";
@@ -6,34 +8,42 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { SensitiveText } from "../sensitive-text";
 
 type TimelineItem = {
-  id: string; kind: string; title: string; message: string | null; created_at: string; source_id: string;
+  read_at:string|null; id: string; kind: string; title: string; message: string | null; created_at: string; source_id: string;
   request_id: string | null; interest_id: string | null; sale_id: string | null; protocol: string | null; store_name: string | null;
 };
-type TimelinePage = { items: TimelineItem[]; count: number };
+type TimelinePage = { items: TimelineItem[]; count: number; unread_count:number };
 
-export default async function CustomerHistoryPage({ searchParams }: { searchParams: Promise<{ pagina?: string; tipo?: string }> }) {
+export default async function CustomerHistoryPage({ searchParams }: { searchParams: Promise<{ pagina?: string; tipo?: string; novidades?:string; atualizado?:string; erro?:string }> }) {
   const [token, params] = await Promise.all([customerToken(), searchParams, requireCustomerOverview()]);
-  const page = positivePage(params.pagina), kind = customerTimelineKind(params.tipo);
-  const result = token ? await customerRpc<TimelinePage>("customer_timeline_page", { p_token: token, p_page: page, p_kind: kind }) : null;
-  const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}) })}`;
+  const page = positivePage(params.pagina), kind = customerTimelineKind(params.tipo), unread=params.novidades==="1";
+  const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
+  const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
     <h1 className="capp-title">Meu histórico</h1>
     <p className="capp-muted">Seus interesses de compra, pedidos e atendimentos, do mais recente ao mais antigo.</p>
+    {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
+    {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}
     <form method="get" className="capp-card capp-form">
       <label htmlFor="customer-history-kind">Tipo de registro</label>
       <select id="customer-history-kind" name="tipo" defaultValue={kind}><option value="">Todos os registros</option>{Object.entries(CUSTOMER_TIMELINE_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+      <label className="capp-check"><input type="checkbox" name="novidades" value="1" defaultChecked={unread}/> Somente não lidos</label>
       <button className="capp-button is-secondary" type="submit">Filtrar histórico</button>
     </form>
     {!token ? <p className="capp-empty">Entre com sua conta para consultar seu histórico real.</p> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
-      <p className="capp-muted">{result.count} registro(s) neste filtro.</p>
+      <p className="capp-muted">{result.count} registro(s) neste filtro · {result.unread_count} não lido(s) em todo o histórico.</p>
       {result.items.length === 0 ? <p className="capp-empty">Nenhum registro nesta página. Experimente outro filtro ou volte à primeira página.</p> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
         <ol className="capp-timeline">{result.items.map(item => {
           const destination = customerTimelineHref(item);
           return <li key={item.id}>
-            <strong>{item.title}</strong>
+            <strong>{item.title}</strong>{!item.read_at && <span className="capp-pill is-info">Não lido</span>}
             <span><time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>{item.store_name ? ` · ${item.store_name}` : ""}</span>
             <p className="capp-muted break-all">Protocolo #{item.source_id.toUpperCase()}{item.protocol ? ` · Compra ${item.protocol}` : ""}</p>
             {item.message && <p className="whitespace-pre-wrap break-words"><SensitiveText>{item.message}</SensitiveText></p>}
+            <form action={readTimelineEvent} className="mt-2">
+              {Object.entries({event_key:item.id,event_at:item.created_at,operation:item.read_at?"unread":"read",tipo:kind,novidades:unread?"1":"",pagina:String(page)}).map(([key,value])=><input type="hidden" key={key} name={key} value={value}/>)}
+              <PendingSubmit className="capp-button is-secondary">{item.read_at ? "Marcar como não lido" : "Marcar como lido"}</PendingSubmit>
+            </form>
+            <p className="capp-muted mt-2">{item.kind==="interesse" ? "Próxima ação: acompanhe o contato da loja em seus interesses." : item.kind==="pos_venda" ? "Próxima ação: abra o protocolo para conferir o acompanhamento publicado." : "Próxima ação: abra o atendimento para conferir as mensagens e responder, se necessário."}</p>
             {destination && <Link href={destination}>{item.kind === "interesse" ? "Ver interesses" : item.kind === "pos_venda" ? "Abrir protocolo de pós-venda" : "Abrir atendimento"}</Link>}
           </li>;
         })}</ol>

@@ -1,3 +1,4 @@
+import { FieldMonthComparison } from "@/components/field-month-comparison";
 import { PendingSubmit } from "@/components/pending-submit";
 import { saveFieldGoal } from "@/app/actions/customer-field-modules";
 import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
@@ -13,7 +14,7 @@ function Progress({ label, actual, target }: { label: string; actual: number; ta
 
 export default async function Goals({ searchParams }: { searchParams: Promise<{ mes?: string; erro?: string; salvo?: string }> }) {
   const params = await searchParams;
-  const { results, month } = await loadFieldGoalResults(params.mes);
+  const { results, month, previousResults, previousMonth } = await loadFieldGoalResults(params.mes);
   if (!results) return <section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section>;
   return <>
     <h1 className="capp-title">Metas e resultados</h1><FieldModuleNav />
@@ -22,6 +23,7 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
     <p><a className="capp-button is-secondary" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV deste mês</a></p>
     <p className="capp-muted">Período mensal no horário de Brasília. Visitas são contatos registrados pelo vendedor; oportunidades seguem o responsável atual na equipe de origem. A meta de conversões mede oportunidades com ao menos uma venda real vinculada no mês. Alterar a situação do contato não gera conversão.</p>
     <p className="capp-muted">Propostas contam solicitações reais vinculadas às fichas, sem rascunhos, pela data de criação da proposta. Vendas efetivadas contam vendas vinculadas não canceladas, pela data da venda. São atividades mensais independentes: uma venda pode vir de proposta de outro mês, e uma ficha pode gerar mais de uma venda. O valor vendido é o valor da venda, sem somar juros, dívida ou recebimentos. Propostas não têm meta própria. Retornos vencidos mostram a posição de hoje.</p>
+    <FieldMonthComparison current={results} previous={previousResults} month={month} previousMonth={previousMonth}/>
     {results.items.length === 0 ? <p className="capp-empty">Nenhum vendedor ativo disponível.</p> : results.items.map(goal => <section className="capp-card" key={goal.seller_id}>
       <h2>{goal.name}</h2>
       <Progress label="Visitas" actual={goal.actual_visits} target={goal.visits} />
