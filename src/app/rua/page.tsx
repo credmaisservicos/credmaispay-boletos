@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FieldModuleNav } from "./oportunidades/customer-field-modules-ui";
 import { FilePlus2, Phone, UserPlus, Users } from "lucide-react";
 import { coordinatorSaveSeller } from "@/app/actions/field";
 import { requireRole } from "@/lib/auth/access";
@@ -43,6 +44,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
       <span>Comissão a receber. Neste mês: {formatCents(Number(panel.commission.month_cents))} · Já pago: {formatCents(Number(panel.commission.paid_cents))}</span>
       <span className="capp-muted">Sua comissão: {percent(panel.me.rate_bps)} de cada venda feita{coordinator && panel.me.override_bps > 0 ? ` · ${percent(panel.me.override_bps)} sobre as vendas da equipe` : ""}.</span>
     </section>
+    <FieldModuleNav />
     <Link className="capp-button" href="/rua/nova"><FilePlus2 size={18} /> Nova ficha de cliente</Link>
 
     {coordinator && <section className="capp-section">

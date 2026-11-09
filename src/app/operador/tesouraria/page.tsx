@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { requireOperatorPermission } from "@/lib/operator/context";
+import { readOperatorBalance } from "@/lib/operator-modules-balance";
+import { operatorMonthRange } from "@/lib/operator-modules";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { ErrorNote } from "@/components/ui";
+
+type Treasury = { received_cents: number; net_cents: number; receipt_fees_cents: number; transfer_fees_cents: number; fees_cents: number; committed_payouts_cents: number; pending_operations: number; pending_transfers: number; charges_cents: number; expenses_planned_cents: number };
+export default async function TreasuryPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const { client } = await requireOperatorPermission("finance");
+  const params = await searchParams;
+  const month = operatorMonthRange(params.mes ?? "") ? params.mes! : todayInBrazil().slice(0, 7);
+  const [{ data, error }, balance] = await Promise.all([client.rpc("operator_treasury_summary", { p_month: `${month}-01` }), readOperatorBalance()]);
+  const summary = data as Treasury | null;
+  return <div className="page-content">
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Tesouraria</h1><p>Confira o provedor, os recebimentos registrados e os compromissos internos.</p></div><Link href="/operador/custos" className="button-secondary">Ver custos</Link></div>
+    <section className="panel mb-3"><div className="panel-header"><h2>Disponível no Asaas agora</h2></div><div className="p-4">{balance.status === "available" ? <><p className="text-2xl font-bold">{formatCents(balance.cents)}</p><p>{balance.environment === "sandbox" ? "Ambiente de testes: saldo sem valor financeiro real." : "Ambiente de produção. Saldo consultado agora no provedor."}</p></> : <p role="status">{balance.status === "unconfigured" ? "Asaas não configurado ou desativado. Saldo não consultado." : "Saldo indisponível. A consulta ao Asaas falhou ou retornou um valor inválido. Atualize a página para tentar novamente."}</p>}<p className="form-microcopy">O saldo não deduz aqui repasses comprometidos nem despesas previstas. Esta página somente consulta; não transfere nem paga contas.</p></div></section>
+    <form method="get" className="inline-actions mb-3"><label>Mês dos recebimentos <input type="month" name="mes" defaultValue={month} required className="month-input" /></label><button className="button-secondary">Ver mês</button></form>
+    {error || !summary ? <ErrorNote>Não foi possível consultar os registros internos.</ErrorNote> : <>
+      <section className="panel mb-3"><div className="panel-header"><div><h2>Recebimentos Asaas de {month}</h2><p>Somente eventos registrados em produção. Não são saldo disponível.</p></div></div><table className="closing-table"><tbody><tr><th>Recebimentos brutos registrados</th><td>{formatCents(Number(summary.received_cents))}</td></tr><tr><th>Tarifas dos recebimentos</th><td>{formatCents(Number(summary.receipt_fees_cents))}</td></tr><tr><th>Recebimentos líquidos registrados</th><td>{formatCents(Number(summary.net_cents))}</td></tr><tr><th>Tarifas de transferências concluídas registradas no mês</th><td>{formatCents(Number(summary.transfer_fees_cents))}</td></tr><tr><th>Total de tarifas da CredMaisPay registradas no mês</th><td>{formatCents(Number(summary.fees_cents))}</td></tr></tbody></table><p className="px-4 pb-4 form-microcopy">Recebimentos líquidos = brutos − tarifas dos recebimentos. Tarifas de transferência aparecem separadamente, na data do primeiro registro de conclusão, e entram uma vez no total de custos.</p></section>
+      <section className="panel"><div className="panel-header"><div><h2>Compromissos e projeções internas</h2><p>Posição atual; despesas previstas pela competência selecionada.</p></div></div><table className="closing-table"><tbody><tr><th>Repasses pendentes, em processamento ou com falha</th><td>{formatCents(Number(summary.committed_payouts_cents))}</td></tr><tr><th>Despesas previstas de {month}</th><td>{formatCents(Number(summary.expenses_planned_cents))}</td></tr><tr><th>Cobranças Asaas criadas sem recebimento registrado</th><td>{formatCents(Number(summary.charges_cents))}</td></tr><tr><th>Operações em criação ou com resultado incerto (produção)</th><td>{Number(summary.pending_operations)}</td></tr><tr><th>Transferências em acompanhamento (produção)</th><td>{Number(summary.pending_transfers)}</td></tr></tbody></table><p className="px-4 pb-4 form-microcopy">Cobranças representam projeção e podem exigir conciliação. Transferências em acompanhamento já podem compor os repasses comprometidos: não some as duas linhas. Tarifas e despesas pertencem à CredMaisPay e não reduzem o repasse contratado da loja.</p></section>
+    </>}
+    <div className="inline-actions mt-3"><Link className="button-secondary" href="/operador/repasses">Conferir repasses</Link><Link className="button-secondary" href="/operador/fechamento">Ver fechamento</Link></div>
+  </div>;
+}

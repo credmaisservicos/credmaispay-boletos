@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 
 export type SimulationRates = { monthly_bps: number; weekly_bps: number; fortnightly_bps: number };
@@ -26,6 +27,7 @@ export function SimulatorWidget({ rates, variant = "panel" }: { rates: Simulatio
     <div className={app ? "" : "form-field"}><label htmlFor="sim-frequency">Pagamento</label><select id="sim-frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as PaymentFrequency)}>{(["monthly", "fortnightly", "weekly"] as const).map((item) => <option key={item} value={item}>{PAYMENT_FREQUENCY_LABELS[item]}</option>)}</select></div>
     {options.length === 0 ? <p className={app ? "capp-muted" : "status-explainer"}>Informe um valor maior que a entrada.</p> : <ul className="sim-options">{options.map((option) => <li key={option.count}>
       <strong>{option.count}x de <span className="sensitive-value">{money(option.installmentCents)}</span></strong><small>total <span className="sensitive-value">{money(option.totalCents + entryCents)}</span></small>
+      {app && <Link className="capp-button is-secondary" href={`/cliente/oportunidades?${new URLSearchParams({ valor: (sale / 100).toFixed(2), entrada: (entryCents / 100).toFixed(2), parcelas: String(option.count), frequencia: frequency })}`}>Tenho interesse em {option.count} parcelas</Link>}
     </li>)}</ul>}
     <small className={app ? "capp-muted" : "text-muted"}>Simulação com as taxas atuais. As condições finais dependem da análise de crédito da CredMaisPay.</small>
   </div>;

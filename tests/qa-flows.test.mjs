@@ -228,6 +228,7 @@ async function streetHome(equipe, kind = "coordinator") {
   const panel = { me: { name: "QA Coordenador", kind, rate_bps: 100, override_bps: 0, seller_rate_bps: 100 }, team: [], forms: [], late: [], commission: { pending_cents: 0, month_cents: 0, paid_cents: 0 } };
   const { queryText } = await import("../src/lib/ui/search-params.mjs");
   const page = load("../src/app/rua/page.tsx", {
+    "./oportunidades/customer-field-modules-ui": { FieldModuleNav: "FieldModuleNav" },
     "@/app/actions/field": { coordinatorSaveSeller: async () => { throw new Error("No writes in this test"); } },
     "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { client: { rpc: async () => ({ data: panel, error: null }) } }; } },
     "@/lib/ui/search-params.mjs": { queryText },

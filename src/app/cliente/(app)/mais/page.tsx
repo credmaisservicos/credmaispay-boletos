@@ -22,12 +22,14 @@ export default async function CustomerMorePage() {
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos, quitação e extratos" },
     ] },
     { title: "Como podemos ajudar?", items: [
+      { href: "/cliente/negociar", icon: Calculator, title: "Propor renegociação", text: "Simule uma proposta e envie para análise" },
       { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos, envie comprovantes ou negocie" },
       { href: "/cliente/avisos", icon: Bell, title: "Avisos e atividades", text: "Respostas e novidades das suas compras" },
       { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e proteção", text: "Tire dúvidas e aprenda a conferir seu boleto" },
     ] },
     { title: "Planeje sua próxima compra", items: [
       { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredMaisPay" },
+      { href: "/cliente/oportunidades", icon: Store, title: "Minha próxima compra", text: "Salve intenções de compra e acompanhe o contato da loja" },
       { href: "/cliente/simular", icon: Calculator, title: "Simular uma compra", text: "Veja como as parcelas cabem no seu orçamento" },
       { href: "/cliente/financas", icon: BookOpen, title: "Organize suas finanças", text: "Seu orçamento e dicas para o dia a dia" },
       ...(benefit ? [{ href: "/cliente/indique", icon: Gift, title: "Indique e ganhe", text: benefit }] : []),

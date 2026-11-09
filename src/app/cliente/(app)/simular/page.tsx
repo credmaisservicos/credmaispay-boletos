@@ -8,6 +8,7 @@ export default async function CustomerSimulatorPage() {
   return <>
     <h1 className="capp-title">Simular nova compra</h1>
     {rates ? <SimulatorWidget rates={rates} variant="app" /> : <p className="capp-muted">Simulação indisponível agora.</p>}
+    <Link className="capp-button" href="/cliente/oportunidades">Salvar intenção de próxima compra</Link>
     <Link className="capp-button is-secondary" href="/cliente/lojas">Ver lojas parceiras</Link>
   </>;
 }
