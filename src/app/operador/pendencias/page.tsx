@@ -6,6 +6,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { formatDateTime } from "@/lib/ui/labels";
+import "./queue.css";
 
 type Operator = { id: string; name: string };
 type Task = { id: string; title: string; due_at: string; priority: string; assignee_id: string | null; created_by: string; updated_at: string; done_at: string | null; overdue: boolean; application_id: string | null; responsible_name: string; creator_name: string };
@@ -33,10 +34,10 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
   return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Fila de pendências</h1><p>Organize tarefas por responsável, prazo e prioridade. Concluir uma tarefa não executa decisões, cobranças ou repasses.</p></div><Link className="button-secondary" href="/operador/tarefas">Lembretes pessoais</Link></div>
     {params.salvo === "1" && <p className="info-banner" role="status">Tarefa atualizada. Ela pode ter saído do filtro atual.</p>}
     {params.erro && <ErrorNote>{params.erro === "versao" ? "Esta tarefa foi alterada por outra ação. Confira os dados atualizados antes de tentar novamente." : params.erro === "campos" ? "Confira título, prazo, prioridade e responsável." : "Não foi possível alterar esta tarefa. Somente o autor edita os campos; autor e responsável podem concluir ou reabrir. O responsável precisa estar ativo."}</ErrorNote>}
-    <form method="get" className="search-form" role="search"><div className="form-field"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
+    <form method="get" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
       <div className="form-field"><label htmlFor="queue-state">Prazo e situação</label><select id="queue-state" name="estado" defaultValue={filters.status}><option value="open">Em aberto</option><option value="overdue">Atrasadas</option><option value="today">Para hoje</option><option value="upcoming">A partir de amanhã</option><option value="done">Concluídas</option></select></div>
       <div className="form-field"><label htmlFor="queue-priority">Prioridade</label><select id="queue-priority" name="prioridade" defaultValue={filters.priority}><option value="">Todas</option>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-      <div className="form-field"><label htmlFor="queue-scope">Participação</label><select id="queue-scope" name="escopo" defaultValue={filters.scope}><option value="responsible">Sob minha responsabilidade</option><option value="created">Criadas por mim</option><option value="participating">Criadas por mim ou atribuídas a mim</option></select></div><button type="submit" className="button-secondary">Filtrar</button>
+      <div className="form-field queue-participation"><label htmlFor="queue-scope">Participação</label><select id="queue-scope" name="escopo" defaultValue={filters.scope}><option value="responsible">Sou responsável</option><option value="created">Criadas por mim</option><option value="participating">Todas em que participo</option></select></div><button type="submit" className="button-secondary">Filtrar</button>
     </form>
     {(error || !result) && <ErrorNote retry>Não foi possível carregar a fila de pendências.</ErrorNote>}
     {result && <><details className="detail-card mb-4"><summary className="table-link cursor-pointer">Nova tarefa</summary><form action={saveQueueTask} className="mt-4 grid gap-4">{hidden}<TaskFields operators={result.operators} prefix="new-task" /><div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Criar tarefa</PendingSubmit></div></form></details>

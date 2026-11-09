@@ -1933,3 +1933,13 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
   .form-field :is(input, select, textarea), .decision-form :is(input, select, textarea) { font-size: var(--text-body); }
   .theme-picker select { font-size: var(--text-body); }
 }
+
+/* Reserve room for the native arrow, including long choices in narrow filters. */
+:root :is(.form-field, .search-form, .audit-filters, .payout-filters, .capp-form, .store-filter-field) select:not([multiple]):not([size]) {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-end: 36px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:root :is(.form-field, .search-form, .audit-filters, .payout-filters, .capp-form, .store-filter-field) select:disabled { cursor: not-allowed; }

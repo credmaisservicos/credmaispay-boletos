@@ -29,6 +29,7 @@
 
 - Refero indisponível (`NO_SUBSCRIPTION`); referências locais: Lembretes, Atendimento e Pós-venda.
 - Reutilizar `page-content`, `detail-card`, `search-form`, `form-field`, `PendingSubmit` e `ListPagination`. Sem nova direção visual.
+- Ajuste pedido após a publicação: preservar o seletor nativo, reservar espaço para a seta nos formulários e usar filtros em coluna única no celular. Encurtar os rótulos de participação, sem mudar valores ou permissões. Referência: imagem enviada pelo usuário com texto encostando na seta.
 - Execução direta nesta sessão; preservar alterações locais anteriores e não criar outra cópia pesada do projeto.
 
 ### Task 1: Contrato e banco
