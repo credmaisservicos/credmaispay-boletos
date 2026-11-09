@@ -217,24 +217,10 @@ export async function submitDraftApplication(applicationId: string, documents: u
   if (documentsResult.data.some((document) => !document.object_path.startsWith(prefix) && !document.object_path.startsWith(sessionPrefix))) {
     return { ok: false, message: "Um documento não pertence a esta solicitação." };
   }
-  // Photos taken on the phone (QR code) are copied into the application folder. The session file is
-  // read with the store session first (RLS proves it belongs to this store); only then the server copies.
-  const fromPhone = documentsResult.data.filter((document) => document.object_path.startsWith(sessionPrefix));
-  if (fromPhone.length) {
-    const { data: known } = await context.client.from("upload_session_files").select("object_path").in("object_path", fromPhone.map((document) => document.object_path));
-    if ((known ?? []).length !== new Set(fromPhone.map((document) => document.object_path)).size) return { ok: false, message: "Uma foto do celular não foi encontrada. Tire de novo." };
-    const admin = createSupabaseAdminClient();
-    if (!admin) return { ok: false, message: "O envio pelo celular não está disponível agora." };
-    for (const document of fromPhone) {
-      const target = `${prefix}${crypto.randomUUID()}.${document.mime_type === "application/pdf" ? "pdf" : document.mime_type === "image/png" ? "png" : "jpg"}`;
-      const { error: copyError } = await admin.storage.from("application-documents").copy(document.object_path, target);
-      if (copyError) return { ok: false, message: "Não foi possível usar uma foto do celular. Tente de novo." };
-      document.object_path = target;
-    }
-  }
 
-  const { data: application } = await context.client.from("applications")
+  const { data: application, error: applicationError } = await context.client.from("applications")
     .select("id, status").eq("id", applicationId).eq("store_id", context.membership.store_id).maybeSingle();
+  if (applicationError) return { ok: false, message: "Não foi possível conferir a solicitação. Tente novamente." };
   if (application?.status === "submitted") return { ok: true };
   if (!application || !["draft", "needs_information"].includes(application.status)) {
     return { ok: false, message: "A solicitação não está disponível para envio." };
@@ -256,6 +242,24 @@ export async function submitDraftApplication(applicationId: string, documents: u
       ? "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."
       : "Revise os documentos: para trocar os extratos, envie os três meses diferentes." };
   }
+
+  // Photos taken on the phone (QR code) are copied into the application folder. The session file is
+  // read with the store session first (RLS proves it belongs to this store); only then the server copies.
+  const fromPhone = documentsResult.data.filter((document) => document.object_path.startsWith(sessionPrefix));
+  if (fromPhone.length) {
+    const { data: known, error: knownError } = await context.client.from("upload_session_files").select("object_path").in("object_path", fromPhone.map((document) => document.object_path));
+    if (knownError) return { ok: false, message: "Não foi possível conferir as fotos do celular. Tente novamente." };
+    if ((known ?? []).length !== new Set(fromPhone.map((document) => document.object_path)).size) return { ok: false, message: "Uma foto do celular não foi encontrada. Tire de novo." };
+    const admin = createSupabaseAdminClient();
+    if (!admin) return { ok: false, message: "O envio pelo celular não está disponível agora." };
+    for (const document of fromPhone) {
+      const target = `${prefix}${crypto.randomUUID()}.${document.mime_type === "application/pdf" ? "pdf" : document.mime_type === "image/png" ? "png" : "jpg"}`;
+      const { error: copyError } = await admin.storage.from("application-documents").copy(document.object_path, target);
+      if (copyError) return { ok: false, message: "Não foi possível usar uma foto do celular. Tente de novo." };
+      document.object_path = target;
+    }
+  }
+
 
   const { error } = await context.client.rpc("submit_application", {
     p_application_id: applicationId,
