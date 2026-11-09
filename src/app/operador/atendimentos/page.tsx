@@ -33,6 +33,8 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   ]);
   const result = data as { items: CustomerRequestRow[]; count: number } | null;
   const rows = result?.items ?? [];
+  const { data: structuredRequests } = await selectByIds<{ request_id: string }>(client, "customer_renegotiation_requests", "request_id", rows.filter(row => row.kind === "renegociacao").map(row => row.id), "request_id");
+  const structuredIds = new Set(structuredRequests.map(row => row.request_id));
   const listHref = (nextPage: number, nextFilter = filter) => {
     const search = new URLSearchParams({ filtro: nextFilter });
     if (term) search.set("q", term);
@@ -73,6 +75,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
         <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>
         <span className="inline-actions !gap-1">{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{row.status === "open" ? "Aguardando" : row.status === "answered" ? "Respondido" : "Encerrado"}</span></span></div>
       <p className="decision-reason mt-2">{row.message}</p>
+      {structuredIds.has(row.id) && <p className="mt-3"><Link className="button-secondary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta estruturada e decisão</Link></p>}
       {attachments.filter((file) => file.request_id === row.id).length > 0 && <div className="request-attachments"><strong>Anexos e versões</strong>{attachments.filter((file) => file.request_id === row.id).map((file, index) => <article key={file.id}>{file.storage_removed_at ? <span className="status-explainer">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="button-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "Versão anterior" : "Atual"}</a>}<small className="block mt-2">Enviado em {formatDateTime(file.created_at)}</small></article>)}</div>}
       {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
       <CustomerRequestHistory events={history[row.id]?.items ?? []} total={history[row.id]?.count ?? 0} open={focusedHistory === row.id}>

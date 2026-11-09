@@ -1,3 +1,5 @@
+import { commercialParams,commercialRange, commercialSearch, commercialDate, type CommercialPage } from "@/lib/commercial-reporting";
+import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
@@ -9,12 +11,14 @@ import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 
 type Partner = { id: string; name: string; city: string | null; state: string | null; max_installments: number };
-export default async function CustomerInterestsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string }> }) {
+export default async function CustomerInterestsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
   const overview = await requireCustomerOverview(), token = await customerToken();
-  const [params, stores, interests] = await Promise.all([searchParams,
+  const params=commercialParams(await searchParams),range=commercialRange(params.pagina);
+  const [stores, interestPage] = await Promise.all([
     token ? customerRpc<Partner[]>("customer_interest_stores", { p_token: token }) : Promise.resolve(null),
-    token ? customerRpc<StoreInterest[]>("customer_interests_list", { p_token: token }) : Promise.resolve(null),
+    token ? customerRpc<CommercialPage<StoreInterest>>("customer_interests_page", { p_token: token,p_page:range.page,p_query:commercialSearch(params.busca),p_stage:params.estado??"",p_from:commercialDate(params.de),p_until:commercialDate(params.ate) }) : Promise.resolve(null),
   ]);
+  const interests=interestPage?.items??null;
   const simulation = { amountCents: parseMoneyCents(params.valor ?? ""), entryCents: parseMoneyCents(params.entrada ?? ""), count: Number(params.parcelas), frequency: params.frequencia ?? "", today: todayInBrazil() };
   const initial = validateStoreTerms(simulation) === null ? { amount_cents: simulation.amountCents, entry_cents: simulation.entryCents, installment_count: simulation.count, payment_frequency: simulation.frequency } : undefined;
   return <><h1 className="capp-title">Minha próxima compra</h1><p className="capp-muted">Salve o que deseja comprar e envie seu interesse a uma loja parceira. A loja combina os próximos passos com você.</p>
@@ -31,11 +35,11 @@ export default async function CustomerInterestsPage({ searchParams }: { searchPa
       <p className="capp-muted">Os valores são condições desejadas. Isto não é limite, aprovação ou contrato. Nenhuma cobrança é criada. O número de parcelas respeita o limite informado da loja.</p>
       <PendingSubmit className="capp-button" pendingLabel="Salvando…">Enviar interesse à loja</PendingSubmit>
     </form>}</section>}
-    <section className="capp-section"><div className="capp-section-head"><h2>Meus interesses</h2></div><p className="capp-muted">Até 200 interesses recentes. Você pode enviar até 20 novas intenções em 24 horas.</p>{interests?.length === 0 && <div className="capp-empty"><strong>Nenhum interesse salvo</strong><small>Quando escolher sua próxima compra, acompanhe a conversa com a loja aqui.</small></div>}
-      {interests?.map(item => <article className="capp-card" key={item.id}><div className="capp-installment-head"><strong>{item.description}</strong><span className="capp-pill is-info">{INTEREST_STAGES[item.stage] ?? "Em acompanhamento"}</span></div><p>{item.store_name}</p><p>{formatCents(Number(item.amount_cents))} · entrada desejada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas {item.payment_frequency === "weekly" ? "semanais" : item.payment_frequency === "fortnightly" ? "quinzenais" : "mensais"}</p><p className="capp-muted">Salvo em {formatDateTime(item.created_at)}. A loja confirma as condições após conferir seu cadastro.</p>
+    <section className="capp-section"><div className="capp-section-head"><h2>Meus interesses</h2></div><p className="capp-muted">{interestPage?.total??0} interesses no filtro. Você pode enviar até 20 novas intenções em 24 horas.</p>{interests?.length === 0 && <div className="capp-empty"><strong>Nenhum interesse salvo</strong><small>Quando escolher sua próxima compra, acompanhe a conversa com a loja aqui.</small></div>}
+      <CommercialFilters params={params} customer stages={INTEREST_STAGES}/>{interests?.map(item => <article className="capp-card" key={item.id}><div className="capp-installment-head"><strong>{item.description}</strong><span className="capp-pill is-info">{INTEREST_STAGES[item.stage] ?? "Em acompanhamento"}</span></div><p>{item.store_name}</p><p>{formatCents(Number(item.amount_cents))} · entrada desejada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas {item.payment_frequency === "weekly" ? "semanais" : item.payment_frequency === "fortnightly" ? "quinzenais" : "mensais"}</p><p className="capp-muted">Salvo em {formatDateTime(item.created_at)}. A loja confirma as condições após conferir seu cadastro.</p>
         {["saved", "contacted", "quoted"].includes(item.stage) && <form action={cancelCustomerInterest}><input type="hidden" name="id" value={item.id} /><PendingSubmit className="capp-button is-secondary">Cancelar interesse</PendingSubmit></form>}
         {item.stage === "cancelled" && <p className="capp-muted">Interesse cancelado. O histórico permanece. Uma proposta ou compra já iniciada precisa de atendimento próprio para ser cancelada.</p>}
       </article>)}
-    </section><Link className="capp-button is-secondary" href="/cliente/simular">Simular com as taxas atuais</Link>
+    <CommercialPagination path="/cliente/oportunidades" params={params} page={range.page} count={interestPage?.total??0}/></section><Link className="capp-button is-secondary" href="/cliente/simular">Simular com as taxas atuais</Link>
   </>;
 }

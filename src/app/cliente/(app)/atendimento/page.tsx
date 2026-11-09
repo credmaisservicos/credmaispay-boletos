@@ -11,18 +11,23 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { PendingSubmit } from "@/components/pending-submit";
 import { manageCustomerRequest } from "@/app/actions/request-management";
 import { formatDateTime } from "@/lib/ui/labels";
+import Link from "next/link";
+import { CaseCustomerDecisions } from "@/components/case-followup-customer-decisions";
+import { positivePage } from "@/components/list-pagination";
 
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
 ERRORS.too_large = "O arquivo ultrapassa o limite de 10 MB. Reduza o tamanho e tente novamente.";
 
 /** Service requests to CredMaisPay (renegotiation, second copy, data update, questions). */
-export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string; item?: string; anexar?: string; atualizado?: string }> }) {
+export default async function CustomerSupportPage({ searchParams }: { searchParams: Promise<{ compra?: string; assunto?: string; enviado?: string; erro?: string; avaliado?: string; reaberto?: string; anexo?: string; item?: string; anexar?: string; atualizado?: string; reneg_pagina?: string }> }) {
   const token = await customerToken();
   const [overview, params, details] = await Promise.all([requireCustomerOverview(), searchParams, customerRequestDetails(token)]);
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>
     <h1 className="capp-title">Atendimento</h1>
+    <p className="capp-muted"><Link href="/cliente/pos-venda">Acompanhar entregas, trocas e devoluções</Link></p>
+    <CaseCustomerDecisions token={token} page={positivePage(params.reneg_pagina)} />
     {params.atualizado && <p className="capp-toast is-good" role="status">Pedido atualizado. O histórico foi preservado.</p>}
     {token && details === null && <p className="capp-toast is-bad" role="alert">Não foi possível carregar o histórico e os anexos. Tente novamente.</p>}
     {params.anexo === "1" && <p className="capp-toast is-good" role="status">Arquivo anexado ao pedido.</p>}

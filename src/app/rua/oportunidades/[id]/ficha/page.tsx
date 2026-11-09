@@ -3,8 +3,9 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { submitOpportunityForm } from "@/app/actions/customer-field-modules";
 import { loadFieldModules } from "@/lib/customer-field-modules-data";
 export default async function OpportunityFicha({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{erro?:string}>}){
- const [{panel},route,query]=await Promise.all([loadFieldModules(),params,searchParams]);
- const item=panel?.opportunities.find(o=>o.id===route.id&&o.owner_id===panel.me.id);
+ const [route,query]=await Promise.all([params,searchParams]);
+ const {panel}=await loadFieldModules(undefined,{foco:route.id});
+ const item=panel?.focused?.owner_id===panel?.me.id?panel?.focused:null;
  if(!item)return <section className="capp-card"><p role="alert">Oportunidade indisponível para seu acesso.</p><Link href="/rua/oportunidades" className="capp-button is-secondary">Voltar às oportunidades</Link></section>;
  return <><h1 className="capp-title">Ficha do contato</h1><Link href="/rua/oportunidades" className="capp-back">Voltar às oportunidades</Link>{query.erro&&<p className="capp-toast is-bad" role="alert">{query.erro==="enviada"?"A ficha já foi enviada. Consulte as fichas no painel.":"Não foi possível enviar. Confira o CPF e a autorização e tente novamente."}</p>}
  <section className="capp-card"><h2>{item.full_name}</h2><p>{item.interest} · {item.phone}</p><p className="capp-muted">Loja: {item.store_slug}. O cadastro comercial será usado na ficha nativa. A loja completa a proposta e a equipe analisa o crédito.</p>

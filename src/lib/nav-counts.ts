@@ -10,7 +10,7 @@ const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data 
 
 export async function loadOperatorCounts(client: SupabaseClient, userId: string): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
-  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, lgpd, messages, reconciliation] = await Promise.all([
+  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, lgpd, messages, reconciliation, prospects] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
     count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
@@ -21,10 +21,11 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
     count(client.from("lgpd_requests").select("id", head).eq("status", "open")),
     rpcRows(client.rpc("operator_inbox_messages")),
     rpcRows(client.rpc("operator_reconciliation_summary")),
+    count(client.from("operator_prospects").select("id", head).not("stage", "in", "(closed,lost)").lte("next_contact_on", new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()))),
   ]);
-  // Same items and same rule as the inbox page (stuck payouts are left out there too), so the menu badge, the tab and the page total agree.
+  // Same source rules as the inbox; badges count all records, while the inbox identifies its loaded source limits.
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
-  const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + lgpd + money;
+  const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + lgpd + money + prospects;
   return {
     "/operador/caixa": inbox, "/operador/tarefas": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
@@ -32,10 +33,11 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
 }
 
 export async function loadStoreCounts(client: SupabaseClient, storeId: string): Promise<NavCounts> {
-  const [forms, { data: actions }] = await Promise.all([
+  const [forms, { data: actions }, { data: commercial }] = await Promise.all([
     count(client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new")),
     // Requests waiting for the store: information asked or approval still valid (expired approvals left out).
     client.rpc("store_pending_actions", { p_store_id: storeId }),
+    client.rpc("store_commercial_alerts"),
   ]);
-  return { "/loja/fichas": forms, "/loja/solicitacoes": Number(actions ?? 0) };
+  return { "/loja/fichas": forms, "/loja/solicitacoes": Number(actions ?? 0), "/loja/orcamentos": Number(commercial?.total ?? 0) };
 }

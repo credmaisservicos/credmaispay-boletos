@@ -73,6 +73,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
   return <>
     <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Minhas compras</Link>
+    <Link href={`/cliente/pos-venda?compra=${purchase.sale_id}`} className="capp-button is-secondary">Acompanhar entrega, troca ou devolução</Link>
     <section className="capp-summary">
       <p className="capp-summary-store"><Store size={14} /> {purchase.store}</p>
       <h1>{purchase.product}</h1>

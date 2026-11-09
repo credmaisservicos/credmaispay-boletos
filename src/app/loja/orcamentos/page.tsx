@@ -1,3 +1,6 @@
+import { commercialFocusHref,commercialParams,commercialRange, commercialSearch, commercialUuid, commercialDate, type CommercialPage } from "@/lib/commercial-reporting";
+import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
+import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { requireStoreCan } from "@/lib/store/context";
@@ -9,17 +12,22 @@ import { INTEREST_STAGES, QUOTATION_STAGES, type StoreInterest, type StoreQuotat
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 
 type Lead = StoreInterest & { contact_name: string; contact_phone: string; contact_shared_at: string };
-export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<{ editar?: string; interesse?: string; salvo?: string; erro?: string; cliente_busca?: string }> }) {
+export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
   const { client, storeId } = await requireStoreCan("vender");
-  const params = await searchParams, customerSearch = (params.cliente_busca ?? "").trim().slice(0, 80);
-  const [quotesResult, customersResult, interestsResult, limitResult] = await Promise.all([
-    client.from("store_quotations").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).limit(200),
+  const params = commercialParams(await searchParams), customerSearch = (params.cliente_busca ?? "").trim().slice(0, 80);
+  const quoteRange=commercialRange(params.q_pagina),leadRange=commercialRange(params.i_pagina);
+  const [quotesResult, customersResult, interestsResult, limitResult,editingResult,leadResult] = await Promise.all([
+    client.rpc("store_quotations_page",{p_page:quoteRange.page,p_query:commercialSearch(params.q_busca),p_stage:params.q_estado??"",p_from:commercialDate(params.q_de),p_until:commercialDate(params.q_ate)}),
     client.from("customers").select("id, full_name").eq("store_id", storeId).is("archived_at", null).ilike("full_name", `%${customerSearch}%`).order("full_name").limit(500),
-    client.rpc("store_interests_list"), client.rpc("my_max_installments"),
+    client.rpc("store_interests_page",{p_page:leadRange.page,p_query:commercialSearch(params.i_busca),p_stage:params.i_estado??"",p_from:commercialDate(params.i_de),p_until:commercialDate(params.i_ate)}), client.rpc("my_max_installments"),
+    commercialUuid(params.editar)?client.from("store_quotations").select("*").eq("store_id",storeId).eq("id",params.editar!).neq("stage","converted").maybeSingle():Promise.resolve({data:null,error:null}),
+    commercialUuid(params.interesse)?client.rpc("store_interests_page",{p_id:params.interesse}):Promise.resolve({data:null,error:null}),
   ]);
-  const quotes = (quotesResult.data ?? []) as StoreQuotation[], customers = customersResult.data ?? [], leads = (interestsResult.data ?? []) as Lead[];
-  const editing = quotes.find(item => item.id === params.editar && item.stage !== "converted");
-  const lead = leads.find(item => item.id === params.interesse && ["saved", "contacted", "quoted"].includes(item.stage) && item.customer_id);
+  const quotePage=quotesResult.data as CommercialPage<StoreQuotation&{cancelled_interest:boolean;customer_name:string}>|null,leadPage=interestsResult.data as CommercialPage<Lead>|null;
+  const quotes=quotePage?.items??[], customers=customersResult.data??[],leads=leadPage?.items??[];
+  const editing=editingResult.data as StoreQuotation|undefined;
+  const selectedLead=(leadResult.data as CommercialPage<Lead>|null)?.items[0];
+  const lead=selectedLead&&["saved","contacted","quoted"].includes(selectedLead.stage)&&selectedLead.customer_id?selectedLead:undefined;
   const initial = editing ?? (lead ? { description: lead.description, amount_cents: lead.amount_cents, entry_cents: lead.entry_cents, installment_count: lead.installment_count, payment_frequency: lead.payment_frequency } : undefined);
   const selectedCustomerId = editing?.customer_id ?? lead?.customer_id;
   const selectedCustomer = selectedCustomerId && !customers.some(item => item.id === selectedCustomerId)
@@ -27,10 +35,11 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
     : { data: null, error: null };
   if (selectedCustomer.data) customers.push(selectedCustomer.data);
   const customerNames = new Map(customers.map(item => [item.id, item.full_name]));
-  const failed = quotesResult.error || customersResult.error || selectedCustomer.error || interestsResult.error || limitResult.error;
+  const failed = editingResult.error || leadResult.error || quotesResult.error || customersResult.error || selectedCustomer.error || interestsResult.error || limitResult.error;
   const maxInstallments = Number(limitResult.data), today = todayInBrazil();
   return <div className="page-content store-list-page">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Orçamentos e interesses</h1><p>Prepare a próxima compra. O orçamento não aprova crédito nem gera cobrança.</p></div><Link className="button-secondary" href="/loja/solicitacoes">Solicitações</Link></div>
+    <StoreCommercialAlerts />
     {params.salvo && <p className="info-banner" role="status">Registro salvo.</p>}
     {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
     {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
@@ -48,18 +57,18 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
         <div className="inline-actions form-field-wide"><PendingSubmit className="button-primary">Salvar orçamento</PendingSubmit>{editing && <Link className="button-secondary" href="/loja/orcamentos">Cancelar edição</Link>}</div>
       </form>}
     </div></section>}
-    <section className="panel mb-4"><div className="panel-header"><div><h2>Orçamentos salvos</h2><p>Até 200 registros mais recentes.</p></div></div>{!failed && !quotes.length && <p className="p-4 pt-0">Nenhum orçamento salvo. Comece pelo cliente e produto acima.</p>}
-      <div className="complete-card-list p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.interest_id && leads.find(item => item.id === quote.interest_id)?.stage === "cancelled"; return <article className="detail-card" key={quote.id}>
-        <h3>{quote.description}</h3><p>{customerNames.get(quote.customer_id) ?? "Cliente cadastrado"} · {QUOTATION_STAGES[quote.stage]}{quote.valid_until < today ? " · validade encerrada" : ""}</p>
+    <section className="panel mb-4"><div className="panel-header"><div><h2>Orçamentos salvos</h2><p>{quotePage?.total??0} registros no filtro.</p></div></div>{!failed && !quotes.length && <p className="p-4 pt-0">Nenhum orçamento salvo. Comece pelo cliente e produto acima.</p>}
+      <CommercialFilters params={params} prefix="q_" stages={QUOTATION_STAGES}/><div className="complete-card-list p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest; return <article className="detail-card" key={quote.id}>
+        <h3>{quote.description}</h3><p>{quote.customer_name ?? customerNames.get(quote.customer_id) ?? "Cliente cadastrado"} · {QUOTATION_STAGES[quote.stage]}{quote.valid_until < today ? " · validade encerrada" : ""}</p>
         <p>{formatCents(Number(quote.amount_cents))} · entrada {formatCents(Number(quote.entry_cents))} · {quote.installment_count} parcelas desejadas</p><p>Validade: {quote.valid_until.split("-").reverse().join("/")}{quote.next_contact_on ? ` · próximo contato: ${quote.next_contact_on.split("-").reverse().join("/")}` : ""}</p>
         {cancelledInterest && <p role="status">O cliente cancelou este interesse. Preserve o histórico e confirme uma nova intenção antes de criar outro orçamento.</p>}
-        <div className="inline-actions">{quote.application_id ? <Link className="button-primary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <><Link className="button-secondary" href={`/loja/orcamentos?editar=${quote.id}#formulario`}>Editar</Link>{["open", "sent"].includes(quote.stage) && <><form action={closeStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Encerrar orçamento</PendingSubmit></form>{quote.valid_until >= today && !cancelledInterest && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-primary">Iniciar proposta</PendingSubmit></form>}</>}</>}</div>
-      </article>; })}</div>
+        <div className="inline-actions">{quote.application_id ? <Link className="button-primary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <><Link className="button-secondary" href={`${commercialFocusHref("/loja/orcamentos",params,"editar",quote.id)}#formulario`}>Editar</Link>{["open", "sent"].includes(quote.stage) && <><form action={closeStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Encerrar orçamento</PendingSubmit></form>{quote.valid_until >= today && !cancelledInterest && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-primary">Iniciar proposta</PendingSubmit></form>}</>}</>}</div>
+      </article>; })}</div><CommercialPagination path="/loja/orcamentos" params={params} page={quoteRange.page} count={quotePage?.total??0} name="q_pagina"/>
     </section>
-    <section className="panel" id="interesses"><div className="panel-header"><div><h2>Clientes interessados</h2><p>Até 200 interesses recentes enviados pelo app. Confira a identidade e o cadastro antes da proposta.</p></div></div>{!interestsResult.error && !leads.length && <p className="p-4 pt-0">Nenhum interesse recebido ainda.</p>}
-      <div className="complete-card-list p-4 pt-0">{leads.map(item => <article className="detail-card" key={item.id}><h3>{item.description}</h3><p>{item.contact_name} · {INTEREST_STAGES[item.stage]} · {formatDateTime(item.created_at)}</p><p>{formatCents(Number(item.amount_cents))} · entrada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas desejadas</p>{item.contact_phone ? <p>Contato informado pelo cliente: <a href={`tel:+55${item.contact_phone}`}>{item.contact_phone}</a>. Compartilhado em {formatDateTime(item.contact_shared_at)}; confirme a identidade.</p> : <p>Contato removido pelo fluxo de privacidade.</p>}<p>{item.customer_name}</p>
-        {["saved", "contacted", "quoted"].includes(item.stage) && <div className="inline-actions">{item.customer_id ? <Link className="button-primary" href={`/loja/orcamentos?interesse=${item.id}#formulario`}>Preparar orçamento</Link> : <Link className="button-secondary" href="/loja/clientes/novo">Conferir e cadastrar cliente</Link>}<form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="contacted" /><PendingSubmit className="button-secondary">Registrar contato</PendingSubmit></form><form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="closed" /><PendingSubmit className="button-secondary">Encerrar interesse</PendingSubmit></form></div>}
-      </article>)}</div>
+    <section className="panel" id="interesses"><div className="panel-header"><div><h2>Clientes interessados</h2><p>{leadPage?.total??0} interesses no filtro. Confira a identidade e o cadastro antes da proposta.</p></div></div>{!interestsResult.error && !leads.length && <p className="p-4 pt-0">Nenhum interesse recebido ainda.</p>}
+      <CommercialFilters params={params} prefix="i_" stages={INTEREST_STAGES}/><div className="complete-card-list p-4 pt-0">{leads.map(item => <article className="detail-card" key={item.id}><h3>{item.description}</h3><p>{item.contact_name} · {INTEREST_STAGES[item.stage]} · {formatDateTime(item.created_at)}</p><p>{formatCents(Number(item.amount_cents))} · entrada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas desejadas</p>{item.contact_phone ? <p>Contato informado pelo cliente: <a href={`tel:+55${item.contact_phone}`}>{item.contact_phone}</a>. Compartilhado em {formatDateTime(item.contact_shared_at)}; confirme a identidade.</p> : <p>Contato removido pelo fluxo de privacidade.</p>}<p>{item.customer_name}</p>
+        {["saved", "contacted", "quoted"].includes(item.stage) && <div className="inline-actions">{item.customer_id ? <Link className="button-primary" href={`${commercialFocusHref("/loja/orcamentos",params,"interesse",item.id)}#formulario`}>Preparar orçamento</Link> : <Link className="button-secondary" href="/loja/clientes/novo">Conferir e cadastrar cliente</Link>}<form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="contacted" /><PendingSubmit className="button-secondary">Registrar contato</PendingSubmit></form><form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="closed" /><PendingSubmit className="button-secondary">Encerrar interesse</PendingSubmit></form></div>}
+      </article>)}</div><CommercialPagination path="/loja/orcamentos" params={params} page={leadRange.page} count={leadPage?.total??0} name="i_pagina"/>
     </section>
   </div>;
 }

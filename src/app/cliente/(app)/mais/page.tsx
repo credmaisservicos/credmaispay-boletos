@@ -22,6 +22,7 @@ export default async function CustomerMorePage() {
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos, quitação e extratos" },
     ] },
     { title: "Como podemos ajudar?", items: [
+      { href: "/cliente/pos-venda", icon: FolderOpen, title: "Entregas e pós-venda", text: "Acompanhe entregas, trocas e devoluções" },
       { href: "/cliente/negociar", icon: Calculator, title: "Propor renegociação", text: "Simule uma proposta e envie para análise" },
       { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos, envie comprovantes ou negocie" },
       { href: "/cliente/avisos", icon: Bell, title: "Avisos e atividades", text: "Respostas e novidades das suas compras" },

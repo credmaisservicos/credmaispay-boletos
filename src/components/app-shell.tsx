@@ -118,7 +118,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] },
       { label: "Lojas", items: [
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }, { href: "/operador/prospeccao", label: "Prospecção", admin: true }, { href: "/operador/mensalidades", label: "Mensalidades" }),
-        ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }),
+        ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }, { href: "/operador/pos-venda", label: "Pós-venda" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
       ] },
@@ -126,7 +126,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Captação", Users, { href: "/operador/rua", label: "Equipe de rua" }, { href: "/operador/indicacoes", label: "Indique e ganhe" }, { href: "/operador/demonstracao", label: "Link de demonstração" }, { href: "/operador/materiais", label: "Materiais" }),
       ] },
       { label: "Resultados", items: [
-        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
+        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : []), { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
       { label: "Sistema", items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
@@ -139,7 +139,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     : [
       { label: "Vendas", items: [
         ...page("/loja", "Visão geral", Home),
-        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }] : [])),
+        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }, { href: "/loja/funil-comercial", label: "Funil comercial" }] : [])),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
         ...mod("Consultas de crédito", SearchCheck,

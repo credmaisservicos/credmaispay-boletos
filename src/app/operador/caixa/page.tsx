@@ -11,7 +11,7 @@ import "./inbox.css";
 
 type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string };
 type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string };
-const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Financeiro", meus: "Meus lembretes" };
+const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Financeiro", comercial: "Comercial", meus: "Meus lembretes" };
 const PAGE_SIZE = 30;
 const nowIso = () => new Date().toISOString();
 const isOld = (iso: string) => Date.now() - Date.parse(iso) > 2 * 24 * 60 * 60 * 1000;
@@ -24,6 +24,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const group = typeof params.tipo === "string" && Object.hasOwn(GROUPS, params.tipo) ? params.tipo : "";
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 160) : "";
   const newest = params.ordem === "recentes";
+  const canCommercial = operatorCan(membership.operator_role ?? "admin", "admin");
+  const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const results = await Promise.all([
@@ -36,9 +38,10 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("status", "failed").order("created_at").limit(100),
     client.from("lgpd_requests").select("id, kind, created_at").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
+    canCommercial ? client.from("operator_prospects").select("id, name, stage, next_contact_on", {count:"exact"}).not("stage", "in", "(closed,lost)").lte("next_contact_on", today).order("next_contact_on").order("id").limit(100) : Promise.resolve({data:[],error:null,count:0}),
   ]);
-  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }] = results;
-  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "repasses", "LGPD", "conciliação"];
+  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: prospects }] = results;
+  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "repasses", "LGPD", "conciliação", "retornos comerciais"];
   const failedSources = results.flatMap((result, index) => result.error ? [sourceLabels[index]] : []);
   const limited = results.some(result => Array.isArray(result.data) && result.data.length >= 100);
   const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id)]);
@@ -46,6 +49,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const storeName = new Map(stores.map(row => [row.id, row.name]));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const all: Item[] = [
+    ...(prospects ?? []).map(row => ({key:`prospect-${row.id}`,group:"comercial",kind:row.next_contact_on===today?"Retorno comercial hoje":"Retorno comercial vencido",icon:<AlarmClock size={20} aria-hidden="true"/>,title:row.name,detail:"Acompanhe o contato comercial na prospecção.",at:`${row.next_contact_on}T12:00:00-03:00`,href:`/operador/prospeccao?editar=${row.id}`,action:"Abrir contato"})),
     ...(waiting ?? []).map(row => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Cliente aguardando na loja" : "Análise de crédito", icon: <FileText size={20} aria-hidden="true" />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, href: `/operador/solicitacoes/${row.id}`, action: canCredit ? "Analisar solicitação" : "Ver solicitação" })),
     ...(failedPayouts ?? []).map(row => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Repasse com falha", icon: <Banknote size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta de recebimento e a situação do repasse.`, at: row.created_at, href: "/operador/repasses", action: canFinance ? "Conferir repasses" : "Ver repasses" })),
     ...((reconciliation ?? []) as ReconciliationRow[]).filter(row => row.kind !== "payout_stuck").map(row => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Conciliação", icon: <Scale size={20} aria-hidden="true" />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}`, action: canFinance ? "Conferir valores" : "Ver conciliação" })),

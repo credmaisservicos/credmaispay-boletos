@@ -34,3 +34,11 @@ Vendedor acessa a própria carteira autorizada. Coordenador acessa somente sua e
 - Nenhum módulo novo habilita o Asaas. A conta, a chave, o webhook e a homologação continuam necessários; seguir [Guia Asaas](integrations/asaas.md).
 - Datas e valores devem ser conferidos antes de salvar. Indicadores financeiros distinguem realizado e previsto.
 - Não excluir dados financeiros para corrigir uma etapa comercial. Usar os fluxos de cancelamento, conciliação ou atendimento existentes e preservar o histórico.
+## Acompanhamento e relatórios
+
+- Os alertas comerciais aparecem dentro dos painéis: validade de orçamento, retorno para hoje/atrasado e oportunidade sem contato. Eles não enviam mensagens externas. Recarregar uma tela não cria outro aviso ou tarefa.
+- Na análise de renegociação, proposta recebida, saldo atual e decisão são separados. Apenas financeiro/admin registra a decisão; prosseguir significa encaminhar à formalização existente, sem criar acordo ou alterar a dívida. Pedidos retirados ou encerrados não recebem uma decisão nova.
+- O pós-venda tem acompanhamento por protocolo. Cliente vê somente situação e mensagem explicitamente pública; notas internas da loja e do operador permanecem restritas. Encerrar um acompanhamento não estorna valores, cancela venda ou movimenta estoque.
+- As novas listas têm busca, filtros, total de registros e navegação por páginas. O histórico de um registro antigo pode ser consultado sem depender de estar entre os primeiros resultados.
+- O funil separa atividade por data de cada etapa da evolução dos interesses criados no período. Uma etapa não se divide pela quantidade de outra população. Cada interesse é contado uma vez por etapa vinculada; várias aprovações/orçamentos não multiplicam vendas ou dinheiro.
+- O valor de vendas representa vendas efetivadas, excluindo canceladas; não significa recebimento nem saldo disponível. A visibilidade por loja, vendedor e papel continua obrigatória.

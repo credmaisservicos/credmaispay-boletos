@@ -1,3 +1,5 @@
+import { commercialParams,commercialRange, commercialSearch, commercialUuid } from "@/lib/commercial-reporting";
+import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import Link from "next/link";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { type Closing } from "@/lib/operator/closing";
@@ -6,16 +8,23 @@ import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, operatorCostTotals, operatorMonth
 import { ErrorNote } from "@/components/ui";
 import { ExpenseForm } from "./expense-form";
 
-export default async function CostsPage({ searchParams }: { searchParams: Promise<{ mes?: string; erro?: string; salvo?: string }> }) {
+export default async function CostsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
   const { client } = await requireOperatorPermission("finance");
-  const params = await searchParams;
+  const params = commercialParams(await searchParams);
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : todayInBrazil().slice(0, 7);
-  const [{ data, error }, closingResult, summaryResult] = await Promise.all([
-    client.from("operator_expenses").select("id,competence,category,description,amount_cents,status").eq("competence", `${month}-01`).order("created_at", { ascending: false }).limit(300),
+  const range = commercialRange(params.pagina);
+  let query=client.from("operator_expenses").select("id,competence,category,description,amount_cents,status",{count:"exact"}).eq("competence",`${month}-01`).order("created_at",{ascending:false}).order("id",{ascending:false});
+  if(params.busca)query=query.ilike("description",`%${commercialSearch(params.busca)}%`);
+  if(params.estado&&params.estado in EXPENSE_STATUSES)query=query.eq("status",params.estado);
+  if(params.categoria&&params.categoria in EXPENSE_CATEGORIES)query=query.eq("category",params.categoria);
+  const [{ data, error, count }, closingResult, summaryResult, selectedResult] = await Promise.all([
+    query.range(range.from,range.to),
     client.rpc("monthly_closing", { p_month: `${month}-01` }),
     client.rpc("operator_treasury_summary", { p_month: `${month}-01` }),
+    commercialUuid(params.editar)?client.from("operator_expenses").select("id,competence,category,description,amount_cents,status").eq("id",params.editar!).maybeSingle():Promise.resolve({data:null,error:null}),
   ]);
   const expenses = (data ?? []) as OperatorExpense[];
+  const selected=selectedResult.data as OperatorExpense|null;
   const closing = closingResult.data as Closing | null;
   const summary = summaryResult.data as { expenses_paid_cents: number; expenses_planned_cents: number; fees_cents: number } | null;
   let totals: ReturnType<typeof operatorCostTotals> | null = null;
@@ -34,6 +43,8 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       <tr><th>Despesas pagas da competência</th><td>{formatCents(totals.paid)}</td></tr><tr><th>Despesas previstas da competência</th><td>{formatCents(totals.planned)}</td></tr><tr><th>Tarifas Asaas registradas no mês (produção)</th><td>{formatCents(totals.fees)}</td></tr><tr className="is-total"><th>Resultado após despesas pagas e tarifas registradas</th><td>{formatCents(totals.result)}</td></tr>
     </tbody></table><p className="px-4 pb-4 form-microcopy">Resultado operacional parcial, não saldo bancário. Não desconta despesas previstas, impostos sem registro nem tarifas ainda não registradas. Competência das despesas e data dos recebimentos podem divergir. Tarifas Asaas incluem recebimentos e transferências concluídas (pela data do primeiro registro), subtraídas uma vez.</p></section>}
     <section className="panel mb-3"><div className="panel-header"><h2>Nova despesa</h2></div><div className="p-4"><ExpenseForm month={month} /></div></section>
-    <section className="panel"><div className="panel-header"><h2>Despesas do mês</h2></div>{error ? <ErrorNote>Não foi possível carregar as despesas.</ErrorNote> : expenses.length === 0 ? <p className="p-4">Nenhuma despesa registrada nesta competência.</p> : <div className="p-4 space-y-3">{expenses.map(expense => <details key={expense.id} className="detail-card"><summary>{expense.description} · {formatCents(Number(expense.amount_cents))} · {EXPENSE_STATUSES[expense.status]}</summary><p className="form-microcopy">{EXPENSE_CATEGORIES[expense.category]}</p><ExpenseForm month={month} expense={expense} /></details>)}{expenses.length === 300 && <p className="form-microcopy">Mostrando os 300 registros mais recentes. O resumo considera todos os registros da competência.</p>}</div>}</section>
+    {params.editar&&(!selected||selectedResult.error)&&<ErrorNote>Despesa indisponível para edição.</ErrorNote>}
+    {selected&&<section className="panel mb-3"><div className="panel-header"><h2>Despesa selecionada</h2></div><div className="p-4"><ExpenseForm month={selected.competence.slice(0,7)} expense={selected}/></div></section>}
+    <section className="panel"><CommercialFilters params={params} dates={false} extraKeys={["categoria"]} stages={EXPENSE_STATUSES} extra={<label className="form-field">Categoria<select name="categoria" defaultValue={params.categoria??""}><option value="">Todas</option>{Object.entries(EXPENSE_CATEGORIES).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}/><div className="panel-header"><h2>Despesas do mês</h2></div>{error ? <ErrorNote>Não foi possível carregar as despesas.</ErrorNote> : expenses.length === 0 ? <p className="p-4">Nenhuma despesa registrada nesta competência.</p> : <div className="p-4 space-y-3">{expenses.map(expense => <details key={expense.id} className="detail-card"><summary>{expense.description} · {formatCents(Number(expense.amount_cents))} · {EXPENSE_STATUSES[expense.status]}</summary><p className="form-microcopy">{EXPENSE_CATEGORIES[expense.category]}</p><ExpenseForm month={month} expense={expense} /></details>)}</div>}<CommercialPagination path="/operador/custos" params={params} page={range.page} count={count??0}/></section>
   </div>;
 }

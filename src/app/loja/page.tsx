@@ -1,3 +1,4 @@
+import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, CircleHelp, ClipboardList, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag, Users } from "lucide-react";
@@ -229,6 +230,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       {seesMoney && <Link href="/loja/recebiveis"><Banknote size={20} aria-hidden /><span><strong>Recebimentos</strong><small>Previsão e repasses</small></span><ArrowRight size={16} aria-hidden /></Link>}
       <Link href="/loja/suporte"><CircleHelp size={20} aria-hidden /><span><strong>Suporte</strong><small>Falar com a CredMaisPay</small></span><ArrowRight size={16} aria-hidden /></Link>
     </nav>
+
+    {canSell && <StoreCommercialAlerts />}
 
     <div id="pendencias" className={`store-dashboard-priority${canSell || showSetup ? " has-tools" : ""}`}>
       <section className="panel store-home-pending" aria-labelledby="store-next-actions">
