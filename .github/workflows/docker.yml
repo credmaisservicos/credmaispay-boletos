@@ -46,7 +46,8 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          load: true
+          push: false
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
@@ -56,10 +57,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Keep a short-lived copy for VPS deployments where GHCR credentials are not installed.
+      # Export the exact runner image; deployment must not depend on pulling it back from GHCR.
       - name: Export deployment image
         run: |
-          docker pull "$IMAGE:${GITHUB_SHA}"
           docker save "$IMAGE:${GITHUB_SHA}" | gzip -1 > "credmaispay-boletos-${GITHUB_SHA}.tar.gz"
 
       - uses: actions/upload-artifact@v4
@@ -69,3 +69,10 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+
+      # The verified artifact is the deployment source even if the registry is unavailable.
+      - name: Publish registry copy
+        continue-on-error: true
+        run: |
+          docker push "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
