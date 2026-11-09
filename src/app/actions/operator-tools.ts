@@ -185,6 +185,8 @@ export async function createTask(formData: FormData) {
   });
   if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
   revalidatePath("/operador/tarefas");
+  revalidatePath("/operador/pendencias");
+  revalidatePath("/operador", "layout");
   revalidatePath("/operador/caixa");
   revalidatePath(back.split("?")[0]);
   redirect(`${back}${back.includes("?") ? "&" : "?"}tarefa=1`);
@@ -194,11 +196,13 @@ export async function setTaskDone(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));
   const target = field(formData, "done");
-  if (!id.success || (target !== "true" && target !== "false")) redirect("/operador/tarefas?erro=salvar");
+  if (!id.success || !field(formData, "version") || (target !== "true" && target !== "false")) redirect("/operador/tarefas?erro=salvar");
   const done = target === "true";
-  const { data, error } = await context.client.from("operator_tasks").update(done ? { done_at: new Date().toISOString() } : { done_at: null, notified_at: null }).eq("id", id.data).eq("created_by", context.user.id).select("id");
+  const { data, error } = await context.client.from("operator_tasks").update(done ? { done_at: new Date().toISOString() } : { done_at: null, notified_at: null }).eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version")).select("id");
   if (error || !data?.length) redirect("/operador/tarefas?erro=salvar");
   revalidatePath("/operador/tarefas");
+  revalidatePath("/operador/pendencias");
+  revalidatePath("/operador", "layout");
   revalidatePath("/operador/caixa");
   redirect(done ? "/operador/tarefas?feita=1" : "/operador/tarefas?reaberta=1");
 }
@@ -207,10 +211,12 @@ export async function deleteTask(formData: FormData) {
   const context = await operatorContext();
   const filter = field(formData, "filtro") === "feitas" ? "filtro=feitas&" : "";
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (!id.success) redirect(`/operador/tarefas?${filter}erro=excluir`);
-  const { data, error } = await context.client.from("operator_tasks").delete().eq("id", id.data).eq("created_by", context.user.id).select("id");
+  if (!id.success || !field(formData, "version")) redirect(`/operador/tarefas?${filter}erro=excluir`);
+  const { data, error } = await context.client.from("operator_tasks").delete().eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version")).select("id");
   if (error || !data?.length) redirect(`/operador/tarefas?${filter}erro=excluir`);
   revalidatePath("/operador/tarefas");
+  revalidatePath("/operador/pendencias");
+  revalidatePath("/operador", "layout");
   revalidatePath("/operador/caixa");
   redirect(`/operador/tarefas?${filter}excluida=1`);
 }

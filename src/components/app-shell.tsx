@@ -102,7 +102,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     : area === "operator"
     ? [
       { label: "Hoje", items: [
-        ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/tarefas", label: "Lembretes" }, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
+        ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
       ] },
       { label: "Análise de crédito", items: [
         ...mod("Solicitações", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/analise", label: "Analisar em sequência" }, { href: "/operador/solicitacoes", label: "Todas" }),

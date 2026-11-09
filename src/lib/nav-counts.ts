@@ -15,7 +15,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
     count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
-    count(client.from("operator_tasks").select("id", head).eq("created_by", userId).is("done_at", null).lte("due_at", new Date().toISOString())),
+    count(client.from("operator_tasks").select("id", head).or(`assignee_id.eq.${userId},and(assignee_id.is.null,created_by.eq.${userId})`).is("done_at", null).lte("due_at", new Date().toISOString())),
     count(client.from("sale_contracts").select("sale_id", head).eq("status", "pending")),
     count(client.from("store_payouts").select("id", head).eq("status", "failed")),
     count(client.from("lgpd_requests").select("id", head).eq("status", "open")),
@@ -27,7 +27,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
   const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + lgpd + money + prospects;
   return {
-    "/operador/caixa": inbox, "/operador/tarefas": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts,
+    "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
   };
 }

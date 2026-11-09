@@ -36,6 +36,8 @@ Vendedor acessa a própria carteira autorizada. Coordenador acessa somente sua e
 - Não excluir dados financeiros para corrigir uma etapa comercial. Usar os fluxos de cancelamento, conciliação ou atendimento existentes e preservar o histórico.
 ## Acompanhamento e relatórios
 
+- A **Fila de pendências** do operador reutiliza os lembretes, com prioridade alta/normal/baixa, prazo em Brasília, busca e páginas de 25 registros. O padrão mostra tarefas sob sua responsabilidade; os filtros também permitem consultar as criadas por você ou todas em que participa. Atribuir uma tarefa compartilha somente esse lembrete com outro operador ativo. Os lembretes antigos continuam privados. Somente o autor edita os campos e a atribuição; autor e responsável podem concluir ou reabrir. Alterações simultâneas exigem atualizar a tela antes de salvar. A prioridade organiza a lista e não antecipa notificações. Concluir uma tarefa não executa operações financeiras nem decisões de crédito.
+
 - Os alertas comerciais aparecem dentro dos painéis: validade de orçamento, retorno para hoje/atrasado e oportunidade sem contato. Eles não enviam mensagens externas. Recarregar uma tela não cria outro aviso ou tarefa.
 - Na análise de renegociação, proposta recebida, saldo atual e decisão são separados. Apenas financeiro/admin registra a decisão; prosseguir significa encaminhar à formalização existente, sem criar acordo ou alterar a dívida. Pedidos retirados ou encerrados não recebem uma decisão nova.
 - O pós-venda tem acompanhamento por protocolo. Cliente vê somente situação e mensagem explicitamente pública; notas internas da loja e do operador permanecem restritas. Encerrar um acompanhamento não estorna valores, cancela venda ou movimenta estoque.

@@ -33,7 +33,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     client.from("customer_requests").select("id, customer_name, kind, message, created_at").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_inbox_messages").limit(100),
     client.from("sale_cancellation_requests").select("id, store_id, kind, reason, created_at").eq("status", "pending").order("created_at").limit(100),
-    client.from("operator_tasks").select("id, title, due_at, application_id").eq("created_by", user.id).is("done_at", null).lte("due_at", nowIso()).order("due_at").limit(100),
+    client.from("operator_tasks").select("id, title, due_at, application_id").or(`assignee_id.eq.${user.id},and(assignee_id.is.null,created_by.eq.${user.id})`).is("done_at", null).lte("due_at", nowIso()).order("due_at").limit(100),
     client.from("applications").select("id, protocol, store_id, submitted_at, customer_waiting").eq("status", "submitted").order("submitted_at").limit(100),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("status", "failed").order("created_at").limit(100),
     client.from("lgpd_requests").select("id, kind, created_at").eq("status", "open").order("created_at").limit(100),
@@ -58,7 +58,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: "/operador/atendimentos", action: "Ver atendimentos" })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
-    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Lembrete ligado a uma solicitação" : "Lembrete pessoal", at: row.due_at, href: `/operador/tarefas#lembrete-${row.id}`, action: "Gerenciar lembrete" })),
+    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?estado=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa" })),
   ];
   const query = normalized(search);
   const filtered = all.filter(item => (!group || item.group === group) && (!query || normalized(`${item.kind} ${item.title} ${item.detail}`).includes(query)))

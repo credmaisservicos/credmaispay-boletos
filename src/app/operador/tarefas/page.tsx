@@ -6,7 +6,7 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
-type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null };
+type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string };
 const nowIso = () => new Date().toISOString();
 /** "yyyy-mm-ddThh:mm" in Brazil time, for the datetime-local input. */
 const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
@@ -16,7 +16,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const done = params.filtro === "feitas";
-  let query = client.from("operator_tasks").select("id, title, due_at, application_id, done_at").eq("created_by", user.id).limit(300);
+  let query = client.from("operator_tasks").select("id, title, due_at, application_id, done_at, updated_at").eq("created_by", user.id).limit(300);
   query = done ? query.not("done_at", "is", null).order("done_at", { ascending: false }) : query.is("done_at", null).order("due_at");
   const { data, error } = await query;
   const tasks = (data ?? []) as Task[];
@@ -24,7 +24,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const overdueCount = done ? 0 : tasks.filter(task => Date.parse(task.due_at) <= now).length;
 
   return <div className="page-content reminders-page">
-    <div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Lembretes</h1><p>Organize retornos, ligações e acompanhamentos. No horário marcado, você recebe um aviso na caixa de entrada.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Lembretes</h1><p>Organize retornos, ligações e acompanhamentos. No horário marcado, o responsável recebe um aviso na caixa de entrada.</p></div><Link className="button-secondary" href="/operador/pendencias">Fila de pendências e responsáveis</Link></div>
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
     {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}
@@ -45,7 +45,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <h3>{done ? "Nenhum lembrete concluído ainda" : "Tudo em dia por aqui"}</h3>
         <p>{done ? "Os lembretes que você concluir aparecerão nesta lista." : "Use Novo lembrete para agendar seu próximo retorno ou ligação."}</p>
         {done && <Link className="button-secondary" href="/operador/tarefas">Ver lembretes a fazer</Link>}
-      </div> : <ul className="reminders-list">{tasks.map(task => <TaskCard key={`${task.id}:${task.due_at}:${task.done_at ?? "pending"}`} task={{
+      </div> : <ul className="reminders-list">{tasks.map(task => <TaskCard key={`${task.id}:${task.updated_at}`} task={{
         ...task, dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at),
         doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now,
       }} />)}</ul>}

@@ -34,13 +34,14 @@ export async function updateTask(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "id"));
   const title = field(formData, "title");
   const dueAt = parseTaskDateTime(field(formData, "due_at"));
-  if (!id.success || title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(withParam(back, "erro=editar"));
+  if (!id.success || !field(formData, "version") || title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(withParam(back, "erro=editar"));
   // A new time makes the reminder notify again.
   const { data, error } = await context.client.from("operator_tasks").update({ title, due_at: dueAt.toISOString(), notified_at: null })
-    .eq("id", id.data).eq("created_by", context.user.id).is("done_at", null).select("id");
+    .eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version")).is("done_at", null).select("id");
   if (error || !data?.length) redirect(withParam(back, "erro=editar"));
   revalidatePath(back);
   revalidatePath("/operador/caixa");
+  revalidatePath("/operador/pendencias");
   redirect(withParam(back, "editada=1"));
 }
 

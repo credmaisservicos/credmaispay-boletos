@@ -8,7 +8,7 @@ import { deleteTask, setTaskDone } from "@/app/actions/operator-tools";
 import { TaskFields, TaskSubmitButton } from "./task-quick-add";
 
 export type ReminderCardData = {
-  id: string; title: string; due_at: string; application_id: string | null; done_at: string | null;
+  id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string;
   dueLocal: string; dueLabel: string; doneLabel: string | null; overdue: boolean;
 };
 
@@ -33,7 +33,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
     </div>
     <div className="reminder-actions" role="group" aria-label={`Ações do lembrete: ${task.title}`}>
       <form action={setTaskDone}>
-        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} />
+        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} />
         <TaskSubmitButton className={task.done_at ? "button-secondary" : "button-primary"} pendingLabel={task.done_at ? "Reabrindo…" : "Concluindo…"}>
           {task.done_at ? <><RotateCcw size={16} aria-hidden="true" /> Reabrir</> : <><Check size={16} aria-hidden="true" /> Concluir</>}
         </TaskSubmitButton>
@@ -45,7 +45,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
     {!task.done_at && <div id={`${id}-edit`} className="task-inline-panel" hidden={panel !== "edit"} onKeyDown={event => { if (event.key === "Escape") close(); }}>
       <h4>Editar lembrete</h4>
       <form action={updateTask} className="task-form">
-        <input type="hidden" name="id" value={task.id} />
+        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} />
         <TaskFields prefix={id} title={task.title} due={task.dueLocal} />
         <div className="task-form-actions"><TaskSubmitButton pendingLabel="Salvando…"><Save size={16} aria-hidden="true" /> Salvar alterações</TaskSubmitButton><button type="button" className="button-secondary" onClick={close}>Cancelar</button></div>
       </form>
@@ -53,7 +53,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
     <div id={`${id}-delete`} className="task-inline-panel task-delete-panel" hidden={panel !== "delete"} onKeyDown={event => { if (event.key === "Escape") close(); }}>
       <h4>Excluir este lembrete?</h4><p>Ele será removido da sua lista e da caixa de entrada.</p>
       <form action={deleteTask} className="task-form">
-        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="filtro" value={task.done_at ? "feitas" : "abertas"} />
+        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><input type="hidden" name="filtro" value={task.done_at ? "feitas" : "abertas"} />
         <label className="task-confirm"><input type="checkbox" required /> Confirmo a exclusão deste lembrete</label>
         <div className="task-form-actions"><TaskSubmitButton className="button-secondary button-danger" pendingLabel="Excluindo…"><Trash2 size={15} aria-hidden="true" /> Excluir lembrete</TaskSubmitButton><button type="button" className="button-secondary" onClick={close}>Cancelar</button></div>
       </form>
