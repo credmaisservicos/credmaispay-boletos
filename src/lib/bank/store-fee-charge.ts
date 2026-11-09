@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -18,12 +18,12 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
     .eq("id", feeId).maybeSingle();
   if (!fee || fee.status !== "open") return "not_open";
   if (fee.charge_id && fee.charge_expires_at && new Date(fee.charge_expires_at).getTime() > Date.now()) return "active";
-  const { data: store } = await client.from("stores").select("name, legal_name, cnpj, email").eq("id", fee.store_id).maybeSingle();
+  const { data: store } = await client.from("stores").select("name, legal_name, cnpj, owner_cpf, email").eq("id", fee.store_id).maybeSingle();
   if (!store) return "failed";
 
   const month = String(fee.reference_month).slice(0, 7);
   const previous = fee.charge_id ? String(fee.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
-  const cnpj = String(store.cnpj ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const cnpj = String(store.cnpj || store.owner_cpf || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   // Reserve the current amount before HTTP so a concurrent local correction cannot race issuance.
   const { error: reservationError } = await client.rpc("reserve_store_fee_charge", {
     p_id: fee.id, p_expected_amount: Number(fee.amount_cents), p_previous_charge: fee.charge_id ?? null,
@@ -31,11 +31,11 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
   if (reservationError) return "failed";
   try {
     const charge = await createPixCharge(config, {
-      amountCents: Number(fee.amount_cents),
+      amountCents: Number(fee.amount_cents), previousChargeId: fee.charge_id ?? undefined,
       description: `Mensalidade CredMaisPay Boletos ${month} - ${store.name}`,
       externalReference: `fee:${fee.id}`,
       expiresInSeconds: 3 * 86_400,
-      payer: cnpj.length === 14 ? { name: store.legal_name || store.name, document: cnpj, ...(store.email ? { email: store.email } : {}) } : undefined,
+      payer: [11, 14].includes(cnpj.length) ? { name: store.legal_name || store.name, document: cnpj, ...(store.email ? { email: store.email } : {}) } : undefined,
       idempotencyKey: `mensalidade-${fee.id}-${previous}`,
     });
     if (!charge.id || !charge.copyPaste) return "failed";

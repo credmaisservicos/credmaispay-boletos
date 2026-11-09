@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -31,7 +31,7 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string): 
   const previous = sale.entry_charge_id ? String(sale.entry_charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   try {
     const charge = await createPixCharge(config, {
-      amountCents: sale.entry_cents,
+      amountCents: sale.entry_cents, previousChargeId: sale.entry_charge_id ?? undefined,
       description: `Entrada ${application.protocol} - CredMaisPay`,
       externalReference: `entry:${sale.id}`,
       expiresInSeconds: 86_400,

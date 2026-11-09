@@ -9,7 +9,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeListPage } from "@/lib/store/list-filters";
 import { bureauTopupState } from "@/lib/bureau/store-filters";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";

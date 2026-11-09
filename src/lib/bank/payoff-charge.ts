@@ -1,5 +1,5 @@
 import "server-only";
-import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +37,7 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
   const previous = payoff.last_charge_id ? payoff.last_charge_id.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   try {
     const charge = await createPixCharge(config, {
-      amountCents,
+      amountCents, previousChargeId: payoff.last_charge_id ?? undefined,
       description: `Quitacao ${payoff.protocol} - CredMaisPay`,
       externalReference: `payoff:${payoff.sale_id}`,
       expiresInSeconds: 86_400,

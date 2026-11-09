@@ -7,7 +7,7 @@ import { Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, dayShort, daysLate, localDay, money } from "../../format";
 import { InstallmentPix } from "../../installment-pix";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { loadSalePayoff } from "@/lib/bank/payoff-charge";
 import { PayCard } from "../../pay-card";
 import { BundlePix } from "../../bundle-pix";

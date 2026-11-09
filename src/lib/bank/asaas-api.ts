@@ -1,0 +1,64 @@
+import "server-only";
+import { timingSafeEqual } from "node:crypto";
+
+export const BANK_PROVIDER = "asaas";
+export type BankConfig = { baseUrl: string; apiKey: string; environment: "sandbox" | "production" };
+export class BankError extends Error {
+  constructor(readonly code: string, readonly status: number, readonly ambiguous: boolean) { super(code); }
+}
+export function getBankConfig(): BankConfig | null {
+  const environment = process.env.ASAAS_ENV;
+  const apiKey = process.env.ASAAS_API_KEY?.trim();
+  const token = process.env.ASAAS_WEBHOOK_TOKEN;
+  if (!token || token.length < 32 || token.length > 255 || /\s/.test(token) || token === apiKey) return null;
+  if (process.env.ASAAS_ENABLED !== "true" || !apiKey || !["sandbox", "production"].includes(environment ?? "")) return null;
+  return { apiKey, environment: environment as BankConfig["environment"], baseUrl: environment === "production" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3" };
+}
+export function centsToAmount(cents: number) {
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new BankError("invalid_amount", 0, false);
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
+export function amountToCents(value: unknown, unit: "reais" | "cents") {
+  const text = String(value ?? "").trim();
+  const match = unit === "cents" ? /^(\d+)$/.exec(text) : /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return Number.NaN;
+  const amount = unit === "cents" ? Number(match[1]) : Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(amount) ? amount : Number.NaN;
+}
+export function verifyAsaasWebhook(headers: Headers, secret: string | undefined, apiKey: string | undefined) {
+  const received = headers.get("asaas-access-token");
+  if (!secret || secret.length < 32 || secret.length > 255 || /\s/.test(secret) || secret === apiKey || !received) return false;
+  const a = Buffer.from(received), b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+export async function asaasRequest(config: BankConfig, path: string, method: "GET" | "POST" | "DELETE" = "GET", body?: unknown): Promise<Record<string, unknown>> {
+  if (!path.startsWith("/") || path.startsWith("//")) throw new BankError("invalid_path", 0, false);
+  let response: Response;
+  try {
+    response = await fetch(config.baseUrl + path, { method, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12_000),
+      headers: { access_token: config.apiKey, "User-Agent": "CredMaisPayBoletos/1.0", "Content-Type": "application/json", Accept: "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  } catch { throw new BankError("asaas_network_error", 0, true); }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new BankError(`asaas_http_${response.status}`, response.status, ![400, 401, 403, 404, 405, 422].includes(response.status));
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new BankError("asaas_invalid_response", response.status, true);
+  return payload;
+}
+export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
+export function paymentData(payload: Record<string, unknown>): AsaasPayment {
+  if (typeof payload.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,100}$/.test(payload.id) || typeof payload.customer !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(payload.customer)
+    || typeof payload.status !== "string" || typeof payload.billingType !== "string" || typeof payload.externalReference !== "string" || !Number.isSafeInteger(amountToCents(payload.value, "reais")) || amountToCents(payload.value, "reais") <= 0) throw new BankError("asaas_invalid_payment", 0, true);
+  return payload as unknown as AsaasPayment;
+}
+export async function getPayment(config: BankConfig, id: string) {
+  if (!/^pay_[A-Za-z0-9_-]{1,100}$/.test(id)) throw new BankError("invalid_charge_id", 0, false);
+  const data = paymentData(await asaasRequest(config, `/payments/${encodeURIComponent(id)}`));
+  if (data.id !== id) throw new BankError("asaas_payment_mismatch", 0, true);
+  return data;
+}
+export async function getTransfer(config: BankConfig, id: string) {
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) throw new BankError("invalid_transfer_id", 0, false);
+  const data = await asaasRequest(config, `/transfers/${encodeURIComponent(id)}`);
+  if (data.id !== id || typeof data.status !== "string" || !Number.isSafeInteger(amountToCents(data.value, "reais"))) throw new BankError("asaas_invalid_transfer", 0, true);
+  return data;
+}

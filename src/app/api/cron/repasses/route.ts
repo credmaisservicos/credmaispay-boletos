@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BankError, createPixPayout, createTransfer, getBankConfig } from "@/lib/bank/credmaispay";
+import { BankError, createPixPayout, createTransfer, getBankConfig } from "@/lib/bank/asaas";
 import { logger } from "@/lib/logger";
 import { pushPayoutNotices } from "@/lib/push/send";
 import { bearerMatches } from "@/lib/security/secret";
@@ -31,7 +31,7 @@ type ClaimedBatch = {
   key_generation: number;
 };
 
-type Transfer = { amountCents: number; method: "transfer" | "pix"; destination: string; pixKeyType: string | null; description: string; idempotencyKey: string };
+type Transfer = { storeId: string; amountCents: number; method: "transfer" | "pix"; destination: string; pixKeyType: string | null; description: string; idempotencyKey: string };
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 
 /** One bank transfer: completed, processing (ambiguous, kept for review) or failed (definitive). */
@@ -41,10 +41,11 @@ async function sendTransfer(config: NonNullable<ReturnType<typeof getBankConfig>
   let errorCode: string | null = null;
   try {
     const transfer = input.method === "transfer"
-      ? await createTransfer(config, { amountCents: input.amountCents, to: input.destination, description: input.description, idempotencyKey: input.idempotencyKey })
-      : await createPixPayout(config, { amountCents: input.amountCents, pixKey: input.destination, pixKeyType: input.pixKeyType ?? "", description: input.description, idempotencyKey: input.idempotencyKey });
+      ? await createTransfer(config, { storeId: input.storeId, amountCents: input.amountCents, to: input.destination, description: input.description, idempotencyKey: input.idempotencyKey })
+      : await createPixPayout(config, { storeId: input.storeId, amountCents: input.amountCents, pixKey: input.destination, pixKeyType: input.pixKeyType ?? "", description: input.description, idempotencyKey: input.idempotencyKey });
     transferId = typeof transfer.id === "string" ? transfer.id : null;
-    outcome = transfer.status === "completed" || transfer.status === "settled" ? "completed" : "processing";
+    outcome = transfer.status === "completed" ? "completed" : transfer.status === "failed" ? "failed" : "processing";
+    if (outcome === "failed") errorCode = "asaas_transfer_failed";
   } catch (caught) {
     const bankError = caught instanceof BankError ? caught : new BankError("unexpected_error", 0, true);
     errorCode = bankError.code;
@@ -62,7 +63,7 @@ async function sendBatches(admin: Admin, config: NonNullable<ReturnType<typeof g
   if (error) { logger.error({ code: error.code }, "Failed to claim payout batches"); return false; }
   for (const batch of (data ?? []) as ClaimedBatch[]) {
     const result = await sendTransfer(config, {
-      amountCents: batch.amount_cents, method: batch.payout_method, destination: batch.payout_destination, pixKeyType: batch.payout_pix_key_type,
+      storeId: batch.store_id, amountCents: batch.amount_cents, method: batch.payout_method, destination: batch.payout_destination, pixKeyType: batch.payout_pix_key_type,
       description: `Repasse CredMaisPay ${batch.payout_count} pagamento(s) ${batch.store_name}`,
       idempotencyKey: batch.key_generation > 0 ? `repasse-lote-${batch.batch_id}-r${batch.key_generation}` : `repasse-lote-${batch.batch_id}`,
     });
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
     // Same key for a stuck payout (the bank returns the first result); new key after a definitive failure.
     const idempotencyKey = payout.key_generation > 0 ? `repasse-${payout.payout_id}-r${payout.key_generation}` : `repasse-${payout.payout_id}`;
     const { outcome, transferId, errorCode } = await sendTransfer(config, {
-      amountCents: payout.amount_cents, method: payout.payout_method, destination: payout.payout_destination, pixKeyType: payout.payout_pix_key_type, description, idempotencyKey,
+      storeId: payout.store_id, amountCents: payout.amount_cents, method: payout.payout_method, destination: payout.payout_destination, pixKeyType: payout.payout_pix_key_type, description, idempotencyKey,
     });
     const { error: finishError } = await admin.rpc("finish_store_payout", {
       p_payout_id: payout.payout_id, p_outcome: outcome, p_transfer_id: transferId, p_error_code: errorCode,

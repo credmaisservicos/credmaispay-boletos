@@ -17,7 +17,7 @@ Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a
 2. A proposta entra na fila do operador em tempo real, priorizando o cliente que espera na loja. A IA dá um parecer como sugestão.
 3. O operador aprova, recusa ou pede informações. A taxa padrão é 12,99% mensal, 9,99% semanal ou 8,99% quinzenal sobre o valor aprovado em cada parcela; a entrada reduz o principal, não a base da taxa.
 4. A loja conclui a venda dentro da validade. O sistema cria as parcelas e agenda os lembretes.
-5. A CredMaisPay cobra (boleto registrado pelo operador e Pix do banco CredMaisPay); o webhook do banco dá baixa. Atrasos seguem a régua de cobrança.
+5. A CredMaisPay cobra por boleto e Pix pelo Asaas, único provedor financeiro. O webhook do Asaas confirma os recebimentos e dá baixa. Atrasos seguem a régua de cobrança. A ativação real depende de conta aprovada e homologação.
 6. A CredMaisPay repassa à loja a entrada e a parte do principal de cada parcela paga, descontada a comissão sobre o produto (padrão 5%).
 
 ## Receita da CredMaisPay
@@ -26,6 +26,9 @@ Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade das lo
 
 ## Regras decididas
 
+- **Asaas (2026-11-09)**: integrar emissão de boletos, Pix e baixa automática. Asaas também será o único provedor de repasses individuais e agrupados às lojas. Implementação preparada; a ativação e homologação reais dependem da conta aprovada e das credenciais. Não há fallback para o banco anterior.
+
+- **Tarifas do Asaas**: são custo da CredMaisPay. Não são descontadas do repasse da loja nem acrescentadas à dívida do cliente. O cálculo usa o valor bruto recebido; a tarifa reduz o resultado da CredMaisPay.
 - **Baixa manual**: o valor recebido fica entre a parcela e a parcela mais multa e juros calculados para a data do pagamento. Excedente é bloqueado; qualquer ajuste a maior é registrado fora do sistema.
 - **Retenção de documentos de crédito**: 90 dias após a última alteração de uma proposta recusada ou cancelada, os registros e os arquivos são apagados automaticamente (cron de notificações, com auditoria `documents.retention_purged`). Propostas aprovadas e vendas ativas mantêm os documentos.
 
@@ -38,13 +41,13 @@ Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade das lo
 
 ## Decisões técnicas
 
-Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pelo GitHub Actions. Integrações: Anthropic/OpenAI (parecer), ecredpro (bureau), Resend (e-mail), Evolution API (WhatsApp), banco CredMaisPay (Pix, webhook, repasses), Web Push e WebAuthn. Detalhes de execução e produção em `AGENTS.md`.
+Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pelo GitHub Actions. Integrações: Anthropic/OpenAI (parecer), ecredpro (bureau), Resend (e-mail), Evolution API (WhatsApp), Asaas (boletos, Pix, webhook e repasses), Web Push e WebAuthn. Detalhes de execução e produção em `AGENTS.md`.
 
 ## Pendências e decisões em aberto
 
-- Emissão de boleto pela API do banco: não confirmada; o operador registra o boleto emitido.
+- Homologar e ativar boletos, Pix, baixa automática e repasses pelo Asaas. Não considerar testes simulados como emissão ou transferência real.
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
-- Banco CredMaisPay não está configurado em produção: faltam `CREDMAISPAY_BANK_API_KEY`, `CREDMAISPAY_BANK_ENV` e `CREDMAISPAY_BANK_WEBHOOK_SECRET` no `app.env` do VPS. Sem elas, o webhook responde 503 e Pix, baixa automática e repasses não funcionam.
+- Aprovar a conta Asaas, configurar `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN` e `ASAAS_ENV` no `app.env` da VPS e homologar antes de habilitar `ASAAS_ENABLED`. Sem ativação válida, cobranças e repasses ficam indisponíveis. Instruções em `docs/integrations/asaas.md`.
 - Retenção dos anexos que o cliente envia pelo app (`customer_request_attachments`) e de documentos de propostas aprovadas ou de vendas encerradas: prazo ainda não definido.
 - Fila de análise carrega todas as propostas abertas (teto de 3.000) e filtra, conta e pagina na memória do servidor. Mover busca, contagens e paginação para uma RPC quando a fila aberta passar de cerca de 500.
 - Cobrança: o sistema reserva o envio por venda, canal e dia antes de mandar a mensagem (`claim_collection_send`), então não repete a mesma cobrança no dia. Um canal que falhou é liberado para nova tentativa; se o provedor entregar e depois der erro, pode haver reenvio.

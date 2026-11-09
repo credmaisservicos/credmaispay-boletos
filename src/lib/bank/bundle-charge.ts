@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -36,7 +36,7 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
   const previous = quote.last_charge_id ? quote.last_charge_id.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   try {
     const charge = await createPixCharge(config, {
-      amountCents,
+      amountCents, previousChargeId: quote.last_charge_id ?? undefined,
       description: `Parcelas ${quote.numbers.join(", ")} ${quote.protocol} - CredMaisPay`,
       externalReference: `bundle:${quote.sale_id}`,
       expiresInSeconds: 86_400,

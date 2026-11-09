@@ -6,7 +6,7 @@ import "@/styles/cliente-home.css";
 import { CopyButton } from "@/components/copy-button";
 import { BundlePix } from "@/app/cliente/(app)/bundle-pix";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 

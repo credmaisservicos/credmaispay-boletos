@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "health_failed" }, { status: 500 });
   }
   // Repasses only run with the bank key; without it its heartbeat is not expected.
-  const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => beat.job !== "repasses" || process.env.CREDMAISPAY_BANK_API_KEY);
+  const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => beat.job !== "repasses" || getBankConfig());
   // This run records its own result below; do not report the monitor as missing by removing its heartbeat.
   const jobProblems = heartbeatProblems(heartbeats).filter((problem) => problem.job !== "saude");
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])

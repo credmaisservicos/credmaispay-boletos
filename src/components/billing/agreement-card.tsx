@@ -1,3 +1,4 @@
+import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import { CheckCircle2, Handshake } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
@@ -52,12 +53,13 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
               <label>Observação<input name="note" maxLength={300} /></label>
               <button className="button-primary !min-h-9" type="submit">Confirmar pagamento</button>
             </form></details>
-            {!href && <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
+            {href && <AsaasBoletoForm kind="agreement_installment" id={item.id} />}
+            {!href && <><AsaasBoletoForm kind="agreement_installment" id={item.id} /><details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" required /></label>
               <label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label>
               <button className="button-primary !min-h-9" type="submit">Salvar boleto</button>
-            </form></details>}
+            </form></details></>}
           </div>}{canManage && (item.status === "open" && agreement.status === "active" && href || item.status === "paid" && item.paid_method === "manual" && item.paid_at) && <ActionMenu>
             {item.status === "open" && href && <BoletoCorrection kind="agreement" id={item.id} url={href} line={item.digitable_line} />}
             {item.status === "paid" && item.paid_method === "manual" && item.paid_at && <FinancialForm action={reverseAgreementPayment} hidden={{ id: item.id, paid_at: item.paid_at, payment_version: String(item.payment_version ?? 0) }} label="Estornar baixa manual" warning="A parcela e o acordo voltam a ficar em aberto; repasse e aviso de pagamento ainda pendentes são cancelados. Pix emitido, evidência bancária, repasse já tentado ou aviso com envio em andamento/incerto exigem conciliação e impedem este estorno. Não reativa lembretes cancelados." confirmLabel="Confirmo que a baixa foi registrada por engano e não houve pagamento" />}

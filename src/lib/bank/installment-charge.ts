@@ -1,5 +1,5 @@
 import "server-only";
-import { createPixCharge, getBankConfig } from "@/lib/bank/credmaispay";
+import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -31,7 +31,7 @@ async function chargeTarget(target: AgreementTarget & { id: string }, options: {
   const previous = target.charge_id ? String(target.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   try {
     const charge = await createPixCharge(config, {
-      amountCents,
+      amountCents, previousChargeId: target.charge_id ?? undefined,
       description: options.description,
       externalReference: `${options.reference}:${target.id}`,
       expiresInSeconds: 86_400,

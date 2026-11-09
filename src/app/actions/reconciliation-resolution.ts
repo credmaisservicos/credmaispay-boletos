@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
-import { amountToCents, getBankConfig, getPixCharge } from "@/lib/bank/credmaispay";
+import { amountToCents, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";

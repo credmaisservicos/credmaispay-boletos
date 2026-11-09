@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", payment = null } = {}) {
+  const calls = [], writes = [];
+  const rows = { asaas_webhook_log: { event_id: "evt_1", event_type: event, remote_id: "pay_1", processed_at: null } };
+  const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: () => q, update: () => q, select: () => q, eq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); return { data: "installment_paid", error: null }; } };
+  const source = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  const module = { exports: {} };
+  const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} } };
+  new Function("require", "module", "exports", "process", js)(name => overrides[name] ?? {}, module, module.exports, { env: { ASAAS_WEBHOOK_TOKEN: "x".repeat(40) } });
+  return { calls, rows, writes, post: body => module.exports.POST(new Request("https://app.test/api/webhooks/asaas", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })) };
+}
+test("Asaas webhook fails closed without configuration", async () => { const s = setup({ configured: false }); assert.equal((await s.post({})).status, 503); assert.deepEqual(s.calls, []); });
+test("Asaas webhook authenticates before any privileged access", async () => { const s = setup({ valid: false }); assert.equal((await s.post({})).status, 401); assert.deepEqual(s.calls, []); });
+test("Asaas webhook rejects malformed events", async () => { for (const body of [null, [], {}, { id: "evt", event: "PAYMENT_RECEIVED" }]) { const s = setup(); assert.equal((await s.post(body)).status, 400); assert.ok(!s.calls.includes("record_provider_payment")); } });
+test("confirmed funds are recorded without a financial settlement", async () => { const s = setup(); const r = await s.post({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.ok(s.calls.includes("asaas_webhook_log")); assert.ok(!s.calls.includes("record_provider_payment")); });
+test("already processed Asaas event has no repeated financial effects", async () => { const s = setup({ event: "PAYMENT_RECEIVED" }); s.rows.asaas_webhook_log.processed_at = new Date().toISOString(); const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.ok(!s.calls.includes("record_provider_payment")); });
+const received = { id: "pay_1", customer: "cus_1", billingType: "BOLETO", value: 407.91, netValue: 403, status: "RECEIVED", externalReference: "cmp_1", paymentDate: "2026-11-09" };
+function receivedSetup(payment = received) {
+  const s = setup({ event: "PAYMENT_RECEIVED", payment });
+  s.rows.asaas_operations = { id: "op", amount_cents: 40791, customer_id: "cus_1", billing_type: "BOLETO", remote_id: "pay_1", external_reference: "cmp_1" };
+  s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+  return s;
+}
+test("received payment settles gross value and records fee separately, ignoring body-supplied amounts", async () => {
+  const s = receivedSetup(); const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1", value: 0.01, netValue: 0.01 } });
+  assert.equal(r.status, 200);
+  const settlement = s.calls.find(call => call.rpc === "record_provider_payment").args;
+  assert.equal(settlement.p_amount_cents, 40791); assert.equal(settlement.p_provider, "asaas"); assert.equal(settlement.p_paid_at, "2026-11-09T15:00:00.000Z");
+  const receipt = s.writes.find(write => write.table === "asaas_receipts").data;
+  assert.equal(receipt.fee_cents, 491); assert.equal(receipt.net_cents, 40300); assert.equal(receipt.gross_cents, 40791);
+});
+test("mismatched Asaas customer never settles the internal obligation", async () => {
+  const s = receivedSetup({ ...received, customer: "cus_foreign" }); assert.equal((await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } })).status, 409); assert.ok(!s.calls.includes("record_provider_payment"));
+});
+test("invalid provider fees never reduce the payment or store payout", async () => {
+  const s = receivedSetup({ ...received, netValue: 500 }); assert.equal((await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } })).status, 409); assert.ok(!s.calls.includes("record_provider_payment"));
+});

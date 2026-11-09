@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { BoletoBarcode, barcodeFromLine } from "@/app/cliente/(app)/barcode";
 import { ShareBoleto } from "@/app/cliente/(app)/share-boleto";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { ContractAcceptForm } from "./contract-form";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";

@@ -6,7 +6,7 @@ import { BoletoBarcode, barcodeFromLine } from "./barcode";
 import { InstallmentPix } from "./installment-pix";
 import { PixQr } from "@/components/billing/pix-qr";
 import { PixPoll } from "./pix-poll";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 
 export type PayCardProps = {
   title: string;

@@ -10,7 +10,7 @@ import { deliverCustomerNotices } from "@/lib/customer/notices";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
 

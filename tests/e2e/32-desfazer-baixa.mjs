@@ -85,7 +85,7 @@ try {
 
   // 4. Bank-confirmed payment: refused.
   const one = byNumber(1);
-  const bank = await srpc("record_provider_payment", { p_provider: "credmaispay_bank", p_event_id: `qa-dbx-ev-${tag}`, p_charge_id: chargeId, p_amount_cents: 20000, p_paid_at: new Date().toISOString() });
+  const bank = await srpc("record_provider_payment", { p_provider: "asaas", p_event_id: `qa-dbx-ev-${tag}`, p_charge_id: chargeId, p_amount_cents: 20000, p_paid_at: new Date().toISOString() });
   check("pagamento pelo banco registrado", bank.ok && bank.data === "installment_paid", JSON.stringify(bank.data));
   check("pagamento pelo banco grava o método", (await service("GET", `/rest/v1/installments?id=eq.${one.id}&select=paid_method`)).data?.[0]?.paid_method === "bank");
   const bankUndo = await reverse(A, one.id);

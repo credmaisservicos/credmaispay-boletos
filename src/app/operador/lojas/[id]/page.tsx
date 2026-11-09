@@ -88,7 +88,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     convite: "Não foi possível atribuir o acesso. Confira o e-mail e tente novamente.",
     usuario: "Não foi possível atualizar o acesso desse usuário.",
     loja: "Não foi possível atualizar o status da loja.",
-    repasse: "Confira a conta de recebimento: informe o apelido/ID da conta CredMaisPay, ou a chave Pix e o tipo da chave.",
+    repasse: "Confira a conta de recebimento: informe o WalletId de uma conta Asaas vinculada, ou a chave Pix e o tipo da chave.",
   };
   const errorMessage = query.erro ? messages[query.erro] : undefined;
 
@@ -233,8 +233,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
             {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
-              <div className="form-field"><label htmlFor="payout-method">Forma de repasse</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Transferência para conta CredMaisPay da loja</option><option value="pix">Pix para a chave da loja</option></select></div>
-              <div className="form-field"><label htmlFor="payout-destination">Conta (@apelido ou ID) ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
+              <div className="form-field"><label htmlFor="payout-method">Forma de repasse</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
+              <div className="form-field"><label htmlFor="payout-destination">WalletId Asaas ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
               <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>
               <label className="cancel-confirm"><input type="checkbox" required /> Conferi a conta com a loja. Os próximos repasses vão para ela{store.payout_destination ? ` (hoje: ${store.payout_destination})` : ""}.</label>
               <button className="button-primary" type="submit">Salvar conta de recebimento</button>

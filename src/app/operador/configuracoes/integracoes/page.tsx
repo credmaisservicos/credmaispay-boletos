@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BrainCircuit, Building2, Mail, MessageCircle, Search } from "lucide-react";
 import { AI_REVIEW_FALLBACK_MODEL, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
-import { getBankConfig } from "@/lib/bank/credmaispay";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
@@ -26,9 +26,9 @@ export default async function IntegrationsSettingsPage() {
   );
   const integrations = [
     {
-      id: "banco", title: "Banco CredMaisPay", icon: Building2, configured: Boolean(bank),
-      description: "Cobranças Pix e repasses usam a configuração bancária do servidor.",
-      detail: bank ? "A emissão de boleto pela API ainda não está confirmada. O operador continua registrando o boleto manualmente." : "Aguardando as credenciais do banco. Pix automático e repasses bancários ficam indisponíveis. O boleto continua sendo registrado manualmente pelo operador.",
+      id: "banco", title: "Asaas", icon: Building2, configured: Boolean(bank),
+      description: "Boletos, Pix, recebimentos e repasses usam somente o Asaas.",
+      detail: bank ? "Integração configurada. A emissão e os repasses exigem conta habilitada e webhook de recebimentos e transferências validado." : "Aguardando conta aprovada, chave, token de webhook e ativação do Asaas no servidor. Nenhuma cobrança ou transferência é simulada.",
       environment: bank ? (bank.environment === "production" ? "Produção" : "Sandbox") : null,
       links: [{ href: "/operador/saude", label: "Ver rotinas de cobrança e repasse" }],
     },

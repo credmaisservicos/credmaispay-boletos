@@ -38,7 +38,7 @@ export async function createEntryCharge(formData: FormData) {
 }
 
 const destinationSchema = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("transfer"), destination: z.string().min(2).max(140), keyType: z.literal("") }),
+  z.object({ method: z.literal("transfer"), destination: z.uuid(), keyType: z.literal("") }),
   z.object({ method: z.literal("pix"), destination: z.string().min(2).max(140), keyType: z.enum(["CPF", "CNPJ", "EMAIL", "PHONE", "RANDOM"]) }),
 ]);
 

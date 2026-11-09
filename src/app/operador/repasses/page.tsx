@@ -13,7 +13,7 @@ import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 const ERROR_LABELS: Record<string, string> = {
   destination_missing: "Loja sem conta de recebimento",
   network_error: "Sem resposta do banco (verificar extrato)",
-  insufficient_funds: "Saldo insuficiente na conta CredMaisPay",
+  insufficient_funds: "Saldo insuficiente na conta Asaas da CredMaisPay",
   pending_reconciliation: "Banco em conciliação (não reenviar com outra chave)",
 };
 

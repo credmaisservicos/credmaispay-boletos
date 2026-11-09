@@ -43,8 +43,10 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 ## Conduta
 
 - Leia o código e as instruções antes de editar. Faça a menor alteração completa, reutilizando padrões existentes.
+- Não use WSL neste computador: provoca lentidão e travamentos. Não inicie Docker Desktop com backend WSL. Para containers deste projeto, use a VPS somente dentro do projeto `crediario` e no escopo autorizado.
+- Não inicie emuladores Android, QEMU ou outras máquinas virtuais neste computador. Eles provocam lentidão e travamentos. Para QA web, use o navegador e feche as abas de teste ao terminar; testes em dispositivo real dependem de disponibilidade, sem iniciar emulador.
 - Preserve alterações locais, validações, tratamento de erro, segurança e acessibilidade.
-- Não trate suposição como fato nem integração pendente como resultado simulado. O boleto emitido por API do banco ainda não está confirmado: o operador registra o boleto manualmente.
+- Não trate suposição como fato nem integração pendente como resultado simulado. O Asaas é o único provedor financeiro. A emissão, a baixa e os repasses reais só estão homologados depois de validar conta, credenciais e webhook; ausência de configuração nunca pode produzir resultado simulado.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -114,8 +114,8 @@ try {
   const chargeId = `qa-topup-${tag}`;
   await srpc("attach_store_credit_topup_charge", { p_topup_id: topup, p_charge_id: chargeId, p_copy_paste: "00020126QA", p_expires_at: new Date(Date.now() + 3600e3).toISOString() });
   const before = await balance(storeA);
-  const paid = await srpc("record_provider_payment", { p_provider: "credmaispay_bank", p_event_id: `qa-ev1-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
-  const repeat = await srpc("record_provider_payment", { p_provider: "credmaispay_bank", p_event_id: `qa-ev2-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
+  const paid = await srpc("record_provider_payment", { p_provider: "asaas", p_event_id: `qa-ev1-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
+  const repeat = await srpc("record_provider_payment", { p_provider: "asaas", p_event_id: `qa-ev2-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
   check("webhook credita a recarga uma vez", paid.data === "topup_paid" && repeat.data === "already_paid" && await balance(storeA) === before + 5000, `${paid.data} ${repeat.data}`);
 
   // Operator pull: CPF of the application, no store debit.

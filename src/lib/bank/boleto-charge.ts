@@ -1,0 +1,41 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createBoletoCharge, getBankConfig } from "./asaas";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { readCollectionPolicy } from "@/lib/billing/late-charges";
+export async function issueBoleto(client: SupabaseClient, kind: "installment" | "agreement_installment" | "fee", id: string) {
+  const config = getBankConfig();
+  if (!config) return { error: "Asaas ainda não está configurado e ativado no servidor." };
+  const table = kind === "installment" ? "installments" : kind === "agreement_installment" ? "agreement_installments" : "store_fees";
+  const { data: item, error } = await client.from(table).select("*").eq("id", id).maybeSingle();
+  if (error || !item || ["paid", "cancelled"].includes(item.status) || (kind === "installment" && item.agreement_id)) return { error: "A cobrança não está disponível para emissão." };
+  const previousCharge = kind === "installment" ? item.provider_charge_id : kind === "agreement_installment" ? item.pix_charge_id : item.charge_id;
+  if (item.boleto_url && (!previousCharge || !String(previousCharge).startsWith("asaas:"))) return { error: "Este boleto foi registrado manualmente. Confira o cancelamento e a conciliação antes de emitir outra cobrança." };
+  let payer: { name: string; document: string };
+  if (kind === "fee") {
+    const { data: store } = await client.from("stores").select("name, legal_name, cnpj, owner_cpf").eq("id", item.store_id).maybeSingle();
+    if (!store) return { error: "Não foi possível conferir o cadastro da loja." };
+    payer = { name: store.legal_name || store.name, document: store.cnpj || store.owner_cpf || "" };
+  } else {
+    const saleId = kind === "installment" ? item.sale_id : (await client.from("agreements").select("sale_id").eq("id", item.agreement_id).maybeSingle()).data?.sale_id;
+    const { data: sale } = saleId ? await client.from("sales").select("application_id,status").eq("id", saleId).maybeSingle() : { data: null };
+    if (!sale || sale.status !== "active") return { error: "A venda não está ativa." };
+    const { data: application } = await client.from("applications").select("customer_id").eq("id", sale.application_id).maybeSingle();
+    const { data: customer } = application ? await client.from("customers").select("full_name,cpf").eq("id", application.customer_id).maybeSingle() : { data: null };
+    if (!customer) return { error: "Não foi possível conferir o cliente." };
+    payer = { name: customer.full_name, document: customer.cpf };
+  }
+  const { data: settings, error: policyError } = await client.from("platform_settings").select("late_fee_bps,late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  if (policyError || !settings) return { error: "Não foi possível conferir multa e juros. Tente novamente." };
+  const policy = readCollectionPolicy(settings);
+  try {
+    const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
+      idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate: String(item.due_on), payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
+    const admin = createSupabaseAdminClient();
+    if (!admin) return { error: "Serviço indisponível. A cobrança criada será recuperada na próxima tentativa." };
+    const { error: attachError } = await admin.rpc("attach_asaas_boleto", { p_kind: kind, p_id: id, p_charge: charge.id, p_url: charge.boletoUrl,
+      p_line: charge.digitableLine ?? null, p_amount: Number(item.amount_cents), p_copy: charge.copyPaste || null, p_expiry: charge.expiresAt });
+    if (attachError) return { error: "A cobrança foi criada, mas a dívida mudou. Confira a conciliação antes de tentar outra emissão." };
+    return { success: "Boleto emitido pelo Asaas. Atualize a página para abrir o documento." };
+  } catch { return { error: "Não foi possível concluir a emissão. Confira se há cobrança pendente no Asaas antes de mudar o valor ou a forma de pagamento. Uma tentativa incerta não é recriada automaticamente." }; }
+}
