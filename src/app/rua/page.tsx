@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FilePlus2, Phone, UserPlus, Users } from "lucide-react";
 import { coordinatorSaveSeller } from "@/app/actions/field";
 import { requireRole } from "@/lib/auth/access";
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
 type Form = { id: string; created_at: string; name: string; store: string; agent: string; amount_cents: number | null; pre_status: string; application_status: string | null; sale_cents: number | null; sale_status: string | null };
@@ -28,9 +29,9 @@ function stage(form: Form): { label: string; tone: string } {
 /** Street team home: commission, the team (coordinator), the forms sent and the late customers. */
 const TEAM_MESSAGES: Record<string, string> = { ok: "Equipe atualizada. Quem é novo recebe um e-mail para criar a senha.", dados: "Confira o nome e o e-mail.", outro: "Este e-mail já é usado em outro painel. Use outro e-mail.", erro: "Não foi possível salvar. Tente de novo." };
 
-export default async function FieldHome({ searchParams }: { searchParams: Promise<{ equipe?: string }> }) {
+export default async function FieldHome({ searchParams }: { searchParams: Promise<{ equipe?: string | string[] }> }) {
   const { client } = await requireRole(["field_agent"]);
-  const { equipe } = await searchParams;
+  const equipe = queryText((await searchParams).equipe);
   const { data, error } = await client.rpc("field_panel");
   if (error || !data) return <section className="capp-card"><p role="alert">Não foi possível carregar seu painel. Tente de novo em instantes.</p></section>;
   const panel = data as Panel;
@@ -46,7 +47,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
 
     {coordinator && <section className="capp-section">
       <div className="capp-section-head"><h2><Users size={16} className="inline" /> Minha equipe</h2></div>
-      {equipe && <p className={`capp-toast ${equipe === "ok" ? "" : "is-bad"}`} role="status">{TEAM_MESSAGES[equipe] ?? TEAM_MESSAGES.erro}</p>}
+      {equipe && <p className={`capp-toast ${equipe === "ok" ? "" : "is-bad"}`} role="status">{Object.hasOwn(TEAM_MESSAGES, equipe) ? TEAM_MESSAGES[equipe] : TEAM_MESSAGES.erro}</p>}
       {panel.team.length === 0 ? <p className="capp-empty">Nenhum vendedor na sua equipe ainda. Adicione abaixo.</p>
         : <div className="capp-list">{panel.team.map((member) => <div key={member.id} className="capp-row">
           <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>

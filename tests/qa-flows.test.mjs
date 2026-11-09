@@ -221,3 +221,46 @@ test("resuming a valid product retains its saved product and variant", async () 
   const form = nodes(tree, node => node.type === "ApplicationForm")[0];
   assert.ok(form); assert.equal(form.props.initialValues.product_id, "product-1"); assert.equal(form.props.initialValues.variant_id, "variant-1");
 });
+
+async function streetHome(equipe, kind = "coordinator") {
+  const roles = [];
+  const panel = { me: { name: "QA Coordenador", kind, rate_bps: 100, override_bps: 0, seller_rate_bps: 100 }, team: [], forms: [], late: [], commission: { pending_cents: 0, month_cents: 0, paid_cents: 0 } };
+  const { queryText } = await import("../src/lib/ui/search-params.mjs");
+  const page = load("../src/app/rua/page.tsx", {
+    "@/app/actions/field": { coordinatorSaveSeller: async () => { throw new Error("No writes in this test"); } },
+    "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { client: { rpc: async () => ({ data: panel, error: null }) } }; } },
+    "@/lib/ui/search-params.mjs": { queryText },
+  }).default;
+  return { tree: await page({ searchParams: Promise.resolve({ equipe }) }), roles };
+}
+
+test("street team feedback renders safe text for inherited and unknown URL keys", async () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  for (const equipe of ["__proto__", "constructor", "toString", "unknown"]) {
+    const { tree } = await streetHome(equipe);
+    const feedback = nodes(tree, n => n.props?.role === "status")[0];
+    assert.ok(feedback);
+    assert.equal(typeof feedback.props.children, "string", equipe);
+    assert.match(feedback.props.children, /Não foi possível salvar/);
+    assert.doesNotThrow(() => renderToStaticMarkup(feedback));
+  }
+});
+
+test("street team feedback ignores repeated and missing URL values", async () => {
+  for (const equipe of [["ok"], ["ok", "erro"], undefined, ""]) {
+    const { tree } = await streetHome(equipe);
+    assert.equal(nodes(tree, n => n.props?.role === "status").length, 0);
+  }
+});
+
+test("street team keeps valid feedback, role checks and coordinator visibility", async () => {
+  for (const [equipe, text] of [["ok", /Equipe atualizada/], ["dados", /Confira o nome/], ["outro", /Este e-mail/], ["erro", /Não foi possível/]]) {
+    const { tree, roles } = await streetHome(equipe);
+    assert.deepEqual(roles, [["field_agent"]]);
+    const feedback = nodes(tree, n => n.props?.role === "status")[0];
+    assert.match(feedback.props.children, text);
+    assert.equal(feedback.props.className.includes("is-bad"), equipe !== "ok");
+  }
+  const { tree } = await streetHome("ok", "seller");
+  assert.equal(nodes(tree, n => n.props?.role === "status").length, 0);
+});
