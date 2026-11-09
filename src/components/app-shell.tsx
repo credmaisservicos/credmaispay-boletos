@@ -139,7 +139,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     : [
       { label: "Vendas", items: [
         ...page("/loja", "Visão geral", Home),
-        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }, { href: "/loja/funil-comercial", label: "Funil comercial" }] : [])),
+        ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/agenda", label: "Agenda da loja" }, { href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }, { href: "/loja/funil-comercial", label: "Funil comercial" }] : [])),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
         ...mod("Consultas de crédito", SearchCheck,

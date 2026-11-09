@@ -1,3 +1,4 @@
+import { ModuleExportLink } from "@/components/module-export-link";
 import { commercialDate, commercialUuid, conversionPercent } from "@/lib/commercial-reporting";
 import { ErrorNote } from "@/components/ui";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
@@ -7,7 +8,7 @@ export function CommercialFunnelView({params,data,failed,operator=false,stores=[
  const period=commercialPeriod(params);
  const stages=[["interests","Interesses"],["quotes","Orçamentos"],["proposals","Propostas iniciadas"],["approved","Aprovadas"],["sales","Vendas"]] as const;
  return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Comercial</p><h1>Funil comercial</h1><p>Acompanhe a atividade do período e a conversão dos interesses com origem vinculada.</p></div></div>
- <section className="panel mb-4"><div className="panel-header"><h2>Período e autoria</h2></div><form method="get" className="form-grid p-4">
+ <ModuleExportLink area={operator?"operador":"loja"} module="funil" params={params}/><section className="panel mb-4"><div className="panel-header"><h2>Período e autoria</h2></div><form method="get" className="form-grid p-4">
  <label className="form-field">Desde<input type="date" name="de" required defaultValue={period.from}/></label><label className="form-field">Até<input type="date" name="ate" required defaultValue={period.until}/></label>
  {operator&&<label className="form-field">Loja<select name="loja" defaultValue={period.store??""}><option value="">Todas autorizadas</option>{stores.map(store=><option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
  <label className="form-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller??""}><option value="">Todos autorizados</option>{sellers.map(seller=><option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label><div className="inline-actions form-field-wide"><button className="button-secondary">Consultar</button></div></form></section>

@@ -1,3 +1,4 @@
+import { ModuleExportLink } from "@/components/module-export-link";
 import { commercialFocusHref,commercialParams,commercialRange, commercialSearch, commercialUuid, commercialDate } from "@/lib/commercial-reporting";
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import { randomUUID } from "node:crypto";
@@ -45,7 +46,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
       <div className="inline-actions form-field-wide"><PendingSubmit className="button-primary">Registrar no histórico</PendingSubmit></div>
     </form></section>}
     {!error && !choices.length && <section className="panel mb-4"><div className="panel-header"><div><h2>Nenhuma venda disponível</h2><p>As vendas da loja aparecerão aqui para acompanhar a entrega e o atendimento.</p></div></div></section>}
-    <section className="panel"><div className="panel-header"><div><h2>Vendas da loja</h2><p>{salesResult.count??0} vendas no filtro. Selecione uma venda para consultar todo o histórico paginado.</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/><div className="complete-card-list p-4 pt-0">{!error && sales.map(sale => <article className="detail-card" key={sale.id}>
+    <ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /><section className="panel"><div className="panel-header"><div><h2>Vendas da loja</h2><p>{salesResult.count??0} vendas no filtro. Selecione uma venda para consultar todo o histórico paginado.</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/><div className="complete-card-list p-4 pt-0">{!error && sales.map(sale => <article className="detail-card" key={sale.id}>
       <h3>{apps.get(sale.application_id)?.sale_description ?? "Compra"}</h3><p>{apps.get(sale.application_id)?.protocol} · {formatCents(Number(sale.sale_amount_cents))} · {sale.status === "cancelled" ? "Cancelada" : sale.status === "paid" ? "Quitada" : "Ativa"}</p>
       <div className="inline-actions"><Link className="button-primary" href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>Registrar evento</Link><Link className="button-secondary" href={`/loja/solicitacoes/${sale.application_id}`}>Abrir compra / pedir cancelamento</Link></div>
     </article>)}</div><CommercialPagination path="/loja/pos-venda" params={params} page={range.page} count={salesResult.count??0}/></section>

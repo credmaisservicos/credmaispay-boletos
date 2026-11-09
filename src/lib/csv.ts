@@ -7,7 +7,7 @@ export const csvDay = (value: string | null | undefined) => value ? value.slice(
 // Semicolon-separated (Excel in pt-BR); formula-looking values are prefixed so spreadsheets keep them as text.
 const cell = (value: unknown) => {
   const text = value == null ? "" : String(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const safe = /^[\s\u0000-\u001f]*[=+\-@]|^[\t\r]/.test(text) ? `'${text}` : text;
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 

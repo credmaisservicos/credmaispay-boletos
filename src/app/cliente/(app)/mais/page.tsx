@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
-import { Bell, BookOpen, Calculator, ChevronRight, FolderOpen, Gift, Headset, KeyRound, LogOut, ShieldAlert, Store, UserRound } from "lucide-react";
+import { Bell, BookOpen, Calculator, ChevronRight, FolderOpen, Gift, Headset, History, KeyRound, LogOut, ShieldAlert, Store, UserRound } from "lucide-react";
 import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { maskCpf } from "@/lib/ui/masks";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -22,6 +22,7 @@ export default async function CustomerMorePage() {
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos, quitação e extratos" },
     ] },
     { title: "Como podemos ajudar?", items: [
+      { href: "/cliente/historico", icon: History, title: "Meu histórico", text: "Veja seus pedidos e atendimentos em uma linha do tempo" },
       { href: "/cliente/pos-venda", icon: FolderOpen, title: "Entregas e pós-venda", text: "Acompanhe entregas, trocas e devoluções" },
       { href: "/cliente/negociar", icon: Calculator, title: "Propor renegociação", text: "Simule uma proposta e envie para análise" },
       { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos, envie comprovantes ou negocie" },
