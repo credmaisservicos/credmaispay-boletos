@@ -25,15 +25,15 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
     {params.venda && !selected && <ErrorNote>A venda escolhida não está disponível nesta lista.</ErrorNote>}
-    {!error && !!sales.length && <section className="panel" id="registrar"><h2>Registrar evento</h2><form action={addStoreAftersale} className="form-grid">
-      <input type="hidden" name="request_key" value={randomUUID()} /><label>Venda<select name="sale_id" required defaultValue={selected?.id ?? ""}><option value="">Selecione a venda</option>{sales.map(sale => <option key={sale.id} value={sale.id}>{apps.get(sale.application_id)?.protocol ?? sale.id.slice(0, 8)} · {apps.get(sale.application_id)?.sale_description ?? "Compra"}</option>)}</select></label>
-      <label>Evento<select name="kind" defaultValue="delivery_scheduled">{Object.entries(AFTERSALE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>Data agendada (obrigatória para agendamento)<input name="scheduled_on" type="date" min={todayInBrazil()} /></label>
-      <label>Descrição<textarea name="notes" rows={3} minLength={3} maxLength={1000} required placeholder="Descreva o combinado ou o resultado do atendimento." /></label>
-      <PendingSubmit className="button-primary">Registrar no histórico</PendingSubmit>
+    {!error && !!sales.length && <section className="panel mb-4" id="registrar"><div className="panel-header"><h2>Registrar evento</h2></div><form action={addStoreAftersale} className="form-grid p-4 pt-0">
+      <input type="hidden" name="request_key" value={randomUUID()} /><label className="form-field form-field-wide">Venda<select name="sale_id" required defaultValue={selected?.id ?? ""}><option value="">Selecione a venda</option>{sales.map(sale => <option key={sale.id} value={sale.id}>{apps.get(sale.application_id)?.protocol ?? sale.id.slice(0, 8)} · {apps.get(sale.application_id)?.sale_description ?? "Compra"}</option>)}</select></label>
+      <label className="form-field">Evento<select name="kind" defaultValue="delivery_scheduled">{Object.entries(AFTERSALE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label className="form-field">Data agendada (obrigatória para agendamento)<input name="scheduled_on" type="date" min={todayInBrazil()} /></label>
+      <label className="form-field form-field-wide">Descrição<textarea name="notes" rows={3} minLength={3} maxLength={1000} required placeholder="Descreva o combinado ou o resultado do atendimento." /></label>
+      <div className="inline-actions form-field-wide"><PendingSubmit className="button-primary">Registrar no histórico</PendingSubmit></div>
     </form></section>}
-    {!error && !sales.length && <section className="panel"><h2>Nenhuma venda disponível</h2><p>As vendas da loja aparecerão aqui para acompanhar a entrega e o atendimento.</p></section>}
-    <section className="panel"><h2>Vendas da loja</h2><p className="form-microcopy">Até 200 vendas recentes e 1.000 eventos. Abra a compra para o atendimento financeiro.</p><div className="complete-card-list">{!error && sales.map(sale => <article className="detail-card" key={sale.id}>
+    {!error && !sales.length && <section className="panel mb-4"><div className="panel-header"><div><h2>Nenhuma venda disponível</h2><p>As vendas da loja aparecerão aqui para acompanhar a entrega e o atendimento.</p></div></div></section>}
+    <section className="panel"><div className="panel-header"><div><h2>Vendas da loja</h2><p>Até 200 vendas recentes e 1.000 eventos. Abra a compra para o atendimento financeiro.</p></div></div><div className="complete-card-list p-4 pt-0">{!error && sales.map(sale => <article className="detail-card" key={sale.id}>
       <h3>{apps.get(sale.application_id)?.sale_description ?? "Compra"}</h3><p>{apps.get(sale.application_id)?.protocol} · {formatCents(Number(sale.sale_amount_cents))} · {sale.status === "cancelled" ? "Cancelada" : sale.status === "paid" ? "Quitada" : "Ativa"}</p>
       <div className="inline-actions"><Link className="button-primary" href={`/loja/pos-venda?venda=${sale.id}#registrar`}>Registrar evento</Link><Link className="button-secondary" href={`/loja/solicitacoes/${sale.application_id}`}>Abrir compra / pedir cancelamento</Link></div>
       <h4>Histórico de atendimento</h4>{events.filter(event => event.sale_id === sale.id).length === 0 && <p>Nenhum evento registrado.</p>}
