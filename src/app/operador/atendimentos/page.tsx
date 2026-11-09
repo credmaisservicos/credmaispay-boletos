@@ -1,3 +1,5 @@
+import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
+import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Headset } from "lucide-react";
@@ -20,7 +22,7 @@ type CustomerRequestRow = { id: string; cpf: string; customer_name: string; stor
 const KINDS: Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro", mudar_vencimento: "Mudar vencimento", cancelamento: "Cancelamento", comprovante: "Comprovante", golpe: "Possível golpe", nao_reconheco: "Não reconhece a compra" };
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
-export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string }> }) {
+export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
@@ -31,14 +33,18 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     client.from("reply_templates").select("id, title, body").order("title").limit(200),
     client.from("stores").select("id, name").order("name").limit(500),
   ]);
+  const requestedId=typeof params.pedido==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.pedido)?params.pedido:null;
+  const selectedResult=requestedId?await client.from("customer_requests").select("id,cpf,customer_name,store_id,sale_id,kind,message,status,response,created_at,responded_at").eq("id",requestedId).maybeSingle():null;
+  const selected=selectedResult?.data as CustomerRequestRow|null;
   const result = data as { items: CustomerRequestRow[]; count: number } | null;
-  const rows = result?.items ?? [];
+  const rows = caseFocusedItems(result?.items??[],selected) as CustomerRequestRow[];
   const { data: structuredRequests } = await selectByIds<{ request_id: string }>(client, "customer_renegotiation_requests", "request_id", rows.filter(row => row.kind === "renegociacao").map(row => row.id), "request_id");
   const structuredIds = new Set(structuredRequests.map(row => row.request_id));
   const listHref = (nextPage: number, nextFilter = filter) => {
     const search = new URLSearchParams({ filtro: nextFilter });
     if (term) search.set("q", term);
     if (storeId) search.set("loja", storeId);
+    if (requestedId) search.set("pedido",requestedId);
     if (nextPage > 1) search.set("pagina", String(nextPage));
     return `/operador/atendimentos?${search}`;
   };
@@ -49,10 +55,13 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const { data: attachments } = await selectByIds<{ id: string; request_id: string; mime_type: string; created_at: string; superseded_by: string | null; storage_removed_at: string | null }>(client, "customer_request_attachments", "id, request_id, mime_type, created_at, superseded_by, storage_removed_at", rows.map((row) => row.id), "request_id");
   attachments.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const focusedHistory = rows.some(row => row.id === params.historico) ? params.historico! : null;
+  const historyId=params.historico??requestedId;
+  const focusedHistory = rows.some(row => row.id === historyId) ? historyId! : null;
   const historyPage = positivePage(params.eventos);
-  const { data: historyData, error: historyError } = await client.rpc("customer_request_history_pages", { p_request_ids: rows.map(row => row.id), p_focus: focusedHistory, p_page: historyPage });
-  const history = (historyData ?? {}) as Record<string, { items: RequestEvent[]; count: number }>;
+  const historyBatches=[rows.slice(0,50),rows.slice(50)].filter(batch=>batch.length);
+  const historyResults=await Promise.all(historyBatches.map(batch=>client.rpc("customer_request_history_pages",{p_request_ids:batch.map(row=>row.id),p_focus:focusedHistory,p_page:historyPage})));
+  const historyError=historyResults.some(result=>result.error);
+  const history = Object.assign({},...historyResults.map(result=>result.data??{})) as Record<string, { items: RequestEvent[]; count: number }>;
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
@@ -67,6 +76,8 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <button className="button-secondary" type="submit">Buscar</button>
     </form>
     <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando resposta", href: listHref(1, "abertos") }, { key: "respondidos", label: "Respondidos", href: listHref(1, "respondidos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "nao-reconhece", label: "Não reconhece a compra", href: listHref(1, "nao-reconhece") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
+    {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
+    {selected && !result?.items.some(item=>item.id===selected.id) && <p className="info-banner">Atendimento aberto pelo protocolo, fora desta página ou filtro. A contagem se refere à lista filtrada.</p>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">{filter === "abertos" ? "Nenhum pedido esperando resposta." : "Nenhum pedido neste filtro."}</p>}
     {!error && <p className="form-microcopy">{result?.count ?? 0} pedido(s) neste filtro.</p>}
@@ -74,7 +85,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2><Headset size={15} className="mr-1 inline" />{KINDS[row.kind] ?? row.kind} · {row.customer_name}</h2>
         <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>
         <span className="inline-actions !gap-1">{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{row.status === "open" ? "Aguardando" : row.status === "answered" ? "Respondido" : "Encerrado"}</span></span></div>
-      <p className="decision-reason mt-2">{row.message}</p>
+      <p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</p><ProtocolTaskLinks kind="atendimento" id={row.id}/><p className="decision-reason mt-2">{row.message}</p>
       {structuredIds.has(row.id) && <p className="mt-3"><Link className="button-secondary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta estruturada e decisão</Link></p>}
       {attachments.filter((file) => file.request_id === row.id).length > 0 && <div className="request-attachments"><strong>Anexos e versões</strong>{attachments.filter((file) => file.request_id === row.id).map((file, index) => <article key={file.id}>{file.storage_removed_at ? <span className="status-explainer">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="button-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "Versão anterior" : "Atual"}</a>}<small className="block mt-2">Enviado em {formatDateTime(file.created_at)}</small></article>)}</div>}
       {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}

@@ -6,10 +6,11 @@ import { AlarmClock, ArrowUpRight, Check, CircleCheck, Pencil, RotateCcw, Save, 
 import { updateTask } from "@/app/actions/operator-edits";
 import { deleteTask, setTaskDone } from "@/app/actions/operator-tools";
 import { TaskFields, TaskSubmitButton } from "./task-quick-add";
+import { taskProtocolHref } from "@/lib/operator/task-queue.mjs";
 
 export type ReminderCardData = {
   id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string;
-  dueLocal: string; dueLabel: string; doneLabel: string | null; overdue: boolean;
+  dueLocal: string; dueLabel: string; doneLabel: string | null; overdue: boolean; customer_request_id?:string|null;aftersale_event_id?:string|null;
 };
 
 export function TaskCard({ task }: { task: ReminderCardData }) {
@@ -40,6 +41,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
       </form>
       {!task.done_at && <button ref={editTrigger} className="button-secondary" type="button" aria-expanded={panel === "edit"} aria-controls={`${id}-edit`} onClick={() => setPanel(panel === "edit" ? null : "edit")}><Pencil size={15} aria-hidden="true" /> Editar</button>}
       {task.application_id && <Link className="button-secondary" href={`/operador/solicitacoes/${task.application_id}`}><ArrowUpRight size={16} aria-hidden="true" /> Ver solicitação</Link>}
+      {taskProtocolHref(task) && <Link className="button-secondary" href={taskProtocolHref(task)!}>Abrir protocolo</Link>}
       <button ref={deleteTrigger} className="button-secondary task-delete-trigger" type="button" aria-expanded={panel === "delete"} aria-controls={`${id}-delete`} onClick={() => setPanel(panel === "delete" ? null : "delete")}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
     </div>
     {!task.done_at && <div id={`${id}-edit`} className="task-inline-panel" hidden={panel !== "edit"} onKeyDown={event => { if (event.key === "Escape") close(); }}>

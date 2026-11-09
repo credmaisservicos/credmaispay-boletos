@@ -6,7 +6,7 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
-type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string };
+type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string; customer_request_id:string|null; aftersale_event_id:string|null };
 const nowIso = () => new Date().toISOString();
 /** "yyyy-mm-ddThh:mm" in Brazil time, for the datetime-local input. */
 const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
@@ -16,7 +16,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { client, user } = await requireOperator();
   const params = await searchParams;
   const done = params.filtro === "feitas";
-  let query = client.from("operator_tasks").select("id, title, due_at, application_id, done_at, updated_at").eq("created_by", user.id).limit(300);
+  let query = client.from("operator_tasks").select("id, title, due_at, application_id, done_at, updated_at, customer_request_id, aftersale_event_id").eq("created_by", user.id).limit(300);
   query = done ? query.not("done_at", "is", null).order("done_at", { ascending: false }) : query.is("done_at", null).order("due_at");
   const { data, error } = await query;
   const tasks = (data ?? []) as Task[];
