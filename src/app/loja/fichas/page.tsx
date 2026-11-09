@@ -18,7 +18,8 @@ type PreApplication = { id: string; status: string; full_name: string; cpf: stri
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 /** Where the form came from, in plain words (the link's ?ref= is free text chosen by the store). */
-const sourceLabel = (source: string) => ({ equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz" } as Record<string, string>)[source] ?? source.replace(/[-_]/g, " ");
+const SOURCE_LABELS: Record<string, string> = { equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz" };
+const sourceLabel = (source: string) => Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source] : source.replace(/[-_]/g, " ");
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: "Nova", tone: "status-pending" }, opened: { label: "Em atendimento", tone: "status-review" },
@@ -26,14 +27,14 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string; ordem?: string; de?: string; ate?: string }> }) {
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
   const filters = [{ key: "abertas", label: "Para atender" }, { key: "novas", label: "Somente novas" }, { key: "atendimento", label: "Em atendimento" }, { key: "todas", label: "Todas" }, { key: "descartadas", label: "Descartadas" }];
   const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : "abertas";
   const rawQuery = queryText(params.q), term = searchTerm(rawQuery);
-  const source = (params.origem ?? "").trim().slice(0, 100);
+  const source = queryText(params.origem);
   const order = params.ordem === "antigas" ? "antigas" : "recentes";
   const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);
   let page = storeListPage(params.pagina);

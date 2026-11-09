@@ -159,7 +159,7 @@ for (const fail of ["authors", "changes"]) test(`settings history keeps a recove
   if (fail === "authors") assert.equal(nodes(tree, node => node.type === "li").length, 1);
 });
 
-async function newApplicationPage(failure, params = {}, tables = {}) {
+async function newApplicationPage(failure, params = {}, tables = {}, identity = { storeId: "store-1", userId: "user-1" }) {
   const responses = {
     platform_settings: { data: settings, error: failure === "settings" ? { message: "offline" } : null },
     store_products: { data: [], error: failure === "products" ? { message: "offline" } : null },
@@ -170,8 +170,9 @@ async function newApplicationPage(failure, params = {}, tables = {}) {
     rpc(name) { const response = { data: name === "my_max_installments" ? 12 : { commission_rate_bps: 500 }, error: failure === name ? { message: "offline" } : null }; return Object.assign(Promise.resolve(response), { maybeSingle: () => Promise.resolve(response) }); },
   };
   const Page = load("../src/app/loja/solicitacoes/nova/page.tsx", {
+    "node:crypto": require("node:crypto"),
     react: require("react"),
-    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: "store-1" }) },
+    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: identity.storeId, user: { id: identity.userId } }) },
     "@/lib/queries/batch": { selectAllPages: async () => tables.product_variants ?? ({ data: [], error: failure === "variants" ? { message: "offline" } : null }) },
     "@/lib/store/niches": { variantLabel: String },
     "@/lib/ui/labels": { DOCUMENT_LABELS: {}, formatMonth: String, todayInBrazil: () => "2026-11-06" },
@@ -402,4 +403,95 @@ test("street form reads a fresh sent-forms panel before retrying an unconfirmed 
     assert.equal(link.type, "a", "Recovery uses full navigation rather than a potentially cached router page");
     assert.match(nodes(tree, n => n.props?.role === "alert")[0].props.children, /confirmar o envio/);
   }
+});async function newApplicationDraftIdentity(identity, params = {}, tables = {}) {
+  const tree = await newApplicationPage(null, params, tables, identity);
+  return nodes(tree, n => n.type === "ApplicationForm")[0];
+}
+
+test("application draft ownership comes from the native store session, never URL identifiers", async () => {
+  const a = await newApplicationDraftIdentity({ storeId: "store-a", userId: "user-a" }, { store_id: "foreign-store", user_id: "foreign-user" });
+  const b = await newApplicationDraftIdentity({ storeId: "store-a", userId: "user-b" });
+  const otherStore = await newApplicationDraftIdentity({ storeId: "store-b", userId: "user-a" });
+  assert.equal(typeof a.props.draftStorageKey, "string");
+  assert.ok(a.props.draftStorageKey.includes("store-a:user-a"));
+  assert.ok(!a.props.draftStorageKey.includes("foreign"));
+  assert.notEqual(a.props.draftStorageKey, b.props.draftStorageKey);
+  assert.notEqual(a.props.draftStorageKey, otherStore.props.draftStorageKey);
+  for (const form of [a, b, otherStore]) assert.equal(form.key, form.props.draftStorageKey);
+});
+
+test("switching the loaded application changes form identity and cannot retain the previous customer's client state", async () => {
+  const identity = { storeId: "store-a", userId: "user-a" };
+  const a = await newApplicationDraftIdentity(identity, { retomar: resumedProduct.applications.data.id }, resumedProduct);
+  const other = { ...resumedProduct, applications: { data: { ...resumedProduct.applications.data, request_key: "different-request" }, error: null } };
+  const b = await newApplicationDraftIdentity(identity, { retomar: resumedProduct.applications.data.id }, other);
+  const blank = await newApplicationDraftIdentity(identity);
+  assert.notEqual(a.key, b.key);
+  assert.notEqual(a.key, blank.key);
+  assert.equal(a.key, a.props.draftStorageKey);
+});
+
+async function receivedForms(source = "equipe_rua", origin) {
+  const sourceFilters = [];
+  const row = { id: "form-1", status: "new", full_name: "Cliente Teste", cpf: "52998224725", phone: "", product: null, amount_cents: null, created_at: "2026-11-08T12:00:00Z", upload_session_id: null, source, preferred_visit: null };
+  const client = { from(table) {
+    const response = { data: table === "pre_applications" ? [row] : [], error: null, count: table === "pre_applications" ? 1 : 0 };
+    const query = new Proxy({}, { get: (_, name) => name === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : (...args) => { if (table === "pre_applications" && name === "eq" && args[0] === "source") sourceFilters.push(args[1]); return query; } });
+    return query;
+  } };
+  const { queryText } = await import("../src/lib/ui/search-params.mjs");
+  const Page = load("../src/app/loja/fichas/page.tsx", {
+    "@/lib/ui/search-params.mjs": { queryText },
+    "@/lib/store/list-filters": { storeFilterDay, storeListPage, storeContactPhone },
+    "@/lib/store/permissions": { storeCan },
+    "@/lib/queries/applications": { searchTerm: () => null },
+    "@/app/actions/store-edits": {}, "@/app/actions/store-tools": {},
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } }) },
+    "@/lib/ui/labels": { formatCents: String, formatCpf: String, formatDateTime: String },
+  }).default;
+  return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters };
+}
+
+test("received forms ignore repeated origin filters and retain valid exact sources", async () => {
+  for (const origin of [["whatsapp"], ["whatsapp", "instagram"]]) {
+    const { tree, sourceFilters } = await receivedForms("equipe_rua", origin);
+    assert.deepEqual(sourceFilters, []);
+    assert.equal(nodes(tree, n => n.props?.id === "forms-source")[0].props.defaultValue, "");
+  }
+  const valid = await receivedForms("whatsapp", "  whatsapp  ");
+  assert.deepEqual(valid.sourceFilters, ["whatsapp"]);
+});
+
+test("received forms treat inherited free-text source names as text, never React objects or functions", async () => {
+  for (const source of ["__proto__", "constructor", "toString", "equipe_rua", "feira-local"]) {
+    const { tree } = await receivedForms(source);
+    const group = nodes(tree, n => n.type === "div" && Array.isArray(n.props.children) && n.props.children[0]?.type === "dt" && n.props.children[0].props.children === "Origem")[0];
+    assert.ok(group);
+    const label = group.props.children[1].props.children;
+    assert.equal(typeof label, "string", source);
+    if (source === "equipe_rua") assert.equal(label, "equipe de rua");
+    if (source === "feira-local") assert.equal(label, "feira local");
+  }
+});
+test("a customer and an incoming form have separate local drafts and unused URL origins cannot change the scope", async () => {
+  const identity = { storeId: "store-a", userId: "user-a" };
+  const id = "00000000-0000-4000-8000-000000000001";
+  const customer = await newApplicationDraftIdentity(identity, { cliente: id }, { customers: resumedProduct.customers });
+  const incoming = await newApplicationDraftIdentity(identity, { ficha: id }, { pre_applications: { data: { ...resumedProduct.customers.data, product: null, amount_cents: null, upload_session_id: null }, error: null } });
+  const unused = await newApplicationDraftIdentity(identity, { cliente: id, ficha: "00000000-0000-4000-8000-000000000002" }, { customers: resumedProduct.customers });
+  assert.notEqual(customer.key, incoming.key);
+  assert.equal(customer.key, unused.key);
+});
+test("quick CPF lookup isolates customers without exposing the CPF in the draft key", async () => {
+  const identity = { storeId: "store-a", userId: "user-a" };
+  const a = await newApplicationDraftIdentity(identity, { cpf: "52998224725" });
+  const b = await newApplicationDraftIdentity(identity, { cpf: "11144477735" });
+  const blank = await newApplicationDraftIdentity(identity);
+  assert.notEqual(a.key, b.key);
+  assert.notEqual(a.key, blank.key);
+  assert.ok(!a.props.draftStorageKey.includes("52998224725"));
+  assert.equal(a.props.initialValues.cpf, "52998224725");
+  const repeated = await newApplicationDraftIdentity(identity, { cpf: ["52998224725"] });
+  assert.equal(repeated.key, blank.key);
+  assert.equal(repeated.props.initialValues?.cpf, undefined);
 });

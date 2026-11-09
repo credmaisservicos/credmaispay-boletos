@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import * as terms from "../src/lib/billing/payment-terms.ts";
+
+const require = createRequire(import.meta.url);
+const LEGACY = "credmaispay-ficha-rascunho";
+const scope = (store, user, origin = "nova") => `${LEGACY}:v2:${store}:${user}:${origin}`;
+const saved = (at = Date.now()) => JSON.stringify({ at, values: { full_name: "Cliente de teste", cpf: "529.982.247-25" } });
+const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === "object" ? [tree, ...nodes(tree.props?.children)] : [];
+
+function applicationHarness(entries = [], { unavailable = false } = {}) {
+  const storage = new Map(entries), reads = [], removed = [];
+  const hooks = [], effects = [];
+  let cursor = 0;
+  const react = {
+    useState(initial) { const index = cursor++; if (!(index in hooks)) hooks[index] = typeof initial === "function" ? initial() : initial; return [hooks[index], value => { hooks[index] = typeof value === "function" ? value(hooks[index]) : value; }]; },
+    useRef(initial) { const index = cursor++; return hooks[index] ??= { current: initial }; },
+    useCallback(callback) { cursor++; return callback; },
+    useEffect(callback, deps) { const index = cursor++; const previous = hooks[index]; if (!previous || deps.some((value, i) => !Object.is(value, previous[i]))) effects.push(callback); hooks[index] = deps; },
+  };
+  const jsx = (type, props, key) => ({ type, props: props ?? {}, key });
+  const fakeComponent = new Proxy({}, { get: (_, name) => String(name) });
+  const overrides = {
+    react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+    "next/link": { default: "link" }, "next/navigation": { useRouter: () => ({ push() { throw new Error("No navigation in draft tests"); } }) },
+    "lucide-react": fakeComponent,
+    "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
+    "@/lib/ui/dates": { addDays: value => value, monthBefore: () => "2026-10" },
+    "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
+    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": {}, "@/lib/ui/image": {},
+    "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
+  };
+  const module = { exports: {} };
+  const source = readFileSync(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
+  const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  vm.runInNewContext(output, {
+    module, exports: module.exports,
+    require: name => Object.hasOwn(overrides, name) ? overrides[name] : require(name),
+    localStorage: {
+      getItem(key) { reads.push(key); if (unavailable) throw new Error("Storage disabled"); return storage.get(key) ?? null; },
+      removeItem(key) { removed.push(key); storage.delete(key); },
+      setItem(key, value) { storage.set(key, value); },
+    },
+    sessionStorage: { removeItem() {} },
+    window: { setTimeout(callback) { callback(); return 1; }, clearTimeout() {}, addEventListener() {}, removeEventListener() {}, confirm: () => true },
+    document: { addEventListener() {}, removeEventListener() {} },
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+  });
+  const props = { defaultPaymentRatesBps: terms.DEFAULT_PAYMENT_RATES_BPS, today: "2026-11-08" };
+  function render(draftStorageKey, extra = {}) {
+    cursor = 0; effects.length = 0;
+    const tree = module.exports.ApplicationForm({ ...props, draftStorageKey, ...extra });
+    for (const effect of [...effects]) effect();
+    return nodes(tree);
+  }
+  return { storage, reads, removed, render, mount(key, extra) { render(key, extra); return render(key, extra); } };
+}
+const recover = tree => tree.find(node => node.type === "button" && node.props.children === "Recuperar");
+const discard = tree => tree.find(node => node.type === "button" && node.props.children === "Descartar");
+
+test("another account cannot be offered an unidentified legacy draft", () => {
+  const data = saved();
+  const app = applicationHarness([[LEGACY, data]]);
+  assert.equal(recover(app.mount(scope("store-a", "user-b"))), undefined);
+  assert.equal(app.storage.get(LEGACY), data, "Legacy data remains untouched because its owner is unknown");
+  assert.ok(!app.reads.includes(LEGACY));
+});
+
+test("the current account can recover only its own store and intake context", () => {
+  const own = scope("store-a", "user-a");
+  const app = applicationHarness([[own, saved()]]);
+  assert.ok(recover(app.mount(own)));
+  for (const key of [scope("store-a", "user-b"), scope("store-b", "user-a"), scope("store-a", "user-a", "ficha:other")]) {
+    const foreign = applicationHarness([[own, saved()]]);
+    assert.equal(recover(foreign.mount(key)), undefined);
+    assert.deepEqual(foreign.reads, [key]);
+  }
+});
+
+test("discard removes only the current scoped draft and leaves other accounts and legacy data", () => {
+  const own = scope("store-a", "user-a"), other = scope("store-a", "user-b");
+  const app = applicationHarness([[own, saved()], [other, saved()], [LEGACY, saved()]]);
+  const button = discard(app.mount(own));
+  assert.ok(button); button.props.onClick();
+  assert.deepEqual(app.removed, [own]);
+  assert.ok(app.storage.has(other)); assert.ok(app.storage.has(LEGACY));
+});
+
+test("expiry removes only the current draft after 24 hours", () => {
+  const own = scope("store-a", "user-a"), other = scope("store-b", "user-b");
+  const app = applicationHarness([[own, saved(Date.now() - 25 * 3600000)], [other, saved()], [LEGACY, saved()]]);
+  assert.equal(recover(app.mount(own)), undefined);
+  assert.deepEqual(app.removed, [own]);
+  assert.ok(app.storage.has(other)); assert.ok(app.storage.has(LEGACY));
+});
+
+test("disabled or corrupt Storage never blocks filling the application", () => {
+  const own = scope("store-a", "user-a");
+  for (const app of [applicationHarness([], { unavailable: true }), applicationHarness([[own, "not-json"]])]) {
+    const tree = app.mount(own);
+    assert.ok(tree.some(node => node.type === "form"));
+    assert.equal(recover(tree), undefined);
+  }
+});
+
+test("a server draft never restores a browser draft over its saved values", () => {
+  const own = scope("store-a", "user-a", "solicitacao:saved");
+  const app = applicationHarness([[own, saved()]]);
+  assert.equal(recover(app.mount(own, { initialRequestKey: "saved-request", initialValues: { full_name: "Cadastro do servidor" } })), undefined);
+  assert.deepEqual(app.reads, []);
+});

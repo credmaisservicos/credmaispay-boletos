@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
@@ -13,8 +14,8 @@ import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string; ficha?: string; produto?: string; variacao?: string }> }) {
-  const { client, storeId } = await requireStoreCan("vender");
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ficha?: string; produto?: string; variacao?: string }> }) {
+  const { client, storeId, user } = await requireStoreCan("vender");
   const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha, produto, variacao } = await searchParams;
   const catalogAndSettings = Promise.all([
     client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("store_id", storeId).eq("active", true).order("name").limit(200),
@@ -27,6 +28,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   let initialPhoneFiles: Record<string, PhoneFile> | undefined;
   let fromFicha: string | undefined;
   let initialRequestKey: string | undefined;
+  let draftOrigin = "nova";
   let initialValues: Record<string, string> | undefined;
   let resumeStatus: string | undefined;
   let requestReason: string | undefined;
@@ -55,6 +57,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       if (customerError || !customer || lastDecisionError || decisionError || documentsError) prefillUnavailable = true;
       if (customer) {
         initialRequestKey = application.request_key;
+        draftOrigin = `solicitacao:${application.request_key}`;
         resumeStatus = application.status;
         if (application.status === "needs_information") {
           requestedDocuments = (lastDecision?.requested_documents as string[] | undefined) ?? [];
@@ -100,6 +103,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       .eq("id", cliente).eq("store_id", storeId).maybeSingle();
     if (customerError || !customer) prefillUnavailable = true;
     if (customer) {
+      draftOrigin = `cliente:${cliente}`;
       initialValues = {
         full_name: customer.full_name, cpf: customer.cpf, birth_date: customer.birth_date ?? "", phone: customer.phone, email: customer.email,
         postal_code: customer.postal_code ?? "", address_line: customer.address_line ?? "", address_number: customer.address_number ?? "",
@@ -117,6 +121,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       .eq("id", ficha).eq("store_id", storeId).maybeSingle();
     if (preError || !pre) prefillUnavailable = true;
     if (pre) {
+      draftOrigin = `ficha:${ficha}`;
       fromFicha = pre.full_name;
       initialValues = {
         full_name: pre.full_name, cpf: pre.cpf, birth_date: pre.birth_date ?? "", phone: pre.phone, email: pre.email ?? "",
@@ -137,7 +142,10 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   if ((retomar || cliente || ficha) && !initialValues) prefillUnavailable = true;
 
   // CPF checked in the quick lookup (no customer in this store yet).
-  if (!initialValues && cpf && /^\d{11}$/.test(cpf)) initialValues = { cpf };
+  if (!initialValues && typeof cpf === "string" && /^\d{11}$/.test(cpf)) {
+    initialValues = { cpf };
+    draftOrigin = `cpf:${createHash("sha256").update(`${storeId}:${user.id}:${cpf}`).digest("hex")}`;
+  }
 
   // Values chosen in the simulator (only for a new request; a resumed one keeps its own).
   if (!retomar && valor && /^\d{1,9}(\.\d{1,2})?$/.test(valor)) {
@@ -192,6 +200,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     && Number.isSafeInteger(commission) && commission >= 0 && commission <= 10000 && Number.isSafeInteger(maxInstallments) && maxInstallments >= 1 && maxInstallments <= 48;
   if (prefillUnavailable || !configReady) return <div className="page-content store-list-page"><h1>Solicitação indisponível</h1><ErrorNote retry>{prefillUnavailable ? "Não foi possível carregar os dados, documentos ou a situação deste cadastro. Para evitar uma proposta em branco ou duplicada, tente novamente ou volte à lista." : "Não foi possível conferir as taxas, a comissão ou o limite de parcelas. Tente novamente antes de preencher a proposta; nenhum valor padrão foi presumido."}</ErrorNote><div className="inline-actions"><Link className="button-secondary" href="/loja/solicitacoes">Voltar às solicitações</Link>{prefillUnavailable && <Link className="button-secondary" href="/loja/solicitacoes/nova">Começar outra solicitação</Link>}</div></div>;
 
+  const draftStorageKey = `credmaispay-ficha-rascunho:v2:${storeId}:${user.id}:${draftOrigin}`;
   const complementing = resumeStatus === "needs_information";
   const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
   return <div className="page-content">
@@ -206,6 +215,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }

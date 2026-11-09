@@ -22,6 +22,8 @@ type InitialValues = Partial<Record<
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
 type Props = {
+  /** Versioned local draft key, scoped on the server to the authenticated owner and intake origin. */
+  draftStorageKey: string;
   /** Installment limit of the store segment (the database enforces it too). */
   maxInstallments?: number;
   initialRequestKey?: string;
@@ -84,7 +86,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
+export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -210,7 +212,8 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
     try { sessionStorage.removeItem("credmaispay-draft-key"); } catch { /* storage unavailable */ }
   }, []);
 
-  const DRAFT_KEY = "credmaispay-ficha-rascunho";
+  // Unidentified legacy drafts stay untouched; their ownership cannot be established.
+  const DRAFT_KEY = draftStorageKey;
   const autosave = !initialRequestKey;
   useEffect(() => {
     if (!autosave) return;
@@ -223,7 +226,7 @@ export function ApplicationForm({ maxInstallments = 12, initialRequestKey, initi
       } catch { /* storage blocked */ }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [autosave, initialValues.full_name]);
+  }, [autosave, initialValues.full_name, DRAFT_KEY]);
   function saveDraft() {
     if (!autosave || !formRef.current) return;
     const values: Record<string, string> = {};
