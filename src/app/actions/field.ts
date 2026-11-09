@@ -35,6 +35,12 @@ const formSchema = z.object({
   email: z.email().max(254).or(z.literal("")),
 });
 
+const submissionResultSchema = z.object({
+  id: z.uuid().nullish(),
+  error: z.string().nullish(),
+  store_name: z.string().max(120).nullish(),
+});
+
 /** Field agent sends the credit form for a customer to a partner store. The database checks the agent, store, CPF and limits. */
 /** Errors come back to the form with the typed values, so nothing has to be typed again. */
 export type FieldFormState = { error?: string; values?: Record<string, string> };
@@ -51,22 +57,30 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   if (field(formData, "consent") !== "yes") return { error: "consent", values };
   const data = parsed.data;
   const token = randomBytes(32).toString("base64url");
-  const { data: result, error } = await context.client.rpc("submit_field_pre_application", {
-    p_slug: data.store,
-    p_token_hash: createHash("sha256").update(token).digest("hex"),
-    p_data: {
-      consent: true, full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date, phone: data.phone, email: data.email,
-      postal_code: field(formData, "postal_code").slice(0, 12), address_line: field(formData, "address_line").slice(0, 180),
-      address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
-      neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
-      state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
-      occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: cents(field(formData, "monthly_income")),
-      product: field(formData, "product").slice(0, 200), amount_cents: cents(field(formData, "amount")),
-    },
-  });
-  if (error) return { error: "envio", values };
-  const outcome = result as { id?: string; error?: string; store_name?: string };
-  if (outcome.error || !outcome.id) return { error: outcome.error ?? "envio", values };
+  let result: unknown;
+  try {
+    const response = await context.client.rpc("submit_field_pre_application", {
+      p_slug: data.store,
+      p_token_hash: createHash("sha256").update(token).digest("hex"),
+      p_data: {
+        consent: true, full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date, phone: data.phone, email: data.email,
+        postal_code: field(formData, "postal_code").slice(0, 12), address_line: field(formData, "address_line").slice(0, 180),
+        address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
+        neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
+        state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
+        occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: cents(field(formData, "monthly_income")),
+        product: field(formData, "product").slice(0, 200), amount_cents: cents(field(formData, "amount")),
+      },
+    });
+    if (response.error) return { error: "envio", values };
+    result = response.data;
+  } catch {
+    return { error: "envio", values };
+  }
+  const parsedResult = submissionResultSchema.safeParse(result);
+  if (!parsedResult.success) return { error: "envio", values };
+  const outcome = parsedResult.data;
+  if (outcome.error || !outcome.id) return { error: outcome.error || "envio", values };
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.

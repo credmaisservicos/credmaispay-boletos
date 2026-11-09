@@ -10,7 +10,7 @@ const ERRORS: Record<string, string> = {
   full_name: "Escreva o nome completo (nome e sobrenome).", cpf: "Confira o CPF.", phone: "Confira o celular com DDD.", email: "Confira o e-mail.",
   birth_date: "Confira a data de nascimento.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
   invalid_cpf: "CPF inválido. Confira os números com o cliente.", store_not_found: "Loja não encontrada ou inativa. Escolha outra.", too_many: "Muitas fichas seguidas. Espere alguns minutos e toque em enviar de novo.",
-  envio: "Não foi possível enviar agora. Confira a internet e toque em enviar de novo.",
+  envio: "Não foi possível confirmar o envio. Confira as fichas enviadas no painel antes de tentar novamente.",
 };
 
 type Store = { slug: string; name: string; city: string | null; state: string | null };
@@ -19,6 +19,7 @@ type Store = { slug: string; name: string; city: string | null; state: string | 
 export function FieldForm({ stores }: { stores: Store[] }) {
   const [state, action, pending] = useActionState<FieldFormState, FormData>(submitFieldForm, {});
   const v = state.values ?? {};
+  const errorCode = state.error && Object.hasOwn(ERRORS, state.error) ? state.error : "envio";
   const [cpf, setCpf] = useState(v.cpf ?? "");
   // Remount on each answer so the inputs show the values sent back with the error.
   return <form key={JSON.stringify(v)} action={action} className="capp-card capp-form">
@@ -67,7 +68,9 @@ export function FieldForm({ stores }: { stores: Store[] }) {
       <div><label htmlFor="f-amount">Valor aproximado (R$)</label><input id="f-amount" name="amount" inputMode="decimal" placeholder="1.200,00" defaultValue={v.amount} /></div>
     </div>
     <label className="capp-check"><input type="checkbox" name="consent" value="yes" required defaultChecked={v.consent === "yes"} /> O cliente autorizou a loja e a CredMaisPay a usar estes dados para analisar o crédito.</label>
-    {state.error && <p className="capp-toast is-bad" role="alert">{ERRORS[state.error] ?? ERRORS.envio}</p>}
+    {state.error && <p className="capp-toast is-bad" role="alert">{ERRORS[errorCode]}</p>}
+    {/* Full navigation avoids a cached panel after an unconfirmed submission. */}
+    {state.error && errorCode === "envio" && <a className="capp-button is-secondary" href="/rua">Ver fichas enviadas</a>}
     <button className="capp-button" type="submit" disabled={pending}>{pending && <LoaderCircle size={18} className="spin" />} Enviar ficha para a loja</button>
   </form>;
 }
