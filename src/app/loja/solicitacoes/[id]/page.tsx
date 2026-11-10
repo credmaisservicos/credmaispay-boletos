@@ -93,7 +93,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("application_id", id).order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
-    client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at")
+    client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at")
       .eq("application_id", id).maybeSingle(),
     client.from("audit_events").select("id, event_type, created_at")
       .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),

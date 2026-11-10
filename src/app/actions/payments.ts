@@ -7,7 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { operatorReturnTo } from "@/lib/ui/return-path";
-import { issueEntryCharge } from "@/lib/bank/entry-charge";
+import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -32,7 +32,8 @@ export async function createEntryCharge(formData: FormData) {
     const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
     if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   }
-  const result = await issueEntryCharge(context.client, saleId.data);
+  const method = ENTRY_METHODS.find((item) => item === field(formData, "method")) ?? "customer_pix";
+  const result = await issueEntryCharge(context.client, saleId.data, method);
   revalidatePath(back);
   redirect(result === "created" || result === "active" ? `${back}?entrada=1` : `${back}?erro=entrada-${result}`);
 }

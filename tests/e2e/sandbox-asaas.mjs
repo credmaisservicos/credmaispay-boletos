@@ -174,6 +174,28 @@ try {
   const salePaid = await waitFor("quitação", async () => { const list = await rows(`installments?sale_id=eq.${saleB.saleId}&select=status`); return list.length && list.every((item) => item.status === "paid"); });
   check("quitação baixou a parcela restante", Boolean(salePaid));
 
+  group("Entrada no cartão e em dinheiro (Pix da loja)");
+  const saleC = await makeSale(10000, 3, 18000, day(20));
+  const saleD = await makeSale(10000, 3, 18000, day(20));
+  check("vendas C e D concluídas", typeof saleC?.saleId === "string" && typeof saleD?.saleId === "string");
+  const firstPix = await action(ADMIN_HOST, `/operador/solicitacoes/${saleC.app.id}`, FI, "createEntryCharge", { sale_id: saleC.saleId, application_id: saleC.app.id, method: "customer_pix" });
+  const cardSwitch = await action(ADMIN_HOST, `/operador/solicitacoes/${saleC.app.id}`, FI, "createEntryCharge", { sale_id: saleC.saleId, application_id: saleC.app.id, method: "card" });
+  check("troca do Pix do cliente para cartão", firstPix.redirect.includes("entrada=1") && cardSwitch.redirect.includes("entrada=1"), `${firstPix.redirect} | ${cardSwitch.redirect}`);
+  const saleCRow = (await rows(`sales?id=eq.${saleC.saleId}&select=entry_charge_method,entry_pix_copy_paste`))[0];
+  check("venda C guarda o link de pagamento com cartão", saleCRow?.entry_charge_method === "card" && String(saleCRow.entry_pix_copy_paste).startsWith("https://"), JSON.stringify(saleCRow));
+  const cOps = (await operations(storeId)).filter((op) => op.target_reference === `entry:${saleC.saleId}`);
+  check("Pix anterior encerrado e cobrança no cartão criada", cOps.some((op) => op.billing_type === "PIX" && op.state === "closed") && cOps.some((op) => op.billing_type === "CREDIT_CARD" && op.state === "created"), cOps.map((op) => `${op.billing_type}:${op.state}`).join(","));
+  const cash = await action(STORE_HOST, `/loja/solicitacoes/${saleD.app.id}/venda`, S, "createSaleEntryPix", { sale_id: saleD.saleId, application_id: saleD.app.id, method: "store_pix" });
+  check("loja gera o Pix da entrada recebida em dinheiro", !cash.redirect.includes("erro"), `${cash.status} ${cash.redirect}`);
+  const saleDRow = (await rows(`sales?id=eq.${saleD.saleId}&select=entry_charge_method`))[0];
+  check("venda D marcada como Pix da loja", saleDRow?.entry_charge_method === "store_pix", JSON.stringify(saleDRow));
+  for (const op of (await operations(storeId)).filter((item) => [`entry:${saleC.saleId}`, `entry:${saleD.saleId}`].includes(item.target_reference) && item.state === "created" && item.remote_id)) {
+    const error = await confirmRemote(op);
+    check(`sandbox confirma entrada ${op.billing_type}`, !error, error);
+  }
+  const cdPaid = await waitFor("entradas C e D", async () => { const list = await rows(`sales?id=in.(${saleC.saleId},${saleD.saleId})&select=entry_status`); return list.length === 2 && list.every((row) => row.entry_status === "paid"); });
+  check("entrada no cartão (na confirmação) e Pix da loja baixados", Boolean(cdPaid));
+
   // Advance model (docs/superpowers/plans/2026-11-10-antecipacao.md): no payout per installment; one advance per sale.
   group("Antecipação à loja (contrato aceito → aprovação → Pix no sandbox)");
   check("parcelas e entrada pagas não geram repasse por parcela", (await rows(`store_payouts?store_id=eq.${storeId}&source=neq.advance&select=id`)).length === 0);

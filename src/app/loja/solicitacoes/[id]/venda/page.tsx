@@ -4,17 +4,17 @@ import { ArrowLeft, CheckCircle2, Clock3, FileSignature, QrCode, WalletCards } f
 import { completeSale } from "@/app/actions/applications";
 import { createSaleEntryPix } from "@/app/actions/ux-wave";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { PixQr } from "@/components/billing/pix-qr";
-import { CopyButton } from "@/components/copy-button";
+import { EntryPaymentOptions } from "@/components/billing/entry-payment-options";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { addDays } from "@/lib/ui/dates";
-import { formatCents, formatDateTime, formatDay, isFutureInstant, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 const ENTRY_ERRORS: Record<string, string> = {
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
+  "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix pago pela loja.",
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
@@ -32,7 +32,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on").eq("id", id).maybeSingle(),
     client.from("application_decisions").select("action, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_total_installments_cents, valid_until")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_paid_at, installment_count, installment_cents, payment_frequency")
+    client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, installment_count, installment_cents, payment_frequency")
       .eq("application_id", id).maybeSingle(),
   ]);
   if (!application) notFound();
@@ -48,7 +48,6 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
 
   const entryNeeded = Boolean(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required");
   const entryPaid = sale?.entry_status === "paid";
-  const pixActive = Boolean(sale?.entry_status === "pending" && sale.entry_charge_id && sale.entry_pix_copy_paste && isFutureInstant(sale.entry_charge_expires_at));
   const accepted = contract?.status === "accepted";
   const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || (contract && contract.status === "pending")));
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
@@ -85,13 +84,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
           {!entryNeeded ? <p className="status-explainer">Venda sem entrada.</p>
             : entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
             : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
-            : pixActive ? <div className="pix-box">
-              <PixQr value={sale.entry_pix_copy_paste!} />
-              <small className="text-muted">O cliente aponta o app do banco para pagar aqui no balcão.</small>
-              <div className="inline-actions"><CopyButton value={sale.entry_pix_copy_paste!} label="Copiar código Pix" /><small className="text-muted">Válido até {formatDateTime(sale.entry_charge_expires_at!)}</small></div>
-            </div>
-            : <form action={createSaleEntryPix}><input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="application_id" value={application.id} />
-              <button className="button-primary w-full" type="submit"><QrCode size={14} /> {sale.entry_charge_id ? "Gerar novo Pix (o anterior expirou)" : "Gerar Pix da entrada"}</button></form>}
+            : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} />}
         </section>
         <section className="detail-card">
           <h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2>

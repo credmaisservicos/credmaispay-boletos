@@ -30,14 +30,16 @@ export async function POST(request: Request) {
     const { error } = await admin!.from("asaas_webhook_log").update({ outcome, processed_at: new Date().toISOString() }).eq("event_id", eventId!);
     return error ? json({ error: "persistence_unavailable" }, { status: 503 }) : json({ outcome });
   }
-  // Confirmation is not available balance; only the received event may settle the obligation.
-  if (type === "PAYMENT_CONFIRMED") return done("awaiting_available_balance");
   try {
     if (type.startsWith("PAYMENT_")) {
-      if (!["PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE"].includes(type)) return done("observed");
+      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE"].includes(type)) return done("observed");
       const payment = await getPayment(config, remoteId);
+      // Confirmation is not available balance; only the received event settles, except a credit card, which the
+      // business accepts as paid when Asaas approves it (the money arrives about 30 days later; chargeback risk is CredMaisPay's).
+      const cardConfirmed = type === "PAYMENT_CONFIRMED" && payment.billingType === "CREDIT_CARD" && payment.status === "CONFIRMED";
+      if (type === "PAYMENT_CONFIRMED" && !cardConfirmed) return done("awaiting_available_balance");
       const chargeId = internalChargeId(remoteId, config.environment), gross = amountToCents(payment.value, "reais");
-      if (type !== "PAYMENT_RECEIVED") {
+      if (type !== "PAYMENT_RECEIVED" && !cardConfirmed) {
         if (type === "PAYMENT_DELETED" && isUnpaidCancellation(payment)) {
           const { error: closeError } = await admin.from("asaas_operations").update({ state: "closed", updated_at: new Date().toISOString() }).eq("environment", config.environment).eq("kind", "charge").eq("remote_id", remoteId).eq("external_reference", payment.externalReference).eq("customer_id", payment.customer);
           if (closeError) return json({ error: "cancellation_save_failed" }, { status: 503 });
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
         const { error } = await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: `asaas:${type}`, p_amount_cents: gross });
         return error ? json({ error: "review_unavailable" }, { status: 503 }) : done("operator_review");
       }
-      if (payment.status !== "RECEIVED") return json({ error: "payment_not_received" }, { status: 409 });
+      if (payment.status !== "RECEIVED" && !cardConfirmed) return json({ error: "payment_not_received" }, { status: 409 });
       const { data: op, error: opError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("external_reference", payment.externalReference).maybeSingle();
       if (opError) return json({ error: "operation_unavailable" }, { status: 503 });
       if (op) {
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
         const { error: receiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: op.id, gross_cents: gross, net_cents: net, fee_cents: gross - net, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
         if (receiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
       }
-      const paidDay = payment.paymentDate ?? payment.clientPaymentDate;
+      const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
       if (!paidDay || !/^\d{4}-\d{2}-\d{2}$/.test(paidDay)) return json({ error: "payment_date_unavailable" }, { status: 503 });
       const paidAt = new Date(`${paidDay}T12:00:00-03:00`);
       if (!Number.isFinite(paidAt.getTime()) || paidAt.toISOString().slice(0, 10) !== paidDay) return json({ error: "invalid_payment_date" }, { status: 409 });

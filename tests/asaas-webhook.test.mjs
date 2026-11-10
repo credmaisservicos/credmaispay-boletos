@@ -16,7 +16,17 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
 test("Asaas webhook fails closed without configuration", async () => { const s = setup({ configured: false }); assert.equal((await s.post({})).status, 503); assert.deepEqual(s.calls, []); });
 test("Asaas webhook authenticates before any privileged access", async () => { const s = setup({ valid: false }); assert.equal((await s.post({})).status, 401); assert.deepEqual(s.calls, []); });
 test("Asaas webhook rejects malformed events", async () => { for (const body of [null, [], {}, { id: "evt", event: "PAYMENT_RECEIVED" }]) { const s = setup(); assert.equal((await s.post(body)).status, 400); assert.ok(!s.calls.includes("record_provider_payment")); } });
-test("confirmed funds are recorded without a financial settlement", async () => { const s = setup(); const r = await s.post({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.ok(s.calls.includes("asaas_webhook_log")); assert.ok(!s.calls.includes("record_provider_payment")); });
+test("confirmed funds are recorded without a financial settlement", async () => { const s = setup({ payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", externalReference: "cmp_1" } }); const r = await s.post({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.equal((await r.json()).outcome, "awaiting_available_balance"); assert.ok(s.calls.includes("asaas_webhook_log")); assert.ok(!s.calls.includes("record_provider_payment")); });
+test("an approved credit card settles on confirmation", async () => {
+  const card = { id: "pay_1", customer: "cus_1", billingType: "CREDIT_CARD", value: 407.91, netValue: 395, status: "CONFIRMED", externalReference: "cmp_1", confirmedDate: "2026-11-09" };
+  const s = setup({ event: "PAYMENT_CONFIRMED", payment: card });
+  s.rows.asaas_operations = { id: "op", amount_cents: 40791, customer_id: "cus_1", billing_type: "CREDIT_CARD", remote_id: "pay_1", external_reference: "cmp_1" };
+  s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+  const r = await s.post({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1" } });
+  assert.equal(r.status, 200);
+  const settlement = s.calls.find(call => call.rpc === "record_provider_payment").args;
+  assert.equal(settlement.p_amount_cents, 40791); assert.equal(settlement.p_paid_at, "2026-11-09T15:00:00.000Z");
+});
 test("already processed Asaas event has no repeated financial effects", async () => { const s = setup({ event: "PAYMENT_RECEIVED" }); s.rows.asaas_webhook_log.processed_at = new Date().toISOString(); const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.ok(!s.calls.includes("record_provider_payment")); });
 const received = { id: "pay_1", customer: "cus_1", billingType: "BOLETO", value: 407.91, netValue: 403, status: "RECEIVED", externalReference: "cmp_1", paymentDate: "2026-11-09" };
 function receivedSetup(payment = received) {

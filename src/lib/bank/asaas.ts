@@ -8,7 +8,7 @@ export type { BankConfig } from "./asaas-api";
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 type Operation = { id: string; store_id: string; creator: string; owner: boolean; amount_cents: number; external_reference: string; target_reference: string; remote_id: string | null; customer_id: string | null; state: string; created_at?: string; result?: Record<string, unknown>; billing_type: string | null };
 type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number };
-export type PixCharge = { id: string; status: "open" | "paid" | "expired" | "cancelled" | "refunded"; amount: string; copyPaste: string; expiresAt: string; externalReference?: string; boletoUrl?: string; digitableLine?: string };
+export type PixCharge = { id: string; status: "open" | "paid" | "expired" | "cancelled" | "refunded"; amount: string; copyPaste: string; expiresAt: string; externalReference?: string; boletoUrl?: string; digitableLine?: string; invoiceUrl?: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const internalChargeId = (id: string, environment: BankConfig["environment"]) => `asaas:${environment}:${id}`;
 export function remoteChargeId(id: string, environment: BankConfig["environment"]) {
@@ -60,7 +60,7 @@ export function isUnpaidCancellation(payment: AsaasPayment) {
 function checkPayment(payment: AsaasPayment, op: Operation) {
   if (payment.customer !== op.customer_id || payment.externalReference !== op.external_reference || payment.billingType !== op.billing_type || amountToCents(payment.value, "reais") < Number(op.amount_cents)) throw new BankError("asaas_payment_mismatch", 0, true);
 }
-async function createCharge(config: BankConfig, input: ChargeInput, billing: "PIX" | "BOLETO"): Promise<PixCharge> {
+async function createCharge(config: BankConfig, input: ChargeInput, billing: "PIX" | "BOLETO" | "CREDIT_CARD"): Promise<PixCharge> {
   if (input.previousChargeId) remoteChargeId(input.previousChargeId, config.environment);
   const document = input.payer?.document?.replace(/\D/g, "") ?? "";
   if (![11, 14].includes(document.length) || !input.payer?.name) throw new BankError("payer_document_required", 0, false);
@@ -104,6 +104,12 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   }
   if (!["PENDING", "OVERDUE"].includes(payment.status)) throw new BankError("asaas_charge_not_open", 0, false);
   let copyPaste = "", expiry = new Date(Date.now() + Math.min(input.expiresInSeconds, 3 * 86400) * 1000).toISOString();
+  // A card charge is paid on the Asaas payment page: no Pix code, no boleto.
+  if (billing === "CREDIT_CARD") {
+    if (!payment.invoiceUrl || !payment.invoiceUrl.startsWith("https://")) throw new BankError("asaas_invoice_unavailable", 0, true);
+    return { id: internalChargeId(payment.id, config.environment), status: "open", amount: centsToAmount(input.amountCents), copyPaste: "", expiresAt: expiry,
+      externalReference: op.target_reference, invoiceUrl: payment.invoiceUrl };
+  }
   try {
     const pix = await asaasRequest(config, `/payments/${payment.id}/pixQrCode`);
     if (typeof pix.payload !== "string" || !pix.payload || pix.payload.length > 1000 || typeof pix.expirationDate !== "string") throw new BankError("asaas_invalid_pix", 0, true);
@@ -124,6 +130,17 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
 }
 export const createPixCharge = (config: BankConfig, input: ChargeInput) => createCharge(config, input, "PIX");
 export const createBoletoCharge = (config: BankConfig, input: ChargeInput) => createCharge(config, input, "BOLETO");
+export const createCardCharge = (config: BankConfig, input: ChargeInput) => createCharge(config, input, "CREDIT_CARD");
+
+/** Cancels an unpaid charge at Asaas before a different payment method replaces it. False when already paid. */
+export async function cancelOpenCharge(config: BankConfig, chargeId: string) {
+  const raw = remoteChargeId(chargeId, config.environment);
+  const payment = await getPayment(config, raw);
+  if (isUnpaidCancellation(payment)) return true;
+  if (!["PENDING", "OVERDUE"].includes(payment.status)) return false;
+  await asaasRequest(config, `/payments/${raw}`, "DELETE");
+  return true;
+}
 export async function getPixCharge(config: BankConfig, chargeId: string): Promise<PixCharge> {
   const raw = remoteChargeId(chargeId, config.environment), admin = adminClient();
   const { data, error } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("remote_id", raw).maybeSingle();

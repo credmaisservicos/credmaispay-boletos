@@ -50,7 +50,7 @@ export async function asaasRequest(config: BankConfig, path: string, method: "GE
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new BankError("asaas_invalid_response", response.status, true);
   return payload;
 }
-export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
+export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; invoiceUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
 export function paymentData(payload: Record<string, unknown>): AsaasPayment {
   if (typeof payload.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,100}$/.test(payload.id) || typeof payload.customer !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(payload.customer)
     || typeof payload.status !== "string" || typeof payload.billingType !== "string" || typeof payload.externalReference !== "string" || !Number.isSafeInteger(amountToCents(payload.value, "reais")) || amountToCents(payload.value, "reais") <= 0) throw new BankError("asaas_invalid_payment", 0, true);
