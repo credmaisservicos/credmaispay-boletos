@@ -25,6 +25,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .button-secondary.button-danger:hover:not(:disabled) { background: var(--bad); color: #fff; }
 .decision-dark-card .button-primary { background: var(--brand); }
 .boleto-details > summary, .cancel-details > summary { border-color: transparent; background: var(--surface-soft); }
+@media (max-width: 760px) {
+  html:root .notifications-page .action-item:has(> .record-actions) { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
+  html:root .notifications-page .action-item > :is(a, .record-actions) { grid-column: 2; justify-self: start; }
+}
+html:root .renegotiation-facts dt { color: var(--muted); font-size: 12px; }
 html:root .closing-table tr.is-total :is(th, td) { background: var(--surface-soft); color: var(--ink); }
 html:root :is(.rate-example, .quote-card, .commitment, .sale-summary-grid div) { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
 html:root .boleto-details > summary { width: max-content; max-width: none; white-space: nowrap; }

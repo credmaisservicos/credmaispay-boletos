@@ -44,7 +44,7 @@ export async function NotificationList({ client, area, onlyUnread = false, archi
     return `${base}${params.size ? `?${params}` : ""}`;
   };
   const folder = archived ? "Arquivadas" : onlyUnread ? "Não lidas" : "Ativas";
-  return <div className={`page-content ${area === "store" ? "store-list-page store-notifications" : ""}`}>
+  return <div className={`page-content notifications-page ${area === "store" ? "store-list-page store-notifications" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Painel do operador" : "Área da loja"}</p><h1>Notificações</h1><p>Avisos das movimentações, com as mais recentes primeiro. Até 50 por página.</p></div>
       {unread !== null && unread > 0 && <form action={markAllNotificationsRead}><input type="hidden" name="filtro" value={filter} /><input type="hidden" name="tipo" value={type?.key ?? ""} /><input type="hidden" name="pagina" value={page} /><PendingSubmit className="button-secondary" pendingLabel="Marcando…"><CheckCheck size={14} aria-hidden="true" /> Ler todas as ativas ({unread})</PendingSubmit><p className="form-microcopy">Inclui todos os tipos e páginas. Arquivadas não são alteradas.</p></form>}</div>
     {error && <ErrorNote retry>Não foi possível carregar as notificações.</ErrorNote>}

@@ -46,6 +46,15 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "case_followup_renegotiation" && scope === null) {
+    const sale = table("sales").find((row) => row.status === "active");
+    if (!sale) return { data: null };
+    const balance = table("installments").filter((row) => row.sale_id === sale.id && isOpen(row)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+    const customer = table("customers").find((row) => row.id === appOf(sale)?.customer_id);
+    const entry = cents100(balance * 0.2);
+    const part = Math.floor((balance - entry) / 4);
+    return { data: { request_id: String(args.p_request_id), request_status: "open", sale_id: sale.id, application_id: sale.application_id, sale_status: "active", customer_name: customer?.full_name ?? "Cliente", created_at: new Date(Date.now() - 86_400_000).toISOString(), total_cents: balance, entry_cents: entry, installments: [part, part, part, balance - entry - part * 3], current_balance_cents: balance, decision: null } };
+  }
   if (name === "operator_deadline_summary" && scope === null) return { data: { overdue: 0, overdue_24h: 0, today: 0 } };
   if (name === "operator_analysis_queue" && scope === null) {
     const OPEN = ["submitted", "in_review", "needs_information"];

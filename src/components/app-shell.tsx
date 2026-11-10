@@ -194,7 +194,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const title = area === "store" && pathname === "/loja"
     ? `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${userFirstName ? `, ${userFirstName}` : ""}`
-    : ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/consulta": "Consultar CPF", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/busca": "Buscar" } as Record<string, string>)[pathname]
+    : ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/consulta": "Consultar CPF", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/notificacoes": "Notificações","/operador/busca": "Buscar" } as Record<string, string>)[pathname]
       ?? (pathname.startsWith("/operador/configuracoes") ? "Configurações" : pathname.startsWith("/operador/cpf/") ? "Ficha do cliente" : pathname.startsWith("/operador/renegociacoes/") ? "Renegociação" : undefined)
       ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
