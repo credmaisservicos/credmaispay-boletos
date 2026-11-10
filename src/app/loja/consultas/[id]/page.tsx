@@ -27,13 +27,14 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
   const nameOf = Object.fromEntries((names ?? []).map((item) => [item.code, item.name]));
   const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
   const doc = row.document_type === "cpf" ? formatCpf(row.document) : formatCnpj(row.document);
+  const { data: customer } = row.document_type === "cpf" ? await client.from("customers").select("id").eq("store_id", storeId).eq("cpf", row.document).maybeSingle() : { data: null };
   const preview = await isPreviewMode();
 
   return <div className="page-content store-list-page store-bureau">
     {!preview && row.status === "processando" && <BureauPoller ids={[row.id]} />}
     <div className="page-heading"><div><p className="eyebrow">Consulta de crédito</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
       <p>{formatDateTime(row.created_at)} · {row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{storeCan(membership, "vender") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
+      <div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
         {row.status === "concluido" && row.provider_id && <a className="button-primary" href={`/api/consultas/${row.id}/pdf`}><Download size={14} /> Baixar PDF</a>}</div>
     </div>
     {namesError && <ErrorNote retry>Os nomes dos itens não puderam ser carregados. Os códigos originais estão sendo exibidos.</ErrorNote>}

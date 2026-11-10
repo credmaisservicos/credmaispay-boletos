@@ -3,6 +3,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { customerRpc, requireCustomerOverview } from "@/lib/customer/session";
 import { BoletoCheck } from "./boleto-check";
 import { FaqSearch } from "./faq-search";
+import { BackToAccount } from "../back-to-account";
 
 const FAQ: [string, string][] = [
   ["Como pago minha parcela?", "Em Início ou na compra, toque em “Copiar código do boleto” e pague no app do seu banco, internet banking ou lotérica. Também pode abrir o boleto em PDF."],
@@ -37,7 +38,7 @@ export default async function CustomerHelpPage() {
     ...(purchase.agreement?.installments ?? []).flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Acordo ${item.number} · ${purchase.product}`, status: item.status }] : []),
   ]);
   return <>
-    <h1 className="capp-title">Ajuda e segurança</h1>
+    <BackToAccount /><h1 className="capp-title">Ajuda e segurança</h1>
     <section className="capp-card">
       <div className="capp-card-head"><ShieldAlert size={18} /><h2>Conferir se um boleto é seu</h2></div>
       <p className="capp-muted">Recebeu um boleto por mensagem? Cole o código (linha digitável) para ver se ele é de uma parcela sua.</p>

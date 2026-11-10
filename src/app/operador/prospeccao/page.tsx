@@ -15,7 +15,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const range=commercialRange(params.pagina);
   let query = client.from("operator_prospects").select("id,name,contact,owner_id,stage,next_contact_on,notes",{count:"exact"}).order("next_contact_on", { nullsFirst: false }).order("created_at", { ascending: false }).order("id",{ascending:false});
   if(params.estado&&params.estado in PROSPECT_STAGES)query=query.eq("stage",params.estado);
-  else if(params.filtro)query=closed?query.in("stage",["closed","lost"]):query.not("stage","in","(closed,lost)");
+  else query=closed?query.in("stage",["closed","lost"]):query.not("stage","in","(closed,lost)");
   if(params.busca)query=query.ilike("name",`%${commercialSearch(params.busca)}%`);
   if(commercialUuid(params.responsavel))query=query.eq("owner_id",params.responsavel!);
   if(commercialDate(params.de))query=query.gte("next_contact_on",params.de!);
@@ -27,7 +27,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const today = todayInBrazil();
   const selected=selectedResult.data as OperatorProspect|null;
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Comercial</p><h1>Prospecção de lojas</h1><p>Organize contatos e retornos antes do credenciamento. Nenhum contato ativa uma loja.</p></div><Link className="button-secondary" href="/operador/lojas/nova">Abrir cadastro completo de loja</Link></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Prospecção de lojas</h1><p>Organize contatos e retornos antes do credenciamento. Nenhum contato ativa uma loja.</p></div><Link className="button-secondary" href="/operador/lojas/nova">Abrir cadastro completo de loja</Link></div>
     {params.salvo && <div className="info-banner" role="status">Acompanhamento salvo.</div>}
     {params.erro && <ErrorNote>{params.erro === "preview" ? "Pré-visualização: contatos não são gravados." : params.erro === "dados" ? "Confira nome comercial, contato, responsável e data válida." : "Não foi possível salvar. Se o responsável perdeu o acesso, escolha outro administrador ativo."}</ErrorNote>}
     <section className="panel mb-3"><div className="panel-header"><h2>Novo contato comercial</h2></div><div className="p-4">{team.error ? <ErrorNote>Não foi possível carregar os responsáveis. Atualize a página antes de cadastrar.</ErrorNote> : owners.length === 0 ? <ErrorNote>Nenhum administrador ativo disponível como responsável.</ErrorNote> : <ProspectForm owners={owners} currentUser={user.id} />}</div></section>

@@ -22,7 +22,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Fechamento de {label}</h1><p>Entradas e saídas do mês para conferência e para o contador.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Fechamento de {label}</h1><p>Entradas e saídas do mês para conferência e para o contador.</p></div>
       <div className="inline-actions">
         <form method="get" className="inline-actions"><input type="month" name="mes" defaultValue={month} max={current} className="month-input" aria-label="Mês do fechamento" /><button className="button-secondary" type="submit">Ver mês</button></form>
         <a className="button-secondary" href={`/operador/fechamento/exportar?mes=${month}`}><Download size={14} /> Exportar CSV</a>

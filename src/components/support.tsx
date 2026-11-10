@@ -79,7 +79,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   };
 
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
-    <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Painel do operador" : "Área da loja"}</p><h1>Suporte</h1>
+    <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
       <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
     {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}

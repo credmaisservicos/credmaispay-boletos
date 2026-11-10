@@ -3,18 +3,22 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { APPLICATION_STATUS_LABELS, STORE_APPLICATION_STATUS_LABELS, applicationStatusClass } from "@/lib/ui/labels";
 import { RetryButton } from "@/components/retry-button";
+import { Spark } from "@/components/charts";
 
-export function Metric({ label, value, note, icon, accent = false, href }: {
+export function Metric({ label, value, note, icon, accent = false, href, trend }: {
   label: string;
   value: ReactNode;
   note?: string;
   icon: ReactNode;
   accent?: boolean;
   href?: string;
+  /** Recent values, oldest first: draws a small trend line beside the number. */
+  trend?: number[];
 }) {
   const body = <>
     <div className="metric-label"><span>{label}</span>{icon}</div>
     <strong className="metric-value">{value}</strong>
+    {trend && <Spark values={trend} />}
     {note && <span className="metric-caption">{note}</span>}
   </>;
   const className = `metric-card ${accent ? "metric-accent" : ""} ${href ? "metric-link" : ""}`;

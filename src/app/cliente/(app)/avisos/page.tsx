@@ -8,6 +8,7 @@ import { SensitiveText } from "../sensitive-text";
 import { customerRpc } from "@/lib/customer/session";
 import { ActionMenu } from "@/components/action-menu";
 import { manageCustomerActivity } from "@/app/actions/personal-organization";
+import { BackToAccount } from "../back-to-account";
 
 type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
 type Preference = { event_key: string; event_at: string; read_at: string | null; archived_at: string | null };
@@ -50,7 +51,7 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
   ].sort((a, b) => b.at.localeCompare(a.at)).filter((event) => visible(event.key, event.at)).slice(0, 200);
 
   return <>
-    <h1 className="capp-title">Avisos</h1>
+    <BackToAccount /><h1 className="capp-title">Avisos</h1>
     {params.atualizado && <p className="capp-toast is-good" role="status">Aviso atualizado. O registro original permanece no histórico.</p>}
     {(params.erro || (token && preferences === null)) && <p className="capp-toast is-bad" role="alert">Não foi possível carregar ou atualizar a organização dos avisos. Tente novamente.</p>}
     <nav className="chip-row" aria-label="Organização dos avisos"><Link className="capp-chip" href="/cliente/avisos" aria-current={!filter ? "page" : undefined}>Ativos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=nao-lidas" aria-current={filter === "nao-lidas" ? "page" : undefined}>Não lidos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=arquivadas" aria-current={filter === "arquivadas" ? "page" : undefined}>Arquivados</Link></nav>

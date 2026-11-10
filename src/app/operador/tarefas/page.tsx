@@ -24,7 +24,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const overdueCount = done ? 0 : tasks.filter(task => Date.parse(task.due_at) <= now).length;
 
   return <div className="page-content reminders-page">
-    <div className="page-heading"><div><p className="eyebrow">Organização</p><h1>Lembretes</h1><p>Organize retornos, ligações e acompanhamentos. No horário marcado, o responsável recebe um aviso na caixa de entrada.</p></div><Link className="button-secondary" href="/operador/pendencias">Fila de pendências e responsáveis</Link></div>
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Lembretes</h1><p>Organize retornos, ligações e acompanhamentos. No horário marcado, o responsável recebe um aviso na caixa de entrada.</p></div><Link className="button-secondary" href="/operador/pendencias">Fila de pendências e responsáveis</Link></div>
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
     {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}

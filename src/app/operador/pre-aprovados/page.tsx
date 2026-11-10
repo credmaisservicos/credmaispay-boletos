@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { revokePreapproval } from "@/app/actions/preapprovals";
 import { ConfirmAction } from "@/components/confirm-action";
+import { OpenCpfForm } from "@/components/operator/open-cpf-form";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -42,6 +43,10 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     {params.preaprovado === "revogado" && <div className="info-banner" role="status">Pré-aprovação revogada.</div>}
     {params.erro === "preaprovado" && <div className="form-error" role="alert">Não foi possível revogar. Atualize a página.</div>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
+    <section className="panel">
+      <div className="panel-header"><div><h2>Conceder a um CPF</h2><p>Informe o CPF para abrir a ficha e conceder a oferta.</p></div></div>
+      <OpenCpfForm />
+    </section>
     <section className="panel">
       <div className="panel-header"><div><h2>{FILTERS[filter]}</h2><p>{total} pré-aprovação(ões) · página {page} de {totalPages}</p></div></div>
       <form method="get" className="search-form pt-4" role="search">

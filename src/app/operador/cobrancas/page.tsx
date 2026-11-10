@@ -7,6 +7,7 @@ import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -34,7 +35,7 @@ const FILTERS: {
 ];
 
 /** CredMaisPay (the operator) bills every store's installments: boletos, write-offs and reminders. */
-export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string }> }) {
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const today = todayInBrazil();
@@ -76,6 +77,9 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     const sale = sales.get(item.sale_id);
     return [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
   }) : listed;
+  const pageSize = 50;
+  const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(items.length / pageSize)));
+  const pageItems = items.slice((page - 1) * pageSize, page * pageSize);
   const sum = (key: string) => summary.get(FILTERS.find((item) => item.key === key)!.bucket) ?? { count: 0, cents: 0 };
   const hrefFor = (key: string) => {
     const search = new URLSearchParams();
@@ -85,11 +89,12 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     const value = search.toString();
     return value ? `/operador/cobrancas?${value}` : "/operador/cobrancas";
   };
+  const pageHref = (target: number) => { const base = hrefFor(filter.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
   const plural = (count: number) => `${count} parcela${count === 1 ? "" : "s"}`;
   const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     <ReversalNotice baixa={params.baixa} erro={params.erro} />
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
@@ -116,7 +121,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       {error && <ErrorNote retry>Não foi possível carregar as cobranças.</ErrorNote>}
       {!error && items.length === 0 && <p className="empty-state">Nenhuma parcela neste filtro.</p>}
       {items.length > 0 && <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table installment-table min-w-[1080px]" role="table" aria-label={`Parcelas · ${filter.label}`}><thead role="rowgroup"><tr role="row"><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Lembretes</th><th scope="col">Boleto</th><th scope="col">Pagamento</th></tr></thead><tbody role="rowgroup">
-        {items.map((item) => {
+        {pageItems.map((item) => {
           const sale = sales.get(item.sale_id);
           const display = installmentDisplay(item.status, item.due_on, today);
           const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
@@ -135,6 +140,8 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           </tr>;
         })}
       </tbody></table></div>}
+      <ListPagination page={page} count={items.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas" />
+      {listed.length >= 500 && <p className="page-footnote">A lista mostra as 500 parcelas mais recentes deste filtro e a busca vale só para elas.</p>}
     </section>
     <p className="page-footnote">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe os repasses conforme as parcelas são pagas.</p>
   </div>;

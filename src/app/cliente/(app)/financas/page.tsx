@@ -1,5 +1,6 @@
 import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { BudgetCalculator } from "./budget-calculator";
+import { BackToAccount } from "../back-to-account";
 
 const TIPS = [
   "Anote todas as parcelas num só lugar (adicione os vencimentos à agenda em Meus documentos).",
@@ -15,7 +16,7 @@ export default async function CustomerFinancePage() {
   const overview = await requireCustomerOverview();
   const monthly = openItems(overview).filter((item) => item.due_on.slice(0, 7) === overview.today.slice(0, 7)).reduce((sum, item) => sum + Number(item.amount_cents), 0);
   return <>
-    <h1 className="capp-title">Organize suas finanças</h1>
+    <BackToAccount /><h1 className="capp-title">Organize suas finanças</h1>
     <BudgetCalculator installmentsCents={monthly} />
     <section className="capp-card">
       <h2 className="capp-form-title">Juros, acréscimo e CET: o que é cada um</h2>

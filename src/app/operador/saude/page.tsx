@@ -23,7 +23,7 @@ export default async function OperatorHealthPage() {
   const alert = byJob.get("alerta");
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Saúde do sistema</h1><p>Rotinas automáticas, backup e filas que precisam de uma pessoa. Problemas geram aviso por e-mail aos operadores, no máximo a cada 6 horas.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Saúde do sistema</h1><p>Rotinas automáticas, backup e filas que precisam de uma pessoa. Problemas geram aviso por e-mail aos operadores, no máximo a cada 6 horas.</p></div>
       <div className="inline-actions"><span className={`status-pill ${attention ? "status-declined" : "status-approved"}`}>{attention ? `${attention} ponto(s) de atenção` : "Tudo em ordem"}</span>
         <Link className="button-secondary" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link>
         <Link className="button-secondary" href="/operador/saude" prefetch={false}><RefreshCw size={14} /> Atualizar</Link></div></div>

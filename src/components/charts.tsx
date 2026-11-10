@@ -1,0 +1,99 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+/**
+ * Black-and-white charts drawn on the server (SVG and CSS only; styles in src/styles/mono.css).
+ * Every mark shows its value in a tooltip on hover and on keyboard focus, and carries the same text
+ * as its accessible name. The page keeps the numbers as text next to each chart.
+ */
+
+type Point = { key: string; label: string; value: number; display: string; compare?: number; compareDisplay?: string };
+
+/** Small trend line for an indicator; decorative (the number beside it is the information). */
+export function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const max = Math.max(...values), min = Math.min(...values), span = max - min || 1;
+  const d = values.map((value, index) => `${index ? "L" : "M"}${(index * 74 / (values.length - 1)).toFixed(1)} ${(24 - (value - min) / span * 22).toFixed(1)}`).join(" ");
+  return <svg className="cx-spark" viewBox="0 0 74 26" aria-hidden="true"><path pathLength={1} d={d} /></svg>;
+}
+
+/** One series as a line with a soft area; `compare` adds a dashed second series. The last point is the current one. */
+export function LineChart({ title, caption, points, legend, compareLegend }: {
+  title: string; caption?: string; points: Point[]; legend?: string; compareLegend?: string;
+}) {
+  const width = 600, height = 190;
+  const max = Math.max(...points.flatMap((point) => [point.value, point.compare ?? 0]), 0) * 1.12;
+  const x = (index: number) => points.length > 1 ? index * width / (points.length - 1) : width / 2;
+  const y = (value: number) => height - value / max * height;
+  const path = (pick: (point: Point) => number) => points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(pick(point)).toFixed(1)}`).join(" ");
+  const hasCompare = points.some((point) => point.compare !== undefined);
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{legend && <span className="cx-tag">{legend}</span>}{hasCompare && compareLegend && <span className="cx-tag is-hollow">{compareLegend}</span>}{caption && <span>{caption}</span>}</figcaption>
+    {max <= 0 || points.length < 2 ? <p className="empty-state is-compact">Sem valores no período.</p> : <>
+      <div className="cx-line" role="list">
+        {[.25, .5, .75].map((step) => <span key={step} className="cx-line-grid" style={{ top: `${step * 100}%` }} />)}
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+          <path className="cx-line-area" d={`${path((point) => point.value)} L${width} ${height} L0 ${height} Z`} />
+          {hasCompare && <path className="cx-line-compare" vectorEffect="non-scaling-stroke" d={path((point) => point.compare ?? 0)} />}
+          <path className="cx-line-path" vectorEffect="non-scaling-stroke" d={path((point) => point.value)} />
+        </svg>
+        {points.map((point, index) => {
+          const tip = `${point.label}\n${legend ? `${legend}: ` : ""}${point.display}${point.compareDisplay ? `\n${compareLegend ?? "Comparação"}: ${point.compareDisplay}` : ""}`;
+          return <span key={point.key} role="listitem" tabIndex={0} className={`cx-pt${index === points.length - 1 ? " is-current" : ""}`} aria-label={tip.replaceAll("\n", ", ")} data-tip={tip}
+            style={{ left: `${x(index) / width * 100}%`, width: `${100 / points.length}%`, ["--y" as string]: `${y(point.value) / height * 100}%` }} />;
+        })}
+      </div>
+      <div className="cx-x" aria-hidden="true">{points.map((point, index) => <span key={point.key} className={index === points.length - 1 ? "is-current" : undefined}>{point.label}</span>)}</div>
+    </>}
+  </figure>;
+}
+
+/** Share of a whole as a ring, with the legend rows (label and amount) beside it. */
+export function RingChart({ title, caption, share, center, centerLabel, rows }: {
+  title: string; caption?: string;
+  /** 0 to 1. */
+  share: number; center: string; centerLabel: string;
+  rows: { label: string; display: string; tone?: "solid" | "hollow" | "bad" }[];
+}) {
+  const value = Math.max(0, Math.min(1, share));
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
+    <div className="cx-ring">
+      <div className="cx-ring-plot" role="img" aria-label={`${center} ${centerLabel}`}>
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="cx-ring-track" cx="60" cy="60" r="50" /><circle className="cx-ring-value" cx="60" cy="60" r="50" pathLength={1} style={{ strokeDasharray: `${value} 1` }} /></svg>
+        <div className="cx-ring-mid"><strong>{center}</strong><span>{centerLabel}</span></div>
+      </div>
+      <dl className="cx-legend">{rows.map((row) => <div key={row.label}><dt className={`cx-tag${row.tone === "hollow" ? " is-hollow" : row.tone === "bad" ? " is-bad" : ""}`}>{row.label}</dt><dd>{row.display}</dd></div>)}</dl>
+    </div>
+  </figure>;
+}
+
+/** Steps of a path, each bar sized against the first step. */
+export function FunnelChart({ title, caption, steps }: { title: string; caption?: string; steps: { label: string; value: number; tip?: string }[] }) {
+  const first = steps[0]?.value ?? 0;
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
+    {first <= 0 ? <p className="empty-state is-compact">Sem solicitações no período.</p> : <ol className="cx-funnel">
+      {steps.map((step) => <li key={step.label} tabIndex={0} data-tip={step.tip ?? `${step.label}: ${step.value}`} aria-label={step.tip ?? `${step.label}: ${step.value}`}>
+        <i style={{ width: `${Math.min(100, Math.max(2, step.value / first * 100))}%` }} /><span>{step.label}<b>{step.value}</b></span>
+      </li>)}
+    </ol>}
+  </figure>;
+}
+
+/** Ranked horizontal bars; `hatch` draws them striped (used for the "bad" ranking next to a solid one). */
+export function RankBars({ title, rows, hatch = false, empty }: {
+  title: ReactNode; hatch?: boolean; empty: string;
+  rows: { key: string; label: string; href?: string; value: number; display: string; tip?: string }[];
+}) {
+  const max = Math.max(...rows.map((row) => row.value), 0);
+  return <div className="cx">
+    <div className="cx-head"><span className={`cx-tag${hatch ? " is-hatch" : ""}`}>{title}</span></div>
+    {rows.length === 0 || max <= 0 ? <p className="empty-state is-compact">{empty}</p> : <ol className={`cx-rank${hatch ? " is-hatch" : ""}`}>
+      {rows.map((row) => <li key={row.key} tabIndex={0} data-tip={row.tip ?? `${row.label}\n${row.display}`} aria-label={`${row.label}: ${row.display}`}>
+        {row.href ? <Link href={row.href}>{row.label}</Link> : <span>{row.label}</span>}
+        <p><i style={{ width: `${Math.max(2, row.value / max * 100)}%` }} /></p><strong>{row.display}</strong>
+      </li>)}
+    </ol>}
+  </div>;
+}

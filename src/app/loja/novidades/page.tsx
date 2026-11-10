@@ -17,7 +17,7 @@ const GROUPS: { title: string; description: string; items: Item[] }[] = [
 ];
 export default async function StoreNewsPage() {
   const { membership } = await requireStore();
-  return <div className="page-content store-list-page store-complete store-news"><div className="page-heading"><div><p className="eyebrow">Novidades</p><h1>Recursos do painel</h1><p>Acesso às áreas organizadas por tarefa. As opções respeitam as permissões do seu perfil.</p></div><div className="inline-actions"><Link className="button-primary" href="/loja/suporte#novo">Enviar sugestão</Link><Link className="button-secondary" href="/loja/ajuda">Como funciona</Link></div></div>{GROUPS.map(group => {
+  return <div className="page-content store-list-page store-complete store-news"><div className="page-heading"><div><p className="eyebrow">Mais</p><h1>Recursos do painel</h1><p>Acesso às áreas organizadas por tarefa. As opções respeitam as permissões do seu perfil.</p></div><div className="inline-actions"><Link className="button-primary" href="/loja/suporte#novo">Enviar sugestão</Link><Link className="button-secondary" href="/loja/ajuda">Como funciona</Link></div></div>{GROUPS.map(group => {
     const items = group.items.filter(item => !item.cap || storeCan(membership, item.cap));
     return items.length ? <section key={group.title} className="detail-card complete-card"><h2>{group.title}</h2><p>{group.description}</p><div className="complete-link-grid">{items.map(item => <Link className="button-secondary" key={item.href} href={item.href}>{item.title}<ArrowRight size={16} aria-hidden /></Link>)}</div></section> : null;
   })}</div>;

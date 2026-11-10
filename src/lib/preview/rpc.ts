@@ -20,6 +20,14 @@ const monthEnd = (offset: number) => {
 };
 const memberEmails = (storeId: unknown) => table("user_memberships").filter((row) => row.store_id === storeId)
   .map((row, index): Row => ({ ...row, email: index === 0 ? "responsavel@exemplo.com.br" : `equipe${index}@exemplo.com.br` }));
+/** The last `count` months ("YYYY-MM"), oldest first, ending in the current month. */
+const monthKeys = (count: number) => {
+  const [year, month] = today().split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(year, month - count + i, 1)).toISOString().slice(0, 7));
+};
+/** Gentle growth with a wave, ~0.6 to 1.2 (fictitious); `i` of `count` points, the last one is the current month. */
+const curve = (i: number, count: number) => 0.62 + 0.5 * (i / Math.max(count - 1, 1)) + 0.07 * Math.sin(i * 1.7);
+const cents100 = (value: number) => Math.round(value / 100) * 100;
 const isOpen = (row: Row) => row.status !== "paid" && row.status !== "cancelled";
 /** Store share of an installment: its principal part, net of the 5% CredMaisPay commission (fictitious rule). */
 const storeShare = (installment: Row) => {
@@ -380,6 +388,85 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         payout_completed_cents: cents(myPayouts.filter((row) => row.status === "completed" && after(row.completed_at))),
       };
     }) };
+  }
+
+  // Fictitious monthly series for the dashboards and charts: 12 months ending in the current one, integer cents.
+  if (name === "operator_monthly_series" && !scope) {
+    const scale = typeof args.p_store_id === "string" ? 0.3 : 1;
+    const months = monthKeys(Math.min(Math.max(Number(args.p_months) || 12, 1), 36));
+    return { data: months.map((month, i) => {
+      const f = curve(i, months.length), applications = Math.round(120 * f * scale), approved = Math.round(applications * 0.66), sales = Math.round(applications * 0.5);
+      return { month: `${month}-01`, applications, approved, rejected: Math.round(applications * 0.22), sales, sold_cents: cents100(sales * 118_000), overdue_cents: cents100(1_150_000 * f * scale) };
+    }) };
+  }
+
+  if (name === "financial_report" && !scope) {
+    const from = String(args.p_from ?? "").slice(0, 7), to = String(args.p_to ?? today()).slice(0, 7);
+    const months = monthKeys(24).filter((month) => month >= from && month <= to);
+    return { data: months.map((month, i) => {
+      const f = curve(i + 24 - months.length, 24), installments = cents100(9_200_000 * f), entries = cents100(2_100_000 * f), lateCharges = cents100(installments * 0.025);
+      const payouts = cents100((installments + entries) * 0.62), fees = cents100(1_400_000 + 20_000 * i);
+      return { month: `${month}-01`, installments_received_cents: installments, late_charges_cents: lateCharges, entries_received_cents: entries, payouts_generated_cents: payouts,
+        commission_cents: cents100((installments + entries) * 0.05), fees_received_cents: fees, credmais_revenue_cents: installments + lateCharges + entries - payouts + fees };
+    }) };
+  }
+
+  // Open installments by days late, straight from the fictitious installments.
+  const lateDays = (row: Row) => Math.round((Date.parse(`${today()}T12:00:00Z`) - Date.parse(`${row.due_on}T12:00:00Z`)) / 86_400_000);
+  if (name === "receivables_aging" && !scope) {
+    return { data: table("stores").map((store) => {
+      const open = table("installments").filter((row) => row.store_id === store.id && isOpen(row));
+      const band = (min: number, max: number) => cents(open.filter((row) => lateDays(row) >= min && lateDays(row) <= max));
+      return { store_id: store.id, store_name: store.name, current_cents: cents(open.filter((row) => lateDays(row) <= 0)), d1_30_cents: band(1, 30), d31_60_cents: band(31, 60), d61_90_cents: band(61, 90), d90_plus_cents: band(91, 1_000_000), overdue_count: open.filter((row) => lateDays(row) > 0).length };
+    }).filter((row) => row.current_cents + row.d1_30_cents + row.d31_60_cents + row.d61_90_cents + row.d90_plus_cents > 0) };
+  }
+  if (name === "overdue_buckets" && !scope) {
+    const mins = (args.p_mins as number[] | undefined) ?? [], maxs = (args.p_maxs as number[] | undefined) ?? [];
+    const open = table("installments").filter((row) => isOpen(row) && lateDays(row) > 0);
+    return { data: mins.map((min, i) => { const items = open.filter((row) => lateDays(row) >= min && lateDays(row) <= maxs[i]); return { bucket: i + 1, item_count: items.length, amount_cents: cents(items) }; }) };
+  }
+  if (name === "sales_cohort_report" && !scope) {
+    const from = String(args.p_from ?? "").slice(0, 7);
+    const months = [...new Set(table("sales").map((sale) => brazilDay(sale.created_at).slice(0, 7)))].filter((month) => month >= from).sort();
+    return { data: months.map((month) => {
+      const sales = table("sales").filter((sale) => brazilDay(sale.created_at).slice(0, 7) === month), live = sales.filter((sale) => sale.status !== "cancelled");
+      const items = table("installments").filter((row) => live.some((sale) => sale.id === row.sale_id) && row.status !== "cancelled");
+      const late = items.filter((row) => isOpen(row) && lateDays(row) > 0);
+      return { month, sales: live.length, sold_cents: sum(live.map((sale) => Number(sale.sale_amount_cents))), cancelled: sales.length - live.length, financed_cents: cents(items),
+        paid_cents: cents(items.filter((row) => row.status === "paid")), late_cents: cents(late), late30_cents: cents(late.filter((row) => lateDays(row) > 30)) };
+    }) };
+  }
+
+  if (name === "store_home_summary" && scope && args.p_store_id === scope) {
+    const day = today(), since90 = daysAgoIso(90);
+    const sold = liveSales().filter((row) => brazilDay(row.created_at) === day), payouts = mine("store_payouts").filter((row) => row.status !== "cancelled" && brazilDay(row.created_at) === day);
+    const decisions = mine("application_decisions").filter((row) => String(row.created_at) >= since90 && row.action !== "needs_information");
+    const waits = mine("applications").flatMap((app) => {
+      const first = mine("application_decisions").filter((row) => row.application_id === app.id).map((row) => String(row.created_at)).sort()[0];
+      return first && app.submitted_at && String(app.created_at) >= since90 && first >= String(app.submitted_at) ? [(Date.parse(first) - Date.parse(String(app.submitted_at))) / 60_000] : [];
+    });
+    const series = (base: number) => monthKeys(6).map((month, i) => ({ month, cents: cents100(base * curve(i + 6, 12)) }));
+    return { data: {
+      sold_by_month: series(4_300_000), paid_by_month: series(2_700_000),
+      today_sales: { count: sold.length, cents: sum(sold.map((row) => Number(row.sale_amount_cents))) },
+      today_payouts: { count: payouts.length, cents: cents(payouts) },
+      late_sales: new Set(mine("installments").filter((row) => isOpen(row) && String(row.due_on) < day).map((row) => row.sale_id)).size,
+      decisions_final: decisions.length, decisions_approved: decisions.filter((row) => row.action === "approved").length,
+      avg_wait_minutes: waits.length ? Math.round(sum(waits) / waits.length) : null,
+      waiting_now: mine("applications").filter((row) => row.customer_waiting && ["submitted", "in_review"].includes(String(row.status))).length,
+    } };
+  }
+
+  // The fictitious dataset has no reconciliation exceptions nor per-operator timings.
+  if ((name === "operator_reconciliation_summary" || name === "operator_review_times") && !scope) return { data: [] };
+
+  if (name === "store_commercial_alerts" && scope) {
+    return { data: { expired_quotes: 1, expiring_quotes: 2, overdue_contacts: 1, today_contacts: 1, new_leads: 2, total: 4, items: [
+      { kind: "quotation", id: "demo-orcamento-1", label: "Orçamento de geladeira (exemplo)", href: "/loja/orcamentos", due_date: addDays(today(), -2) },
+      { kind: "quotation", id: "demo-orcamento-2", label: "Orçamento de sofá (exemplo)", href: "/loja/orcamentos", due_date: today() },
+      { kind: "interest", id: "demo-interesse-1", label: "Interesse em fogão (exemplo)", href: "/loja/orcamentos", due_date: addDays(today(), -1) },
+      { kind: "interest", id: "demo-interesse-2", label: "Interesse em notebook (exemplo)", href: "/loja/orcamentos", due_date: today() },
+    ] } };
   }
 
   return null;

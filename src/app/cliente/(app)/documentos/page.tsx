@@ -2,6 +2,7 @@ import { CalendarPlus, FileCheck2, Receipt } from "lucide-react";
 import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { DocSearch, type DocGroup } from "./doc-search";
+import { BackToAccount } from "../back-to-account";
 
 /** All of the customer's documents: contracts, receipts, payoff statements, yearly statement, calendar. */
 export default async function CustomerDocumentsPage() {
@@ -23,7 +24,7 @@ export default async function CustomerDocumentsPage() {
     };
   });
   return <>
-    <h1 className="capp-title">Meus documentos</h1>
+    <BackToAccount /><h1 className="capp-title">Meus documentos</h1>
     <section className="capp-card">
       <div className="capp-card-head"><CalendarPlus size={18} /><h2>Vencimentos na agenda</h2></div>
       <p className="capp-muted">Baixe e abra no celular para adicionar todos os vencimentos à sua agenda, com lembrete na véspera.</p>

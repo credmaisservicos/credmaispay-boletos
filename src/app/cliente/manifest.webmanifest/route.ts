@@ -8,7 +8,7 @@ export function GET() {
     scope: "/cliente",
     display: "standalone",
     background_color: "#f3f6fb",
-    theme_color: "#0867f2",
+    theme_color: "#0a0a0a",
     lang: "pt-BR",
     icons: [
       { src: "/brand/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

@@ -48,7 +48,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const broken = rows.filter((row) => row.broken_promise).length;
 
   return <div className="page-content"><CollectionContactFeedback>
-    <div className="page-heading"><div><p className="eyebrow">Cobrança</p><h1>Cobrança do dia</h1><p>Na ordem de prioridade: promessas quebradas, promessas para hoje, sem contato recente e maior atraso. Quem tem promessa futura ou acordo ativo fica de fora.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobrança de hoje</h1><p>Na ordem de prioridade: promessas quebradas, promessas para hoje, sem contato recente e maior atraso. Quem tem promessa futura ou acordo ativo fica de fora.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/vencidas">Todas as vencidas</Link><Link className="button-secondary" href="/operador/cobrancas/lote">Baixas em lote</Link></div></div>
     {params.cobranca === "enviada" && <div className="info-banner" role="status">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</div>}
     {params.cobranca === "falhou" && <ErrorNote>Não foi enviada: {params.motivo}.</ErrorNote>}
@@ -107,12 +107,12 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           <small>{row.broken_promise && row.promised_on ? `Promessa não cumprida (${formatDay(row.promised_on)})` : row.promised_on ? `Promessa para ${formatDay(row.promised_on)}` : row.last_contact_at ? `Último contato ${formatDateTime(row.last_contact_at)}` : "Nunca contatado"}</small>
         </div>
         <div className="inline-actions">
-          <form action={sendCollectionNow} className="inline-actions">
+          {canSend && <form action={sendCollectionNow} className="inline-actions">
             <input type="hidden" name="sale_id" value={row.sale_id} />
             <input type="hidden" name="return_to" value="/operador/cobranca-hoje" />
             <button className="button-primary" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} /> Cobrar no WhatsApp</button>
             <button className="button-secondary" type="submit" name="channel" value="email"><Mail size={14} /> Cobrar por e-mail</button>
-          </form>
+          </form>}
           {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
           {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><PhoneCall size={14} /> Ligar</a>}
         </div>

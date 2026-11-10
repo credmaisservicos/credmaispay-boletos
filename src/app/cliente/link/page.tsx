@@ -7,7 +7,7 @@ import { LinkSignIn } from "./link-sign-in";
 export const metadata: Metadata = {
   title: "Entrar · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false }, referrer: "no-referrer",
 };
-export const viewport: Viewport = { themeColor: "#0867f2" };
+export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
 /** Page opened from the WhatsApp sign-in link. The token stays in the URL fragment; signing in needs a tap. */
 export default function CustomerLinkPage() {

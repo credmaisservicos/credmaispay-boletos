@@ -3,7 +3,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { saveFieldGoal } from "@/app/actions/customer-field-modules";
 import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
 import { goalProgress } from "@/lib/field-goal-results.mjs";
-import { FieldModuleNav, FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
+import { FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
 
 function Progress({ label, actual, target }: { label: string; actual: number; target: number }) {
   const progress = goalProgress(actual, target);
@@ -17,7 +17,7 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
   const { results, month, previousResults, previousMonth } = await loadFieldGoalResults(params.mes);
   if (!results) return <section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section>;
   return <>
-    <h1 className="capp-title">Metas e resultados</h1><FieldModuleNav />
+    <h1 className="capp-title">Metas e resultados</h1>
     <FieldModuleFeedback error={params.erro} saved={params.salvo} />
     <form className="capp-card capp-form" method="get"><label htmlFor="goals-month">Mês de referência</label><input type="month" id="goals-month" name="mes" required min="2020-01" max="2099-12" defaultValue={month} /><button className="capp-button is-secondary">Consultar mês</button></form>
     <p><a className="capp-button is-secondary" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV deste mês</a></p>

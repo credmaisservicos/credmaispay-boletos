@@ -134,6 +134,7 @@ const COUNTER_ERRORS: Record<string, string> = {
 
 export async function counterAcceptContract(_previous: CounterAcceptState, formData: FormData): Promise<CounterAcceptState> {
   const context = await storeContext();
+  if (!storeCan(context.membership!, "vender")) return { message: "Seu perfil não pode registrar o aceite do contrato." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success || formData.get("agree") !== "yes") return { message: "O cliente precisa marcar que leu e concorda." };
   const { data, error } = await context.client.rpc("store_counter_accept_contract", { p_sale_id: saleId.data, p_full_name: field(formData, "full_name"), p_sha256: field(formData, "sha256") });

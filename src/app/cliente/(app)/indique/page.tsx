@@ -4,6 +4,7 @@ import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/custo
 import { dayShort, localDay } from "../format";
 import { ReferralShare } from "./referral-share";
 import { SensitiveText } from "../sensitive-text";
+import { BackToAccount } from "../back-to-account";
 
 type Partner = { name: string; city: string | null; slug: string };
 type Program = {
@@ -35,7 +36,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
   const granted = referrals.filter((item) => item.status === "recompensada").length;
 
   return <>
-    <h1 className="capp-title">Indique e ganhe</h1>
+    <BackToAccount /><h1 className="capp-title">Indique e ganhe</h1>
     <section className="capp-card">
       <div className="capp-card-head"><h2><Gift size={18} className="inline" /> <SensitiveText>{program.benefit ?? "Indique um amigo"}</SensitiveText></h2></div>
       <p className="capp-muted">Envie o link da ficha de uma loja parceira. Quando seu amigo fizer a primeira compra no crediário, a CredMaisPay entra em contato para dar o benefício.</p>

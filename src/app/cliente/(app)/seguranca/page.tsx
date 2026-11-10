@@ -11,6 +11,7 @@ import { PushReminderPreference } from "./push-reminder-preference";
 import { loadCustomerContacts } from "@/app/actions/customer-contacts";
 import { CustomerContactVerification } from "@/components/customer-contact-verification";
 import { CustomerContactHistory } from "@/components/customer-contact-history";
+import { BackToAccount } from "../back-to-account";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -46,7 +47,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     : !pushKey ? "Os avisos push estão indisponíveis no momento."
     : !pushPrefs ? "Não foi possível carregar esta preferência. Tente novamente em instantes." : null;
   return <>
-    <h1 className="capp-title">Segurança e privacidade</h1>
+    <BackToAccount /><h1 className="capp-title">Segurança e privacidade</h1>
     {signedOut && <p className="capp-toast is-good" role="status">Aparelho desconectado.</p>}
     <section className="capp-card" id="contatos">
       <div className="capp-card-head"><Smartphone size={18} /><h2>Meus contatos de acesso</h2></div>

@@ -21,7 +21,7 @@ export default async function StorePromotionPage() {
 
   return <div className="page-content store-list-page store-complete store-promotion">
     <div className="page-heading no-print">
-      <div><p className="eyebrow">Área da loja</p><h1>Link e cartaz da loja</h1><p>Divulgue o link: o cliente preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p></div>
+      <div><p className="eyebrow">Mais</p><h1>Link e cartaz da loja</h1><p>Divulgue o link: o cliente preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p></div>
       <div className="inline-actions"><PrintCarnetButton label="Imprimir cartaz" /><Link className="button-secondary" href="/loja/fichas">Ver fichas recebidas</Link><Link className="button-secondary" href="/loja/etiquetas">Criar etiquetas de preço</Link></div>
     </div>
 

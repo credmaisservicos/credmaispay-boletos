@@ -3,7 +3,7 @@ import Form from "next/form";
 import { ChevronRight, Medal, Search, ShoppingBag, Store } from "lucide-react";
 import { Progress } from "../progress";
 import { openItems, requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
-import { dayLong, localDay, money } from "../format";
+import { dayLong, dayShort, localDay, money } from "../format";
 
 type Params = { q?: string | string[]; status?: string | string[] };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
@@ -35,6 +35,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
       <Progress value={paid} max={installments.length} text={`${paid} de ${installments.length} parcelas pagas${agreement ? " no acordo" : ""}`} />
       <div className="capp-split"><span>{paid} de {installments.length} pagas{agreement ? " no acordo" : ""}</span>{purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span> : <span className={`capp-pill ${lateCount ? "is-bad" : "is-info"}`}>{lateCount ? `${lateCount} em atraso` : "Em andamento"}</span>}</div>
       <div className="capp-grid"><div><span>Total pago</span><strong className="sensitive-value">{money(paidCents)}</strong></div><div><span>{finished || purchase.status === "cancelled" ? "Total da compra" : "Em aberto hoje"}</span><strong className="sensitive-value">{money(finished || purchase.status === "cancelled" ? total : open.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong></div></div>
+      {(open[0] || purchase.contract?.status === "pending") && purchase.status !== "cancelled" && <div className="capp-split">{open[0] ? <span>Próximo vencimento: {dayShort(open[0].due_on)}</span> : <span />}{purchase.contract?.status === "pending" && <span className="capp-pill is-info">Contrato para assinar</span>}</div>}
       {finished && <span className="capp-seal"><Medal size={14} className="inline" aria-hidden /> Compra quitada</span>}
     </Link>;
   };

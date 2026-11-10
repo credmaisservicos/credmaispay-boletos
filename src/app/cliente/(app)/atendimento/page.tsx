@@ -14,6 +14,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 import Link from "next/link";
 import { CaseCustomerDecisions } from "@/components/case-followup-customer-decisions";
 import { positivePage } from "@/components/list-pagination";
+import { BackToAccount } from "../back-to-account";
 
 const ERRORS: Record<string, string> = { invalid: "Escreva a sua mensagem (mínimo 3 letras).", too_many: "Muitos pedidos hoje. Aguarde a resposta.", invalid_session: "Sua sessão terminou. Entre novamente." };
 
@@ -25,16 +26,16 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
   const [overview, params, details] = await Promise.all([requireCustomerOverview(), searchParams, customerRequestDetails(token)]);
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>
-    <h1 className="capp-title">Atendimento</h1>
+    <BackToAccount /><h1 className="capp-title">Atendimento</h1>
     <p className="capp-muted"><Link href="/cliente/pos-venda">Acompanhar entregas, trocas e devoluções</Link></p>
     <CaseCustomerDecisions token={token} page={positivePage(params.reneg_pagina)} />
     {params.atualizado && <p className="capp-toast is-good" role="status">Pedido atualizado. O histórico foi preservado.</p>}
     {token && details === null && <p className="capp-toast is-bad" role="alert">Não foi possível carregar o histórico e os anexos. Tente novamente.</p>}
     {params.anexo === "1" && <p className="capp-toast is-good" role="status">Arquivo anexado ao pedido.</p>}
-    {params.anexo && params.anexo !== "1" && <p className="capp-toast is-bad" role="alert">{params.anexo === "tipo" ? "Envie foto (JPG ou PNG) ou PDF." : params.anexo === "limite" ? "Limite de 5 arquivos atuais ou 20 vers?es por pedido." : "Não foi possível anexar. Tente de novo."}</p>}
+    {params.anexo && params.anexo !== "1" && <p className="capp-toast is-bad" role="alert">{params.anexo === "tipo" ? "Envie foto (JPG ou PNG) ou PDF." : params.anexo === "limite" ? "Limite de 5 arquivos atuais ou 20 versões por pedido." : "Não foi possível anexar. Tente de novo."}</p>}
     {params.avaliado && <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p>}
     {params.reaberto && <p className="capp-toast is-good" role="status">Pedido reaberto. A CredMaisPay responde em breve.</p>}
-    {params.enviado && <p className="capp-toast is-good" role="status">{params.anexo === "1" ? "Pedido enviado com o comprovante. A CredMaisPay confere e responde por aqui." : params.anexar ? "Pedido criado. Agora anexe a foto ou o PDF do comprovante no pedido abaixo." : "Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail."}</p>}
+    {params.enviado && <p className="capp-toast is-good" role="status">{params.anexo === "1" ? "Pedido enviado com o arquivo. A CredMaisPay confere e responde por aqui." : params.anexar ? "Pedido criado, mas o arquivo não foi anexado. Anexe a foto ou o PDF no pedido abaixo." : "Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail."}</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">{ERRORS[params.erro] ?? "Não foi possível enviar."}</p>}
     <section className="capp-card" id="novo">
       <div className="capp-card-head"><MessageCircle size={18} /><h2>Novo pedido</h2></div>

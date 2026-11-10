@@ -1,7 +1,6 @@
 "use client";
 
 import { storeCan } from "@/lib/store/permissions";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -14,6 +13,11 @@ import { InstallApp } from "@/app/cliente/install-app";
 import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
 import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
+
+/** Monochrome CredMaisPay mark (the "C+" of the logo), drawn in the current text color. */
+function BrandMark() {
+  return <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor" /><path d="M27.5 12.6A10.2 10.2 0 1 0 27.5 27.4" fill="none" stroke="var(--surface, #fff)" strokeWidth="5.6" /><path d="M26.5 16.2v7.6M22.7 20h7.6" stroke="currentColor" strokeWidth="6.4" strokeLinecap="round" /><path d="M26.5 16.2v7.6M22.7 20h7.6" stroke="var(--surface, #fff)" strokeWidth="3.2" strokeLinecap="round" /></svg>;
+}
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
@@ -190,7 +194,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
         <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
         <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
-          <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} sizes="166px" priority />
+          <BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span>
         </Link>
         <div className="sidebar-workspace">
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
@@ -218,8 +222,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
-          {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} sizes="112px" /></Link>}
-          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja"}</strong></div>
+          {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
+          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja")}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
           <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}

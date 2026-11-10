@@ -45,7 +45,8 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     client.rpc("operator_team"),
   ]);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
-  const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
+  // Store members (when a store is chosen) and the operator team, so operator actions show an e-mail too.
+  const emailById = new Map([...((team ?? []) as { user_id: string; email: string }[]), ...((emails ?? []) as { user_id: string; email: string }[])].map((row) => [row.user_id, row.email]));
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const pageHref = (target: number) => {
     const search = new URLSearchParams();
@@ -61,7 +62,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div>
       <a className="button-secondary" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries({ loja: storeId, tipo: type, grupo: group, de: from, ate: to, pessoa: person }).filter(([, value]) => value))}`}>Exportar CSV</a></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Eventos</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>

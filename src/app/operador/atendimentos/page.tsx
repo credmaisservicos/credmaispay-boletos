@@ -64,7 +64,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const history = Object.assign({},...historyResults.map(result=>result.data??{})) as Record<string, { items: RequestEvent[]; count: number }>;
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
     {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}
@@ -93,11 +93,11 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
         <ListPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={eventPage => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#pedido-${row.id}`} label={`Histórico do pedido de ${row.customer_name}`} olderLabel="Mais antigas" newerLabel="Mais recentes" />
       </CustomerRequestHistory>
       {(row.status === "open" || row.status === "answered") && <form action={answerCustomerRequest} className="decision-form mt-2">
-        <input type="hidden" name="id" value={row.id} />
+        <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
         <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
         <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Respondendo…">Responder</PendingSubmit><PendingSubmit className="button-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</PendingSubmit></div>
       </form>}
-      <div className="mt-3"><ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close" }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
+      <div className="mt-3"><ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
     </section>)}</div>
     {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
   </div>;

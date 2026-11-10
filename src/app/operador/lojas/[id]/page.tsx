@@ -16,7 +16,7 @@ import { addDays } from "@/lib/ui/dates";
 import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
 import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
-import { Metric } from "@/components/ui";
+import { ErrorNote, Metric } from "@/components/ui";
 import { MonthBars } from "@/components/month-bars";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
@@ -32,14 +32,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
-  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }] = await Promise.all([
+  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
     searchParams,
-    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: true }).limit(24),
+    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: false }).limit(24),
     client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_billing_block", { p_store_id: id }),
+    // The oldest open fee is the one to collect; read apart so it is never cut by the 24-fee window above.
+    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).eq("status", "open").order("due_on", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (!store) notFound();
   const { data: registrationRow } = await client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle();
@@ -68,8 +70,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const paidOut = Number(money?.paid_out_cents ?? 0), toPay = Number(money?.to_pay_cents ?? 0);
   const storeMonths = ((monthly ?? []) as { month: string; sold_cents: number; overdue_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), sold: Number(row.sold_cents), overdue: Number(row.overdue_cents) }));
   const unblockActive = Boolean(controls?.unblocked_until && controls.unblocked_until >= today);
-  const openFee = (fees ?? []).find((fee) => fee.status === "open");
-  const lastFee = (fees ?? []).at(-1);
+  const lastFee = (fees ?? [])[0];
   // Billing starts after the free period (registration date in Brazil time + trial days).
   const billingStart = addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at)), Number(billing?.trial_days ?? 30));
   const feePixActive = Boolean(openFee?.pix_copy_paste) && isFutureInstant(openFee?.charge_expires_at);
@@ -93,7 +94,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const errorMessage = query.erro ? messages[query.erro] : undefined;
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Gestão de lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href={`/operador/solicitacoes?loja=${store.id}`} className="button-secondary">Solicitações da loja</Link><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
+      <div className="page-heading"><div><p className="eyebrow">Lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
+      <nav className="chip-row" aria-label="Atalhos desta loja">
+        <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
+        <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>
+        <Link className="filter-chip" href={`/operador/cobrancas?loja=${store.id}`}>Cobranças</Link>
+        <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Repasses</Link>
+        <Link className="filter-chip" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
+        <Link className="filter-chip" href={`/operador/suporte?loja=${store.id}`}>Suporte</Link>
+      </nav>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href="#conta">Cadastrar agora</a></div>}
       {query.criada && <div className="info-banner">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
@@ -101,7 +110,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
       {query.cadastro && <div className="info-banner" role="status">Cadastro da loja atualizado.</div>}
-      {missing.length > 0 && <div className="form-error" role="alert">Cadastro incompleto: falta {missing.join(", ")}. <Link className="font-bold underline" href={`/operador/lojas/${store.id}/cadastro`}>Completar cadastro</Link></div>}
+      {missing.length > 0 && <div className="form-error" role="alert">Cadastro incompleto: falta {missing.join(", ")}. {canAdmin && <Link className="font-bold underline" href={`/operador/lojas/${store.id}/cadastro`}>Completar cadastro</Link>}</div>}
       {query.desbloqueio && <div className="info-banner" role="status">{query.desbloqueio === "fim" ? "Desbloqueio temporário encerrado." : "Loja desbloqueada temporariamente. Ela volta a operar até a data informada."}</div>}
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
@@ -150,7 +159,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </div>)}</div>
           </section>
           {registration && <section className="detail-card">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div><Link className="button-secondary" href={`/operador/lojas/${store.id}/cadastro`}>Editar cadastro</Link></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="button-secondary" href={`/operador/lojas/${store.id}/cadastro`}>Editar cadastro</Link>}</div>
             <div className="detail-data-grid mt-3">
               <Data label={registration.person_type === "pf" ? "CPF do titular" : "CNPJ"} value={registration.person_type === "pf" ? (registration.owner_cpf ? formatCpf(registration.owner_cpf) : "—") : (registration.cnpj ? fmtCnpj(registration.cnpj) : "—")} />
               <Data label={registration.person_type === "pf" ? "Titular" : "Razão social"} value={registration.legal_name ?? "—"} />
@@ -184,11 +193,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <h2>Filiais e acessos de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
             {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
             <ul className="action-list">{branchLinks.map((link) => <li key={link.user_id} className="action-item"><div className="min-w-0"><strong>{link.email}</strong><small>{link.role === "store_admin" ? "Responsável" : "Funcionário"} · usando agora: {link.current_store ?? "—"}</small></div>
-              <ConfirmAction action={revokeBranchAccess} hidden={{ store_id: id, user_id: link.user_id }} label="Remover" warning="O usuário perde o acesso a esta loja." confirmLabel="Confirmo a remoção do acesso" /></li>)}</ul>
-            <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
+              {canAdmin && <ConfirmAction action={revokeBranchAccess} hidden={{ store_id: id, user_id: link.user_id }} label="Remover" warning="O usuário perde o acesso a esta loja." confirmLabel="Confirmo a remoção do acesso" />}</li>)}</ul>
+            {!canAdmin ? <p className="status-explainer">Só administradores liberam ou removem filiais.</p> : <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
               <input name="email" type="email" required placeholder="E-mail do usuário de outra loja" aria-label="E-mail" />
               <select name="role" defaultValue="store_admin" aria-label="Papel nesta loja"><option value="store_admin">Responsável</option><option value="store_staff">Funcionário</option></select>
-              <button className="button-secondary" type="submit">Liberar acesso</button></form>
+              <button className="button-secondary" type="submit">Liberar acesso</button></form>}
           </section>
           <section className="detail-card" id="notas">
             <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
@@ -207,14 +216,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           <section className={`detail-card ${openFee ? "action-card" : ""}`}>
             <h2>Taxa de adesão e mensalidade</h2>
             {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem a taxa de adesão ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 9990))}).</p>}
-            {(fees ?? []).length > 0 && !openFee && <p>Nada em aberto.{lastFee ? ` Última cobrança: ${feeTitle(lastFee.kind, lastFee.reference_month)} (${FEE_STATUS[lastFee.status]?.label ?? lastFee.status}).` : ""}</p>}
+            {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
+            {(fees ?? []).length > 0 && !openFee && !openFeeError && <p>Nada em aberto.{lastFee ? ` Última cobrança: ${feeTitle(lastFee.kind, lastFee.reference_month)} (${FEE_STATUS[lastFee.status]?.label ?? lastFee.status}).` : ""}</p>}
             {openFee && <>
               <p>{feeTitle(openFee.kind, openFee.reference_month)} · {formatCents(Number(openFee.amount_cents))} · vence em {formatDay(openFee.due_on)}</p>
               {feePixActive ? <div className="pix-box">
                 <label htmlFor="store-fee-pix">Pix copia e cola (envie à loja)</label>
                 <textarea id="store-fee-pix" readOnly value={openFee.pix_copy_paste!} rows={3} />
                 <div className="inline-actions"><CopyButton value={openFee.pix_copy_paste!} label="Copiar Pix" /><small className="text-muted">Válido até {formatDateTime(openFee.charge_expires_at!)}</small></div>
-              </div> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
+              </div> : !canFinance ? <p className="status-explainer">Só o financeiro ou um administrador gera o Pix.</p> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
             </>}
             <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block action-control">Ver todas as mensalidades da loja</a>
           </section>
@@ -257,7 +267,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
             {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada: adesão em atraso. A loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
-            <div className="mt-4">{store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
+            <div className="mt-4">{!canAdmin ? <p className="status-explainer">Só administradores suspendem ou reativam lojas.</p> : store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>
         </aside>
       </div>

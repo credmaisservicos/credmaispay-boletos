@@ -8,9 +8,9 @@ export type CustomerRegistration = {
   address_line:string|null; address_number:string|null; address_complement:string|null; neighborhood:string|null; city:string|null; state:string|null;
   occupation:string|null; monthly_income_cents:number|null;
 };
-export function CustomerRegistrationForm({customer,contactsLocked=false,recoveryHref}:{customer?:CustomerRegistration;contactsLocked?:boolean;recoveryHref?:string}) {
+export function CustomerRegistrationForm({customer,contactsLocked=false,recoveryHref,prefill}:{customer?:CustomerRegistration;contactsLocked?:boolean;recoveryHref?:string;prefill?:{full_name?:string;phone?:string}}) {
   const [state,action,pending]=useActionState<CustomerRegistrationState,FormData>(saveCustomerRegistration,{});
-  const input=(name:keyof CustomerRegistration,label:string,maxLength:number,type="text")=><div className="form-field"><label htmlFor={`registration-${name}`}>{label}</label><input id={`registration-${name}`} name={name} type={type} maxLength={maxLength} defaultValue={customer?.[name]??""} required={["full_name","cpf","phone","email"].includes(name)} readOnly={(name==="cpf" && Boolean(customer)) || (contactsLocked && ["phone","email"].includes(name))} /></div>;
+  const input=(name:keyof CustomerRegistration,label:string,maxLength:number,type="text")=><div className="form-field"><label htmlFor={`registration-${name}`}>{label}</label><input id={`registration-${name}`} name={name} type={type} maxLength={maxLength} defaultValue={customer?.[name]??prefill?.[name as "full_name"|"phone"]??""} required={["full_name","cpf","phone","email"].includes(name)} readOnly={(name==="cpf" && Boolean(customer)) || (contactsLocked && ["phone","email"].includes(name))} /></div>;
   return <form action={action} className="decision-form">
     {customer && <><input type="hidden" name="id" value={customer.id}/><input type="hidden" name="store_id" value={customer.store_id}/></>}
     <p className="form-microcopy">CPF identifica o cadastro e fica fixo após salvar. {contactsLocked ? "Telefone e e-mail estão vinculados ao acesso do cliente. O cliente troca em Segurança e privacidade, confirmando o contato antigo e o novo. Se perdeu o acesso antigo, solicite recuperação ao administrador." : "Confira os contatos com o cliente antes de salvar."}</p>

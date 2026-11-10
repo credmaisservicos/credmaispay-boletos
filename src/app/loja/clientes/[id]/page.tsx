@@ -39,8 +39,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
         {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
         {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><Phone size={14} /> Ligar</a>}
-        <Link href={`/loja/simulador?cliente=${customer.id}`} className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
-        <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>
+        {storeCan(membership,"vender") && !customer.archived_at && <><Link href={`/loja/simulador?cliente=${customer.id}`} className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
+        <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link></>}
       </div>
     </div>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}

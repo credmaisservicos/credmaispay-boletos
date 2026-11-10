@@ -215,18 +215,19 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
   // Unidentified legacy drafts stay untouched; their ownership cannot be established.
   const DRAFT_KEY = draftStorageKey;
   const autosave = !initialRequestKey;
+  const [initial] = useState(initialValues);
   useEffect(() => {
     if (!autosave) return;
     // Read after mount (the server has no browser storage), in a callback so rendering stays pure.
     const timer = window.setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
-        if (saved && Date.now() - saved.at < 24 * 3600_000 && !initialValues.full_name) setDraftSavedAt(new Date(saved.at).toISOString());
+        if (saved && Date.now() - saved.at < 24 * 3600_000 && (!initial.full_name || Object.entries(saved.values).some(([name, value]) => value && name in initial && value !== (initial as Record<string, string | undefined>)[name]))) setDraftSavedAt(new Date(saved.at).toISOString());
         else if (saved && Date.now() - saved.at >= 24 * 3600_000) localStorage.removeItem(DRAFT_KEY);
       } catch { /* storage blocked */ }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [autosave, initialValues.full_name, DRAFT_KEY]);
+  }, [autosave, initial, DRAFT_KEY]);
   function saveDraft() {
     if (!autosave || !formRef.current) return;
     const values: Record<string, string> = {};

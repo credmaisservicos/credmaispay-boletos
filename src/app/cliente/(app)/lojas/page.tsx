@@ -2,6 +2,7 @@ import { Gift, MapPin, MessageCircle, Share2 } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
+import { BackToAccount } from "../back-to-account";
 
 type Partner = { name: string; city: string | null; state: string | null; segment: string | null; slug: string; whatsapp: string | null };
 
@@ -13,7 +14,7 @@ export default async function PartnerStoresPage() {
   const groups = new Map<string, Partner[]>();
   for (const store of stores) { const key = store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : "Outras cidades"; groups.set(key, [...(groups.get(key) ?? []), store]); }
   return <>
-    <h1 className="capp-title">Lojas parceiras</h1>
+    <BackToAccount /><h1 className="capp-title">Lojas parceiras</h1>
     <p className="capp-muted">Compre no crediário CredMaisPay nestas lojas. Indique um amigo: ele faz a ficha pelo celular.</p>
     {[...groups.entries()].map(([city, list]) => <section key={city} className="capp-section">
       <div className="capp-section-head"><h2><MapPin size={16} className="inline" /> {city}</h2></div>

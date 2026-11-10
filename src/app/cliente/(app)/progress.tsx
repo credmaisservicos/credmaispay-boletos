@@ -6,6 +6,12 @@ export function Progress({ value, max, text, large }: { value: number; max: numb
   </span>;
 }
 
+/** The carnet as one square per installment: paid ones are black and the next one to pay is outlined. Read as "2 de 10 pagas". */
+export function Carne({ statuses, text }: { statuses: string[]; text: string }) {
+  const next = statuses.findIndex((status) => status !== "paid");
+  return <span className="capp-carne" role="img" aria-label={text}>{statuses.map((status, index) => <span key={index} className={status === "paid" ? "is-paid" : index === next ? "is-next" : undefined}>{index + 1}</span>)}</span>;
+}
+
 /** Star rating as a fieldset: each option is announced as "N de 5 estrelas"; nothing is preselected. */
 export function Stars({ name, legend, required }: { name: string; legend: string; required?: boolean }) {
   return <fieldset className="capp-stars-field">

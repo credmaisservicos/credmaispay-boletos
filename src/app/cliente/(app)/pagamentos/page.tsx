@@ -98,7 +98,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
           </Link>)}</div>}
         {status === "atraso" && late.length > 0 && <Link href="/cliente/atendimento?assunto=renegociacao" className="capp-button is-secondary">Preciso renegociar</Link>}
       </section>
-      {items.length > 1 && <Link href="/cliente/compras" className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={20} aria-hidden /></span><span className="capp-row-main"><strong>Quer antecipar ou quitar?</strong><small>Escolha uma compra e consulte o valor para hoje.</small></span><ChevronRight size={18} aria-hidden /></Link>}
+      {items.length > 1 && <Link href={new Set(items.map((item) => item.purchase.sale_id)).size === 1 ? `/cliente/compras/${items[0].purchase.sale_id}#quitacao` : "/cliente/compras"} className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={20} aria-hidden /></span><span className="capp-row-main"><strong>Quer antecipar ou quitar?</strong><small>Escolha uma compra e consulte o valor para hoje.</small></span><ChevronRight size={18} aria-hidden /></Link>}
     </>}
 
     <details className="capp-card capp-fold"><summary><CalendarDays size={18} aria-hidden /> Calendário completo de vencimentos <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">

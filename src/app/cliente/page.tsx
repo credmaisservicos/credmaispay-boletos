@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "CredMaisPay", statusBarStyle: "default" }, icons: { apple: "/brand/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#0867f2" };
+export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
 /** Customer app entry: signed in → home; otherwise CPF + code. */
 export default async function CustomerLoginPage() {

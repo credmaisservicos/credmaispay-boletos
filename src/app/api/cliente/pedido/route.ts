@@ -25,9 +25,8 @@ export async function POST(request: Request) {
   const saleId = /^[0-9a-f-]{36}$/i.test(field("sale_id")) ? field("sale_id") : null;
   const requestId = await customerRpc<string>("customer_create_request", { p_token: token, p_kind: kind, p_sale_id: saleId, p_message: field("message").slice(0, 2000) });
   if (!requestId || !/^[0-9a-f-]{36}$/i.test(requestId)) return back(`erro=${encodeURIComponent(requestId ?? "invalid")}`);
-  if (kind !== "comprovante") return back("enviado=1");
   const file = form?.get("file");
-  if (!(file instanceof File) || file.size === 0) return back("enviado=1&anexar=1#pedidos");
+  if (!(file instanceof File) || file.size === 0) return back(kind === "comprovante" ? "enviado=1&anexar=1#pedidos" : "enviado=1");
   const flag = await attachCustomerFile(token, requestId, file);
   return back(`enviado=1&anexo=${flag}${flag === "1" ? "" : "&anexar=1"}#pedidos`);
 }

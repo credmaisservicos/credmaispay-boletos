@@ -29,7 +29,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
   const result = data as AgendaPage | null;
   const today = result?.today ?? todayInBrazil();
   return <div className="page-content store-list-page">
-    <div className="page-heading"><div><p className="eyebrow">Relacionamento</p><h1>Agenda da loja</h1><p>Retornos, validades, interesses e acompanhamentos de pós-venda em aberto.</p></div><Link className="button-secondary" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div>
+    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Agenda da loja</h1><p>Retornos, validades, interesses e acompanhamentos de pós-venda em aberto.</p></div><Link className="button-secondary" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div>
     {params.salvo && <p className="info-banner" role="status">Contato e data atualizados.</p>}
     {params.erro && <ErrorNote>{params.erro==="versao" ? "Este registro mudou. Confira a agenda atualizada antes de tentar novamente." : "Não foi possível salvar. Confira o resultado, a data e seu acesso ao registro."}</ErrorNote>}
     <section className="panel">

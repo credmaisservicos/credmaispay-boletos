@@ -4,7 +4,7 @@ import { inviteOperator, setOperatorAccess } from "@/app/actions/operator-team";
 import { resetUserMfa } from "@/app/actions/improvements";
 import { endUserSessions } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { OPERATOR_ROLE_LABELS, type OperatorRole } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -23,10 +23,14 @@ const MESSAGES: Record<string, string> = {
 
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
 
-export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string }> }) {
+export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; situacao?: string }> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.rpc("operator_team"), searchParams]);
-  const members = (data ?? []) as Member[];
+  const all = (data ?? []) as Member[];
+  const view = params.situacao === "ativos" || params.situacao === "desativados" ? params.situacao : "todos";
+  const members = view === "todos" ? all : all.filter((member) => member.active === (view === "ativos"));
+  const { data: platform } = await client.from("platform_settings").select("require_operator_mfa").eq("singleton", true).maybeSingle();
+  const mfaRequired = Boolean(platform?.require_operator_mfa);
   // Recent sessions per operator (admin-only function): when, approximate IP and browser.
   const sessions = new Map(await Promise.all(members.map(async (member) => {
     const { data: rows } = await client.rpc("user_recent_sessions", { p_user_id: member.user_id });
@@ -34,7 +38,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
   })));
   const browser = (agent: string | null) => !agent ? "navegador desconhecido" : /Edg\//.test(agent) ? "Edge" : /Chrome\//.test(agent) ? "Chrome" : /Firefox\//.test(agent) ? "Firefox" : /Safari\//.test(agent) ? "Safari" : "outro navegador";
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Equipe CredMaisPay</h1><p>Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Equipe CredMaisPay</h1><p>Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel.</p></div></div>
     {params.convite && <div className="info-banner" role="status">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
     {params["2fa"] && <div className="info-banner" role="status">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</div>}
@@ -45,11 +49,14 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     <div className="detail-main">
       <section className="panel">
         <div className="panel-header"><div><h2>Operadores</h2><p>Administrador: tudo · Analista: análise de crédito · Financeiro: baixas, boletos, acordos, repasses e mensalidades. “Desativado” tira o acesso da pessoa ao salvar.</p></div><span className="count-pill">{members.length}</span></div>
+        <FilterChips active={view} items={[["ativos", "Ativos"], ["desativados", "Desativados"], ["todos", "Todos"]].map(([key, label]) => ({ key, label, href: `/operador/equipe?situacao=${key}`, count: all.filter((member) => key === "todos" || member.active === (key === "ativos")).length }))} />
+        {members.length === 0 && !error && <p className="empty-state">Nenhuma pessoa neste filtro.</p>}
         <ul className="action-list">{members.map((member) => {
           const self = member.user_id === user.id;
           return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
             <div className="min-w-0"><strong>{member.email}{self ? " (você)" : ""}</strong>
-              <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{member.mfa_enabled ? " · 2FA ativa" : " · sem 2FA"}</small>
+              <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{member.mfa_enabled ? " · 2FA ativa" : ""}</small>
+              {!member.mfa_enabled && <small><span className={`status-pill ${mfaRequired && member.active ? "status-declined" : "status-pending"}`}>sem 2FA</span>{mfaRequired ? " A plataforma exige 2FA: sem ela a pessoa não acessa o painel." : ""}</small>}
               {(sessions.get(member.user_id) ?? []).length > 0 && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand disclosure-button">Acessos recentes</summary>
                 <ul className="mt-1 grid gap-0.5 text-[11px] text-muted">{(sessions.get(member.user_id) ?? []).map((session, index) => <li key={index}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}
               {member.mfa_enabled && !self && <div className="mt-1"><ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" /></div>}

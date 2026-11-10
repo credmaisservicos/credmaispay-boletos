@@ -105,7 +105,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
 
   return <div className="page-content store-list-page">
     <div className="page-heading">
-      <div><p className="eyebrow">Área da loja</p><h1>Fichas recebidas</h1><p>Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p></div>
+      <div><p className="eyebrow">Vendas</p><h1>Fichas online</h1><p>Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/loja/divulgacao"><Megaphone size={14} /> Link e cartaz da loja</Link></div>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
@@ -144,7 +144,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           <span className="inline-actions">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
         </div>
         <dl className="store-form-details"><div><dt>Recebida em</dt><dd><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></dd></div><div><dt>Produto e valor pretendido</dt><dd>{row.product || "Produto não informado"}{row.amount_cents !== null ? ` · ${formatCents(Number(row.amount_cents))}` : " · valor não informado"}</dd></div><div><dt>Origem</dt><dd>{row.source ? sourceLabel(row.source) : "Link direto"}</dd></div><div><dt>Preferência de visita</dt><dd>{row.preferred_visit || "Não informada"}</dd></div></dl>
-        <p className="store-form-documents"><Camera size={16} className="mr-1 inline" aria-hidden />{filesError ? "Documentos indisponíveis. Tente novamente antes de orientar o cliente." : photos ? `${photos} de 6 espaços de documento preenchidos. ${photos < 4 ? "Confira os documentos que faltam com o cliente." : "Revise legibilidade e validade antes de enviar para análise."}` : "Nenhuma foto enviada. Peça os documentos ou fotografe na loja durante o atendimento."}</p>
+        <p className="store-form-documents"><Camera size={16} className="mr-1 inline" aria-hidden />{filesError ? "Documentos indisponíveis. Tente novamente antes de orientar o cliente." : photos ? `${photos} de 7 espaços de documento preenchidos. ${photos < 4 ? "Confira os documentos que faltam com o cliente." : "Revise legibilidade e validade antes de enviar para análise."}` : "Nenhuma foto enviada. Peça os documentos ou fotografe na loja durante o atendimento."}</p>
         {converted && <p className="status-explainer">Esta ficha já originou uma solicitação. Acompanhe a análise na proposta existente.</p>}
         {row.status === "discarded" && <p className="status-explainer">Ficha fora da fila. Restaure somente se o cliente quiser continuar.</p>}
         <div className="inline-actions mt-3">

@@ -11,7 +11,7 @@ export default async function SimilarCustomersPage() {
   const { data, error } = await client.rpc("operator_similar_customers");
   const groups = (data ?? []) as Group[];
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Cadastros parecidos</h1><p>CPFs diferentes com o mesmo telefone, ou com o mesmo nome e data de nascimento. Pode ser parente dividindo telefone, erro de digitação ou tentativa de fraude: confira antes de aprovar.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros parecidos</h1><p>CPFs diferentes com o mesmo telefone, ou com o mesmo nome e data de nascimento. Pode ser parente dividindo telefone, erro de digitação ou tentativa de fraude: confira antes de aprovar.</p></div></div>
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
     {!error && groups.length === 0 && <p className="empty-state">Nenhum cadastro parecido.</p>}
     <div className="grid gap-3">{groups.map((group) => <section key={`${group.reason}-${group.match_key}`} className="detail-card">

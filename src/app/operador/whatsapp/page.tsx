@@ -33,8 +33,9 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
       state = "unreachable";
     }
   }
-  const [{ data: phones }, { data: alerts }] = await Promise.all([
+  const [{ data: phones }, { data: settings }, { data: alerts }] = await Promise.all([
     client.rpc("operator_alert_phones"),
+    client.from("platform_settings").select("overdue_reminder_days").eq("singleton", true).maybeSingle(),
     client.from("operator_whatsapp_alerts").select("id, status, created_at, sent_at, last_error_code").order("created_at", { ascending: false }).limit(10),
   ]);
   const phoneList = String(phones ?? "").split(",").filter(Boolean);
@@ -42,7 +43,7 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>WhatsApp</h1><p>Número da CredMaisPay: envia os lembretes de cobrança aos clientes e avisa você quando chega uma nova solicitação. As lojas não usam o WhatsApp.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>WhatsApp</h1><p>Número da CredMaisPay: envia os lembretes de cobrança aos clientes e avisa você quando chega uma nova solicitação. As lojas não usam o WhatsApp.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Números de aviso salvos.</div>}
     {params.teste && <div className="info-banner" role="status">Mensagem de teste enviada. Confira se ela chegou nos números cadastrados.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Tente de novo."}</div>}
@@ -51,7 +52,7 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
       <Metric label="Conexão" value={<span className={`status-pill ${status.tone}`}>{status.label}</span>} note={config ? `instância ${config.instance}` : "sem configuração"} icon={<Smartphone size={16} />} accent={state !== "open"} />
       <Metric label="Números de aviso" value={phoneList.length} note="recebem as novas solicitações" icon={<MessageCircle size={16} />} />
       <Metric label="Avisos enviados" value={(alerts ?? []).filter((alert) => alert.status === "sent").length} note="entre os últimos 10" icon={<CheckCircle2 size={16} />} />
-      <Metric label="Lembretes a clientes" value="Automático" note="no vencimento e com 3 e 7 dias de atraso" icon={<Send size={16} />} href="/operador/cobrancas/lembretes" />
+      <Metric label="Lembretes a clientes" value="Automático" note={`no vencimento e com ${((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} dia(s) de atraso`} icon={<Send size={16} />} href="/operador/cobrancas/lembretes" />
     </section>
 
     <div className="detail-main">

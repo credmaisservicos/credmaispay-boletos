@@ -7,45 +7,45 @@
 .store-shell .store-dashboard :is(.button-primary, .button-secondary) { min-height: 44px; height: auto; text-decoration: none; line-height: 1.4; }
 .store-shell .store-dashboard > [id] { scroll-margin-top: 96px; }
 .store-shell .store-dashboard-sections { display: flex; flex-wrap: wrap; gap: 8px; }
-.store-shell .store-dashboard-sections a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--brand); font-size: 13px; font-weight: 650; text-decoration: none; }
+.store-shell .store-dashboard-sections a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--ink); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; }
 .store-shell .store-dashboard-sections a:hover { background: var(--brand-soft); }
-.store-shell .store-dashboard-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
-.store-shell .store-dashboard-shortcuts a { display: flex; align-items: center; gap: 12px; min-height: 80px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-decoration: none; }
+.store-shell .store-dashboard-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0 24px; }
+.store-shell .store-dashboard-shortcuts a { display: flex; align-items: center; gap: 12px; min-height: 72px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); text-decoration: none; }
 .store-shell .store-dashboard-shortcuts a > svg { flex: none; color: var(--brand); }
 .store-shell .store-dashboard-shortcuts a > svg:last-child { margin-left: auto; }
-.store-shell .store-dashboard-shortcuts a:hover { border-color: var(--brand); }
+.store-shell .store-dashboard-shortcuts a:hover { border-top-color: var(--ink); }
 .store-shell .store-dashboard-shortcuts strong { display: block; font-size: 14px; }
 .store-shell .store-dashboard-shortcuts small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.store-shell .store-priority-filter { display: grid; gap: 8px; padding: 0 20px 20px; }
+.store-shell .store-priority-filter { display: grid; gap: 8px; padding: 0 0 20px; }
 .store-shell .store-priority-filter label { font-size: 13px; font-weight: 650; }
 .store-shell .store-priority-filter select { width: 100%; min-height: 44px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
 .store-shell .store-priority-filter p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.store-shell .store-priority-more { padding: 0 20px 20px; }
+.store-shell .store-priority-more { padding: 0 0 20px; }
 .store-shell .store-priority-more button { width: 100%; }
-.store-shell .store-dashboard-news .store-dashboard-notices { padding: 0 20px 20px; }
+.store-shell .store-dashboard-news .store-dashboard-notices { padding: 0 0 20px; }
 .store-shell .store-dashboard-attention { display: grid; gap: 12px; }
 .store-shell .store-dashboard-attention:empty { display: none; }
 .store-shell .store-dashboard-attention > :is(.info-banner, .form-error, .detail-card),
 .store-shell .store-dashboard-notices > :is(.info-banner, .form-error),
 .store-shell .store-dashboard-relationship > .info-banner { margin: 0; }
-.store-shell .store-dashboard-attention .terms-card { gap: 12px; padding: 20px; }
+.store-shell .store-dashboard-attention .terms-card { gap: 12px; padding: 20px 0; }
 .store-shell .store-dashboard-attention .terms-card .button-primary { justify-self: start; }
 .store-shell .store-dashboard-notices { display: grid; gap: 12px; padding-top: 8px; }
 .store-shell .store-dashboard-priority { display: grid; gap: 24px; align-items: start; }
 .store-shell .store-dashboard-priority.has-tools { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
-.store-shell .store-dashboard .panel-header { align-items: flex-start; padding: 20px; }
+.store-shell .store-dashboard .panel-header { align-items: flex-start; padding: 20px 0; }
 .store-shell .store-dashboard .panel-header .eyebrow { margin: 0 0 8px; font-size: 11px; }
 .store-shell .store-dashboard .panel-header .count-pill { flex: none; }
 .store-shell .store-dashboard .panel-header h2 { font-size: 18px; }
 .store-shell .store-dashboard .panel-header p:not(.eyebrow) { font-size: 13px; }
-.store-shell .store-dashboard .action-list { gap: 12px; padding: 0 20px 20px; }
-.store-shell .store-dashboard .action-item { gap: 12px; padding: 14px; }
+.store-shell .store-dashboard .action-list { gap: 12px; padding: 0 0 20px; }
+.store-shell .store-dashboard .action-item { gap: 12px; padding: 14px 0; }
 .store-shell .store-dashboard .action-item strong { overflow-wrap: anywhere; white-space: normal; font-size: 14px; }
 .store-shell .store-dashboard .action-item small { overflow-wrap: anywhere; font-size: 13px; }
 .store-shell .store-dashboard .action-item .button-secondary { font-size: 13px; }
-.store-shell .store-dashboard .panel-more { gap: 8px; min-height: 48px; padding: 14px 20px; }
+.store-shell .store-dashboard .panel-more { gap: 8px; min-height: 48px; padding: 14px 0; }
 .store-shell .store-dashboard-tools { display: grid; min-width: 0; gap: 16px; }
-.store-shell .store-dashboard-tools .cpf-lookup { margin: 0; padding: 20px; }
+.store-shell .store-dashboard-tools .cpf-lookup { margin: 0; padding: 20px 0; }
 .store-shell .store-dashboard-tools .cpf-lookup .form-panel-heading { align-items: flex-start; gap: 10px; }
 .store-shell .store-dashboard-tools .cpf-lookup h2 { font-size: 16px; }
 .store-shell .store-dashboard-tools .cpf-lookup p { font-size: 13px; }
@@ -54,13 +54,13 @@
 .store-shell .store-dashboard-tools .cpf-lookup-form button { flex: 1 0 auto; }
 .store-shell .store-dashboard-tools .cpf-result .inline-actions { flex-wrap: wrap; gap: 12px; }
 .store-shell .store-dashboard-tools .cpf-result .inline-actions > a { max-width: 100%; white-space: normal; text-align: center; }
-.store-shell .store-dashboard-more > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 48px; padding: 14px 20px; color: var(--brand); font-size: 14px; font-weight: 650; cursor: pointer; list-style: none; }
+.store-shell .store-dashboard-more > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 48px; padding: 14px 0; color: var(--brand); font-size: 14px; font-weight: 650; cursor: pointer; list-style: none; }
 .store-shell .store-dashboard-more > summary::-webkit-details-marker { display: none; }
 .store-shell .store-dashboard-more > summary::after { content: "+"; margin-left: auto; font-size: 20px; line-height: 1; }
 .store-shell .store-dashboard-more[open] > summary::after { content: "−"; }
 .store-shell .store-dashboard-more > summary > span { color: var(--muted); font-size: 12px; font-weight: 500; }
 .store-shell .store-dashboard-attention > .store-dashboard-more > summary { padding-inline: 4px; }
-.store-shell .store-dashboard-setup .next-step-card { margin: 0; padding: 0 20px 20px; border: 0; box-shadow: none; }
+.store-shell .store-dashboard-setup .next-step-card { margin: 0; padding: 0 0 20px; border: 0; box-shadow: none; }
 .store-shell .store-dashboard-setup .next-step-card h2 { font-size: 16px; }
 .store-shell .store-dashboard-setup .next-step-list a { display: inline-flex; align-items: center; min-height: 44px; }
 .store-shell .store-dashboard-section { display: grid; min-width: 0; gap: 16px; }
@@ -69,21 +69,21 @@
 .store-shell .store-dashboard-section-heading p:not(.eyebrow) { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .store-shell .store-dashboard-period { flex: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 12px; line-height: 1.4; }
 .store-shell .store-dashboard .store-dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.store-shell .store-dashboard .metric-card { min-width: 0; min-height: 146px; padding: 20px; }
+.store-shell .store-dashboard .metric-card { min-width: 0; padding: 14px 0 20px; }
 .store-shell .store-dashboard .metric-label { align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; }
 .store-shell .store-dashboard .metric-label svg { flex: none; color: var(--brand); }
 .store-shell .store-dashboard .metric-value { margin-top: 16px; font-size: clamp(24px, 2.3vw, 32px); overflow-wrap: anywhere; }
 .store-shell .store-dashboard .metric-caption { margin-top: 8px; overflow: visible; white-space: normal; font-size: 12px; line-height: 1.5; }
-.store-shell .store-dashboard-result-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding: 0 20px 20px; }
+.store-shell .store-dashboard-result-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding: 0 0 20px; }
 .store-shell .store-dashboard-result-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .store-shell .store-dashboard-result-list dt { color: var(--muted); line-height: 1.5; }
 .store-shell .store-dashboard-result-list dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
 .store-shell .store-dashboard-result-list dd a { display: inline-flex; align-items: center; min-height: 44px; color: var(--brand); text-underline-offset: 3px; }
-.store-shell .store-dashboard .goal-banner { gap: 10px; margin: 0; padding: 18px 20px; border-color: var(--line); background: var(--surface); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.store-shell .store-dashboard .goal-banner { gap: 10px; margin: 0; padding: 16px 0; border: 0; border-top: 1.5px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font-size: 14px; line-height: 1.5; }
 .store-shell .store-dashboard .goal-banner > span:first-child { display: flex; align-items: center; justify-content: space-between; color: var(--brand); font-weight: 650; }
 .store-shell .store-dashboard-charts { display: grid; gap: 24px; }
 .store-shell .store-dashboard-charts.has-payouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.store-shell .store-dashboard-chart { min-width: 0; padding: 24px; }
+.store-shell .store-dashboard-chart { min-width: 0; padding: 18px 0 0; }
 .store-shell .store-dashboard-chart .month-bars figcaption { gap: 6px; min-height: 62px; margin-bottom: 16px; }
 .store-shell .store-dashboard-chart .month-bars figcaption strong { font-size: 16px; }
 .store-shell .store-dashboard-chart .month-bars figcaption span { font-size: 13px; line-height: 1.5; }
@@ -93,8 +93,9 @@
 .store-shell .store-dashboard-recent { display: grid; align-items: start; gap: 24px; }
 .store-shell .store-dashboard-recent.has-payouts { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); }
 .store-shell .store-dashboard-recent .panel-header .button-secondary { flex: none; }
-.store-shell .store-dashboard :is(.store-dashboard-requests, .store-dashboard-payouts) { display: grid; gap: 12px; margin: 0; padding: 0 20px 20px; list-style: none; }
-.store-shell .store-dashboard-requests > li { display: grid; min-width: 0; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.store-shell .store-dashboard :is(.store-dashboard-requests, .store-dashboard-payouts) { display: grid; gap: 12px; margin: 0; padding: 0 0 20px; list-style: none; }
+.store-shell .store-dashboard-requests > li { display: grid; min-width: 0; gap: 12px; padding: 14px 0 18px; border-top: 1px solid var(--line); }
+.store-shell .store-dashboard .store-dashboard-requests { gap: 0 28px; padding: 0; }
 .store-shell .store-dashboard-request-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .store-shell .store-dashboard-request-heading > div { min-width: 0; }
 .store-shell .store-dashboard-request-heading strong { display: block; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
@@ -117,7 +118,7 @@
 .store-shell .store-dashboard-payouts .status-pill { max-width: 100%; white-space: normal; font-size: 11px; }
 .store-shell .store-dashboard .empty-state { display: grid; justify-items: center; gap: 16px; padding: 24px; }
 .store-shell .store-dashboard .empty-state p { margin: 0; }
-.store-shell .store-dashboard-relationship .nps-card { gap: 12px; margin: 0; padding: 0 20px 20px; border: 0; box-shadow: none; }
+.store-shell .store-dashboard-relationship .nps-card { gap: 12px; margin: 0; padding: 0 0 20px; border: 0; box-shadow: none; }
 .store-shell .store-dashboard-relationship .nps-scale { gap: 8px; margin-top: 16px; }
 .store-shell .store-dashboard-relationship .nps-scale span { min-width: 44px; min-height: 44px; }
 .store-shell .store-dashboard-relationship .nps-scale input:focus-visible + span { outline: 3px solid var(--brand); outline-offset: 3px; }
@@ -156,18 +157,18 @@
   .store-shell .store-dashboard-result-list { grid-template-columns: minmax(0, 1fr); }
   .store-shell .store-dashboard-section-heading { flex-wrap: wrap; gap: 12px; }
   .store-shell .store-dashboard .store-dashboard-metrics { gap: 12px; }
-  .store-shell .store-dashboard .metric-card { padding: 16px; min-height: 152px; }
+  .store-shell .store-dashboard .metric-card { padding: 14px 0 18px; }
   .store-shell .store-dashboard .metric-value { font-size: 26px; }
   .store-shell .store-dashboard .action-item { flex-direction: column; align-items: stretch; }
-  .store-shell .store-dashboard-chart { padding: 20px 16px; }
+  .store-shell .store-dashboard-chart { padding: 16px 0 0; }
   .store-shell .store-dashboard .panel-header { padding: 20px 16px; }
-  .store-shell .store-dashboard :is(.action-list, .store-dashboard-requests, .store-dashboard-payouts) { padding-right: 16px; padding-left: 16px; }
+  .store-shell .store-dashboard :is(.action-list, .store-dashboard-requests, .store-dashboard-payouts) { padding-right: 0; padding-left: 0; }
   .store-shell .store-dashboard-requests > li > .button-secondary { justify-self: stretch; }
   .store-shell .store-dashboard-more > summary { padding-inline: 16px; }
 }
 
 @media (max-width: 390px) {
-  .store-shell .store-dashboard .metric-card { min-height: 146px; padding: 12px; }
+  .store-shell .store-dashboard .metric-card { padding: 12px 0 16px; }
   .store-shell .store-dashboard .metric-value { font-size: 23px; }
   .store-shell .store-dashboard-request-data { grid-template-columns: minmax(0, 1fr); }
   .store-shell .store-dashboard-recent .panel-header { flex-wrap: wrap; }

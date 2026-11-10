@@ -22,7 +22,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Clientes</h1><p>Todos os clientes da rede, um por CPF, com compras, saldo em aberto e atraso.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Clientes</h1><p>Todos os clientes da rede, um por CPF, com compras, saldo em aberto e atraso.</p></div>
       {canExport && <a className="button-secondary" href={link({ pagina: "" }, "/operador/clientes/csv")}><Download size={14} /> Exportar CSV</a>}</div>
     <section className="panel">
       <form method="get" className="search-form pt-4" role="search">

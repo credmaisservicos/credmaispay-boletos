@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { storeCan } from "@/lib/store/permissions";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -60,6 +61,8 @@ function codeHash(applicationId: string, code: string) {
 async function storeApplication(applicationId: string) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["store_admin", "store_staff", "operator"].includes(context.membership.role)) redirect("/acesso-negado");
+  // Selling steps need the "vender" staff profile (the page hides them; this is the real check).
+  if (context.membership?.role !== "operator" && !storeCan(context.membership!, "vender")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(applicationId);
   if (!id.success) redirect("/inicio");
   // Access proven with the user session (RLS): only the store of the application or an operator reads it.

@@ -36,7 +36,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
     } catch { totals = null; }
   }
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Custos operacionais</h1><p>Despesas da CredMaisPay por competência e resultado após custos registrados.</p></div><Link href="/operador/tesouraria" className="button-secondary">Ver tesouraria</Link></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Custos operacionais</h1><p>Despesas da CredMaisPay por competência e resultado após custos registrados.</p></div><Link href="/operador/tesouraria" className="button-secondary">Ver tesouraria</Link></div>
     <form method="get" className="inline-actions mb-3"><label>Competência <input type="month" name="mes" defaultValue={month} required className="month-input" /></label><button className="button-secondary">Ver mês</button></form>
     {params.salvo && <div className="info-banner" role="status">Despesa salva.</div>}
     {params.erro && <ErrorNote>{params.erro === "preview" ? "Pré-visualização: registros não são gravados." : params.erro === "dados" ? "Confira competência, descrição e valor positivo com até duas casas decimais." : "Não foi possível salvar. Confira sua permissão e tente novamente."}</ErrorNote>}

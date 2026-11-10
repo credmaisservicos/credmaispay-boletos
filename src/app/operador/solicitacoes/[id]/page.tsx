@@ -190,6 +190,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <div className="inline-actions">{nextId && <Link href={analysisHref} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link><Link href={queueReturn} className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link></div>
     </div>
 
+    <nav className="chip-row" aria-label="Seções da solicitação">
+      {(!["submitted", "in_review"].includes(application.status) || canCredit) && <a className="filter-chip" href="#analise">Análise e decisão</a>}
+      <a className="filter-chip" href="#documentos">Documentos</a>
+      {sale && <a className="filter-chip" href="#venda">Venda</a>}
+      {sale && <a className="filter-chip" href="#cobranca">Cobrança</a>}
+      <a className="filter-chip" href="#historico">Histórico</a>
+    </nav>
     <StatusSteps status={application.status} />
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
@@ -266,7 +273,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
         </section>}
 
-        {sale && <section className="detail-card">
+        {sale && <section className="detail-card" id="venda">
           <h2>Parcelas e boletos</h2><p>Os boletos são emitidos em nome da CredMaisPay. Registre aqui o link e a linha digitável de cada parcela emitida.</p>
           <div className="overflow-x-auto"><table className="installment-table min-w-[760px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
@@ -327,8 +334,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
-        {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card">
+        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
+        {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
         </section>}
@@ -378,7 +385,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             : <ol className="timeline">{((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).map((row, index) => <li key={`${row.accessed_at}-${index}`}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}</ol>}
         </section>
 
-        <section className="detail-card">
+        <section className="detail-card" id="historico">
           <h2>Histórico de atividade</h2><p>Eventos da solicitação para auditoria.</p>
           {(audit ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado.</p>}
           <ol className="timeline">{(audit ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>

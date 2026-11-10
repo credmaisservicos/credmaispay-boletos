@@ -67,7 +67,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
   </li>;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas e resultados</p><h1>Equipe de rua</h1><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Equipe de rua</h1><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
@@ -86,6 +86,11 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
         {coordinators.map((coordinator) => <div key={coordinator.id} className="mb-3">
           <ul className="action-list">{row(coordinator)}{agents.filter((agent) => agent.coordinator_id === coordinator.id).map(row)}</ul>
         </div>)}
+        {/* Sellers whose coordinator is missing still count in the totals, so they must be listed too. */}
+        {agents.some((agent) => agent.kind !== "coordinator" && !coordinators.some((item) => item.id === agent.coordinator_id)) && <div className="mb-3">
+          <h3 className="ranking-title">Sem coordenador</h3>
+          <ul className="action-list">{agents.filter((agent) => agent.kind !== "coordinator" && !coordinators.some((item) => item.id === agent.coordinator_id)).map(row)}</ul>
+        </div>}
       </section>
 
       {canAdmin ? <section className="detail-card">

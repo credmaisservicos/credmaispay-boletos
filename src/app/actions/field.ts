@@ -103,7 +103,10 @@ export async function saveFieldAgent(formData: FormData) {
   const override = percentBps(field(formData, "override").replace("%", ""));
   const name = field(formData, "full_name");
   const coordinator = field(formData, "coordinator_id");
+  // Validated with everything else, before anything is saved (it used to be checked after the agent was written).
+  const sellerRate = kind.success && kind.data === "coordinator" ? percentBps(field(formData, "seller_rate").replace("%", "")) : 0;
   if (!kind.success || !Number.isFinite(rate) || rate > 3000 || !Number.isFinite(override) || override > 3000 || name.length < 3 || name.length > 120
+    || !Number.isFinite(sellerRate) || sellerRate > 3000
     || (kind.data === "seller" && !z.uuid().safeParse(coordinator).success)) redirect("/operador/rua?erro=dados");
   let userId = field(formData, "user_id");
   if (!z.uuid().safeParse(userId).success) {
@@ -122,8 +125,6 @@ export async function saveFieldAgent(formData: FormData) {
   });
   if (error) redirect(`/operador/rua?erro=${error.message.includes("explicit reassignment") ? "transferencia" : error.message.includes("another panel") ? "outro-painel" : error.message.includes("team change") ? "equipe" : "salvar"}`);
   if (kind.data === "coordinator") {
-    const sellerRate = percentBps(field(formData, "seller_rate").replace("%", ""));
-    if (!Number.isFinite(sellerRate) || sellerRate > 3000) redirect("/operador/rua?erro=dados");
     const { error: rateError } = await context.client.rpc("set_field_seller_rate", { p_coordinator_id: userId, p_rate_bps: sellerRate });
     if (rateError) redirect("/operador/rua?erro=salvar");
   }

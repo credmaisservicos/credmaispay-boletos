@@ -3,7 +3,6 @@ import { requireRole } from "@/lib/auth/access";
 import { fieldGoalMonth } from "@/lib/field-goal-results.mjs";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
-import { FieldModuleNav } from "../oportunidades/customer-field-modules-ui";
 
 type Commission={id:string;sale_id:string;agent_id:string;agent_name:string;kind:string;base_cents:number;rate_bps:number;amount_cents:number;status:string;created_at:string;paid_at:string|null};
 type Statement={count:number;pending_cents:number;paid_cents:number;cancelled_cents:number;items:Commission[];agents:{id:string;name:string}[]};
@@ -17,7 +16,7 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
   const {data,error}=await client.rpc("field_commission_statement",{p_month:`${month}-01`,p_page:page,p_status:status,p_agent:agent||null});
   const result=!error&&data ? data as Statement : null;
   const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,situacao:status,pessoa:agent,pagina:String(next)})}`;
-  return <><h1 className="capp-title">Extrato de comissões</h1><FieldModuleNav/>
+  return <><h1 className="capp-title">Extrato de comissões</h1>
     <p className="capp-muted">Competência pela data de geração da comissão, no horário de Brasília. Taxa e base são as gravadas na venda. A situação paga é o registro interno; esta tela não confirma uma transferência bancária nem realiza pagamentos.</p>
     <form method="get" className="capp-card capp-form">
       <label htmlFor="commission-month">Mês de geração</label><input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required/>

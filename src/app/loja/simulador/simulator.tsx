@@ -18,8 +18,8 @@ const COUNTS: Record<PaymentFrequency, number[]> = {
 export type SimProduct = { id: string; name: string; price_cents: number; entry_cents: number; payment_frequency: string };
 
 /** Quick simulation with the current default rates (the analyst may approve different terms). */
-export function Simulator({ rates, commissionRateBps, storeName, products, initial, maxInstallments = 12, customerId }: {
-  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[]; maxInstallments?: number; customerId?: string;
+export function Simulator({ rates, commissionRateBps, storeName, products, initial, maxInstallments = 12, customerId, customerPhone }: {
+  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[]; maxInstallments?: number; customerId?: string; customerPhone?: string;
   initial: { amount?: string; entry?: string; frequency?: string };
 }) {
   const startFrequency = PAYMENT_FREQUENCIES.includes(initial.frequency as PaymentFrequency) ? initial.frequency as PaymentFrequency : "monthly";
@@ -32,7 +32,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const table = useMemo(() => valid ? COUNTS[frequency].filter((count) => count <= maxInstallments).map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
     [valid, saleCents, entryCents, frequency, rates, maxInstallments]);
   const storeReceives = valid ? saleCents - Math.round(saleCents * commissionRateBps / 10000) : 0;
-  const prefill = (count: number) => `/loja/solicitacoes/nova?valor=${(saleCents / 100).toFixed(2)}&entrada=${(entryCents / 100).toFixed(2)}&parcelas=${count}&frequencia=${frequency}${customerId ? `&cliente=${customerId}` : ""}`;
+  const prefill = (count: number) => `/loja/solicitacoes/nova?valor=${(saleCents / 100).toFixed(2)}&entrada=${(entryCents / 100).toFixed(2)}&parcelas=${count}&frequencia=${frequency}${customerId ? `&cliente=${customerId}` : ""}${product ? `&produto=${product}` : ""}`;
   const unit = frequency === "monthly" ? "por mês" : frequency === "weekly" ? "por semana" : "a cada 15 dias";
   const whatsapp = valid ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:\nValor: ${money.format(saleCents / 100)}${entryCents ? ` (entrada de ${money.format(entryCents / 100)})` : ""}\n${table.map((row) => `${row.count}x de ${money.format(row.installmentCents / 100)} ${unit}`).join("\n")}\nÉ só uma simulação: as condições finais saem depois da análise de crédito.` : "";
 
@@ -61,7 +61,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
     </section>
     <section className="panel">
       <div className="panel-header"><div><h2>Parcelas possíveis</h2><p>Estimativa. A CredMaisPay pode aprovar condições diferentes.</p></div>
-        {valid && <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Mandar ao cliente</a>}</div>
+        {valid && <a className="button-secondary" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Mandar ao cliente</a>}</div>
       {valid && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[420px]" aria-live="polite">
         <thead><tr><th>Parcelas</th><th>Valor da parcela</th><th>Total a prazo</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
         <tbody>{table.map((row) => <tr key={row.count}><td>{row.count}x</td><td className="font-bold">{money.format(row.installmentCents / 100)} <small className="text-muted">{unit}</small></td><td>{money.format((row.totalCents + entryCents) / 100)}</td>

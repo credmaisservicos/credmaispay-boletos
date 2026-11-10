@@ -29,10 +29,11 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
   const result = (data ?? { counts: {}, total: 0, rows: [] }) as Result;
   const pages = Math.max(1, Math.ceil(Number(result.total) / PAGE));
   const canGrant = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canConfigure = operatorCan(membership.operator_role ?? "admin", "admin");
   const hrefFor = (next: { filtro?: string; pagina?: number }) => `/operador/indicacoes?filtro=${next.filtro ?? filter}${next.pagina && next.pagina > 1 ? `&pagina=${next.pagina}` : ""}`;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Indique e ganhe</h1><p>Clientes que indicaram amigos pelo app. A indicação vale quando o indicado faz a primeira compra no crediário; depois de dar o benefício, marque aqui. <Link className="table-link action-control" href="/operador/configuracoes/indicacoes">Configurar</Link></p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Indique e ganhe</h1><p>Clientes que indicaram amigos pelo app. A indicação vale quando o indicado faz a primeira compra no crediário; depois de dar o benefício, marque aqui. {canConfigure && <Link className="table-link action-control" href="/operador/configuracoes/indicacoes">Configurar</Link>}</p></div></div>
     {params.erro && <ErrorNote>Não foi possível atualizar a indicação. Só indicações que já viraram compra podem receber o benefício.</ErrorNote>}
     {params.salvo === "recompensada" && <div className="info-banner" role="status">Benefício marcado como concedido.</div>}
     {params.salvo === "cancelada" && <div className="info-banner" role="status">Indicação cancelada.</div>}

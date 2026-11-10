@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
@@ -362,7 +363,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
 
 export async function completeSale(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/acesso-negado");
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vender")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
   const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
   if (!id.success || !firstDue.success || !context.membership.store_id) redirect(id.success ? `/loja/solicitacoes/${id.data}?erro=venda` : "/loja/solicitacoes");

@@ -18,7 +18,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
 
   return <>
     <div className="page-heading settings-page-heading"><div>
-      <p className="eyebrow">Sua plataforma</p>
+      <p className="eyebrow">Sistema</p>
       <h1>Configurações</h1>
       <p>Tudo no seu lugar. Escolha uma seção para consultar ou ajustar as regras da plataforma.</p>
     </div></div>

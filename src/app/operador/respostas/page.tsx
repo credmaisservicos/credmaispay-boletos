@@ -10,7 +10,7 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
   const params = await searchParams;
   const { data, error } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Atendimento</p><h1>Respostas prontas</h1><p>Textos que você usa sempre. Aparecem num seletor na conversa da solicitação, no atendimento ao cliente e no suporte das lojas.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Respostas prontas</h1><p>Textos que você usa sempre. Aparecem num seletor na conversa da solicitação, no atendimento ao cliente e no suporte das lojas.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Resposta salva.</div>}
     {params.excluido && <div className="info-banner" role="status">Resposta excluída.</div>}
     {params.erro === "excluir" && <ErrorNote>Não foi possível excluir esta resposta. Atualize a página e tente de novo.</ErrorNote>}

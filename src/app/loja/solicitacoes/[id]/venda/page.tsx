@@ -14,8 +14,8 @@ import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, isFutureInstant, todayInBrazil } from "@/lib/ui/labels";
 
 const ENTRY_ERRORS: Record<string, string> = {
-  "entrada-not_configured": "A integração com o banco CredMaisPay ainda não está configurada no servidor.",
-  "entrada-failed": "O banco não gerou o Pix da entrada. Tente novamente em instantes.",
+  "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
+  "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
 

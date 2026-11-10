@@ -22,7 +22,7 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
   const { data, error } = await client.from("customer_announcements").select("id, title, body, tone, visible_from, visible_until, created_at").order("visible_from", { ascending: false }).limit(100);
   const now = new Date().toISOString();
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Clientes</p><h1>Avisos no app do cliente</h1><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Avisos no app do cliente</h1><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p></div></div>
     {params.duplicado && <div className="info-banner" role="status">Novo aviso agendado.</div>}
     {params.criado && <div className="info-banner" role="status">Aviso publicado.</div>}
     {params.removido && <div className="info-banner" role="status">Aviso removido.</div>}

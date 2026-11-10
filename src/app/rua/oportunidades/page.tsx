@@ -4,13 +4,13 @@ import { loadFieldModules, FIELD_STAGES } from "@/lib/customer-field-modules-dat
 import { fieldHref } from "@/lib/commercial-alerts.mjs";
 import { FieldAlertSummary } from "@/components/commercial-alerts";
 import { FieldListFilters, FieldListPagination, FieldContactHistory } from "@/components/commercial-alerts-field";
-import { FieldModuleNav, FieldModuleFeedback, OpportunityForm } from "./customer-field-modules-ui";
+import { FieldModuleFeedback, OpportunityForm } from "./customer-field-modules-ui";
 export default async function Opportunities({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const params=await searchParams;
  const {panel,stores,filters}=await loadFieldModules(undefined,params);
  if(!panel||!stores) return <section className="capp-card"><p role="alert">Não foi possível carregar as oportunidades. Tente novamente.</p></section>;
  const rows=panel.focused&&!panel.opportunities.some(o=>o.id===panel.focused!.id)?[panel.focused,...panel.opportunities]:panel.opportunities;
- return <><h1 className="capp-title">Oportunidades</h1><FieldModuleNav/><p className="capp-muted">Registre contatos comerciais e encaminhe a ficha com autorização do cliente. A situação do contato não aprova crédito nem registra venda.</p><FieldModuleFeedback error={params.erro} saved={params.salvo}/>
+ return <><h1 className="capp-title">Oportunidades</h1><p className="capp-muted">Registre contatos comerciais e encaminhe a ficha com autorização do cliente. A situação do contato não aprova crédito nem registra venda.</p><FieldModuleFeedback error={params.erro} saved={params.salvo}/>
  <ModuleExportLink area="rua" module="oportunidades" params={params}/><FieldAlertSummary alerts={panel.alerts}/><FieldListFilters filters={filters} panel={panel}/><FieldContactHistory filters={filters} panel={panel} path="/rua/oportunidades"/>
  <details className="capp-card"><summary className="disclosure-button">Cadastrar oportunidade</summary>{stores.length?<OpportunityForm panel={panel} stores={stores}/>:<p className="capp-empty">Nenhuma loja parceira ativa disponível.</p>}</details>
  <section className="capp-section"><h2>Carteira acessível</h2><p className="capp-muted">{panel.count} registro(s) encontrados; 25 por página. A carteira permanece na equipe de origem.</p>

@@ -2,6 +2,7 @@ import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/ope
 import { ActionMenu } from "@/components/action-menu";
 import { correctLgpdRequest } from "@/app/actions/admin-management";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
+import Link from "next/link";
 import { Download, ShieldCheck } from "lucide-react";
 import { createLgpdRequest, resolveLgpdRequest } from "@/app/actions/operator-tools";
 import { anonymizeCustomer } from "@/app/actions/compliance";
@@ -25,6 +26,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
   const filter = params.filtro === "todos" ? "todos" : "abertos";
   let query = client.from("lgpd_requests").select("id, cpf, kind, channel, note, status, resolution, created_at, resolved_at, source, due_on").limit(200);
   // Open requests: closest legal deadline first.
+  if (cpf.length === 11) query = query.eq("cpf", cpf);
   query = filter === "abertos" ? query.eq("status", "open").order("due_on", { ascending: true }) : query.order("created_at", { ascending: false });
   const [{ data, error }, { data: settings }] = await Promise.all([query, client.from("platform_settings").select("lgpd_retention_years").eq("singleton", true).maybeSingle()]);
   const requestIds = (data ?? []).map(row => row.id);
@@ -39,7 +41,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
   };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Privacidade</p><h1>Pedidos do titular (LGPD)</h1><p>Registre pedidos de acesso, correção, exclusão ou portabilidade, exporte os dados do CPF e anote a resposta. O prazo de resposta da LGPD é de até 15 dias.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Pedidos do titular (LGPD)</h1><p>Registre pedidos de acesso, correção, exclusão ou portabilidade, exporte os dados do CPF e anote a resposta. O prazo de resposta da LGPD é de até 15 dias.</p></div></div>
     {params.reaberto && <div className="info-banner" role="status">Pedido reaberto com o prazo inicial e as respostas anteriores preservados.</div>}
     {params.corrigido && <div className="info-banner" role="status">Registro corrigido. A versão anterior está no histórico.</div>}
     {params.registrado && <div className="info-banner" role="status">Pedido registrado.</div>}
@@ -70,7 +72,8 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         <p className="status-explainer">Exclusão: dados de contratos e pagamentos precisam ser guardados pelo prazo legal (ex.: 5 anos do Código Civil e obrigações fiscais). Nesses casos, registre o pedido e responda informando a base legal da retenção.</p>
       </section>
     </div>
-    <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: "/operador/lgpd" }, { key: "todos", label: "Todos", href: "/operador/lgpd?filtro=todos" }]} />
+    <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: `/operador/lgpd${cpf ? `?cpf=${cpf}` : ""}` }, { key: "todos", label: "Todos", href: `/operador/lgpd?${new URLSearchParams({ filtro: "todos", ...(cpf ? { cpf } : {}) })}` }]} />
+    {cpf.length === 11 && <p className="form-microcopy">Lista filtrada pelo CPF {formatCpf(cpf)}. <Link className="table-link" href={`/operador/lgpd${filter === "todos" ? "?filtro=todos" : ""}`}>Ver todos os CPFs</Link></p>}
     {(data ?? []).length === 200 && <p className="form-microcopy">Mostrando os 200 {filter === "abertos" ? "pedidos com prazo mais próximo" : "pedidos mais recentes"}.</p>}
     {error ? null : (data ?? []).length === 0 ? <p className="empty-state">{filter === "abertos" ? "Nenhum pedido em aberto. Quando o titular pedir algo, registre acima." : "Nenhum pedido registrado."}</p> : <div className="grid gap-3">{(data ?? []).map((row) => <section key={row.id} className="detail-card">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>{KINDS[row.kind] ?? row.kind} · CPF {formatCpf(row.cpf)}</h2><p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)} · {row.source === "cliente" ? "pelo cliente (app)" : "pelo operador"}{row.channel ? ` · ${row.channel}` : ""} · prazo {formatDay(row.due_on)}</p></div>

@@ -6,6 +6,7 @@ import { manageScheduledNotification } from "@/app/actions/financial-management"
 import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -28,7 +29,7 @@ const FILTERS = [
   { key: "todas", label: "Todas", statuses: null },
 ] as { key: string; label: string; statuses: string[] | null }[];
 
-export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; q?: string }> }) {
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; q?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const today = todayInBrazil();
@@ -73,15 +74,19 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     const sale = sales.get(targetOf(job)?.sale_id ?? "");
     return [sale?.customerName, sale?.protocol, storeName.get(job.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
   }) : all;
+  const pageSize = 50;
+  const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
   const countOf = (status: string) => counts[status] ?? 0;
   const hrefFor = (key: string) => {
     const search = new URLSearchParams({ filtro: key });
     if (rawQuery) search.set("q", rawQuery);
     return `/operador/cobrancas/lembretes?${search}`;
   };
+  const pageHref = (target: number) => `${hrefFor(filter.key)}${target > 1 ? `&pagina=${target}` : ""}`;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Avisos automáticos de cobrança</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Configurações). Falhas podem ser reagendadas manualmente.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Avisos automáticos</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Configurações). Falhas podem ser reagendadas manualmente.</p></div></div>
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}
 
@@ -93,7 +98,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Fila de lembretes</h2><p>{filter.label} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{rows.length}</span></div>
+      <div className="panel-header"><div><h2>Fila de avisos</h2><p>{filter.label} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{rows.length}</span></div>
       <form method="get" className="search-form" role="search">
         <input type="hidden" name="filtro" value={filter.key} />
         <label className="screen-reader-only" htmlFor="billing-search">Buscar cliente, protocolo ou loja</label>
@@ -104,7 +109,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       {error && <ErrorNote retry>Não foi possível carregar a fila de lembretes.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">Nenhum envio neste filtro.</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="installment-table min-w-[1100px]"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Tipo</th><th>Canal</th><th>Agendado</th><th>Situação</th><th>Detalhe</th><th>Carnê</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
-        {rows.map((job) => {
+        {pageRows.map((job) => {
           const installment = targetOf(job);
           const sale = sales.get(installment?.sale_id ?? "");
           const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
@@ -130,6 +135,8 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           </tr>;
         })}
       </tbody></table></div>}
+      <ListPagination page={page} count={rows.length} pageSize={pageSize} href={pageHref} label="Páginas dos avisos" />
+      {all.length >= 500 && <p className="page-footnote">A fila mostra os 500 envios mais recentes deste filtro e a busca vale só para eles.</p>}
     </section>
     <p className="page-footnote">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>
   </div>;

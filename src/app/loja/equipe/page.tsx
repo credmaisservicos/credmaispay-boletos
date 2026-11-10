@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   reenvio: "Só é possível reenviar o convite para funcionários ativos que ainda não entraram.",
   sessoes: "Não foi possível encerrar as sessões desta pessoa.",
   nome: "Use um nome de 2 a 80 letras.",
+  visibilidade: "Não foi possível alterar a visibilidade das solicitações. Tente novamente.",
   perfil: "O convite foi enviado, mas não foi possível salvar o perfil ou o nome. Ajuste na lista abaixo.",
 };
 
@@ -57,7 +58,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   };
 
   return <div className="page-content store-list-page store-team">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
       <div className="inline-actions"><Link className="button-primary" href="#convidar"><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</Link><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={16} aria-hidden="true" /> Desempenho</Link><Link className="button-secondary" href="#permissoes">Permissões</Link></div></div>
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}

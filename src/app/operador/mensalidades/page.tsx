@@ -25,7 +25,7 @@ const MESSAGES: Record<string, string> = {
   boleto: "Não foi possível registrar o boleto. Confira o link HTTPS.",
   baixa: "Não foi possível dar baixa. Confira a data (até hoje).",
   cancelamento: "Não foi possível cancelar. Informe o motivo.",
-  "pix-not_configured": "A integração com o banco CredMaisPay ainda não está configurada.",
+  "pix-not_configured": "A integração com o Asaas ainda não está configurada.",
   "pix-failed": "O banco não gerou o Pix. Tente novamente.",
   "pix-not_open": "Esta mensalidade não está mais em aberto.",
   reabrir: "Não foi possível reabrir. Informe o motivo; só mensalidade com baixa manual pode ser reaberta (pagamento pelo banco não).",
@@ -62,7 +62,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const message = params.erro ? MESSAGES[params.erro] : undefined;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Configurações.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Configurações.</p></div></div>
     {params.pix && <div className="info-banner" role="status">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
     {params.boleto && <div className="info-banner" role="status">Boleto registrado na mensalidade.</div>}
     {params.baixa && <div className="info-banner" role="status">Mensalidade marcada como paga.</div>}
@@ -95,16 +95,16 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
           return <tr key={fee.id} className={overdue ? "is-priority" : ""}>
             <td><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link>
               <small className="md:!hidden">{feeTitle(fee.kind, fee.reference_month)} · <strong>{formatCents(Number(fee.amount_cents))}</strong> · vence {formatDay(fee.due_on)} · {overdue ? "Em atraso" : status.label}</small>
-              {fee.status === "open" && <form action={createStoreFeeCharge} className="md:!hidden !mt-1.5"><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}</td>
+              {fee.status === "open" && canFinance && <form action={createStoreFeeCharge} className="md:!hidden !mt-1.5"><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}</td>
             <td>{feeTitle(fee.kind, fee.reference_month)}</td>
             <td className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td className={overdue ? "font-semibold text-[var(--bad)]" : ""}>{formatDay(fee.due_on)}</td>
             <td><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span>{fee.paid_method && <small>{fee.paid_method === "bank" ? "Pago via banco" : "Baixa manual"}</small>}{fee.note && <small>{fee.note}</small>}</td>
             <td>
-              {fee.status === "open" && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}
-              {fee.boleto_url ? <><a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a>{canFinance && fee.status === "open" && <AsaasBoletoForm kind="fee" id={fee.id} />}</> : fee.status === "open" && <>{canFinance && <AsaasBoletoForm kind="fee" id={fee.id} />}<details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details></>}
+              {fee.status === "open" && canFinance && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><button className="button-secondary !min-h-8 !px-3" type="submit"><QrCode size={13} /> {fee.charge_id ? "Gerar novo Pix" : "Gerar Pix"}</button></form>}
+              {fee.boleto_url ? <><a className="table-link" href={fee.boleto_url} target="_blank" rel="noreferrer">Boleto</a>{canFinance && fee.status === "open" && <AsaasBoletoForm kind="fee" id={fee.id} />}</> : fee.status === "open" && canFinance && <><AsaasBoletoForm kind="fee" id={fee.id} /><details className="boleto-details mt-1"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerStoreFeeBoleto} className="boleto-form"><input type="hidden" name="fee_id" value={fee.id} /><label>Link HTTPS<input name="boleto_url" type="url" pattern="https://.*" required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-9" type="submit">Salvar</button></form></details></>}
             </td>
-            <td>{fee.status === "open" ? <div className="grid gap-1">
+            <td>{fee.status === "open" && canFinance ? <div className="grid gap-1">
               {canFinance && <ActionMenu>
                 {fee.boleto_url && <BoletoCorrection kind="fee" id={fee.id} url={fee.boleto_url} line={fee.digitable_line} />}
                 {fee.charge_id || fee.boleto_url || fee.charge_requested_at ? <p className="form-microcopy">Valor e vencimento exigem substituição da cobrança: confira a emissão e o cancelamento no banco com o financeiro antes de gerar outra fatura. Não alteramos uma cobrança emitida por aqui.</p> : <FinancialForm action={correctOpenFee} hidden={{ id: fee.id, previous_amount: String(fee.amount_cents), previous_due_on: fee.due_on }} label="Corrigir valor ou vencimento" warning="Corrige esta fatura aberta sem cobrança emitida. Os valores anteriores ficam na auditoria. Pode afetar o prazo de bloqueio por setup em atraso." confirmLabel="Conferi os dados e confirmo a correção da fatura">

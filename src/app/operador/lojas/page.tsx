@@ -66,7 +66,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   };
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a><Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link></div></div>
+      <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a>{canReviewSignups && <Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link>}</div></div>
       {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
       {canReviewSignups && <section className="panel store-signup-entry" aria-labelledby="store-signups-heading">
         <div className="panel-header">
@@ -95,7 +95,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           </form>
           {incomplete > 0 && filter.key !== "incompleto" && <div className="info-banner" role="status">{incomplete === 1 ? "1 loja está com o cadastro incompleto." : `${incomplete} lojas estão com o cadastro incompleto.`} <Link className="table-link action-control" href={hrefFor("incompleto")}>Ver quais</Link></div>}
           <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
-          {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda. <Link className="table-link action-control" href="/operador/lojas/nova">Cadastrar loja</Link></p>}
+          {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda.{canReviewSignups && <> <Link className="table-link action-control" href="/operador/lojas/nova">Cadastrar loja</Link></>}</p>}
           {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
           <div className="store-list">
             {visible.map((store) => {

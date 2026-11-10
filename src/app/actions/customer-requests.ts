@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { listReturnQuery } from "@/lib/operator/list-return";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 
 /** Operator answers a customer request; the customer is told by WhatsApp and e-mail. */
@@ -22,5 +23,6 @@ export async function answerCustomerRequest(formData: FormData) {
   const sent = await sendCustomerMessage({ phone: customer.phone, email: customer.email, whatsappText: text, emailSubject: "Resposta da CredMaisPay ao seu pedido", emailText, emailTitle: "Resposta ao seu pedido", emailButton: "Abrir o app", idempotencyKey: `credmaispay-request-${id.data}-${Date.now()}` });
   revalidatePath("/operador/atendimentos");
   // The answer is saved and shown in the app either way; say when no WhatsApp/e-mail went out.
-  redirect(`/operador/atendimentos?respondido=${sent.whatsapp || sent.email ? "1" : "app"}`);
+  const back = listReturnQuery(formData);
+  redirect(`/operador/atendimentos?respondido=${sent.whatsapp || sent.email ? "1" : "app"}${back ? `&${back}` : ""}`);
 }

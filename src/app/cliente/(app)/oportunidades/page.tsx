@@ -9,6 +9,7 @@ import { StoreModuleTerms } from "@/components/store-modules-forms";
 import { INTEREST_STAGES, validateStoreTerms, type StoreInterest } from "@/lib/store-modules";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { BackToAccount } from "../back-to-account";
 
 type Partner = { id: string; name: string; city: string | null; state: string | null; max_installments: number };
 export default async function CustomerInterestsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
@@ -21,7 +22,7 @@ export default async function CustomerInterestsPage({ searchParams }: { searchPa
   const interests=interestPage?.items??null;
   const simulation = { amountCents: parseMoneyCents(params.valor ?? ""), entryCents: parseMoneyCents(params.entrada ?? ""), count: Number(params.parcelas), frequency: params.frequencia ?? "", today: todayInBrazil() };
   const initial = validateStoreTerms(simulation) === null ? { amount_cents: simulation.amountCents, entry_cents: simulation.entryCents, installment_count: simulation.count, payment_frequency: simulation.frequency } : undefined;
-  return <><h1 className="capp-title">Minha próxima compra</h1><p className="capp-muted">Salve o que deseja comprar e envie seu interesse a uma loja parceira. A loja combina os próximos passos com você.</p>
+  return <><BackToAccount /><h1 className="capp-title">Minha próxima compra</h1><p className="capp-muted">Salve o que deseja comprar e envie seu interesse a uma loja parceira. A loja combina os próximos passos com você.</p>
     {params.salvo && <p className="capp-toast is-good" role="status">Intenção atualizada. Acompanhe a situação abaixo.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível salvar. Confira os valores, o contato e o limite de parcelas da loja e tente novamente.</p>}
     {(stores === null || interests === null) && <p className="capp-toast is-bad" role="alert">Não foi possível carregar suas intenções ou lojas parceiras. Tente novamente. O modo de demonstração não salva interesses.</p>}

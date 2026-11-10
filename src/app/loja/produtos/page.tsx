@@ -33,7 +33,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const categoryFilter = (params.categoria ?? "").slice(0, 80);
   const [{ data: settings, error: settingsError }, { data, error }, { data: variantRows, error: variantError }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
-    client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand").order("active", { ascending: false }).order("name").limit(300),
+    client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand, barcode").order("active", { ascending: false }).order("name").limit(300),
     // Every variant, page by page (the API caps a response at 1000 rows).
     selectAllPages((from, to) => client.from("product_variants").select("product_id, stock_qty").eq("active", true).order("id").range(from, to)),
   ]);
@@ -49,13 +49,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   // Products with variants: the stock is the sum of the active variants.
   const variantStock = new Map<string, number>();
   for (const row of variantRows ?? []) variantStock.set(row.product_id, (variantStock.get(row.product_id) ?? 0) + Number(row.stock_qty));
-  const all = ((data ?? []) as (Product & { sku: string | null; brand: string | null })[]).map((product) => ({ ...product, stock: variantStock.get(product.id) ?? Number(product.stock_qty) }));
+  const all = ((data ?? []) as (Product & { sku: string | null; brand: string | null; barcode: string | null })[]).map((product) => ({ ...product, stock: variantStock.get(product.id) ?? Number(product.stock_qty) }));
   const isLow = (product: (typeof all)[number]) => product.active && product.track_stock && product.stock <= product.min_stock;
   const categories = [...new Set(all.map((product) => product.category).filter((value): value is string => Boolean(value)))].sort();
   const filteredProducts = all.filter((product) => (filter === "inativos" ? !product.active : filter === "todos" || product.active)
     && (filter !== "produtos" || product.kind === "product") && (filter !== "servicos" || product.kind === "service") && (filter !== "baixo" || isLow(product))
     && (!categoryFilter || product.category === categoryFilter)
-    && (!query || [product.name, product.sku, product.brand, product.category].some((value) => value?.toLowerCase().includes(query))));
+    && (!query || [product.name, product.sku, product.brand, product.category, product.barcode].some((value) => value?.toLowerCase().includes(query))));
   const order = ["preco-menor", "preco-maior", "estoque"].includes(params.ordem ?? "") ? params.ordem! : "nome";
   const stockFilterUnavailable = Boolean(variantError && filter === "baixo");
   const sorted = (stockFilterUnavailable ? [] : [...filteredProducts]).sort((a, b) => order === "preco-menor" ? Number(a.price_cents) - Number(b.price_cents)
@@ -79,7 +79,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   ];
 
   return <div className="page-content store-list-page store-catalog">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Produtos e planos</h1><p>Cadastre o que você vende, com fotos, características e estoque. Em &quot;Vender este&quot;, a proposta da nova solicitação já vem preenchida.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Produtos e planos</h1><p>Cadastre o que você vende, com fotos, características e estoque. Em &quot;Vender este&quot;, a proposta da nova solicitação já vem preenchida.</p></div>
       {canEdit && <Link className="button-primary" href="/loja/produtos/novo"><Plus size={14} /> Novo produto ou serviço</Link>}</div>
     {params.salvo && <div className="info-banner" role="status">Produto salvo.</div>}
     {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
@@ -95,7 +95,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     </div>
     <form className="search-form" method="get" role="search" action="/loja/produtos">
       {filter !== "todos" && <input type="hidden" name="f" value={filter} />}
-      <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca" maxLength={80} /></div>
+      <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /></div>
       {categories.length > 0 && <div className="form-field"><label htmlFor="categoria">Categoria</label><select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></div>}
       <label className="store-filter-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option></select></label>
       <button className="button-secondary" type="submit">Filtrar</button>

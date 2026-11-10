@@ -15,7 +15,7 @@ export default async function DemoLinkPage({ searchParams }: { searchParams: Pro
   const message = url ? `Olá! Veja como funciona o crediário CredMaisPay para a sua loja. É uma demonstração com dados fictícios: ${url}` : "";
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas e resultados</p><h1>Link de demonstração</h1><p>Mande para uma loja interessada. O link abre o painel da loja com dados simulados: vendas, clientes, fichas, parcelas e repasses fictícios. Nada pode ser salvo e nenhum dado real aparece.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Link de demonstração</h1><p>Mande para uma loja interessada. O link abre o painel da loja com dados simulados: vendas, clientes, fichas, parcelas e repasses fictícios. Nada pode ser salvo e nenhum dado real aparece.</p></div></div>
     {params.erro && <div className="form-error mb-4" role="alert">Não foi possível gerar o link agora.</div>}
 
     <div className="detail-main">

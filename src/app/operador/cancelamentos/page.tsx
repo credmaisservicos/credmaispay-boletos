@@ -31,7 +31,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const saleById = new Map(sales.map((row) => [row.id, row]));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Cancelamentos e devoluções</h1><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cancelamentos e devoluções</h1><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p></div></div>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : "Não foi possível registrar a decisão."}</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo dos pedidos">

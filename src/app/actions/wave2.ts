@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
@@ -55,6 +56,7 @@ export async function saveStoreCustomerTags(formData: FormData) {
 // ---- Store: delivery data and transfer ----------------------------------------------------------
 export async function saveDelivery(formData: FormData) {
   const context = await store();
+  if (!storeCan(context.membership!, "vender")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const back = safeBack(field(formData, "back"), "/loja/solicitacoes");
   if (!saleId.success) redirect(back);

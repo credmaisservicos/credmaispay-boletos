@@ -63,6 +63,31 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   // Several overdue installments can be paid with one Pix (total computed by the database when it is generated).
   const overdue = purchase.status === "active" ? purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated && item.due_on < overview.today) : [];
 
+  const contractPending = purchase.contract?.status === "pending";
+  const contractBlock = purchase.contract && <details className="capp-card capp-fold" id="contrato" open={purchase.contract.status === "pending"}>
+        <summary><FileSignature size={18} aria-hidden /><span>Contrato</span>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}<ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
+        {purchase.contract.status === "accepted"
+          ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at!))}.</p>
+          : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+        {!contractText?.body && <p className="capp-muted" role="status">Não foi possível carregar o contrato agora. Atualize a página para tentar novamente.</p>}
+        {contractText?.body && <>
+        <div className="capp-contract-summary">
+          <p><strong>Resumo em linguagem simples</strong></p>
+          <ul className="capp-bullets">
+            <li>Você comprou {purchase.product} na {purchase.store} por <span className="sensitive-value">{money(purchase.sale_amount_cents)}</span>{purchase.entry_cents > 0 && <>, com entrada de <span className="sensitive-value">{money(purchase.entry_cents)}</span></>}.</li>
+            <li>O restante foi dividido em {purchase.installment_count} parcelas, somando <span className="sensitive-value">{money(purchase.total_installments_cents)}</span>.</li>
+            <li>O acréscimo total é de <span className="sensitive-value">{money(Math.max(0, purchase.total_installments_cents - (purchase.sale_amount_cents - purchase.entry_cents)))}</span>. O contrato mostra a taxa mensal e o CET (custo efetivo total, que soma tudo o que você paga a mais).</li>
+            <li>Se atrasar, há multa e juros de mora previstos no contrato. Você pode pagar adiantado a qualquer momento.</li>
+            <li>Os boletos são da CredMaisPay, que administra o crediário. Dúvidas: Atendimento.</li>
+          </ul>
+        </div>
+        {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
+        <details className="capp-details"><summary className="disclosure-button">Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
+        <ListenContract text={contractText.body} />
+        <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
+        </>}
+      </div></details>;
+
   const pendingCards = open.map((item, index) => <PayCard key={item.key} title={item.label} subtitle={index === 0 ? "Próximo pagamento" : undefined}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
@@ -94,29 +119,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       {pendingCards[0]}
     </section>}
 
-    {purchase.contract && <details className="capp-card capp-fold" id="contrato" open={purchase.contract.status === "pending"}>
-      <summary><FileSignature size={18} aria-hidden /><span>Contrato</span>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}<ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
-      {purchase.contract.status === "accepted"
-        ? <p className="capp-muted"><CheckCircle2 size={14} className="inline" /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at!))}.</p>
-        : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
-      {!contractText?.body && <p className="capp-muted" role="status">Não foi possível carregar o contrato agora. Atualize a página para tentar novamente.</p>}
-      {contractText?.body && <>
-      <div className="capp-contract-summary">
-        <p><strong>Resumo em linguagem simples</strong></p>
-        <ul className="capp-bullets">
-          <li>Você comprou {purchase.product} na {purchase.store} por <span className="sensitive-value">{money(purchase.sale_amount_cents)}</span>{purchase.entry_cents > 0 && <>, com entrada de <span className="sensitive-value">{money(purchase.entry_cents)}</span></>}.</li>
-          <li>O restante foi dividido em {purchase.installment_count} parcelas, somando <span className="sensitive-value">{money(purchase.total_installments_cents)}</span>.</li>
-          <li>O acréscimo total é de <span className="sensitive-value">{money(Math.max(0, purchase.total_installments_cents - (purchase.sale_amount_cents - purchase.entry_cents)))}</span>. O contrato mostra a taxa mensal e o CET (custo efetivo total, que soma tudo o que você paga a mais).</li>
-          <li>Se atrasar, há multa e juros de mora previstos no contrato. Você pode pagar adiantado a qualquer momento.</li>
-          <li>Os boletos são da CredMaisPay, que administra o crediário. Dúvidas: Atendimento.</li>
-        </ul>
-      </div>
-      {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
-      <details className="capp-details"><summary className="disclosure-button">Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
-      <ListenContract text={contractText.body} />
-      <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
-      </>}
-    </div></details>}
+    {contractPending && contractBlock}
 
     {pendingCards.length > 1 && <details className="capp-card capp-fold">
       <summary>Outros pagamentos em aberto ({pendingCards.length - 1}) <ChevronRight size={17} aria-hidden /></summary>
@@ -148,6 +151,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <p className="capp-muted">Um só Pix para as parcelas em atraso que você escolher.</p>
       <BundlePix saleId={purchase.sale_id} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number} de ${purchase.installment_count}`, detail: `Venceu ${dayShort(item.due_on)} · ${money(item.updated_cents ?? item.amount_cents)} hoje` }))} />
     </section>}
+
+    {!contractPending && contractBlock}
 
     {originalHistory.length > 0 && <details className="capp-card capp-fold">
       <summary>Histórico das parcelas originais <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
@@ -199,8 +204,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <ol className="capp-timeline">{timeline.map((event, index) => <li key={index}><span>{dayLong(event.at)}</span><SensitiveText>{event.text}</SensitiveText></li>)}</ol>
     </div></details>
 
-    {purchase.status !== "cancelled" && <section className="capp-card">
-      <div className="capp-card-head"><h2>Avalie esta compra</h2></div>
+    {purchase.status !== "cancelled" && <details className="capp-card capp-fold" open={Boolean(rated)}>
+      <summary>Avalie esta compra <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
+      {rated === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível enviar a avaliação. Tente novamente.</p>}
       {rated === "1" ? <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p> : <form action={ratePurchase} className="capp-form">
         <input type="hidden" name="sale_id" value={purchase.sale_id} />
         <Stars name="store_stars" legend="Atendimento da loja" required />
@@ -208,7 +214,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         <label htmlFor="rate-comment">Comentário (opcional)</label><textarea id="rate-comment" name="comment" rows={2} maxLength={1000} />
         <button className="capp-button is-secondary" type="submit">Enviar avaliação</button>
       </form>}
-    </section>}
+    </div></details>}
     <section id="nao-reconheco">
       {unrecognized === "ok"
         ? <p className="capp-toast is-good" role="status">Recebemos o seu aviso. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>

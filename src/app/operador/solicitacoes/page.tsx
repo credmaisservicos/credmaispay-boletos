@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { loadApplicationRows } from "@/lib/queries/applications";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
@@ -16,7 +17,7 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
 
-export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; loja?: string }> }) {
+export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; loja?: string; pagina?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const rawQuery = queryText(params.q);
@@ -30,12 +31,16 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const matches = result.rows.filter((row) => !q
     || [result.customers.get(row.customer_id), row.protocol, result.stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))
     || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)));
-  const rows = group.statuses ? matches.filter((row) => group.statuses!.includes(row.status)) : matches;
-  const hrefFor = (key: string) => {
+  const filtered = group.statuses ? matches.filter((row) => group.statuses!.includes(row.status)) : matches;
+  const pageSize = 50;
+  const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const hrefFor = (key: string, pageNumber = 1) => {
     const search = new URLSearchParams();
     if (key !== "todas") search.set("status", key);
     if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
+    if (pageNumber > 1) search.set("pagina", String(pageNumber));
     const value = search.toString();
     return value ? `/operador/solicitacoes?${value}` : "/operador/solicitacoes";
   };
@@ -43,11 +48,11 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
 
   return <div className="page-content">
     <div className="page-heading">
-      <div><p className="eyebrow">Painel do operador</p><h1>Solicitações</h1><p>{storeFilter ? `Registros da loja ${storeName ?? ""}.` : "Consulte os registros de todas as lojas."}</p></div>
+      <div><p className="eyebrow">Análise de crédito</p><h1>Todas as solicitações</h1><p>{storeFilter ? `Registros da loja ${storeName ?? ""}.` : "Consulte os registros de todas as lojas."}</p></div>
       {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
     </div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de propostas</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{rows.length}</span></div>
+      <div className="panel-header"><div><h2>Todas as solicitações</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{filtered.length}</span></div>
       <form method="get" className="search-form" role="search">
         {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
         {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
@@ -75,6 +80,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
           </tr>;
         })}</tbody>
       </table></div>}
+      <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={(next) => hrefFor(group.key, next)} label="Páginas de solicitações" />
     </section>
   </div>;
 }

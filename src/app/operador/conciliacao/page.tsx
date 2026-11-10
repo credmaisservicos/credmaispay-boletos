@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
   nota: "Escreva o que foi feito (de 3 a 500 caracteres).",
   sumiu: "Este item não está mais em aberto. A lista foi atualizada.",
   conferir: "Não foi possível registrar a conferência. Tente de novo.",
+  reconsulta: "Não foi possível reconsultar o repasse. Tente de novo em instantes.",
 };
 
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string }> }) {
@@ -38,9 +39,13 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const { data: reviews, error: historyError } = history
     ? await client.from("reconciliation_reviews").select("id, kind, ref, note, reviewed_by, created_at, reopened_at, reopened_by, reopen_reason, resolution_type, evidence, payment_outcome").order("created_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
     : { data: null, error: null };
+  // Reviewers are shown by e-mail (same RPC as the audit page); the id is the fallback.
+  const { data: team } = history ? await client.rpc("operator_team") : { data: null };
+  const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((member) => [member.user_id, member.email]));
+  const who = (id: string) => emailById.get(id) ?? id;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Conciliação</h1><p>Confira a origem e o extrato. Pagamentos comprovados podem ser vinculados e reprocessados pela regra da dívida. Devoluções e créditos feitos fora do sistema exigem evidência; registrá-los aqui não movimenta dinheiro.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Conciliação</h1><p>Confira a origem e o extrato. Pagamentos comprovados podem ser vinculados e reprocessados pela regra da dívida. Devoluções e créditos feitos fora do sistema exigem evidência; registrá-los aqui não movimenta dinheiro.</p></div>
       <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
@@ -60,10 +65,10 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       {!historyError && !reviews?.length && <p className="empty-state">Nenhuma conferência nesta página.</p>}
       {!!reviews?.length && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
         {reviews.slice(0, 100).map((review) => <tr key={review.id}>
-          <td>{formatDateTime(review.created_at)}<small>Responsável: {review.reviewed_by}</small></td>
+          <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>
           <td>{review.kind === "payment" ? "Pagamento" : "Repasse"}<small><code>{review.ref}</code></small></td>
           <td><strong className="block">{RESOLUTION_LABELS[review.resolution_type] ?? "Conferência anterior"}</strong>{review.note}{review.evidence && <small>Evidência: {review.evidence}</small>}</td>
-          <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {review.reopened_by}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
+          <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {who(review.reopened_by)}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
           <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
         </tr>)}
       </tbody></table></div>}
@@ -81,8 +86,8 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           <td><code className="recon-ref">{row.charge_id ?? row.ref}</code>{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" && <small>evento anterior à conciliação (sem cobrança gravada)</small>}</td>
           <td className="is-money font-bold">{row.amount_cents ? formatCents(Number(row.amount_cents)) : "—"}</td>
           <td className="text-muted">{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}</td>
-          <td>{row.kind === "payout_stuck"
-            ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
+          <td>{row.kind === "payout_stuck" && canFinance
+            ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
             : canFinance
               ? <ReconciliationActions row={row} />
               : <small className="text-muted">Financeiro confere</small>}</td>

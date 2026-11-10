@@ -6,7 +6,7 @@ import { requireOperator } from "@/lib/operator/context";
 export default async function OperatorBatchPage() {
   await requireOperator();
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobranças</p><h1>Boletos e baixas em lote</h1><p>Baixe o modelo, preencha na planilha e envie. Você vê a prévia antes de aplicar e o resultado de cada linha.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobrança em lote</h1><p>Baixe o modelo, preencha na planilha e envie. Você vê a prévia antes de aplicar e o resultado de cada linha.</p></div></div>
     <div className="settings-columns">
       <div>
         <div className="panel-header !px-0"><div><h2>1. Registrar boletos</h2><p>Parcelas sem boleto. Preencha <strong>link_boleto</strong> (https://) e, se tiver, <strong>linha_digitavel</strong>.</p></div></div>

@@ -26,7 +26,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   const bucket = client.storage.from("marketing-materials");
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Materiais de divulgação</h1><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Materiais de divulgação</h1><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p></div></div>
     {params.excluido && <div className="info-banner" role="status">Publicação e arquivo removidos. O histórico foi preservado.</div>}
     {params.limpo && <div className="info-banner" role="status">Limpeza confirmada.</div>}
     {params.erro === "storage" && <ErrorNote>O arquivo ainda não teve a exclusão confirmada. A publicação em exclusão fica oculta. Envios interrompidos aguardam uma hora antes da limpeza; depois use Tentar limpeza de arquivos.</ErrorNote>}

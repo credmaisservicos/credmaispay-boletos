@@ -41,7 +41,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   const sales = await loadSaleContexts(client, visible.map((row) => row.kind === "contract" ? row.reference_id ?? "" : promiseSales.get(row.reference_id ?? "") ?? ""));
   const canRecover = operatorCan(membership.operator_role ?? "admin", "admin");
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Entregas de mensagens</h1>
+    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Entregas e recuperação</h1>
       <p>Promessas, contratos e resumos mensais. Aceitação pelo provedor não comprova leitura nem recebimento no aparelho. Códigos de login e os avisos antigos continuam em seus fluxos próprios.</p></div>
       <Link href="/operador/saude" className="button-secondary">Saúde do sistema</Link></div>
     {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Uma tentativa liberada será processada pela próxima rotina, enquanto o lembrete ainda for aplicável.</p>}

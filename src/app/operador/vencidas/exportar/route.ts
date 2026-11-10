@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { csvDay, csvMoney, csvResponse } from "@/lib/csv";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
@@ -8,7 +9,8 @@ import { todayInBrazil } from "@/lib/ui/labels";
 /** Overdue installments of every store as CSV, with the amount updated to today (operator session). */
 export async function GET() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  // Personal data of every store's customers: finance and admin only (the page hides the link for the others).
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return new Response("Acesso negado.", { status: 403 });
   const today = todayInBrazil();
   const [{ data, error }, { data: settings }] = await Promise.all([
     // Paged reads: one request returns at most 1000 rows.

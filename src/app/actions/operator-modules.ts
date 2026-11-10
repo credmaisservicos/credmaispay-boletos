@@ -13,7 +13,7 @@ export async function saveOperatorExpense(form: FormData) {
   const path = "/operador/custos";
   const month = field(form, "month"), range = operatorMonthRange(month);
   const id = field(form, "id"), category = field(form, "category"), description = field(form, "description"), status = field(form, "status"), cents = parseMoneyCents(field(form, "amount"));
-  if (!range || (id && !z.uuid().safeParse(id).success) || !Object.hasOwn(EXPENSE_CATEGORIES, category) || !Object.hasOwn(EXPENSE_STATUSES, status) || description.length < 3 || description.length > 300 || !Number.isSafeInteger(cents) || cents <= 0 || cents > 99999999999) redirect(`${path}?erro=dados`);
+  if (!range || (id && !z.uuid().safeParse(id).success) || !Object.hasOwn(EXPENSE_CATEGORIES, category) || !Object.hasOwn(EXPENSE_STATUSES, status) || description.length < 3 || description.length > 300 || !Number.isSafeInteger(cents) || cents <= 0 || cents > 99999999999) redirect(`${path}?${range ? `mes=${month}&` : ""}erro=dados`);
   if (await isPreviewMode()) redirect(`${path}?erro=preview`);
   const { error } = await client.rpc("save_operator_expense", { p_id: id || null, p_month: range.from, p_category: category, p_description: description, p_amount: cents, p_status: status });
   if (error) redirect(`${path}?mes=${month}&erro=salvar`);

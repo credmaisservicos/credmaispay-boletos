@@ -19,7 +19,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   const pages = Math.max(1, Math.ceil(total / SALES_PAGE_SIZE));
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Vendas</h1><p>Todas as vendas concluídas no crediário, de todas as lojas.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Vendas</h1><p>Todas as vendas concluídas no crediário, de todas as lojas.</p></div>
       <a className="button-secondary" href={`/operador/vendas/exportar?${params}`}><Download size={14} /> Exportar CSV</a></div>
     <section className="panel">
       <form method="get" className="search-form pt-4" role="search">

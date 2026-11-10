@@ -12,7 +12,7 @@
 .capp .customer-dashboard .capp-home-hero-amount { font-size: clamp(calc(32px * var(--c-font-scale)), 6vw, calc(44px * var(--c-font-scale))); }
 .capp .customer-dashboard-payment-info { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .capp .customer-dashboard-payment-info > strong { color: #fff; font-size: var(--c-text-base); font-weight: 600; }
-.capp .customer-dashboard-payment-info > span { color: #e3edff; font-size: var(--c-text-sm); }
+.capp .customer-dashboard-payment-info > span { color: #ececec; font-size: var(--c-text-sm); }
 .capp .customer-dashboard .capp-hero-bottom { flex-wrap: wrap; gap: 12px; padding-top: 16px; margin: 0; border-top: 1px solid rgb(255 255 255 / .23); }
 .capp .customer-dashboard .capp-hero-bottom > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--c-text-sm); }
 .capp .customer-dashboard .capp-home-hero-cta { min-height: 48px; gap: 8px; padding: 12px 18px; line-height: 1.4; text-align: center; }

@@ -24,7 +24,7 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
   const base = values.base;
   const dataset = DATASETS[base];
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Montar relatório</h1><p>Escolha a base, o período, a loja e as colunas. A planilha abre no Excel ou no Google Planilhas (até 10 mil linhas).</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Montar relatório</h1><p>Escolha a base, o período, a loja e as colunas. A planilha abre no Excel ou no Google Planilhas (até 10 mil linhas).</p></div></div>
     {(presetError || params.erro || (params.modelo && !selected)) && <ErrorNote retry>Não foi possível carregar ou salvar o modelo. Confira o nome, os filtros e as colunas selecionadas.</ErrorNote>}
     {params.salvo && <p className="record-action-feedback" role="status">Modelo salvo na sua conta. Revise os filtros antes de baixar.</p>}
     {params.excluido && <p className="record-action-feedback" role="status">Modelo excluído. Os registros dos relatórios foram preservados.</p>}
@@ -34,7 +34,7 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
       <div className="form-grid">
         <div className="form-field"><label htmlFor="rb-from">{base === "parcelas" ? "Vencimento de" : "De"}</label><input id="rb-from" name="de" type="date" defaultValue={values.de} /></div>
         <div className="form-field"><label htmlFor="rb-to">Até</label><input id="rb-to" name="ate" type="date" defaultValue={values.ate} /></div>
-        <div className="form-field"><label htmlFor="rb-store">Loja</label><select id="rb-store" name="loja" defaultValue={values.loja}><option value="">Todas</option>{values.loja && !(stores ?? []).some((store) => store.id === values.loja) && <option value={values.loja}>Loja indispon?vel (sem registros)</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="rb-store">Loja</label><select id="rb-store" name="loja" defaultValue={values.loja}><option value="">Todas</option>{values.loja && !(stores ?? []).some((store) => store.id === values.loja) && <option value={values.loja}>Loja indisponível (sem registros)</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
         <div className="form-field"><label htmlFor="rb-status">Situação</label><select id="rb-status" name="status" defaultValue={values.status}><option value="">Todas</option>{Object.entries(dataset.statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
       </div>
       <fieldset className="form-field"><legend>Colunas</legend>

@@ -61,7 +61,7 @@ export default async function ServiceReportPage() {
   ];
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Relatórios</p><h1>Atendimentos</h1><p>Pedidos dos clientes e chamados de suporte das lojas abertos nos últimos {DAYS} dias.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Atendimentos</h1><p>Pedidos dos clientes e chamados de suporte das lojas abertos nos últimos {DAYS} dias.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios">Relatórios financeiros</Link></div></div>
     {(requestsError || ticketsError || messagesError) && <ErrorNote retry>Não foi possível carregar todos os atendimentos.</ErrorNote>}
 

@@ -1,5 +1,4 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
-import { ActionMenu } from "@/components/action-menu";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
@@ -65,7 +64,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     ...(minSpentCents !== null ? [{ label: `Compras a partir de ${formatCents(minSpentCents)}`, href: link({ valor: "" }) }] : []),
   ];
   return <div className="page-content store-list-page">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/clientes/novo">Cadastrar cliente</Link>}{canSell && <Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
     <section className="panel">
       <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja, em ordem alfabética</p></div><span className="count-pill">{total}</span></div>
@@ -91,17 +90,16 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         <tbody>{rows.map((customer) => {
           const phone = storeContactPhone(customer.phone);
           const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
-          const customerActions = <>              {canSell && !actionStatesError && archivedById.get(customer.id) === false && <Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}
-              {phone && <><a href={`https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}`} target="_blank" rel="noreferrer" className="button-secondary">WhatsApp</a><a className="button-secondary" href={`tel:+${phone}`}>Ligar</a></>}</>;
+          const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
+          const customerActions = canSell && !actionStatesError && archivedById.get(customer.id) === false && <Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>;
           return <tr key={customer.id}>
             <td><Link href={`/loja/clientes/${customer.id}`} className="row-title">{customer.full_name}</Link><small>CPF {hideCpf(customer.cpf)}{Number(customer.spent_cents) ? ` · comprou ${formatCents(Number(customer.spent_cents))}` : ""}{customer.purchase_count >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {customer.purchase_count} compras</span>}{customer.is_late && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}</small></td>
             <td data-label="Contato">{hidePhone(customer.phone)}<small>{[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}</small></td>
             <td data-label="Propostas">{customer.application_count}</td>
             <td data-label="Última proposta">{info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
             <td className="text-right"><div className="inline-actions"><Link href={`/loja/clientes/${customer.id}`} className="button-secondary">Ver cliente</Link>
-              {canSell && !actionStatesError && archivedById.has(customer.id)
-                ? <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>
-                : phone && <ActionMenu title={`Contato de ${customer.full_name}`}>{customerActions}</ActionMenu>}
+              {wa && <><a href={wa} target="_blank" rel="noreferrer" className="button-secondary">WhatsApp</a><a className="button-secondary" href={`tel:+${phone}`}>Ligar</a></>}
+              {canSell && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
             </div></td>
           </tr>;
         })}</tbody>

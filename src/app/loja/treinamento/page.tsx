@@ -19,7 +19,7 @@ export default async function TrainingPage() {
   const done = new Map((data ?? []).map((row) => [row.module, row]));
   const completed = MODULES.filter(module => done.has(module.id)).length;
   return <div className="page-content store-list-page store-complete store-training">
-    <div className="page-heading"><div><p className="eyebrow">Equipe</p><h1>Treinamento</h1><p>Três módulos rápidos para vender melhor no crediário. Responda o quiz de cada um para concluir.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Treinamento</h1><p>Três módulos rápidos para vender melhor no crediário. Responda o quiz de cada um para concluir.</p></div></div>
     {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="detail-card complete-card"><h2>Seu progresso</h2><p>{completed} de {MODULES.length} módulos concluídos.</p><progress aria-label="Módulos concluídos" value={completed} max={MODULES.length} /></section>}
     {preview && <p className="info-banner">Demonstração: você pode responder, mas nenhuma conclusão será gravada.</p>}
     <nav className="inline-actions" aria-label="Módulos de treinamento">{MODULES.map(module => <Link className="button-secondary" key={module.id} href={`#modulo-${module.id}`}>{module.title}</Link>)}<Link className="button-secondary" href="/loja/ajuda">Como funciona</Link></nav>

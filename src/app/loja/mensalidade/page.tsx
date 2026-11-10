@@ -3,7 +3,9 @@ import { CheckCircle2, QrCode, ReceiptText } from "lucide-react";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorNote } from "@/components/ui";
-import { requireStoreCan } from "@/lib/store/context";
+import { redirect } from "next/navigation";
+import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant, todayInBrazil } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
 
@@ -15,7 +17,12 @@ const ERRORS: Record<string, string> = {
 
 /** Store view of the monthly fee CredMaisPay charges for using the system. */
 export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
-  const { client, storeId, blocked } = await requireStoreCan("financeiro", true);
+  const { client, storeId, blocked, membership } = await requireStore(true);
+  if (!storeCan(membership, "financeiro")) {
+    // A blocked store sends every page here; staff without the finance profile get a message instead of a redirect loop.
+    if (!blocked) redirect("/loja?permissao=1");
+    return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Mensalidade</p><h1>Loja com acesso limitado</h1><p>A taxa de adesão da loja está em atraso. Peça ao responsável da loja para pagar a mensalidade; o painel volta a funcionar assim que o pagamento for confirmado.</p></div></div><p><Link className="button-secondary" href="/loja/suporte">Falar com a CredMaisPay</Link></p></div>;
+  }
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data: fees, error }, { data: settings }, { data: store }, { data: storeFees }] = await Promise.all([
@@ -35,7 +42,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   const blockOn = (fee: { due_on: string; created_at: string }) => addDays([fee.due_on, toBrazilDay(fee.created_at)].sort().at(-1)!, Number(settings?.setup_block_days ?? 7) + 1);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Área da loja</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, taxa de adesão de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Mensalidade</h1><p>Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, taxa de adesão de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p></div></div>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}

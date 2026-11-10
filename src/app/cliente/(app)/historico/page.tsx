@@ -6,6 +6,7 @@ import { CUSTOMER_TIMELINE_KINDS, customerTimelineHref, customerTimelineKind } f
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SensitiveText } from "../sensitive-text";
+import { BackToAccount } from "../back-to-account";
 
 type TimelineItem = {
   read_at:string|null; id: string; kind: string; title: string; message: string | null; created_at: string; source_id: string;
@@ -19,7 +20,7 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
   const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
   const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
-    <h1 className="capp-title">Meu histórico</h1>
+    <BackToAccount /><h1 className="capp-title">Meu histórico</h1>
     <p className="capp-muted">Seus interesses de compra, pedidos e atendimentos, do mais recente ao mais antigo.</p>
     {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}

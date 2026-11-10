@@ -10,6 +10,7 @@ import { reverseWriteOff } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
@@ -25,7 +26,7 @@ const BUCKETS = [
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string }> }) {
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -70,6 +71,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const searched = q ? rows.filter(({ item, sale }) => [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;
   const bucket = BUCKETS.find((item) => item.key === params.faixa) ?? BUCKETS[0];
   const visible = searched.filter((row) => row.late >= bucket.min && row.late <= bucket.max);
+  const pageSize = 50;
+  const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(visible.length / pageSize)));
+  const pageRows = visible.slice((page - 1) * pageSize, page * pageSize);
   const totalCents = overdueSummary ? Number(overdueSummary.amount_cents) : rows.reduce((sum, row) => sum + row.item.amount_cents, 0);
   const totalCount = overdueSummary ? Number(overdueSummary.installment_count) : rows.length;
   const promisesDue = [...new Set(rows.map((row) => row.item.sale_id))].filter((saleId) => { const contact = lastContact.get(saleId); return contact && isOpenPromise(contact) && contact.promised_on! <= today; }).length;
@@ -85,9 +89,10 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     const value = search.toString();
     return value ? `/operador/vencidas?${value}` : "/operador/vencidas";
   };
+  const pageHref = (target: number) => { const base = hrefFor(bucket.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Painel do operador</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div><a className="button-secondary" href="/operador/vencidas/exportar">Exportar CSV</a></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div>{canFinance && <a className="button-secondary" href="/operador/vencidas/exportar">Exportar CSV</a>}</div>
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
@@ -97,7 +102,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     {params.promessa && <div className="info-banner" role="status">{params.promessa === "kept" ? "Promessa marcada como cumprida." : "Promessa cancelada."}</div>}
     {params.erro === "promessa" && <div className="form-error mb-4" role="alert">Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</div>}
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
-    {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (não pode ser menor que a parcela) e se a parcela ainda está em aberto.</div>}
+    {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (entre a parcela e a parcela mais multa e juros do dia) e se a parcela ainda está em aberto.</div>}
 
     <section className="metric-grid" aria-label="Resumo das vencidas">
       <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
@@ -127,7 +132,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
       {visible.length > 0 && <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table data-table min-w-[1020px]" role="table" aria-label={`Parcelas vencidas · ${bucket.label}`}>
         <thead role="rowgroup"><tr role="row"><th scope="col">Cliente / loja</th><th scope="col">Parcela e vencimento</th><th scope="col">Valor / atualizado</th><th scope="col">Lembretes</th><th scope="col">Contato com o cliente</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody role="rowgroup">{visible.map(({ item, sale, late }) => {
+        <tbody role="rowgroup">{pageRows.map(({ item, sale, late }) => {
           const customer = customerById.get(sale?.customerId ?? "");
           const phone = customer?.phone.replace(/\D/g, "") ?? "";
           const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
@@ -141,6 +146,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
           </tr>;
         })}</tbody>
       </table></div>}
+      <ListPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas vencidas" />
     </section>
     {agreementLate.length > 0 && <section className="panel">
       <div className="panel-header"><div><h2>Parcelas de acordo vencidas</h2><p>Renegociações em atraso · baixa e boleto na tela da venda</p></div><span className="count-pill">{agreementLate.length}</span></div>

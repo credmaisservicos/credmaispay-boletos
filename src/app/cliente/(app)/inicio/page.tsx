@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AlertTriangle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
 import { customerMonthSummary, paymentHref } from "@/lib/customer/payments";
-import { Progress } from "../progress";
+import { Carne, Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { AgreementOffers } from "../agreement-offers";
 import { dayShort, money } from "../format";
@@ -39,6 +39,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {received.length > 0 && <p className="capp-toast is-good customer-dashboard-feedback" role="status"><CheckCircle2 size={18} aria-hidden /><span>Pagamento recebido: {received.map((item) => item.label).join(", ")}.</span></p>}
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
+    {answered === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível registrar o seu pedido de acordo. Tente novamente.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
 
     <div className={`customer-dashboard-priority${needsAttention ? " has-attention" : ""}`}>
@@ -75,7 +76,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       <nav className="capp-quick" aria-label="Acesso rápido">
         <Link href="/cliente/pagamentos"><span><Wallet size={23} aria-hidden /></span>Ver parcelas</Link>
         <Link href="/cliente/pagamentos?status=pagos"><span><ReceiptText size={23} aria-hidden /></span>Meus recibos</Link>
-        <Link href="/cliente/atendimento?assunto=renegociacao"><span><RefreshCcw size={23} aria-hidden /></span>Renegociar</Link>
+        <Link href="/cliente/negociar"><span><RefreshCcw size={23} aria-hidden /></span>Renegociar</Link>
         <Link href="/cliente/atendimento"><span><Headset size={23} aria-hidden /></span>Atendimento</Link>
       </nav>
     </section>
@@ -105,7 +106,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
           const progressText = `${paid} de ${installments.length} ${agreement ? "pagamentos do acordo" : "parcelas"} pagos`;
           return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-row capp-home-purchase-row">
             <span className="capp-row-icon"><ShoppingBag size={22} aria-hidden /></span>
-            <span className="capp-row-main"><strong>{purchase.product}</strong><small>{purchase.store}</small>{!cancelled && installments.length > 0 && <><small>{progressText}</small><Progress value={paid} max={installments.length} text={progressText} /></>}</span>
+            <span className="capp-row-main"><strong>{purchase.product}</strong><small>{purchase.store}</small>{!cancelled && installments.length > 0 && <><small>{progressText}</small>{installments.length <= 24 ? <Carne statuses={installments.map((item) => item.status)} text={progressText} /> : <Progress value={paid} max={installments.length} text={progressText} />}</>}</span>
             <span className="capp-purchase-end"><span className={`capp-pill ${cancelled ? "" : overdue ? "is-bad" : finished ? "is-good" : "is-info"}`}>{status}</span><ChevronRight size={18} aria-hidden /></span>
           </Link>;
         })}</div>

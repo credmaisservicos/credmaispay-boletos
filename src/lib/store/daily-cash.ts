@@ -16,7 +16,7 @@ export type DailyCash = {
 };
 
 export const PAID_METHOD_LABELS: Record<ByMethod["method"], string> = {
-  bank: "Pix/boleto (CredMaisPay Bank)",
+  bank: "Pix/boleto (Asaas)",
   manual: "Baixa manual",
   other: "Sem forma registrada",
 };

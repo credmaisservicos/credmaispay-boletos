@@ -44,6 +44,9 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "repasses", "LGPD", "conciliação", "retornos comerciais"];
   const failedSources = results.flatMap((result, index) => result.error ? [sourceLabels[index]] : []);
   const limited = results.some(result => Array.isArray(result.data) && result.data.length >= 100);
+  // Page of each source, same order as sourceLabels (messages have no list of their own).
+  const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao"];
+  const cutSources = results.flatMap((result, index) => Array.isArray(result.data) && result.data.length >= 100 && sourceHrefs[index] ? [index] : []);
   const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id)]);
   if (storesError) failedSources.push("nomes das lojas");
   const storeName = new Map(stores.map(row => [row.id, row.name]));
@@ -55,7 +58,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     ...((reconciliation ?? []) as ReconciliationRow[]).filter(row => row.kind !== "payout_stuck").map(row => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Conciliação", icon: <Scale size={20} aria-hidden="true" />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}`, action: canFinance ? "Conferir valores" : "Ver conciliação" })),
     ...(lgpd ?? []).map(row => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={20} aria-hidden="true" />, title: `Pedido de ${row.kind}`, detail: "Consulte o pedido do titular e acompanhe o atendimento.", at: row.created_at, href: "/operador/lgpd", action: "Ver pedidos LGPD" })),
     ...(tickets ?? []).map(row => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={20} aria-hidden="true" />, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte/${row.id}`, action: "Abrir chamado" })),
-    ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: "/operador/atendimentos", action: "Ver atendimentos" })),
+    ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos" })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
     ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?estado=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa" })),
@@ -76,7 +79,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   };
   const activeFilters = Boolean(group || search || newest);
   return <div className="page-content inbox-page">
-    <div className="page-heading"><div><p className="eyebrow">Sua operação</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div></div>
     {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
     <section className="inbox-controls" aria-label="Filtrar pendências">
       <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>
@@ -92,7 +95,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       </form>
       </details>
     </section>
-    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span><Link className="button-secondary" href="/operador/conciliacao">Abrir conciliação</Link></div>}
+    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="button-secondary" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
     <section aria-labelledby="inbox-items-heading">
       <div className="inbox-list-heading"><h2 id="inbox-items-heading">{group ? GROUPS[group] : "Pendências carregadas"}</h2><p>{filtered.length} {filtered.length === 1 ? "item encontrado" : "itens encontrados"} · {newest ? "Mais recentes primeiro" : "Mais antigos primeiro"}</p></div>
       {items.length === 0 ? <div className="inbox-empty"><Inbox size={28} aria-hidden="true" />

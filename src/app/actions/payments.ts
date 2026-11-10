@@ -67,11 +67,15 @@ export async function retryStorePayout(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
     || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  const fromReconciliation = field(formData, "return_to") === "conciliacao";
+  const failed = fromReconciliation ? "/operador/conciliacao?erro=reconsulta" : "/operador/repasses?erro=1";
   const id = z.uuid().safeParse(field(formData, "payout_id"));
-  if (!id.success) redirect("/operador/repasses?erro=1");
+  if (!id.success) redirect(failed);
   const { error } = await context.client.rpc("retry_store_payout", { p_payout_id: id.data });
-  if (error) redirect("/operador/repasses?erro=1");
+  if (error) redirect(failed);
   revalidatePath("/operador/repasses");
+  // From the reconciliation list the operator stays there (the retried item leaves the list).
+  if (fromReconciliation) { revalidatePath("/operador/conciliacao"); redirect("/operador/conciliacao"); }
   redirect("/operador/repasses?reenviado=1");
 }
 

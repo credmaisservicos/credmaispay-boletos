@@ -1,7 +1,7 @@
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, CircleHelp, ClipboardList, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag, Users } from "lucide-react";
+import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
@@ -9,7 +9,7 @@ import { CpfLookup } from "@/components/store/cpf-lookup";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
-import { MonthBars } from "@/components/month-bars";
+import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
@@ -183,7 +183,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
     birthdayCount > 0 && <Link key="birthday" href="/loja/clientes?filtro=aniversario_hoje" className="info-banner home-forms-banner"><Cake size={15} className="mr-1 inline" />{birthdayCount} cliente(s) fazem aniversário hoje. <strong>Mandar parabéns</strong></Link>,
     lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
-    salesDrop && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
+    salesDrop && canSell && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
     pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
   ].filter(Boolean);
 
@@ -208,12 +208,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <div className="store-dashboard-section-heading"><div><p className="eyebrow">Visão geral</p><h2 id="store-today">O movimento da loja</h2><p>Vendas de hoje e situação atual do atendimento.</p></div><span className="store-dashboard-period">Hoje · {formatDay(today)}</span></div>
       {(summaryUnavailable || inReview.error || (seesMoney && payoutSummary.error) || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       <div className="metric-grid store-dashboard-metrics">
-        <Metric label="Vendas hoje" value={summaryUnavailable ? "—" : todaySalesCount} note={summaryUnavailable ? "Valor indisponível" : formatCents(todaySoldCents)} icon={<ShoppingBag size={18} />} href="/loja/solicitacoes?status=vendidas" />
+        <Metric label="Vendas hoje" value={summaryUnavailable ? "—" : todaySalesCount} note={summaryUnavailable ? "Valor indisponível" : formatCents(todaySoldCents)} icon={<ShoppingBag size={18} />} trend={summaryUnavailable ? undefined : soldByMonth.map((row) => row.value)} href="/loja/solicitacoes?status=vendidas" />
         <Metric label="Em análise" value={inReview.error ? "—" : inReview.count ?? 0} note="Solicitações na fila da CredMaisPay" icon={<Clock3 size={18} />} href="/loja/solicitacoes?status=andamento" />
         <Metric label="Esperando na loja" value={summaryUnavailable ? "—" : waitingNow} note="Clientes aguardando a análise agora" icon={<Hourglass size={18} />} accent={!summaryUnavailable && waitingNow > 0} href="/loja/solicitacoes?status=andamento&loja=1" />
         {seesMoney
-          ? <Metric label="A receber" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Pendente, em processamento ou revisão" icon={<Banknote size={18} />} href="/loja/repasses" />
-          : <Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} href="/loja/solicitacoes?status=acao" />}
+          ? <Metric label="A receber" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Pendente, em processamento ou revisão" icon={<Banknote size={18} />} href="/loja/repasses" trend={summaryUnavailable ? undefined : paidByMonth.map((row) => row.value)} />
+          : <Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} href="/loja/solicitacoes?status=approved" />}
       </div>
       <details className="panel store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
         <div><dt>Solicitações enviadas hoje</dt><dd><Link href="/loja/solicitacoes">{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</Link></dd></div>
@@ -223,13 +223,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       </dl></details>
       {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês <ArrowRight size={15} aria-hidden /></span><span><strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span></Link>}
     </section>
-
-    <nav className="store-dashboard-shortcuts" aria-label="Atalhos da loja">
-      <Link href="/loja/clientes"><Users size={20} aria-hidden /><span><strong>Clientes</strong><small>Cadastros e histórico</small></span><ArrowRight size={16} aria-hidden /></Link>
-      {canSell && <Link href="/loja/fichas"><ClipboardList size={20} aria-hidden /><span><strong>Fichas online</strong><small>Conferir e atender</small></span><ArrowRight size={16} aria-hidden /></Link>}
-      {seesMoney && <Link href="/loja/recebiveis"><Banknote size={20} aria-hidden /><span><strong>Recebimentos</strong><small>Previsão e repasses</small></span><ArrowRight size={16} aria-hidden /></Link>}
-      <Link href="/loja/suporte"><CircleHelp size={20} aria-hidden /><span><strong>Suporte</strong><small>Falar com a CredMaisPay</small></span><ArrowRight size={16} aria-hidden /></Link>
-    </nav>
 
     {canSell && <StoreCommercialAlerts />}
 
@@ -280,8 +273,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <section id="resultados" className="store-dashboard-section" aria-labelledby="store-evolution">
       <div className="store-dashboard-section-heading"><div><p className="eyebrow">Evolução</p><h2 id="store-evolution">Resultados ao longo dos meses</h2><p>Últimos 6 meses, incluindo o mês atual em andamento.</p></div><span className="store-dashboard-period">{chartPeriod}</span></div>
       {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <div className={`store-dashboard-charts${seesMoney ? " has-payouts" : ""}`}>
-        <div className="panel store-dashboard-chart"><MonthBars title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>
-        {seesMoney && <div className="panel store-dashboard-chart"><MonthBars title="Repasses gerados" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>}
+        <div className="panel store-dashboard-chart"><LineChart title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>
+        {seesMoney && <div className="panel store-dashboard-chart"><LineChart title="Repasses gerados" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>}
       </div>}
       {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="page-footnote store-dashboard-analysis">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
     </section>
@@ -289,7 +282,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     {notices.some((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key))) && <details className="panel store-dashboard-more store-dashboard-news"><summary>Novidades e oportunidades <span>Comunicados e relacionamento</span></summary><div className="store-dashboard-notices">{notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)))}</div></details>}
 
     {(repurchaseCount > 0 || (askNps && terms)) && <section className="store-dashboard-section store-dashboard-relationship" aria-label="Relacionamento com a loja">
-      {repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner"><Repeat size={18} className="mr-1 inline" aria-hidden />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
+      {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner"><Repeat size={18} className="mr-1 inline" aria-hidden />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
       {askNps && terms && <details className="panel store-dashboard-more"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="detail-card nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
     </section>}
   </div>;

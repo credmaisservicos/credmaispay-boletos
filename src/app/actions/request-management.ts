@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { listReturnQuery } from "@/lib/operator/list-return";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 
 export async function manageCustomerRequest(data: FormData) {
@@ -30,5 +31,8 @@ export async function manageOperatorCustomerRequest(data: FormData) {
   if (error) redirect("/operador/atendimentos?erro=salvar");
   revalidatePath("/operador/atendimentos");
   revalidatePath("/cliente/atendimento");
-  redirect("/operador/atendimentos?atualizado=1&filtro=todos");
+  const back = new URLSearchParams(listReturnQuery(data));
+  // Keep the list the operator was on; "todos" only when no filter came back, so the changed item stays visible.
+  if (!back.has("filtro")) back.set("filtro", "todos");
+  redirect(`/operador/atendimentos?atualizado=1&${back}`);
 }
