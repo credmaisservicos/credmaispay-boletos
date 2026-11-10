@@ -33,6 +33,13 @@ export async function POST(request: Request) {
   try {
     if (type.startsWith("PAYMENT_")) {
       if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE"].includes(type)) return done("observed");
+      // A charge the app never created (made by hand in the Asaas panel, for example) has no effect here; a
+      // failure on it would block the sequential queue for every later event.
+      if (type !== "PAYMENT_RECEIVED") {
+        const { data: tracked, error: trackedError } = await admin.from("asaas_operations").select("id").eq("environment", config.environment).eq("kind", "charge").eq("remote_id", remoteId).maybeSingle();
+        if (trackedError) return json({ error: "operation_unavailable" }, { status: 503 });
+        if (!tracked) return done("untracked");
+      }
       const payment = await getPayment(config, remoteId);
       // Confirmation is not available balance; only the received event settles, except a credit card, which the
       // business accepts as paid when Asaas approves it (the money arrives about 30 days later; chargeback risk is CredMaisPay's).
