@@ -655,6 +655,13 @@ html:root .complete-rating-distribution meter::-webkit-meter-bar { height: 8px; 
 html:root .complete-rating-distribution meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--ink); }
 html:root .complete-rating-distribution meter::-moz-meter-bar { border-radius: 99px; background: var(--ink); }
 html:root .material-dates { color: var(--ink); }
+/* Billing tables: open/register boleto and manual write-off read as row links; their forms open below. */
+html:root td.finance-actions :is(summary.disclosure-button, a.table-link) { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 32px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+html:root td.finance-actions summary.disclosure-button::after { display: none; }
+html:root td.finance-actions summary.disclosure-button > svg:last-child { display: none; }
+html:root td.finance-actions { vertical-align: middle; }
+html:root td.finance-actions .record-actions { margin-left: 8px; }
+html:root td.finance-actions .record-actions-trigger { min-height: 32px; height: 32px; padding: 0 10px; font-size: 12px; }
 html:root .board-new .complete-editor { margin: 0; padding: 0 0 16px; border: 0; background: transparent; box-shadow: none; }
 html:root .board-new .complete-editor > h2 { display: none; }
 html:root .cash-day-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 0 14px; }

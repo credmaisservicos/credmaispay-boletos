@@ -44,6 +44,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_deadline_summary" && scope === null) return { data: { overdue: 0, overdue_24h: 0, today: 0 } };
   if (name === "operator_analysis_queue" && scope === null) {
     const OPEN = ["submitted", "in_review", "needs_information"];
     const tests: Record<string, (row: Row) => boolean> = { "na-loja": (row) => Boolean(row.customer_waiting) && row.status === "submitted", aguardando: (row) => row.status === "submitted", "em-analise": (row) => row.status === "in_review", informacao: (row) => row.status === "needs_information" };
