@@ -63,6 +63,7 @@ const asaas = async (method, path, body) => {
   return { status: r.status, ok: r.ok, data };
 };
 const cpfDigits = () => { const n = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)); for (const size of [9, 10]) { const sum = n.slice(0, size).reduce((acc, d, i) => acc + d * (size + 1 - i), 0); const r = (sum * 10) % 11; n.push(r === 10 ? 0 : r); } return n.join(""); };
+const cnpjDigits = () => { const n = [...Array.from({ length: 8 }, () => Math.floor(Math.random() * 10)), 0, 0, 0, 1]; for (const weights of [[5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]]) { const sum = weights.reduce((acc, w, i) => acc + w * n[i], 0); const r = sum % 11; n.push(r < 2 ? 0 : 11 - r); } return n.join(""); };
 const operations = (storeId) => rows(`asaas_operations?store_id=eq.${storeId}&select=id,kind,billing_type,amount_cents,remote_id,state,target_reference,created_at&order=created_at`);
 async function waitFor(label, probe, seconds = 120) {
   for (let i = 0; i < seconds / 4; i++) { const value = await probe(); if (value) return value; await pause(4000); }
@@ -80,6 +81,9 @@ try {
   const A = admin.session, AN = analyst.session, FI = finance.session;
   storeId = (await rpc(A, "create_store", { p_name: `Loja Sandbox Asaas ${tag}`, p_slug: `loja-sandbox-asaas-${tag}` })).data;
   check("loja de teste criada", typeof storeId === "string");
+  // The store is the payer of its own fees and top-ups, so it needs its CNPJ.
+  const registration = await rpc(A, "update_store_registration", { p_store_id: storeId, p_data: { name: `Loja Sandbox Asaas ${tag}`, person_type: "pj", cnpj: cnpjDigits(), legal_name: `Loja Sandbox Asaas ${tag} LTDA`, segment: "moveis", responsible_name: "Responsável Sandbox", responsible_phone: "11999990000", phone: "1133334444", email: `loja-${tag}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } });
+  check("cadastro completo da loja (CNPJ)", registration.ok, JSON.stringify(registration.data).slice(0, 160));
   const owner = await makeUser("loja");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
   const S = owner.session;

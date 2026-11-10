@@ -5,6 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson, BodyTooLargeError } from "@/lib/http/bounded-body";
 const text = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
 const json = NextResponse.json;
+const UNATTACHED_GRACE_MS = 10 * 60_000;
 export async function POST(request: Request) {
   const config = getBankConfig(), secret = process.env.ASAAS_WEBHOOK_TOKEN;
   if (!config || !secret) return json({ error: "not_configured" }, { status: 503 });
@@ -55,7 +56,13 @@ export async function POST(request: Request) {
         const { error: rememberError } = await admin.rpc("remember_asaas_charge", { p_operation: op.id });
         if (rememberError) return json({ error: "attachment_pending" }, { status: 503 });
         const { data: history, error: historyError } = await admin.from("bank_charge_history").select("charge_id").eq("charge_id", chargeId).maybeSingle();
-        if (historyError || !history) return json({ error: "attachment_pending" }, { status: 503 });
+        if (historyError) return json({ error: "attachment_pending" }, { status: 503 });
+        if (!history) {
+          // Give the issuing request time to attach; after that, review instead of blocking the sequential queue.
+          if (Date.now() - Date.parse(String(logged.received_at)) < UNATTACHED_GRACE_MS) return json({ error: "attachment_pending" }, { status: 503 });
+          const { error: flagError } = await admin.rpc("flag_unattached_asaas_payment", { p_operation: op.id, p_remote_id: remoteId, p_amount_cents: gross });
+          return flagError ? json({ error: "review_unavailable" }, { status: 503 }) : done("operator_review_unattached");
+        }
         const net = amountToCents(payment.netValue, "reais");
         if (!Number.isSafeInteger(net) || net < 0 || net > gross) return json({ error: "invalid_provider_fee" }, { status: 409 });
         const { error: receiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: op.id, gross_cents: gross, net_cents: net, fee_cents: gross - net, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });

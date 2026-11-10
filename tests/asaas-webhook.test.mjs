@@ -36,6 +36,16 @@ test("received payment settles gross value and records fee separately, ignoring 
 test("mismatched Asaas customer never settles the internal obligation", async () => {
   const s = receivedSetup({ ...received, customer: "cus_foreign" }); assert.equal((await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } })).status, 409); assert.ok(!s.calls.includes("record_provider_payment"));
 });
+test("a payment of a charge never attached waits briefly, then goes to review without settling or blocking the queue", async () => {
+  const fresh = receivedSetup(); delete fresh.rows.bank_charge_history; fresh.rows.asaas_webhook_log.received_at = new Date().toISOString();
+  assert.equal((await fresh.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } })).status, 503);
+  assert.ok(!fresh.calls.includes("flag_unattached_asaas_payment"));
+  const old = receivedSetup(); delete old.rows.bank_charge_history; old.rows.asaas_webhook_log.received_at = new Date(Date.now() - 11 * 60_000).toISOString();
+  const r = await old.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
+  assert.equal(r.status, 200); assert.equal((await r.json()).outcome, "operator_review_unattached");
+  assert.deepEqual(old.calls.find(call => call.rpc === "flag_unattached_asaas_payment").args, { p_operation: "op", p_remote_id: "pay_1", p_amount_cents: 40791 });
+  assert.ok(!old.calls.includes("record_provider_payment"));
+});
 test("invalid provider fees never reduce the payment or store payout", async () => {
   const s = receivedSetup({ ...received, netValue: 500 }); assert.equal((await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } })).status, 409); assert.ok(!s.calls.includes("record_provider_payment"));
 });
