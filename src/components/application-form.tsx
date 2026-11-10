@@ -40,9 +40,11 @@ type Props = {
   products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency; variants?: { id: string; label: string; price_cents: number | null }[] }[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
+  /** Optical store: optional prescription of the glasses (PDF or image), sent with the request. */
+  prescription?: boolean;
 };
 type ManifestDocument = {
-  document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
+  document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income" | "prescription";
   file_name: string;
   mime_type: "application/pdf" | "image/jpeg" | "image/png";
   file_size_bytes: number;
@@ -62,6 +64,7 @@ const FILE_LABELS: Record<string, string> = {
   bank_statement_3: "extrato bancário 3",
   payslip: "holerite",
   other_income: "outro comprovante de renda",
+  prescription: "receita dos óculos",
 };
 const FORM_STEPS = ["Cliente", "Proposta", "Documentos", "Revisão"] as const;
 const DOCUMENT_GROUPS = [
@@ -86,7 +89,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
-export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
+export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, prescription = false }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -346,6 +349,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       ...(sendStatements ? [1, 2, 3].map((number) => ({ key: `bank_statement_${number}`, type: "bank_statement" as const, month: `${String(data.get(`bank_month_${number}`))}-01` })) : []),
       ...(hasFile("payslip") ? [{ key: "payslip", type: "payslip" as const, month: null }] : []),
       ...(hasFile("other_income") ? [{ key: "other_income", type: "other_income" as const, month: null }] : []),
+      ...(prescription && localFile("prescription") ? [{ key: "prescription", type: "prescription" as const, month: null }] : []),
     ];
     if (sendStatements) {
       const bankMonths = ["bank_month_1", "bank_month_2", "bank_month_3"].map((key) => String(data.get(key)));
@@ -584,6 +588,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
         <DocumentChecklist items={documentItems} />
+        {prescription && <div className="documents-form-grid"><FileField name="prescription" label="Receita dos óculos (se for de grau)" hint="Opcional. PDF ou foto da receita, para a ótica e a CredMaisPay conferirem o pedido." phone={false} highlight={false} onPick={onPick} /></div>}
         <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} />}
           {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} />}

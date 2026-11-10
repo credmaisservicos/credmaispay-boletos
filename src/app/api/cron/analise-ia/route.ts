@@ -19,7 +19,8 @@ type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 async function loadDocuments(admin: Admin, applicationId: string, model: string) {
   const { data: rows } = await admin.from("application_documents")
     .select("id, store_id, document_type, mime_type, file_size_bytes, object_path")
-    .eq("application_id", applicationId).eq("active", true).order("created_at", { ascending: true });
+    // The glasses prescription is health data, not a credit document: never sent to the AI.
+    .eq("application_id", applicationId).eq("active", true).neq("document_type", "prescription").order("created_at", { ascending: true });
   const documents: ReviewDocument[] = [], skipped: string[] = [];
   let total = 0;
   for (const row of rows ?? []) {

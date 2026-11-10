@@ -23,7 +23,8 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
   const { data: document } = await client.from("application_documents")
     .select("id, store_id, application_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
     .eq("id", documentId).eq("active", true).maybeSingle();
-  if (!document) return "not_allowed";
+  // A glasses prescription is health data and not a credit document: it never goes to the AI.
+  if (!document || document.document_type === "prescription") return "not_allowed";
   const { data: claim, error } = await client.rpc("claim_document_precheck", { p_document_id: documentId });
   if (error || typeof claim !== "string") return "not_allowed";
   if (claim !== "claimed") return claim as PrecheckOutcome;
