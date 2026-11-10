@@ -84,7 +84,7 @@ test('aftersales rejects financial operations and invalid scheduling before muta
 });
 
 test('quotation validation and database errors preserve submitted fields without invalidation', async () => {
-  const fields = { ...desired, customer_id: ID, valid_until: '2026-11-20', next_contact_on: '2026-11-12', stage: 'open', return_query: 'q_busca=Maria&q_pagina=3' };
+  const fields = { ...desired, customer_id: ID, valid_until: '2026-11-20', next_contact_on: '2026-11-12', stage: 'open', return_query: 'o_q=Maria&o_pagina=3' };
   const invalid = harness();
   const state = await invalid.actions.saveStoreQuotation({}, form({ ...fields, amount: '0' }));
   assert.ok(state.message); assert.equal(state.values.description, fields.description); assert.equal(state.values.amount, '0');
@@ -96,7 +96,7 @@ test('quotation validation and database errors preserve submitted fields without
 });
 
 test('aftersale denied role never mutates, errors preserve sale and success keeps safe filters', async () => {
-  const fields = { sale_id: ID, request_key: OTHER, kind: 'delivered', notes: 'Atendimento concluído', return_query: 'busca=Maria&pagina=3&h_busca=entrega&store_id=forged&redirect=https://evil.test' };
+  const fields = { sale_id: ID, request_key: OTHER, kind: 'delivered', notes: 'Atendimento concluído', return_query: 'q=Maria&pagina=3&h_q=entrega&store_id=forged&redirect=https://evil.test' };
   const denied = harness({ denied: true });
   await assert.rejects(denied.actions.addStoreAftersale({}, form(fields)), /access denied/); assert.equal(denied.calls.length, 0);
   const failed = harness({ error: { code: '42501' } });
@@ -105,7 +105,7 @@ test('aftersale denied role never mutates, errors preserve sale and success keep
   const success = harness();
   await assert.rejects(success.actions.addStoreAftersale({}, form(fields)), error => {
     const target = new URL(error.message.replace('REDIRECT ', ''), 'https://example.test');
-    assert.equal(target.searchParams.get('venda'), ID); assert.equal(target.searchParams.get('busca'), 'Maria'); assert.equal(target.searchParams.get('pagina'), '3');
+    assert.equal(target.searchParams.get('venda'), ID); assert.equal(target.searchParams.get('q'), 'Maria'); assert.equal(target.searchParams.get('pagina'), '3');
     assert.equal(target.searchParams.has('store_id'), false); assert.equal(target.searchParams.has('redirect'), false); return true;
   });
 });

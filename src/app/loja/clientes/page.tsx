@@ -3,8 +3,9 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Download, FilePlus2, Search } from "lucide-react";
+import { Download, FilePlus2, MessageCircle, Phone, Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -67,7 +68,6 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/clientes/novo">Cadastrar cliente</Link>}{canSell && <Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
     <section className="panel">
-      <div className="panel-header"><div><h2>Cadastro de clientes</h2><p>Somente clientes desta loja, em ordem alfabética</p></div><span className="count-pill">{total}</span></div>
       <form method="get" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="customer-search">Buscar cliente<input id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" /></label>
         <label className="store-filter-field" htmlFor="customer-segment">Grupo de clientes<select id="customer-segment" name="filtro" defaultValue={filter}>{segments.map((item) => <option key={item.key} value={item.key}>{item.label}{item.key === "atraso" ? ` (${lateCount})` : ""}</option>)}</select></label>
@@ -97,14 +97,14 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
             <td data-label="Contato">{hidePhone(customer.phone)}<small>{[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}</small></td>
             <td data-label="Propostas">{customer.application_count}</td>
             <td data-label="Última proposta">{info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)}</small></> : <span className="text-muted">—</span>}</td>
-            <td className="text-right"><div className="inline-actions"><Link href={`/loja/clientes/${customer.id}`} className="button-secondary">Ver cliente</Link>
-              {wa && <><a href={wa} target="_blank" rel="noreferrer" className="button-secondary">WhatsApp</a><a className="button-secondary" href={`tel:+${phone}`}>Ligar</a></>}
+            <td className="text-right"><div className="inline-actions">
+              {wa && <><a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a><a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
               {canSell && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
             </div></td>
           </tr>;
         })}</tbody>
       </table></div>}
-      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+      <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} />
     </section>
   </div>;
 }

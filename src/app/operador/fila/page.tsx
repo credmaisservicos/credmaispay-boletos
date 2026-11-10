@@ -46,7 +46,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     client.rpc("analyst_stats"),
   ]);
   const result=queueResult.data as QueuePage|null,error=queueResult.error;
-  const pageRows=result?.items??[],page=result?.page??1,pageCount=result?.page_count??1;
+  const pageRows=result?.items??[],page=result?.page??1;
   const counts=result?.counts??{},openCounts=result?.open_counts??{};
   const waitingInStore=result?.waiting_count??0;
   // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
@@ -149,9 +149,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         returnTo={queueReturn}
         totalCount={(result?.count??0)}
         page={page}
-        pageCount={pageCount}
-        previousHref={page > 1 ? hrefFor(filter.key, page - 1) : null}
-        nextHref={page < pageCount ? hrefFor(filter.key, page + 1) : null}
+        pageHref={(n) => hrefFor(filter.key, n)}
         items={pageRows.map((row) => ({
         id: row.id,
         protocol: row.protocol,

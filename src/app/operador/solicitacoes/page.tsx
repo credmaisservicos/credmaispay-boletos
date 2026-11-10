@@ -17,13 +17,13 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
 
-export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; loja?: string; pagina?: string }> }) {
+export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
-  const group = GROUPS.find((item) => item.key === params.status) ?? GROUPS[0];
+  const group = GROUPS.find((item) => item.key === params.filtro) ?? GROUPS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : undefined;
 
   // The search runs in the database (customer, CPF or protocol), so older requests are found too.
@@ -37,7 +37,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
   const hrefFor = (key: string, pageNumber = 1) => {
     const search = new URLSearchParams();
-    if (key !== "todas") search.set("status", key);
+    if (key !== "todas") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
     if (pageNumber > 1) search.set("pagina", String(pageNumber));
@@ -54,7 +54,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     <section className="panel">
       <div className="panel-header"><div><h2>Todas as solicitações</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{filtered.length}</span></div>
       <form method="get" className="search-form" role="search">
-        {group.key !== "todas" && <input type="hidden" name="status" value={group.key} />}
+        {group.key !== "todas" && <input type="hidden" name="filtro" value={group.key} />}
         {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
         <label className="screen-reader-only" htmlFor="operator-search">Buscar cliente, CPF, protocolo ou loja</label>
         <input id="operator-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, CPF, protocolo ou loja" />

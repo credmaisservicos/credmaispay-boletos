@@ -27,5 +27,5 @@ export async function recordCaseFollowup(data: FormData) {
   revalidatePath("/operador/pos-venda");
   revalidatePath("/cliente/pos-venda");
   const page = Number(data.get("pagina"));
-  redirect(`/operador/pos-venda?estado=all&salvo=1&pagina=${Number.isSafeInteger(page) && page > 0 && page <= 1000000 ? page : 1}&evento=${input.id}#caso-${input.id}`);
+  redirect(`/operador/pos-venda?filtro=all&salvo=1&pagina=${Number.isSafeInteger(page) && page > 0 && page <= 1000000 ? page : 1}&evento=${input.id}#caso-${input.id}`);
 }

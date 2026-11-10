@@ -17,7 +17,7 @@ export function OperatorInviteForm({ view }: { view: string }) {
   }, {});
   return <form action={action} className="decision-form" key={JSON.stringify(state.values ?? {})}>
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
-    <input type="hidden" name="situacao" value={view} />
+    <input type="hidden" name="filtro" value={view} />
     <div className="form-field"><label htmlFor="operator-email">E-mail</label><input id="operator-email" name="email" type="email" defaultValue={state.values?.email} required autoComplete="off" /></div>
     <div className="form-field"><label htmlFor="operator-role">Papel</label><select id="operator-role" name="operator_role" defaultValue={state.values?.operator_role ?? "analyst"}>{Object.entries(OPERATOR_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
     <PendingSubmit className="button-primary" pendingLabel="Adicionando…">Adicionar operador</PendingSubmit>

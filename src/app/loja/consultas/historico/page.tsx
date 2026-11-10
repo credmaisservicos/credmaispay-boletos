@@ -9,7 +9,7 @@ import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { bureauHistoryHref, CREDIT_LEDGER_KINDS, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
-type Params = { situacao?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string };
+type Params = { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string };
 
 /** Independent, server-paged consultation history and balance ledger, scoped to the signed-in store. */
 export default async function StoreBureauHistoryPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -50,7 +50,7 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
     <div className="page-heading"><div><p className="eyebrow">Consultas de crédito</p><h1>Histórico e extrato</h1><p>Consultas da loja e movimentações do saldo, com filtros e páginas independentes. As datas seguem o horário de Brasília.</p></div><div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/consultas">Nova consulta</Link>}{storeCan(membership, "financeiro") && <Link className="button-secondary" href="/loja/consultas/recarga">Recarregar saldo</Link>}<Link className="button-secondary" href="/loja/consultas/precos">Ver preços</Link></div></div>
     <section className="panel"><div className="panel-header"><div><h2>Filtros</h2><p>Datas valem para as duas listas. Situação e documento filtram consultas; movimento filtra o extrato.</p></div></div>
       <form method="get" className="store-filter-grid bureau-history-filters">
-        <label className="store-filter-field" htmlFor="bureau-status">Situação da consulta<select id="bureau-status" name="situacao" defaultValue={filters.status}><option value="">Todas</option>{Object.entries(BUREAU_STATUS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="store-filter-field" htmlFor="bureau-status">Situação da consulta<select id="bureau-status" name="filtro" defaultValue={filters.status}><option value="">Todas</option>{Object.entries(BUREAU_STATUS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="store-filter-field" htmlFor="bureau-type">Documento<select id="bureau-type" name="documento" defaultValue={filters.document}><option value="">CPF e CNPJ</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option></select></label>
         <label className="store-filter-field" htmlFor="ledger-kind">Movimento do extrato<select id="ledger-kind" name="tipo" defaultValue={filters.kind}><option value="">Todos</option>{Object.entries(CREDIT_LEDGER_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="store-filter-field" htmlFor="bureau-from">De<input id="bureau-from" name="de" type="date" defaultValue={filters.from} /></label>

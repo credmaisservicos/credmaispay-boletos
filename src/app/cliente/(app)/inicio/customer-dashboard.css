@@ -3,20 +3,27 @@
 .capp .customer-dashboard { display: grid; gap: 24px; min-width: 0; }
 .capp .customer-dashboard > *, .capp .customer-dashboard-priority > *, .capp .customer-dashboard-details > * { min-width: 0; }
 .capp .customer-dashboard-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin: 0; }
-.capp .customer-dashboard-heading > div { display: grid; gap: 8px; }
-.capp .customer-dashboard-heading > div > p { color: var(--c-muted); font-size: var(--c-text-base); font-weight: 500; letter-spacing: 0; }
+.capp .customer-dashboard-heading > h1 { margin: 0; font-size: clamp(calc(24px * var(--c-font-scale)), 5vw, calc(32px * var(--c-font-scale))); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
+.capp .customer-dashboard-heading > h1 > span { display: block; }
+.capp .customer-dashboard .customer-dashboard-ticket-label { color: #bdbdba; font-size: var(--c-text-sm); font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+.capp .customer-dashboard-carne { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px 14px; color: var(--c-ink); text-decoration: none; }
+.capp .customer-dashboard-carne > span:nth-child(2) { display: grid; gap: 2px; }
+.capp .customer-dashboard-carne strong { font-size: var(--c-text-base); letter-spacing: -.02em; }
+.capp .customer-dashboard-carne small { color: var(--c-muted); font-size: var(--c-text-sm); line-height: 1.4; }
+.capp .customer-dashboard-carne .capp-carne { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); margin: 0; }
+.capp .customer-dashboard-carne .capp-carne > span { height: 40px; border-radius: 7px; font-size: var(--c-text-sm); }
+.capp .customer-dashboard-ring svg { display: block; width: 64px; height: 64px; transform: rotate(-90deg); }
+.capp .customer-dashboard-ring circle { fill: none; stroke: var(--c-line); stroke-width: 8; }
+.capp .customer-dashboard-ring circle + circle { stroke: var(--c-ink); stroke-linecap: round; }
+.capp .customer-dashboard-carne:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .capp .customer-dashboard-heading > .customer-dashboard-updated { color: var(--c-muted); font-size: var(--c-text-xs); font-weight: 400; letter-spacing: 0; line-height: 1.5; }
 .capp .customer-dashboard-priority, .capp .customer-dashboard-details { display: grid; gap: 24px; align-items: start; }
 .capp .customer-dashboard .capp-home-hero { gap: 16px; padding: 24px; }
 .capp .customer-dashboard .capp-hero-eyebrow h2 { color: inherit; font-size: var(--c-text-base); font-weight: 600; line-height: 1.4; }
 .capp .customer-dashboard .capp-home-hero-amount { font-size: clamp(calc(32px * var(--c-font-scale)), 6vw, calc(44px * var(--c-font-scale))); }
-.capp .customer-dashboard-payment-info { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.capp .customer-dashboard-payment-info > strong { color: #fff; font-size: var(--c-text-base); font-weight: 600; }
-.capp .customer-dashboard-payment-info > span { color: #ececec; font-size: var(--c-text-sm); }
 .capp .customer-dashboard .capp-hero-bottom { flex-wrap: wrap; gap: 12px; padding-top: 16px; margin: 0; border-top: 1px solid rgb(255 255 255 / .23); }
 .capp .customer-dashboard .capp-hero-bottom > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--c-text-sm); }
 .capp .customer-dashboard .capp-home-hero-cta { min-height: 48px; gap: 8px; padding: 12px 18px; line-height: 1.4; text-align: center; }
-.capp .customer-dashboard-hero-link { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; color: #fff; font-size: var(--c-text-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .capp .customer-dashboard .capp-home-hero.is-clear h2 { color: #fff; font-size: var(--c-text-xl); font-weight: 700; line-height: 1.25; }
 .capp .customer-dashboard .capp-home-hero.is-clear .capp-home-hero-detail { max-width: 100%; font-size: var(--c-text-sm); }
 .capp .customer-dashboard-feedback { display: flex; align-items: center; gap: 12px; }
@@ -63,4 +70,3 @@
   .capp .customer-dashboard .capp-purchase-end { max-width: none; width: 100%; grid-template-columns: 1fr auto; align-items: center; justify-items: start; padding-left: 52px; }
 }
 .capp[data-font="large"] .customer-dashboard :is(.capp-quick, .capp-month-summary, .customer-dashboard-priority, .customer-dashboard-details) { grid-template-columns: 1fr; }
-html[data-theme="contrast"] .capp .customer-dashboard-hero-link { color: #fff; }

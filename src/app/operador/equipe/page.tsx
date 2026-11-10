@@ -24,11 +24,11 @@ const MESSAGES: Record<string, string> = {
 
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
 
-export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; situacao?: string }> }) {
+export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; filtro?: string }> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.rpc("operator_team"), searchParams]);
   const all = (data ?? []) as Member[];
-  const view = params.situacao === "ativos" || params.situacao === "desativados" ? params.situacao : "todos";
+  const view = params.filtro === "ativos" || params.filtro === "desativados" ? params.filtro : "todos";
   const members = view === "todos" ? all : all.filter((member) => member.active === (view === "ativos"));
   const { data: platform } = await client.from("platform_settings").select("require_operator_mfa").eq("singleton", true).maybeSingle();
   const mfaRequired = Boolean(platform?.require_operator_mfa);
@@ -50,7 +50,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     <div className="detail-main">
       <section className="panel">
         <div className="panel-header"><div><h2>Operadores</h2><p>Administrador: tudo · Analista: análise de crédito · Financeiro: baixas, boletos, acordos, repasses e mensalidades. “Desativado” tira o acesso da pessoa ao salvar.</p></div><span className="count-pill">{members.length}</span></div>
-        <FilterChips active={view} items={[["ativos", "Ativos"], ["desativados", "Desativados"], ["todos", "Todos"]].map(([key, label]) => ({ key, label, href: `/operador/equipe?situacao=${key}`, count: all.filter((member) => key === "todos" || member.active === (key === "ativos")).length }))} />
+        <FilterChips active={view} items={[["ativos", "Ativos"], ["desativados", "Desativados"], ["todos", "Todos"]].map(([key, label]) => ({ key, label, href: `/operador/equipe?filtro=${key}`, count: all.filter((member) => key === "todos" || member.active === (key === "ativos")).length }))} />
         {members.length === 0 && !error && <p className="empty-state">Nenhuma pessoa neste filtro.</p>}
         <ul className="action-list">{members.map((member) => {
           const self = member.user_id === user.id;

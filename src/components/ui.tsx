@@ -29,15 +29,27 @@ export function ApplicationStatus({ status, store = false }: { status: string; s
   return <span className={`status-pill ${applicationStatusClass(status)}`}>{(store ? STORE_APPLICATION_STATUS_LABELS : APPLICATION_STATUS_LABELS)[status] ?? status}</span>;
 }
 
-export function FilterChips({ items, active }: {
+export function FilterChips({ items, active, label = "Filtros" }: {
   items: { key: string; label: string; href: string; count?: number }[];
   active: string;
+  label?: string;
 }) {
-  return <nav className="chip-row" aria-label="Filtros">
+  return <nav className="chip-row" aria-label={label}>
     {items.map((item) => <Link key={item.key} href={item.href} className="filter-chip" aria-current={item.key === active ? "true" : undefined}>
       {item.label}{item.count !== undefined && <span className="chip-count">{item.count}</span>}
     </Link>)}
   </nav>;
+}
+
+/** Report period selector: always the `periodo` URL parameter; keeps the other parameters (search, sort) and resets the page and custom start date. */
+export function PeriodFilter({ path, params = {}, options, active }: {
+  path: string;
+  params?: Record<string, string | undefined>;
+  options: readonly { key: string; label: string }[];
+  active: string;
+}) {
+  const kept = Object.entries(params).filter((entry): entry is [string, string] => Boolean(entry[1]) && !["periodo", "desde", "pagina"].includes(entry[0]));
+  return <FilterChips label="Período" active={active} items={options.map((item) => ({ key: item.key, label: item.label, href: `${path}?${new URLSearchParams([...kept, ["periodo", item.key]])}` }))} />;
 }
 
 /** `retry` adds a "Tentar de novo" button: use it for failed loads, not for form validation messages. */

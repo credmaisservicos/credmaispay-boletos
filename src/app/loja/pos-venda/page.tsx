@@ -15,7 +15,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const params=commercialParams(await searchParams),range=commercialRange(params.pagina),historyRange=commercialRange(params.h_pagina);
   type Sale = { id: string; application_id: string; sale_amount_cents: number | string; status: string; created_at: string; protocol: string; description: string | null; customer_id: string; customer_name: string };
   const { data, error: pageError } = await client.rpc("store_aftersales_page", {
-    p_page: range.page, p_query: commercialSearch(params.busca), p_stage: ["active", "paid", "cancelled"].includes(params.estado ?? "") ? params.estado : "",
+    p_page: range.page, p_query: commercialSearch(params.q), p_stage: ["active", "paid", "cancelled"].includes(params.filtro ?? "") ? params.filtro : "",
     p_from: commercialDate(params.de), p_until: commercialDate(params.ate), p_id: commercialUuid(params.venda),
   });
   const result = data as { items: Sale[]; total: number; focused: Sale | null } | null;
@@ -25,8 +25,8 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const apps = new Map(choices.map(sale => [sale.application_id, { protocol: sale.protocol, sale_description: sale.description, customer_id: sale.customer_id }]));
   const customerName = new Map(choices.map(sale => [sale.customer_id, sale.customer_name]));
   let historyQuery=client.from("store_aftersale_events").select("id,sale_id,kind,scheduled_on,notes,created_at",{count:"exact"}).eq("store_id",storeId).eq("sale_id",selected?.id??"00000000-0000-0000-0000-000000000000").order("created_at",{ascending:false}).order("id",{ascending:false});
-  if(params.h_estado&&params.h_estado in AFTERSALE_KINDS)historyQuery=historyQuery.eq("kind",params.h_estado);
-  if(params.h_busca)historyQuery=historyQuery.ilike("notes",`%${commercialSearch(params.h_busca)}%`);
+  if(params.h_filtro&&params.h_filtro in AFTERSALE_KINDS)historyQuery=historyQuery.eq("kind",params.h_filtro);
+  if(params.h_q)historyQuery=historyQuery.ilike("notes",`%${commercialSearch(params.h_q)}%`);
   if(commercialDate(params.h_de))historyQuery=historyQuery.gte("created_at",`${params.h_de}T00:00:00-03:00`);
   if(commercialDate(params.h_ate))historyQuery=historyQuery.lt("created_at",`${new Date(new Date(`${params.h_ate}T12:00:00Z`).getTime()+86400000).toISOString().slice(0,10)}T00:00:00-03:00`);
   const eventsResult=selected?await historyQuery.range(historyRange.from,historyRange.to):{data:[],error:null,count:0};

@@ -52,7 +52,7 @@ try {
   for (const path of ["/loja/solicitacoes?quem=eu&ordem=valor", "/loja/solicitacoes?q=11999990000", "/loja/clientes?filtro=aniversario", "/loja/clientes?filtro=inativos", "/loja/desempenho", "/loja/relatorios?dias=90", "/loja"]) {
     check(`página ${path}`, await okPage(STORE_HOST, path, { cookie: cookie(path === "/loja/desempenho" ? S : F) }));
   }
-  for (const path of ["/operador/indicadores", "/operador/indicadores?dias=7", "/operador/tv", "/operador/cobranca-hoje"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
+  for (const path of ["/operador/indicadores", "/operador/indicadores?periodo=7", "/operador/tv", "/operador/cobranca-hoje"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
   const letter = await fetch(`${ADMIN_HOST}/operador/cobranca/carta?venda=00000000-0000-0000-0000-000000000000`, { headers: { cookie: cookie(A) } });
   check("carta de venda inexistente recusada", letter.status === 404 || letter.status === 409, `HTTP ${letter.status}`);
   check("loja não gera carta", (await fetch(`${ADMIN_HOST}/operador/cobranca/carta?venda=00000000-0000-0000-0000-000000000000`, { headers: { cookie: cookie(S) } })).status === 403);

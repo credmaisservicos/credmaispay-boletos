@@ -9,6 +9,7 @@ import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
 import { setPreApplicationStatus } from "@/app/actions/store-tools";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 
@@ -156,6 +157,6 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
         </div>
       </section>;
     })}</div>
-    {pages > 1 && <nav className="audit-pager" aria-label="Páginas das fichas">{page > 1 ? <Link className="button-secondary" href={pageLink(page-1)}>Anterior</Link> : <span/>}<span>Página {page} de {pages} · {count} ficha(s)</span>{page < pages ? <Link className="button-secondary" href={pageLink(page+1)}>Próxima</Link> : <span/>}</nav>}
+    <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={pageLink} label="Páginas das fichas" />
   </div>;
 }

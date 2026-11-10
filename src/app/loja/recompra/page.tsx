@@ -8,13 +8,13 @@ import { storeContactPhone, storeListPage, storeQueryText } from "@/lib/store/li
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
 type Candidate = { customer_id: string; full_name: string; phone: string; purchases: number; paid: number; total: number; open_cents: number; last_sale_at: string };
-type Params = { q?: string; situacao?: string; ordem?: string; pagina?: string };
+type Params = { q?: string; filtro?: string; ordem?: string; pagina?: string };
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
 export default async function StoreRepurchasePage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, storeName } = await requireStoreCan("vender");
   const params = await searchParams;
-  const q = storeQueryText(params.q), status = ["quitados", "pagando"].includes(params.situacao ?? "") ? params.situacao! : "";
+  const q = storeQueryText(params.q), status = ["quitados", "pagando"].includes(params.filtro ?? "") ? params.filtro! : "";
   const order = ["nome", "recentes"].includes(params.ordem ?? "") ? params.ordem! : "pagos";
   const { data, error } = await client.rpc("store_repurchase_candidates");
   const all = ((data ?? []) as Candidate[]).map(row => ({ ...row, paid: Number(row.paid), total: Number(row.total), purchases: Number(row.purchases), open_cents: Number(row.open_cents) }));
@@ -25,12 +25,12 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
   const { data: offers, error: offersError } = rows.length ? await client.rpc("store_customer_preapprovals", { p_customer_ids: rows.map(row => row.customer_id) }) : { data: [], error: null };
   const offerByCustomer = new Map(((offers ?? []) as (Preapproval & { customer_id: string })[]).map(row => [row.customer_id, row]));
-  const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, situacao: status, ordem: order, pagina: String(next) })}`;
+  const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, filtro: status, ordem: order, pagina: String(next) })}`;
   return <div className="page-content store-list-page store-complete store-repurchase">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com pelo menos metade das parcelas pagas. Uma nova compra continua sujeita à análise da CredMaisPay.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/clientes">Ver clientes</Link><Link className="button-primary" href="/loja/solicitacoes/nova">Nova solicitação</Link></div></div>
     <section className="panel"><form method="get" className="store-filter-grid complete-filters">
       <label className="store-filter-field">Buscar cliente<input name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone…" /></label>
-      <label className="store-filter-field">Pagamento<select name="situacao" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>
+      <label className="store-filter-field">Pagamento<select name="filtro" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>
       <label className="store-filter-field">Ordenação<select name="ordem" defaultValue={order}><option value="pagos">Maior percentual pago</option><option value="recentes">Compra mais recente</option><option value="nome">Nome</option></select></label>
       <div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(q || status || order !== "pagos") && <Link className="button-secondary" href="/loja/recompra">Limpar filtros</Link>}</div>
     </form>{!error && <p className="store-result-summary" role="status">{filtered.length} cliente(s) no filtro, de {all.length} retornado(s). O serviço retorna até 300 candidatos por vez.</p>}</section>

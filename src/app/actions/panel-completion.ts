@@ -14,7 +14,7 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim()
 
 export async function saveAgendaContact(form: FormData) {
   const { client } = await requireStoreCan("vender");
-  const filters = agendaFilters(Object.fromEntries(["pagina","busca","tipo","periodo"].map(key=>[key,text(form,key)]))), back = agendaHref(filters, filters.page);
+  const filters = agendaFilters(Object.fromEntries(["pagina","q","tipo","periodo"].map(key=>[key,text(form,key)]))), back = agendaHref(filters, filters.page);
   const kind = text(form,"kind"), id = text(form,"id"), key = text(form,"request_key"), version = text(form,"version");
   const result = text(form,"result"), date = text(form,"next_on");
   if (!Object.hasOwn(AGENDA_KINDS,kind) || !z.uuid().safeParse(id).success || !z.uuid().safeParse(key).success || !/^[a-f0-9]{32}$/.test(version) || result.length < 3 || result.length > 500 || (date && (!validModuleDate(date) || date < todayInBrazil() || date > "2099-12-31")) || (kind === "quotation_expiry" && !date)) redirect(`${back}&erro=campos`);

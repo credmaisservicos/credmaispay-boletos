@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { agendaFilters, agendaHref, agendaSourceHref, agendaPeriodLabel } from '../src/lib/store/agenda.mjs';
 
 test('agenda normalizes filters and preserves them in pagination/export', () => {
-  const filters = agendaFilters({ pagina: '9', busca: '  cadeira  ', tipo: 'interest', periodo: 'undated' });
+  const filters = agendaFilters({ pagina: '9', q: '  cadeira  ', tipo: 'interest', periodo: 'undated' });
   assert.deepEqual(filters, { page: 9, query: 'cadeira', kind: 'interest', period: 'undated' });
-  assert.equal(agendaHref(filters, 10), '/loja/agenda?busca=cadeira&tipo=interest&periodo=undated&pagina=10');
-  assert.equal(agendaHref(filters, 1, true), '/loja/exportar-modulos?modulo=agenda&busca=cadeira&tipo=interest&periodo=undated');
-  assert.deepEqual(agendaFilters({ pagina: '-1', tipo: 'constructor', periodo: ['today'], busca: ['secret'] }), { page: 1, query: '', kind: '', period: 'open' });
+  assert.equal(agendaHref(filters, 10), '/loja/agenda?q=cadeira&tipo=interest&periodo=undated&pagina=10');
+  assert.equal(agendaHref(filters, 1, true), '/loja/exportar-modulos?modulo=agenda&q=cadeira&tipo=interest&periodo=undated');
+  assert.deepEqual(agendaFilters({ pagina: '-1', tipo: 'constructor', periodo: ['today'], q: ['secret'] }), { page: 1, query: '', kind: '', period: 'open' });
 });
 
 test('agenda native links require an allowed source and valid UUID', () => {

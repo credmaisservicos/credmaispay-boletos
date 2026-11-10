@@ -26,11 +26,11 @@ function rules() { return load('../src/lib/module-exports.ts', {
 
 test('export filter contract preserves both quote lists and excludes focused records/pagination', () => {
   const r = rules();
-  const filters = r.moduleExportFilters('loja', 'orcamentos', { q_busca:'  Notebook%_  ',q_estado:'sent',q_de:'2026-10-01',i_busca:'other',editar:'foreign',q_pagina:'9' });
+  const filters = r.moduleExportFilters('loja', 'orcamentos', { o_q:'  Notebook%_  ',o_filtro:'sent',o_de:'2026-10-01',i_q:'other',editar:'foreign',o_pagina:'9' });
   assert.equal(filters.query, 'Notebook'); assert.equal(filters.stage, 'sent'); assert.equal(filters.from, '2026-10-01');
   assert.equal(filters.until, null); assert.equal(filters.editar, undefined);
-  const url = new URL(r.moduleExportHref('loja','interesses',{i_busca:'A&B',i_estado:'saved',q_busca:'foreign',interesse:'foreign',i_pagina:'8'}),'https://example.invalid');
-  assert.equal(url.searchParams.get('i_busca'),'A&B'); assert.equal(url.searchParams.has('q_busca'),false); assert.equal(url.searchParams.has('i_pagina'),false);
+  const url = new URL(r.moduleExportHref('loja','interesses',{i_q:'A&B',i_filtro:'saved',o_q:'foreign',interesse:'foreign',i_pagina:'8'}),'https://example.invalid');
+  assert.equal(url.searchParams.get('i_q'),'A&B'); assert.equal(url.searchParams.has('o_q'),false); assert.equal(url.searchParams.has('i_pagina'),false);
 });
 test('export cents are exact and never coerce invalid or unsafe money to zero', () => {
   const r=rules();
@@ -80,7 +80,7 @@ function financeExport(result) {
     '@/lib/operator/permissions':{operatorCan:(role,p)=>role==='finance'&&p==='finance'},
     '@/lib/store/permissions':{storeCan:()=>false},'@/lib/module-exports':r,'@/lib/csv':load('../src/lib/csv.ts',{'server-only':{}}),
   });
-  return {calls,run:()=>handleModuleExport('operador',new Request('https://example.invalid/operador/exportar-modulos?modulo=custos&mes=2099-11&estado=planned&pagina=9'))};
+  return {calls,run:()=>handleModuleExport('operador',new Request('https://example.invalid/operador/exportar-modulos?modulo=custos&mes=2099-11&filtro=planned&pagina=9'))};
 }
 test('authorized CSV uses native client filters and refuses incomplete results',async()=>{
   const h=financeExport({data:{rows:[{id:'1',description:'Café; pão',amount_cents:'101',status:'planned'}],count:1},error:null});

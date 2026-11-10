@@ -8,19 +8,19 @@ type Commission={id:string;sale_id:string;agent_id:string;agent_name:string;kind
 type Statement={count:number;pending_cents:number;paid_cents:number;cancelled_cents:number;items:Commission[];agents:{id:string;name:string}[]};
 const statuses:Record<string,string>={pending:"Pendente",paid:"Registrada como paga",cancelled:"Cancelada"};
 
-export default async function Commissions({searchParams}:{searchParams:Promise<{mes?:string;pagina?:string;situacao?:string;pessoa?:string}>}) {
+export default async function Commissions({searchParams}:{searchParams:Promise<{mes?:string;pagina?:string;filtro?:string;pessoa?:string}>}) {
   const {client}=await requireRole(["field_agent"]),params=await searchParams;
   const month=fieldGoalMonth(params.mes),page=positivePage(params.pagina);
-  const status=params.situacao&&Object.hasOwn(statuses,params.situacao)?params.situacao:"";
+  const status=params.filtro&&Object.hasOwn(statuses,params.filtro)?params.filtro:"";
   const agent=z.uuid().safeParse(params.pessoa).success?params.pessoa!:"";
   const {data,error}=await client.rpc("field_commission_statement",{p_month:`${month}-01`,p_page:page,p_status:status,p_agent:agent||null});
   const result=!error&&data ? data as Statement : null;
-  const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,situacao:status,pessoa:agent,pagina:String(next)})}`;
+  const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,filtro:status,pessoa:agent,pagina:String(next)})}`;
   return <><h1 className="capp-title">Extrato de comissões</h1>
     <p className="capp-muted">Competência pela data de geração da comissão, no horário de Brasília. Taxa e base são as gravadas na venda. A situação paga é o registro interno; esta tela não confirma uma transferência bancária nem realiza pagamentos.</p>
     <form method="get" className="capp-card capp-form">
       <label htmlFor="commission-month">Mês de geração</label><input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required/>
-      <label htmlFor="commission-status">Situação</label><select name="situacao" id="commission-status" defaultValue={status}><option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+      <label htmlFor="commission-status">Situação</label><select name="filtro" id="commission-status" defaultValue={status}><option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
       {result && <><label htmlFor="commission-agent">Pessoa</label><select id="commission-agent" name="pessoa" defaultValue={agent}><option value="">Todas as pessoas autorizadas</option>{result.agents.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}</select></>}
       <button className="capp-button is-secondary">Consultar extrato</button>
     </form>

@@ -46,7 +46,7 @@ try {
   // Store panel
   const home = await page(STORE_HOST, "/loja", S);
   check("loja: cartões de hoje", home.status === 200 && home.text.includes("Hoje na loja"));
-  check("loja: filtro aguardando aceite", (await page(STORE_HOST, "/loja/solicitacoes?status=contrato", S)).status === 200);
+  check("loja: filtro aguardando aceite", (await page(STORE_HOST, "/loja/solicitacoes?filtro=contrato", S)).status === 200);
   const list = await page(STORE_HOST, "/loja/clientes", S);
   const formatted = `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
   check("loja: CPF mascarado na lista", list.status === 200 && list.text.includes(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`) && !list.text.includes(formatted));

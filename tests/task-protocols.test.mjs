@@ -7,7 +7,7 @@ test('protocol links and filters use exact IDs and allowlisted types',()=>{
  assert.deepEqual(queueProtocol({protocolo_tipo:'outro',protocolo:id}),{type:'',id:''});
  assert.deepEqual(queueProtocol({protocolo_tipo:'atendimento',protocolo:[id]}),{type:'',id:''});
  assert.equal(taskProtocolHref({customer_request_id:id}),`/operador/atendimentos?filtro=todos&pedido=${id}#pedido-${id}`);
- assert.equal(taskProtocolHref({aftersale_event_id:id}),`/operador/pos-venda?estado=all&evento=${id}#caso-${id}`);
+ assert.equal(taskProtocolHref({aftersale_event_id:id}),`/operador/pos-venda?filtro=all&evento=${id}#caso-${id}`);
  assert.equal(taskProtocolHref({customer_request_id:'https://evil.invalid'}),null);
 });
 test('pagination retains protocol context without using a title search',()=>{

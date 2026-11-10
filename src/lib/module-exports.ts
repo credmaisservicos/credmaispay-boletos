@@ -12,7 +12,7 @@ const modules: Record<ExportArea, string[]> = {
 export const isExportModule = (area: ExportArea, module: string) => modules[area].includes(module);
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const month = (value: unknown, today: string, field = false) => /^\d{4}-(0[1-9]|1[0-2])$/.test(text(value)) && commercialDate(`${text(value)}-01`) && (!field || (text(value)>="2020-01" && text(value)<="2099-12")) ? `${text(value)}-01` : `${today.slice(0, 7)}-01`;
-const keysFor = (module: string) => module === "orcamentos" ? ["q_busca","q_estado","q_de","q_ate"] : module === "interesses" ? ["i_busca","i_estado","i_de","i_ate"] : module === "agenda" ? ["busca","tipo","periodo"] : module === "funil" ? ["de","ate","loja","vendedor"] : module === "oportunidades" ? ["q","etapa","responsavel","retorno","ate"] : module === "metas" ? ["mes"] : module === "custos" ? ["mes","busca","estado","categoria"] : ["busca","estado","responsavel","filtro","de","ate"];
+const keysFor = (module: string) => module === "orcamentos" ? ["o_q","o_filtro","o_de","o_ate"] : module === "interesses" ? ["i_q","i_filtro","i_de","i_ate"] : module === "agenda" ? ["q","tipo","periodo"] : module === "funil" ? ["de","ate","loja","vendedor"] : module === "oportunidades" ? ["q","etapa","responsavel","retorno","ate"] : module === "metas" ? ["mes"] : module === "custos" ? ["mes","q","filtro","categoria"] : ["q","responsavel","filtro","de","ate"];
 
 export function moduleExportHref(area: ExportArea, module: string, params: Record<string, unknown>) {
   const query = new URLSearchParams({ modulo: module });
@@ -27,12 +27,12 @@ export function moduleExportFilters(area: ExportArea, module: string, params: Re
   if (module === "funil") return { from: commercialDate(params.de) ?? `${today.slice(0,7)}-01`, until: commercialDate(params.ate) ?? today, store: commercialUuid(params.loja), seller: commercialUuid(params.vendedor) };
   if (module === "metas") return { month: month(params.mes, today, true) };
   if (module === "oportunidades") { const f = fieldFilters(params); return { month: month(null, today), query: f.q, stage: f.stage, owner: f.owner, notice: f.notice, until: f.until || null }; }
-  const prefix = module === "orcamentos" ? "q_" : module === "interesses" ? "i_" : "";
-  let stage = text(params[`${prefix}estado`]);
+  const prefix = module === "orcamentos" ? "o_" : module === "interesses" ? "i_" : "";
+  let stage = text(params[`${prefix}filtro`]);
   if (module === "custos" && !["planned","paid","cancelled"].includes(stage)) stage = "";
   if (module === "prospeccao" && !["new","contacted","negotiating","forwarded","closed","lost"].includes(stage)) stage = "";
   if (module === "pos-venda" && !["active","paid","cancelled"].includes(stage)) stage = "";
-  return { query: commercialSearch(params[`${prefix}busca`]), stage, from: commercialDate(params[`${prefix}de`]), until: commercialDate(params[`${prefix}ate`]),
+  return { query: commercialSearch(params[`${prefix}q`]), stage, from: commercialDate(params[`${prefix}de`]), until: commercialDate(params[`${prefix}ate`]),
     ...(module === "custos" ? { month: month(params.mes, today), category: ["administrativo","pessoal","tecnologia","comercial","tributos","outras_tarifas","outros"].includes(text(params.categoria)) ? text(params.categoria) : "" } : {}),
     ...(module === "prospeccao" ? { owner: commercialUuid(params.responsavel), closed: stage ? "" : text(params.filtro) ? text(params.filtro) === "encerrados" ? "closed" : "open" : "" } : {}),
   };

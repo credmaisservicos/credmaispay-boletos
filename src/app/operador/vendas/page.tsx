@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { loadSales, SALES_PAGE_SIZE, type SaleFilters } from "@/lib/queries/sales";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
@@ -28,7 +29,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
         <label className="screen-reader-only" htmlFor="sales-store">Loja</label>
         <select id="sales-store" name="loja" defaultValue={filters.loja ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="sales-status">Situação</label>
-        <select id="sales-status" name="status" defaultValue={filters.status ?? ""}><option value="">Ativas e canceladas</option><option value="active">Ativas</option><option value="cancelled">Canceladas</option></select>
+        <select id="sales-status" name="filtro" defaultValue={filters.filtro ?? ""}><option value="">Ativas e canceladas</option><option value="active">Ativas</option><option value="cancelled">Canceladas</option></select>
         <label className="date-field"><span>De</span><input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} /></label>
         <label className="date-field"><span>Até</span><input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
         <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
@@ -51,7 +52,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
           <td>{formatDateTime(row.created_at)}</td>
         </tr>)}</tbody>
       </table></div>}
-      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={pageHref(page - 1)}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={pageHref(page + 1)}>Próxima</Link> : <span />}</nav>}
+      <ListPagination page={page} count={total} pageSize={SALES_PAGE_SIZE} href={pageHref} label="Páginas" />
     </section>
   </div>;
 }

@@ -91,24 +91,24 @@ test("repeated search parameters cannot break the application list", async () =>
 
 test("an inherited object key is not an application status", async () => {
   const { render } = applicationPage();
-  const tree = await render({ status: "__proto__" });
+  const tree = await render({ filtro: "__proto__" });
   assert.equal(nodes(tree, node => node.type === "FilterChips")[0].props.active, "todas");
 });
 
 test("application page hydrates only the 50 displayed rows and keeps global chip counts", async () => {
   const { render, selected } = applicationPage();
-  const tree = await render({ status: "vendidas", pagina: "2" });
+  const tree = await render({ filtro: "vendidas", pagina: "2" });
   const expected = Array.from({ length: 50 }, (_, index) => `application-${69 - index}`);
   assert.deepEqual(rowIds(tree), expected);
   assert.deepEqual(selected.find((call) => call.table === "sales").ids, expected);
   assert.equal(selected.find((call) => call.table === "sale_contracts").ids.length, 50);
   assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["andamento", 1], ["vendidas", 120]]);
-  assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?status=vendidas")).length);
+  assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
 });
 
 test("contract filter checks all candidate sales before paging, with unchanged totals", async () => {
   const { render, selected } = applicationPage();
-  const tree = await render({ status: "contrato", pagina: "2" });
+  const tree = await render({ filtro: "contrato", pagina: "2" });
   assert.deepEqual(rowIds(tree), Array.from({ length: 10 }, (_, index) => `application-${18 - index * 2}`));
   assert.equal(selected.find((call) => call.table === "sales").ids.length, 120);
   assert.equal(chips(tree).find((chip) => chip.key === "vendidas").count, 120);
@@ -116,7 +116,7 @@ test("contract filter checks all candidate sales before paging, with unchanged t
 
 test("expiry, owner, waiting, period, amount, sorting and phone filters preserve results", async () => {
   const expired = applicationPage();
-  assert.deepEqual(rowIds(await expired.render({ status: "expiradas" })), ["special-1"]);
+  assert.deepEqual(rowIds(await expired.render({ filtro: "expiradas" })), ["special-1"]);
   assert.equal(expired.selected.find((call) => call.table === "sales").ids.length, 0);
   const filtered = applicationPage();
   assert.deepEqual(rowIds(await filtered.render({ quem: "eu", ordem: "valor", de: "2026-10-31", ate: "2026-11-01", min: "101,15", max: "101,19" })), ["application-118", "application-116"]);
@@ -182,7 +182,7 @@ test("home highlights only an open counter request and keeps monthly sales befor
   const tree = await page({ searchParams: Promise.resolve({}) });
   const counter = nodes(tree, node => node.props?.className === "store-counter-focus")[0];
   assert.ok(counter);
-  assert.equal(nodes(counter, node => node.type === "Link").at(-1).props.href, `/loja/solicitacoes/${rows[1].id}`);
+  assert.equal(nodes(counter, node => node.type === "Link")[0].props.href, `/loja/solicitacoes/${rows[1].id}`);
   const sections = nodes(tree, node => node.type === "section");
   assert.ok(sections.findIndex(node => node.props.id === "resultados") < sections.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
   assert.equal(nodes(tree, node => node.props?.className === "store-dashboard-sections").length, 0);

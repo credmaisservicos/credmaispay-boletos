@@ -5,6 +5,7 @@ import { retryStorePayout } from "@/app/actions/payments";
 import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { OPERATOR_PAYOUT_FILTERS, loadOperatorPayoutPage, readOperatorPayoutFilters } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -111,7 +112,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </tr>;
         })}</tbody>
       </table></div>}
-      {!error && pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={hrefFor({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={hrefFor({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+      {!error && <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => hrefFor({ pagina: String(n) })} label="Páginas" />}
     </section>
     <p className="page-footnote">Se estiver “Em processamento” há muito tempo, confira o extrato do banco antes de reenviar. O reenvio nunca paga em dobro. Exceções de dinheiro ficam na <Link className="table-link" href="/operador/conciliacao">Conciliação</Link>.</p>
   </div>;

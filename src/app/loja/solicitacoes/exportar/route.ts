@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const rawQuery = (params.get("q") ?? "").trim().slice(0, 100);
   const q = rawQuery.toLocaleLowerCase("pt-BR"), digits = q.replace(/\D/g, "");
-  const requestedStatus = params.get("status") ?? "todas";
+  const requestedStatus = params.get("filtro") ?? "todas";
   const statusKey = requestedStatus in GROUP_STATUSES || APPLICATION_STATUS_LABELS[requestedStatus] ? requestedStatus : "todas";
   const [result, { data: phoneMatches }, { data: members }] = await Promise.all([
     loadApplicationRows(context.client, { storeId, limit: 5000, managementState: statusKey === "arquivadas" ? "archived" : statusKey === "descartados" ? "discarded" : "active", ascending: false, search: digits.length >= 8 ? "" : rawQuery }),

@@ -2,9 +2,10 @@
 
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
+import Form from "next/form";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { AlarmClock, Bell, ChevronDown, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, X, Store, UserRound, Users } from "lucide-react";
+import { AlarmClock, Bell, ChevronDown, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Search, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -21,10 +22,12 @@ function BrandMark() {
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
-export function AppShell({ children, area, storeName, role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
+export function AppShell({ children, area, storeName, userFirstName = "", role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
+  /** Shown in the store greeting on the home page. */
+  userFirstName?: string;
   role?: keyof typeof ROLE_LABELS;
   /** Store staff profile: hides the sections the profile can't use (pages and database re-check). */
   staffProfile?: string | null;
@@ -186,7 +189,14 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       { href: "/loja/clientes", label: "Clientes", icon: UserRound },
       ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Repasses", icon: Banknote }] : [])];
 
-  return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`}>
+  // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
+  const barTitle = area === "store" && current && pathname === current.tab.href;
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
+  const title = area === "store" && pathname === "/loja"
+    ? `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${userFirstName ? `, ${userFirstName}` : ""}`
+    : current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
+
+  return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
@@ -223,8 +233,9 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
-          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "\u00c1rea da loja")}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
-          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}<RealtimeRefresh area={area} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{area === "store" ? title : current?.item.label ?? "Painel do operador"}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
+          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}
+            {area === "store" && !blocked && <Form role="search" action="/loja/busca" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></Form>}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

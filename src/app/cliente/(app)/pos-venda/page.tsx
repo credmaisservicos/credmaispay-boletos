@@ -6,11 +6,11 @@ import { formatDateTime, formatDay } from "@/lib/ui/labels";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import { BackToAccount } from "../back-to-account";
 
-export default async function CustomerAftersalesPage({ searchParams }: { searchParams: Promise<{ compra?: string; pagina?: string; estado?: string; evento?: string; historico?: string }> }) {
+export default async function CustomerAftersalesPage({ searchParams }: { searchParams: Promise<{ compra?: string; pagina?: string; filtro?: string; evento?: string; historico?: string }> }) {
   const [token, params] = await Promise.all([customerToken(), searchParams, requireCustomerOverview()]);
   const page = positivePage(params.pagina), historyPage = positivePage(params.historico);
   const saleId = /^[0-9a-f-]{36}$/i.test(params.compra ?? "") ? params.compra! : null;
-  const status = ["all","delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].includes(params.estado ?? "") ? params.estado! : "all";
+  const status = ["all","delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].includes(params.filtro ?? "") ? params.filtro! : "all";
   const eventId = /^[0-9a-f-]{36}$/i.test(params.evento ?? "") ? params.evento! : null;
   const [result, selected] = token ? await Promise.all([
     customerRpc<CasePage<CaseAftersale>>("case_followup_aftersales", { p_token: token, p_page: page, p_sale_id: saleId, p_status: status }),
@@ -19,9 +19,9 @@ export default async function CustomerAftersalesPage({ searchParams }: { searchP
   const focus = selected?.items[0];
   const items = caseFocusedItems(result?.items ?? [], focus) as CaseAftersale[];
   const history = focus && token ? await customerRpc<CasePage<CaseUpdate>>("case_followup_history", { p_event_id: focus.id, p_page: historyPage, p_token: token }) : null;
-  const href = (next: number) => `/cliente/pos-venda?${new URLSearchParams({ estado: status, pagina: String(next), ...(saleId ? { compra: saleId } : {}) })}`;
+  const href = (next: number) => `/cliente/pos-venda?${new URLSearchParams({ filtro: status, pagina: String(next), ...(saleId ? { compra: saleId } : {}) })}`;
   return <><BackToAccount /><h1 className="capp-title">Pós-venda</h1><p className="capp-muted">Acompanhe entregas, trocas e devoluções por protocolo. Estes registros não cancelam a compra nem alteram seus pagamentos.</p><Link className="capp-button is-secondary" href="/cliente/atendimento">Pedir ajuda no atendimento</Link>
-    <form method="get" className="capp-card capp-form mt-4">{saleId && <input type="hidden" name="compra" value={saleId} />}<label htmlFor="customer-case-status">Filtrar situação</label><select id="customer-case-status" name="estado" defaultValue={status}><option value="all">Todas</option>{["delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].map(value => <option value={value} key={value}>{caseStatus(value)}</option>)}</select><button className="capp-button is-secondary" type="submit">Filtrar</button>{saleId && <Link href="/cliente/pos-venda">Ver todas as compras</Link>}</form>
+    <form method="get" className="capp-card capp-form mt-4">{saleId && <input type="hidden" name="compra" value={saleId} />}<label htmlFor="customer-case-status">Filtrar situação</label><select id="customer-case-status" name="filtro" defaultValue={status}><option value="all">Todas</option>{["delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].map(value => <option value={value} key={value}>{caseStatus(value)}</option>)}</select><button className="capp-button is-secondary" type="submit">Filtrar</button>{saleId && <Link href="/cliente/pos-venda">Ver todas as compras</Link>}</form>
     {!token ? <p className="capp-empty">Entre com sua conta para acompanhar registros reais de pós-venda.</p> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível consultar o pós-venda. Atualize para tentar novamente.</p> : <>
       <p className="capp-muted">{result.count} registro(s) neste filtro.</p>{result.items.length === 0 && <p className="capp-empty">Nenhum registro de pós-venda neste filtro. Para pedir ajuda, abra um atendimento.</p>}
       {eventId && !focus && <p className="capp-toast is-bad" role="alert">Não foi possível abrir o protocolo selecionado. Confira o link e tente novamente.</p>}

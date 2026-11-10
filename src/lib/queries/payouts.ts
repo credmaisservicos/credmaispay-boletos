@@ -18,13 +18,13 @@ export const PAYOUT_FILTERS = {
   ],
 } as const;
 
-export type PayoutFilterParams = { status?: string; origem?: string; de?: string; ate?: string };
+export type PayoutFilterParams = { filtro?: string; origem?: string; de?: string; ate?: string };
 
 const isoDay = (value: string | undefined) => storeFilterDay(value) || undefined;
 
 /** Normalizes the payout filters from the URL (unknown values fall back to "all"). */
 export function readPayoutFilters(params: PayoutFilterParams) {
-  const status = PAYOUT_FILTERS.status.find((item) => item.key === params.status) ?? PAYOUT_FILTERS.status[0];
+  const status = PAYOUT_FILTERS.status.find((item) => item.key === params.filtro) ?? PAYOUT_FILTERS.status[0];
   const source = PAYOUT_FILTERS.source.find((item) => item.key === params.origem) ?? PAYOUT_FILTERS.source[0];
   return { status, source, from: isoDay(params.de), to: isoDay(params.ate) };
 }

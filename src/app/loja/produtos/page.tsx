@@ -9,6 +9,7 @@ import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes, Calculator, FilePlus2, Package, PackageX, Pencil, Plus, Wrench } from "lucide-react";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { isNicheKey, NICHES, productPhotoUrl } from "@/lib/store/niches";
@@ -23,12 +24,12 @@ const FILTERS = ["todos", "produtos", "servicos", "baixo", "inativos"] as const;
 const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²" : unit;
 
 /** Products and services the store sells: photo, price, installment estimate and stock at a glance. */
-export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; f?: string; categoria?: string; movimentado?: string; permissao?: string; ordem?: string; pagina?: string }> }) {
+export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; filtro?: string; categoria?: string; movimentado?: string; permissao?: string; ordem?: string; pagina?: string }> }) {
   const { client, membership } = await requireStore();
   const canEdit = membership.role === "store_admin";
   const canMove = storeCan(membership, "vender");
   const params = await searchParams;
-  const filter = (FILTERS as readonly string[]).includes(params.f ?? "") ? params.f! : "todos";
+  const filter = (FILTERS as readonly string[]).includes(params.filtro ?? "") ? params.filtro! : "todos";
   const query = queryText(params.q, 80).toLowerCase();
   const categoryFilter = (params.categoria ?? "").slice(0, 80);
   const [{ data: settings, error: settingsError }, { data, error }, { data: variantRows, error: variantError }] = await Promise.all([
@@ -66,15 +67,15 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const products = sorted.slice((page - 1) * PAGE, page * PAGE);
   const link = (overrides: Record<string, string>) => {
     const search = new URLSearchParams();
-    for (const [key, value] of Object.entries({ f: filter === "todos" ? "" : filter, q: query, categoria: categoryFilter, ordem: order === "nome" ? "" : order, ...overrides })) if (value) search.set(key, value);
+    for (const [key, value] of Object.entries({ filtro: filter === "todos" ? "" : filter, q: query, categoria: categoryFilter, ordem: order === "nome" ? "" : order, ...overrides })) if (value) search.set(key, value);
     return search.size ? `/loja/produtos?${search}` : "/loja/produtos";
   };
-  const href = (f: string) => link({ f: f === "todos" ? "" : f });
+  const href = (f: string) => link({ filtro: f === "todos" ? "" : f });
   const active = all.filter((product) => product.active);
   const activeFilters = [
     ...(query ? [{ label: `Busca: ${query}`, href: link({ q: "" }) }] : []),
     ...(categoryFilter ? [{ label: `Categoria: ${categoryFilter}`, href: link({ categoria: "" }) }] : []),
-    ...(filter !== "todos" ? [{ label: `Grupo: ${{ produtos: "Produtos", servicos: "Serviços", baixo: "Estoque baixo", inativos: "Inativos" }[filter]}`, href: link({ f: "" }) }] : []),
+    ...(filter !== "todos" ? [{ label: `Grupo: ${{ produtos: "Produtos", servicos: "Serviços", baixo: "Estoque baixo", inativos: "Inativos" }[filter]}`, href: link({ filtro: "" }) }] : []),
     ...(order !== "nome" ? [{ label: `Ordenação: ${{ "preco-menor": "menor preço", "preco-maior": "maior preço", estoque: "menor estoque" }[order]}`, href: link({ ordem: "" }) }] : []),
   ];
 
@@ -94,7 +95,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       <Metric label="Sem estoque" value={error || variantError ? "—" : active.filter((product) => product.track_stock && product.stock <= 0).length} icon={<PackageX size={16} />} href={canMove ? "/loja/produtos/estoque" : undefined} />
     </div>
     <form className="search-form" method="get" role="search" action="/loja/produtos">
-      {filter !== "todos" && <input type="hidden" name="f" value={filter} />}
+      {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
       <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /></div>
       {categories.length > 0 && <div className="form-field"><label htmlFor="categoria">Categoria</label><select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></div>}
       <label className="store-filter-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option></select></label>
@@ -147,6 +148,6 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         </div>
       </section>;
     })}</div>
-    {pages > 1 && <nav className="audit-pager" aria-label="Páginas do catálogo">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+    <ListPagination page={page} count={sorted.length} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas do catálogo" />
   </div>;
 }

@@ -1,13 +1,13 @@
 import { IntentLink as Link } from "@/components/intent-link";
 import NextLink from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
 import { customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
 import { customerMonthSummary, paymentHref } from "@/lib/customer/payments";
 import { Carne, Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { AgreementOffers } from "../agreement-offers";
-import { dayShort, money } from "../format";
+import { money } from "../format";
 import { HomeExtras } from "./home-extras";
 import "./customer-dashboard.css";
 
@@ -16,8 +16,6 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     requireCustomerOverview(), customerToken(), searchParams,
   ]);
   const consultedAt = new Date();
-  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(consultedAt));
-  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const consultedLabel = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(consultedAt);
   const items = openItems(overview);
   const late = items.filter((item) => item.late);
@@ -30,9 +28,21 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const received = recentPayments(overview);
   const purchases = [...overview.purchases].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
+  // Dates are calendar days in Brazil; noon UTC keeps the weekday and the day count stable.
+  const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+  const longDay = (day: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", timeZone: "UTC" }).format(noon(day));
+  const daysLeft = featured ? Math.round((noon(featured.due_on).getTime() - noon(overview.today).getTime()) / 86_400_000) : 0;
+  const dueLine = !featured ? "Tudo em dia." : featured.late ? "Pagamento em atraso." : daysLeft === 0 ? "Vence hoje." : daysLeft === 1 ? "Vence amanhã."
+    : daysLeft < 7 ? `Vence ${new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(noon(featured.due_on)).replace("-feira", "")}.` : `Vence em ${longDay(featured.due_on)}.`;
+  const featuredAgreement = featured && ["active", "completed"].includes(featured.purchase.agreement?.status ?? "");
+  const featuredPlan = !featured ? [] : featuredAgreement ? featured.purchase.agreement!.installments : featured.purchase.installments;
+  const featuredPaid = featuredPlan.filter((item) => item.status === "paid").length;
+  const featuredLeft = featured ? items.filter((item) => item.purchase.sale_id === featured.purchase.sale_id).reduce((sum, item) => sum + Number(item.amount_cents), 0) : 0;
+  const featuredProgress = `${featuredPaid} de ${featuredPlan.length} ${featuredAgreement ? "pagamentos do acordo pagos" : "parcelas pagas"}`;
+
   return <div className="customer-dashboard">
     <header className="capp-home-heading customer-dashboard-heading">
-      <div><p>{greeting}, {overview.name?.trim().split(/\s+/)[0] || "cliente"}</p><h1>Seu crediário</h1><span className="capp-muted">Acompanhe seus pagamentos e suas compras.</span></div>
+      <h1>Olá, {overview.name?.trim().split(/\s+/)[0] || "cliente"}.<span>{dueLine}</span></h1>
       <p className="customer-dashboard-updated">Consultado em <time dateTime={consultedAt.toISOString()}>{consultedLabel}</time></p>
     </header>
 
@@ -45,20 +55,24 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     <div className={`customer-dashboard-priority${needsAttention ? " has-attention" : ""}`}>
       <section className={`capp-home-hero${featured ? "" : " is-clear"}`} aria-labelledby="customer-priority-title">
         {featured ? <>
-          <div className="capp-hero-eyebrow"><h2 id="customer-priority-title">{featured.late ? "Pagamento em atraso" : featured.label === "Entrada" ? "Sua entrada" : "Próximo pagamento"}</h2><Wallet size={23} aria-hidden /></div>
+          <h2 id="customer-priority-title" className="customer-dashboard-ticket-label">{featured.late ? "Em atraso · " : ""}{featured.label}, {featured.purchase.store}</h2>
           <strong className="sensitive-value capp-home-hero-amount">{money(Number(featured.amount_cents))}</strong>
-          <div className="customer-dashboard-payment-info"><strong>{featured.purchase.product}</strong><span>{featured.purchase.store} · {featured.label}</span></div>
+          <span className="customer-dashboard-ticket-label">{featured.due_on === overview.today ? "vence hoje" : <>{featured.late ? "venceu" : "vence"} em <time dateTime={featured.due_on}>{longDay(featured.due_on)}</time></>}</span>
           <div className="capp-hero-bottom">
-            <span><CalendarDays size={17} aria-hidden />{featured.due_on === overview.today ? "Vence hoje" : <>{featured.late ? "Venceu" : "Vence"} em <time dateTime={featured.due_on}>{dayShort(featured.due_on)}</time></>}</span>
             <NextLink href={paymentHref(featured)} className="capp-home-hero-cta">Ver e pagar <ArrowUpRight size={18} aria-hidden /></NextLink>
           </div>
-          <Link href="/cliente/pagamentos" className="customer-dashboard-hero-link action-control">Ver todos os pagamentos <ChevronRight size={16} aria-hidden /></Link>
         </> : <>
           <CheckCircle2 size={30} aria-hidden /><h2 id="customer-priority-title">Nenhum pagamento em aberto</h2>
           <p className="capp-home-hero-detail">{overview.purchases.length ? "Consulte seus recibos e acompanhe os detalhes das suas compras." : "Quando fizer uma compra, os próximos pagamentos aparecem aqui."}</p>
           <NextLink href={overview.purchases.length ? "/cliente/pagamentos?status=pagos" : "/cliente/lojas"} className="capp-home-hero-cta">{overview.purchases.length ? "Ver meus recibos" : "Conhecer lojas parceiras"}<ChevronRight size={17} aria-hidden /></NextLink>
         </>}
       </section>
+
+      {featured && featuredPlan.length > 0 && <Link href={`/cliente/compras/${featured.purchase.sale_id}`} className="customer-dashboard-carne" aria-label={`${featuredProgress}. ${featured.purchase.product}. Ver a compra`}>
+        <span className="customer-dashboard-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" /><circle cx="32" cy="32" r="26" pathLength={1} style={{ strokeDasharray: `${featuredPaid / featuredPlan.length} 1` }} /></svg></span>
+        <span><strong>{featuredProgress}</strong><small>{featured.purchase.product}. Faltam <span className="sensitive-value">{money(featuredLeft)}</span>.</small></span>
+        {featuredPlan.length <= 24 && <Carne statuses={featuredPlan.map((item) => item.status)} text={featuredProgress} />}
+      </Link>}
 
       {needsAttention && <section className="capp-section customer-dashboard-attention" aria-labelledby="customer-attention-title">
         <div className="capp-section-head"><h2 id="customer-attention-title">Precisa da sua atenção</h2></div>
@@ -103,7 +117,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
           const overdue = pending.some((item) => item.late);
           const finished = !cancelled && (purchase.status === "paid" || installments.length > 0) && pending.length === 0;
           const status = cancelled ? "Cancelada" : overdue ? "Em atraso" : finished ? "Quitada" : "Em andamento";
-          const progressText = `${paid} de ${installments.length} ${agreement ? "pagamentos do acordo" : "parcelas"} pagos`;
+          const progressText = `${paid} de ${installments.length} ${agreement ? "pagamentos do acordo pagos" : "parcelas pagas"}`;
           return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-row capp-home-purchase-row">
             <span className="capp-row-icon"><ShoppingBag size={22} aria-hidden /></span>
             <span className="capp-row-main"><strong>{purchase.product}</strong><small>{purchase.store}</small>{!cancelled && installments.length > 0 && <><small>{progressText}</small>{installments.length <= 24 ? <Carne statuses={installments.map((item) => item.status)} text={progressText} /> : <Progress value={paid} max={installments.length} text={progressText} />}</>}</span>

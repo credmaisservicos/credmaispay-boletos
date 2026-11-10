@@ -10,6 +10,6 @@ export async function OperatorDeadlineAlerts() {
   return <aside className="info-banner !mx-[22px] !mt-3 !mb-0" aria-label="Prazos das pendências em que você participa">
     <p><strong>Seus prazos:</strong> {counts.overdue} pendência(s) vencida(s), {counts.today} com prazo até o fim de hoje.</p>
     {counts.overdue_24h>0 && <p><strong>Atenção:</strong> {counts.overdue_24h} estão vencidas há mais de 24 horas. Confira o responsável e combine o próximo passo.</p>}
-    <p><Link className="table-link" href="/operador/pendencias?estado=overdue&escopo=participating">Revisar vencidas</Link> · <Link className="table-link" href="/operador/pendencias?estado=today&escopo=participating">Ver prazos de hoje</Link></p>
+    <p><Link className="table-link" href="/operador/pendencias?filtro=overdue&escopo=participating">Revisar vencidas</Link> · <Link className="table-link" href="/operador/pendencias?filtro=today&escopo=participating">Ver prazos de hoje</Link></p>
   </aside>;
 }

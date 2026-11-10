@@ -17,10 +17,10 @@ function load(path, imports) {
 }
 const formData = values => { const form = new FormData(); for (const [key, value] of Object.entries(values)) form.set(key, value); return form; };
 const id = "00000000-0000-4000-8000-000000000001";
-const expense = { id: "", month: "2026-08", category: "administrativo", description: "  Custo digitado  ", amount: "1.250,50", status: "planned", busca: "internet", pagina: "2", mes: "2026-08" };
-const prospect = { id: "", name: "Loja exemplo", contact: "Contato comercial", owner_id: id, stage: "new", next_contact_on: "2026-11-20", notes: "Texto\ncom duas linhas", filtro: "encerrados", busca: "exemplo", pagina: "2" };
+const expense = { id: "", month: "2026-08", category: "administrativo", description: "  Custo digitado  ", amount: "1.250,50", status: "planned", q: "internet", pagina: "2", mes: "2026-08" };
+const prospect = { id: "", name: "Loja exemplo", contact: "Contato comercial", owner_id: id, stage: "new", next_contact_on: "2026-11-20", notes: "Texto\ncom duas linhas", filtro: "encerrados", q: "exemplo", pagina: "2" };
 const announcement = { title: "Título digitado", body: "Mensagem\ncom parágrafos", audience: "store", store_id: id, segment: "moveis", visible_from: "2026-12-01T10:15", email: "yes" };
-const invitation = { email: "Pessoa@exemplo.com.br", operator_role: "finance", situacao: "desativados" };
+const invitation = { email: "Pessoa@exemplo.com.br", operator_role: "finance", filtro: "desativados" };
 function actions({ fail = false, preview = false, allowed = true, configured = true, inviteOk = true } = {}) {
   const calls = [];
   const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: null, error: fail ? { code: "42501" } : null }; } };
@@ -28,7 +28,7 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
     "next/navigation": { redirect: path => { throw Error(path); } }, "next/cache": { revalidatePath() {} },
     "@/lib/operator/context": { requireOperatorPermission: async permission => { if (!allowed) throw Error("/acesso-negado"); return { client }; } },
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/operator-modules": modules,
-    "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: params => Object.entries(params).filter(([key]) => ["busca", "pagina", "mes", "estado", "filtro"].includes(key)) },
+    "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: commercial.commercialHiddenParams },
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: "admin" }, client }) },
     "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/operator/task-date": { parseTaskDateTime },
     "@/lib/auth/invite": { findOrInviteUser: async () => { calls.push(["invite"]); return inviteOk ? { ok: true, userId: id } : { ok: false, reason: "email" }; } },
@@ -42,7 +42,7 @@ for (const [action, values] of [["saveOperatorExpense", expense], ["saveOperator
     const a = actions({ fail: true });
     const result = await invoke(a[action], formData(values));
     assert.ok(result.message);
-    for (const [key, value] of Object.entries(values)) if (!["busca", "pagina", "mes", "filtro", "situacao"].includes(key)) assert.equal(result.values[key], value);
+    for (const [key, value] of Object.entries(values)) if (!["q", "pagina", "mes", "filtro"].includes(key)) assert.equal(result.values[key], value);
   });
   test(`${action} rejects unauthorized callers before writing or using privileged clients`, async () => {
     const a = actions({ allowed: false });
@@ -72,7 +72,7 @@ test("successful module saves redirect with their month and list filters", async
     await assert.rejects(invoke(action, formData(values)), error => {
       const url = new URL(error.message, "https://test");
       assert.equal(url.pathname, path);
-      assert.equal(url.searchParams.get("busca"), values.busca);
+      assert.equal(url.searchParams.get("q"), values.q);
       assert.equal(url.searchParams.get("pagina"), "2");
       if (values.month) assert.equal(url.searchParams.get("mes"), values.month);
       return true;
@@ -96,7 +96,7 @@ function nodes(tree, predicate) {
   return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
 }
 for (const [path, component, values, props] of [
-  ["custos/expense-form", "ExpenseForm", expense, { month: "2026-11", returnParams: { busca: "internet", pagina: "2" } }],
+  ["custos/expense-form", "ExpenseForm", expense, { month: "2026-11", returnParams: { q: "internet", pagina: "2" } }],
   ["prospeccao/prospect-form", "ProspectForm", prospect, { owners: [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }], currentUser: id, returnParams: { filtro: "encerrados" } }],
   ["comunicados/announcement-form", "AnnouncementForm", announcement, { segments: ["moveis"], stores: [{ id, name: "Loja" }] }],
   ["equipe/invite-form", "OperatorInviteForm", invitation, { view: "desativados" }],
@@ -116,7 +116,7 @@ for (const [path, component, values, props] of [
     const tree = load(`../src/app/operador/${path}.tsx`, imports)[component](props);
     assert.equal(nodes(tree, node => node.props.role === "alert").length, 1);
     for (const [name, value] of Object.entries(values)) {
-      if (["id", "busca", "pagina", "mes", "filtro", "situacao"].includes(name)) continue;
+      if (["id", "q", "pagina", "mes", "filtro"].includes(name)) continue;
       const input = nodes(tree, node => ["input", "select", "textarea"].includes(node.type) && node.props.name === name)[0];
       assert.ok(input, name);
       assert.equal(name === "email" && component === "AnnouncementForm" ? input.props.defaultChecked : input.props.defaultValue, name === "email" && component === "AnnouncementForm" ? true : value);
@@ -139,7 +139,7 @@ for (const [path, component, values, props] of [
     const submitted = { ...values, "$ACTION_ID_sensitive": "internal metadata" };
     const recovered = await reducer({}, formData(submitted));
     assert.ok(recovered.message);
-    for (const [name, value] of Object.entries(values)) if (!["busca", "pagina", "mes", "filtro", "situacao"].includes(name)) assert.equal(recovered.values[name], value);
+    for (const [name, value] of Object.entries(values)) if (!["q", "pagina", "mes", "filtro"].includes(name)) assert.equal(recovered.values[name], value);
     assert.equal(recovered.values.$ACTION_ID_sensitive, undefined);
     const redirect = Object.assign(Error("framework redirect"), { digest: "NEXT_REDIRECT;replace;/operador;303;" });
     for (const source of ["@/app/actions/operator-modules", "@/app/actions/operator-tools", "@/app/actions/operator-team"]) {

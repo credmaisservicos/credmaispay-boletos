@@ -15,5 +15,5 @@ export async function manageApplicationRecord(data:FormData) {
   const {data:newId,error}=await context!.client.rpc("manage_application_record",{p_id:id,p_action:operation});
   if(error || !newId) redirect(`${base}/${id}?erro=gestao`);
   revalidatePath("/loja/solicitacoes"); revalidatePath("/operador/solicitacoes"); revalidatePath(`${base}/${id}`);
-  redirect(operation==="duplicate" ? `/loja/solicitacoes/nova?retomar=${newId}` : operation==="discard" ? `${base}?status=descartados` : `${base}/${id}?gestao=1`);
+  redirect(operation==="duplicate" ? `/loja/solicitacoes/nova?retomar=${newId}` : operation==="discard" ? `${base}?filtro=descartados` : `${base}/${id}?gestao=1`);
 }

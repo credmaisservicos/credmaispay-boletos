@@ -10,11 +10,11 @@ import { formatDateTime, formatDay } from "@/lib/ui/labels";
 import { recordCaseFollowup } from "@/app/actions/case-followup";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 
-export default async function OperatorAftersalesPage({ searchParams }: { searchParams: Promise<{ estado?: string; pagina?: string; evento?: string; historico?: string; salvo?: string; erro?: string }> }) {
+export default async function OperatorAftersalesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; evento?: string; historico?: string; salvo?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const page = positivePage(params.pagina), historyPage = positivePage(params.historico);
-  const status = ["requests", "all", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].includes(params.estado ?? "") ? params.estado! : "requests";
+  const status = ["requests", "all", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].includes(params.filtro ?? "") ? params.filtro! : "requests";
   const eventId = /^[0-9a-f-]{36}$/i.test(params.evento ?? "") ? params.evento! : null;
   const [{ data, error }, selectedResult] = await Promise.all([
     client.rpc("case_followup_aftersales", { p_page: page, p_status: status }),
@@ -25,11 +25,11 @@ export default async function OperatorAftersalesPage({ searchParams }: { searchP
   const items = caseFocusedItems(result?.items ?? [], focus) as CaseAftersale[];
   const historyResult = focus ? await client.rpc("case_followup_history", { p_event_id: focus.id, p_page: historyPage }) : null;
   const history = historyResult?.data as CasePage<CaseUpdate> | null;
-  const href = (next: number) => `/operador/pos-venda?estado=${status}&pagina=${next}`;
+  const href = (next: number) => `/operador/pos-venda?filtro=${status}&pagina=${next}`;
   return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Pós-venda</h1><p>Pedidos de troca e devolução aparecem uma vez por protocolo de origem. Registre acompanhamento sem alterar dívida, estoque ou pagamentos.</p></div></div>
     {params.salvo && <p className="info-banner" role="status">Acompanhamento registrado. Somente o status e a mensagem pública escolhida aparecem para o cliente.</p>}
     {params.erro && <p className="form-error" role="alert">Não foi possível registrar. Confira os campos e tente novamente.</p>}
-    <form method="get" className="search-form"><label className="screen-reader-only" htmlFor="aftersale-status">Situação</label><select name="estado" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{["delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].map(value => <option key={value} value={value}>{caseStatus(value)}</option>)}</select><button className="button-secondary" type="submit">Filtrar</button></form>
+    <form method="get" className="search-form"><label className="screen-reader-only" htmlFor="aftersale-status">Situação</label><select name="filtro" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{["delivery_scheduled","delivered","exchange_requested","return_requested","in_review","resolved"].map(value => <option key={value} value={value}>{caseStatus(value)}</option>)}</select><button className="button-secondary" type="submit">Filtrar</button></form>
     {(error || !result) && <ErrorNote retry>Não foi possível carregar os registros de pós-venda.</ErrorNote>}
     {eventId && (!focus || selectedResult?.error) && <ErrorNote>Não foi possível abrir o protocolo selecionado. Confira o link e tente novamente.</ErrorNote>}
     {result && <><p className="form-microcopy">{result.count} registro(s) neste filtro.</p>{result.items.length === 0 && <p className="empty-state">Nenhum registro neste filtro.</p>}

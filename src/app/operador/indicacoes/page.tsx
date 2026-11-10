@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Gift } from "lucide-react";
 import { setReferralStatus } from "@/app/actions/referrals";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCpf, formatDateTime } from "@/lib/ui/labels";
@@ -27,7 +28,6 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
   const page = Math.max(1, Number(params.pagina) || 1);
   const { data, error } = await client.rpc("operator_referrals", { p_status: filter === "todas" ? null : filter, p_page: page });
   const result = (data ?? { counts: {}, total: 0, rows: [] }) as Result;
-  const pages = Math.max(1, Math.ceil(Number(result.total) / PAGE));
   const canGrant = operatorCan(membership.operator_role ?? "admin", "finance");
   const canConfigure = operatorCan(membership.operator_role ?? "admin", "admin");
   const hrefFor = (next: { filtro?: string; pagina?: number }) => `/operador/indicacoes?filtro=${next.filtro ?? filter}${next.pagina && next.pagina > 1 ? `&pagina=${next.pagina}` : ""}`;
@@ -60,6 +60,6 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
         </tr>;
       })}</tbody>
     </table></div>}
-    {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={hrefFor({ pagina: page - 1 })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={hrefFor({ pagina: page + 1 })}>Próxima</Link> : <span />}</nav>}
+    <ListPagination page={page} count={Number(result.total)} pageSize={PAGE} href={(n) => hrefFor({ pagina: n })} label="Páginas" />
   </div>;
 }

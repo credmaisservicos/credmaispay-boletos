@@ -17,7 +17,7 @@ export default async function CustomerInterestsPage({ searchParams }: { searchPa
   const params=commercialParams(await searchParams),range=commercialRange(params.pagina);
   const [stores, interestPage] = await Promise.all([
     token ? customerRpc<Partner[]>("customer_interest_stores", { p_token: token }) : Promise.resolve(null),
-    token ? customerRpc<CommercialPage<StoreInterest>>("customer_interests_page", { p_token: token,p_page:range.page,p_query:commercialSearch(params.busca),p_stage:params.estado??"",p_from:commercialDate(params.de),p_until:commercialDate(params.ate) }) : Promise.resolve(null),
+    token ? customerRpc<CommercialPage<StoreInterest>>("customer_interests_page", { p_token: token,p_page:range.page,p_query:commercialSearch(params.q),p_stage:params.filtro??"",p_from:commercialDate(params.de),p_until:commercialDate(params.ate) }) : Promise.resolve(null),
   ]);
   const interests=interestPage?.items??null;
   const simulation = { amountCents: parseMoneyCents(params.valor ?? ""), entryCents: parseMoneyCents(params.entrada ?? ""), count: Number(params.parcelas), frequency: params.frequencia ?? "", today: todayInBrazil() };

@@ -35,7 +35,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
     <section className="panel">
       <div className="panel-header"><div><h2>Próximos atendimentos</h2><p>{error ? "Consulta indisponível." : `${result?.count ?? 0} registros no filtro.`} Datas no horário de Brasília.</p></div></div>
       <form method="get" className="form-grid p-4 pt-0">
-        <label className="form-field form-field-wide">Buscar cliente ou descrição<input name="busca" type="search" maxLength={80} defaultValue={filters.query} /></label>
+        <label className="form-field form-field-wide">Buscar cliente ou descrição<input name="q" type="search" maxLength={80} defaultValue={filters.query} /></label>
         <label className="form-field">Tipo<select name="tipo" defaultValue={filters.kind}><option value="">Todos os tipos</option>{Object.entries(AGENDA_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="form-field">Período<select name="periodo" defaultValue={filters.period}>{Object.entries(AGENDA_PERIODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <div className="inline-actions form-field-wide"><button className="button-primary" type="submit">Filtrar agenda</button><Link className="button-secondary" href="/loja/agenda">Limpar filtros</Link></div>

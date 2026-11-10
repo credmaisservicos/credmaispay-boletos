@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, ArrowRight, Banknote, ChevronLeft, ChevronRight, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
+import { AlarmClock, ArrowRight, Banknote, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -61,7 +62,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos" })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
-    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?estado=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa" })),
+    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?filtro=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa" })),
   ];
   const query = normalized(search);
   const filtered = all.filter(item => (!group || item.group === group) && (!query || normalized(`${item.kind} ${item.title} ${item.detail}`).includes(query)))
@@ -109,7 +110,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
           <Link href={item.href} prefetch={false} className="button-secondary" aria-label={`${item.action}: ${item.title}`}>{item.action}<ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       </li>)}</ul>}
-      {pages > 1 && <nav className="inbox-pagination" aria-label="Páginas da caixa de entrada">{page > 1 ? <Link href={href(group, page - 1)} className="button-secondary"><ChevronLeft size={16} aria-hidden="true" /> Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link href={href(group, page + 1)} className="button-secondary">Próxima<ChevronRight size={16} aria-hidden="true" /></Link> : <span />}</nav>}
+      <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
     </section>
   </div>;
 }

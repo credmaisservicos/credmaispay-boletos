@@ -15,8 +15,8 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : todayInBrazil().slice(0, 7);
   const range = commercialRange(params.pagina);
   let query=client.from("operator_expenses").select("id,competence,category,description,amount_cents,status",{count:"exact"}).eq("competence",`${month}-01`).order("created_at",{ascending:false}).order("id",{ascending:false});
-  if(params.busca)query=query.ilike("description",`%${commercialSearch(params.busca)}%`);
-  if(params.estado&&params.estado in EXPENSE_STATUSES)query=query.eq("status",params.estado);
+  if(params.q)query=query.ilike("description",`%${commercialSearch(params.q)}%`);
+  if(params.filtro&&params.filtro in EXPENSE_STATUSES)query=query.eq("status",params.filtro);
   if(params.categoria&&params.categoria in EXPENSE_CATEGORIES)query=query.eq("category",params.categoria);
   const [{ data, error, count }, closingResult, summaryResult, selectedResult] = await Promise.all([
     query.range(range.from,range.to),

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { approveStoreSignup, rejectStoreSignup, retryStoreSignupDocumentCleanup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
@@ -48,7 +49,6 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const rows = [...pending, ...decided];
   const ids = rows.map(row => row.id);
   const { data: history } = ids.length ? await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "signup").in("entity_id", ids).order("created_at", { ascending: false }).limit(1000) : { data: [] };
-  const totalPages = Math.max(1, Math.ceil((pendingCount ?? 0) / pageSize));
   const approvedStoreIds = [...new Set(decided.filter((row) => row.status === "approved" && row.store_id).map((row) => row.store_id as string))];
   const { data: stores } = approvedStoreIds.length > 0
     ? await client.from("stores").select("id, active").in("id", approvedStoreIds)
@@ -94,13 +94,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
           </div>
         </li>;
       })}</ul>
-      {!error && (totalPages > 1 || page > 1) && <nav className="panel-header" aria-label="Páginas de cadastros pendentes">
-        <p>Página {page} de {totalPages} · {pendingCount ?? 0} pendentes</p>
-        <div className="inline-actions">
-          {page > 1 && <Link className="button-secondary" href={`/operador/lojas/cadastros?pagina=${page - 1}#pendentes`}>Anterior</Link>}
-          {page < totalPages && <Link className="button-secondary" href={`/operador/lojas/cadastros?pagina=${page + 1}#pendentes`}>Próxima</Link>}
-        </div>
-      </nav>}
+      {!error && <ListPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}#pendentes`} label="Páginas de cadastros pendentes" />}
     </section>
 
     <div id="novo-link" className="detail-main mt-3 mb-3 scroll-mt-24">

@@ -1,8 +1,8 @@
 export type ReceivableRow = { month: string; late: boolean; cents: number; items: number };
 
-export function readReceivableFilters(params: { meses?: string; situacao?: string }) {
+export function readReceivableFilters(params: { meses?: string; filtro?: string }) {
   const months = ["3", "6", "12", "todos"].includes(params.meses ?? "") ? params.meses! : "12";
-  const status = ["avencer", "atraso", "todas"].includes(params.situacao ?? "") ? params.situacao! : "avencer";
+  const status = ["avencer", "atraso", "todas"].includes(params.filtro ?? "") ? params.filtro! : "avencer";
   return { months, status };
 }
 

@@ -30,7 +30,7 @@ test('agenda action validates role, date and source before RPC',async()=>{
   const denied=harness({denied:true});await assert.rejects(denied.actions.saveAgendaContact(denied.form(contact)),/denied/);assert.equal(denied.calls.length,0);
 });
 test('agenda action preserves safe filters and version conflicts without trusting actor or store',async()=>{
-  const h=harness({error:{code:'40001'}});await assert.rejects(h.actions.saveAgendaContact(h.form({...contact,store_id:id,actor_id:id,busca:'Cliente',pagina:'2'})),/pagina=2&erro=versao/);
+  const h=harness({error:{code:'40001'}});await assert.rejects(h.actions.saveAgendaContact(h.form({...contact,store_id:id,actor_id:id,q:'Cliente',pagina:'2'})),/pagina=2&erro=versao/);
   assert.equal(h.calls[0].name,'store_agenda_contact');assert.equal(h.calls[0].args.actor_id,undefined);assert.equal(h.calls[0].args.store_id,undefined);
 });
 test('timeline action uses native token and allowlisted destination',async()=>{

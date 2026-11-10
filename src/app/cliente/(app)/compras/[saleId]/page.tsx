@@ -106,9 +106,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <span className={`capp-pill ${purchase.status === "cancelled" ? "" : open.some((item) => item.late) ? "is-bad" : "is-good"}`}>{purchase.status === "cancelled" ? "Compra cancelada" : open.length ? agreementCurrent ? "Acordo em andamento" : "Compra em andamento" : "Compra quitada"}</span>
       <div className="capp-purchase-balance"><span>Saldo em aberto hoje</span><strong className="sensitive-value">{money(openCents)}</strong></div>
       {currentInstallments.length > 0 && currentInstallments.length <= 24
-        ? <Carne statuses={currentInstallments.map((item) => item.status)} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos`} />
-        : <Progress large value={paid.length} max={currentInstallments.length} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos`} />}
-      <p className="capp-muted">{paid.length} de {currentInstallments.length} {agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos{agreementCurrent && purchase.agreement?.installments.some((item) => item.is_entry) ? ", incluindo a entrada do acordo" : ""}.</p>
+        ? <Carne statuses={currentInstallments.map((item) => item.status)} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}`} />
+        : <Progress large value={paid.length} max={currentInstallments.length} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}`} />}
+      <p className="capp-muted">{paid.length} de {currentInstallments.length} {agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}{agreementCurrent && purchase.agreement?.installments.some((item) => item.is_entry) ? ", incluindo a entrada do acordo" : ""}.</p>
 
     </section>
     {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}

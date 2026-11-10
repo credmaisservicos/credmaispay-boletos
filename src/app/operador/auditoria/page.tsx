@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -90,11 +91,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
           <td className="text-right">{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link">Solicitação</Link>}</td>
         </tr>)}</tbody>
       </table></div>}
-      {totalPages > 1 && <nav className="audit-pager" aria-label="Paginação">
-        {page > 1 ? <Link href={pageHref(page - 1)} className="button-secondary"><ChevronLeft size={14} /> Anterior</Link> : <span />}
-        <span className="text-muted">Página {page} de {totalPages}</span>
-        {page < totalPages ? <Link href={pageHref(page + 1)} className="button-secondary">Próxima <ChevronRight size={14} /></Link> : <span />}
-      </nav>}
+      <ListPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação" />
     </section>
     <p className="page-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
   </div>;

@@ -1,10 +1,10 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { revokePreapproval } from "@/app/actions/preapprovals";
 import { ConfirmAction } from "@/components/confirm-action";
 import { OpenCpfForm } from "@/components/operator/open-cpf-form";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -68,11 +68,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
           {canCredit && active && <ConfirmAction action={revokePreapproval} hidden={{ id: row.id, return_to: self }} label="Revogar" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" />}
         </li>;
       })}</ul>
-      {totalPages > 1 && <nav className="audit-pager" aria-label="Paginação">
-        {page > 1 ? <Link href={href({ pagina: page - 1 })} className="button-secondary"><ChevronLeft size={14} /> Anterior</Link> : <span />}
-        <span className="text-muted">Página {page} de {totalPages}</span>
-        {page < totalPages ? <Link href={href({ pagina: page + 1 })} className="button-secondary">Próxima <ChevronRight size={14} /></Link> : <span />}
-      </nav>}
+      <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" />
     </section>
   </div>;
 }

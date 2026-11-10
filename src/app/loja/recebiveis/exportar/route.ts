@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const params = new URL(request.url).searchParams;
   // Existing CSV bookmarks without filters keep exporting the complete calendar.
-  const filters = readReceivableFilters({ meses: params.get("meses") ?? "todos", situacao: params.get("situacao") ?? "todas" });
+  const filters = readReceivableFilters({ meses: params.get("meses") ?? "todos", filtro: params.get("filtro") ?? "todas" });
   const rows = filterReceivables((data ?? []) as ReceivableRow[], filters, todayInBrazil());
   const lines = [["Mês", "Situação", "Parcelas", "Valor líquido (R$)"].join(";"),
     ...rows.map((row) => [monthLabel(row.month), row.late ? "Em atraso" : "A vencer", String(row.items), money(Number(row.cents))].join(";"))];

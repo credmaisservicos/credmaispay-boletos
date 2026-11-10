@@ -68,7 +68,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
             <tr><td data-label="Situação">Concluídos no dia</td><td data-label="Quantidade">{cash.payouts_completed.count}</td><td data-label="Valor">{formatCents(Number(cash.payouts_completed.amount_cents))}</td></tr>
           </tbody>
         </table></div>
-        <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/repasses?de=${day}&ate=${day}`}>Ver gerados neste dia</Link><Link className="button-secondary" href="/loja/repasses?status=concluidos">Ver todos os concluídos</Link></div>
+        <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/repasses?de=${day}&ate=${day}`}>Ver gerados neste dia</Link><Link className="button-secondary" href="/loja/repasses?filtro=concluidos">Ver todos os concluídos</Link></div>
       </section>
 
       <section className="panel" id="vendedores">

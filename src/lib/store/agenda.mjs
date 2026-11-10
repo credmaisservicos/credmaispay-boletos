@@ -11,7 +11,7 @@ export function agendaFilters(params) {
   const page = typeof params.pagina === 'string' ? Number(params.pagina) : 1;
   return {
     page: Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1000000) : 1,
-    query: typeof params.busca === 'string' ? params.busca.trim().slice(0, 80) : '',
+    query: typeof params.q === 'string' ? params.q.trim().slice(0, 80) : '',
     kind: typeof params.tipo === 'string' && Object.hasOwn(AGENDA_KINDS, params.tipo) ? params.tipo : '',
     period: typeof params.periodo === 'string' && Object.hasOwn(AGENDA_PERIODS, params.periodo) ? params.periodo : 'open',
   };
@@ -20,7 +20,7 @@ export function agendaFilters(params) {
 /** @param {{query:string,kind:string,period:string}} filters @param {number} page */
 export function agendaHref(filters, page, exporting = false) {
   const params = new URLSearchParams(exporting ? { modulo: 'agenda' } : {});
-  if (filters.query) params.set('busca', filters.query);
+  if (filters.query) params.set('q', filters.query);
   if (filters.kind) params.set('tipo', filters.kind);
   params.set('periodo', filters.period);
   if (!exporting) params.set('pagina', String(page));

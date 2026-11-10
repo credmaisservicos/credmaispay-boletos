@@ -37,8 +37,8 @@ export async function inviteOperator(_previous: OperatorInviteState, formData: F
   if (error) return { values, message: error.code === "23505" ? "Este e-mail já é usuário de uma loja. Use outro e-mail para o operador." : "Não foi possível adicionar esta pessoa. Os dados foram mantidos." };
   revalidatePath("/operador/equipe");
   const query = new URLSearchParams({ convite: "1" });
-  const view = field(formData, "situacao");
-  if (["ativos", "desativados", "todos"].includes(view)) query.set("situacao", view);
+  const view = field(formData, "filtro");
+  if (["ativos", "desativados", "todos"].includes(view)) query.set("filtro", view);
   redirect(`/operador/equipe?${query}`);
 }
 

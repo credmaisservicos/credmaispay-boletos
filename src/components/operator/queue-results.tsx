@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Clock3, Store } from "lucide-react";
+import { ArrowRight, Clock3, Store } from "lucide-react";
 import { ApplicationStatus } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 
 export const QUEUE_PAGE_SIZE = 40;
 
@@ -29,27 +30,16 @@ function RowLabels({ item }: { item: QueueResultItem }) {
   </span>;
 }
 
-export function QueueResults({ items, totalCount, page, pageCount, previousHref, nextHref, returnTo }: {
+export function QueueResults({ items, totalCount, page, pageHref, returnTo }: {
   items: QueueResultItem[];
   totalCount: number;
   page: number;
-  pageCount: number;
-  previousHref: string | null;
-  nextHref: string | null;
+  pageHref: (page: number) => string;
   returnTo: string;
 }) {
-  const firstShown = totalCount ? (page - 1) * QUEUE_PAGE_SIZE + 1 : 0;
-  const lastShown = Math.min((page - 1) * QUEUE_PAGE_SIZE + items.length, totalCount);
   const detailHref = (id: string) => `/operador/solicitacoes/${id}?queue_return=${encodeURIComponent(returnTo)}`;
   return <>
-    {totalCount > QUEUE_PAGE_SIZE && <nav className="queue-pagination" aria-label="Paginação da fila">
-      <span aria-live="polite">{firstShown}–{lastShown} de {totalCount}</span>
-      <div>
-        {previousHref ? <Link href={previousHref} className="button-secondary" aria-label="Página anterior"><ArrowLeft size={14} /> Anterior</Link> : <span className="button-secondary" aria-disabled="true"><ArrowLeft size={14} /> Anterior</span>}
-        <span className="queue-page-number">Página {page} de {pageCount}</span>
-        {nextHref ? <Link href={nextHref} className="button-secondary" aria-label="Próxima página">Próxima <ArrowRight size={14} /></Link> : <span className="button-secondary" aria-disabled="true">Próxima <ArrowRight size={14} /></span>}
-      </div>
-    </nav>}
+    <ListPagination page={page} count={totalCount} pageSize={QUEUE_PAGE_SIZE} href={pageHref} label="Paginação da fila" />
     <div className="queue-mobile-list">
       {items.map((item) => <article key={item.id} className={`queue-mobile-card${item.inStore ? " is-priority" : ""}`}>
         <div className="queue-mobile-card-head"><Link href={detailHref(item.id)} className="row-title">{item.customerName}</Link><strong>{item.amount}</strong></div>

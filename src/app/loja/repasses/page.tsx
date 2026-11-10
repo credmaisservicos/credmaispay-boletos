@@ -22,7 +22,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const { rows: payouts, count: resultCount, page } = payoutPage;
   const error = Boolean(payoutPage.error), customerError = error;
   const exportSearch = new URLSearchParams();
-  if (filters.status.key !== "todos") exportSearch.set("status", filters.status.key);
+  if (filters.status.key !== "todos") exportSearch.set("filtro", filters.status.key);
   if (filters.source.key !== "todas") exportSearch.set("origem", filters.source.key);
   if (filters.from) exportSearch.set("de", filters.from);
   if (filters.to) exportSearch.set("ate", filters.to);
@@ -34,7 +34,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   };
   const activeFilters = [
     ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
-    ...(filters.status.key !== "todos" ? [{ label: filters.status.label, href: link({ status: "" }) }] : []),
+    ...(filters.status.key !== "todos" ? [{ label: filters.status.label, href: link({ filtro: "" }) }] : []),
     ...(filters.source.key !== "todas" ? [{ label: filters.source.label, href: link({ origem: "" }) }] : []),
     ...(filters.from ? [{ label: `Desde ${filters.from}`, href: link({ de: "" }) }] : []),
     ...(filters.to ? [{ label: `Até ${filters.to}`, href: link({ ate: "" }) }] : []),
@@ -71,11 +71,11 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="filter-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
         <Link className="filter-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd })} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
-        <Link className="filter-chip" href={link({ status: "receber" })} aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
+        <Link className="filter-chip" href={link({ filtro: "receber" })} aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
       </nav>
       <form method="get" className="search-form payout-filters" role="search"><div className="store-filter-grid w-full">
         <label className="store-filter-field" htmlFor="payout-search">Cliente, CPF ou protocolo<input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo…" /></label>
-        <label className="store-filter-field" htmlFor="payout-status">Situação<select id="payout-status" name="status" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+        <label className="store-filter-field" htmlFor="payout-status">Situação<select id="payout-status" name="filtro" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <label className="store-filter-field" htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <label className="store-filter-field" htmlFor="payout-from">Gerado a partir de<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
         <label className="store-filter-field" htmlFor="payout-to">Gerado até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>

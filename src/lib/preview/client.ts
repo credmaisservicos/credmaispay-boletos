@@ -64,6 +64,7 @@ class PreviewQuery implements PromiseLike<unknown> {
   }
   // PostgREST compares as text, so eq("flag", "true") matches a boolean column.
   eq(column: string, value: unknown) { this.filters.push((row) => row[column] === value || (row[column] != null && String(row[column]) === String(value))); return this; }
+  match(query: Record<string, unknown>) { for (const [column, value] of Object.entries(query)) this.eq(column, value); return this; }
   neq(column: string, value: unknown) { this.filters.push((row) => row[column] !== value); return this; }
   in(column: string, values: unknown[]) { this.filters.push((row) => values.includes(row[column])); return this; }
   lte(column: string, value: string) { this.filters.push((row) => String(row[column]) <= value); return this; }

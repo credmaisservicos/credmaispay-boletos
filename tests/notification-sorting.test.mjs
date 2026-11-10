@@ -118,7 +118,7 @@ function reportPage(route, params, storeRows = rows) {
 }
 for (const [route, column, other] of [["painel", "vendido", "recebido"], ["indicadores", "fichas", "enviadas"], ["saude-lojas", "vendas", "aberto"]]) {
   test(`${route} sorts ascending, toggles direction, and preserves filters`, async () => {
-    const tree = await reportPage(route, { ordem: column, direcao: "asc", q: "Loja", periodo: "90", dias: "90", pagina: "2" });
+    const tree = await reportPage(route, { ordem: column, direcao: "asc", q: "Loja", periodo: "90", pagina: "2" });
     const header = nodes(tree, node => node.type === "th" && node.props["aria-sort"] === "ascending")[0];
     assert.ok(header, "ascending sort must have accessible state");
     const sortedRows = nodes(tree, node => node.type === "tbody")[0].props.children;
@@ -126,7 +126,7 @@ for (const [route, column, other] of [["painel", "vendido", "recebido"], ["indic
     const same = new URL(nodes(header, node => node.type === "Link")[0].props.href, "https://test");
     assert.equal(same.searchParams.get("direcao"), "desc");
     assert.equal(same.searchParams.get("pagina"), null, "sort change starts on page one");
-    assert.equal(same.searchParams.get(route === "painel" ? "periodo" : "dias"), "90");
+    assert.equal(same.searchParams.get("periodo"), "90");
     if (route === "painel") assert.equal(same.searchParams.get("q"), "Loja");
     const fresh = nodes(tree, node => node.type === "Link" && new URL(node.props.href, "https://test").searchParams.get("ordem") === other)[0];
     assert.equal(new URL(fresh.props.href, "https://test").searchParams.get("direcao"), "desc");
@@ -146,13 +146,14 @@ test("hour bars expose their values to keyboard and assistive technology", async
 test("dashboard pagination, search and period controls retain sorting", async () => {
   const many = Array.from({ length: 25 }, (_, index) => ({ ...rows[0], store_id: String(index), store_name: `Loja ${index}`, sold_cents: index }));
   const tree = await reportPage("painel", { ordem: "vendido", direcao: "asc", q: "Loja", periodo: "90" }, many);
-  const pagination = nodes(tree, node => node.props.className === "dashboard-pagination")[0];
-  const next = new URL(nodes(pagination, node => node.type === "Link")[0].props.href, "https://test");
+  const pagination = nodes(tree, node => node.type === "ListPagination")[0];
+  const next = new URL(pagination.props.href(2), "https://test");
   assert.equal(next.searchParams.get("direcao"), "asc");
   assert.equal(next.searchParams.get("q"), "Loja");
   assert.equal(next.searchParams.get("pagina"), "2");
-  const chips = nodes(tree, node => node.type === "FilterChips")[0].props.items;
-  assert.equal(new URL(chips[0].href, "https://test").searchParams.get("direcao"), "asc");
+  const period = nodes(tree, node => node.type === "PeriodFilter")[0].props;
+  assert.equal(period.params.direcao, "asc");
+  assert.equal(period.params.q, "Loja");
   const search = nodes(tree, node => node.props.className === "dashboard-store-search")[0];
   assert.equal(nodes(search, node => node.type === "input" && node.props.name === "direcao")[0].props.value, "asc");
 });

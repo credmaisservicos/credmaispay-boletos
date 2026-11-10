@@ -624,3 +624,37 @@ html:root .capp .capp-nav a[aria-current="page"] .capp-nav-icon { background: tr
   html:root .metric-card:has(.cx-spark) .metric-value { grid-column: 1; overflow-wrap: normal; white-space: nowrap; font-size: clamp(18px, 5.5vw, 26px); }
   html:root .metric-card .cx-spark { grid-column: 1; grid-row: auto; justify-self: start; width: 62px; height: 20px; margin-block: 4px; }
 }
+
+/* ---------- Store: one top bar (title, search, alerts, primary action), as in the approved mockup ---------- */
+html:root .store-topbar-search { width: clamp(200px, 22vw, 280px); }
+html:root .store-topbar-search input { min-width: 0; width: 100%; border: 0; background: transparent; font-size: 13px; }
+html:root .topbar-actions .store-topbar-cta { height: 38px; min-height: 38px; margin-left: 4px; padding: 0 16px; font-size: 13px; }
+@media (min-width: 851px) {
+  html:root .store-shell .sidebar-cta { display: none; }
+  html:root .store-shell .page-heading a[href="/loja/solicitacoes/nova"] { display: none; }
+  html:root .store-shell[data-bar-title] .page-content > .page-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html:root .store-shell[data-bar-title] .page-content > .page-heading .eyebrow { display: none; }
+  html:root .store-shell[data-bar-title] .page-content > .page-heading { align-items: center; min-height: 0; margin-bottom: 14px; }
+}
+.icon-action { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); transition: background-color .15s ease, color .15s ease; }
+.icon-action:hover { background: var(--ink); color: var(--surface); box-shadow: none; }
+.icon-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.row-subtle-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.row-subtle-link:hover { color: var(--ink); }
+@media (max-width: 850px) {
+  .icon-action { width: 44px; height: 44px; }
+  html:root .store-topbar-search, html:root .topbar-actions .store-topbar-cta { display: none; }
+}
+
+/* ---------- Theme leaks: fixed light fills and grays that fail contrast in the dark theme ---------- */
+html:root :is(.cpf-result, .counter-contract, .batch-drop, .quick-replies, .collect-installments li, .sim-options li) { background: var(--surface-soft); color: var(--ink); }
+html:root :is(.data-table tr.is-priority td, .task-list li.is-due, .board-pinned, .waiting-check) { background: var(--surface-soft); }
+html:root :is(.live-indicator, .date-field > span, .timeline span, .help-list dd, .inbox-main span, .material-body p) { color: var(--muted); }
+html:root .chip-count { background: var(--surface-soft); color: var(--muted); }
+html:root :is(.health-delta.is-bad, .commitment.is-bad strong, .commitment.is-bad .commitment-bar, .closing-table .is-negative, .cpf-result.is-bad .cpf-result-head svg) { color: var(--bad); }
+.mobile-tabbar > :is(a, button):not([aria-current="page"], [aria-expanded="true"]) { color: var(--muted); }
+@media (max-width: 640px) {
+  html:root .action-list { min-width: 0; }
+  html:root .action-item { flex-wrap: wrap; min-width: 0; }
+  html:root .action-item > .notification-copy { flex: 1 1 100%; }
+}

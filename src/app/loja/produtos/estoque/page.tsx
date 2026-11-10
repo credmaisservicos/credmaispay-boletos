@@ -9,6 +9,7 @@ import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes } from "lucide-react";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -126,6 +127,6 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             </tr>;
           })}</tbody></table></div>}
     </section>
-    {pages > 1 && <nav className="audit-pager" aria-label="Páginas do estoque">{page > 1 ? <Link className="button-secondary" href={`${href(reasonFilter)}&pagina=${page-1}`}>Anterior</Link> : <span/>}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={`${href(reasonFilter)}&pagina=${page+1}`}>Próxima</Link> : <span/>}</nav>}
+    <ListPagination page={page} count={movementCount ?? 0} pageSize={PAGE} href={(n) => `${href(reasonFilter)}&pagina=${n}`} label="Páginas do estoque" />
   </div>;
 }

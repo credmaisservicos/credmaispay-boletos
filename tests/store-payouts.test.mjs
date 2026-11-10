@@ -22,7 +22,7 @@ function database(result = { data: payload(), error: null }) {
 
 test("store search uses one RPC and never sends store/browser IDs or matching UUID lists", async () => {
   const client = database({ data: payload({ rows: Array.from({ length: 50 }, (_, i) => ({ id: `p-${i}` })), count: 1205, page: 21, amount_cents: 120500 }), error: null });
-  const result = await payouts.loadStorePayoutPage(client, payouts.readPayoutFilters({ status: "concluidos", origem: "entrada", de: "2026-11-01", ate: "2026-11-10" }), 21, "Maria");
+  const result = await payouts.loadStorePayoutPage(client, payouts.readPayoutFilters({ filtro: "concluidos", origem: "entrada", de: "2026-11-01", ate: "2026-11-10" }), 21, "Maria");
   assert.equal(result.count, 1205); assert.equal(result.rows.length, 50); assert.equal(result.page, 21); assert.equal(result.amount_cents, 120500);
   assert.equal(client.calls.length, 1); assert.equal(client.calls[0].name, "store_payout_page");
   assert.deepEqual(client.calls[0].args, { p_page: 21, p_query: "Maria", p_statuses: ["completed"], p_source: "entry", p_from: "2026-11-01", p_to: "2026-11-10", p_export: false });
@@ -40,7 +40,7 @@ test("RPC failure or malformed response is recoverable and never a successful em
 
 test("CSV uses the same scalar search/status/date filters and explicit export mode", async () => {
   const client = database();
-  await payouts.loadStorePayouts(client, payouts.readPayoutFilters({ status: "receber", origem: "acordo" }), "123.456");
+  await payouts.loadStorePayouts(client, payouts.readPayoutFilters({ filtro: "receber", origem: "acordo" }), "123.456");
   assert.deepEqual(client.calls[0].args.p_statuses, ["pending", "processing"]); assert.equal(client.calls[0].args.p_source, "agreement"); assert.equal(client.calls[0].args.p_export, true);
   assert.equal(client.calls[0].args.p_query, "123 456");
 });
@@ -91,9 +91,9 @@ test("store page preserves filters after page ten and does not display false emp
     "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
   }, { get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; } })).default;
-  const tree = await page({ searchParams: Promise.resolve({ q: "Maria", status: "concluidos", origem: "entrada", pagina: "12" }) });
+  const tree = await page({ searchParams: Promise.resolve({ q: "Maria", filtro: "concluidos", origem: "entrada", pagina: "12" }) });
   const pager = nodes(tree, node => node.type === "ListPagination")[0]; assert.equal(pager.props.count, 675); assert.equal(pager.props.page, 12);
-  const next = new URL(pager.props.href(13), "https://example.test"); assert.equal(next.searchParams.get("q"), "Maria"); assert.equal(next.searchParams.get("status"), "concluidos"); assert.equal(next.searchParams.get("origem"), "entrada"); assert.equal(next.searchParams.get("pagina"), "13");
+  const next = new URL(pager.props.href(13), "https://example.test"); assert.equal(next.searchParams.get("q"), "Maria"); assert.equal(next.searchParams.get("filtro"), "concluidos"); assert.equal(next.searchParams.get("origem"), "entrada"); assert.equal(next.searchParams.get("pagina"), "13");
   fail = true; const failed = await page({ searchParams: Promise.resolve({ q: "Maria" }) });
   assert.equal(nodes(failed, node => node.type === "ListPagination").length, 0); assert.equal(nodes(failed, node => node.type === "StoreResultSummary").length, 0);
   assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length); assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);

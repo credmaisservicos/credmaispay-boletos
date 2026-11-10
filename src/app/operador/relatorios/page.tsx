@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, Metric, PeriodFilter } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { formatCents, formatDay, formatMonth } from "@/lib/ui/labels";
@@ -53,7 +53,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Relatórios financeiros</h1><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios/atendimentos">Atendimentos</Link><a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div></div>
-    <FilterChips active={period.key} items={REPORT_PERIODS.map((item) => ({ key: item.key, label: item.label, href: `/operador/relatorios?periodo=${item.key}` }))} />
+    <PeriodFilter path="/operador/relatorios" active={period.key} options={REPORT_PERIODS} />
     {monthError ? <section className="panel mt-3 mb-3" aria-label="Resultado do período indisponível">
       <div className="panel-header"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
       <ErrorNote retry>Não foi possível carregar o resultado financeiro deste período.</ErrorNote>

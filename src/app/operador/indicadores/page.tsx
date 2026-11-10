@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote, PeriodFilter } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
@@ -26,9 +26,9 @@ const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const CHANNELS: Record<string, string> = { phone: "ligação", whatsapp: "WhatsApp", email: "e-mail", sms: "SMS", in_person: "presencial", other: "outro" };
 
 /** Operation indicators: funnel, stores, busy hours, cities, segments, agreements and alerts. */
-export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ dias?: string; ordem?: string; direcao?: string }> }) {
+export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; ordem?: string; direcao?: string }> }) {
   const { client } = await requireOperator();
-  const { dias: requested, ordem, direcao } = await searchParams;
+  const { periodo: requested, ordem, direcao } = await searchParams;
   const days = ["7", "30", "90"].includes(requested ?? "") ? Number(requested) : 30;
   const [{ data, error }, { data: statsData, error: statsError }, { data: recovery, error: recoveryError }, { data: concentration, error: concentrationError }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats"), client.rpc("collection_recovery", { p_days: days }), client.rpc("risk_concentration")]);
   const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
@@ -52,13 +52,13 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const order = typeof ordem === "string" && Object.hasOwn(SORTS, ordem) ? ordem : "";
   const direction = direcao === "asc" ? "asc" : "desc";
   const byStore = order && insights ? [...insights.by_store].sort((a, b) => (direction === "asc" ? 1 : -1) * (SORTS[order](a) - SORTS[order](b))) : insights?.by_store ?? [];
-  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={`/operador/indicadores?${new URLSearchParams({ dias: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
+  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={`/operador/indicadores?${new URLSearchParams({ periodo: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
   const maxHour = Math.max(1, ...hours.map(([, count]) => count));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
       <div className="inline-actions"><Link className="button-secondary tv-link" href="/operador/tv">Painel para TV</Link></div></div>
-    <FilterChips active={String(days)} items={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias`, href: `/operador/indicadores?${new URLSearchParams({ dias: String(n), ...(order ? { ordem: order, direcao: direction } : {}) })}` }))} />
+    <PeriodFilter path="/operador/indicadores" params={order ? { ordem: order, direcao: direction } : {}} active={String(days)} options={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias` }))} />
     {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].some(([failed]) => failed) && <ErrorNote retry>Não foi possível consultar: {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].filter(([failed]) => failed).map(([, label]) => label).join(", ")}. Esses blocos aparecem vazios até os dados carregarem.</ErrorNote>}
     {monthError ? <ErrorNote retry>Não foi possível consultar as vendas do mês.</ErrorNote> : <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : <> · <Link className="table-link action-control" href="/operador/fechamento">defina a meta no Fechamento do mês</Link></>}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>}
     {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
