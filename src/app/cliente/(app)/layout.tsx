@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { customerToken, loadCustomerOverviewResult } from "@/lib/customer/session";
 import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled } from "@/lib/customer/demo";
+import { getBankConfig } from "@/lib/bank/asaas-api";
 import { CustomerNav } from "./customer-nav";
 import { HideValues } from "./hide-values";
 import { PendingFeedback } from "@/components/pending-feedback";
@@ -58,6 +59,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
     {header}
     <main id="conteudo-cliente" className="capp-main" tabIndex={-1}>
       {demo && <p className="capp-demo-notice" role="status">Demonstração · dados fictícios. Gravações e pagamentos desativados.</p>}
+      {!demo && getBankConfig()?.environment === "sandbox" && <p className="capp-demo-notice" role="status">Ambiente de teste · boletos e Pix desta tela não são cobranças reais.</p>}
       <ConnectionNotice className="capp-toast is-bad capp-offline" message="Sem conexão com a internet. Os valores podem estar desatualizados e pagamentos feitos agora só aparecem quando a conexão voltar." />
       {children}
     </main>
