@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, FileSignature, QrCode, WalletCards } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, FileSignature, Printer, QrCode, WalletCards } from "lucide-react";
 import { completeSale } from "@/app/actions/applications";
 import { createSaleEntryPix } from "@/app/actions/ux-wave";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -98,6 +98,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
             : sale.status === "active" && <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} />}
         </section>
       </div>
+      {accepted && sale.status === "active" && (!entryNeeded || entryPaid) && <section className="detail-card">
+        <h2><Printer size={15} className="mr-1 inline" />Carnê</h2>
+        <p className="status-explainer">{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : "Os boletos de todas as parcelas são emitidos em até 1 minuto e aparecem no app do cliente. Imprima o carnê para entregar ao cliente."}</p>
+        <Link className="button-primary" href={`/crediario/carnes/${sale.id}`}><Printer size={14} /> Abrir carnê para imprimir</Link>
+      </section>}
       <p className="status-explainer">{sale.installment_count} × {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency)}. Código do cliente, aceite no balcão e entrega continuam na <Link className="table-link" href={`/loja/solicitacoes/${id}`}>ficha da solicitação</Link>.</p>
     </>}
   </div>;
