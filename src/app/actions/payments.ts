@@ -62,6 +62,19 @@ export async function setStorePayoutDestination(formData: FormData) {
   redirect(`/operador/lojas/${storeId.data}?repasse=1`);
 }
 
+/** Finance approves a store advance; the payout worker then transfers it through Asaas. */
+export async function approveStoreAdvance(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  const id = z.uuid().safeParse(field(formData, "payout_id"));
+  if (!id.success) redirect("/operador/repasses?erro=antecipacao");
+  const { error } = await context.client.rpc("approve_store_advance", { p_payout_id: id.data });
+  if (error) redirect("/operador/repasses?erro=antecipacao");
+  revalidatePath("/operador/repasses");
+  redirect("/operador/repasses?antecipacao=aprovada");
+}
+
 /** Operator puts a failed or stuck payout back in the queue (same idempotency key). */
 export async function retryStorePayout(formData: FormData) {
   const context = await getAccessContext();

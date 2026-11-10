@@ -155,6 +155,7 @@ export const feeTitle = (kind: string, periodStart: string) => kind === "setup" 
 export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
 
 export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
+  awaiting_approval: { label: "Aguardando aprovação", tone: "status-pending" },
   pending: { label: "Pendente", tone: "status-pending" },
   processing: { label: "Em processamento", tone: "status-review" },
   completed: { label: "Repassado", tone: "status-approved" },
@@ -165,6 +166,7 @@ export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
 /** Store panel wording ("sua conta" is the store's account). */
 export const STORE_PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   ...PAYOUT_STATUS,
+  awaiting_approval: { label: "Em aprovação pela CredMaisPay", tone: "status-pending" },
   processing: { label: "Enviando para sua conta", tone: "status-review" },
 };
 

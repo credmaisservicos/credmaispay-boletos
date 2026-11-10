@@ -14,7 +14,7 @@ type ClaimedPayout = {
   payout_pix_key_type: string | null;
   store_name: string;
   protocol: string;
-  source: "installment" | "entry" | "agreement";
+  source: "installment" | "entry" | "agreement" | "advance";
   installment_number: number | null;
   key_generation: number;
 };
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   const payouts = (data ?? []) as ClaimedPayout[];
 
   for (const payout of payouts) {
-    const description = `Repasse CredMaisPay ${payout.protocol} ${payout.source === "entry" ? "entrada" : payout.source === "agreement" ? "acordo" : `parcela ${payout.installment_number}`}`;
+    const description = `Repasse CredMaisPay ${payout.protocol} ${payout.source === "advance" ? "antecipação da venda" : payout.source === "entry" ? "entrada" : payout.source === "agreement" ? "acordo" : `parcela ${payout.installment_number}`}`;
     // Same key for a stuck payout (the bank returns the first result); new key after a definitive failure.
     const idempotencyKey = payout.key_generation > 0 ? `repasse-${payout.payout_id}-r${payout.key_generation}` : `repasse-${payout.payout_id}`;
     const { outcome, transferId, errorCode } = await sendTransfer(config, {

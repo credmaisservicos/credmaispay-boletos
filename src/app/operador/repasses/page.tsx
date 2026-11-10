@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
 import { AlertTriangle, CheckCircle2, Clock3, Download, Loader2, RotateCcw } from "lucide-react";
-import { retryStorePayout } from "@/app/actions/payments";
+import { approveStoreAdvance, retryStorePayout } from "@/app/actions/payments";
 import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -26,7 +26,7 @@ const EMPTY: Record<string, string> = {
 
 const monthLabel = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 
-export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; loja?: string; pagina?: string; de?: string; ate?: string; q?: string }> }) {
+export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; de?: string; ate?: string; q?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -38,10 +38,19 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const filters = readOperatorPayoutFilters(params, count("failed") ? OPERATOR_PAYOUT_FILTERS[0] : OPERATOR_PAYOUT_FILTERS[1]);
   const { filter } = filters;
 
-  const [{ rows: payouts, error, count: total, page }, { data: storeOptions }] = await Promise.all([
+  const [{ rows: payouts, error, count: total, page }, { data: storeOptions }, { data: advanceRows, error: advanceError }] = await Promise.all([
     loadOperatorPayoutPage(client, filters, Math.max(1, Math.min(1000000, Math.floor(Number(params.pagina) || 1)))),
     client.from("stores").select("id, name").order("name").limit(1000),
+    // Advances waiting for finance: the oldest first, they are due within 24 hours.
+    client.from("store_payouts").select("id, store_id, sale_id, amount_cents, gross_cents, commission_cents, created_at").eq("source", "advance").eq("status", "awaiting_approval").order("created_at").limit(200),
   ]);
+  const advances = (advanceRows ?? []) as { id: string; store_id: string; sale_id: string; amount_cents: number; gross_cents: number; commission_cents: number; created_at: string }[];
+  const [{ data: advanceStores }, { data: advanceSales }] = await Promise.all([
+    advances.length ? client.from("stores").select("id, name, payout_method").in("id", [...new Set(advances.map((row) => row.store_id))]) : Promise.resolve({ data: [] as { id: string; name: string; payout_method: string | null }[] }),
+    advances.length ? client.from("sales").select("id, application_id").in("id", advances.map((row) => row.sale_id)) : Promise.resolve({ data: [] as { id: string; application_id: string }[] }),
+  ]);
+  const advanceStore = new Map((advanceStores ?? []).map((row) => [row.id, row]));
+  const advanceApplication = new Map((advanceSales ?? []).map((row) => [row.id, row.application_id]));
   const PAGE = 100;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const search = (extra: Record<string, string>) => { const result = new URLSearchParams({ filtro: filter.key }); for (const [key, value] of Object.entries({ loja: filters.store, de: filters.from, ate: filters.to, q: filters.q })) if (value) result.set(key, value); for (const [key, value] of Object.entries(extra)) { if (value) result.set(key, value); else result.delete(key); } return result; };
@@ -55,7 +64,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const stuckHours = (iso: string | null) => iso ? Math.floor((now - Date.parse(iso)) / 3_600_000) : 0;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Repasses às lojas</h1><p>Cada parcela ou entrada paga gera um repasse para a loja. O sistema envia sozinho, a cada poucos minutos.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Repasses às lojas</h1><p>Cada venda concluída gera uma antecipação para a loja: o financeiro aprova e o sistema envia o Pix, a cada poucos minutos.</p></div>
       <div className="inline-actions">
         <a className="button-secondary" href={`/operador/repasses/exportar?${search({})}`}><Download size={14} /> Exportar CSV</a>
         {canFinance && count("failed") > 0 && <form action={retryFailedPayouts}><button className="button-primary" type="submit"><RotateCcw size={14} /> Reenviar todas as falhas ({count("failed")})</button></form>}
@@ -63,8 +72,27 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.reenviados && <div className="info-banner" role="status">{params.reenviados} repasse(s) voltaram para a fila de envio.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Repasse colocado de novo na fila. O banco não paga duas vezes.</div>}
-    {params.erro && params.erro !== "lote" && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
+    {params.erro && params.erro !== "lote" && params.erro !== "antecipacao" && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
     {summaryError && <ErrorNote retry>Não foi possível carregar o resumo dos repasses.</ErrorNote>}
+    {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. O Pix sai na próxima rodada de envio, em poucos minutos.</div>}
+    {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
+
+    <section className="panel" aria-labelledby="advances-heading">
+      <div className="panel-header"><div><h2 id="advances-heading">Antecipações a aprovar</h2><p>Venda concluída, contrato aceito e entrada paga. A loja recebe o valor da venda menos a comissão, em até 24 horas.</p></div><span className="count-pill">{advanceError ? "—" : advances.length}</span></div>
+      {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
+      {!advanceError && advances.length === 0 && <p className="empty-state">Nenhuma antecipação esperando aprovação.</p>}
+      {advances.length > 0 && <div className="overflow-x-auto"><table className="data-table">
+        <thead><tr><th>Loja</th><th>Venda</th><th>Comissão</th><th>A antecipar</th><th>Liberada</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
+        <tbody>{advances.map((row) => { const store = advanceStore.get(row.store_id); const application = advanceApplication.get(row.sale_id); return <tr key={row.id}>
+          <td data-label="Loja"><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{store?.name ?? "Loja"}</Link>{!store?.payout_method && <small className="block text-bad">Sem conta de recebimento</small>}</td>
+          <td data-label="Venda">{application ? <Link className="row-subtle-link" href={`/operador/solicitacoes/${application}`}>{formatCents(Number(row.gross_cents))}</Link> : formatCents(Number(row.gross_cents))}</td>
+          <td data-label="Comissão">{formatCents(Number(row.commission_cents))}</td>
+          <td data-label="A antecipar"><strong>{formatCents(Number(row.amount_cents))}</strong></td>
+          <td data-label="Liberada">{formatDateTime(row.created_at)}</td>
+          <td className="text-right">{canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary" type="submit" disabled={!store?.payout_method}>Aprovar e enviar</button></form> : <small className="text-muted">Financeiro aprova</small>}</td>
+        </tr>; })}</tbody>
+      </table></div>}
+    </section>
 
     <section className="metric-grid" aria-label="Resumo dos repasses">
       <Metric label="Falhas" value={summaryError ? "—" : count("failed")} note={summaryError ? "Resumo indisponível" : `${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={!summaryError && count("failed") > 0} href="/operador/repasses?filtro=falhas" />

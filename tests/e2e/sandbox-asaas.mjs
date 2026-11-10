@@ -174,17 +174,32 @@ try {
   const salePaid = await waitFor("quitação", async () => { const list = await rows(`installments?sale_id=eq.${saleB.saleId}&select=status`); return list.length && list.every((item) => item.status === "paid"); });
   check("quitação baixou a parcela restante", Boolean(salePaid));
 
-  group("Repasses à loja (app → transferência Pix no sandbox)");
-  const payouts = await rows(`store_payouts?store_id=eq.${storeId}&select=id,status,amount_cents`);
-  check("repasses gerados pelas baixas", payouts.length >= 1, `${payouts.length} repasse(s)`);
+  // Advance model (docs/superpowers/plans/2026-11-10-antecipacao.md): no payout per installment; one advance per sale.
+  group("Antecipação à loja (contrato aceito → aprovação → Pix no sandbox)");
+  check("parcelas e entrada pagas não geram repasse por parcela", (await rows(`store_payouts?store_id=eq.${storeId}&source=neq.advance&select=id`)).length === 0);
+  const saleARow = (await rows(`sales?id=eq.${saleA.saleId}&select=sale_amount_cents,commission_cents`))[0];
+  check("antecipação ainda não liberada sem contrato aceito", (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id`)).length === 0);
+  const link = (await rpc(S, "create_portal_link", { p_sale_id: saleA.saleId })).data;
+  const contract = (await call("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleA.saleId}&select=body_sha256`, { token: S.access_token })).data?.[0];
+  const accepted = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: `Cliente Sandbox ${tag}`, p_sha256: contract?.body_sha256 } });
+  check("cliente aceita o contrato da venda A", accepted.data === "accepted", JSON.stringify(accepted.data));
+  const advance = await waitFor("antecipação", async () => (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id,status,amount_cents,gross_cents,commission_cents`))[0] ?? null, 20);
+  check("antecipação criada aguardando aprovação", advance?.status === "awaiting_approval", JSON.stringify(advance));
+  check("valor = venda − comissão (5%)", advance && saleARow && Number(advance.amount_cents) === Number(saleARow.sale_amount_cents) - Number(saleARow.commission_cents) && Number(saleARow.commission_cents) === Math.round(Number(saleARow.sale_amount_cents) * 0.05), `${advance?.amount_cents} de ${saleARow?.sale_amount_cents}`);
+  const cronBefore = await fetch(`${ADMIN_HOST}/api/cron/repasses`, { method: "POST", headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
+  check("envio automático não paga antecipação sem aprovação", cronBefore.ok && (await operations(storeId)).every((op) => op.kind !== "transfer"));
+  if (advance) {
+    const approve = await action(ADMIN_HOST, "/operador/repasses", FI, "approveStoreAdvance", { payout_id: advance.id });
+    check("financeiro aprova a antecipação", approve.redirect.includes("antecipacao=aprovada"), `${approve.status} ${approve.redirect}`);
+  }
   const cron = await fetch(`${ADMIN_HOST}/api/cron/repasses`, { method: "POST", headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
-  check("rotina de repasses executada", cron.ok, `HTTP ${cron.status} ${(await cron.text()).slice(0, 160)}`);
-  const transfers = await waitFor("transferências", async () => { const list = (await operations(storeId)).filter((op) => op.kind === "transfer"); return list.length ? list : null; }, 40);
-  check("transferências criadas no sandbox", Boolean(transfers?.length) && transfers.every((op) => op.remote_id), transfers ? transfers.map((op) => op.state).join(",") : "nenhuma");
-  const done = await waitFor("repasses concluídos", async () => { const list = await rows(`store_payouts?store_id=eq.${storeId}&select=status`); return list.length && list.every((row) => row.status === "completed") ? list : null; }, 120);
-  const finalPayouts = await rows(`store_payouts?store_id=eq.${storeId}&select=status,amount_cents`);
-  note(`repasses: ${finalPayouts.map((row) => `${row.status}:${row.amount_cents}`).join(", ")}`);
-  check("repasses concluídos pelo webhook da transferência", Boolean(done), "o sandbox pode deixar a transferência pendente de autorização");
+  check("rotina de envio executada", cron.ok, `HTTP ${cron.status} ${(await cron.text()).slice(0, 160)}`);
+  const transfers = await waitFor("transferência", async () => { const list = (await operations(storeId)).filter((op) => op.kind === "transfer"); return list.length ? list : null; }, 40);
+  check("Pix da antecipação criado no sandbox", Boolean(transfers?.length) && transfers.every((op) => op.remote_id), transfers ? transfers.map((op) => op.state).join(",") : "nenhuma");
+  const done = await waitFor("antecipação paga", async () => (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=status`))[0]?.status === "completed", 150);
+  const finalAdvance = (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=status,last_error_code`))[0];
+  note(`antecipação: ${JSON.stringify(finalAdvance)}`);
+  check("antecipação concluída pelo webhook da transferência", Boolean(done), "o sandbox pode deixar a transferência pendente de autorização");
 } catch (error) {
   check("execução sem exceção", false, String(error?.stack ?? error).slice(0, 400));
 } finally {
