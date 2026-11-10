@@ -25,4 +25,8 @@ Correções funcionais incluem gráficos com valores negativos, erros financeiro
 
 Na conferência da VPS, o Asaas estava desativado e sem `ASAAS_API_KEY`. Emissão, baixa e repasses reais continuam dependentes da configuração e homologação de conta, credenciais e webhook. Nenhuma operação financeira real foi simulada ou declarada homologada. Nenhuma credencial deve ser enviada ao chat.
 
+Decisão explícita do usuário em 10/11/2026: concluir o sistema com o financeiro desativado por enquanto. A entrega é aceita nesse modo; a homologação financeira real permanece como etapa futura. A configuração da VPS foi novamente conferida após essa decisão: integração desativada, chave ausente e aplicação saudável.
+
+Versão da aplicação: `b02cfb691feca697e209da4af80c7ff66b83b5ae`. Imagem publicada: `sha256:aa0ebbc84da29607ff57ac97b1c66bd7b8875e7d131611b78f737afd5850f7ae`. Rollback: `crediario-boletos:rollback-20261110-b02cfb6`.
+
 Os commits publicados, artefatos exatos, tags de rollback e backups permanecem disponíveis. O relatório registra evidências obtidas; não substitui a homologação financeira real.

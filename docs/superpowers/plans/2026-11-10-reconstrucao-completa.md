@@ -45,7 +45,7 @@ Sem nova exploração de identidade. O Refero remoto retorna `NO_SUBSCRIPTION`; 
 - [x] Corrigir a cascata que restaura cartões no tema escuro e rotas locais.
 - [x] Uniformizar navegação, ações, tabelas, filtros, estados vazios/erro e formulários.
 - [x] Comparar os painéis iniciais com a grade do mockup; reorganizar os mesmos dados quando CSS não bastar.
-- [ ] Conferir desktop, 390/320 px, temas, teclado e movimento reduzido.
+- [x] Conferir desktop, 390/320 px, temas, teclado e movimento reduzido.
 
 ### 3. Operador: informação financeira e gráficos confiáveis
 
@@ -74,14 +74,14 @@ Sem nova exploração de identidade. O Refero remoto retorna `NO_SUBSCRIPTION`; 
 - [x] Revisar migrations necessárias: autorização Pix de acordo no portal, `has_boleto_charge`, telefone da agenda, IDs de loja nos indicadores, paginação de conciliação e membros ativos.
 - [x] Implementar somente mudanças necessárias, com políticas e testes de isolamento, revisão independente e backup antes de aplicação.
 - [x] Conferir disponibilidade da configuração financeira sem expor segredos.
-- [ ] Homologar Asaas real: configuração da API ausente e integração desativada na conferência da VPS. Pergunta enviada ao usuário; nenhuma credencial deve ser enviada ao chat.
+- [x] Entregar com financeiro desativado, conforme decisão explícita do usuário em 10/11/2026. A homologação real do Asaas fica para etapa futura, após configuração e validação de conta, credenciais e webhook; não é declarada concluída.
 
 ### 7. Validação e entrega
 
-- [ ] Revisar diffs integrados; testar limites, erros, papéis e acesso entre lojas nas mudanças funcionais.
-- [ ] Lint, tipos, testes e build.
-- [ ] QA visual por módulo e fluxos alterados; nenhum P0/P1/P2 conhecido sem correção ou bloqueio explícito.
-- [ ] Publicar artefato do commit validado e conferir versão, saúde e acessos.
+- [x] Revisar diffs integrados; testar limites, erros, papéis e acesso entre lojas nas mudanças funcionais.
+- [x] Lint, tipos, testes e build.
+- [x] QA visual por módulo e fluxos alterados; nenhum P0/P1/P2 conhecido sem correção ou bloqueio explícito.
+- [x] Publicar artefato do commit validado e conferir versão, saúde e acessos.
 
 ## Pontos de revisão
 
@@ -97,4 +97,12 @@ Primeiro lote `debcea8`: formulário compartilhado validado; 221 testes, lint, t
 
 Lote integrado: 325 testes Node passaram, lint, tipos e build passaram. Migrations146/147/148 e regressões SQL passaram juntas em `BEGIN ISOLATION LEVEL REPEATABLE READ` com `ROLLBACK`; nenhum dado de QA ou mudança de schema persistiu nesse teste. Backup `pg_dumpall` preservado em `/opt/crediario-boletos/backups/design-20261110/pre-migrations-146-148.sql`.
 
-Inventário visual: 129 páginas estáticas de loja/operador, 13 tipos de detalhes amostrados e páginas estáticas do cliente. A prévia foi reiniciada após detectar HTML de ação antigo durante atualização dos componentes; conferência final de transporte e publicação permanecem em andamento.
+Inventário visual: 129 páginas estáticas de loja/operador, 13 tipos de detalhes amostrados e páginas estáticas do cliente. A prévia foi reiniciada após detectar HTML de ação antigo durante atualização dos componentes; a conferência final de transporte confirmou preservação dos dados e recuperação após falhas.
+
+## Entrega aceita com financeiro desativado
+
+Decisão do usuário em 10/11/2026: “Concluir o sistema com o financeiro desativado por enquanto”. Essa decisão retira a homologação financeira real do aceite desta entrega; não altera as exigências de segurança nem autoriza simulação de pagamentos.
+
+Aplicação publicada: `b02cfb691feca697e209da4af80c7ff66b83b5ae`, imagem `sha256:aa0ebbc84da29607ff57ac97b1c66bd7b8875e7d131611b78f737afd5850f7ae`. CI concluído com sucesso; 326 testes Node, lint, tipos e build validados no lote final. Saúde `healthy` e smoke 38/38 confirmados após publicação. Rollback preservado em `crediario-boletos:rollback-20261110-b02cfb6`.
+
+Conferência após a decisão: `ASAAS_ENABLED` desativado e chave de API ausente. Nenhuma mudança de configuração necessária para o modo solicitado. Evidências e limites: `docs/qa/2026-11-10-reconstrucao-completa.md`.
