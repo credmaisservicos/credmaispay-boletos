@@ -50,6 +50,13 @@ export async function asaasRequest(config: BankConfig, path: string, method: "GE
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new BankError("asaas_invalid_response", response.status, true);
   return payload;
 }
+/** Pix Automático authorization as Asaas reports it (status read from the API, never from the webhook body). */
+export async function getPixAutomaticAuthorization(config: BankConfig, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BankError("invalid_authorization_id", 0, false);
+  const data = await asaasRequest(config, `/pix/automatic/authorizations/${id}`);
+  if (typeof data.id !== "string" || typeof data.status !== "string") throw new BankError("asaas_invalid_authorization", 0, true);
+  return data as { id: string; status: string; customerId?: string; contractId?: string; frequency?: string; value?: number | null; cancellationReason?: string | null };
+}
 export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; invoiceUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
 export function paymentData(payload: Record<string, unknown>): AsaasPayment {
   if (typeof payload.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,100}$/.test(payload.id) || typeof payload.customer !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(payload.customer)

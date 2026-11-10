@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getBankConfig, verifyAsaasWebhook, internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation } from "@/lib/bank/asaas";
-import { getPayment, getTransfer } from "@/lib/bank/asaas-api";
+import { getPayment, getPixAutomaticAuthorization, getTransfer } from "@/lib/bank/asaas-api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson, BodyTooLargeError } from "@/lib/http/bounded-body";
 const text = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   catch (error) { return json({ error: "invalid_body" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
   const rawEventId = text(body.id), type = text(body.event);
   const eventId = rawEventId && rawEventId.length <= 180 ? `${config.environment}:${rawEventId}` : null;
-  const object = type?.startsWith("PAYMENT_") ? body.payment : type?.startsWith("TRANSFER_") ? body.transfer : null;
+  const object = type?.startsWith("PAYMENT_") ? body.payment : type?.startsWith("TRANSFER_") ? body.transfer : type?.startsWith("PIX_AUTOMATIC_") ? body.authorization : null;
   const remoteId = object && typeof object === "object" ? text((object as Record<string, unknown>).id) : null;
   if (!eventId || !type || !remoteId || !/^[A-Za-z0-9_-]{1,120}$/.test(remoteId)) return json({ error: "invalid_event" }, { status: 400 });
   const admin = createSupabaseAdminClient();
@@ -77,6 +77,11 @@ export async function POST(request: Request) {
         const { error: receiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: op.id, gross_cents: gross, net_cents: net, fee_cents: gross - net, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
         if (receiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
       }
+      if (!op) {
+        // Not created by the app (for example the first Pix Automático payment): field names only, to map it.
+        const raw = payment as unknown as Record<string, unknown>;
+        console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas payment without operation", keys: Object.keys(raw).sort(), billingType: raw.billingType, pixAutomaticAuthorizationId: raw.pixAutomaticAuthorizationId ?? null, hasExternalReference: Boolean(raw.externalReference) }));
+      }
       const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
       if (!paidDay || !/^\d{4}-\d{2}-\d{2}$/.test(paidDay)) return json({ error: "payment_date_unavailable" }, { status: 503 });
       const paidAt = new Date(`${paidDay}T12:00:00-03:00`);
@@ -89,6 +94,16 @@ export async function POST(request: Request) {
         if (reviewError) return json({ error: "review_unavailable" }, { status: 503 });
       }
       return done(String(outcome));
+    }
+    if (type.startsWith("PIX_AUTOMATIC_")) {
+      // Pix Automático authorizations: the status is read from the API and recorded; the sale flow uses it.
+      const authorization = await getPixAutomaticAuthorization(config, remoteId);
+      const { data: known, error: knownError } = await admin.from("pix_automatic_authorizations").select("id").eq("environment", config.environment).eq("remote_id", remoteId).maybeSingle();
+      if (knownError) return json({ error: "authorization_unavailable" }, { status: 503 });
+      if (!known) return done("untracked_authorization");
+      const status = ({ ACTIVE: "active", REFUSED: "refused", CANCELLED: "cancelled", EXPIRED: "expired" } as Record<string, string>)[authorization.status] ?? "created";
+      const { error: statusError } = await admin.from("pix_automatic_authorizations").update({ status, cancellation_reason: authorization.cancellationReason ?? null, updated_at: new Date().toISOString() }).eq("id", known.id);
+      return statusError ? json({ error: "authorization_save_failed" }, { status: 503 }) : done(`authorization_${status}`);
     }
     const transfer = await getTransfer(config, remoteId), transferId = `asaas:${config.environment}:${remoteId}`;
     const { data: knownOp, error } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "transfer").eq("remote_id", remoteId).maybeSingle();
