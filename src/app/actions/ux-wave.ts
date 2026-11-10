@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { runDocumentPrecheck, type PrecheckOutcome } from "@/lib/ai/document-precheck";
 import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
+import { startEntryAuthorization } from "@/lib/bank/pix-automatic";
 import { sendSaleLinks } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
@@ -43,7 +44,7 @@ export async function createSaleEntryPix(formData: FormData) {
   if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   const back = `/loja/solicitacoes/${applicationId.data}/venda`;
   const method = ENTRY_METHODS.find((item) => item === field(formData, "method")) ?? "customer_pix";
-  const result = await issueEntryCharge(context.client, saleId.data, method);
+  const result = field(formData, "method") === "pix_auto" ? await startEntryAuthorization(context.client, saleId.data) : await issueEntryCharge(context.client, saleId.data, method);
   revalidatePath(back);
   redirect(result === "created" || result === "active" ? back : `${back}?erro=entrada-${result}`);
 }

@@ -7,7 +7,7 @@ export type { BankConfig } from "./asaas-api";
 
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 type Operation = { id: string; store_id: string; creator: string; owner: boolean; amount_cents: number; external_reference: string; target_reference: string; remote_id: string | null; customer_id: string | null; state: string; created_at?: string; result?: Record<string, unknown>; billing_type: string | null };
-type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number };
+type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number; pixAutomaticAuthorizationId?: string };
 export type PixCharge = { id: string; status: "open" | "paid" | "expired" | "cancelled" | "refunded"; amount: string; copyPaste: string; expiresAt: string; externalReference?: string; boletoUrl?: string; digitableLine?: string; invoiceUrl?: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const internalChargeId = (id: string, environment: BankConfig["environment"]) => `asaas:${environment}:${id}`;
@@ -42,17 +42,22 @@ async function remember(admin: Admin, op: Operation) {
   const { error } = await admin.rpc("remember_asaas_charge", { p_operation: op.id });
   if (error) throw new BankError("asaas_charge_history_pending", 0, true);
 }
-async function customer(admin: Admin, config: BankConfig, op: Operation, payer: NonNullable<ChargeInput["payer"]>) {
-  if (op.customer_id) return op.customer_id;
-  const externalReference = `cmp_customer_${hash(`${op.store_id}:${payer.document}`).slice(0, 40)}`;
+/** The Asaas customer of one payer in one store (found by its reference, created once). */
+export async function asaasCustomerFor(config: BankConfig, storeId: string, payer: { name: string; document: string }) {
+  const externalReference = `cmp_customer_${hash(`${storeId}:${payer.document}`).slice(0, 40)}`;
   const existing = await asaasRequest(config, `/customers?externalReference=${externalReference}&limit=100`);
   if (!Array.isArray(existing.data)) throw new BankError("asaas_invalid_customer_list", 0, true);
   const found = existing.data.find((row: Record<string, unknown>) => row.externalReference === externalReference && String(row.cpfCnpj ?? "").replace(/\D/g, "") === payer.document);
   const row = found ?? await asaasRequest(config, "/customers", "POST", { name: payer.name, cpfCnpj: payer.document, notificationDisabled: true, externalReference });
   if (typeof row.id !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(row.id)) throw new BankError("asaas_invalid_customer", 0, true);
-  await update(admin, op, { customer_id: row.id });
-  op.customer_id = row.id;
   return row.id;
+}
+async function customer(admin: Admin, config: BankConfig, op: Operation, payer: NonNullable<ChargeInput["payer"]>) {
+  if (op.customer_id) return op.customer_id;
+  const id = await asaasCustomerFor(config, op.store_id, { name: payer.name, document: payer.document ?? "" });
+  await update(admin, op, { customer_id: id });
+  op.customer_id = id;
+  return id;
 }
 export function isUnpaidCancellation(payment: AsaasPayment) {
   return ["DELETED", "CANCELLED"].includes(payment.status) || ((payment as AsaasPayment & { deleted?: boolean }).deleted === true && ["PENDING", "OVERDUE"].includes(payment.status));
@@ -92,7 +97,8 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
       const customerId = await customer(admin, config, op, { ...input.payer, document });
       payment = paymentData(await asaasRequest(config, "/payments", "POST", { customer: customerId, billingType: billing, value: Number(centsToAmount(input.amountCents)), dueDate,
         description: input.description.slice(0, 500), externalReference: op.external_reference,
-        fine: { value: (input.fineBps ?? 0) / 100, type: "PERCENTAGE" }, interest: { value: (input.interestBps ?? 0) / 100 } }));
+        fine: { value: (input.fineBps ?? 0) / 100, type: "PERCENTAGE" }, interest: { value: (input.interestBps ?? 0) / 100 },
+        ...(input.pixAutomaticAuthorizationId ? { pixAutomaticAuthorizationId: input.pixAutomaticAuthorizationId } : {}) }));
     }
     checkPayment(payment, op);
     await update(admin, op, { remote_id: payment.id, state: "created" });
@@ -104,6 +110,10 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   }
   if (!["PENDING", "OVERDUE"].includes(payment.status)) throw new BankError("asaas_charge_not_open", 0, false);
   let copyPaste = "", expiry = new Date(Date.now() + Math.min(input.expiresInSeconds, 3 * 86400) * 1000).toISOString();
+  // A Pix Automático instruction is debited by the customer's bank on the due date: there is no code to show.
+  if (input.pixAutomaticAuthorizationId) {
+    return { id: internalChargeId(payment.id, config.environment), status: "open", amount: centsToAmount(input.amountCents), copyPaste: "", expiresAt: expiry, externalReference: op.target_reference };
+  }
   // A card charge is paid on the Asaas payment page: no Pix code, no boleto.
   if (billing === "CREDIT_CARD") {
     if (!payment.invoiceUrl || !payment.invoiceUrl.startsWith("https://")) throw new BankError("asaas_invoice_unavailable", 0, true);

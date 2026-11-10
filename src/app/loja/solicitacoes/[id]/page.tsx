@@ -109,6 +109,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
   if (!customer) notFound();
+  const { data: automatic } = sale
+    ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const { erro, cancelado, entrada, venda, enviada } = query;
   const [
     { data: cancellationRows }, { data: cancellationPreview }, { data: delivery },
@@ -322,7 +325,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <aside className="side-stack">
         {canSell && ["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />}
         {canSell && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
-        {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} /></div>}
+        {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} /></div>}
         {canSell && sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}

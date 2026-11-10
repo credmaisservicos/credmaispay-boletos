@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cancelOpenCharge, createCardCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { logger } from "@/lib/logger";
+import { cancelOpenAuthorization } from "@/lib/bank/pix-automatic";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type EntryChargeResult = "created" | "active" | "not_needed" | "not_configured" | "failed" | "store_document";
@@ -26,7 +27,8 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string, m
     .eq("id", saleId).maybeSingle();
   if (!sale || sale.entry_status !== "pending" || sale.entry_cents <= 0) return "not_needed";
   const active = Boolean(sale.entry_charge_id && sale.entry_charge_expires_at && new Date(sale.entry_charge_expires_at).getTime() > Date.now());
-  if (active && (sale.entry_charge_method ?? "customer_pix") === method) return "active";
+  const { data: openAuthorization } = await client.from("pix_automatic_authorizations").select("id").eq("sale_id", saleId).eq("status", "created").maybeSingle();
+  if (active && !openAuthorization && (sale.entry_charge_method ?? "customer_pix") === method) return "active";
 
   const { data: application } = await client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle();
   const { data: customer } = application
@@ -45,6 +47,8 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string, m
   }
 
   try {
+    // An open Pix Automático QR could also pay the entry: cancel it before another method.
+    if (!(await cancelOpenAuthorization(sale.id))) return "failed";
     if (active && sale.entry_charge_id) {
       if (!(await cancelOpenCharge(config, sale.entry_charge_id))) return "failed";
       const { error } = await admin.rpc("release_entry_charge", { p_sale_id: sale.id, p_charge_id: sale.entry_charge_id });

@@ -17,6 +17,8 @@ grep -qE "^ANTHROPIC_API_KEY=.+" "$ENVF" && call /api/cron/analise-ia
 grep -qE "^ECREDPRO_API_KEY=.+" "$ENVF" && call /api/cron/bureau
 # Payouts use only Asaas and remain disabled until explicitly activated.
 grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/repasses
+# Pix Automático installment instructions (idempotent), once an hour.
+[ "$(date +%M)" = "05" ] && grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/pix-automatico
 # Health check every 10 minutes, carrying the status line of the daily backup.
 if [ "$(date +%M | cut -c2)" = "0" ]; then
   call /api/cron/retencao

@@ -80,13 +80,16 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
-    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method").eq("application_id", id).maybeSingle(),
+    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency").eq("application_id", id).maybeSingle(),
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
   const { data: installments } = sale
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
+  const { data: automatic } = sale
+    ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const today = todayInBrazil();
   const { data: contractRow } = sale
     ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
@@ -348,7 +351,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
         {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
 
-        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} />}
+        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}

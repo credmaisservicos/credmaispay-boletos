@@ -15,6 +15,7 @@ import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/
 const ENTRY_ERRORS: Record<string, string> = {
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
   "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix pago pela loja.",
+  "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
@@ -45,6 +46,9 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     client.from("holidays").select("day, name").gte("day", today).lte("day", addDays(today, 120)),
   ]);
   if (!customer) notFound();
+  const { data: automatic } = sale
+    ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
 
   const entryNeeded = Boolean(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required");
   const entryPaid = sale?.entry_status === "paid";
@@ -84,7 +88,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
           {!entryNeeded ? <p className="status-explainer">Venda sem entrada.</p>
             : entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
             : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
-            : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} />}
+            : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />}
         </section>
         <section className="detail-card">
           <h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2>

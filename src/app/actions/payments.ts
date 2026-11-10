@@ -8,6 +8,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
+import { startEntryAuthorization } from "@/lib/bank/pix-automatic";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -33,7 +34,7 @@ export async function createEntryCharge(formData: FormData) {
     if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   }
   const method = ENTRY_METHODS.find((item) => item === field(formData, "method")) ?? "customer_pix";
-  const result = await issueEntryCharge(context.client, saleId.data, method);
+  const result = field(formData, "method") === "pix_auto" ? await startEntryAuthorization(context.client, saleId.data) : await issueEntryCharge(context.client, saleId.data, method);
   revalidatePath(back);
   redirect(result === "created" || result === "active" ? `${back}?entrada=1` : `${back}?erro=entrada-${result}`);
 }
