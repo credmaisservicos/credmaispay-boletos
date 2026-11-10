@@ -59,6 +59,9 @@ export async function getPixAutomaticAuthorization(config: BankConfig, id: strin
 }
 export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; invoiceUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
 export function paymentData(payload: Record<string, unknown>): AsaasPayment {
+  // A payment Asaas generates by itself (Pix received on the account key, first Pix Automático payment) has no
+  // external reference: it is valid, it just matches no app operation.
+  if (payload.externalReference === null || payload.externalReference === undefined) payload = { ...payload, externalReference: "" };
   if (typeof payload.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,100}$/.test(payload.id) || typeof payload.customer !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(payload.customer)
     || typeof payload.status !== "string" || typeof payload.billingType !== "string" || typeof payload.externalReference !== "string" || !Number.isSafeInteger(amountToCents(payload.value, "reais")) || amountToCents(payload.value, "reais") <= 0) throw new BankError("asaas_invalid_payment", 0, true);
   return payload as unknown as AsaasPayment;

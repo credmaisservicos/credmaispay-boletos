@@ -78,9 +78,15 @@ export async function POST(request: Request) {
         if (receiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
       }
       if (!op) {
-        // Not created by the app (for example the first Pix Automático payment): field names only, to map it.
-        const raw = payment as unknown as Record<string, unknown>;
-        console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas payment without operation", keys: Object.keys(raw).sort(), billingType: raw.billingType, pixAutomaticAuthorizationId: raw.pixAutomaticAuthorizationId ?? null, hasExternalReference: Boolean(raw.externalReference) }));
+        // Not created by the app. The first Pix Automático payment is matched by its QR conciliation identifier
+        // and remembered as the sale entry; the normal settlement below then pays it.
+        const conciliation = text((payment as unknown as Record<string, unknown>).pixQrCodeId);
+        if (conciliation) {
+          const { error: entryError } = await admin.rpc("attach_pix_automatic_entry_payment", { p_conciliation: conciliation, p_charge_id: chargeId, p_amount_cents: gross });
+          // A different amount or a paid entry is left for the operator (200, so the sequential queue keeps going).
+          if (entryError?.code === "22023") return done("operator_review_pix_automatic_entry");
+          if (entryError) return json({ error: "attachment_pending" }, { status: 503 });
+        }
       }
       const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
       if (!paidDay || !/^\d{4}-\d{2}-\d{2}$/.test(paidDay)) return json({ error: "payment_date_unavailable" }, { status: 503 });
