@@ -715,6 +715,19 @@ html:root .store-shell .application-stage > summary { display: none; }
 html:root .store-shell .application-stage > .form-panel + .form-panel { border-top: 1px solid var(--line); }
 html:root .store-shell .application-form .form-grid { align-items: start; }
 
+/* ---------- Operator top bar: search, alerts and actions; display preferences in one menu ---------- */
+html:root .topbar-prefs { position: relative; }
+html:root .topbar-prefs > summary { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--ink); cursor: pointer; list-style: none; }
+html:root .topbar-prefs > summary::-webkit-details-marker { display: none; }
+html:root .topbar-prefs > summary::after { content: none; display: none; }
+html:root .topbar-prefs > summary:hover, html:root .topbar-prefs[open] > summary { background: var(--surface-soft); }
+html:root .topbar-prefs-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; display: grid; gap: 10px; min-width: 240px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
+html:root .topbar-actions .topbar-prefs-panel :is(.theme-picker, .font-steps) { display: flex; align-items: center; gap: 6px; width: 100%; }
+html:root .topbar-prefs-panel :is(.topbar-prefs-row, .font-steps) { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+html:root .topbar-prefs-panel .font-steps > span { margin-right: auto; }
+html:root .topbar-actions .live-indicator { gap: 0; font-size: 0; }
+html:root .topbar-actions .live-indicator > svg { width: 14px; height: 14px; }
+
 /* ---------- Theme leaks: fixed light fills and grays that fail contrast in the dark theme ---------- */
 html:root :is(.cpf-result, .counter-contract, .batch-drop, .quick-replies, .collect-installments li, .sim-options li) { background: var(--surface-soft); color: var(--ink); }
 html:root :is(.data-table tr.is-priority td, .task-list li.is-due, .board-pinned, .waiting-check) { background: var(--surface-soft); }

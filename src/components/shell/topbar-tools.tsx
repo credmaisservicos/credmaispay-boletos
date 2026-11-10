@@ -5,7 +5,7 @@ import { MuteAlerts } from "@/components/shell/mute-alerts";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Form from "next/form";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 
 const SCALES = [0.95, 1, 1.08, 1.16];
 
@@ -43,17 +43,24 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
   };
 
   return <div className="topbar-tools">
-    <ThemeToggle />
-    <MuteAlerts />
     <Form role="search" action={area === "operator" ? "/operador/busca" : "/loja/busca"} className="topbar-search">
       <Search size={14} aria-hidden />
       <label className="screen-reader-only" htmlFor="global-search">Buscar cliente, CPF ou protocolo</label>
       <input ref={input} id="global-search" name="q" type="search" placeholder={area === "operator" ? "Buscar cliente, CPF, protocolo ou loja" : "Buscar cliente, CPF ou protocolo"} minLength={2} maxLength={100} />
       <kbd aria-hidden>/</kbd>
     </Form>
-    <div className="font-steps" role="group" aria-label="Tamanho do texto">
-      <button type="button" onClick={() => step(-1)} aria-label="Diminuir texto">A−</button>
-      <button type="button" onClick={() => step(1)} aria-label="Aumentar texto">A+</button>
-    </div>
+    {/* Appearance, alert sound and text size are occasional settings: one menu keeps the bar to search, alerts and actions. */}
+    <details className="topbar-prefs">
+      <summary aria-label="Preferências de exibição" title="Preferências de exibição"><SlidersHorizontal size={16} aria-hidden /></summary>
+      <div className="topbar-prefs-panel">
+        <ThemeToggle />
+        <div className="topbar-prefs-row"><span>Som dos alertas</span><MuteAlerts /></div>
+        <div className="font-steps" role="group" aria-label="Tamanho do texto">
+          <span>Tamanho do texto</span>
+          <button type="button" onClick={() => step(-1)} aria-label="Diminuir texto">A−</button>
+          <button type="button" onClick={() => step(1)} aria-label="Aumentar texto">A+</button>
+        </div>
+      </div>
+    </details>
   </div>;
 }
