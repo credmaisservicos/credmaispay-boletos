@@ -62,7 +62,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       })}
     </section>
 
-    <nav className="inline-actions mb-4" aria-label="Visão da conciliação"><Link className="button-secondary" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="button-secondary" href="/operador/conciliacao?historico=1" aria-current={history ? "page" : undefined}>Histórico de conferências</Link></nav>
+    <nav className="chip-row mb-4" aria-label="Visão da conciliação"><Link className="filter-chip" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="filter-chip" href="/operador/conciliacao?historico=1" aria-current={history ? "page" : undefined}>Histórico de conferências</Link></nav>
     {history ? <section className="panel">
       <div className="panel-header"><div><h2>Histórico de conferências</h2><p>Até 100 por página. Reabrir mantém a conferência anterior e volta a mostrar a exceção se ainda houver pendência na origem.</p></div></div>
       {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
@@ -80,7 +80,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     </section> : <section className="panel">
       <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Até 100 por página."}</p></div><span className="count-pill">{unavailable ? "—" : result?.count}</span></div>
       <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: summaryError ? undefined : open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: summaryError ? undefined : totals.get(key)?.count ?? 0 }))]} />
-      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="table-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
+      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="row-subtle-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[980px]">
         <thead><tr><th>Tipo</th><th>Quando</th><th>Loja</th><th>Referência</th><th className="is-money">Valor</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.kind}-${row.ref}`}>

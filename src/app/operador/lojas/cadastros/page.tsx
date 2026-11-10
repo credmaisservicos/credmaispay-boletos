@@ -3,7 +3,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { SignupCorrectionForm } from "@/components/operator/signup-correction-form";
 import { reanalyzeStoreSignup } from "@/app/actions/admin-management";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
-import { ArrowLeft, Building2, Link2 } from "lucide-react";
+import { Building2, Link2 } from "lucide-react";
 import Link from "next/link";
 import { approveStoreSignup, rejectStoreSignup, retryStoreSignupDocumentCleanup, revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
@@ -56,7 +56,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   const inactiveStoreIds = new Set((stores ?? []).filter((store) => !store.active).map((store) => store.id));
 
   return <div className="page-content store-signup-page">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Revise os dados enviados pelo site ou por link e decida se a loja pode entrar na operação. Ao aprovar, a loja é criada e o envio do convite de acesso é solicitado.</p></div><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={15} aria-hidden="true" />Voltar para lojas</Link></div>
+    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Revise os dados enviados pelo site ou por link e decida se a loja pode entrar na operação. Ao aprovar, a loja é criada e o envio do convite de acesso é solicitado.</p></div></div>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}

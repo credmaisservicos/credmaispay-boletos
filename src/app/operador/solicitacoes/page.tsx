@@ -67,7 +67,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
       {!result.error && rows.length === 0 && <p className="empty-state">Nenhuma solicitação encontrada.</p>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Proposta</th><th>Status</th><th>Recebida</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Proposta</th><th>Status</th><th>Recebida</th></tr></thead>
         <tbody>{rows.map((row) => {
           const cpf = result.customerCpfs.get(row.customer_id);
           return <tr key={row.id}>
@@ -75,9 +75,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
             <td><Link href={`/operador/lojas/${row.store_id}`} className="text-muted underline-offset-2 hover:underline">{result.stores.get(row.store_id) ?? "Loja"}</Link></td>
             <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
             <td><ApplicationStatus status={row.status} /></td>
-            <td className="text-muted">{formatDateTime(row.submitted_at ?? row.created_at)}</td>
-            <td className="text-right"><Link href={`/operador/solicitacoes/${row.id}`} className="table-link action-control">Abrir</Link></td>
-          </tr>;
+            <td className="text-muted">{formatDateTime(row.submitted_at ?? row.created_at)}</td>          </tr>;
         })}</tbody>
       </table></div>}
       <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={(next) => hrefFor(group.key, next)} label="Páginas de solicitações" />

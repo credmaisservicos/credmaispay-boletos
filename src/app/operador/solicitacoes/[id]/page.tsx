@@ -3,7 +3,7 @@ import { ApplicationManagementMenu } from "@/components/application-management-m
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from "lucide-react";
+import { Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -187,7 +187,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <span className="inline-flex items-center gap-1"><Clock3 size={12} /> Recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</span>
         </p>
       </div>
-      <div className="inline-actions">{nextId && <Link href={analysisHref} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link><Link href={queueReturn} className="button-secondary"><ArrowLeft size={14} /> Voltar à fila</Link></div>
+      <div className="inline-actions">{nextId && <Link href={analysisHref} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link></div>
     </div>
 
     <nav className="chip-row" aria-label="Seções da solicitação">
@@ -365,7 +365,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
               <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
               {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a>}</small> : null; })()}
-              {canCredit && <details className="boleto-details"><summary className="cursor-pointer text-brand disclosure-button">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
+              {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
                 <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
                   <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
                   <button className="button-secondary !min-h-8" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}

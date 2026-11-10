@@ -2,7 +2,7 @@ import { saveOnboarding } from "@/app/actions/wave3";
 import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
@@ -94,7 +94,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const errorMessage = query.erro ? messages[query.erro] : undefined;
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div><div className="inline-actions"><Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div></div>
+      <div className="page-heading"><div><p className="eyebrow">Lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div></div>
       <nav className="chip-row" aria-label="Atalhos desta loja">
         <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
         <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>

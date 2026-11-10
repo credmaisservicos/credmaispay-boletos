@@ -59,7 +59,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
             <td>{row.source === "store" ? (row.store_id ? <Link className="table-link" href={`/operador/lojas/${row.store_id}`}>{one(row.stores as { name: string } | { name: string }[] | null)?.name ?? "Loja"}</Link> : one(row.stores as { name: string } | { name: string }[] | null)?.name ?? "Loja") : row.application_id ? <Link className="table-link" href={`/operador/solicitacoes/${row.application_id}#bureau`}>Análise</Link> : "Análise"}</td>
             <td>{row.document_type.toUpperCase()} {maskDocument(row.document)}</td>
             <td className="text-muted">{row.items.join(", ")}</td>
-            <td>{formatCents(Number(row.provider_cost_cents))}</td>
+            <td>{row.provider_cost_cents == null || !Number.isFinite(Number(row.provider_cost_cents)) ? "—" : formatCents(Number(row.provider_cost_cents))}</td>
             <td className="font-bold">{row.source === "store" ? formatCents(Number(row.charged_cents) - Number(row.refunded_cents)) : "—"}</td>
             <td><span className={`status-pill ${tone}`}>{label}</span></td>
           </tr>;
@@ -69,7 +69,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
     <section className="panel"><div className="panel-header"><div><h2>Saldos das lojas</h2><p>Recargas por Pix menos consultas</p></div></div>
       {(balances ?? []).length === 0 ? <p className="empty-state">Nenhuma loja com saldo ainda.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[400px]">
         <thead><tr><th>Loja</th><th>Saldo</th></tr></thead>
-        <tbody>{balances!.map((row) => <tr key={row.store_id}><td>{one(row.stores as { name: string } | { name: string }[] | null)?.name ?? row.store_id}</td><td className="font-bold">{formatCents(Number(row.balance_cents))}</td></tr>)}</tbody>
+        <tbody>{balances!.map((row) => <tr key={row.store_id}><td>{one(row.stores as { name: string } | { name: string }[] | null)?.name ?? (stores ?? []).find((store) => store.id === row.store_id)?.name ?? "Loja"}</td><td className="font-bold">{formatCents(Number(row.balance_cents))}</td></tr>)}</tbody>
       </table></div>}
       {isAdmin && <form action={adjustStoreCredit} className="boleto-form px-3 pb-3">
         <h3>Ajuste manual de saldo</h3>

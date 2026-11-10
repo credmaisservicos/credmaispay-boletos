@@ -1,7 +1,6 @@
 import { editStoreAnnouncement, duplicateAnnouncement } from "@/app/actions/admin-management";
 import { ActionMenu } from "@/components/action-menu";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
-import { Megaphone } from "lucide-react";
 import { cancelStoreAnnouncement } from "@/app/actions/operator-edits";
 import { AnnouncementForm } from "./announcement-form";
 import { CancelForm } from "@/components/cancel-form";
@@ -41,10 +40,11 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
     {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
-    <section className="detail-card">
-      <div className="form-panel-heading"><span className="form-step"><Megaphone size={15} /></span><div><h2>Novo comunicado</h2><p>Ex.: novas taxas, horário de atendimento, campanhas.</p></div></div>
+    <details className="detail-card" open={Boolean(params.erro)}>
+      <summary className="cursor-pointer disclosure-button"><h2 className="inline">Novo comunicado</h2></summary>
+      <p className="form-microcopy">Ex.: novas taxas, horário de atendimento, campanhas.</p>
       <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} />
-    </section>
+    </details>
     <section className="panel mt-3">
       <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
       {error ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda. Use o formulário acima para avisar as lojas.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">

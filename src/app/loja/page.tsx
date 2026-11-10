@@ -1,7 +1,7 @@
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Repeat, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";

@@ -37,6 +37,8 @@ body :is(td, .action-item, .inline-actions, .target-form, .panel-header, .search
 }
 body summary.disclosure-button { justify-content: space-between; list-style: none; }
 body summary.disclosure-button::after { flex-shrink: 0; }
+/* Keep the chevron beside the label; the label text still wraps. */
+body summary.disclosure-button:not(:has(> p)) { flex-wrap: nowrap; }
 body summary.disclosure-button > p { flex-basis: 100%; margin: 0; text-align: left; }
 body summary.disclosure-button:has(> p) { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; text-align: left; }
 body summary.disclosure-button:has(> p) > p { grid-column: 1 / -1; }

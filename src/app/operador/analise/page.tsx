@@ -88,7 +88,6 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <div><p className="eyebrow">Analisar em sequência · {ordered.length} na fila</p><h1>{customer?.full_name ?? "Cliente"}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="status-pill status-pending">Cliente aguardando na loja</span>}</p></div>
       <div className="inline-actions">
-        <Link className="button-secondary" href={queueReturn}>Voltar à fila</Link>
         <Link className="button-secondary" href={`/operador/solicitacoes/${application.id}?${queueContext}`}><ExternalLink size={14} /> Ficha completa</Link>
         {nextHref && <Link className="button-primary" href={nextHref}>Próxima <ArrowRight size={14} /></Link>}
       </div>
@@ -101,8 +100,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
 
     {canCredit && <AnalysisShortcuts nextHref={nextHref} />}
     <nav className="analysis-section-links" aria-label="Seções da análise">
-      <a href="#analysis-proposal" className="button-secondary">Proposta</a>
-      <a href="#analysis-documents" className="button-secondary">Documentos ({viewerDocuments.length})</a>
+      <a href="#analysis-proposal" className="filter-chip">Proposta</a>
+      <a href="#analysis-documents" className="filter-chip">Documentos ({viewerDocuments.length})</a>
       {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <a href="#analysis-decision" className="button-primary">Registrar decisão</a>}
     </nav>
     <div className="analysis-grid" key={application.id}>

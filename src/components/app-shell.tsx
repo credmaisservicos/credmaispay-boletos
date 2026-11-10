@@ -195,6 +195,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   const title = area === "store" && pathname === "/loja"
     ? `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${userFirstName ? `, ${userFirstName}` : ""}`
     : ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/consulta": "Consultar CPF", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/busca": "Buscar" } as Record<string, string>)[pathname]
+      ?? (pathname.startsWith("/operador/configuracoes") ? "Configurações" : undefined)
       ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
   return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>

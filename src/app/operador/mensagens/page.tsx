@@ -21,9 +21,9 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
     {MESSAGE_KEYS.map(({ key, channel, label, hint }) => {
       const custom = saved.get(key);
       const template = custom ?? { ...DEFAULT_MESSAGES[key], updated_at: null };
-      return <section key={key} id={key} className="detail-card mb-3">
-        <div className="form-panel-heading"><span className="form-step">{channel === "email" ? <Mail size={15} /> : <MessageCircle size={15} />}</span>
-          <div><h2>{label}</h2><p>{hint} {custom ? `Texto próprio salvo em ${formatDateTime(custom.updated_at)}.` : "Usando o texto padrão."}</p></div></div>
+      return <details key={key} id={key} className="detail-card message-template">
+        <summary className="cursor-pointer disclosure-button"><h2 className="inline">{channel === "email" ? <Mail size={15} className="mr-2 inline" aria-hidden /> : <MessageCircle size={15} className="mr-2 inline" aria-hidden />}{label}</h2><small>{custom ? `Texto próprio · ${formatDateTime(custom.updated_at)}` : "Texto padrão"}</small></summary>
+        <p className="form-microcopy">{hint}</p>
         <div className="detail-main !gap-3">
           <form action={saveMessageTemplate} className="decision-form">
             <input type="hidden" name="key" value={key} />
@@ -34,9 +34,9 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
           </form>
           <div><p className="form-microcopy !mt-0">Prévia com dados de exemplo (texto salvo)</p>
             {channel === "email" && template.subject && <p className="text-[12px] font-semibold">{renderMessage(template.subject, sample)}</p>}
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{renderMessage(template.body, sample)}</pre></div>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-[var(--surface)] p-3 text-[12px] leading-relaxed">{renderMessage(template.body, sample)}</pre></div>
         </div>
-      </section>;
+      </details>;
     })}
   </div>;
 }
