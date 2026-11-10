@@ -18,13 +18,14 @@ import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type S
 import { formatCpf } from "@/lib/ui/labels";
 import { ErrorNote, Metric } from "@/components/ui";
 import { MonthBars } from "@/components/month-bars";
+import { StoreCustomers } from "./store-customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; aba?: string; q?: string; pagina?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -35,7 +36,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
-    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20),
+    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
     searchParams,
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: false }).limit(24),
     client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents, commission_rate_bps").eq("singleton", true).maybeSingle(),
@@ -92,19 +93,19 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     repasse: "Confira a conta de recebimento: informe o WalletId de uma conta Asaas vinculada, ou a chave Pix e o tipo da chave.",
   };
   const errorMessage = query.erro ? messages[query.erro] : undefined;
+  // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
+  const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
+  const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
+  const customerPage = Math.max(1, Math.min(Number(query.pagina) || 1, 100000));
+  const tabHref = (name: string) => `/operador/lojas/${store.id}${name === "visao" ? "" : `?aba=${name}`}`;
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Lojas · {store.slug}</p><h1>{store.name}</h1><p>Usuários, situação cadastral e atividade administrativa.</p></div></div>
-      <nav className="chip-row" aria-label="Atalhos desta loja">
-        <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
-        <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>
-        <Link className="filter-chip" href={`/operador/cobrancas?loja=${store.id}`}>Cobranças</Link>
-        <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Repasses</Link>
-        <Link className="filter-chip" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
-        <Link className="filter-chip" href={`/operador/suporte?loja=${store.id}`}>Suporte</Link>
+      <div className="page-heading"><div><p className="eyebrow">Lojas · {store.slug}</p><h1>{store.name}</h1><p>Métricas, clientes, histórico e configurações desta loja, separados das demais.</p></div></div>
+      <nav className="store-detail-tabs" aria-label="Seções da loja">
+        {([["visao", "Visão geral"], ["clientes", "Clientes"], ["historico", "Histórico"], ["config", "Configurações"]] as const).map(([name, label]) => <Link key={name} href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
-      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href="#conta">Cadastrar agora</a></div>}
+      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href={`${tabHref("config")}#conta`}>Cadastrar agora</a></div>}
       {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. Falta 1 passo: cadastre a conta de recebimento dos repasses abaixo.</div>}
       {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
       {query.convite && !query.criada && <div className="info-banner" role="status">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
@@ -115,6 +116,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.desbloqueio && <div className="info-banner" role="status">{query.desbloqueio === "fim" ? "Desbloqueio temporário encerrado." : "Loja desbloqueada temporariamente. Ela volta a operar até a data informada."}</div>}
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
+      {tab === "visao" && <>
       <section className="metric-grid" aria-label="Carteira da loja">
         <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${Number(money?.sale_count ?? 0)} venda(s) ativas`} icon={<TrendingUp size={16} />} />
         <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${Number(money?.open_count ?? 0)} parcela(s)`} icon={<Clock3 size={16} />} />
@@ -125,6 +127,30 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         <section className="panel p-4"><MonthBars title="Vendido por mês" caption="Vendas não canceladas da loja, últimos 12 meses" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
         <section className="panel p-4"><MonthBars title="Vencido por mês de vencimento" caption="Parcelas em aberto hoje, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} /></section>
       </div>
+      <section className="detail-card" aria-labelledby="store-shortcuts-heading">
+        <h2 id="store-shortcuts-heading">Ver só desta loja</h2>
+        <nav className="chip-row mt-2" aria-label="Atalhos desta loja">
+          <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
+          <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>
+          <Link className="filter-chip" href={`/operador/cobrancas?loja=${store.id}`}>Cobranças</Link>
+          <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Repasses</Link>
+          <Link className="filter-chip" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
+          <Link className="filter-chip" href={`/operador/suporte?loja=${store.id}`}>Suporte</Link>
+        </nav>
+        <p className="status-explainer">Equipe: {(memberships ?? []).filter((row) => row.active).length} usuário(s) ativo(s) · {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo{(nps ?? []).length ? ` · satisfação recente (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}` : ""}.</p>
+      </section>
+      </>}
+      {tab === "clientes" && <StoreCustomers client={client} storeId={store.id} query={(query.q ?? "").trim().slice(0, 80)} page={customerPage} />}
+      {tab === "historico" && <div className="settings-columns">
+        <section className="detail-card"><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p>
+          {(!activity || activity.length === 0) ? <span className="status-explainer">Nenhum evento registrado.</span>
+            : <ol className="timeline">{activity.map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>}
+        </section>
+        <section className="detail-card"><h2>Bloqueio e status</h2>
+          {(blockHistory ?? []).length === 0 ? <p className="status-explainer">Nenhuma suspensão, bloqueio ou pagamento de mensalidade registrado.</p>
+            : <ol className="timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>}
+        </section>
+      </div>}
       {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo envio.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
@@ -132,7 +158,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
       {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
 
-      <div className="detail-main store-detail-layout">
+      {tab === "config" && <div className="detail-main store-detail-layout">
         <div className="grid gap-3">
           <section className="detail-card">
             <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Uma conta só pode pertencer a uma loja.</p></div></div>
@@ -207,10 +233,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <div><button className="button-secondary" type="submit">Salvar notas</button></div>
             </form>
           </section>
-          <section className="detail-card"><h2>Atividade recente</h2><p>Eventos de acesso e alterações nesta loja.</p>
-            {(!activity || activity.length === 0) ? <span className="status-explainer">Nenhum evento registrado.</span>
-              : <ol className="timeline">{activity.map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>}
-          </section>
         </div>
 
         <aside className="grid gap-3">
@@ -261,9 +283,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               {unblockActive && <button className="button-secondary" type="submit" name="end" value="1">Encerrar desbloqueio agora</button>}
             </form>}
           </section>}
-          {(blockHistory ?? []).length > 0 && <section className="detail-card"><h2>Histórico de bloqueio e status</h2>
-            <ol className="timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>
-          </section>}
           <section className="detail-card">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
             {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada: adesão em atraso. A loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
@@ -271,7 +290,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <div className="mt-4">{!canAdmin ? <p className="status-explainer">Só administradores suspendem ou reativam lojas.</p> : store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão" /> : <form action={setStoreActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><button className="button-secondary" type="submit">Reativar loja</button></form>}</div>
           </section>
         </aside>
-      </div>
+      </div>}
   </div>;
 }
 

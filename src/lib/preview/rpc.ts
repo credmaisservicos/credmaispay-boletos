@@ -46,6 +46,19 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "store_money_summary" && scope === null) {
+    const storeId = String(args.p_store_id);
+    const sales = table("sales").filter((row) => row.store_id === storeId && row.status !== "cancelled");
+    const open = table("installments").filter((row) => sales.some((sale) => sale.id === row.sale_id) && isOpen(row));
+    const payouts = table("store_payouts").filter((row) => row.store_id === storeId && row.status !== "cancelled");
+    return { data: {
+      sale_count: sales.length, sold_cents: sales.reduce((sum, row) => sum + Number(row.sale_amount_cents), 0),
+      open_count: open.length, open_cents: open.reduce((sum, row) => sum + Number(row.amount_cents), 0),
+      overdue_cents: open.filter((row) => String(row.due_on) < today()).reduce((sum, row) => sum + Number(row.amount_cents), 0),
+      paid_out_cents: payouts.filter((row) => row.status === "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0),
+      to_pay_cents: payouts.filter((row) => row.status !== "completed").reduce((sum, row) => sum + Number(row.amount_cents), 0),
+    } };
+  }
   if (name === "case_followup_renegotiation" && scope === null) {
     const sale = table("sales").find((row) => row.status === "active");
     if (!sale) return { data: null };

@@ -42,6 +42,10 @@ html:root .signup-review dt { color: var(--muted); font-size: 13px; }
 html:root .signup-review dd { margin: 0; overflow-wrap: anywhere; }
 html:root .signup-nav { display: flex; justify-content: space-between; gap: 12px; }
 @media (max-width: 560px) { html:root .signup-review dl > div { grid-template-columns: 1fr; gap: 2px; } }
+/* Store detail sections: one underlined tab per area of a single store. */
+html:root .store-detail-tabs { display: flex; gap: 24px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+html:root .store-detail-tabs a { flex: 0 0 auto; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+html:root .store-detail-tabs a[aria-current="page"] { border-color: var(--ink); color: var(--ink); }
 /* Operator signup review: numbered blocks, then one decision area. */
 html:root .signup-review-blocks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 html:root .signup-review-blocks > li h2 { display: flex; align-items: center; gap: 10px; }
