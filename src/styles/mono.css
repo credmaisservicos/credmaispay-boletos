@@ -601,8 +601,17 @@ html:root .page-content :is(.form-error, .form-success, .info-banner) { backgrou
 
 /* Customer app: a payment ticket is the only filled block; purchases and summaries share the page. */
 .capp-demo-notice { margin: 0 0 18px; padding: 9px 0; border-block: 1px solid var(--c-line); color: var(--c-muted); font-size: var(--c-text-xs); line-height: 1.5; }
-html:root .capp :is(.capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty) { border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: transparent; box-shadow: none; }
-html:root .capp .capp-list { gap: 0; }
+html:root .capp :is(.capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty, .capp-payment-row) { border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: transparent; box-shadow: none; }
+html:root .capp :is(.capp-list, .capp-payment-list) { gap: 0; }
+html:root .capp :is(.capp-payment-row, .capp-card, .capp-empty, .capp-summary, .capp-pay) { padding-inline: 0; }
+html:root .capp summary:has(> svg.lucide-chevron-right)::after { content: none; display: none; }
+html:root .capp .capp-period-filter { padding: 0; border: 0; background: transparent; }
+html:root .capp .capp-period-filter .capp-pay-actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+html:root .capp .capp-period-filter button { flex: 0 0 auto; }
+html:root .capp .capp-chip { white-space: nowrap; }
+html:root .capp .chip-row { padding-inline: 0; }
+html:root .capp .capp-purchase-money { color: var(--c-muted); font-size: var(--c-text-sm); }
+html:root .capp .capp-purchase-money strong { color: var(--c-ink); }
 html:root .capp .capp-row { padding-inline: 0; }
 html:root .capp :is(.capp-quick, .capp-month-summary) { gap: 0; border-block: 1px solid var(--c-line); }
 html:root .capp .capp-quick a { min-height: 76px; padding: 12px; border: 0; border-radius: 0; background: transparent; box-shadow: 1px 0 0 var(--c-line), 0 1px 0 var(--c-line); }

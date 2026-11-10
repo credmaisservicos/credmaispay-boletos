@@ -98,7 +98,6 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
   return <>
     <Link href="/cliente/compras" className="capp-back"><ArrowLeft size={16} /> Minhas compras</Link>
-    <Link href={`/cliente/pos-venda?compra=${purchase.sale_id}`} className="capp-button is-secondary">Acompanhar entrega, troca ou devolução</Link>
     <section className="capp-summary">
       <p className="capp-summary-store"><Store size={14} /> {purchase.store}</p>
       <h1>{purchase.product}</h1>
@@ -109,7 +108,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         ? <Carne statuses={currentInstallments.map((item) => item.status)} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}`} />
         : <Progress large value={paid.length} max={currentInstallments.length} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}`} />}
       <p className="capp-muted">{paid.length} de {currentInstallments.length} {agreementCurrent ? "pagamentos do acordo pagos" : "parcelas pagas"}{agreementCurrent && purchase.agreement?.installments.some((item) => item.is_entry) ? ", incluindo a entrada do acordo" : ""}.</p>
-
+      <Link href={`/cliente/pos-venda?compra=${purchase.sale_id}`} className="capp-back-link action-control">Acompanhar entrega, troca ou devolução</Link>
     </section>
     {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
