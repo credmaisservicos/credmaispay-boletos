@@ -190,10 +190,11 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Repasses", icon: Banknote }] : [])];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
-  const barTitle = area === "store" && current && pathname === current.tab.href;
+  const barTitle = area === "store" && (pathname === "/loja/solicitacoes/nova" || (current && pathname === current.tab.href));
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const title = area === "store" && pathname === "/loja"
     ? `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${userFirstName ? `, ${userFirstName}` : ""}`
+    : area === "store" && pathname === "/loja/solicitacoes/nova" ? "Nova solicitação"
     : current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
   return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
@@ -235,7 +236,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{area === "store" ? title : current?.item.label ?? "Painel do operador"}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
           <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools area={area} />}</>}
-            {area === "store" && !blocked && <Form role="search" action="/loja/busca" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></Form>}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+            {area === "store" && !blocked && <Form role="search" action="/loja/busca" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></Form>}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && pathname !== "/loja/solicitacoes/nova" && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

@@ -54,16 +54,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   return <div className="page-content store-list-page store-payouts">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Repassado</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Repassado</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/recebiveis">Ver próximos meses</Link></div></div>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
-
-    <p className="page-footnote !mt-0">Resumo de todos os repasses da loja. Os filtros abaixo se aplicam ao histórico e ao CSV.</p>
     <section className="metric-grid" aria-label="Resumo de todos os repasses">
       <Metric label="Liberado, aguardando envio" value={summaryError ? "—" : formatCents(total(["pending", "processing"]))} note={summaryError ? "Consulta indisponível" : `${count(["pending", "processing"])} repasse(s) a receber (filtro “A receber”)${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`} icon={<Clock3 size={16} />} />
       <Metric label="Já repassado" value={summaryError ? "—" : formatCents(total(["completed"]))} note={summaryError ? "Consulta indisponível" : `${count(["completed"])} repasse(s) concluído(s)`} icon={<CheckCircle2 size={16} />} />
       <Metric label="Conta de recebimento" value={storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={storeError ? "Conta indisponível para consulta" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · para trocar, fale com a CredMaisPay` : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} href="/loja/suporte" />
     </section>
-    <p className="mb-3"><Link className="button-secondary" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>

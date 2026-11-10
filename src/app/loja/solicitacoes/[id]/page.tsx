@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
+import { FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
@@ -180,14 +180,13 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     <div className="page-heading">
       <div>
-        <p className="eyebrow flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="table-link no-print" /></p>
+        <p className="eyebrow flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="row-subtle-link no-print" /></p>
         <h1>{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} store /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions no-print">
         {primaryAction}
-        {phoneDigits.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
-        <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={14} /> Voltar às solicitações</Link>
+        {phoneDigits.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
         {canSell
           ? <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)}>{moreActions}</ApplicationManagementMenu>
           : <ActionMenu title="Ações da proposta">{moreActions}</ActionMenu>}
@@ -223,7 +222,6 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       { key: "aceite", label: "Aceite do contrato", done: contractRow?.status === "accepted", href: contractRow?.status === "pending" ? "#aceite" : "#contrato-status", hint: !contractRow ? "O contrato ainda não foi gerado. Fale com a CredMaisPay para disponibilizá-lo antes do aceite." : contractRow.status === "cancelled" ? "O contrato está cancelado. Fale com a CredMaisPay para regularizar a situação." : "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
       ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
-    {sale && sale.status === "active" && <p className="mb-3"><Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela: Pix da entrada e QR do contrato</Link></p>}
     <div className="mb-3">
         {canSell && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
           <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
@@ -237,7 +235,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {!application.discarded_at && (application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
           <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
           <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
-          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Atualizar dados e documentos"}</Link>
+          {!canSell && <p className="text-muted">Peça a quem tem o perfil de vendas para continuar.</p>}
         </section>}
         {((application.status === "approved" && !approvalValid) || application.status === "rejected" || application.status === "cancelled") && <section className="detail-card action-card no-print">
           <h2>{application.status === "rejected" ? "Nova tentativa" : application.status === "cancelled" ? "Vender de novo" : "Aprovação expirada"}</h2>
@@ -330,8 +328,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
         {sale && <div id="contrato-status"><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} preview={cancellationPreview as SaleCancellationPreview | null} />}
-        {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card"><h2>Transferir para outro vendedor</h2><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
-          <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></section>}
+        {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <details className="detail-card no-print" open={erro === "transferir"}><summary className="cursor-pointer disclosure-button"><h2 className="inline">Transferir para outro vendedor</h2></summary><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
+          <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></details>}
 
         <section className="detail-card">
           <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.{precheckOpen ? " A IA confere cada documento em segundos (só uma ajuda: não impede o envio nem decide a análise)." : ""}</p>

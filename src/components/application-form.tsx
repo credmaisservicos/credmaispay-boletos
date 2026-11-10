@@ -622,7 +622,8 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Voltar</Link>}
       <div className="submit-action">
         {progress && <span className="upload-progress" role="status"><LoaderCircle size={14} className="spin" />{progress}</span>}
-        <button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : reviewReady && activeStep === 3 ? "Confirmar e enviar para análise" : "Revisar antes de enviar"}<ArrowRight size={15} /></button>
+        {/* One primary action on screen: the step's "Continuar" until the review step. */}
+        <button className={busy || (reviewReady && activeStep === 3) ? "button-primary" : "button-secondary"} type="submit" disabled={busy}>{busy ? "Enviando…" : reviewReady && activeStep === 3 ? "Confirmar e enviar para análise" : "Revisar antes de enviar"}<ArrowRight size={15} /></button>
       </div>
     </div>
     <p className="privacy-note"><ShieldCheck size={14} /> Os documentos ficam em armazenamento privado e só podem ser acessados pela loja responsável e pela equipe autorizada.</p>

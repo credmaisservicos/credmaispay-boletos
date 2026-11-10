@@ -455,7 +455,7 @@ html:root .page-heading :is(.inline-actions, .dashboard-actions, .store-dashboar
 html:root .panel-header h2, html:root .store-shell .panel-header h2, html:root .detail-card h2, html:root .form-panel-heading h2 { font-size: 16px; font-weight: 700; letter-spacing: -.025em; line-height: 1.3; }
 html:root .panel-header p, html:root .store-shell .panel-header p { color: var(--muted); font-size: 13px; }
 html:root :is(.store-dashboard-section-heading, .dashboard-section-head, .reminders-list-heading) h2 { font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
-html:root .page-content .search-form > input[type="search"] { flex: 0 1 400px; width: auto; }
+html:root .page-content :is(.search-form, form[method="get"]) > input[type="search"] { flex: 0 1 400px; width: auto; }
 @media (min-width: 851px) and (pointer: fine) {
   html:root .page-content :is(.button-primary, .button-secondary), html:root .store-shell .page-content :is(.button-primary, .button-secondary) { height: 40px; min-height: 40px; padding: 0 16px; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
   html:root .page-content :is(td, .action-item, .member-row, .reminder-actions, .store-dashboard-requests) :is(.button-primary, .button-secondary, .action-control, a.table-link, button.table-link, .record-actions-trigger),
@@ -468,17 +468,17 @@ html:root .page-content .search-form > input[type="search"] { flex: 0 1 400px; w
 html:root .application-form, html:root .store-shell .application-form { max-width: none; }
 
 /* ---------- Filter bars: every field built the same way, whatever markup the page used ---------- */
-html:root .page-content .search-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 0 0 14px; }
-html:root .page-content .search-form :is(.form-field, .store-filter-field, .date-field) { display: grid; flex: 0 1 auto; gap: 6px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
-html:root .page-content .search-form :is(.form-field > label, .date-field > span) { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
-html:root .page-content .search-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: auto; max-width: 100%; height: 40px; min-height: 40px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 500; }
-html:root .page-content .search-form input[type="search"] { width: 320px; }
-html:root .page-content .search-form > .store-filter-field:has(> input[type="search"]) { flex: 0 1 auto; gap: 6px; font-size: 12px; }
-html:root .page-content .search-form :is(input, select):focus { border-color: var(--ink); background: var(--surface); }
+html:root .page-content :is(.search-form, form[method="get"]) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 0 0 14px; }
+html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field, .store-filter-field, .date-field) { display: grid; flex: 0 1 auto; gap: 6px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
+html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field > label, .date-field > span) { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
+html:root .page-content :is(.search-form, form[method="get"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: auto; max-width: 100%; height: 40px; min-height: 40px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 500; }
+html:root .page-content :is(.search-form, form[method="get"]) input[type="search"] { width: 320px; }
+html:root .page-content :is(.search-form, form[method="get"]) > .store-filter-field:has(> input[type="search"]) { flex: 0 1 auto; gap: 6px; font-size: 12px; }
+html:root .page-content :is(.search-form, form[method="get"]) :is(input, select):focus { border-color: var(--ink); background: var(--surface); }
 html:root .page-content > .chip-row, html:root .page-content > nav.chip-row { flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; overflow: visible; }
 html:root .store-shell .page-content .metric-card:not(.metric-accent) { padding-inline: 0; }
 @media (max-width: 850px) {
-  html:root .page-content .search-form :is(.form-field, .store-filter-field), html:root .page-content .search-form input[type="search"] { flex: 1 1 100%; width: 100%; }
+  html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field, .store-filter-field), html:root .page-content :is(.search-form, form[method="get"]) input[type="search"] { flex: 1 1 100%; width: 100%; }
 }
 
 /* ---------- Refinement: attention indicators and list toolbars ---------- */
@@ -494,7 +494,7 @@ html:root .operator-dashboard .dashboard-priorities a.is-hot :is(small, svg) { c
 /* Indicators sit closer to the title; toolbar, filter chips and result count read as one block. */
 html:root .page-heading + .metric-grid, html:root .page-heading + * + .metric-grid { margin-top: 4px; }
 html:root .page-content > .metric-grid { margin-bottom: 20px; }
-html:root .page-content .search-form + :is(.chip-row, nav.chip-row), html:root .page-content .search-form + * + .chip-row { margin-top: -2px; }
+html:root .page-content :is(.search-form, form[method="get"]) + :is(.chip-row, nav.chip-row), html:root .page-content :is(.search-form, form[method="get"]) + * + .chip-row { margin-top: -2px; }
 html:root .page-content :is(.chip-row, nav.chip-row) { margin-bottom: 10px; }
 html:root .store-result-summary, html:root .store-shell .store-result-summary { margin: 0 0 8px; padding: 0; color: var(--muted); font-size: 12.5px; }
 
@@ -632,10 +632,10 @@ html:root .topbar-actions .store-topbar-cta { height: 38px; min-height: 38px; ma
 @media (min-width: 851px) {
   html:root .store-shell .sidebar-cta { display: none; }
   html:root .store-shell .page-heading a[href="/loja/solicitacoes/nova"] { display: none; }
-  html:root .store-shell[data-bar-title] .page-content > .page-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  html:root .store-shell[data-bar-title] .page-content > .page-heading .eyebrow { display: none; }
-  html:root .store-shell[data-bar-title] .page-content > .page-heading { align-items: center; min-height: 0; margin-bottom: 14px; }
 }
+html:root .store-shell[data-bar-title] .page-content > .page-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html:root .store-shell[data-bar-title] .page-content > .page-heading .eyebrow { display: none; }
+html:root .store-shell[data-bar-title] .page-content > .page-heading { align-items: center; min-height: 0; margin-bottom: 14px; }
 .icon-action { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); transition: background-color .15s ease, color .15s ease; }
 .icon-action:hover { background: var(--ink); color: var(--surface); box-shadow: none; }
 .icon-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -645,6 +645,33 @@ html:root .topbar-actions .store-topbar-cta { height: 38px; min-height: 38px; ma
   .icon-action { width: 44px; height: 44px; }
   html:root .store-topbar-search, html:root .topbar-actions .store-topbar-cta { display: none; }
 }
+
+/* ---------- Collapsed sections (details whose summary carries the section title): a full-width row, not a pill ---------- */
+html:root .page-content summary.disclosure-button:has(> h2) { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; height: auto; padding: 12px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); }
+html:root .page-content summary.disclosure-button:has(> h2):hover { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+html:root .page-content summary.disclosure-button > h2 { margin: 0; font-size: 15px; letter-spacing: -.02em; }
+html:root .page-content details.detail-card:not([open]) { padding-block: 0; }
+html:root :is(.status-steps li, .document-meta, .panel-footer, .sidebar-group-label) { color: var(--muted); }
+html:root .page-heading .eyebrow .row-subtle-link { display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: 0; cursor: pointer; }
+html:root .documents-list-light { gap: 0; }
+html:root .documents-list-light .document-link { justify-content: space-between; min-height: 44px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+html:root .documents-list-light .document-link:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- New request: one step rule (as the mockup's counter steps), one step on screen at a time ---------- */
+html:root .store-shell .application-journey { padding: 0 0 8px; border-top: 0; }
+html:root .store-shell .application-journey > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html:root .store-shell .application-journey progress { display: none; }
+html:root .store-shell .application-journey ol { gap: 6px; }
+html:root .store-shell .application-journey button { min-height: 0; padding: 9px 0 6px; border: 0; border-top: 4px solid var(--line); border-radius: 0; background: transparent; color: var(--muted); font-size: 13.5px; }
+html:root .store-shell .application-journey button > span { min-width: 0; color: inherit; }
+html:root .store-shell .application-journey li:has(svg) button { border-top-color: var(--ink); color: var(--ink); }
+html:root .store-shell .application-journey button[aria-current="step"] { border-image: linear-gradient(90deg, var(--ink) 50%, var(--line) 50%) 1; background: transparent; color: var(--ink); }
+html:root .store-shell .application-journey li:has(svg) button[aria-current="step"] { border-image: none; }
+html:root .store-shell .application-journey button small { font-size: 12px; }
+html:root .store-shell .application-stage { border-top: 0; }
+html:root .store-shell .application-stage > summary { display: none; }
+html:root .store-shell .application-stage > .form-panel + .form-panel { border-top: 1px solid var(--line); }
+html:root .store-shell .application-form .form-grid { align-items: start; }
 
 /* ---------- Theme leaks: fixed light fills and grays that fail contrast in the dark theme ---------- */
 html:root :is(.cpf-result, .counter-contract, .batch-drop, .quick-replies, .collect-installments li, .sim-options li) { background: var(--surface-soft); color: var(--ink); }
