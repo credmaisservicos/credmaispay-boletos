@@ -337,6 +337,22 @@ dialog[open] { animation: dialog-in .2s cubic-bezier(.2, .9, .3, 1.1); }
 @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
 
 /* ---------- Form pages (account, settings, records) ---------- */
+/* Implicit labels keep the same vertical rhythm as .form-field; checkboxes and radios stay inline. */
+html:root .page-content .decision-form > label:has(> :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea)) {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  color: var(--ink);
+}
+html:root .page-content .decision-form > label > textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--ink);
+}
 /* Fields and their buttons keep a readable width instead of stretching across the screen. */
 :root .detail-card form:not(.search-form), :root .detail-card > .form-field { max-width: 560px; }
 :root .detail-card form :is(.button-primary, .button-secondary), :root .detail-card > :is(.button-primary, .button-secondary) { width: auto; justify-self: start; align-self: flex-start; }
