@@ -135,9 +135,10 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           </div>
           <p className="text-[12px] text-muted">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ")}</p>
           <p className="text-[12px]">{formatCents(Number(product.price_cents))} · entrada {formatCents(Number(product.entry_cents))} · {product.installment_count}x {installment !== null ? `de cerca de ${formatCents(installment)} ` : ""}{PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase()}</p>
-          <div className="inline-actions mt-2">
+        </div>
+          <div className="inline-actions product-card-actions">
             {product.active && <>
-              <Link className="button-secondary" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`}><Calculator size={14} /> Simular</Link>
+              <Link className="icon-action" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`} aria-label={`Simular parcelas de ${product.name}`} title="Simular parcelas"><Calculator size={17} aria-hidden /></Link>
               {canMove && <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={14} /> Vender este</Link>}
             </>}
             {(canEdit || (canMove && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
@@ -145,7 +146,6 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
             {canEdit && <><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
             {canEdit && <ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />}</ActionMenu>}
           </div>
-        </div>
       </section>;
     })}</div>
     <ListPagination page={page} count={sorted.length} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas do catálogo" />

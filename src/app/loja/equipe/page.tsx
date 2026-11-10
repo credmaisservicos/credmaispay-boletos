@@ -59,7 +59,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
   return <div className="page-content store-list-page store-team">
     <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
-      <div className="inline-actions"><Link className="button-primary" href="#convidar"><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</Link><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={16} aria-hidden="true" /> Desempenho</Link><Link className="button-secondary" href="#permissoes">Permissões</Link></div></div>
+      <div className="inline-actions"><Link className="button-primary mobile-only" href="#convidar"><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</Link><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={16} aria-hidden="true" /> Desempenho</Link><Link className="button-secondary" href="#permissoes">Permissões</Link></div></div>
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
@@ -81,7 +81,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const pending = pendingInvite(member.user_id);
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
               <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
-                <details className="store-team-edit"><summary className="disclosure-button">Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</summary>
+                <details className="store-team-edit"><summary className="row-subtle-link">Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</summary>
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                   <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
@@ -106,7 +106,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
         </form>
         <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê repasses nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
-        <Link className="button-secondary" href="#pessoas">Voltar à equipe</Link>
+        <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
       </section>
 
       <section className="detail-card" id="permissoes">

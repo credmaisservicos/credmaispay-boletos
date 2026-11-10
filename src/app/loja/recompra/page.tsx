@@ -37,15 +37,19 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
     {error && <ErrorNote retry>Não foi possível consultar os clientes elegíveis.</ErrorNote>}
     {offersError && <ErrorNote retry>As ofertas de crédito não puderam ser conferidas. Nenhuma oferta foi presumida.</ErrorNote>}
     {!error && !rows.length && <div className="empty-state"><Sparkles size={22} aria-hidden /><p>{q || status ? "Nenhum cliente corresponde aos filtros." : "Ainda não há clientes elegíveis conforme as regras atuais."}</p><Link className="button-secondary" href={q || status ? "/loja/recompra" : "/loja/clientes"}>{q || status ? "Limpar filtros" : "Ver clientes"}</Link></div>}
-    <div className="complete-card-list">{!error && rows.map(row => {
-      const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
-      const message = `Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Obrigado por pagar seu crediário em dia! Temos novidades na loja. Quer conhecer as opções de compra no carnê? Uma nova proposta depende de análise.`;
-      return <section key={row.customer_id} className="detail-card complete-card"><div className="complete-card-heading"><div><h2>{row.full_name}</h2><p>{row.purchases} compra(s) · última compra em {formatDateTime(row.last_sale_at)}</p></div><div className="inline-actions"><PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} /><span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${percentage}% pago`}</span></div></div>
-        <dl className="complete-facts"><div><dt>Parcelas pagas</dt><dd>{row.paid} de {row.total}</dd></div><div><dt>Valor em aberto</dt><dd>{formatCents(row.open_cents)}</dd></div><div><dt>Telefone</dt><dd>{row.phone || "Não informado"}</dd></div></dl>
-        <div className="progress-line" role="progressbar" aria-label="Parcelas pagas" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%` }} /></div>
-        <div className="inline-actions">{phone ? <a className="button-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden />Chamar no WhatsApp</a> : <p className="form-microcopy">Cadastre um telefone válido na ficha do cliente para abrir o WhatsApp.</p>}<Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link><Link className="button-secondary" href={`/loja/clientes/${row.customer_id}`}>Ver cliente</Link></div>
-      </section>;
-    })}</div>
+    {!error && rows.length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards">
+      <thead><tr><th>Cliente</th><th>Pagamento</th><th className="is-money">Em aberto</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      <tbody>{rows.map(row => {
+        const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
+        const message = `Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Obrigado por pagar seu crediário em dia! Temos novidades na loja. Quer conhecer as opções de compra no carnê? Uma nova proposta depende de análise.`;
+        return <tr key={row.customer_id}>
+          <td><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} compra(s) · última em {formatDateTime(row.last_sale_at)}{row.phone ? ` · ${row.phone}` : ""}</small><PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} /></td>
+          <td data-label="Pagamento"><span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${percentage}% pago`}</span><small>{row.paid} de {row.total} parcelas</small><span className="progress-line repurchase-progress" role="progressbar" aria-label={`${row.paid} de ${row.total} parcelas pagas`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%` }} /></span></td>
+          <td data-label="Em aberto" className="is-money">{formatCents(row.open_cents)}</td>
+          <td className="text-right"><div className="inline-actions">{phone ? <a className="icon-action" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" aria-label={`Chamar ${row.full_name} no WhatsApp`} title="Chamar no WhatsApp"><MessageCircle size={17} aria-hidden /></a> : <small>Sem telefone válido</small>}<Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link></div></td>
+        </tr>;
+      })}</tbody>
+    </table></div>}
     {!error && <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={href} label="Páginas de clientes para nova compra" />}
   </div>;
 }
