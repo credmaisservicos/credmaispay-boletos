@@ -40,7 +40,13 @@ export async function asaasRequest(config: BankConfig, path: string, method: "GE
       ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   } catch { throw new BankError("asaas_network_error", 0, true); }
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new BankError(`asaas_http_${response.status}`, response.status, ![400, 401, 403, 404, 405, 422].includes(response.status));
+  if (!response.ok) {
+    // Asaas explains a rejection in errors[].description; logged without ids or request data. A JSON line like the
+    // app logger, written directly because this module is also loaded standalone by the tests.
+    const errors = Array.isArray(payload?.errors) ? payload.errors.map((item: { description?: unknown }) => String(item?.description ?? "").slice(0, 200)) : [];
+    console.warn(JSON.stringify({ level: 40, time: Date.now(), status: response.status, method, path: path.split("?")[0].replace(/(pay|cus|tra)_[A-Za-z0-9_-]+/g, "$1_*"), errors, msg: "Asaas request rejected" }));
+    throw new BankError(`asaas_http_${response.status}`, response.status, ![400, 401, 403, 404, 405, 422].includes(response.status));
+  }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new BankError("asaas_invalid_response", response.status, true);
   return payload;
 }
