@@ -29,6 +29,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   html:root .notifications-page .action-item:has(> .record-actions) { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
   html:root .notifications-page .action-item > :is(a, .record-actions) { grid-column: 2; justify-self: start; }
 }
+/* Store signup wizard: one step per screen, progress segments on top, back and continue below. */
+html:root .signup-steps { display: grid; gap: 10px; margin-bottom: 16px; }
+html:root .signup-steps p { margin: 0; color: var(--muted); font-size: 13px; }
+html:root .signup-steps p strong { color: var(--ink); }
+html:root .signup-steps ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+html:root .signup-steps li { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+html:root .signup-steps li:is(.is-done, [aria-current="step"]) { background: var(--ink); }
+html:root .signup-review dl { display: grid; gap: 0; margin: 12px 0; }
+html:root .signup-review dl > div { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+html:root .signup-review dt { color: var(--muted); font-size: 13px; }
+html:root .signup-review dd { margin: 0; overflow-wrap: anywhere; }
+html:root .signup-nav { display: flex; justify-content: space-between; gap: 12px; }
+@media (max-width: 560px) { html:root .signup-review dl > div { grid-template-columns: 1fr; gap: 2px; } }
+/* Operator signup review: numbered blocks, then one decision area. */
+html:root .signup-review-blocks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+html:root .signup-review-blocks > li h2 { display: flex; align-items: center; gap: 10px; }
+html:root .signup-review-step { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; }
+html:root .signup-review-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; margin: 12px 0 0; }
+html:root .signup-review-list dt { color: var(--muted); font-size: 12px; }
+html:root .signup-review-list dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+html:root .signup-decision { border-top: 2px solid var(--ink); }
+html:root .signup-decision-approve { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0 6px; }
+html:root .signup-decision-approve .form-field { flex: 1 1 240px; }
+html:root .signup-decision-other { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-top: 12px; }
 html:root .renegotiation-facts dt { color: var(--muted); font-size: 12px; }
 html:root .closing-table tr.is-total :is(th, td) { background: var(--surface-soft); color: var(--ink); }
 html:root :is(.rate-example, .quote-card, .commitment, .sale-summary-grid div) { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
