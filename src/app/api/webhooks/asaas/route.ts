@@ -108,7 +108,13 @@ export async function POST(request: Request) {
     const transfer = await getTransfer(config, remoteId), transferId = `asaas:${config.environment}:${remoteId}`;
     const { data: knownOp, error } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "transfer").eq("remote_id", remoteId).maybeSingle();
     const op = knownOp ?? await recoverTransfer(config, transfer);
-    if (error || !op) return json({ error: "transfer_attachment_pending" }, { status: 503 });
+    if (error) return json({ error: "transfer_attachment_pending" }, { status: 503 });
+    if (!op) {
+      // Same grace as an unattached charge: a transfer the app cannot match goes to review instead of blocking the queue.
+      if (Date.now() - Date.parse(String(logged.received_at)) < UNATTACHED_GRACE_MS) return json({ error: "transfer_attachment_pending" }, { status: 503 });
+      console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas transfer without operation", transferStatus: transfer.status }));
+      return done("untracked_transfer");
+    }
     if (amountToCents(transfer.value, "reais") !== Number(op.amount_cents)) return json({ error: "transfer_mismatch" }, { status: 409 });
     if (transfer.transferFee != null) {
       const fee = amountToCents(transfer.transferFee, "reais");
