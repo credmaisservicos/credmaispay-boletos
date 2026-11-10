@@ -21,7 +21,6 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
       {query.salvo && <div className="info-banner" role="status">Dados da loja salvos.</div>}
       {query.whatsapp && <div className="info-banner" role="status">WhatsApp da loja salvo.</div>}
       {query.erro === "whatsapp" && <div className="form-error mb-3" role="alert">Confira o WhatsApp: DDD e número, como (11) 99999-9999.</div>}
-      <nav className="inline-actions" aria-label="Seções dos dados da loja"><Link className="button-secondary" href="#whatsapp">WhatsApp</Link><Link className="button-secondary" href="#identificacao">Identificação e contato</Link><Link className="button-secondary" href="#endereco">Endereço</Link></nav>
       <section className="detail-card mb-3" id="whatsapp">
         <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>WhatsApp da loja</h2><p>Aparece no botão “Falar com a loja” da ficha online e do simulador público. Sem ele, o botão usa o telefone.</p></div></div>
         <form action={saveStoreWhatsapp} className="target-form">

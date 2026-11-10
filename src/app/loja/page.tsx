@@ -269,21 +269,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         </table></div>}
       </section>
 
-      {seesMoney && <details className="store-dashboard-more store-dashboard-recent-payouts" open={Boolean(recentPayouts.error)}><summary>Repasses recentes <span>Últimos 6 registros da loja</span></summary><section className="panel" aria-labelledby="store-recent-payouts">
-        <div className="panel-header"><div><h2 id="store-recent-payouts">Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
-        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
-        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
-        {payouts.length > 0 && <ul className="store-dashboard-payouts">{payouts.map((payout) => {
-          const sale = saleContexts.get(payout.sale_id);
-          const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-          return <li key={payout.id}>
-            <div><strong>{sale?.customerName ?? "Cliente"}</strong><strong className="store-dashboard-payout-value">{formatCents(payout.amount_cents)}</strong></div>
-            <small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
-            <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
-          </li>;
-        })}</ul>}
-        <Link href="/loja/repasses" className="panel-more">Ver todos os repasses <ArrowRight size={15} aria-hidden /></Link>
-      </section></details>}
     </div>
 
     </div>
@@ -302,22 +287,35 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       </aside>}
     </div>
 
-    <section className="store-dashboard-secondary" aria-label="Resultados e acompanhamento">
-      <details className="panel store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
+
+    <section className="store-dashboard-extras" aria-labelledby="store-extras-title">
+      <h2 id="store-extras-title">Mais da loja</h2>
+      {seesMoney && <details className="store-dashboard-more store-dashboard-recent-payouts" open={Boolean(recentPayouts.error)}><summary>Repasses recentes <span>Últimos 6 registros da loja</span></summary><section className="panel" aria-labelledby="store-recent-payouts">
+        <div className="panel-header"><div><h2 id="store-recent-payouts">Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
+        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
+        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
+        {payouts.length > 0 && <ul className="store-dashboard-payouts">{payouts.map((payout) => {
+          const sale = saleContexts.get(payout.sale_id);
+          const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+          return <li key={payout.id}>
+            <div><strong>{sale?.customerName ?? "Cliente"}</strong><strong className="store-dashboard-payout-value">{formatCents(payout.amount_cents)}</strong></div>
+            <small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
+            <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
+          </li>;
+        })}</ul>}
+        <Link href="/loja/repasses" className="panel-more">Ver todos os repasses <ArrowRight size={15} aria-hidden /></Link>
+      </section></details>}
+      <details className="store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
         <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
         {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
         <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
         {seesMoney && <><div><dt>Repasses gerados hoje · exceto cancelados</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount} repasse(s)`}</dd></div><div><dt>Repasses concluídos · todo o histórico</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
       </dl></details>
-      {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="goal-banner"><span>Meta do mês <ArrowRight size={15} aria-hidden /></span><span><strong>{formatCents(Number(storeGoal.done_cents))}</strong> de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span></Link>}
+      {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="store-dashboard-row"><span>Meta do mês <small>{formatCents(Number(storeGoal.done_cents))} de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</small></span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span><ArrowRight size={15} aria-hidden /></Link>}
       {canSell && <details className="store-dashboard-more store-dashboard-commercial"><summary>Contatos para acompanhar <span>Orçamentos, retornos e novos interesses</span></summary><StoreCommercialAlerts /></details>}
+      {notices.some((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key))) && <details className="store-dashboard-more store-dashboard-news"><summary>Novidades e oportunidades <span>Comunicados, aniversários e mural</span></summary><div className="store-dashboard-notices">{notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)))}</div></details>}
+      {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="store-dashboard-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
+      {askNps && terms && <details className="store-dashboard-more"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="detail-card nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
     </section>
-
-    {notices.some((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key))) && <details className="panel store-dashboard-more store-dashboard-news"><summary>Novidades e oportunidades <span>Comunicados e relacionamento</span></summary><div className="store-dashboard-notices">{notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)))}</div></details>}
-
-    {(repurchaseCount > 0 || (askNps && terms)) && <section className="store-dashboard-section store-dashboard-relationship" aria-label="Relacionamento com a loja">
-      {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="info-banner home-forms-banner"><Repeat size={18} className="mr-1 inline" aria-hidden />{repurchaseCount} cliente(s) com bom histórico podem comprar de novo. <strong>Ver e chamar no WhatsApp</strong></Link>}
-      {askNps && terms && <details className="panel store-dashboard-more"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="detail-card nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
-    </section>}
   </div>;
 }

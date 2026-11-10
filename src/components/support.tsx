@@ -82,7 +82,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
 
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
-      <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
+      <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
     {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
     <div className="detail-main">
@@ -103,7 +103,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
           <div className="min-w-0"><strong>{ticket.subject}</strong>
             <small>{area === "operator" ? `${storeName.get(ticket.store_id) ?? "Loja"} · ` : ""}{ticket.application_id ? `Solicitação ${protocol.get(ticket.application_id) ?? ""} · ` : ""}última mensagem {formatDateTime(ticket.last_message_at)}</small>
             <small><TicketStatus status={ticket.status} area={area} />{replyTime(ticket)}</small>
-            {ticket.application_id && <Link className="button-secondary" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Ver solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link>}</div>
+            {ticket.application_id && <Link className="row-subtle-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Ver solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link>}</div>
           <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0">Abrir</Link>
         </li>)}</ul>
         {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
@@ -111,7 +111,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
       <section className="detail-card" id="novo">
         <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "Vinculado à solicitação escolhida." : "Descreva o que precisa. Não envie senhas nem dados de cartão."}</p></div></div>
         <SupportTicketForm draftKey={`${userId}:${ownerStoreId ?? "operator"}:${applicationId ?? "new"}:${selectedStore}:${returnQuery}`} operator={area === "operator"} applicationId={applicationId} stores={stores} returnQuery={returnQuery} />
-        <Link className="button-secondary" href="#chamados">Voltar aos chamados</Link>
+        <Link className="button-secondary mobile-only" href="#chamados">Voltar aos chamados</Link>
       </section>
     </div>
   </div>;

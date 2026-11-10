@@ -38,7 +38,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(params.documento ?? "") ? params.documento! : "";
 
   return <div className="page-content store-list-page store-bureau">
-    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Consultas de crédito</h1><p>Consulte os itens disponíveis para CPF ou CNPJ, com os preços e a estimativa de consumo do saldo antes do envio.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/precos">Tabela de preços</Link><Link className="button-secondary" href="/loja/consultas/historico">Histórico e extrato</Link>{storeCan(membership, "financeiro") && <Link className="button-primary" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div></div>
+    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Consultas de crédito</h1><p>Consulte os itens disponíveis para CPF ou CNPJ, com os preços e a estimativa de consumo do saldo antes do envio.</p></div></div>
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
     {params.alerta && <div className="info-banner" role="status">Alerta de saldo baixo salvo.</div>}
@@ -61,7 +61,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       : catalog.items.length === 0 ? <p className="empty-state">Nenhum item de consulta disponível no catálogo. Fale com a CredMaisPay.</p>
       : !balanceError && <section className="detail-card mb-3" id="consultar">
         <BureauConsultForm items={catalog.items} balanceCents={balanceCents} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
-        <p className="mt-2 text-[11px] text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="table-link action-control" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
+        <p className="mt-2 text-[11px] text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="row-subtle-link" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
       </section>}
     <section className="panel">
       <div className="panel-header"><div><h2>Últimas consultas</h2><p>Até 5 consultas mais recentes.</p></div><Link className="button-secondary" href="/loja/consultas/historico">Ver histórico completo</Link></div>

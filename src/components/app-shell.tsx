@@ -194,8 +194,8 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   const title = area === "store" && pathname === "/loja"
     ? `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${userFirstName ? `, ${userFirstName}` : ""}`
-    : area === "store" && pathname === "/loja/solicitacoes/nova" ? "Nova solicitação"
-    : current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
+    : ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/consulta": "Consultar CPF", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/busca": "Buscar" } as Record<string, string>)[pathname]
+      ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
   return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
     <PendingFeedback />

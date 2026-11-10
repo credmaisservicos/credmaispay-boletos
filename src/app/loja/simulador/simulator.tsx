@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FilePlus2, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -65,7 +65,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       {valid && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[420px]" aria-live="polite">
         <thead><tr><th>Parcelas</th><th>Valor da parcela</th><th>Total a prazo</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
         <tbody>{table.map((row) => <tr key={row.count}><td>{row.count}x</td><td className="font-bold">{money.format(row.installmentCents / 100)} <small className="text-muted">{unit}</small></td><td>{money.format((row.totalCents + entryCents) / 100)}</td>
-          <td className="text-right"><Link className="table-link action-control" href={prefill(row.count)}><FilePlus2 size={12} className="mr-1 inline" />Abrir solicitação</Link></td></tr>)}</tbody>
+          <td className="text-right"><Link className="row-subtle-link" href={prefill(row.count)} aria-label={`Abrir solicitação em ${row.count} parcelas`}>Usar</Link></td></tr>)}</tbody>
       </table></div>}
     </section>
   </div>;

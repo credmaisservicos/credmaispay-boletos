@@ -655,6 +655,14 @@ html:root .complete-rating-distribution meter::-webkit-meter-bar { height: 8px; 
 html:root .complete-rating-distribution meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--ink); }
 html:root .complete-rating-distribution meter::-moz-meter-bar { border-radius: 99px; background: var(--ink); }
 html:root .material-dates { color: var(--ink); }
+html:root .page-content .form-grid { row-gap: 16px; }
+html:root .help-list dd :is(.button-secondary, .button-primary) { display: inline-flex; width: auto; min-height: 32px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html:root .page-content progress { height: 6px; accent-color: var(--ink); }
+html:root .page-content progress::-webkit-progress-bar { border-radius: 99px; background: var(--line); }
+html:root .page-content progress::-webkit-progress-value { border-radius: 99px; background: var(--ink); }
+html:root .page-content progress::-moz-progress-bar { border-radius: 99px; background: var(--ink); }
+html:root .target-form > label.store-filter-field { display: grid; gap: 6px; }
+html:root .target-form > label.store-filter-field > input { width: 100%; max-width: 320px; height: 42px; padding: 0 14px; border-radius: 10px; }
 /* Billing tables: open/register boleto and manual write-off read as row links; their forms open below. */
 html:root td.finance-actions :is(summary.disclosure-button, a.table-link) { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 32px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 html:root td.finance-actions summary.disclosure-button::after { display: none; }
@@ -680,6 +688,7 @@ html:root .store-shell .store-catalog-list .product-card-actions { margin: 0; fl
 }
 summary.row-subtle-link { display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; list-style: none; }
 summary.row-subtle-link::-webkit-details-marker { display: none; }
+html:root .action-item a.row-subtle-link { display: inline-block; margin-top: 4px; font-size: 12.5px; font-weight: 600; }
 html:root li > a.row-subtle-link { display: inline-block; margin-top: 4px; font-size: 12.5px; font-weight: 600; }
 .row-subtle-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .row-subtle-link:hover { color: var(--ink); }

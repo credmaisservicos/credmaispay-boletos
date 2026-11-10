@@ -4,7 +4,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Star, UserRound } from "lucide-react";
+import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Star, UserRound } from "lucide-react";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
 import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
@@ -35,12 +35,11 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <div className="page-heading">
       <div><p className="eyebrow">Cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
       <div className="inline-actions">
+        {phone.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
+        {phone.length >= 10 && <a className="icon-action" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a>}
+        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="icon-action" aria-label="Simular parcelas para este cliente" title="Simular parcelas"><Calculator size={17} aria-hidden /></Link>}
         {storeCan(membership,"vender") && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
-        <Link href="/loja/clientes" className="button-secondary"><ArrowLeft size={14} /> Clientes</Link>
-        {phone.length >= 10 && <a className="button-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}
-        {phone.length >= 10 && <a className="button-secondary" href={`tel:+55${phone}`}><Phone size={14} /> Ligar</a>}
-        {storeCan(membership,"vender") && !customer.archived_at && <><Link href={`/loja/simulador?cliente=${customer.id}`} className="button-secondary"><Calculator size={14} /> Simular parcelas</Link>
-        <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link></>}
+        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>}
       </div>
     </div>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
@@ -63,6 +62,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <div className="settings-columns mb-3">
       <section className="detail-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
+        <details className="customer-note-new" open={Boolean(query.erro) && !["referencia", "gestao", "nota-permissao"].includes(query.erro ?? "")}><summary className="row-subtle-link">Escrever nota ou lembrete</summary>
         <form action={addStoreCustomerNote} className="decision-form">
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-grid"><div className="form-field"><label htmlFor="note-kind">Tipo</label><select id="note-kind" name="kind" defaultValue="nota">{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -70,11 +70,11 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
           <label htmlFor="customer-note-body">Nota sobre o cliente</label>
           <textarea id="customer-note-body" name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
           <button className="button-secondary" type="submit">Salvar</button>
-        </form>
+        </form></details>
         <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
             {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
-            <details><summary className="table-link cursor-pointer disclosure-button">Editar</summary>
+            <details><summary className="row-subtle-link">Editar</summary>
               <form action={updateStoreCustomerNote} className="decision-form mt-1">
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
                 <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -82,18 +82,19 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
                 <textarea name="body" rows={2} required maxLength={1000} defaultValue={note.body} aria-label="Texto da nota" />
                 <button className="button-secondary" type="submit">Salvar</button>
               </form></details>
-            <details><summary className="table-link cursor-pointer disclosure-button">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
+            <details><summary className="row-subtle-link">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
           </div>}</li>)}</ol>
       </section>
       <section className="detail-card">
         <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
+        {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
+        <details><summary className="row-subtle-link">Editar etiquetas</summary>
         <form action={saveStoreCustomerTags} className="decision-form">
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-field"><label htmlFor="store-tags">Etiquetas (separe por vírgula)</label><input id="store-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} /></div>
           <label className="cancel-confirm"><input type="checkbox" name="favorite" value="yes" defaultChecked={Boolean(tagRow?.favorite)} /> Cliente favorito</label>
           <button className="button-secondary" type="submit">Salvar</button>
-        </form>
-        {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
+        </form></details>
       </section>
     </div>
     <section className="detail-card mb-3">

@@ -22,12 +22,13 @@ export default async function TrainingPage() {
     <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Treinamento</h1><p>Três módulos rápidos para vender melhor no crediário. Responda o quiz de cada um para concluir.</p></div></div>
     {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="detail-card complete-card"><h2>Seu progresso</h2><p>{completed} de {MODULES.length} módulos concluídos.</p><progress aria-label="Módulos concluídos" value={completed} max={MODULES.length} /></section>}
     {preview && <p className="info-banner">Demonstração: você pode responder, mas nenhuma conclusão será gravada.</p>}
-    <nav className="inline-actions" aria-label="Módulos de treinamento">{MODULES.map(module => <Link className="button-secondary" key={module.id} href={`#modulo-${module.id}`}>{module.title}</Link>)}<Link className="button-secondary" href="/loja/ajuda">Como funciona</Link></nav>
+    <nav className="chip-row" aria-label="Módulos de treinamento">{MODULES.map(module => <Link className="filter-chip" key={module.id} href={`#modulo-${module.id}`}>{module.title}</Link>)}</nav>
     <div className="complete-card-list">{MODULES.map((module) => <section key={module.id} className="detail-card complete-card" id={`modulo-${module.id}`}>
       <div className="form-panel-heading"><span className="form-step">{done.has(module.id) ? <CheckCircle2 size={15} /> : <GraduationCap size={15} />}</span><div><h2>{module.title}</h2><p>{done.has(module.id) ? `Concluído · acertos ${done.get(module.id)!.score ?? 0}%` : "Leia e responda o quiz."}</p></div></div>
       <ul className="news-list">{module.lessons.map((lesson) => <li key={lesson}>{lesson}</li>)}</ul>
-      {!error && done.has(module.id) && <p className="form-microcopy">Conclusão registrada em {formatDateTime(done.get(module.id)!.completed_at)}. Você pode refazer para revisar o conteúdo.</p>}
-      <TrainingQuiz module={module.id} preview={preview} disabled={Boolean(error)} />
+      {!error && done.has(module.id)
+        ? <details><summary className="row-subtle-link">Concluído em {formatDateTime(done.get(module.id)!.completed_at)} · refazer o quiz</summary><TrainingQuiz module={module.id} preview={preview} disabled={Boolean(error)} /></details>
+        : <TrainingQuiz module={module.id} preview={preview} disabled={Boolean(error)} />}
     </section>)}</div>
   </div>;
 }

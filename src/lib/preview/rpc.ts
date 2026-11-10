@@ -583,6 +583,17 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { total: rows.length, items: rows.slice((page - 1) * size, page * size), focused: visible.find(row => row.id === args.p_id) ?? null } };
   }
 
+  // Read-only demo pages for quotations and interests; the forms stay disabled in preview.
+  if ((name === "store_quotations_page" || name === "store_interests_page") && scope) {
+    const quotations = name === "store_quotations_page";
+    const items = (quotations
+      ? [{ id: "demo-orcamento-1", description: "Geladeira frost free (exemplo)", stage: "sent", amount_cents: 259900, entry_cents: 20000, installment_count: 10, payment_frequency: "monthly", valid_until: addDays(today(), -2), customer_name: "Larissa Campos Freire", cancelled_interest: false, created_at: daysAgoIso(5) },
+        { id: "demo-orcamento-2", description: "Sofá retrátil (exemplo)", stage: "sent", amount_cents: 189900, entry_cents: 0, installment_count: 8, payment_frequency: "monthly", valid_until: today(), customer_name: "Ricardo Nogueira Sales", cancelled_interest: false, created_at: daysAgoIso(3) }]
+      : [{ id: "demo-interesse-1", description: "Fogão 5 bocas (exemplo)", stage: "new", amount_cents: 89900, entry_cents: 0, installment_count: 6, payment_frequency: "monthly", contact_name: "Vanessa Prado Leite", contact_phone: "(11) 98000-1001", contact_shared_at: daysAgoIso(1), customer_id: null, created_at: daysAgoIso(1) }])
+      .filter((row) => !args.p_id || row.id === args.p_id);
+    return { data: { total: items.length, items } };
+  }
+
   if (name === "store_commercial_alerts" && scope) {
     return { data: { expired_quotes: 1, expiring_quotes: 2, overdue_contacts: 1, today_contacts: 1, new_leads: 2, total: 4, items: [
       { kind: "quotation", id: "demo-orcamento-1", label: "Orçamento de geladeira (exemplo)", href: "/loja/orcamentos", due_date: addDays(today(), -2) },
