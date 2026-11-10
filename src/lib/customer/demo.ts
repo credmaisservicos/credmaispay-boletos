@@ -17,7 +17,7 @@ function installments(count: number, amount: number, firstDue: number, paid: num
     const due = day(firstDue + index * 30);
     const isPaid = index < paid;
     return { number: index + 1, due_on: due, amount_cents: amount, status: isPaid ? "paid" : "open", paid_at: isPaid ? `${due}T12:00:00.000Z` : null,
-      paid_amount_cents: isPaid ? amount : null, renegotiated: false, boleto_url: null, digitable_line: isPaid ? null : "00190.00009 01234.567893 00000.000000 1 00000000000000", updated_cents: null };
+      paid_amount_cents: isPaid ? amount : null, renegotiated: false, boleto_url: null, digitable_line: isPaid ? null : "00190.00009 01234.567893 00000.000000 1 00000000000000", has_boleto_charge: false, updated_cents: null };
   });
 }
 

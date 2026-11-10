@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { emailLayout } from "@/lib/email/layout";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
+import { isPreviewMode } from "@/lib/preview/client";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 
@@ -97,19 +98,24 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
 }
 
 // ---- 10. Announcements ------------------------------------------------------------------------
-export async function createAnnouncement(formData: FormData) {
+export type AnnouncementFormState = { message?: string; values?: Record<string, string> };
+export async function createAnnouncement(_previous: AnnouncementFormState, formData: FormData): Promise<AnnouncementFormState> {
   const context = await operatorContext();
+  const values = Object.fromEntries(["title", "body", "audience", "segment", "store_id", "visible_from", "email"].map(key => [key, String(formData.get(key) ?? "")]));
   const audience = field(formData, "audience");
   const title = field(formData, "title"), body = field(formData, "body");
   const segment = field(formData, "segment") || null;
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
-  if (!["all", "segment", "store"].includes(audience) || title.length < 3 || body.length < 3 || (audience === "segment" && !segment) || (audience === "store" && !storeId.success)) {
-    redirect("/operador/comunicados?erro=1");
+  if (!["all", "segment", "store"].includes(audience) || title.length < 3 || title.length > 120 || body.length < 3 || body.length > 4000 || (audience === "segment" && !segment) || (audience === "store" && !storeId.success)) {
+    return { values, message: "Confira o título, a mensagem e o público. Seu texto foi mantido." };
   }
   const when = field(formData, "visible_from");
-  const visibleFrom = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? new Date(`${when}:00-03:00`).toISOString() : null;
+  const whenDate = when ? parseTaskDateTime(when) : null;
+  if (when && !whenDate) return { values, message: "Informe uma data e hora válidas para agendar a publicação." };
+  const visibleFrom = whenDate?.toISOString() ?? null;
+  if (await isPreviewMode()) return { values, message: "Pré-visualização: comunicados não são publicados." };
   const { error } = await context.client.rpc("create_scheduled_announcement", { p_title: title, p_body: body, p_audience: audience, p_segment: segment, p_store_id: storeId.success ? storeId.data : null, p_visible_from: visibleFrom });
-  if (error) redirect("/operador/comunicados?erro=1");
+  if (error) return { values, message: "Não foi possível publicar. Confira o público e, se agendado, uma data futura. Seu texto foi mantido." };
   let emailed = 0;
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
   if (field(formData, "email") === "yes" && apiKey && from && !visibleFrom) {

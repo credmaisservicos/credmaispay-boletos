@@ -1,6 +1,5 @@
 import { FieldMonthComparison } from "@/components/field-month-comparison";
-import { PendingSubmit } from "@/components/pending-submit";
-import { saveFieldGoal } from "@/app/actions/customer-field-modules";
+import { FieldGoalForm } from "../field-forms";
 import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
 import { goalProgress } from "@/lib/field-goal-results.mjs";
 import { FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
@@ -35,10 +34,7 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
       <p>Valor vendido: <strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(goal.sales_cents / 100)}</strong></p>
       <p className={goal.overdue > 0 ? "capp-pill is-bad" : "capp-muted"}>{goal.overdue} retorno(s) vencido(s)</p>
       {results.me.kind === "coordinator" && goal.seller_id !== results.me.id && results.members.some(member => member.id === goal.seller_id) && <details><summary className="disclosure-button">Definir metas deste mês</summary>
-        <form action={saveFieldGoal} className="capp-form"><input type="hidden" name="seller_id" value={goal.seller_id} /><input type="hidden" name="month" value={month} />
-          {([["visits", "Visitas", goal.visits], ["opportunities", "Oportunidades", goal.opportunities], ["conversions", "Oportunidades com venda real", goal.conversions]] as const).map(([key, label, value]) => <div key={key}><label htmlFor={`${goal.seller_id}-${key}`}>{label}</label><input name={key} id={`${goal.seller_id}-${key}`} type="number" min="0" max="100000" required defaultValue={value} /></div>)}
-          <PendingSubmit className="capp-button">Salvar metas</PendingSubmit>
-        </form></details>}
+        <FieldGoalForm goal={goal} month={month} /></details>}
     </section>)}
   </>;
 }

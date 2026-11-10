@@ -4,9 +4,10 @@ import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
 import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote, Metric } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
-import { PAYOUT_FILTERS, findPayoutSaleIds, loadStorePayouts, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
+import { PAYOUT_FILTERS, findPayoutSaleIds, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
@@ -16,17 +17,21 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const filters = readPayoutFilters(params);
   const rawQuery = queryText(params.q);
   // Customer/protocol search resolved to sale ids in the database, so it covers every payout.
-  const saleIds = rawQuery ? await findPayoutSaleIds(client, storeId, rawQuery) : null;
-  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, { rows: allPayouts, error }, { data: customerRows, error: customerError }] = await Promise.all([
+  const search = rawQuery ? await findPayoutSaleIds(client, storeId, rawQuery) : { saleIds: null, error: null };
+  const saleIds = search.saleIds;
+  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, customerResult] = await Promise.all([
     client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
     client.rpc("payout_summary", { p_store_id: storeId }),
-    loadStorePayouts(client, storeId, filters, 500, saleIds),
+    search.error ? Promise.resolve({ rows: [], count: 0, page: 1, error: search.error }) : loadStorePayoutPage(client, storeId, filters, storeListPage(params.pagina), saleIds),
     // Totals of the whole filter and the top customers, summed in the database.
-    saleIds && !saleIds.length ? Promise.resolve({ data: [], error: null }) : client.rpc("store_payout_by_customer", {
+    search.error ? Promise.resolve({ data: [], error: search.error }) : saleIds && !saleIds.length ? Promise.resolve({ data: [], error: null }) : client.rpc("store_payout_by_customer", {
       p_store_id: storeId, p_statuses: filters.status.statuses ? [...filters.status.statuses] : null, p_source: filters.source.source,
       p_from: filters.from ?? null, p_to: filters.to ?? null, p_sale_ids: saleIds,
     }),
   ]);
+  const { rows: payouts, count: resultCount, page } = payoutPage;
+  const error = Boolean(payoutPage.error), customerError = Boolean(customerResult.error);
+  const customerRows = customerResult.data;
   const exportSearch = new URLSearchParams();
   if (filters.status.key !== "todos") exportSearch.set("status", filters.status.key);
   if (filters.source.key !== "todas") exportSearch.set("origem", filters.source.key);
@@ -38,10 +43,6 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     for (const [key, value] of Object.entries(overrides)) { if (value) query.set(key, value); else query.delete(key); }
     return query.size ? `/loja/repasses?${query}` : "/loja/repasses";
   };
-  const PAGE = 50;
-  const pages = Math.max(1, Math.ceil(allPayouts.length / PAGE));
-  const page = Math.min(pages, storeListPage(params.pagina));
-  const payouts = allPayouts.slice((page - 1) * PAGE, page * PAGE);
   const activeFilters = [
     ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
     ...(filters.status.key !== "todos" ? [{ label: filters.status.label, href: link({ status: "" }) }] : []),
@@ -80,7 +81,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     <p className="mb-3"><Link className="button-secondary" href="/loja/recebiveis">Ver quanto vou receber nos próximos meses</Link></p>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}`} · até 500 registros carregados para consulta</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
       <nav className="chip-row px-4" aria-label="Períodos">
         <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="filter-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
@@ -97,10 +98,9 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       </div></form>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/repasses" />
       {filters.from && filters.to && filters.from > filters.to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
-      {!error && <StoreResultSummary page={page} count={payouts.length} total={allPayouts.length} />}
-      {allPayouts.length === 500 && <p className="payout-export-context">Limite de 500 registros carregados. Refine o período para consultar outros repasses; o CSV exporta até 10.000.</p>}
+      {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}
       <p className="payout-export-context">CSV: {filters.from || filters.to ? `gerados de ${filters.from ?? "qualquer data"} até ${filters.to ?? "qualquer data"}` : "todos os períodos"} · {filters.status.label} · {filters.source.label}{rawQuery ? ` · busca: “${rawQuery}”` : ""}. Até 10.000 registros.</p>
-      {(error || summaryError || storeError) && <ErrorNote retry>Alguns dados dos repasses não puderam ser consultados. Tente novamente.</ErrorNote>}
+      {(error || summaryError || storeError) && <ErrorNote retry>{search.error ? "Não foi possível pesquisar os repasses. Tente novamente ou refine a busca." : "Alguns dados dos repasses não puderam ser consultados. Tente novamente."}</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
         ? <div className="empty-state"><p>Nenhum repasse neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todos os repasses</Link></div>
         : <div className="empty-state"><p>Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela, e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona o repasse</Link></div>)}
@@ -140,7 +140,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         })}</tbody>
       </table></div>}
     </section>
-    {pages > 1 && <nav className="audit-pager" aria-label="Páginas dos repasses">{page > 1 ? <Link className="button-secondary" href={link({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={link({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+    {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => link({ pagina: String(next) })} label="Páginas dos repasses" />}
     <div className="settings-columns mt-3">
       <section className="panel">
         <div className="panel-header"><div><h2>Por cliente</h2><p>Os 10 clientes que mais geraram repasse no filtro acima</p></div></div>

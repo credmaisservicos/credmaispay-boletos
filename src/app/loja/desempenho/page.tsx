@@ -2,10 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FileText, ShoppingBag, Target, Trophy, Wallet } from "lucide-react";
 import { deleteGoal } from "@/app/actions/store-edits";
-import { saveGoal } from "@/app/actions/store-tools";
+import { StoreGoalForm } from "./goal-form";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { ConfirmAction } from "@/components/confirm-action";
-import { PendingSubmit } from "@/components/pending-submit";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { PERFORMANCE_PERIODS, PERFORMANCE_SORTS, performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
@@ -39,14 +38,15 @@ function range(key: string) {
 
 /** Period ranking and current-month goals are independent reads with explicit time references. */
 export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string; meta?: string; erro?: string; q?: string; ordem?: string; pagina?: string }> }) {
-  const { client, membership, storeId } = await requireStore();
+  const { client, membership, storeId, user } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja");
   const params = await searchParams, filters = readPerformanceFilters(params);
   const [from, to] = range(filters.period);
-  const [{ data, error }, { data: insights, error: goalError }, { data: accessRows, error: accessError }] = await Promise.all([
+  const [{ data, error }, { data: insights, error: goalError }, { data: accessRows, error: accessError }, { data: activeRows, error: activeError }] = await Promise.all([
     client.rpc("store_team_performance", { p_from: from, p_to: to }),
     client.rpc("store_insights", { p_days: 30 }),
     client.rpc("store_member_access", { p_store_id: storeId }),
+    client.from("user_memberships").select("user_id").eq("store_id", storeId).eq("active", true).in("role", ["store_admin", "store_staff"]),
   ]);
   const emails = new Map(((accessRows ?? []) as { user_id: string; email: string }[]).map(row => [row.user_id, row.email]));
   const rankingUnavailable = Boolean(error || !data);
@@ -66,7 +66,8 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const goalsUnavailable = Boolean(goalError || !Array.isArray(rawGoals) || goals.some(goal => !Number.isFinite(Number(goal.target_cents)) || Number(goal.target_cents) <= 0 || !Number.isFinite(Number(goal.done_cents)) || Number(goal.done_cents) < 0));
   const month = `${todayInBrazil().slice(0, 7)}-01`;
   const returnFields = { periodo: filters.period, q: filters.term, ordem: filters.sort, pagina: String(page) };
-  const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...allRows.map(row => ({ user_id: row.user_id as string | null, email: row.email }))];
+  const activePeople = new Set(activeError ? [] : (activeRows ?? []).map(row => row.user_id));
+  const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...allRows.filter(row => activePeople.has(row.user_id) || goals.some(goal => goal.user_id === row.user_id)).map(row => ({ user_id: row.user_id as string | null, email: row.email }))];
 
   return <div className="page-content store-list-page store-performance">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Desempenho por vendedor</h1><p>Solicitações, decisões e vendas atribuídas a quem cadastrou o pedido. O ranking usa o período escolhido; metas são sempre do mês atual.</p></div><div className="inline-actions"><Link className="button-primary" href="#metas">Metas do mês</Link><Link className="button-secondary" href="/loja/equipe">Gerenciar equipe</Link></div></div>
@@ -92,15 +93,17 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     <section className="detail-card" id="metas">
       <div className="form-panel-heading"><span className="form-step"><Target size={16} aria-hidden="true" /></span><div><h2>Metas de {formatMonth(month)}</h2><p>Valores vendidos neste mês. Esta lista não é filtrada pela busca ou pelo período do ranking.</p></div></div>
       {goalsUnavailable ? <ErrorNote retry>Não foi possível consultar as metas atuais. A edição fica indisponível até os valores carregarem.</ErrorNote> : <>
+        {activeError && <ErrorNote retry>Não foi possível confirmar as pessoas com acesso ativo. Novas metas individuais ficam indisponíveis até a consulta ser recuperada.</ErrorNote>}
         {rankingUnavailable && <ErrorNote retry>A meta geral está disponível. As metas individuais dependem da identificação da equipe, que não pôde ser carregada.</ErrorNote>}
         <ul className="goal-list">{people.map(person => {
           const goal = goals.find(item => item.user_id === person.user_id);
           const target = Number(goal?.target_cents ?? 0), done = Number(goal?.done_cents ?? 0);
           const percent = target > 0 ? Math.round(done / target * 100) : 0;
           const title = person.user_id ? personName(person.email) : person.email;
+          const canSetGoal = person.user_id === null || activePeople.has(person.user_id);
           return <li key={person.user_id ?? "loja"} className="store-goal-card"><div className="goal-head"><h3>{title}</h3><span>{goal ? `${formatCents(done)} de ${formatCents(target)} · ${percent}%` : "Sem meta definida"}</span></div>
             {goal && <><progress max={100} value={Math.min(100, percent)} aria-label={`Meta mensal de ${title}`} aria-valuetext={`${percent}% da meta de ${formatCents(target)}`} /><p className="form-microcopy">{done < target ? `Faltam ${formatCents(target - done)} para atingir a meta.` : done > target ? `Meta superada em ${formatCents(done - target)}.` : "Meta atingida."}</p></>}
-            <details className="store-goal-edit"><summary className="disclosure-button">{goal ? "Editar meta mensal" : "Definir meta mensal"}</summary><form action={saveGoal} className="goal-form">{Object.entries(returnFields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}{person.user_id && <input type="hidden" name="user_id" value={person.user_id} />}<label className="store-filter-field" htmlFor={`goal-${person.user_id ?? "loja"}`}>Meta de {formatMonth(month)} em reais<input id={`goal-${person.user_id ?? "loja"}`} name="target" inputMode="decimal" autoComplete="off" maxLength={20} required placeholder="Ex.: 10.000,00" defaultValue={goal ? (target / 100).toFixed(2).replace(".", ",") : ""} /></label><PendingSubmit className="button-secondary">Salvar meta</PendingSubmit></form></details>
+            {canSetGoal ? <details className="store-goal-edit"><summary className="disclosure-button">{goal ? "Editar meta mensal" : "Definir meta mensal"}</summary><StoreGoalForm draftKey={`${user.id}:${storeId}:${person.user_id ?? "loja"}:${month}`} userId={person.user_id} month={month} monthLabel={formatMonth(month)} target={goal ? (target / 100).toFixed(2).replace(".", ",") : ""} returnFields={returnFields} /></details> : <p className="form-microcopy">Acesso ativo não confirmado. A meta existente permanece disponível para consulta.</p>}
             {goal && <ConfirmAction action={deleteGoal} hidden={{ ...returnFields, ...(person.user_id ? { user_id: person.user_id } : {}) }} label="Remover meta mensal" warning={`Remove a meta de ${title} de ${formatMonth(month)}. Vendas e histórico financeiro são preservados.`} confirmLabel="Confirmo a remoção desta meta" />}
           </li>;
         })}</ul>

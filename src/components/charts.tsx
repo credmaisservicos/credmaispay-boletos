@@ -22,18 +22,22 @@ export function LineChart({ title, caption, points, legend, compareLegend }: {
   title: string; caption?: string; points: Point[]; legend?: string; compareLegend?: string;
 }) {
   const width = 600, height = 190;
-  const max = Math.max(...points.flatMap((point) => [point.value, point.compare ?? 0]), 0) * 1.12;
+  const values = points.flatMap((point) => [point.value, point.compare ?? 0]);
+  const min = Math.min(...values, 0) * 1.12;
+  const max = Math.max(...values, 0) * 1.12;
+  const range = max - min;
   const x = (index: number) => points.length > 1 ? index * width / (points.length - 1) : width / 2;
-  const y = (value: number) => height - value / max * height;
+  const y = (value: number) => height - (value - min) / (range || 1) * height;
   const path = (pick: (point: Point) => number) => points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(pick(point)).toFixed(1)}`).join(" ");
   const hasCompare = points.some((point) => point.compare !== undefined);
   return <figure className="cx" aria-label={title}>
     <figcaption className="cx-head"><strong>{title}</strong>{legend && <span className="cx-tag">{legend}</span>}{hasCompare && compareLegend && <span className="cx-tag is-hollow">{compareLegend}</span>}{caption && <span>{caption}</span>}</figcaption>
-    {max <= 0 || points.length < 2 ? <p className="empty-state is-compact">Sem valores no período.</p> : <>
+    {range <= 0 || points.length < 2 ? <p className="empty-state is-compact">Sem valores no período.</p> : <>
       <div className="cx-line" role="list">
         {[.25, .5, .75].map((step) => <span key={step} className="cx-line-grid" style={{ top: `${step * 100}%` }} />)}
         <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-          <path className="cx-line-area" d={`${path((point) => point.value)} L${width} ${height} L0 ${height} Z`} />
+          {min < 0 && <line x1="0" x2={width} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity=".35" vectorEffect="non-scaling-stroke" />}
+          <path className="cx-line-area" d={`${path((point) => point.value)} L${width} ${y(0)} L0 ${y(0)} Z`} />
           {hasCompare && <path className="cx-line-compare" vectorEffect="non-scaling-stroke" d={path((point) => point.compare ?? 0)} />}
           <path className="cx-line-path" vectorEffect="non-scaling-stroke" d={path((point) => point.value)} />
         </svg>
@@ -68,14 +72,14 @@ export function RingChart({ title, caption, share, center, centerLabel, rows }: 
   </figure>;
 }
 
-/** Steps of a path, each bar sized against the first step. */
+/** Period movement can include sales from older requests; size against the largest step. */
 export function FunnelChart({ title, caption, steps }: { title: string; caption?: string; steps: { label: string; value: number; tip?: string }[] }) {
-  const first = steps[0]?.value ?? 0;
+  const max = Math.max(0, ...steps.map((step) => step.value));
   return <figure className="cx" aria-label={title}>
     <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
-    {first <= 0 ? <p className="empty-state is-compact">Sem solicitações no período.</p> : <ol className="cx-funnel">
+    {max <= 0 ? <p className="empty-state is-compact">Sem solicitações no período.</p> : <ol className="cx-funnel">
       {steps.map((step) => <li key={step.label} tabIndex={0} data-tip={step.tip ?? `${step.label}: ${step.value}`} aria-label={step.tip ?? `${step.label}: ${step.value}`}>
-        <i style={{ width: `${Math.min(100, Math.max(2, step.value / first * 100))}%` }} /><span>{step.label}<b>{step.value}</b></span>
+        <i style={{ width: `${step.value > 0 ? Math.max(2, step.value / max * 100) : 0}%` }} /><span>{step.label}<b>{step.value}</b></span>
       </li>)}
     </ol>}
   </figure>;

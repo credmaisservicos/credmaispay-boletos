@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+function load(path, overrides = {}) {
+  const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", js)(name => {
+    if (Object.hasOwn(overrides, name)) return overrides[name];
+    if (name === "react/jsx-runtime") return require(name);
+    if (name === "next/link") return { __esModule: true, default: "Link" };
+    if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
+    throw Error(`Unexpected import ${name}`);
+  }, module, module.exports);
+  return module.exports;
+}
+function nodes(tree, predicate) {
+  if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
+  if (!tree || typeof tree !== "object") return [];
+  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+}
+const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(tree.props?.children) : String(tree ?? "");
+const charts = load("../src/components/charts.tsx");
+test("line charts preserve negative values and draw them inside the plot", () => {
+  for (const values of [[-300, -100], [-300, 200], [100, 200]]) {
+    const tree = charts.LineChart({ title: "Revenue", points: values.map((value, index) => ({ key: String(index), label: String(index), value, display: String(value) })) });
+    const marks = nodes(tree, node => node.props.className?.startsWith("cx-pt"));
+    assert.equal(marks.length, 2, "negative-only revenue must remain visible");
+    const positions = marks.map(mark => Number.parseFloat(mark.props.style["--y"]));
+    assert.ok(positions.every(position => position >= 0 && position <= 100));
+    assert.ok(positions[0] > positions[1], "higher values must be higher on the plot");
+  }
+});
+test("funnel shows sales from older requests even when no new request arrived", () => {
+  const tree = charts.FunnelChart({ title: "Movement", steps: [{ label: "Received", value: 0 }, { label: "Sales", value: 3 }] });
+  assert.equal(nodes(tree, node => node.type === "li").length, 2);
+  assert.doesNotMatch(text(tree), /Sem solicitações/);
+});
+test("empty charts remain empty and negative comparison stays within the plot", () => {
+  assert.match(text(charts.LineChart({ title: "Empty", points: [{ key: "1", value: 0 }, { key: "2", value: 0 }] })), /Sem valores/);
+  assert.match(text(charts.FunnelChart({ title: "Empty", steps: [{ label: "Received", value: 0 }] })), /Sem solicitações/);
+  const tree = charts.LineChart({ title: "Compare", points: [{ key: "1", label: "Jan", value: 100, compare: -100 }, { key: "2", label: "Feb", value: 200, compare: -200 }] });
+  const path = nodes(tree, node => node.props.className === "cx-line-compare")[0].props.d;
+  const coords = [...path.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(match => Number(match[2]));
+  assert.equal(coords.length, 2);
+  assert.ok(coords.every(coord => coord >= 0 && coord <= 190));
+});
+
+function client({ rpc = {}, tables = {} } = {}) {
+  return {
+    rpc: async name => rpc[name] ?? { data: [], error: null },
+    from: name => new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve(tables[name] ?? { data: [], error: null, count: 0 }) : () => clientQuery(name) }),
+  };
+  function clientQuery(name) {
+    return new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve(tables[name] ?? { data: [], error: null, count: 0 }) : () => clientQuery(name) });
+  }
+}
+const labels = { formatCents: String, formatDateTime: String, formatDay: String, formatMonth: String, todayInBrazil: () => "2026-11-10", PAYOUT_STATUS: {} };
+function page(path, db, overrides = {}) {
+  return load(path, {
+    "@/lib/operator/context": { requireOperator: async () => ({ client: db, membership: { operator_role: "admin" } }) },
+    "@/lib/operator/permissions": { operatorCan: () => true },
+    "@/lib/ui/labels": labels,
+    ...overrides,
+  }).default({ searchParams: Promise.resolve({}) });
+}
+const failure = { data: null, error: { message: "unavailable" } };
+test("payout summary and monthly failures never render zero metrics or an empty chart", async () => {
+  const tree = await page("../src/app/operador/repasses/page.tsx", client({ rpc: { payout_status_summary: failure, payout_monthly: failure } }), {
+    "@/lib/operator/payouts": { OPERATOR_PAYOUT_FILTERS: [{ key: "pendentes", label: "Pendentes", status: "pending" }], readOperatorPayoutFilters: () => ({ filter: { key: "pendentes", label: "Pendentes", status: "pending" } }), payoutSearchSaleIds: async () => [], operatorPayoutConditions: () => ({ eq: [] }) },
+    "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
+    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+  });
+  assert.ok(nodes(tree, node => node.type === "Metric").every(node => node.props.value === "—"));
+  assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
+  assert.match(text(tree), /receber|carregar.*mês/i);
+  const filters = nodes(tree, node => node.type === "FilterChips")[0].props.items;
+  assert.ok(filters.every(item => item.count === undefined));
+});
+test("reconciliation failure distinguishes unknown totals from no pending money", async () => {
+  const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
+    "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
+  });
+  assert.ok(nodes(tree, node => node.type === "Metric").every(node => node.props.value === "—"));
+  assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
+  assert.ok(nodes(tree, node => node.type === "FilterChips")[0].props.items.every(item => item.count === undefined));
+});
+test("unknown billing state never labels an active store as financially clear", async () => {
+  const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { store_billing_block: failure } });
+  const tree = await page("../src/app/operador/lojas/page.tsx", db, {
+    "@/lib/ui/search-params.mjs": { queryText: () => "" },
+    "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
+    "@/lib/ui/dates": { addDays: () => "2026-10-11" },
+  });
+  const status = nodes(tree, node => node.props.className?.startsWith("status-pill"));
+  assert.equal(status.length, 1);
+  assert.doesNotMatch(status[0].props.className, /status-approved/);
+  assert.match(text(status[0]), /indisponível/i);
+  assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
+});
+test("confirmed billing states retain active and blocked labels", async () => {
+  for (const blocked of [false, true]) {
+    const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { store_billing_block: { data: blocked, error: null } } });
+    const tree = await page("../src/app/operador/lojas/page.tsx", db, {
+      "@/lib/ui/search-params.mjs": { queryText: () => "" },
+      "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
+      "@/lib/ui/dates": { addDays: () => "2026-10-11" },
+    });
+    const status = nodes(tree, node => node.props.className?.startsWith("status-pill"))[0];
+    assert.equal(text(status), blocked ? "Bloqueada: adesão em atraso" : "Ativa");
+    assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
+  }
+});
+test("financial report passes negative revenue to its chart unchanged", async () => {
+  const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-11-01", credmais_revenue_cents: -150 }], error: null } } }), {
+    "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses" }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
+  });
+  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Receita CredMaisPay por mês")[0];
+  assert.equal(chart.props.points[0].value, -150);
+});

@@ -26,7 +26,9 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const filters = readPayoutFilters(Object.fromEntries(url.searchParams));
   const rawQuery = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
-  const saleIds = rawQuery ? await findPayoutSaleIds(context.client, storeId, rawQuery) : null;
+  const search = rawQuery ? await findPayoutSaleIds(context.client, storeId, rawQuery) : { saleIds: null, error: null };
+  if (search.error) return new Response("Não foi possível pesquisar os repasses. Tente novamente.", { status: 503 });
+  const saleIds = search.saleIds;
   const { rows, error } = await loadStorePayouts(context.client, storeId, filters, 10_000, saleIds);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const [sales, { data: installments }] = await Promise.all([

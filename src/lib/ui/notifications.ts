@@ -9,6 +9,19 @@ export type NotificationItem = {
   created_at: string;
 };
 
+/** Explicit event groups shared by list queries and action return paths. */
+export const NOTIFICATION_TYPES = [
+  { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
+  { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance"] },
+  { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
+  { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
+  { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
+] as const;
+
+export function notificationTypeFilter(value: unknown) {
+  return NOTIFICATION_TYPES.find((type) => type.key === value);
+}
+
 const money = (value: unknown) => typeof value === "number" || typeof value === "string"
   ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value) / 100)
   : "";

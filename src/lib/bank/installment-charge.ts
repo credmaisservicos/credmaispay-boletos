@@ -80,6 +80,17 @@ export async function issuePortalInstallmentPix(portalToken: string, number: num
   return installmentCharge(rows?.[0], number, { portal: true, number });
 }
 
+/** Agreement Pix from the carnet link: the resolver checks the token, sale and payable agreement before admin access. */
+export async function issuePortalAgreementPix(portalToken: string, number: number): Promise<InstallmentPixResult> {
+  const rows = await customerRpc<AgreementTarget[]>("portal_agreement_pix_target", { p_token: portalToken, p_number: number });
+  const target = rows?.[0];
+  if (!target) return { ok: false, reason: "not_found" };
+  return chargeTarget({ ...target, id: target.agreement_installment_id }, {
+    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    log: { portal: true, agreementNumber: number },
+  });
+}
+
 /** Same Pix asked from the payment link of a reminder: the database checks the link token instead of a session. */
 export async function issuePayLinkInstallmentPix(linkToken: string, number: number): Promise<InstallmentPixResult> {
   const rows = await customerRpc<Target[]>("pay_link_installment_pix_target", { p_token: linkToken, p_number: number });

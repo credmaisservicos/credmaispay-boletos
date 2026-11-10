@@ -8,6 +8,7 @@ import { customerRpc, customerToken, requireCustomerOverview } from "@/lib/custo
 import { AFTERSALE_KINDS, validModuleDate, validateStoreTerms, validateInterestContact } from "@/lib/store-modules";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { todayInBrazil } from "@/lib/ui/labels";
+import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const uuid = (value: string) => z.uuid().safeParse(value).success;
@@ -20,19 +21,24 @@ function refreshModules() {
   revalidatePath("/cliente/oportunidades");
 }
 
-export async function saveStoreQuotation(data: FormData) {
+export async function saveStoreQuotation(_previous: StoreFormState, data: FormData): Promise<StoreFormState> {
   const { client } = await requireStoreCan("vender");
+  const values = storeFormValues(data, ["id", "request_key", "customer_id", "interest_id", "description", "amount", "entry", "count", "frequency", "valid_until", "next_contact_on", "stage"]);
   const id = text(data, "id"), requestKey = text(data, "request_key"), customerId = text(data, "customer_id"), interestId = text(data, "interest_id"), description = text(data, "description"), stage = text(data, "stage");
   const value = { ...terms(data), validUntil: text(data, "valid_until"), nextContact: text(data, "next_contact_on") };
-  if ((id && !uuid(id)) || !uuid(requestKey) || !uuid(customerId) || (interestId && !uuid(interestId)) || description.length < 3 || description.length > 300 || !["open", "sent", "closed"].includes(stage) || validateStoreTerms(value)) redirect("/loja/orcamentos?erro=invalid");
-  const { error } = await client.rpc("store_save_quotation", {
+  if ((id && !uuid(id)) || !uuid(requestKey) || !uuid(customerId) || (interestId && !uuid(interestId)) || description.length < 3 || description.length > 300 || !["open", "sent", "closed"].includes(stage) || validateStoreTerms(value)) return { values, message: "Confira cliente, produto, valores, parcelas e datas antes de salvar." };
+  try {
+    const { error } = await client.rpc("store_save_quotation", {
     p_id: id || null, p_request_key: requestKey, p_customer_id: customerId, p_interest_id: interestId || null,
     p_description: description, p_amount_cents: value.amountCents, p_entry_cents: value.entryCents, p_installment_count: value.count,
     p_payment_frequency: value.frequency, p_valid_until: value.validUntil, p_next_contact_on: value.nextContact || null, p_stage: stage,
   });
-  if (error) redirect("/loja/orcamentos?erro=save");
+    if (error) return { values, message: "Não foi possível salvar. Confira seu acesso ao cliente e ao orçamento e tente novamente." };
+  } catch {
+    return { values, message: "A conexão falhou ao salvar. Seus campos foram preservados; tente novamente." };
+  }
   refreshModules();
-  redirect("/loja/orcamentos?salvo=1");
+  redirect(storeFormReturnHref("/loja/orcamentos", data));
 }
 
 export async function convertStoreQuotation(data: FormData) {
@@ -66,14 +72,19 @@ export async function updateStoreInterest(data: FormData) {
   redirect("/loja/orcamentos?salvo=1#interesses");
 }
 
-export async function addStoreAftersale(data: FormData) {
+export async function addStoreAftersale(_previous: StoreFormState, data: FormData): Promise<StoreFormState> {
   const { client } = await requireStoreCan("vender");
+  const values = storeFormValues(data, ["sale_id", "request_key", "kind", "scheduled_on", "notes"]);
   const saleId = text(data, "sale_id"), requestKey = text(data, "request_key"), kind = text(data, "kind"), scheduledOn = text(data, "scheduled_on"), notes = text(data, "notes");
-  if (!uuid(saleId) || !uuid(requestKey) || !Object.hasOwn(AFTERSALE_KINDS, kind) || notes.length < 3 || notes.length > 1000 || (kind === "delivery_scheduled" && !scheduledOn) || (scheduledOn && (!validModuleDate(scheduledOn) || scheduledOn < todayInBrazil()))) redirect("/loja/pos-venda?erro=invalid");
-  const { error } = await client.rpc("store_add_aftersale_event", { p_sale_id: saleId, p_request_key: requestKey, p_kind: kind, p_scheduled_on: scheduledOn || null, p_notes: notes });
-  if (error) redirect(`/loja/pos-venda?erro=save&venda=${saleId}`);
+  if (!uuid(saleId) || !uuid(requestKey) || !Object.hasOwn(AFTERSALE_KINDS, kind) || notes.length < 3 || notes.length > 1000 || (kind === "delivery_scheduled" && !scheduledOn) || (scheduledOn && (!validModuleDate(scheduledOn) || scheduledOn < todayInBrazil()))) return { values, message: "Confira a venda, o evento, a descrição e a data do agendamento." };
+  try {
+    const { error } = await client.rpc("store_add_aftersale_event", { p_sale_id: saleId, p_request_key: requestKey, p_kind: kind, p_scheduled_on: scheduledOn || null, p_notes: notes });
+    if (error) return { values, message: "Não foi possível registrar. Confira seu acesso à venda e tente novamente." };
+  } catch {
+    return { values, message: "A conexão falhou ao registrar. Seus campos foram preservados; tente novamente." };
+  }
   refreshModules();
-  redirect(`/loja/pos-venda?salvo=1&venda=${saleId}`);
+  redirect(storeFormReturnHref("/loja/pos-venda", data, saleId));
 }
 
 export async function saveCustomerInterest(data: FormData) {

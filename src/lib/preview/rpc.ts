@@ -44,6 +44,13 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_team" && scope === null) {
+    return { data: table("user_memberships").filter((row) => row.role === "operator").map((row, index) => ({
+      ...row, email: index === 0 ? "administrador@exemplo.com.br" : `operador${index}@exemplo.com.br`,
+      operator_role: row.operator_role ?? "admin", last_sign_in_at: null, mfa_enabled: false,
+    })) };
+  }
+
   // Read-only fixtures for the customer list; never used for authenticated production data.
   if (name === "store_customer_neighborhoods" && scope) {
     return { data: [...new Set(mine("customers").map((row) => String(row.neighborhood ?? "").trim()).filter(Boolean))].sort().map((neighborhood) => ({ neighborhood })) };
@@ -459,6 +466,67 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
 
   // The fictitious dataset has no reconciliation exceptions nor per-operator timings.
   if ((name === "operator_reconciliation_summary" || name === "operator_review_times") && !scope) return { data: [] };
+  if (name === "operator_reconciliation_page" && !scope) return { data: { count: 0, page: 1, page_size: 100, items: [] } };
+
+  // No quotation, interest or aftersale source records are present in this preview dataset.
+  if (name === "store_agenda_page" && scope) return { data: { count: 0, today: today(), items: [] } };
+
+  if (name === "operator_insights" && !scope) {
+    const days = Math.min(365, Math.max(7, Number(args.p_days) || 30)), since = daysAgoIso(days);
+    const applications = table("applications").filter(row => row.submitted_at && String(row.submitted_at) >= since);
+    const forms = table("pre_applications").filter(row => String(row.created_at) >= since);
+    const sales = table("sales").filter(row => row.status !== "cancelled" && String(row.created_at) >= since);
+    const stores = table("stores").filter(row => row.active && !String(row.slug).startsWith("loja-teste-qa-"));
+    const approved = (rows: Row[]) => rows.filter(row => row.status === "approved" || row.status === "sale_completed").length;
+    const countBy = (key: (row: Row) => number) => applications.reduce<Record<string, number>>((result, row) => ({ ...result, [key(row)]: (result[key(row)] ?? 0) + 1 }), {});
+    const byStore = stores.map(store => {
+      const sent = applications.filter(row => row.store_id === store.id);
+      return { store_id: store.id, store: store.name, submitted: sent.length, approved: approved(sent), rejected: sent.filter(row => row.status === "rejected").length, forms: forms.filter(row => row.store_id === store.id).length };
+    }).sort((a, b) => b.submitted - a.submitted);
+    const cities = new Map<string, { city: string; sales: number; cents: number }>();
+    const segments = new Map<string, { segment: string; sales: number; cents: number }>();
+    for (const sale of sales) {
+      const customer = table("customers").find(row => row.id === appOf(sale)?.customer_id);
+      const store = stores.find(row => row.id === sale.store_id);
+      const city = `${customer?.city || "sem cidade"}${customer?.state ? `/${customer.state}` : ""}`, segment = String(store?.segment ?? "outros");
+      const cityRow = cities.get(city) ?? { city, sales: 0, cents: 0 }, segmentRow = segments.get(segment) ?? { segment, sales: 0, cents: 0 };
+      cities.set(city, { city, sales: cityRow.sales + 1, cents: cityRow.cents + Number(sale.sale_amount_cents) });
+      segments.set(segment, { segment, sales: segmentRow.sales + 1, cents: segmentRow.cents + Number(sale.sale_amount_cents) });
+    }
+    const agreements = table("agreements").filter(row => String(row.created_at) >= since);
+    const firstUnpaid = table("installments").filter(row => row.installment_number === 1 && isOpen(row) && String(row.due_on) < today() && !row.agreement_id).flatMap(row => {
+      const sale = table("sales").find(sale => sale.id === row.sale_id && sale.status === "active");
+      if (!sale) return [];
+      return [{ application_id: sale.application_id, name: table("customers").find(customer => customer.id === appOf(sale)?.customer_id)?.full_name, store: table("stores").find(store => store.id === sale.store_id)?.name, due_on: row.due_on, cents: row.amount_cents }];
+    }).sort((a, b) => String(a.due_on).localeCompare(String(b.due_on))).slice(0, 50);
+    return { data: {
+      days, funnel: { forms: forms.length, submitted: applications.length, approved: approved(applications), sales: sales.length, paid_off: sales.filter(sale => !table("installments").some(row => row.sale_id === sale.id && isOpen(row))).length },
+      by_store: byStore, by_hour: countBy(row => brazilHour(row.submitted_at)), by_weekday: countBy(row => new Date(`${brazilDay(row.submitted_at)}T12:00:00Z`).getUTCDay()),
+      by_city: [...cities.values()].sort((a, b) => b.cents - a.cents).slice(0, 15), by_segment: [...segments.values()].map(row => ({ segment: row.segment, sales: row.sales, avg_cents: Math.round(row.cents / row.sales) })),
+      agreements: { count: agreements.length, total_cents: sum(agreements.map(row => Number(row.total_cents))), discount_cents: sum(agreements.map(row => Number(row.discount_cents))) },
+      cancellations: { sales: table("sales").filter(row => row.status === "cancelled" && String(row.created_at) >= since).length, requests: table("sale_cancellation_requests").filter(row => String(row.created_at) >= since).length, returns: table("sale_cancellation_requests").filter(row => String(row.created_at) >= since && row.kind === "devolucao").length },
+      inactive_stores: stores.filter(store => !table("applications").some(row => row.store_id === store.id && String(row.submitted_at) > daysAgoIso(30))).map(store => ({ id: store.id, name: store.name, last: table("applications").filter(row => row.store_id === store.id && row.submitted_at).map(row => String(row.submitted_at)).sort().at(-1) ?? null })),
+      refusal_alerts: byStore.filter(row => row.approved + row.rejected >= 5 && row.rejected / (row.approved + row.rejected) > .5).map(row => ({ id: row.store_id, name: row.store, rejected: row.rejected, decided: row.approved + row.rejected })),
+      contacts_to_fix: table("customers").filter(row => String(row.phone ?? "").replace(/\D/g, "").length < 10 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(row.email ?? ""))).length,
+      first_unpaid: firstUnpaid,
+    } };
+  }
+
+  if (name === "store_aftersales_page" && scope) {
+    const visible = mine("sales").flatMap(sale => {
+      const app = mine("applications").find(row => row.id === sale.application_id);
+      const customer = app && mine("customers").find(row => row.id === app.customer_id);
+      if (!app || !customer) return [];
+      const event = mine("store_aftersale_events").filter(row => row.sale_id === sale.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)))[0];
+      return [{ id: sale.id, application_id: sale.application_id, status: sale.status, created_at: sale.created_at, sale_amount_cents: String(sale.sale_amount_cents), protocol: app.protocol, description: app.sale_description, customer_id: customer.id, customer_name: customer.full_name, aftersale_kind: event?.kind ?? null, scheduled_on: event?.scheduled_on ?? null }];
+    });
+    const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR");
+    const rows = visible.filter(row => (!query || [row.description, row.protocol, row.customer_name].some(value => String(value ?? "").toLocaleLowerCase("pt-BR").includes(query)))
+      && (!args.p_stage || row.status === args.p_stage) && (!args.p_from || brazilDay(row.created_at) >= String(args.p_from)) && (!args.p_until || brazilDay(row.created_at) <= String(args.p_until)))
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
+    const page = Math.max(1, Math.min(1000000, Number(args.p_page) || 1)), size = Math.max(1, Math.min(5001, Number(args.p_page_size) || 20));
+    return { data: { total: rows.length, items: rows.slice((page - 1) * size, page * size), focused: visible.find(row => row.id === args.p_id) ?? null } };
+  }
 
   if (name === "store_commercial_alerts" && scope) {
     return { data: { expired_quotes: 1, expiring_quotes: 2, overdue_contacts: 1, today_contacts: 1, new_leads: 2, total: 4, items: [

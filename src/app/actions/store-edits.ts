@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
+import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -63,16 +64,20 @@ export async function deleteStoreCustomerNote(formData: FormData) {
 }
 
 // ---- Team board (RLS: author or store admin; pinning is for the store admin) -------------------
-export async function updateBoardPost(formData: FormData) {
+export async function updateBoardPost(_previous: StoreFormState, formData: FormData): Promise<StoreFormState> {
   const context = await store();
   const id = z.uuid().safeParse(field(formData, "id"));
-  const body = field(formData, "body").slice(0, 1000);
-  if (!id.success || !body) redirect("/loja/mural?erro=1");
-  const { data, error } = await context.client.from("store_board_posts").update({ body }).eq("id", id.data).select("id");
-  if (error || !data?.length) redirect("/loja/mural?erro=permissao");
+  const values = storeFormValues(formData, ["id", "body"]), body = field(formData, "body");
+  if (!id.success || !body || body.length > 1000) return { values, message: "Confira o recado e escreva até 1.000 caracteres." };
+  try {
+    const { data, error } = await context.client.from("store_board_posts").update({ body }).eq("id", id.data).eq("store_id", context.membership!.store_id).select("id");
+    if (error || !data?.length) return { values, message: "Não foi possível alterar. Confira se o recado existe e se você ainda tem permissão." };
+  } catch {
+    return { values, message: "A conexão falhou. Seu recado foi preservado; tente novamente." };
+  }
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural?salvo=1");
+  redirect(storeFormReturnHref("/loja/mural", formData));
 }
 
 export async function setBoardPostPinned(formData: FormData) {

@@ -14,7 +14,7 @@ import { formatCents, formatDay } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
 
-type PortalInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
+type PortalInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 type PortalData = {
   customer_first_name: string; protocol: string; description: string | null; store_name: string; store_phone: string | null;
   sale_status: string; sale_amount_cents: number; entry_cents: number; entry_status: string; entry_paid_at: string | null;
@@ -84,9 +84,11 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
   const agreementOpen = (data.agreement?.installments ?? []).filter((item) => item.status === "open");
   const open = [...data.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled"), ...agreementOpen].sort((a, b) => a.due_on.localeCompare(b.due_on));
   const paid = data.installments.filter((item) => item.status === "paid");
+  const agreementPaid = (data.agreement?.installments ?? []).filter((item) => item.status === "paid");
   const next = open.find((item) => item.due_on >= data.today);
   const overdue = open.filter((item) => item.due_on < data.today);
-  const remaining = open.reduce((sum, item) => sum + (item.updated_cents ?? item.amount_cents), 0);
+  const pendingEntry = data.entry_status === "pending" ? data.entry_cents : 0;
+  const remaining = open.reduce((sum, item) => sum + (item.updated_cents ?? item.amount_cents), pendingEntry);
   // Pix for installments only while the bank integration is configured and the sale is active.
   const pix = Boolean(getBankConfig()) && data.sale_status === "active";
 
@@ -100,7 +102,8 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       <div className="portal-summary">
         <div><small>Em aberto</small><strong>{formatCents(remaining)}</strong></div>
         <div><small>Próximo vencimento</small><strong>{next ? formatDay(next.due_on) : "—"}</strong></div>
-        <div><small>Pagas</small><strong>{paid.length} de {data.installment_count}</strong></div>
+        <div><small>{data.agreement ? "Pagas da compra original" : "Parcelas pagas"}</small><strong>{paid.length} de {data.installment_count}</strong></div>
+        {data.agreement && <div><small>Pagas do acordo</small><strong>{agreementPaid.length} de {data.agreement.installment_count}</strong></div>}
       </div>
       {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}
     </section>
@@ -118,7 +121,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
     </section>}
 
     {paid.length > 0 && <section className="portal-card">
-      <h2>Pagamentos recebidos</h2>
+      <h2>{data.agreement ? "Parcelas originais recebidas" : "Parcelas recebidas"}</h2>
       <p>Total pago: <strong>{formatCents(paid.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0))}</strong> em {paid.length} parcela(s). Obrigado!</p>
       <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.paid_amount_cents ?? item.amount_cents)}</p></li>)}</ul>
     </section>}
@@ -146,10 +149,10 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span>
           </div>
           <p>Vencimento {formatDay(item.due_on)}{payable && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}{item.status === "paid" && item.paid_at ? ` · paga em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</p>
-          {payable && pix && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
+          {payable && pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
           {payable && (boleto || item.digitable_line
             ? <PayOptions title={`Parcela ${item.number}/${data.installment_count}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={late} />
-            : pix ? null : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
+            : pix && !item.has_boleto_charge ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
         </li>;
       })}</ul>
     </section>
@@ -157,6 +160,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
     {data.agreement && <section className="portal-card">
       <h2>Acordo de renegociação · {formatCents(data.agreement.total_cents)}</h2>
       <p>Algumas parcelas foram renegociadas e substituídas por estas:</p>
+      <p>Pago no acordo: <strong>{formatCents(agreementPaid.reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0))}</strong> em {agreementPaid.length} de {data.agreement.installment_count} pagamento(s).</p>
       <ul className="portal-installments">{data.agreement.installments.map((item) => {
         const late = item.status === "open" && item.due_on < data.today;
         const boleto = item.boleto_url?.startsWith("https://") ? item.boleto_url : null;
@@ -164,9 +168,10 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
           <div className="portal-installment-head"><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}/${data.agreement!.installment_count}`}</strong>
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span></div>
           <p>Vencimento {formatDay(item.due_on)}{item.status === "open" && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
+          {item.status === "open" && pix && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} agreement primary={!boleto && !item.digitable_line} item={item.is_entry ? `Entrada do acordo · ${data.protocol}` : `Acordo ${item.number} · ${data.protocol}`} poll={false} />}
           {item.status === "open" && (boleto || item.digitable_line
             ? <PayOptions title={item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={false} />
-            : <p className="text-muted !m-0">Boleto ainda não emitido pela CredMaisPay.</p>)}
+            : pix ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
         </li>;
       })}</ul>
     </section>}

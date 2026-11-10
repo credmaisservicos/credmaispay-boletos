@@ -17,6 +17,8 @@ export type PayCardProps = {
   lateDays?: number;
   boleto_url?: string | null;
   digitable_line?: string | null;
+  /** From the database, including charges whose boleto URL is not available yet. */
+  has_boleto_charge?: boolean;
   pix?: string | null;
   paidText?: string;
   highlight?: boolean;
@@ -43,7 +45,7 @@ const PILL: Record<PayCardProps["state"], [string, string]> = {
 };
 
 /** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
-export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, pix, paidText, highlight, today, pixFor, saleId, proofPending, receiptHref, justPaid, lateCharges }: PayCardProps) {
+export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, has_boleto_charge, pix, paidText, highlight, today, pixFor, saleId, proofPending, receiptHref, justPaid, lateCharges }: PayCardProps) {
   const daysLeft = today && state === "open" ? Math.round((Date.parse(`${due_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null;
   const [pill, tone] = PILL[state];
   const payable = state === "open" || state === "late";
@@ -51,7 +53,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
   // pix is only passed for the entry (null while the store has not generated it yet).
   const isPix = pix !== undefined;
   // Pix for installments only while the bank integration is configured (otherwise the button could only fail).
-  pixFor = pixFor && getBankConfig() ? pixFor : undefined;
+  pixFor = pixFor && !has_boleto_charge && getBankConfig() ? pixFor : undefined;
   const fee = lateCharges && lateCharges.fee_bps !== undefined ? Math.round(lateCharges.original_cents * lateCharges.fee_bps / 10_000) : null;
   const interest = lateCharges && fee !== null ? Math.max(0, amount_cents - lateCharges.original_cents - fee) : null;
   const copyItem = `${title}${subtitle ? ` · ${subtitle}` : ""} · ${money(amount_cents)}`;
@@ -81,7 +83,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
           {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" fallback remember={copyItem} />}
           {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
         </div>
-        : pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> Boleto sendo emitido pela CredMaisPay. Ele aparece aqui assim que sair.</p>)}
+        : pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> O pagamento ainda não está disponível aqui. Fale com a CredMaisPay no Atendimento.</p>)}
     {payable && !isPix && digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary className="disclosure-button">Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
     {payable && !isPix && (boleto || digitable_line) && <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />}
     {payable && !isPix && (boleto || digitable_line) && <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>}

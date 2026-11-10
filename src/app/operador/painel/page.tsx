@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, FileText, Headset, Inbox, Scale, Search, Store, TrendingUp, Wallet } from "lucide-react";
 import { FunnelChart, LineChart, RankBars, RingChart } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
+import { ActionMenu } from "@/components/action-menu";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -26,7 +27,7 @@ const PERIODS = [
 const percent = (part: number, total: number) => (total ? `${Math.round(part / total * 1000) / 10}%`.replace(".", ",") : "—");
 const minutes = (value: number | null) => value == null ? "—" : value < 60 ? `${Math.round(value)} min` : `${Math.round(value / 6) / 10} h`.replace(".", ",");
 
-export default async function OperatorDashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string; desde?: string; q?: string; pagina?: string; ordem?: string }> }) {
+export default async function OperatorDashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string; desde?: string; q?: string; pagina?: string; ordem?: string; direcao?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const today = todayInBrazil();
@@ -83,18 +84,20 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const role = membership.operator_role ?? "admin";
   const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  // Server-side sort of the store table (descending); without a valid `ordem` the database order stays.
+  // Sort before pagination; without a valid column the database order stays.
   const SORTS: Record<string, (row: StoreRow) => number> = { vendido: row => row.sold_cents, recebido: row => row.received_cents, aberto: row => row.open_cents, vencido: row => row.overdue_cents, aprovacao: row => row.approved + row.rejected ? row.approved / (row.approved + row.rejected) : -1 };
-  const order = typeof params.ordem === "string" && params.ordem in SORTS ? params.ordem : "";
+  const order = typeof params.ordem === "string" && Object.hasOwn(SORTS, params.ordem) ? params.ordem : "";
+  const direction = params.direcao === "asc" ? "asc" : "desc";
   const matched = rows.filter(row => normalized(row.store_name).includes(normalized(search)));
-  const filtered = order ? [...matched].sort((a, b) => SORTS[order](b) - SORTS[order](a)) : matched;
+  const filtered = order ? [...matched].sort((a, b) => (direction === "asc" ? 1 : -1) * (SORTS[order](a) - SORTS[order](b))) : matched;
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
   const page = Math.min(pages, typeof params.pagina === "string" && /^\d{1,5}$/.test(params.pagina) ? Math.max(1, Number(params.pagina)) : 1);
   const visible = filtered.slice((page - 1) * 20, page * 20);
   const periodQuery: Record<string, string> = customDays ? { desde: customStart } : { periodo: period.key };
-  const pageHref = (next: number) => `/operador/painel?${new URLSearchParams({ ...periodQuery, ...(search ? { q: search } : {}), pagina: String(next), ...(order ? { ordem: order } : {}) })}#lojas`;
-  const sortHref = (key: string) => `/operador/painel?${new URLSearchParams({ ...periodQuery, ...(search ? { q: search } : {}), ordem: key })}#lojas`;
-  const sortTh = (key: string, label: string, money = true) => <th className={money ? "is-money" : undefined} aria-sort={order === key ? "descending" : undefined}><Link className="table-link" href={sortHref(key)}>{label}{order === key ? " ↓" : ""}</Link></th>;
+  const sortQuery: Record<string, string> = order ? { ordem: order, direcao: direction } : {};
+  const pageHref = (next: number) => `/operador/painel?${new URLSearchParams({ ...periodQuery, ...(search ? { q: search } : {}), pagina: String(next), ...sortQuery })}#lojas`;
+  const sortHref = (key: string) => `/operador/painel?${new URLSearchParams({ ...periodQuery, ...(search ? { q: search } : {}), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}#lojas`;
+  const sortTh = (key: string, label: string, money = true) => <th className={money ? "is-money" : undefined} aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={sortHref(key)}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
   const storeName = new Map(rows.map(row => [row.store_id, row.store_name]));
   const paymentMonths = ((payments.data ?? []) as MonthRow[]).map(row => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.entries_received_cents) + Number(row.installments_received_cents) }));
   const open = total("open_cents"), overdue = total("overdue_cents"), upcoming = Math.max(0, open - overdue);
@@ -117,15 +120,9 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
 
   return <div className="page-content operator-dashboard">
     <header className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Painel gerencial</h1><p className="dashboard-stamp">Consultado em <time dateTime={consultedAt}>{formatDateTime(consultedAt)}</time> · Brasília</p></div>
-      <nav className="dashboard-actions" aria-label="Ações rápidas"><Link className="button-secondary" href="/operador/fila"><FileText size={18} aria-hidden="true" />{operatorCan(role, "credit") ? "Analisar solicitações" : "Consultar solicitações"}</Link><Link className="button-secondary" href="/operador/busca"><Search size={18} aria-hidden="true" /> Localizar cliente</Link>{operatorCan(role, "finance") && <Link className="button-secondary" href="/operador/cobrancas"><Banknote size={18} aria-hidden="true" /> Registrar pagamento</Link>}{operatorCan(role, "admin") && <Link className="button-secondary" href="/operador/lojas/nova"><Store size={18} aria-hidden="true" /> Cadastrar loja</Link>}<Link className="button-primary" href="/operador/caixa"><Inbox size={18} aria-hidden="true" /> Abrir caixa de entrada</Link></nav></header>
+      <nav className="dashboard-actions" aria-label="Ações rápidas"><ActionMenu label="Mais ações" title="Ações do painel"><Link className="button-secondary" href="/operador/fila"><FileText size={18} aria-hidden="true" />{operatorCan(role, "credit") ? "Analisar solicitações" : "Consultar solicitações"}</Link><Link className="button-secondary" href="/operador/busca"><Search size={18} aria-hidden="true" /> Localizar cliente</Link>{operatorCan(role, "finance") && <Link className="button-secondary" href="/operador/cobrancas"><Banknote size={18} aria-hidden="true" /> Registrar pagamento</Link>}{operatorCan(role, "admin") && <Link className="button-secondary" href="/operador/lojas/nova"><Store size={18} aria-hidden="true" /> Cadastrar loja</Link>}</ActionMenu><Link className="button-primary" href="/operador/caixa"><Inbox size={18} aria-hidden="true" /> Abrir caixa de entrada</Link></nav></header>
     {failed.length > 0 && <ErrorNote retry>Não foi possível consultar: {failed.join(", ")}. “—” indica um dado indisponível.</ErrorNote>}
-    <section aria-labelledby="dashboard-priorities"><div className="dashboard-section-head"><div><h2 id="dashboard-priorities">Atenção agora</h2><p>Pendências atuais, independentes do período escolhido.</p></div><Link className="button-secondary" href="/operador/fila?filtro=informacao">{documents.error ? "Documentos: consulta indisponível" : `${documents.count ?? 0} aguardando informações da loja`}<ArrowRight size={16} aria-hidden="true" /></Link></div><div className="dashboard-priorities">
-      <Link href="/operador/fila?filtro=na-loja" className={!waiting.error && waiting.count ? "is-hot" : undefined}><Clock3 size={20} aria-hidden="true" /><span>Cliente esperando na loja<strong>{waiting.error ? "—" : waiting.count ?? 0}</strong><small>Abrir prioridades <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
-      <Link href="/operador/fila?filtro=aguardando"><FileText size={20} aria-hidden="true" /><span>Aguardando primeira análise<strong>{submitted.error ? "—" : submitted.count ?? 0}</strong><small>Abrir fila <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
-      <Link href="/operador/repasses?filtro=falhas"><AlertTriangle size={20} aria-hidden="true" /><span>Repasses com falha<strong>{payouts.error ? "—" : payouts.count ?? 0}</strong><small>Conferir repasses <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
-      <Link href="/operador/caixa"><Headset size={20} aria-hidden="true" /><span>Atendimentos sem resposta<strong>{support.error || customerSupport.error ? "—" : (support.count ?? 0) + (customerSupport.count ?? 0)}</strong><small>Clientes e lojas · abrir caixa <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
-    </div></section>
-    <section className="dashboard-controls" aria-labelledby="dashboard-period"><div className="dashboard-section-head"><div><h2 id="dashboard-period">Resultados e carteira</h2><p>Resultados desde {formatDay(since)}. Carteira e pendências mostram a situação atual.</p></div><div className="dashboard-actions"><FilterChips active={period.key} items={PERIODS.map(item => ({ key: item.key, label: item.label, href: `/operador/painel?periodo=${item.key}` }))} /><a className="button-secondary" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}><Download size={16} aria-hidden="true" /> Exportar CSV</a></div></div><details className="dashboard-disclosure" open={Boolean(customDays)}><summary className="button-secondary">Escolher data inicial</summary><form method="get" className="dashboard-date-form"><div className="form-field"><label htmlFor="period-since">Desde</label><input id="period-since" type="date" name="desde" min={addDays(today, -730)} max={addDays(today, -1)} defaultValue={customDays ? customStart : ""} required /></div><button className="button-primary" type="submit">Aplicar período</button></form></details></section>
+    <section className="dashboard-controls" aria-labelledby="dashboard-period"><div className="dashboard-section-head"><div><h2 id="dashboard-period">Resultados e carteira</h2><p>Resultados desde {formatDay(since)}. Carteira e pendências mostram a situação atual.</p></div><div className="dashboard-actions"><FilterChips active={period.key} items={PERIODS.map(item => ({ key: item.key, label: item.label, href: `/operador/painel?${new URLSearchParams({ periodo: item.key, ...(search ? { q: search } : {}), ...sortQuery })}` }))} /><a className="button-secondary" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}><Download size={16} aria-hidden="true" /> Exportar CSV</a></div></div><details className="dashboard-disclosure" open={Boolean(customDays)}><summary className="button-secondary">Escolher data inicial</summary><form method="get" className="dashboard-date-form">{Object.entries({ ...(search ? { q: search } : {}), ...sortQuery }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<div className="form-field"><label htmlFor="period-since">Desde</label><input id="period-since" type="date" name="desde" min={addDays(today, -730)} max={addDays(today, -1)} defaultValue={customDays ? customStart : ""} required /></div><button className="button-primary" type="submit">Aplicar período</button></form></details></section>
     {error && <ErrorNote retry>Não foi possível consultar os indicadores e a carteira. Os valores ficam indisponíveis até os dados carregarem.</ErrorNote>}
     {!error && <div className="metric-grid dashboard-main-metrics">
       <Metric label="Vendas financiadas" value={formatCents(total("sold_cents"))} note={`${sales} venda(s) no período · ${delta("sold_cents", true)}`} icon={<TrendingUp size={18} aria-hidden="true" />} href="/operador/vendas" trend={seriesError ? undefined : months.map(row => row.sold)} />
@@ -147,6 +144,13 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       </div>}</section>
     </div>
 
+    <section aria-labelledby="dashboard-priorities"><div className="dashboard-section-head"><div><h2 id="dashboard-priorities">Atenção agora</h2><p>Pendências atuais, independentes do período escolhido.</p></div><Link className="button-secondary" href="/operador/fila?filtro=informacao">{documents.error ? "Documentos: consulta indisponível" : `${documents.count ?? 0} aguardando informações da loja`}<ArrowRight size={16} aria-hidden="true" /></Link></div><div className="dashboard-priorities">
+      <Link href="/operador/fila?filtro=na-loja" className={!waiting.error && waiting.count ? "is-hot" : undefined}><Clock3 size={20} aria-hidden="true" /><span>Cliente esperando na loja<strong>{waiting.error ? "—" : waiting.count ?? 0}</strong><small>Abrir prioridades <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+      <Link href="/operador/fila?filtro=aguardando"><FileText size={20} aria-hidden="true" /><span>Aguardando primeira análise<strong>{submitted.error ? "—" : submitted.count ?? 0}</strong><small>Abrir fila <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+      <Link href="/operador/repasses?filtro=falhas"><AlertTriangle size={20} aria-hidden="true" /><span>Repasses com falha<strong>{payouts.error ? "—" : payouts.count ?? 0}</strong><small>Conferir repasses <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+      <Link href="/operador/caixa"><Headset size={20} aria-hidden="true" /><span>Atendimentos sem resposta<strong>{support.error || customerSupport.error ? "—" : (support.count ?? 0) + (customerSupport.count ?? 0)}</strong><small>Clientes e lojas · abrir caixa <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+    </div></section>
+
     <details className="dashboard-disclosure"><summary className="button-secondary">Análise, repasses e valores retidos</summary>
     {!error && <div className="metric-grid dashboard-secondary-metrics">
       <Metric label="Taxa de aprovação" value={percent(approved, decided)} note={`${approved} aprovadas · ${total("rejected")} recusadas · ${received} recebidas`} icon={<CheckCircle2 size={16} aria-hidden="true" />} href="/operador/fila" />
@@ -163,7 +167,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
 
     {!error && <section className="panel dashboard-block" id="lojas">
       <div className="dashboard-section-head"><div><h2>Resultados por loja</h2><p>{period.label} · {filtered.length} loja(s). A busca filtra apenas esta lista.</p></div></div>
-      <form method="get" action="/operador/painel#lojas" className="dashboard-store-search">{Object.entries({ ...periodQuery, ...(order ? { ordem: order } : {}) }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<div className="form-field"><label htmlFor="dashboard-store">Buscar nesta lista de lojas</label><input id="dashboard-store" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Nome da loja" /></div><button className="button-primary" type="submit"><Search size={16} aria-hidden="true" /> Buscar</button>{search && <Link className="button-secondary" href={`/operador/painel?${new URLSearchParams({ ...periodQuery, ...(order ? { ordem: order } : {}) })}#lojas`}>Limpar busca</Link>}</form>
+      <form method="get" action="/operador/painel#lojas" className="dashboard-store-search">{Object.entries({ ...periodQuery, ...sortQuery }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<div className="form-field"><label htmlFor="dashboard-store">Buscar nesta lista de lojas</label><input id="dashboard-store" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Nome da loja" /></div><button className="button-primary" type="submit"><Search size={16} aria-hidden="true" /> Buscar</button>{search && <Link className="button-secondary" href={`/operador/painel?${new URLSearchParams({ ...periodQuery, ...sortQuery })}#lojas`}>Limpar busca</Link>}</form>
       {rows.length >= 1000 && <p className="info-banner">A consulta atingiu 1.000 lojas. Os indicadores usam somente os registros carregados; confira o recorte nos relatórios.</p>}
       {visible.length === 0 && <p className="empty-state">{search ? "Nenhuma loja corresponde à busca." : "Nenhuma loja cadastrada."}</p>}
       {visible.length > 0 && <div className="dashboard-table-wrap"><table className="data-table money-table dashboard-stores-table">

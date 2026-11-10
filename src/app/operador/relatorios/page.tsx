@@ -66,7 +66,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section>
 
     <div className="settings-columns mb-3">
-      <section className="panel p-4"><LineChart title="Receita CredMaisPay por mês" caption="Recebido − repasses + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Math.max(0, Number(row.credmais_revenue_cents)), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
+      <section className="panel p-4"><LineChart title="Receita CredMaisPay por mês" caption="Recebido − repasses + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
       <section className="panel p-4"><LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)) }))} /></section>
     </div>
 

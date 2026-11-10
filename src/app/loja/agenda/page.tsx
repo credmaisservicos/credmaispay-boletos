@@ -10,7 +10,7 @@ import { todayInBrazil } from "@/lib/ui/labels";
 import { AGENDA_KINDS, AGENDA_PERIODS, agendaFilters, agendaHref, agendaSourceHref, agendaPeriodLabel } from "@/lib/store/agenda.mjs";
 
 type AgendaItem = {
-  id: string; kind: keyof typeof AGENDA_KINDS; source_id: string; customer_name: string;
+  id: string; kind: keyof typeof AGENDA_KINDS; source_id: string; customer_name: string; phone: string | null;
   version: string; last_contact: {result:string;created_at:string;responsible_name:string}|null; title: string; due_on: string | null; status: string; sale_id: string | null; customer_id: string | null;
 };
 type AgendaPage = { items: AgendaItem[]; count: number; today: string };

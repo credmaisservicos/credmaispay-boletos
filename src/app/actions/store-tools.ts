@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -9,6 +9,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import type { Preapproval } from "@/components/store/preapproval-badge";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 import { storeCan } from "@/lib/store/permissions";
+import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -145,28 +146,32 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
 }
 
 // ---- Goals (store admin) ----------------------------------------------------------------------
-export async function saveGoal(formData: FormData) {
+export async function saveGoal(_previous: StoreFormState, formData: FormData): Promise<StoreFormState> {
   const context = await storeContext(true);
+  const values = storeFormValues(formData, ["target", "month", "user_id", "periodo", "q", "ordem", "pagina"]);
   const path = performanceHref(readPerformanceFilters({ periodo: field(formData, "periodo"), q: field(formData, "q"), ordem: field(formData, "ordem"), pagina: field(formData, "pagina") }));
   const resultPath = `${path}${path.includes("?") ? "&" : "?"}`;
   const target = cents(field(formData, "target"));
   const userId = z.uuid().safeParse(field(formData, "user_id"));
-  if (formData.has("user_id") && !userId.success) redirect(`${resultPath}erro=pessoa`);
+  if (formData.has("user_id") && !userId.success) return { message: "Não foi possível confirmar a pessoa nesta loja. Atualize a página.", values };
+  try {
   if (userId.success) {
-    const { data: member, error } = await context.client.from("user_memberships").select("user_id, role").eq("store_id", context.membership!.store_id).eq("user_id", userId.data).maybeSingle();
-    if (error || !member || !["store_admin", "store_staff"].includes(member.role)) redirect(`${resultPath}erro=pessoa`);
+    const { data: member, error } = await context.client.from("user_memberships").select("user_id, role").eq("store_id", context.membership!.store_id).eq("user_id", userId.data).eq("active", true).maybeSingle();
+    if (error || !member || !["store_admin", "store_staff"].includes(member.role)) return { message: "Não foi possível confirmar a pessoa nesta loja. Atualize a página.", values };
   }
   const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const month = `${now.slice(0, 7)}-01`;
-  if (!Number.isSafeInteger(target) || target <= 0) redirect(`${resultPath}erro=meta`);
+  if (field(formData, "month") !== month) return { message: "A competência mudou. Seus campos foram mantidos; atualize a página antes de definir a meta do novo mês.", values };
+  if (!Number.isSafeInteger(target) || target <= 0) return { message: "Informe uma meta em reais maior que zero.", values };
   let existing = context.client.from("store_goals").select("id").eq("store_id", context.membership!.store_id).eq("month", month);
   existing = userId.success ? existing.eq("user_id", userId.data) : existing.is("user_id", null);
   const { data: found, error: lookupError } = await existing.maybeSingle();
-  if (lookupError) redirect(`${resultPath}erro=consulta`);
+  if (lookupError) return { message: "Não foi possível consultar a meta atual. Nenhuma alteração foi feita.", values };
   const { data: saved, error } = found
     ? await context.client.from("store_goals").update({ target_cents: target }).eq("store_id", context.membership!.store_id).eq("id", found.id).select("id").maybeSingle()
     : await context.client.from("store_goals").insert({ store_id: context.membership!.store_id, month, user_id: userId.success ? userId.data : null, target_cents: target, created_by: context.user.id }).select("id").single();
-  if (error || !saved) redirect(`${resultPath}erro=salvar`);
+  if (error || !saved) return { message: "Não foi possível confirmar o salvamento. Confira a meta antes de tentar novamente.", values };
+  } catch (error) { unstable_rethrow(error); return { message: "Não conseguimos confirmar o salvamento. Confira a meta antes de tentar novamente. O valor digitado foi mantido.", values }; }
   revalidatePath("/loja/desempenho");
   revalidatePath("/loja");
   redirect(`${resultPath}meta=1`);

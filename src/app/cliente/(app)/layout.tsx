@@ -7,7 +7,8 @@ import { Bell } from "lucide-react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { loadCustomerOverviewResult } from "@/lib/customer/session";
+import { customerToken, loadCustomerOverviewResult } from "@/lib/customer/session";
+import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled } from "@/lib/customer/demo";
 import { CustomerNav } from "./customer-nav";
 import { HideValues } from "./hide-values";
 import { PendingFeedback } from "@/components/pending-feedback";
@@ -30,6 +31,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   if (!overview) redirect("/cliente");
   // Display preferences come from cookies, so the first paint already has them (no flash of values or text size).
   const jar = await cookies();
+  const demo = customerDemoEnabled() && jar.get(CUSTOMER_DEMO_COOKIE)?.value === "1" && !await customerToken();
   const hidden = jar.get("cmp-hide-values")?.value === "1";
   const large = jar.get("cmp-font")?.value === "large";
   const notice = overview === "unavailable" ? null : <Suspense fallback={null}><NoticeIndicator /></Suspense>;
@@ -55,6 +57,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
     <a href="#conteudo-cliente" className="capp-skip-link">Pular para o conteúdo</a>
     {header}
     <main id="conteudo-cliente" className="capp-main" tabIndex={-1}>
+      {demo && <p className="capp-demo-notice" role="status">Demonstração · dados fictícios. Gravações e pagamentos desativados.</p>}
       <ConnectionNotice className="capp-toast is-bad capp-offline" message="Sem conexão com a internet. Os valores podem estar desatualizados e pagamentos feitos agora só aparecem quando a conexão voltar." />
       {children}
     </main>

@@ -6,6 +6,7 @@ import { reopenReconciliation } from "@/app/actions/financial-management";
 import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -26,16 +27,19 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const params = await searchParams;
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const kind = isReconciliationKind(params.tipo) ? params.tipo : null;
+  const history = params.historico === "1";
+  const requestedPage = typeof params.pagina === "string" && /^\d{1,7}$/.test(params.pagina) ? Math.max(1, Math.min(1000000, Number(params.pagina))) : 1;
   const [{ data: summary, error: summaryError }, { data, error }] = await Promise.all([
     client.rpc("operator_reconciliation_summary"),
-    client.rpc("operator_reconciliation", { p_kind: kind, p_limit: 200 }),
+    history ? Promise.resolve({ data: null, error: null }) : client.rpc("operator_reconciliation_page", { p_kind: kind, p_page: requestedPage }),
   ]);
   const totals = new Map(((summary ?? []) as { kind: string; item_count: number; amount_cents: number }[]).map((row) => [row.kind, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
   const open = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.count ?? 0), 0);
-  const rows = (data ?? []) as ReconciliationRow[];
-  const shown = kind ? totals.get(kind)?.count ?? rows.length : open;
-  const history = params.historico === "1";
-  const page = Math.max(1, Math.min(10000, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const result = data as { items: ReconciliationRow[]; count: number; page: number; page_size: number } | null;
+  const rows = result?.items ?? [];
+  const unavailable = Boolean(error || (!history && !result));
+  const page = history ? requestedPage : result?.page ?? requestedPage;
+  const pageHref = (next: number) => `/operador/conciliacao?${new URLSearchParams({ ...(kind ? { tipo: kind } : {}), pagina: String(next) })}`;
   const { data: reviews, error: historyError } = history
     ? await client.from("reconciliation_reviews").select("id, kind, ref, note, reviewed_by, created_at, reopened_at, reopened_by, reopen_reason, resolution_type, evidence, payment_outcome").order("created_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
     : { data: null, error: null };
@@ -49,12 +53,12 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
-    {(summaryError || error) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
+    {(summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
 
     <section className="metric-grid is-five" aria-label="Exceções em aberto">
       {RECONCILIATION_KIND_KEYS.map((key) => {
         const total = totals.get(key) ?? { count: 0, amount: 0 };
-        return <Metric key={key} label={RECONCILIATION_KINDS[key].label} value={total.count} note={total.amount ? formatCents(total.amount) : "nada em aberto"} icon={ICONS[key]} accent={total.count > 0} href={`/operador/conciliacao?tipo=${key}`} />;
+        return <Metric key={key} label={RECONCILIATION_KINDS[key].label} value={summaryError ? "—" : total.count} note={summaryError ? "Resumo indisponível" : total.amount ? formatCents(total.amount) : "nada em aberto"} icon={ICONS[key]} accent={!summaryError && total.count > 0} href={`/operador/conciliacao?tipo=${key}`} />;
       })}
     </section>
 
@@ -74,9 +78,9 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       </tbody></table></div>}
       <nav className="inline-actions p-3" aria-label="Páginas do histórico">{page > 1 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page - 1}`}>Anterior</Link>}{(reviews?.length ?? 0) > 100 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page + 1}`}>Próxima</Link>}</nav>
     </section> : <section className="panel">
-      <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Mostra até 200 por vez."}</p></div><span className="count-pill">{shown}</span></div>
-      <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: totals.get(key)?.count ?? 0 }))]} />
-      {!error && rows.length === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="table-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
+      <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Até 100 por página."}</p></div><span className="count-pill">{unavailable ? "—" : result?.count}</span></div>
+      <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: summaryError ? undefined : open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: summaryError ? undefined : totals.get(key)?.count ?? 0 }))]} />
+      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="table-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[980px]">
         <thead><tr><th>Tipo</th><th>Quando</th><th>Loja</th><th>Referência</th><th className="is-money">Valor</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.kind}-${row.ref}`}>
@@ -93,6 +97,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
               : <small className="text-muted">Financeiro confere</small>}</td>
         </tr>)}</tbody>
       </table></div>}
+      {!unavailable && result && <ListPagination page={page} count={result.count} pageSize={100} href={pageHref} label="Páginas das exceções" />}
     </section>}
     <p className="page-footnote">Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Registrar tratamento externo só guarda autoria, motivo e evidência. Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
   </div>;

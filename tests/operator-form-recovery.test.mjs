@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import * as modules from "../src/lib/operator-modules.ts";
+import { parseMoneyCents } from "../src/lib/ui/money.ts";
+import { parseTaskDateTime } from "../src/lib/operator/task-date.ts";
+import * as commercial from "../src/lib/commercial-reporting.ts";
+
+const require = createRequire(import.meta.url);
+function load(path, imports) {
+  const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", js)(name => Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);
+  return module.exports;
+}
+const formData = values => { const form = new FormData(); for (const [key, value] of Object.entries(values)) form.set(key, value); return form; };
+const id = "00000000-0000-4000-8000-000000000001";
+const expense = { id: "", month: "2026-08", category: "administrativo", description: "  Custo digitado  ", amount: "1.250,50", status: "planned", busca: "internet", pagina: "2", mes: "2026-08" };
+const prospect = { id: "", name: "Loja exemplo", contact: "Contato comercial", owner_id: id, stage: "new", next_contact_on: "2026-11-20", notes: "Texto\ncom duas linhas", filtro: "encerrados", busca: "exemplo", pagina: "2" };
+const announcement = { title: "Título digitado", body: "Mensagem\ncom parágrafos", audience: "store", store_id: id, segment: "moveis", visible_from: "2026-12-01T10:15", email: "yes" };
+const invitation = { email: "Pessoa@exemplo.com.br", operator_role: "finance", situacao: "desativados" };
+function actions({ fail = false, preview = false, allowed = true, configured = true, inviteOk = true } = {}) {
+  const calls = [];
+  const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: null, error: fail ? { code: "42501" } : null }; } };
+  const imports = {
+    "next/navigation": { redirect: path => { throw Error(path); } }, "next/cache": { revalidatePath() {} },
+    "@/lib/operator/context": { requireOperatorPermission: async permission => { if (!allowed) throw Error("/acesso-negado"); return { client }; } },
+    "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/operator-modules": modules,
+    "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: params => Object.entries(params).filter(([key]) => ["busca", "pagina", "mes", "estado", "filtro"].includes(key)) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: "admin" }, client }) },
+    "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/operator/task-date": { parseTaskDateTime },
+    "@/lib/auth/invite": { findOrInviteUser: async () => { calls.push(["invite"]); return inviteOk ? { ok: true, userId: id } : { ok: false, reason: "email" }; } },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push(["admin"]); return configured ? {} : null; } },
+  };
+  return { calls, ...load("../src/app/actions/operator-modules.ts", imports), ...load("../src/app/actions/operator-tools.ts", imports), ...load("../src/app/actions/operator-team.ts", imports) };
+}
+const invoke = (action, form) => action.length === 1 ? action(form) : action({}, form);
+for (const [action, values] of [["saveOperatorExpense", expense], ["saveOperatorProspect", prospect], ["createAnnouncement", announcement], ["inviteOperator", invitation]]) {
+  test(`${action} returns submitted values when storage fails`, async () => {
+    const a = actions({ fail: true });
+    const result = await invoke(a[action], formData(values));
+    assert.ok(result.message);
+    for (const [key, value] of Object.entries(values)) if (!["busca", "pagina", "mes", "filtro", "situacao"].includes(key)) assert.equal(result.values[key], value);
+  });
+  test(`${action} rejects unauthorized callers before writing or using privileged clients`, async () => {
+    const a = actions({ allowed: false });
+    await assert.rejects(invoke(a[action], formData(values)), /acesso-negado/);
+    assert.deepEqual(a.calls, []);
+  });
+}
+test("module validation and preview failures preserve amount, month, notes and chosen owner", async () => {
+  const invalid = actions();
+  const expenseResult = await invoke(invalid.saveOperatorExpense, formData({ ...expense, amount: "invalid" }));
+  assert.equal(expenseResult.values.amount, "invalid");
+  assert.equal(expenseResult.values.month, "2026-08");
+  const prospectResult = await invoke(invalid.saveOperatorProspect, formData({ ...prospect, next_contact_on: "2026-02-30" }));
+  assert.equal(prospectResult.values.notes, prospect.notes);
+  assert.equal(prospectResult.values.owner_id, id);
+  assert.deepEqual(invalid.calls, []);
+  const demo = actions({ preview: true });
+  assert.match((await invoke(demo.saveOperatorExpense, formData(expense))).message, /visualização/);
+  assert.match((await invoke(demo.saveOperatorProspect, formData(prospect))).message, /visualização/);
+  assert.match((await invoke(demo.createAnnouncement, formData(announcement))).message, /visualização/);
+  assert.match((await invoke(demo.inviteOperator, formData(invitation))).message, /visualização/);
+  assert.deepEqual(demo.calls, []);
+});
+test("successful module saves redirect with their month and list filters", async () => {
+  const a = actions();
+  for (const [action, values, path] of [[a.saveOperatorExpense, expense, "/operador/custos"], [a.saveOperatorProspect, prospect, "/operador/prospeccao"]]) {
+    await assert.rejects(invoke(action, formData(values)), error => {
+      const url = new URL(error.message, "https://test");
+      assert.equal(url.pathname, path);
+      assert.equal(url.searchParams.get("busca"), values.busca);
+      assert.equal(url.searchParams.get("pagina"), "2");
+      if (values.month) assert.equal(url.searchParams.get("mes"), values.month);
+      return true;
+    });
+  }
+  assert.equal(a.calls[0][1].p_amount, 125050);
+});
+test("invalid scheduled dates and unavailable invitations preserve drafts without side effects", async () => {
+  const a = actions({ configured: false });
+  const result = await invoke(a.createAnnouncement, formData({ ...announcement, visible_from: "2026-02-30T10:00" }));
+  assert.equal(result.values.body, announcement.body);
+  assert.ok(result.message);
+  assert.deepEqual(a.calls, []);
+  const invited = await invoke(a.inviteOperator, formData(invitation));
+  assert.equal(invited.values.email, invitation.email);
+  assert.equal(invited.values.operator_role, "finance");
+});
+function nodes(tree, predicate) {
+  if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
+  if (!tree || typeof tree !== "object") return [];
+  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+}
+for (const [path, component, values, props] of [
+  ["custos/expense-form", "ExpenseForm", expense, { month: "2026-11", returnParams: { busca: "internet", pagina: "2" } }],
+  ["prospeccao/prospect-form", "ProspectForm", prospect, { owners: [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }], currentUser: id, returnParams: { filtro: "encerrados" } }],
+  ["comunicados/announcement-form", "AnnouncementForm", announcement, { segments: ["moveis"], stores: [{ id, name: "Loja" }] }],
+  ["equipe/invite-form", "OperatorInviteForm", invitation, { view: "desativados" }],
+]) {
+  test(`${component} renders submitted defaults and an accessible error`, () => {
+    const noop = () => {};
+    const imports = {
+      react: { useActionState: () => [{ values, message: "Erro recuperável" }, noop] },
+      "next/navigation": { unstable_rethrow: require("next/navigation").unstable_rethrow },
+      "@/components/pending-submit": { PendingSubmit: "PendingSubmit" },
+      "@/app/actions/operator-modules": { saveOperatorExpense: noop, saveOperatorProspect: noop },
+      "@/app/actions/operator-tools": { createAnnouncement: noop }, "@/app/actions/operator-team": { inviteOperator: noop },
+      "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: { admin: "Administrador", analyst: "Analista", finance: "Financeiro" } },
+      "@/lib/store/registration": { STORE_SEGMENTS: { moveis: "Móveis" } },
+      "@/lib/commercial-reporting": { commercialHiddenParams: params => Object.entries(params) },
+    };
+    const tree = load(`../src/app/operador/${path}.tsx`, imports)[component](props);
+    assert.equal(nodes(tree, node => node.props.role === "alert").length, 1);
+    for (const [name, value] of Object.entries(values)) {
+      if (["id", "busca", "pagina", "mes", "filtro", "situacao"].includes(name)) continue;
+      const input = nodes(tree, node => ["input", "select", "textarea"].includes(node.type) && node.props.name === name)[0];
+      assert.ok(input, name);
+      assert.equal(name === "email" && component === "AnnouncementForm" ? input.props.defaultChecked : input.props.defaultValue, name === "email" && component === "AnnouncementForm" ? true : value);
+    }
+  });
+  test(`${component} preserves transport-failed drafts and rethrows framework redirects`, async () => {
+    let reducer;
+    const offline = async () => { throw Error("offline"); };
+    const imports = {
+      react: { useActionState: action => { reducer = action; return [{}, "submit"]; } },
+      "next/navigation": { unstable_rethrow: require("next/navigation").unstable_rethrow },
+      "@/components/pending-submit": { PendingSubmit: "PendingSubmit" },
+      "@/app/actions/operator-modules": { saveOperatorExpense: offline, saveOperatorProspect: offline },
+      "@/app/actions/operator-tools": { createAnnouncement: offline }, "@/app/actions/operator-team": { inviteOperator: offline },
+      "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {} },
+      "@/lib/store/registration": { STORE_SEGMENTS: {} }, "@/lib/commercial-reporting": commercial,
+    };
+    const componentFn = load(`../src/app/operador/${path}.tsx`, imports)[component];
+    componentFn(props);
+    const submitted = { ...values, "$ACTION_ID_sensitive": "internal metadata" };
+    const recovered = await reducer({}, formData(submitted));
+    assert.ok(recovered.message);
+    for (const [name, value] of Object.entries(values)) if (!["busca", "pagina", "mes", "filtro", "situacao"].includes(name)) assert.equal(recovered.values[name], value);
+    assert.equal(recovered.values.$ACTION_ID_sensitive, undefined);
+    const redirect = Object.assign(Error("framework redirect"), { digest: "NEXT_REDIRECT;replace;/operador;303;" });
+    for (const source of ["@/app/actions/operator-modules", "@/app/actions/operator-tools", "@/app/actions/operator-team"]) {
+      for (const name of Object.keys(imports[source])) imports[source][name] = async () => { throw redirect; };
+    }
+    componentFn(props);
+    await assert.rejects(reducer({}, formData(values)), error => error === redirect);
+  });
+}
+
+function callerPage(route, userId, params = {}) {
+  const record = route === "custos" ? { id: params.editar, competence: "2026-11-01", category: "administrativo", description: `Registro ${params.editar}`, amount_cents: 10000, status: "planned" } : { id: params.editar, name: `Registro ${params.editar}`, contact: "Contato", owner_id: id, stage: "new", next_contact_on: null, notes: "Notas" };
+  const query = { select() { return this; }, eq() { return this; }, in() { return this; }, not() { return this; }, order() { return this; }, limit() { return this; }, range() { return this; }, maybeSingle: async () => ({ data: record, error: null }), then(resolve) { resolve({ data: [], error: null, count: 0 }); } };
+  const context = async () => ({ user: { id: userId }, membership: { operator_role: "admin" }, client: { from: () => query, rpc: async name => ({ data: name === "operator_team" && route === "prospeccao" ? [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }] : null, error: null }) } });
+  const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+  const imports = {
+    "next/link": { __esModule: true, default: "Link" }, "lucide-react": components,
+    "@/lib/operator/context": { requireOperatorPermission: context, requireOperator: context },
+    "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {} },
+    "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10", formatCents: String, formatDay: String, formatDateTime: String },
+    "@/lib/store/registration": { STORE_SEGMENTS: {} },
+  };
+  const source = readFileSync(new URL(`../src/app/operador/${route}/page.tsx`, import.meta.url), "utf8");
+  for (const [, name] of source.matchAll(/from "([^"]+)"/g)) if (!Object.hasOwn(imports, name)) imports[name] = components;
+  return load(`../src/app/operador/${route}/page.tsx`, imports).default({ searchParams: Promise.resolve(params) });
+}
+for (const [route, component] of [["custos", "ExpenseForm"], ["prospeccao", "ProspectForm"]]) {
+  test(`${component} callers reset draft identity when changing record, user or new-expense month`, async () => {
+    const other = "00000000-0000-4000-8000-000000000002";
+    const formFor = async (user, record, month = "2026-11") => {
+      const tree = await callerPage(route, user, { editar: record, mes: month });
+      return nodes(tree, node => node.type === component && (record ? (node.props.expense ?? node.props.prospect)?.id === record : !node.props.expense && !node.props.prospect))[0];
+    };
+    const a = await formFor("operator-a", id), b = await formFor("operator-a", other), anotherUser = await formFor("operator-b", id);
+    assert.ok(a.key, "the client component, not just its form, must have an identity key");
+    assert.notEqual(a.key, b.key);
+    assert.notEqual(a.key, anotherUser.key);
+    if (route === "custos") assert.notEqual((await formFor("operator-a", undefined, "2026-10")).key, (await formFor("operator-a", undefined, "2026-11")).key);
+    // Reuse the failed reducer state only when React would preserve the keyed component.
+    let previousKey = a.key, state = { values: { id, description: "Rascunho A", name: "Rascunho A" } };
+    const imports = {
+      react: { useActionState: () => [state, "submit"] }, "next/navigation": { unstable_rethrow() {} },
+      "@/components/pending-submit": { PendingSubmit: "PendingSubmit" }, "@/app/actions/operator-modules": {},
+      "@/lib/operator-modules": modules, "@/lib/commercial-reporting": commercial,
+    };
+    const render = load(`../src/app/operador/${route}/${route === "custos" ? "expense" : "prospect"}-form.tsx`, imports)[component];
+    render(a.props);
+    if (b.key !== previousKey) { state = {}; previousKey = b.key; }
+    const changed = render(b.props);
+    assert.equal(nodes(changed, node => node.type === "input" && node.props.name === "id")[0].props.value, other);
+    assert.equal(nodes(changed, node => node.type === "input" && node.props.name === (route === "custos" ? "description" : "name"))[0].props.defaultValue, `Registro ${other}`);
+  });
+}
+test("announcement and invitation callers reset drafts across signed-in operators", async () => {
+  for (const [route, component] of [["comunicados", "AnnouncementForm"], ["equipe", "OperatorInviteForm"]]) {
+    const a = nodes(await callerPage(route, "operator-a"), node => node.type === component)[0];
+    const b = nodes(await callerPage(route, "operator-b"), node => node.type === component)[0];
+    assert.ok(a.key);
+    assert.notEqual(a.key, b.key);
+  }
+});

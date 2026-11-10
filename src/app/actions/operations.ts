@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { MESSAGE_KEYS } from "@/lib/messages/templates";
+import { supportFormValues, supportListQuery, type SupportFormState } from "@/lib/support-form-state";
+import { storeListPage } from "@/lib/store/list-filters";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -49,12 +51,13 @@ export async function removeCpfRestriction(formData: FormData) {
 async function requireTicketUser() {
   const context = await getAccessContext();
   const role = context?.membership?.active ? context.membership.role : null;
-  if (!context || !role) redirect("/acesso-negado");
+  if (!context || !role || !["operator", "store_admin", "store_staff"].includes(role)) redirect("/acesso-negado");
   return { context, area: role === "operator" ? "operador" as const : "loja" as const };
 }
 
-export async function openSupportTicket(formData: FormData) {
+export async function openSupportTicket(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {
   const { context, area } = await requireTicketUser();
+  const values = supportFormValues(formData);
   const subject = field(formData, "subject");
   const body = field(formData, "body");
   const applicationId = field(formData, "application_id");
@@ -62,28 +65,37 @@ export async function openSupportTicket(formData: FormData) {
   const application = applicationId ? z.uuid().safeParse(applicationId) : null;
   const store = storeId ? z.uuid().safeParse(storeId) : null;
   if (subject.length < 3 || subject.length > 140 || !body || body.length > 4000 || application?.success === false || store?.success === false) {
-    redirect(`/${area}/suporte?erro=dados`);
+    return { message: "Informe o assunto (3 a 140 caracteres), a mensagem (até 4000) e confira o vínculo à loja ou solicitação.", values };
   }
-  const { data, error } = await context.client.rpc("open_support_ticket", {
+  let ticketId: string;
+  try {
+   const { data, error } = await context.client.rpc("open_support_ticket", {
     p_subject: subject, p_body: body,
     p_application_id: application?.data ?? null,
     p_store_id: area === "operador" ? store?.data ?? null : null,
   });
-  if (error || typeof data !== "string") redirect(`/${area}/suporte?erro=${error?.code === "54000" ? "limite" : "abrir"}`);
+   if (error || typeof data !== "string") return { message: error?.code === "54000" ? "Há chamados demais em aberto para esta loja. Encerre os resolvidos antes de abrir outro." : "Não foi possível abrir o chamado. Seus campos foram mantidos.", values };
+   ticketId = data;
+  } catch (error) { unstable_rethrow(error); return { message: "Não conseguimos confirmar a abertura. Confira os chamados antes de tentar novamente. Seus campos foram mantidos.", values }; }
   revalidatePath(`/${area}/suporte`);
-  redirect(`/${area}/suporte/${data}?aberto=1`);
+  redirect(`/${area}/suporte/${ticketId}?aberto=1&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
 }
 
-export async function replySupportTicket(formData: FormData) {
+export async function replySupportTicket(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {
   const { context, area } = await requireTicketUser();
+  const values = supportFormValues(formData);
   const id = z.uuid().safeParse(field(formData, "ticket_id"));
   const body = field(formData, "body");
-  if (!id.success) redirect(`/${area}/suporte`);
-  if (!body || body.length > 4000) redirect(`/${area}/suporte/${id.data}?erro=mensagem`);
-  const { error } = await context.client.rpc("reply_support_ticket", { p_ticket_id: id.data, p_body: body });
-  if (error) redirect(`/${area}/suporte/${id.data}?erro=mensagem`);
+  if (!id.success || !body || body.length > 4000) return { message: "Confira o chamado e escreva uma mensagem com até 4000 caracteres.", values };
+  try {
+   const { error } = await context.client.rpc("reply_support_ticket", { p_ticket_id: id.data, p_body: body });
+   if (error) return { message: "Não foi possível enviar a mensagem. O texto foi mantido.", values };
+  } catch (error) { unstable_rethrow(error); return { message: "Não conseguimos confirmar o envio. Confira a conversa antes de tentar novamente. O texto foi mantido.", values }; }
   revalidatePath(`/${area}/suporte/${id.data}`);
-  redirect(`/${area}/suporte/${id.data}?enviado=1`);
+  const query = new URLSearchParams({ enviado: "1", retorno: supportListQuery(field(formData, "return_query"), area === "operador") });
+  const page = storeListPage(field(formData, "mensagens"));
+  if (page > 1) query.set("mensagens", String(page));
+  redirect(`/${area}/suporte/${id.data}?${query}`);
 }
 
 export async function closeSupportTicket(formData: FormData) {

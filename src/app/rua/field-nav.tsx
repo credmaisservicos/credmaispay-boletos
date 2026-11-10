@@ -14,7 +14,10 @@ const ITEMS = [
 /** Rendered once by the field layout so every field page has it. */
 export function FieldModuleNav() {
   const pathname = usePathname();
-  return <nav aria-label="Comercial de rua" className="capp-form-row">
-    {ITEMS.map(({ href, label }) => <Link key={href} href={href} className="capp-button is-secondary" aria-current={pathname === href || (href !== "/rua" && pathname.startsWith(`${href}/`)) ? "page" : undefined}>{label}</Link>)}
+  return <nav aria-label="Comercial de rua" className="capp-form-row field-module-nav">
+    {ITEMS.map(({ href, label }) => {
+      const active = href === "/rua" ? pathname === href || pathname === "/rua/nova" : pathname === href || pathname.startsWith(`${href}/`);
+      return <Link key={href} href={href} className={`capp-button${active ? "" : " is-secondary"}`} aria-current={active ? "page" : undefined}>{label}</Link>;
+    })}
   </nav>;
 }

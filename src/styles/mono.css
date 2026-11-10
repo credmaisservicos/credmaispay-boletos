@@ -70,7 +70,8 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { border-color: var(
 .count-pill, .chip-count { background: var(--surface-soft); color: var(--ink); }
 
 /* Areas: a black rule on top and no box, shadow or rounded corner. */
-.panel, .detail-card, .form-panel, .decision-dark-card { border: 0; border-top: 1.5px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; }
+.panel, .detail-card, .form-panel, .decision-dark-card,
+html:root .page-content :is(.panel, .detail-card, .form-panel, .decision-dark-card) { border: 0; border-top: 1.5px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; }
 .detail-card, .form-panel { padding-inline: 0; }
 .panel-header { padding-inline: 0; }
 .panel-header h2, .detail-card h2, .form-panel-heading h2 { font-size: 15px; font-weight: 700; letter-spacing: -.025em; }
@@ -78,7 +79,7 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { border-color: var(
 .panel > .panel-error, .panel > .info-banner { margin-inline: 0; }
 .panel .data-table :is(th, td):first-child { padding-left: 0; }
 .panel .data-table :is(th, td):last-child { padding-right: 0; }
-html[data-theme="dark"] :is(.panel, .detail-card, .form-panel) { background: transparent; border-color: var(--ink); }
+html[data-theme="dark"]:root .page-content :is(.panel, .detail-card, .form-panel) { background: transparent; border-color: var(--ink); }
 
 /* Indicators: columns that each start on their own black rule, so every number sits on the page's left grid. */
 .metric-grid { gap: 0 24px; }
@@ -111,6 +112,9 @@ html[data-theme="dark"] .metric-accent { background: var(--brand); color: var(--
 /* Situations: a dot and a word instead of a colored capsule. */
 .status-pill { gap: 6px; padding: 0; border-radius: 0; background: transparent !important; font-size: 12px; font-weight: 600; }
 .status-pill::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+html:root .status-pill:is(.status-approved, .status-review, .status-pending, .status-info) { color: var(--ink); }
+.status-pill:is(.status-review, .status-pending)::before { border: 1.5px solid currentColor; background: transparent; }
+.status-pill.status-info::before { border: 1px solid currentColor; background: var(--hatch); }
 .status-steps { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .status-steps li { align-items: flex-start; padding: 9px 0 0; border-top: 4px solid var(--line); border-radius: 0; background: transparent; white-space: normal; }
 .status-steps li.is-done, .status-steps li.is-current { border-top-color: var(--ink); background: transparent; color: var(--ink); }
@@ -245,6 +249,7 @@ html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand 
 .capp-progress > span { background: var(--c-ink); }
 /* Store goal: a flat row under a rule instead of a tinted card. */
 .goal-banner, .store-shell .store-dashboard .goal-banner { padding-inline: 0; border: 0; border-radius: 0; background: transparent; }
+.goal-banner .progress-line > span { background: var(--ink); }
 .store-shell .store-dashboard .store-dashboard-chart { padding: 16px 0 0; }
 
 /* Refinements: quiet top-bar controls, sentence-case labels everywhere, compact row actions. */
@@ -254,7 +259,7 @@ html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand 
 .data-table td :is(.button-primary, .button-secondary) { padding-inline: 14px; }
 .record-actions-dialog { border-radius: 16px; }
 .record-actions-close { border-radius: 50%; }
-html[data-theme="dark"] .status-info { color: #b3a6ee; }
+html[data-theme="dark"] .status-info { color: var(--ink); }
 .form-error, .form-success, .store-shell :is(.form-error, .form-success, .info-banner) { border: 0; border-left: 3px solid currentColor; border-radius: 0; }
 .store-shell .info-banner { border-left-color: var(--ink); }
 
@@ -267,6 +272,15 @@ html[data-theme="dark"] .status-info { color: #b3a6ee; }
 .app-sidebar { width: 232px; padding: 14px 12px 12px; }
 .dashboard-frame { grid-template-columns: 232px minmax(0, 1fr); }
 .rail-button { font-size: 13px; }
+@media (min-width: 851px) {
+  html:root .store-shell .dashboard-frame { grid-template-columns: 232px minmax(0, 1fr); }
+  html:root .store-shell .app-sidebar { width: 232px; padding-top: 14px; }
+  html:root .store-shell .rail-button { min-height: 36px; font-weight: 500; }
+  html:root .store-shell .rail-button[aria-current="page"] { font-weight: 600; }
+  html:root .store-shell .sidebar-cta { min-height: 40px; font-size: 13px; }
+  html:root .store-shell .store-nav-pages a { min-height: 36px; }
+  html:root .store-shell .topbar { min-height: 60px; }
+}
 .content-grid { gap: 28px; }
 @media (max-width: 850px) {
   .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
@@ -436,7 +450,7 @@ html:root .page-heading, html:root .store-shell .page-heading { align-items: fle
 html:root .page-heading h1, html:root .store-shell .page-heading h1 { font-size: 28px; font-weight: 700; letter-spacing: -.045em; line-height: 1.1; }
 html:root .page-heading .eyebrow, html:root .store-shell .page-heading .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
 html:root .page-heading p:not(.eyebrow), html:root .store-shell .page-heading p:not(.eyebrow) { max-width: 72ch; margin-top: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-html:root .page-heading :is(.inline-actions, .dashboard-actions, .store-dashboard-actions) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: none; }
+html:root .page-heading :is(.inline-actions, .dashboard-actions, .store-dashboard-actions) { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: none; }
 html:root .page-heading :is(.inline-actions, .dashboard-actions, .store-dashboard-actions) > .button-primary { order: 2; }
 html:root .panel-header h2, html:root .store-shell .panel-header h2, html:root .detail-card h2, html:root .form-panel-heading h2 { font-size: 16px; font-weight: 700; letter-spacing: -.025em; line-height: 1.3; }
 html:root .panel-header p, html:root .store-shell .panel-header p { color: var(--muted); font-size: 13px; }
@@ -506,7 +520,7 @@ html:root .topbar-search { height: 38px; min-height: 38px; }
 html:root .live-indicator { font-size: 12px; }
 /* Primary action: label with the icon in a white circle, as in the mockup. */
 html:root .button-primary { gap: 10px; }
-html:root .button-primary > svg:first-child { box-sizing: content-box; flex: none; width: 14px; height: 14px; margin-left: -8px; padding: 6px; border-radius: 50%; background: var(--on-brand); color: var(--brand); transition: transform .25s ease; }
+html:root .button-primary > svg:first-child { order: 1; box-sizing: content-box; flex: none; width: 14px; height: 14px; margin-right: -12px; padding: 6px; border-radius: 50%; background: var(--on-brand); color: var(--brand); transition: transform .25s ease; }
 html:root .button-primary:hover > svg:first-child { transform: rotate(-12deg) scale(1.06); }
 @media (prefers-reduced-motion: reduce) { html:root .button-primary > svg:first-child { transition: none; } }
 /* Indicator strips and the dashboard grid: one continuous sheet divided by hairlines. */
@@ -554,4 +568,53 @@ html:root .operator-dashboard .dashboard-section-head h2 { font-size: 15px; }
 }
 @media (max-width: 560px) {
   html:root .topbar-actions :is(.theme-picker, .font-steps, .live-indicator) { display: none; }
+}
+
+/* Public payment pages use the same continuous sheet as the signed-in panels. */
+html:root .portal-page { gap: 0; background: var(--canvas); }
+html:root .portal-card { margin: 0; padding: 24px 0; border: 0; border-top: 1.5px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; }
+html:root .portal-card:first-of-type { border-top: 0; }
+.portal-logo { filter: grayscale(1) contrast(1.25); }
+html[data-theme="dark"] .portal-logo { filter: grayscale(1) contrast(1.25) invert(1); }
+html:root .portal-summary { gap: 0; border-block: 1px solid var(--line); }
+html:root .portal-summary > div { padding: 14px 12px; border-radius: 0; background: transparent; box-shadow: 1px 0 0 var(--line); }
+html:root .portal-installments { gap: 0; }
+html:root .portal-installments > li { padding: 16px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+html:root .portal-installments > li.is-late { border-left: 3px solid var(--bad); padding-left: 12px; }
+.field-module-nav .capp-button { min-height: 44px; }
+html:root .field-module-nav .capp-button[aria-current="page"] { background: var(--c-brand); color: var(--on-brand); box-shadow: none; }
+html:root .page-content :is(.form-error, .form-success, .info-banner) { background: transparent; box-shadow: none; }
+
+/* Customer app: a payment ticket is the only filled block; purchases and summaries share the page. */
+.capp-demo-notice { margin: 0 0 18px; padding: 9px 0; border-block: 1px solid var(--c-line); color: var(--c-muted); font-size: var(--c-text-xs); line-height: 1.5; }
+html:root .capp :is(.capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty) { border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: transparent; box-shadow: none; }
+html:root .capp .capp-list { gap: 0; }
+html:root .capp .capp-row { padding-inline: 0; }
+html:root .capp :is(.capp-quick, .capp-month-summary) { gap: 0; border-block: 1px solid var(--c-line); }
+html:root .capp .capp-quick a { min-height: 76px; padding: 12px; border: 0; border-radius: 0; background: transparent; box-shadow: 1px 0 0 var(--c-line), 0 1px 0 var(--c-line); }
+html:root .capp .capp-month-summary > a { min-height: 96px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--c-line); border-radius: 0; background: transparent; box-shadow: none; }
+html:root .capp :is(.capp-row-icon.is-good, .capp-pill.is-good) { background: var(--c-soft); color: var(--c-ink); }
+html:root .capp .capp-stat-icon.is-good { color: var(--c-ink); }
+html:root .capp .capp-home-hero { padding: 20px; border: 0; border-radius: 20px; background: #000; color: #fff; box-shadow: none; }
+html:root .capp .capp-home-hero::before, html:root .capp .capp-home-hero::after { display: none; }
+html:root .capp .capp-home-hero .capp-hero-bottom { position: relative; margin: 8px -20px 0; padding: 16px 20px 0; border-top: 1px dashed rgb(255 255 255 / 45%); }
+html:root .capp .capp-home-hero .capp-hero-bottom::before, html:root .capp .capp-home-hero .capp-hero-bottom::after { position: absolute; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-bg); content: ""; }
+html:root .capp .capp-home-hero .capp-hero-bottom::before { left: -8px; }
+html:root .capp .capp-home-hero .capp-hero-bottom::after { right: -8px; }
+html:root .capp .capp-home-hero-cta { width: 100%; justify-content: space-between; min-height: 44px; padding: 8px 12px 8px 18px; }
+html:root .capp .capp-home-hero-cta > svg { box-sizing: content-box; flex: none; width: 16px; height: 16px; padding: 5px; border-radius: 50%; background: #000; color: #fff; }
+html:root .capp .capp-nav { padding: 6px; border: 0; border-radius: 999px; background: var(--c-soft); box-shadow: none; }
+html:root .capp .capp-nav a { min-height: 44px; border-radius: 999px; }
+html:root .capp .capp-nav a[aria-current="page"] { background: var(--c-brand); color: var(--on-brand); }
+html:root .capp .capp-nav a[aria-current="page"] .capp-nav-icon { background: transparent; color: inherit; }
+
+@media (max-width: 850px) {
+  html:root .data-table.store-cards tbody { gap: 0; }
+  html:root .store-shell .data-table.store-cards tr { padding: 16px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+  html:root .store-shell .store-home-heading .inline-actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  html:root .store-shell .store-home-heading .inline-actions > a { flex: none; width: 100%; min-height: 44px; border-radius: 999px; font-size: 13px; }
+  html:root .store-shell .store-home-heading .inline-actions > .button-primary { order: -1; }
+  html:root .metric-card:has(.cx-spark) { grid-template-columns: minmax(0, 1fr); }
+  html:root .metric-card:has(.cx-spark) .metric-value { grid-column: 1; overflow-wrap: normal; white-space: nowrap; font-size: clamp(18px, 5.5vw, 26px); }
+  html:root .metric-card .cx-spark { grid-column: 1; grid-row: auto; justify-self: start; width: 62px; height: 20px; margin-block: 4px; }
 }

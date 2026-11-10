@@ -8,7 +8,7 @@ import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 type Insights = {
   days: number;
   funnel: { forms: number; submitted: number; approved: number; sales: number; paid_off: number };
-  by_store: { store: string; submitted: number; approved: number; rejected: number; forms: number }[];
+  by_store: { store_id: string; store: string; submitted: number; approved: number; rejected: number; forms: number }[];
   by_hour: Record<string, number>; by_weekday: Record<string, number>;
   by_city: { city: string; sales: number; cents: number }[];
   by_segment: { segment: string; sales: number; avg_cents: number }[];
@@ -26,9 +26,9 @@ const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const CHANNELS: Record<string, string> = { phone: "ligação", whatsapp: "WhatsApp", email: "e-mail", sms: "SMS", in_person: "presencial", other: "outro" };
 
 /** Operation indicators: funnel, stores, busy hours, cities, segments, agreements and alerts. */
-export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ dias?: string; ordem?: string }> }) {
+export default async function OperatorInsightsPage({ searchParams }: { searchParams: Promise<{ dias?: string; ordem?: string; direcao?: string }> }) {
   const { client } = await requireOperator();
-  const { dias: requested, ordem } = await searchParams;
+  const { dias: requested, ordem, direcao } = await searchParams;
   const days = ["7", "30", "90"].includes(requested ?? "") ? Number(requested) : 30;
   const [{ data, error }, { data: statsData, error: statsError }, { data: recovery, error: recoveryError }, { data: concentration, error: concentrationError }] = await Promise.all([client.rpc("operator_insights", { p_days: days }), client.rpc("analyst_stats"), client.rpc("collection_recovery", { p_days: days }), client.rpc("risk_concentration")]);
   const rec = recovery as { contacted_sales: number; recovered_sales: number; recovered_cents: number; by_channel: Record<string, number> } | null;
@@ -46,18 +46,19 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const steps = funnel ? [["Fichas online", funnel.forms], ["Solicitações enviadas", funnel.submitted], ["Aprovadas", funnel.approved], ["Vendas", funnel.sales], ["Quitadas", funnel.paid_off]] as const : [];
   const maxStep = Math.max(1, ...steps.map(([, value]) => Number(value)));
   const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
-  // Server-side sort (descending) of "Por loja"; without a valid `ordem` the database order stays.
+  // Without a valid column the database order stays.
   type StoreStat = Insights["by_store"][number];
   const SORTS: Record<string, (row: StoreStat) => number> = { fichas: (row) => Number(row.forms), enviadas: (row) => Number(row.submitted), aprovacao: (row) => Number(row.approved) + Number(row.rejected) ? Number(row.approved) / (Number(row.approved) + Number(row.rejected)) : -1 };
-  const order = ordem && ordem in SORTS ? ordem : "";
-  const byStore = order && insights ? [...insights.by_store].sort((a, b) => SORTS[order](b) - SORTS[order](a)) : insights?.by_store ?? [];
-  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? "descending" : undefined}><Link className="table-link" href={`/operador/indicadores?${new URLSearchParams({ dias: String(days), ordem: key })}`}>{label}{order === key ? " ↓" : ""}</Link></th>;
+  const order = typeof ordem === "string" && Object.hasOwn(SORTS, ordem) ? ordem : "";
+  const direction = direcao === "asc" ? "asc" : "desc";
+  const byStore = order && insights ? [...insights.by_store].sort((a, b) => (direction === "asc" ? 1 : -1) * (SORTS[order](a) - SORTS[order](b))) : insights?.by_store ?? [];
+  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={`/operador/indicadores?${new URLSearchParams({ dias: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
   const maxHour = Math.max(1, ...hours.map(([, count]) => count));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
       <div className="inline-actions"><Link className="button-secondary tv-link" href="/operador/tv">Painel para TV</Link></div></div>
-    <FilterChips active={String(days)} items={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias`, href: `/operador/indicadores?${new URLSearchParams({ dias: String(n), ...(order ? { ordem: order } : {}) })}` }))} />
+    <FilterChips active={String(days)} items={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias`, href: `/operador/indicadores?${new URLSearchParams({ dias: String(n), ...(order ? { ordem: order, direcao: direction } : {}) })}` }))} />
     {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].some(([failed]) => failed) && <ErrorNote retry>Não foi possível consultar: {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].filter(([failed]) => failed).map(([, label]) => label).join(", ")}. Esses blocos aparecem vazios até os dados carregarem.</ErrorNote>}
     {monthError ? <ErrorNote retry>Não foi possível consultar as vendas do mês.</ErrorNote> : <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : <> · <Link className="table-link action-control" href="/operador/fechamento">defina a meta no Fechamento do mês</Link></>}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>}
     {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
@@ -77,10 +78,10 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
       <div className="settings-columns mt-3">
         <section className="panel"><div className="panel-header"><div><h2>Por loja</h2><p>Fichas, solicitações e aprovação</p></div></div>
           <div className="overflow-x-auto px-3 pb-3"><table className="data-table"><thead><tr><th>Loja</th>{sortTh("fichas", "Fichas")}{sortTh("enviadas", "Enviadas")}{sortTh("aprovacao", "Aprovação")}</tr></thead><tbody>
-            {byStore.map((row) => <tr key={row.store}><td>{row.store}</td><td>{Number(row.forms)}</td><td>{Number(row.submitted)}</td><td>{Number(row.approved) + Number(row.rejected) ? `${Math.round(Number(row.approved) / (Number(row.approved) + Number(row.rejected)) * 100)}%` : "—"}</td></tr>)}
+            {byStore.map((row) => <tr key={row.store_id ?? row.store}><td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link> : row.store}</td><td>{Number(row.forms)}</td><td>{Number(row.submitted)}</td><td>{Number(row.approved) + Number(row.rejected) ? `${Math.round(Number(row.approved) / (Number(row.approved) + Number(row.rejected)) * 100)}%` : "—"}</td></tr>)}
           </tbody></table></div></section>
         <section className="panel"><div className="panel-header"><div><h2>Horários e dias</h2><p>Quando as solicitações chegam</p></div></div>
-          <div className="px-4 pb-4">{hours.length ? <div className="hour-bars is-large">{hours.map(([hour, count]) => <div key={hour} title={`${count}`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <p className="empty-state">Sem dados.</p>}
+          <div className="px-4 pb-4">{hours.length ? <div className="hour-bars is-large">{hours.map(([hour, count]) => <div key={hour} tabIndex={0} aria-label={`${hour}h: ${count} solicitações`} data-tip={`${hour}h: ${count} solicitações`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <p className="empty-state">Sem dados.</p>}
             <p className="text-[12px] text-muted mt-2">{Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ")}</p></div></section>
         <section className="panel"><div className="panel-header"><div><h2>Cidades com mais vendas</h2></div></div>
           <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>

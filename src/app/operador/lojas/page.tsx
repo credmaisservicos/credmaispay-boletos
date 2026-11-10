@@ -1,7 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Search, Store } from "lucide-react";
-import { FilterChips } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -31,10 +31,12 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     counts.set(membership.store_id, count);
   }
   // Same rule the store panel enforces (setup overdue beyond the grace period), checked in the database.
-  const blockedIds = new Set((await Promise.all((stores ?? []).filter((store) => store.active).map(async (store) => {
-    const { data } = await client.rpc("store_billing_block", { p_store_id: store.id });
-    return data === true ? store.id : null;
-  }))).filter(Boolean));
+  const billingStates = new Map(await Promise.all((stores ?? []).filter((store) => store.active).map(async (store) => {
+    const { data, error } = await client.rpc("store_billing_block", { p_store_id: store.id });
+    return [store.id, !error && typeof data === "boolean" ? data : null] as const;
+  })));
+  const blockedIds = new Set([...billingStates].filter(([, blocked]) => blocked === true).map(([id]) => id));
+  const unknownBillingIds = new Set([...billingStates].filter(([, blocked]) => blocked === null).map(([id]) => id));
   const perf = new Map(((performance ?? []) as { store_id: string; sold_cents: number | string; open_cents: number | string; overdue_cents: number | string }[]).map((row) => [row.store_id, { sold: Number(row.sold_cents), open: Number(row.open_cents), overdue: Number(row.overdue_cents) }]));
   const openByStore = new Map<string, number>();
   for (const row of openApplications ?? []) openByStore.set(row.store_id, (openByStore.get(row.store_id) ?? 0) + 1);
@@ -81,6 +83,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           </div>
         </div>
       </section>}
+      {unknownBillingIds.size > 0 && <ErrorNote retry>Não foi possível consultar o bloqueio financeiro de {unknownBillingIds.size} loja(s). A situação dessas lojas aparece como indisponível; elas não entram na contagem de bloqueadas até a consulta ser recuperada.</ErrorNote>}
       <div className="stores-layout">
         <section className="panel">
           <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{visible.length}</span></div>
@@ -101,7 +104,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             {visible.map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
               return <Link href={`/operador/lojas/${store.id}`} className="store-list-item" key={store.id}>
-                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small>{(perf.get(store.id)?.sold || perf.get(store.id)?.open) ? <small className="store-metrics">Vendido (30 dias) <b>{formatCents(perf.get(store.id)!.sold)}</b> · Em aberto <b>{formatCents(perf.get(store.id)!.open)}</b> · Vencido <b className={perf.get(store.id)!.overdue ? "is-bad" : undefined}>{formatCents(perf.get(store.id)!.overdue)}</b></small> : null}</span>{filter.key === "incompleto" && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : "Ativa"}</span><ArrowRight size={15} />
+                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small>{(perf.get(store.id)?.sold || perf.get(store.id)?.open) ? <small className="store-metrics">Vendido (30 dias) <b>{formatCents(perf.get(store.id)!.sold)}</b> · Em aberto <b>{formatCents(perf.get(store.id)!.open)}</b> · Vencido <b className={perf.get(store.id)!.overdue ? "is-bad" : undefined}>{formatCents(perf.get(store.id)!.overdue)}</b></small> : null}</span>{filter.key === "incompleto" && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : unknownBillingIds.has(store.id) ? "status-pending" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : unknownBillingIds.has(store.id) ? "Bloqueio financeiro indisponível" : "Ativa"}</span><ArrowRight size={15} />
               </Link>;
             })}
           </div>

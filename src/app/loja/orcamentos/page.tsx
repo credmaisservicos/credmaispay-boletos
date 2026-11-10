@@ -7,14 +7,14 @@ import Link from "next/link";
 import { requireStoreCan } from "@/lib/store/context";
 import { ErrorNote } from "@/components/ui";
 import { PendingSubmit } from "@/components/pending-submit";
-import { StoreModuleTerms } from "@/components/store-modules-forms";
-import { closeStoreQuotation, convertStoreQuotation, saveStoreQuotation, updateStoreInterest } from "@/app/actions/store-modules";
+import { StoreQuotationForm } from "@/components/store-draft-forms";
+import { closeStoreQuotation, convertStoreQuotation, updateStoreInterest } from "@/app/actions/store-modules";
 import { INTEREST_STAGES, QUOTATION_STAGES, type StoreInterest, type StoreQuotation } from "@/lib/store-modules";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 
 type Lead = StoreInterest & { contact_name: string; contact_phone: string; contact_shared_at: string };
 export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId } = await requireStoreCan("vender");
+  const { client, storeId, user } = await requireStoreCan("vender");
   const params = commercialParams(await searchParams), customerSearch = (params.cliente_busca ?? "").trim().slice(0, 80);
   const quoteRange=commercialRange(params.q_pagina),leadRange=commercialRange(params.i_pagina);
   const [quotesResult, customersResult, interestsResult, limitResult,editingResult,leadResult] = await Promise.all([
@@ -47,16 +47,7 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
     {(params.editar && !editing || params.interesse && !lead) && <ErrorNote>O registro escolhido não está disponível para edição. Volte à lista e confira sua situação.</ErrorNote>}
     {!failed && Number.isInteger(maxInstallments) && maxInstallments > 0 && !(params.editar && !editing) && !(params.interesse && !lead) && <section className="panel mb-4" id="formulario"><div className="panel-header"><h2>{editing ? "Editar orçamento" : lead ? "Orçamento para o interesse" : "Novo orçamento"}</h2></div><div className="p-4 pt-0">
       <form method="get" className="form-grid items-end"><input type="hidden" name="editar" value={editing?.id ?? ""} /><input type="hidden" name="interesse" value={lead?.id ?? ""} /><label className="form-field">Buscar cliente pelo nome<input name="cliente_busca" type="search" maxLength={80} defaultValue={customerSearch} /></label><button className="button-secondary mb-3" type="submit">Buscar cliente</button></form><p className="form-microcopy mb-4">Até 500 clientes na seleção. Use a busca para localizar outros cadastros.</p>
-      {!customers.length ? <p>Cadastre o cliente antes de preparar um orçamento. <Link href="/loja/clientes/novo">Cadastrar cliente</Link></p> : <form action={saveStoreQuotation} className="form-grid">
-        <input type="hidden" name="id" value={editing?.id ?? ""} /><input type="hidden" name="request_key" value={randomUUID()} /><input type="hidden" name="interest_id" value={editing?.interest_id ?? lead?.id ?? ""} />
-        <label className="form-field form-field-wide">Cliente desta loja<select name="customer_id" required defaultValue={editing?.customer_id ?? lead?.customer_id ?? ""}><option value="">Selecione o cliente</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.full_name}</option>)}</select></label>
-        <StoreModuleTerms variant="store" value={initial} maxInstallments={maxInstallments} />
-        <label className="form-field">Válido até<input name="valid_until" type="date" min={today} required defaultValue={editing?.valid_until ?? today} /></label>
-        <label className="form-field">Próximo contato (opcional)<input name="next_contact_on" type="date" min={today} defaultValue={editing?.next_contact_on ?? ""} /></label>
-        <label className="form-field">Etapa<select name="stage" defaultValue={editing?.stage ?? "open"}><option value="open">Em conversa</option><option value="sent">Orçamento enviado</option><option value="closed">Encerrado</option></select></label>
-        <p className="form-microcopy form-field-wide mb-3">Condições desejadas. Antes de enviar a proposta, confira identidade, cadastro e taxas atuais no formulário de solicitação.</p>
-        <div className="inline-actions form-field-wide"><PendingSubmit className="button-primary">Salvar orçamento</PendingSubmit>{editing && <Link className="button-secondary" href="/loja/orcamentos">Cancelar edição</Link>}</div>
-      </form>}
+      {!customers.length ? <p>Cadastre o cliente antes de preparar um orçamento. <Link href="/loja/clientes/novo">Cadastrar cliente</Link></p> : <StoreQuotationForm key={`${storeId}:${user.id}:${editing?.id ?? lead?.id ?? "new"}`} customers={customers} initial={initial} editing={editing} customerId={selectedCustomerId ?? undefined} interestId={editing?.interest_id ?? lead?.id ?? undefined} requestKey={randomUUID()} maxInstallments={maxInstallments} today={today} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />}
     </div></section>}
     <section className="panel mb-4"><div className="panel-header"><div><h2>Orçamentos salvos</h2><ModuleExportLink area="loja" module="orcamentos" params={params} /><p>{quotePage?.total??0} registros no filtro.</p></div></div>{!failed && !quotes.length && <p className="p-4 pt-0">Nenhum orçamento salvo. Comece pelo cliente e produto acima.</p>}
       <CommercialFilters params={params} prefix="q_" stages={QUOTATION_STAGES}/><div className="complete-card-list p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest; return <article className="detail-card" key={quote.id}>

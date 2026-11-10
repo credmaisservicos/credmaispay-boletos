@@ -82,7 +82,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
         <Link className="capp-back-link action-control" href={`/cliente/pagamentos?status=${status}${periodQuery}`}><ChevronLeft size={17} aria-hidden /> Voltar à lista</Link>
         <PayCard key={detail.key} title={detail.label} subtitle={`${detail.purchase.product} · ${detail.purchase.store}`} due_on={detail.due_on} amount_cents={detail.amount_cents}
           state={detail.late ? "late" : "open"} lateDays={detail.late ? daysLate(detail.due_on, overview.today) : undefined}
-          boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} pix={detail.pix} today={overview.today}
+          boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} has_boleto_charge={detail.has_boleto_charge} pix={detail.pix} today={overview.today}
           pixFor={detail.number ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
           saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)}
           lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps } : undefined} />

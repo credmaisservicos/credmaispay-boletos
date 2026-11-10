@@ -72,7 +72,7 @@ export type CustomerAnnouncement = { id: string; title: string; body: string; to
 export const customerAnnouncements = cache((token: string) => customerRpc<CustomerAnnouncement[]>("customer_announcements_list", { p_token: token }));
 export const customerNotices = cache((token: string) => customerRpc<CustomerNotice[]>("customer_notices_list", { p_token: token }));
 
-export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; updated_cents: number | null };
+export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 export type CustomerPurchase = {
   sale_id: string; protocol: string; product: string; store: string; store_phone: string | null; created_at: string; status: string;
   sale_amount_cents: number; entry_cents: number; entry_status: string; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
@@ -114,7 +114,7 @@ export async function requireCustomerOverview() {
   return overview;
 }
 
-export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; pix?: string | null; /** Installment number (payable by Pix in the app); absent for entries and agreements. */ number?: number; /** Agreement installment number (payable by Pix in the app). */ agreementNumber?: number; /** Amount before late charges. */ original_cents?: number };
+export type OpenItem = { purchase: CustomerPurchase; key: string; label: string; due_on: string; amount_cents: number; late: boolean; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; pix?: string | null; /** Installment number (payable by Pix in the app); absent for entries and agreements. */ number?: number; /** Agreement installment number (payable by Pix in the app). */ agreementNumber?: number; /** Amount before late charges. */ original_cents?: number };
 
 /** Everything the customer can pay now (pending entry, installments, agreement), by due date. */
 export function openItems(overview: CustomerOverview): OpenItem[] {
@@ -122,7 +122,7 @@ export function openItems(overview: CustomerOverview): OpenItem[] {
     ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
       ? [{ purchase, label: "Entrada", due_on: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(purchase.created_at)), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
-      .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
+      .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line, has_boleto_charge: item.has_boleto_charge })),
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "open")
       .map((item) => ({ purchase, agreementNumber: purchase.agreement?.status === "active" ? item.number : undefined, label: item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line })),
   ]).map((item) => ({ ...item, key: `${item.purchase.sale_id}-${item.label}` })).sort((a, b) => a.due_on.localeCompare(b.due_on));

@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { PendingSubmit } from "@/components/pending-submit";
 import { saveAgendaContact } from "@/app/actions/panel-completion";
+import { storeContactPhone } from "@/lib/store/list-filters";
 
 export function AgendaContact({ item, today, filters }: {
-  item: { kind: string; source_id: string; due_on: string | null; version: string };
+  item: { kind: string; source_id: string; due_on: string | null; version: string; phone?: string | null };
   today: string; filters: {page:number;query:string;kind:string;period:string};
 }) {
-  return <details className="mt-3"><summary className="disclosure-button">Registrar contato ou reagendar</summary>
+  const phone = storeContactPhone(item.phone ?? "");
+  return <>{phone && <div className="inline-actions mt-3"><a className="button-secondary" href={`tel:+${phone}`}>Ligar</a><a className="button-secondary" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a></div>}<details className="mt-3"><summary className="disclosure-button">Registrar contato ou reagendar</summary>
     <form action={saveAgendaContact} className="form-grid mt-3">
       {Object.entries({kind:item.kind,id:item.source_id,version:item.version,request_key:randomUUID(),pagina:String(filters.page),busca:filters.query,tipo:filters.kind,periodo:filters.period}).map(([key,value])=><input type="hidden" name={key} value={value} key={key}/>)}
       <p className="form-microcopy form-field-wide">Seu usuário ficará registrado como responsável por este contato. A data será atualizada no registro de origem.</p>
@@ -15,5 +17,5 @@ export function AgendaContact({ item, today, filters }: {
       {item.kind!=="quotation_expiry" && <p className="form-microcopy form-field-wide">Deixe a data em branco para retirar o agendamento. O caso continuará em aberto no módulo de origem.</p>}
       <div className="form-field-wide"><PendingSubmit className="button-primary">Salvar contato e data</PendingSubmit></div>
     </form>
-  </details>;
+  </details></>;
 }

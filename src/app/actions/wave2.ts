@@ -8,6 +8,7 @@ import { customerRpc, customerToken } from "@/lib/customer/session";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
+import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
@@ -83,15 +84,19 @@ export async function transferApplication(formData: FormData) {
 }
 
 // ---- Store: team board --------------------------------------------------------------------------
-export async function postBoard(formData: FormData) {
+export async function postBoard(_previous: StoreFormState, formData: FormData): Promise<StoreFormState> {
   const context = await store();
-  const body = field(formData, "body").slice(0, 1000);
-  if (!body) redirect("/loja/mural?erro=1");
-  const { error } = await context.client.from("store_board_posts").insert({ store_id: context.membership!.store_id, body, pinned: field(formData, "pinned") === "yes" && context.membership!.role === "store_admin", created_by: context.user.id });
-  if (error) redirect("/loja/mural?erro=salvar");
+  const values = storeFormValues(formData, ["body", "pinned"]), body = field(formData, "body");
+  if (!body || body.length > 1000) return { values, message: "Escreva um recado de até 1.000 caracteres." };
+  try {
+    const { error } = await context.client.from("store_board_posts").insert({ store_id: context.membership!.store_id, body, pinned: field(formData, "pinned") === "yes" && context.membership!.role === "store_admin", created_by: context.user.id });
+    if (error) return { values, message: "Não foi possível publicar o recado. Tente novamente." };
+  } catch {
+    return { values, message: "A conexão falhou. Seu recado foi preservado; tente novamente." };
+  }
   revalidatePath("/loja/mural");
   revalidatePath("/loja");
-  redirect("/loja/mural?salvo=1");
+  redirect(storeFormReturnHref("/loja/mural", formData));
 }
 
 // ---- Operator: customer notes, tags and opt-outs -----------------------------------------------

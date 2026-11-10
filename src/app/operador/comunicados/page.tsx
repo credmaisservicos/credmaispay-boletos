@@ -3,7 +3,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Megaphone } from "lucide-react";
 import { cancelStoreAnnouncement } from "@/app/actions/operator-edits";
-import { createAnnouncement } from "@/app/actions/operator-tools";
+import { AnnouncementForm } from "./announcement-form";
 import { CancelForm } from "@/components/cancel-form";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
 
 /** Announcements to all stores, a segment or one store: panel notice + optional e-mail, with read count. */
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string; duplicado?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, user } = await requireOperator();
   const params = await searchParams;
   const now = new Date().toISOString();
   const [{ data: announcements, error }, { data: stores }] = await Promise.all([
@@ -43,19 +43,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
     <section className="detail-card">
       <div className="form-panel-heading"><span className="form-step"><Megaphone size={15} /></span><div><h2>Novo comunicado</h2><p>Ex.: novas taxas, horário de atendimento, campanhas.</p></div></div>
-      <form action={createAnnouncement} className="decision-form">
-        <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" required minLength={3} maxLength={120} /></div>
-        <div className="form-field"><label htmlFor="ann-body">Mensagem</label><textarea id="ann-body" name="body" rows={5} required minLength={3} maxLength={4000} /></div>
-        <div className="form-grid">
-          <div className="form-field"><label htmlFor="ann-audience">Para quem</label><select id="ann-audience" name="audience" defaultValue="all"><option value="all">Todas as lojas</option><option value="segment">Um segmento</option><option value="store">Uma loja</option></select></div>
-          <div className="form-field"><label htmlFor="ann-segment">Segmento (se escolhido)</label><select id="ann-segment" name="segment" defaultValue=""><option value="">—</option>{segments.map((segment) => <option key={segment} value={segment}>{SEGMENTS[segment] ?? segment}</option>)}</select></div>
-          <div className="form-field"><label htmlFor="ann-store">Loja (se escolhida)</label><select id="ann-store" name="store_id" defaultValue=""><option value="">—</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
-        </div>
-        <div className="form-field"><label htmlFor="ann-when">Publicar em (opcional, para agendar)</label><input id="ann-when" name="visible_from" type="datetime-local" /></div>
-        <label className="cancel-confirm"><input type="checkbox" name="email" value="yes" /> Enviar também por e-mail aos usuários das lojas (só para envio imediato)</label>
-        <button className="button-primary" type="submit">Publicar comunicado</button>
-        <p className="form-microcopy !m-0">Sem data, as lojas recebem na hora. Com data, recebem no horário marcado.</p>
-      </form>
+      <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} />
     </section>
     <section className="panel mt-3">
       <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>

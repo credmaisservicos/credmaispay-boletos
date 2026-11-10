@@ -1,15 +1,15 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
-import { QuickReplies } from "@/components/operator/quick-replies";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowLeft, LifeBuoy, Send } from "lucide-react";
-import { closeSupportTicket, openSupportTicket, replySupportTicket } from "@/app/actions/operations";
+import { ArrowLeft, LifeBuoy } from "lucide-react";
+import { closeSupportTicket } from "@/app/actions/operations";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime } from "@/lib/ui/labels";
 import { ListPagination } from "@/components/list-pagination";
-import { PendingSubmit } from "@/components/pending-submit";
+import { SupportReplyForm, SupportTicketForm } from "@/components/support-forms";
+import { supportListQuery } from "@/lib/support-form-state";
 import { ConfirmAction } from "@/components/confirm-action";
 import { storeListPage } from "@/lib/store/list-filters";
 
@@ -36,9 +36,10 @@ export function TicketStatus({ status, area }: { status: string; area: Area }) {
 }
 
 /** Ticket list and the "new ticket" form. RLS limits a store to its own tickets. */
-export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId }: {
+export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId }: {
   client: SupabaseClient; area: Area; filter?: string; error?: string; applicationId?: string;
   search?: string; page?: string; storeId?: string;
+  userId: string; ownerStoreId?: string;
   /** Operator only: stores to open a ticket for. */
   stores?: { id: string; name: string }[];
 }) {
@@ -77,6 +78,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
     if (nextPage > 1) params.set("pagina", String(nextPage));
     return `${base}?${params}`;
   };
+  const returnQuery = listHref(page).split("?")[1] ?? "";
 
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
@@ -102,20 +104,13 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
             <small>{area === "operator" ? `${storeName.get(ticket.store_id) ?? "Loja"} · ` : ""}{ticket.application_id ? `Solicitação ${protocol.get(ticket.application_id) ?? ""} · ` : ""}última mensagem {formatDateTime(ticket.last_message_at)}</small>
             <small><TicketStatus status={ticket.status} area={area} />{replyTime(ticket)}</small>
             {ticket.application_id && <Link className="button-secondary" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Ver solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link>}</div>
-          <Link href={`${base}/${ticket.id}`} className="button-secondary shrink-0">Abrir</Link>
+          <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0">Abrir</Link>
         </li>)}</ul>
         {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
       </section>
       <section className="detail-card" id="novo">
         <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "Vinculado à solicitação escolhida." : "Descreva o que precisa. Não envie senhas nem dados de cartão."}</p></div></div>
-        <form action={openSupportTicket} className="decision-form">
-          {applicationId && <input type="hidden" name="application_id" value={applicationId} />}
-          {area === "operator" && !applicationId && <div className="form-field"><label htmlFor="ticket-store">Loja</label><select id="ticket-store" name="store_id" required defaultValue="">
-            <option value="" disabled>Escolha a loja</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>}
-          <div className="form-field"><label htmlFor="ticket-subject">Assunto</label><input id="ticket-subject" name="subject" required minLength={3} maxLength={140} /></div>
-          <div className="form-field"><label htmlFor="ticket-body">Mensagem</label><textarea id="ticket-body" name="body" rows={5} required maxLength={4000} /></div>
-          <PendingSubmit className="button-primary" pendingLabel="Abrindo…"><Send size={14} aria-hidden="true" /> Abrir chamado</PendingSubmit>
-        </form>
+        <SupportTicketForm draftKey={`${userId}:${ownerStoreId ?? "operator"}:${applicationId ?? "new"}:${selectedStore}:${returnQuery}`} operator={area === "operator"} applicationId={applicationId} stores={stores} returnQuery={returnQuery} />
         <Link className="button-secondary" href="#chamados">Voltar aos chamados</Link>
       </section>
     </div>
@@ -125,9 +120,10 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
 /** One ticket with its messages and the reply form. */
 export async function SupportThread({ client, area, id, query, userId }: {
   client: SupabaseClient; area: Area; id: string; userId: string;
-  query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string };
+  query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string };
 }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const returnQuery = supportListQuery(query.retorno ?? "", area === "operator");
   const { data: replies } = area === "operator" ? await client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] };
   let messagePage = storeListPage(query.mensagens);
   const messagePageSize = 100;
@@ -150,13 +146,14 @@ export async function SupportThread({ client, area, id, query, userId }: {
     ticket.application_id ? client.from("applications").select("protocol").eq("id", ticket.application_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const base = `${prefix(area)}/suporte`;
+  const conversationHref = (page: number) => `${base}/${id}?${new URLSearchParams({ retorno: returnQuery, ...(page > 1 ? { mensagens: String(page) } : {}) })}#conversa`;
   const mine = (fromOperator: boolean) => area === "operator" ? fromOperator : !fromOperator;
 
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">Suporte · {store?.name ?? "Loja"}</p><h1>{ticket.subject}</h1>
       <p className="flex flex-wrap items-center gap-2"><TicketStatus status={ticket.status} area={area} /><span>Aberto em {formatDateTime(ticket.created_at)}{ticket.opened_by_operator ? " pela CredMaisPay" : " pela loja"}</span>
         {ticket.application_id && <Link className="table-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Solicitação {application?.protocol ?? ""}</Link>}</p></div>
-      <div className="inline-actions"><Link href="#responder" className="button-primary">{ticket.status === "closed" ? "Responder e reabrir" : "Responder"}</Link><Link href={base} className="button-secondary"><ArrowLeft size={14} aria-hidden="true" /> Voltar aos chamados</Link></div></div>
+      <div className="inline-actions"><Link href="#responder" className="button-primary">{ticket.status === "closed" ? "Responder e reabrir" : "Responder"}</Link><Link href={`${base}?${returnQuery}`} className="button-secondary"><ArrowLeft size={14} aria-hidden="true" /> Voltar aos chamados</Link></div></div>
     {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
     {query.enviado && <div className="info-banner" role="status">Mensagem enviada.</div>}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
@@ -164,18 +161,14 @@ export async function SupportThread({ client, area, id, query, userId }: {
     {error && <ErrorNote retry>Não foi possível carregar as mensagens.</ErrorNote>}
     <section className="panel" id="conversa" style={{ scrollMarginTop: 110 }}>
       <div className="panel-header"><div><h2>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>
-      {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={`${base}/${id}#conversa`}>Ver mensagens mais recentes</Link></p>}
+      {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
       <div className="support-thread">{(messages ?? []).map((message) => <div key={message.id} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>
         <small>{message.from_operator ? "CredMaisPay" : store?.name ?? "Loja"}{message.author_id === userId ? " (você)" : ""} · {formatDateTime(message.created_at)}</small>
         <p>{message.body}</p>
       </div>)}</div>
-      {!error && <ListPagination page={messagePage} count={messageCount ?? 0} pageSize={messagePageSize} href={page => `${base}/${id}?mensagens=${page}#conversa`} label="Páginas da conversa" olderLabel="Mais antigas" newerLabel="Mais recentes" />}
-      <form action={replySupportTicket} className="decision-form border-t border-line p-4" id="responder">
-        <input type="hidden" name="ticket_id" value={ticket.id} />
-        <div className="form-field"><label htmlFor="reply-body">{ticket.status === "closed" ? "Responder (reabre o chamado)" : "Responder"}</label>{area === "operator" && <QuickReplies target="reply-body" replies={replies ?? []} />}<textarea id="reply-body" name="body" rows={4} required maxLength={4000} /></div>
-        <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Enviando…"><Send size={14} aria-hidden="true" /> Enviar</PendingSubmit></div>
-      </form>
+      {!error && <ListPagination page={messagePage} count={messageCount ?? 0} pageSize={messagePageSize} href={conversationHref} label="Páginas da conversa" olderLabel="Mais antigas" newerLabel="Mais recentes" />}
+      <SupportReplyForm draftKey={`${userId}:${ticket.store_id}:${ticket.id}:${messagePage}`} ticketId={ticket.id} closed={ticket.status === "closed"} operator={area === "operator"} replies={replies ?? []} returnQuery={returnQuery} messagePage={messagePage} />
       {ticket.status !== "closed" && <div className="px-4 pb-4 support-close-action"><ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id }} label="Encerrar chamado" warning="Encerre quando o assunto estiver resolvido. O histórico permanece disponível e uma nova mensagem reabre o chamado." confirmLabel="Confirmo que o assunto foi resolvido" /></div>}
     </section>
   </div>;

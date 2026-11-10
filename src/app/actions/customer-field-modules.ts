@@ -7,9 +7,20 @@ import { requireRole } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { boundedInteger, validMonth } from "@/lib/customer-field-modules.mjs";
+import { fieldFilters, fieldHref } from "@/lib/commercial-alerts.mjs";
+export type FieldFormState = { message?: string; values?: Record<string, string> };
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const uuid = (value: string) => z.uuid().safeParse(value).success;
 const validDate = (value: string) => !value || (/^20\d{2}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value);
+const submittedValues = (form: FormData, names: string[]) => Object.fromEntries(names.map(name => [name, String(form.get(name) ?? "")]));
+function fieldSavedHref(form: FormData, path: "/rua/oportunidades" | "/rua/agenda") {
+ let destination = path as string;
+ try {
+  const url = new URL(text(form, "return_to"), "https://field.invalid");
+  if (url.origin === "https://field.invalid" && url.pathname === path) destination = fieldHref(path, fieldFilters(Object.fromEntries(url.searchParams)));
+ } catch { /* A malformed return location falls back to this module. */ }
+ return `${destination}${destination.includes("?") ? "&" : "?"}salvo=1`;
+}
 export async function sendRenegotiation(form: FormData) {
  const token = await customerToken();
  if (!token) redirect("/cliente");
@@ -20,30 +31,39 @@ export async function sendRenegotiation(form: FormData) {
  revalidatePath("/cliente/atendimento");
  redirect(`/cliente/atendimento?enviado=1#pedidos`);
 }
-export async function saveOpportunity(form: FormData) {
+export async function saveOpportunity(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
  const {client,user}=await requireRole(["field_agent"]);
+ const values = submittedValues(form, ["id", "owner_id", "full_name", "phone", "store_slug", "interest", "stage", "return_on", "notes"]);
  const id=text(form,"id"),owner=text(form,"owner_id")||user.id,name=text(form,"full_name"),phone=text(form,"phone").replace(/\D/g,""),store=text(form,"store_slug"),interest=text(form,"interest"),stage=text(form,"stage"),date=text(form,"return_on"),notes=text(form,"notes");
- if ((id&&!uuid(id))||!uuid(owner)||name.length<3||name.length>120||!/^\d{10,11}$/.test(phone)||!store||interest.length<3||interest.length>200||!["new","contacted","interested","closed","lost"].includes(stage)||!validDate(date)||notes.length>2000) redirect("/rua/oportunidades?erro=dados");
- const {error}=await client.rpc("field_save_opportunity",{p_id:id||null,p_owner:owner,p_name:name,p_phone:phone,p_store:store,p_interest:interest,p_stage:stage,p_return:date||null,p_notes:notes});
- if(error) redirect("/rua/oportunidades?erro=salvar");
+ if ((id&&!uuid(id))||!uuid(owner)||name.length<3||name.length>120||!/^\d{10,11}$/.test(phone)||!store||interest.length<3||interest.length>200||!["new","contacted","interested","closed","lost"].includes(stage)||!validDate(date)||notes.length>2000) return { message: "Confira o nome, celular com DDD, loja, responsável e os demais campos.", values };
+ try {
+  const {error}=await client.rpc("field_save_opportunity",{p_id:id||null,p_owner:owner,p_name:name,p_phone:phone,p_store:store,p_interest:interest,p_stage:stage,p_return:date||null,p_notes:notes});
+  if(error) return { message: "Não foi possível salvar. Confira seu acesso à equipe e tente novamente.", values };
+ } catch { return { message: "Não foi possível salvar agora. Seus dados foram mantidos; tente novamente.", values }; }
  for(const path of ["/rua/agenda","/rua/oportunidades","/rua/metas"]) revalidatePath(path);
- redirect("/rua/oportunidades?salvo=1");
+ redirect(fieldSavedHref(form, "/rua/oportunidades"));
 }
-export async function logFieldContact(form: FormData) {
+export async function logFieldContact(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
  const {client}=await requireRole(["field_agent"]);
+ const values = submittedValues(form, ["id", "kind", "result", "return_on"]);
  const id=text(form,"id"),kind=text(form,"kind"),result=text(form,"result"),date=text(form,"return_on");
- if(!uuid(id)||!["visit","call","message"].includes(kind)||result.length<3||result.length>500||!validDate(date)) redirect("/rua/agenda?erro=dados");
- const {error}=await client.rpc("field_log_contact",{p_id:id,p_kind:kind,p_result:result,p_return:date||null});
- if(error) redirect("/rua/agenda?erro=salvar");
+ if(!uuid(id)||!["visit","call","message"].includes(kind)||result.length<3||result.length>500||!validDate(date)) return { message: "Confira o tipo, o resultado do contato (3 a 500 caracteres) e a data de retorno.", values };
+ try {
+  const {error}=await client.rpc("field_log_contact",{p_id:id,p_kind:kind,p_result:result,p_return:date||null});
+  if(error) return { message: "Não foi possível salvar o contato. Confira seu acesso à equipe e tente novamente.", values };
+ } catch { return { message: "Não foi possível salvar agora. Seu relato foi mantido; tente novamente.", values }; }
  for(const path of ["/rua/agenda","/rua/oportunidades","/rua/metas"]) revalidatePath(path);
- redirect("/rua/agenda?salvo=1");
+ redirect(fieldSavedHref(form, "/rua/agenda"));
 }
-export async function saveFieldGoal(form: FormData) {
+export async function saveFieldGoal(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
  const {client}=await requireRole(["field_agent"]);
+ const values = submittedValues(form, ["seller_id", "month", "visits", "opportunities", "conversions"]);
  const seller=text(form,"seller_id"),month=text(form,"month"),visits=boundedInteger(text(form,"visits"),0,100000),opportunities=boundedInteger(text(form,"opportunities"),0,100000),conversions=boundedInteger(text(form,"conversions"),0,100000);
- if(!uuid(seller)||!validMonth(month)||visits===null||opportunities===null||conversions===null) redirect("/rua/metas?erro=dados");
- const {error}=await client.rpc("field_save_goal",{p_seller:seller,p_month:`${month}-01`,p_visits:visits,p_opportunities:opportunities,p_conversions:conversions});
- if(error) redirect("/rua/metas?erro=salvar");
+ if(!uuid(seller)||!validMonth(month)||visits===null||opportunities===null||conversions===null) return { message: "Confira o vendedor, o mês e as metas inteiras entre 0 e 100.000.", values };
+ try {
+  const {error}=await client.rpc("field_save_goal",{p_seller:seller,p_month:`${month}-01`,p_visits:visits,p_opportunities:opportunities,p_conversions:conversions});
+  if(error) return { message: "Não foi possível salvar as metas. Confira seu acesso à equipe e tente novamente.", values };
+ } catch { return { message: "Não foi possível salvar agora. Suas metas foram mantidas; tente novamente.", values }; }
  revalidatePath("/rua/metas");redirect(`/rua/metas?mes=${month}&salvo=1`);
 }
 export async function submitOpportunityForm(form: FormData) {

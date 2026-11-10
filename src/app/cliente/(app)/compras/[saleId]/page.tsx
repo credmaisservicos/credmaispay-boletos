@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
 import { customerRpc, customerToken, openItems, proofPendingSales, recentPayments, requireCustomerOverview } from "@/lib/customer/session";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
-import { Progress, Stars } from "../../progress";
+import { Carne, Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
 import { dayLong, dayShort, daysLate, localDay, money } from "../../format";
 import { InstallmentPix } from "../../installment-pix";
@@ -91,7 +91,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const pendingCards = open.map((item, index) => <PayCard key={item.key} title={item.label} subtitle={index === 0 ? "Próximo pagamento" : undefined}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
-        boleto_url={item.boleto_url} digitable_line={item.digitable_line} pix={item.pix}
+        boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix}
         pixFor={item.number !== undefined ? { saleId, number: item.number } : item.agreementNumber !== undefined ? { saleId, number: item.agreementNumber, agreement: true } : undefined}
         saleId={saleId} proofPending={proofPending}
         lateCharges={item.late && item.original_cents !== undefined && item.amount_cents > item.original_cents ? { original_cents: item.original_cents, ...lateRates } : undefined} />);
@@ -105,7 +105,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <p className="capp-muted">Protocolo {purchase.protocol} · {dayLong(localDay(purchase.created_at))}</p>
       <span className={`capp-pill ${purchase.status === "cancelled" ? "" : open.some((item) => item.late) ? "is-bad" : "is-good"}`}>{purchase.status === "cancelled" ? "Compra cancelada" : open.length ? agreementCurrent ? "Acordo em andamento" : "Compra em andamento" : "Compra quitada"}</span>
       <div className="capp-purchase-balance"><span>Saldo em aberto hoje</span><strong className="sensitive-value">{money(openCents)}</strong></div>
-      <Progress large value={paid.length} max={currentInstallments.length} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos`} />
+      {currentInstallments.length > 0 && currentInstallments.length <= 24
+        ? <Carne statuses={currentInstallments.map((item) => item.status)} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos`} />
+        : <Progress large value={paid.length} max={currentInstallments.length} text={`${paid.length} de ${currentInstallments.length} ${agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos`} />}
       <p className="capp-muted">{paid.length} de {currentInstallments.length} {agreementCurrent ? "pagamentos do acordo" : "parcelas"} pagos{agreementCurrent && purchase.agreement?.installments.some((item) => item.is_entry) ? ", incluindo a entrada do acordo" : ""}.</p>
 
     </section>

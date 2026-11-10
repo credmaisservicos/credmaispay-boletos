@@ -1,6 +1,7 @@
+import { OperatorInviteForm } from "./invite-form";
 import { ActionMenu } from "@/components/action-menu";
 import { ShieldCheck, UserPlus } from "lucide-react";
-import { inviteOperator, setOperatorAccess } from "@/app/actions/operator-team";
+import { setOperatorAccess } from "@/app/actions/operator-team";
 import { resetUserMfa } from "@/app/actions/improvements";
 import { endUserSessions } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -77,11 +78,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
 
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Adicionar operador</h2><p>O e-mail não pode ser de usuário de loja.</p></div></div>
-        <form action={inviteOperator} className="decision-form">
-          <div className="form-field"><label htmlFor="operator-email">E-mail</label><input id="operator-email" name="email" type="email" required autoComplete="off" /></div>
-          <div className="form-field"><label htmlFor="operator-role">Papel</label><select id="operator-role" name="operator_role" defaultValue="analyst">{Object.entries(OPERATOR_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-          <button className="button-primary" type="submit">Adicionar operador</button>
-        </form>
+        <OperatorInviteForm key={user.id} view={view} />
         <p className="status-explainer"><ShieldCheck size={13} className="mr-1 inline" />Recomende que cada operador ative a verificação em duas etapas em Minha conta.</p>
       </section>
     </div>

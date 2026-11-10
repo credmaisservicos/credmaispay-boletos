@@ -32,8 +32,8 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
   // Counts and amounts per status are summed in the database.
-  const [{ data: summaryData, error: summaryError }, { data: monthly }] = await Promise.all([client.rpc("payout_status_summary"), client.rpc("payout_monthly", { p_months: 12 })]);
-  const summary = new Map(((summaryData ?? []) as { status: string; item_count: number; amount_cents: number }[]).map((row) => [row.status, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
+  const [{ data: summaryData, error: summaryError }, { data: monthly, error: monthlyError }] = await Promise.all([client.rpc("payout_status_summary"), client.rpc("payout_monthly", { p_months: 12 })]);
+  const summary = new Map(((summaryError ? [] : summaryData ?? []) as { status: string; item_count: number; amount_cents: number }[]).map((row) => [row.status, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
   const count = (status: string) => summary.get(status)?.count ?? 0;
   const amount = (status: string) => formatCents(summary.get(status)?.amount ?? 0);
   const filters = readOperatorPayoutFilters(params, count("failed") ? OPERATOR_PAYOUT_FILTERS[0] : OPERATOR_PAYOUT_FILTERS[1]);
@@ -84,17 +84,17 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {summaryError && <ErrorNote retry>Não foi possível carregar o resumo dos repasses.</ErrorNote>}
 
     <section className="metric-grid" aria-label="Resumo dos repasses">
-      <Metric label="Falhas" value={count("failed")} note={`${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={count("failed") > 0} href="/operador/repasses?filtro=falhas" />
-      <Metric label="Pendentes" value={count("pending")} note={`${amount("pending")} na fila de envio`} icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
-      <Metric label="Em processamento" value={count("processing")} note={`${amount("processing")} · resultado pelo banco`} icon={<Loader2 size={16} />} href="/operador/repasses?filtro=processando" />
-      <Metric label="Concluídos" value={count("completed")} note={`${amount("completed")} pagos às lojas`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
+      <Metric label="Falhas" value={summaryError ? "—" : count("failed")} note={summaryError ? "Resumo indisponível" : `${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={!summaryError && count("failed") > 0} href="/operador/repasses?filtro=falhas" />
+      <Metric label="Pendentes" value={summaryError ? "—" : count("pending")} note={summaryError ? "Resumo indisponível" : `${amount("pending")} na fila de envio`} icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
+      <Metric label="Em processamento" value={summaryError ? "—" : count("processing")} note={summaryError ? "Resumo indisponível" : `${amount("processing")} · resultado pelo banco`} icon={<Loader2 size={16} />} href="/operador/repasses?filtro=processando" />
+      <Metric label="Concluídos" value={summaryError ? "—" : count("completed")} note={summaryError ? "Resumo indisponível" : `${amount("completed")} pagos às lojas`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
     </section>
 
-    <section className="panel p-4"><MonthBars title="Repassado por mês" caption="Repasses concluídos nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} /></section>
+    <section className="panel p-4">{monthlyError ? <ErrorNote retry>Não foi possível carregar os repasses por mês.</ErrorNote> : <MonthBars title="Repassado por mês" caption="Repasses concluídos nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Repasses</h2><p>{filter.label} · página {page} de {pages}</p></div><span className="count-pill">{total}</span></div>
-      <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: item.status ? count(item.status) : undefined }))} />
+      <div className="panel-header"><div><h2>Repasses</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="count-pill">{error ? "—" : total}</span></div>
+      <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: !summaryError && item.status ? count(item.status) : undefined }))} />
       <form method="get" className="search-form" role="search">
         <input type="hidden" name="filtro" value={filter.key} />
         <label className="screen-reader-only" htmlFor="payout-q">Protocolo ou cliente</label>

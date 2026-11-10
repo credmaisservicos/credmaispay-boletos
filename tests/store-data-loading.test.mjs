@@ -167,3 +167,23 @@ test("home omits financial reads for sellers and keeps them for financial profil
     assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
   }
 });
+
+test("home highlights only an open counter request and keeps monthly sales before recent activity", async () => {
+  const client = {
+    from() { const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: null, count: 0, error: null }) : () => query }); return query; },
+    rpc: async () => ({ data: null, error: null }),
+  };
+  const rows = applications().rows.slice(0, 3).map((row, index) => ({ ...row, customer_waiting: true, status: index === 1 ? "submitted" : "sale_completed" }));
+  const page = loadPage("../src/app/loja/page.tsx", {
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: "vendedor" } }) },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...applications(), rows }), loadApprovalValidity: async () => new Map() },
+    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+  });
+  const tree = await page({ searchParams: Promise.resolve({}) });
+  const counter = nodes(tree, node => node.props?.className === "store-counter-focus")[0];
+  assert.ok(counter);
+  assert.equal(nodes(counter, node => node.type === "Link").at(-1).props.href, `/loja/solicitacoes/${rows[1].id}`);
+  const sections = nodes(tree, node => node.type === "section");
+  assert.ok(sections.findIndex(node => node.props.id === "resultados") < sections.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
+  assert.equal(nodes(tree, node => node.props?.className === "store-dashboard-sections").length, 0);
+});

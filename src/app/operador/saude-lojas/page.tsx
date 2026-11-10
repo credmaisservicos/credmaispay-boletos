@@ -8,9 +8,9 @@ import { formatCents } from "@/lib/ui/labels";
 type Row = { store_id: string; name: string; segment: string | null; sales_now: number; sales_cents_now: number; sales_before: number; sales_cents_before: number; approved: number; rejected: number; open_cents: number; overdue_cents: number; overdue_before_ratio: number | null };
 
 /** Every store at a glance: sales trend, approval and delinquency, with an alert when it gets worse. */
-export default async function StoresHealthPage({ searchParams }: { searchParams: Promise<{ dias?: string; ordem?: string }> }) {
+export default async function StoresHealthPage({ searchParams }: { searchParams: Promise<{ dias?: string; ordem?: string; direcao?: string }> }) {
   const { client } = await requireOperator();
-  const { dias: daysParam, ordem } = await searchParams;
+  const { dias: daysParam, ordem, direcao } = await searchParams;
   const days = ["30", "90"].includes(daysParam ?? "") ? Number(daysParam) : 30;
   const [{ data, error }, { data: goalRows }] = await Promise.all([client.rpc("stores_health", { p_days: days }), client.rpc("operator_store_goals", { p_month: null })]);
   const goals = new Map(((goalRows ?? []) as { store_id: string; target_cents: number; sold_cents: number }[]).map((row) => [row.store_id, row]));
@@ -20,12 +20,13 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     const decided = Number(row.approved) + Number(row.rejected);
     return { ...row, overdue, before, approval: decided ? Number(row.approved) / decided : null, worse: overdue >= 0.1 || (before !== null && overdue - before >= 0.05) };
   });
-  // Server-side sort (descending) by the chosen column; without a valid `ordem` the database order stays.
+  // Without a valid column the database order stays.
   const SORTS: Record<string, (row: (typeof rows)[number]) => number> = { vendas: (row) => Number(row.sales_cents_now), aprovacao: (row) => row.approval ?? -1, aberto: (row) => Number(row.open_cents), inadimplencia: (row) => row.overdue };
-  const order = ordem && ordem in SORTS ? ordem : "";
-  if (order) rows.sort((a, b) => SORTS[order](b) - SORTS[order](a));
+  const order = typeof ordem === "string" && Object.hasOwn(SORTS, ordem) ? ordem : "";
+  const direction = direcao === "asc" ? "asc" : "desc";
+  if (order) rows.sort((a, b) => (direction === "asc" ? 1 : -1) * (SORTS[order](a) - SORTS[order](b)));
   const query = (extra: Record<string, string>) => `/operador/saude-lojas${new URLSearchParams(extra).size ? `?${new URLSearchParams(extra)}` : ""}`;
-  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? "descending" : undefined}><Link className="table-link" href={query({ ...(days === 90 ? { dias: "90" } : {}), ordem: key })}>{label}{order === key ? " ↓" : ""}</Link></th>;
+  const sortTh = (key: string, label: string) => <th aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={query({ ...(days === 90 ? { dias: "90" } : {}), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
   const alerts = rows.filter((row) => row.worse);
   // Same-segment comparison: totals per segment, so each store can be read against its peers.
   const segments = [...rows.reduce((map, row) => {
@@ -41,7 +42,7 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Saúde das lojas</h1><p>Vendas, aprovação e inadimplência de cada loja, comparando com o período anterior.</p></div></div>
-    <FilterChips active={String(days)} items={[{ key: "30", label: "30 dias", href: query(order ? { ordem: order } : {}) }, { key: "90", label: "90 dias", href: query({ dias: "90", ...(order ? { ordem: order } : {}) }) }]} />
+    <FilterChips active={String(days)} items={[{ key: "30", label: "30 dias", href: query(order ? { ordem: order, direcao: direction } : {}) }, { key: "90", label: "90 dias", href: query({ dias: "90", ...(order ? { ordem: order, direcao: direction } : {}) }) }]} />
     {alerts.length > 0 && <div className="form-error mb-4" role="alert"><AlertTriangle size={14} className="mr-1 inline" />{alerts.length} loja(s) com inadimplência acima de 10% ou piorando: {alerts.map((row) => row.name).join(", ")}.</div>}
     {error && <ErrorNote>Não foi possível calcular a saúde das lojas.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhuma loja ativa para comparar ainda.</p>}
