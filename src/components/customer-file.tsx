@@ -66,7 +66,7 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
     </section>
 
     <div className="detail-main">
-      <div>
+      <div className="min-w-0">
         <section className="detail-card">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2><Wallet size={15} className="mr-1 inline" />Comportamento de pagamento</h2><span className={`status-pill ${situation.tone}`}>{situation.label}</span></div>
           <div className="detail-data-grid mt-3">
@@ -92,7 +92,7 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
                 <td>{own.filter((row) => row.status === "paid").length}/{sale.installment_count} pagas<small>total {formatCents(Number(sale.total_installments_cents))}</small></td>
                 <td>{formatCents(own.filter((row) => row.status !== "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))}{late.length > 0 && <small className="!font-bold !text-[var(--bad)]">{late.length} vencida(s)</small>}</td>
                 <td><span className={`status-pill ${sale.status === "cancelled" ? "status-declined" : late.length ? "status-pending" : own.every((row) => row.status === "paid") && own.length ? "status-approved" : "status-review"}`}>{sale.status === "cancelled" ? "Cancelada" : late.length ? "Em atraso" : own.every((row) => row.status === "paid") && own.length ? "Quitada" : "Em dia"}</span></td>
-                <td><Link className="table-link" href={`/crediario/carnes/${sale.id}`}>Carnê</Link></td>
+                <td><Link className="row-subtle-link whitespace-nowrap" href={`/crediario/carnes/${sale.id}`}>Carnê</Link></td>
               </tr>;
             })}</tbody>
           </table></div>}
