@@ -41,6 +41,15 @@ html:root .signup-review dl > div { display: grid; grid-template-columns: minmax
 html:root .signup-review dt { color: var(--muted); font-size: 13px; }
 html:root .signup-review dd { margin: 0; overflow-wrap: anywhere; }
 html:root .signup-nav { display: flex; justify-content: space-between; gap: 12px; }
+html:root .signup-track { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+html:root .signup-track li { position: relative; padding: 10px 0 10px 34px; color: var(--muted); }
+html:root .signup-track li::before { content: ""; position: absolute; left: 0; top: 12px; width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 50%; background: var(--surface); }
+html:root .signup-track li.is-done::before { border-color: var(--ink); background: var(--ink); }
+html:root .signup-track li.is-current { color: var(--ink); }
+html:root .signup-track li.is-current::before { border-color: var(--ink); box-shadow: inset 0 0 0 4px var(--surface); background: var(--ink); }
+html:root .signup-track li:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 32px; bottom: -10px; width: 2px; background: var(--line); }
+html:root .signup-track li.is-done:not(:last-child)::after { background: var(--ink); }
+html:root .signup-correction-note { border-top: 2px solid var(--ink); }
 @media (max-width: 560px) { html:root .signup-review dl > div { grid-template-columns: 1fr; gap: 2px; } }
 /* Store detail sections: one underlined tab per area of a single store. */
 html:root .store-detail-tabs { display: flex; gap: 24px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }

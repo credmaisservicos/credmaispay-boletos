@@ -2,7 +2,9 @@
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
+import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -25,16 +27,31 @@ function done(back: string, ok: boolean, key = "editado"): never {
   redirect(`${back}?${ok ? `${key}=1` : "erro=gestao"}`);
 }
 
-export async function returnStoreSignupForCorrection(_previous: { link?: string; error?: string }, data: FormData): Promise<{ link?: string; error?: string }> {
+export async function returnStoreSignupForCorrection(_previous: { link?: string; error?: string; emailedTo?: string }, data: FormData): Promise<{ link?: string; error?: string; emailedTo?: string }> {
   const context = await operator(true);
   const id = uuid(data), why = z.string().min(3).max(500).safeParse(field(data, "reason"));
   if (!id.success || !why.success) return { error: "Informe o motivo da correção (3 a 500 caracteres)." };
+  const { data: request } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).maybeSingle();
   const token = randomBytes(24).toString("base64url");
   const { error } = await context.client.rpc("return_store_signup_for_correction", { p_id: id.data, p_reason: why.data, p_token_hash: createHash("sha256").update(token).digest("hex") });
   if (error) return { error: "Não foi possível devolver. Confira se já existe uma revisão em análise." };
   // Keep this form mounted until the operator has copied the single-use correction link.
   const host = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
-  return { link: `${host}/cadastro-loja/${token}` };
+  const link = `${host}/cadastro-loja/${token}`;
+  // The store gets the link and the reason by e-mail; the operator still sees the link to send another way if needed.
+  // The operator unticks the e-mail when the address itself is wrong; the link is then sent another way.
+  if (field(data, "send_email") !== "yes") return { link };
+  const signup = request?.data as { responsible_email?: unknown; name?: unknown; person_type?: unknown } | null;
+  const to = z.email().safeParse(String(signup?.responsible_email ?? "").trim().toLowerCase());
+  if (!to.success) return { link };
+  const storeName = String(signup?.name ?? "sua loja").slice(0, 120);
+  const card = signup?.person_type === "pf" ? "" : " O cartão CNPJ precisa ser anexado outra vez.";
+  after(() => sendCustomerMessage({
+    email: to.data, whatsappText: "", idempotencyKey: `credmaispay-signup-correction-${randomUUID()}`,
+    emailSubject: "Ajuste no cadastro da sua loja", emailTone: "warn",
+    emailText: `A CredMaisPay conferiu o cadastro da loja ${storeName} e precisa de um ajuste.\n\nO que corrigir: ${why.data}\n\nAbra o link abaixo: o formulário já vem com os dados da loja e do endereço. Por segurança, CPF, e-mails e chave Pix precisam ser digitados de novo.${card}\n\n${link}\n\nO link vale por 7 dias e serve para um único envio.`,
+  }));
+  return { link, emailedTo: to.data };
 }
 
 export async function reanalyzeStoreSignup(data: FormData) {

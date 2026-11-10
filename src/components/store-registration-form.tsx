@@ -1,24 +1,26 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Building2, MapPin, Phone, UserRound } from "lucide-react";
+import { Building2, Landmark, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { submitStoreSignup, submitStoreSignupPublic } from "@/app/actions/store-signup";
-import { STORE_SEGMENTS, REGISTRATION_KEYS, validateRegistration, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { PIX_KEY_TYPES, STORE_SEGMENTS, REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationField, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
 /** Self-service signup steps: each one validates only its own fields before moving on. */
-type StepId = "loja" | "responsavel" | "contato" | "documento" | "revisar";
-const STEP_TITLES: Record<StepId, string> = { loja: "Sua loja", responsavel: "Responsável", contato: "Contato e endereço", documento: "Cartão CNPJ", revisar: "Revisar e enviar" };
+type StepId = "loja" | "responsavel" | "contato" | "recebimento" | "documento" | "revisar";
+const STEP_TITLES: Record<StepId, string> = { loja: "Sua loja", responsavel: "Responsável", contato: "Contato e endereço", recebimento: "Recebimento (opcional)", documento: "Cartão CNPJ", revisar: "Revisar e enviar" };
 const STEP_FIELDS: Record<StepId, readonly string[]> = {
   loja: ["person_type", "cnpj", "owner_cpf", "name", "legal_name", "segment", "segment_other", "state_registration", "opening_date", "monthly_revenue"],
   responsavel: ["responsible_name", "responsible_cpf", "responsible_phone", "responsible_email"],
   contato: ["phone", "whatsapp", "email", "website", "postal_code", "address_line", "address_number", "address_complement", "neighborhood", "city", "state"],
+  recebimento: ["payout_pix_key_type", "payout_pix_key"],
   documento: ["cnpj_card"],
   revisar: [],
 };
+const FORM_KEYS = [...REGISTRATION_KEYS, "payout_pix_key", "payout_pix_key_type"] as const;
 const DRAFT_TTL = 24 * 3600_000;
 // Only called from event handlers and timers, never while rendering.
 const draftTime = () => Date.now();
@@ -36,7 +38,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
   const [lookingUp, setLookingUp] = useState(false);
   const [clientErrors, setClientErrors] = useState<RegistrationState["fieldErrors"]>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const steps: StepId[] = ["loja", "responsavel", "contato", ...(personType === "pj" ? ["documento" as const] : []), "revisar"];
+  const steps: StepId[] = ["loja", "responsavel", "contato", "recebimento", ...(personType === "pj" ? ["documento" as const] : []), "revisar"];
   const [stepId, setStepId] = useState<StepId>("loja");
   const stepIndex = Math.max(0, steps.indexOf(stepId));
   const [review, setReview] = useState<RegistrationValues>({});
@@ -52,13 +54,13 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
 
   function readValues(form: HTMLFormElement) {
     const formData = new FormData(form);
-    return Object.fromEntries(REGISTRATION_KEYS.map((key) => {
+    return Object.fromEntries(FORM_KEYS.map((key) => {
       const value = formData.get(key);
       return [key, typeof value === "string" ? value : ""];
     })) as RegistrationValues;
   }
   function formErrors(form: HTMLFormElement, formValues: RegistrationValues) {
-    const errors: Partial<Record<RegistrationKey | "cnpj_card", string>> = { ...validateRegistration(formValues, mode === "create").errors };
+    const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create").errors, ...(selfService ? validatePayoutPix(formValues).errors : {}) };
     if (selfService && !(formValues.responsible_email ?? "").trim()) {
       errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
     }
@@ -170,6 +172,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
     set("neighborhood", info.neighborhood); set("city", info.city); set("state", info.state);
   }
   const error = (key: RegistrationKey) => state.fieldErrors?.[key] ?? clientErrors?.[key];
+  const pixError = (key: "payout_pix_key" | "payout_pix_key_type") => state.fieldErrors?.[key] ?? clientErrors?.[key];
   const mask = (fn: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => { event.currentTarget.value = fn(event.currentTarget.value); };
   const field = (key: RegistrationKey, label: string, props: Record<string, unknown> = {}, format?: (value: string) => string) => <div className="form-field">
     <label htmlFor={`reg-${key}`}>{label}</label>
@@ -186,6 +189,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
     ["Celular e e-mail do responsável", [review.responsible_phone, review.responsible_email].filter(Boolean).join(" · ")],
     ["Contato da loja", [review.phone, review.whatsapp && `WhatsApp ${review.whatsapp}`, review.email].filter(Boolean).join(" · ")],
     ["Endereço", [`${review.address_line ?? ""}, ${review.address_number ?? ""}`, review.address_complement, review.neighborhood, `${review.city ?? ""}/${(review.state ?? "").toUpperCase()}`, review.postal_code].filter(Boolean).join(" · ")],
+    ["Chave Pix para repasses", review.payout_pix_key ? `${PIX_KEY_TYPES[review.payout_pix_key_type ?? ""] ?? ""} · ${review.payout_pix_key}` : "Não informada (combinar depois)"],
   ];
 
   return <form ref={formRef} action={action} onSubmit={validateBeforeSubmit} onInput={saveDraft} onKeyDown={onKeyDown} noValidate={selfService} className={`store-profile-form${selfService ? " signup-wizard" : ""}`} key={JSON.stringify(state.values ?? {})}>
@@ -263,6 +267,17 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
         {field("state", "UF", { required: true, maxLength: 2, placeholder: "SP" })}
       </div>
     </section>
+    {selfService && <section className="detail-card" hidden={hiddenUnless("recebimento")}>
+      <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe os repasses</h2><p>Opcional. Informe a chave Pix da própria loja (ou do titular) para receber as entradas e as parcelas pagas. A CredMaisPay confere antes de liberar; se preferir, deixe em branco e combine depois.</p></div></div>
+      <div className="form-grid">
+        <div className="form-field"><label htmlFor="reg-payout_pix_key_type">Tipo da chave Pix</label>
+          <select id="reg-payout_pix_key_type" name="payout_pix_key_type" defaultValue={values.payout_pix_key_type ?? ""} aria-invalid={pixError("payout_pix_key_type") ? true : undefined} aria-describedby={pixError("payout_pix_key_type") ? "reg-payout_pix_key_type-error" : undefined}><option value="">Sem chave por enquanto</option>{Object.entries(PIX_KEY_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+          {pixError("payout_pix_key_type") && <small id="reg-payout_pix_key_type-error" className="field-error">{pixError("payout_pix_key_type")}</small>}</div>
+        <div className="form-field"><label htmlFor="reg-payout_pix_key">Chave Pix</label>
+          <input id="reg-payout_pix_key" name="payout_pix_key" maxLength={140} autoComplete="off" defaultValue={values.payout_pix_key ?? ""} aria-invalid={pixError("payout_pix_key") ? true : undefined} aria-describedby={pixError("payout_pix_key") ? "reg-payout_pix_key-error" : undefined} />
+          {pixError("payout_pix_key") && <small id="reg-payout_pix_key-error" className="field-error">{pixError("payout_pix_key")}</small>}</div>
+      </div>
+    </section>}
     {selfService && <section className="detail-card signup-review" hidden={hiddenUnless("revisar")}>
       <h2>Confira antes de enviar</h2>
       <dl>{reviewRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}</dl>

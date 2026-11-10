@@ -25,6 +25,7 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
   if (!request) return <div className="page-content"><ErrorNote retry>Não foi possível carregar o cadastro.</ErrorNote></div>;
 
   const data = request.data;
+  const blocks = signupBlocks(data);
   const status = SIGNUP_STATUS[request.status] ?? { label: request.status, tone: "status-review" };
   const hasCard = typeof data.cnpj_card_object_path === "string";
   const storeInactive = (store as { active?: boolean } | null)?.active === false;
@@ -38,12 +39,12 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
     {request.reason && request.status !== "pending" && <p className="status-explainer">{request.status === "needs_correction" ? "Correção pedida" : request.status === "rejected" ? "Motivo da recusa" : "Observação"}: {request.reason}</p>}
 
     <ol className="signup-review-blocks">
-      {signupBlocks(data).map((block, index) => <li key={block.title} className="detail-card">
+      {blocks.map((block, index) => <li key={block.title} className="detail-card">
         <h2><span className="signup-review-step">{index + 1}</span>{block.title}</h2>
         <dl className="signup-review-list">{block.rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </li>)}
       {data.person_type !== "pf" && <li className="detail-card">
-        <h2><span className="signup-review-step">4</span>Cartão CNPJ</h2>
+        <h2><span className="signup-review-step">{blocks.length + 1}</span>Cartão CNPJ</h2>
         {hasCard ? <a className="row-subtle-link" href={`/api/operador/cadastros/${request.id}/cartao-cnpj`} target="_blank" rel="noreferrer">Abrir cartão CNPJ</a> : <p className="status-explainer">Documento não disponível{request.status === "rejected" ? " (excluído após a recusa)" : ""}.</p>}
         <p className="form-microcopy">Confira se razão social, CNPJ e situação batem com o bloco 1. O acesso ao arquivo é registrado.</p>
       </li>}

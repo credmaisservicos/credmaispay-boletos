@@ -33,8 +33,8 @@ export const REGISTRATION_KEYS = [
   "neighborhood", "city", "state",
 ] as const;
 export type RegistrationKey = (typeof REGISTRATION_KEYS)[number];
-export type RegistrationField = RegistrationKey | "cnpj_card";
-export type RegistrationValues = Partial<Record<RegistrationKey, string>>;
+export type RegistrationField = RegistrationKey | "cnpj_card" | "payout_pix_key" | "payout_pix_key_type";
+export type RegistrationValues = Partial<Record<RegistrationKey | "payout_pix_key" | "payout_pix_key_type", string>>;
 export type RegistrationState = { message?: string; fieldErrors?: Partial<Record<RegistrationField, string>>; values?: RegistrationValues };
 
 const digits = (value: string | undefined) => (value ?? "").replace(/\D/g, "");
@@ -95,6 +95,23 @@ export function registrationMissing(store: Partial<StoreRegistrationRow>) {
   const checks: [keyof StoreRegistrationRow, string][] = [["legal_name", pf ? "nome do titular" : "razão social"], ["segment", "tipo de loja"], ["responsible_name", "responsável"], ["responsible_phone", "celular do responsável"], ["phone", "telefone"], ["email", "e-mail"], ["postal_code", "CEP"], ["address_line", "endereço"], ["city", "cidade"], ["state", "UF"]];
   for (const [key, label] of checks) if (!store[key]) missing.push(label);
   return missing;
+}
+
+/** Optional payout Pix key the store informs at signup; the operator confirms it when approving. */
+export const PIX_KEY_TYPES: Record<string, string> = { CNPJ: "CNPJ", CPF: "CPF", EMAIL: "E-mail", PHONE: "Celular", RANDOM: "Chave aleatória" };
+export type PayoutPixValues = { payout_pix_key?: string; payout_pix_key_type?: string };
+export function validatePayoutPix(values: PayoutPixValues) {
+  const key = (values.payout_pix_key ?? "").trim();
+  const type = (values.payout_pix_key_type ?? "").trim();
+  const errors: Partial<Record<keyof PayoutPixValues, string>> = {};
+  if (!key && !type) return { errors, data: null };
+  if (!PIX_KEY_TYPES[type]) { errors.payout_pix_key_type = "Escolha o tipo da chave Pix."; return { errors, data: null }; }
+  const normalized = type === "EMAIL" ? key.toLowerCase() : type === "RANDOM" ? key.toLowerCase() : digits(key);
+  const valid = type === "CNPJ" ? isValidCnpj(normalized) : type === "CPF" ? validCpf(normalized) : type === "EMAIL" ? EMAIL.test(normalized)
+    // Same rule as the Asaas transfer (lib/bank/asaas.ts): mobile with DDD, 11 digits.
+    : type === "PHONE" ? /^\d{11}$/.test(normalized) : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(normalized);
+  if (!valid) { errors.payout_pix_key = `Chave Pix inválida para o tipo ${PIX_KEY_TYPES[type]}.`; return { errors, data: null }; }
+  return { errors, data: { payout_pix_key: normalized, payout_pix_key_type: type } };
 }
 
 /** Form values from a stored row (for editing). */

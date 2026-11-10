@@ -25,7 +25,7 @@ import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; aba?: string; q?: string; pagina?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; pagina?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -106,8 +106,9 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       </nav>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href={`${tabHref("config")}#conta`}>Cadastrar agora</a></div>}
-      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. Falta 1 passo: cadastre a conta de recebimento dos repasses abaixo.</div>}
-      {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses.</div>}
+      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento dos repasses." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento dos repasses</a>.</>}</div>}
+      {query.pix === "erro" && <div className="form-error" role="alert">A chave Pix do cadastro não foi aceita como conta de recebimento. Confira e cadastre em Configurações.</div>}
+      {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses."}</div>}
       {query.convite && !query.criada && <div className="info-banner" role="status">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}

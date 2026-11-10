@@ -10,7 +10,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { REGISTRATION_KEYS, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -71,22 +71,41 @@ async function releaseDocumentReservation(admin: SignupAdminClient, reservationI
 }
 
 /** E-mail to the store's responsible person after the response is sent; a failure never affects the signup or the review. */
-function emailResponsible(email: string, storeName: string, outcome: { received: true } | { rejectedReason: string }) {
+function emailResponsible(email: string, storeName: string, outcome: { received: true; trackingLink: string | null } | { rejectedReason: string }) {
   const received = "received" in outcome;
   after(() => sendCustomerMessage({
     email, whatsappText: "", idempotencyKey: `credmaispay-signup-${received ? "received" : "rejected"}-${randomUUID()}`,
     emailSubject: received ? "Recebemos o cadastro da sua loja" : "Cadastro da loja não aprovado",
     emailTone: received ? "good" : "warn",
     emailText: received
-      ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.\n\nNão precisa enviar o cadastro de novo.`
+      ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.${outcome.trackingLink ? `\n\nAcompanhe a análise por este link: ${outcome.trackingLink}` : ""}\n\nNão precisa enviar o cadastro de novo.`
       : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredMaisPay.`,
   }));
 }
 
-/** Public link of the store signup page (store panel host). */
-function signupUrl(token: string) {
-  const host = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
-  return `${host}/cadastro-loja/${token}`;
+/** Host of the public signup pages (store panel host). */
+function storeHost() {
+  return process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
+}
+function signupUrl(token: string) { return `${storeHost()}/cadastro-loja/${token}`; }
+
+/** Attaches a tracking token to the submission just made; the owner follows the review with it. Null when unavailable. */
+async function attachTrackingToken(requestId: unknown) {
+  if (typeof requestId !== "string") return null;
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+  const token = randomBytes(24).toString("base64url");
+  try {
+    const { error } = await admin.rpc("attach_store_signup_status_token", { p_request_id: requestId, p_token_hash: createHash("sha256").update(token, "utf8").digest("hex") });
+    return error ? null : token;
+  } catch { return null; }
+}
+
+/** Optional payout Pix key; returns the field errors or the values to keep with the signup. */
+function readPayoutPix(formData: FormData) {
+  const read = (key: string) => { const item = formData.get(key); return typeof item === "string" ? item.trim().slice(0, 140) : ""; };
+  const raw = { payout_pix_key: read("payout_pix_key"), payout_pix_key_type: read("payout_pix_key_type") };
+  return { raw, ...validatePayoutPix(raw) };
 }
 
 export type InviteState = { link?: string; label?: string; error?: string };
@@ -118,14 +137,15 @@ export async function revokeStoreSignupInvite(formData: FormData) {
 /** Public: the store sends its registration through the link (the database checks the link and marks it used). */
 export async function submitStoreSignup(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
   const token = String(formData.get("token") ?? "");
-  const values: RegistrationValues = Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; }));
+  const pix = readPayoutPix(formData);
+  const values: RegistrationValues = { ...Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; })), ...pix.raw };
   if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredMaisPay.", values };
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
   const { ok, errors, data } = validateRegistration(values, false);
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) (errors as Record<string, string>).responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
-  if (!ok || !email.success) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
-  const signupData = { ...data, responsible_email: email.data };
+  if (!ok || !email.success || !pix.data && Object.keys(pix.errors).length) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
+  const signupData = { ...data, responsible_email: email.data, ...(pix.data ?? {}) };
   const client = await createSupabaseServerClient();
   if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
   if ((values.person_type ?? "pj") === "pj") {
@@ -166,10 +186,12 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
     }
   }
   let errorMessage = "";
+  let requestId: unknown = null;
   let submissionUnconfirmed = false;
   try {
-    const { error } = await client.rpc("submit_store_signup", { p_token: token, p_data: { ...data, responsible_email: email.data, cnpj_card_object_path: prepared.card?.path ?? "" } });
+    const { data: id, error } = await client.rpc("submit_store_signup", { p_token: token, p_data: { ...signupData, cnpj_card_object_path: prepared.card?.path ?? "" } });
     errorMessage = error?.message ?? "";
+    requestId = id;
   } catch { submissionUnconfirmed = true; }
   if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
   if (errorMessage) {
@@ -178,27 +200,30 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.", values };
   }
-  emailResponsible(email.data, signupData.name, { received: true });
-  redirect(`/cadastro-loja/${token}?enviado=1`);
+  // The single-use link was just accepted, so the server may attach the tracking token with the admin key.
+  const tracking = await attachTrackingToken(requestId);
+  emailResponsible(email.data, signupData.name, { received: true, trackingLink: tracking ? `${storeHost()}/cadastro-loja/acompanhar/${tracking}` : null });
+  redirect(tracking ? `/cadastro-loja/acompanhar/${tracking}?enviado=1` : `/cadastro-loja/${token}?enviado=1`);
 }
 
 /** Public: "Cadastre sua loja" on the site. Same review queue, no invite; the database limits signups per IP. */
 export async function submitStoreSignupPublic(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
-  const values: RegistrationValues = Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; }));
+  const pix = readPayoutPix(formData);
+  const values: RegistrationValues = { ...Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; })), ...pix.raw };
   // Honeypot: a hidden field people never see; bots that fill it get the normal success page and nothing is saved.
   if (String(formData.get("company_site") ?? "").trim()) redirect("/cadastro-loja?enviado=1");
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
   const { ok, errors, data } = validateRegistration(values, false);
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
-  if (!ok || !email.success) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
+  if (!ok || !email.success || !pix.data && Object.keys(pix.errors).length) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
   const config = getServerSupabaseConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
   const requestHeaders = await headers();
   const ip = requestHeaders.get("cf-connecting-ip") ?? requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const ipHash = createHmac("sha256", config.secretKey).update(`store-signup:${ip}`, "utf8").digest("hex");
-  const signupData = { ...data, responsible_email: email.data };
+  const signupData = { ...data, responsible_email: email.data, ...(pix.data ?? {}) };
   const prepared = await prepareCnpjCard(formData, values.person_type ?? "pj");
   if (prepared.error) return { message: "Confira o documento anexado.", fieldErrors: { cnpj_card: prepared.error }, values };
   let reservationId: string | null = null;
@@ -222,12 +247,14 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
     return { message: "Não foi possível salvar o cartão CNPJ. Tente novamente.", values };
   }
   let errorMessage = "";
+  let requestId: unknown = null;
   let submissionUnconfirmed = false;
   try {
-    const { error } = await admin.rpc("submit_store_signup_public", {
+    const { data: id, error } = await admin.rpc("submit_store_signup_public", {
       p_data: { ...signupData, cnpj_card_object_path: prepared.card?.path ?? "" }, p_reservation_id: reservationId,
     });
     errorMessage = error?.message ?? "";
+    requestId = id;
   } catch { submissionUnconfirmed = true; }
   if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
   if (errorMessage) {
@@ -237,8 +264,9 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.";
     return { message, values };
   }
-  emailResponsible(email.data, signupData.name, { received: true });
-  redirect("/cadastro-loja?enviado=1");
+  const tracking = await attachTrackingToken(requestId);
+  emailResponsible(email.data, signupData.name, { received: true, trackingLink: tracking ? `${storeHost()}/cadastro-loja/acompanhar/${tracking}` : null });
+  redirect(tracking ? `/cadastro-loja/acompanhar/${tracking}?enviado=1` : "/cadastro-loja?enviado=1");
 }
 
 const DB_MESSAGES: Record<string, string> = {
@@ -266,19 +294,28 @@ export async function approveStoreSignup(formData: FormData) {
   revalidatePath("/operador/lojas");
   revalidatePath("/operador/lojas/cadastros");
 
+  // The payout Pix key the store informed was shown to the admin in the review; approving confirms it.
+  const signup = request?.data as { responsible_email?: string; payout_pix_key?: string; payout_pix_key_type?: string } | null;
+  const pix = validatePayoutPix({ payout_pix_key: signup?.payout_pix_key, payout_pix_key_type: signup?.payout_pix_key_type }).data;
+  let created = `/operador/lojas/${storeId}?criada=1`;
+  if (pix) {
+    const { error: pixError } = await context.client.rpc("set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pix.payout_pix_key, p_pix_key_type: pix.payout_pix_key_type });
+    created += pixError ? "&pix=erro" : "&pix=1";
+  }
+
   // Store created; now the access for its responsible person (the admin key only invites, after the role check above).
-  const email = z.email().safeParse(String((request?.data as { responsible_email?: string } | null)?.responsible_email ?? "").trim().toLowerCase());
+  const email = z.email().safeParse(String(signup?.responsible_email ?? "").trim().toLowerCase());
   const admin = createSupabaseAdminClient();
-  if (!email.success || !admin) redirect(`/operador/lojas/${storeId}?criada=1&erro=convite`);
+  if (!email.success || !admin) redirect(`${created}&erro=convite`);
   const invited = await findOrInviteUser(admin, email.data, "store");
-  if (!invited.ok) redirect(`/operador/lojas/${storeId}?criada=1&erro=${invited.reason === "email" ? "email" : "convite"}`);
+  if (!invited.ok) redirect(`${created}&erro=${invited.reason === "email" ? "email" : "convite"}`);
   if (invited.existing) {
     const { data: membership } = await context.client.from("user_memberships").select("store_id, role").eq("user_id", invited.userId).maybeSingle();
-    if (membership && (membership.role === "operator" || membership.store_id !== storeId)) redirect(`/operador/lojas/${storeId}?criada=1&erro=outra-loja`);
+    if (membership && (membership.role === "operator" || membership.store_id !== storeId)) redirect(`${created}&erro=outra-loja`);
   }
   const { error: memberError } = await context.client.rpc("assign_store_membership", { p_user_id: invited.userId, p_store_id: storeId, p_role: "store_admin" });
-  if (memberError) redirect(`/operador/lojas/${storeId}?criada=1&erro=convite`);
-  redirect(`/operador/lojas/${storeId}?criada=1&convite=1`);
+  if (memberError) redirect(`${created}&erro=convite`);
+  redirect(`${created}&convite=1`);
 }
 
 export async function rejectStoreSignup(formData: FormData) {

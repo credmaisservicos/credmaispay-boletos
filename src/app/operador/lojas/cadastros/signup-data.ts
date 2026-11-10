@@ -1,4 +1,4 @@
-import { STORE_SEGMENTS } from "@/lib/store/registration";
+import { PIX_KEY_TYPES, STORE_SEGMENTS } from "@/lib/store/registration";
 import { maskPhone } from "@/lib/ui/masks";
 
 export type SignupData = Record<string, string | number | null | undefined>;
@@ -33,5 +33,6 @@ export function signupBlocks(data: SignupData): { title: string; rows: [string, 
       ["Endereço", [text(data.address_line) && `${text(data.address_line)}, ${text(data.address_number)}`, text(data.address_complement), text(data.neighborhood), text(data.city) && `${text(data.city)}/${text(data.state)}`, text(data.postal_code)].filter(Boolean).join(" · ")],
     ] },
   ];
+  if (text(data.payout_pix_key)) blocks.push({ title: "Recebimento dos repasses", rows: [["Tipo da chave Pix", PIX_KEY_TYPES[text(data.payout_pix_key_type)] ?? text(data.payout_pix_key_type)], ["Chave Pix", text(data.payout_pix_key)], ["Ao aprovar", "Esta chave vira a conta de recebimento da loja. Confira se é da própria loja ou do titular."]] });
   return blocks.map((block) => ({ ...block, rows: block.rows.filter(([, value]) => value) }));
 }
