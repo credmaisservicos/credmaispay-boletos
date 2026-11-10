@@ -44,6 +44,25 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_analysis_queue" && scope === null) {
+    const OPEN = ["submitted", "in_review", "needs_information"];
+    const tests: Record<string, (row: Row) => boolean> = { "na-loja": (row) => Boolean(row.customer_waiting) && row.status === "submitted", aguardando: (row) => row.status === "submitted", "em-analise": (row) => row.status === "in_review", informacao: (row) => row.status === "needs_information" };
+    const query = String(args.p_query ?? "").trim().toLocaleLowerCase("pt-BR");
+    const open = table("applications").filter((row) => OPEN.includes(String(row.status))).map((row): Row => ({
+      ...row, customer_name: table("customers").find((customer) => customer.id === row.customer_id)?.full_name ?? "Cliente",
+      store_name: table("stores").find((store) => store.id === row.store_id)?.name ?? "Loja", assigned_to: null, recommendation: null, late: false,
+    }));
+    const order = String(args.p_order ?? "espera");
+    const matching = open.filter((row) => (!query || `${row.customer_name} ${row.protocol} ${row.store_name}`.toLocaleLowerCase("pt-BR").includes(query)) && (!args.p_store || row.store_id === args.p_store))
+      .sort((a, b) => order === "maior" ? Number(b.proposed_sale_amount_cents) - Number(a.proposed_sale_amount_cents) : order === "menor" ? Number(a.proposed_sale_amount_cents) - Number(b.proposed_sale_amount_cents)
+        : order === "recentes" ? String(b.submitted_at ?? b.created_at).localeCompare(String(a.submitted_at ?? a.created_at)) : Number(Boolean(b.customer_waiting)) - Number(Boolean(a.customer_waiting)) || String(a.submitted_at ?? a.created_at).localeCompare(String(b.submitted_at ?? b.created_at)));
+    const filtered = matching.filter(tests[String(args.p_filter)] ?? (() => true));
+    const size = 50, pages = Math.max(1, Math.ceil(filtered.length / size)), page = Math.min(pages, Math.max(1, Number(args.p_page) || 1));
+    const counts = Object.fromEntries(Object.entries(tests).map(([key, test]) => [key, matching.filter(test).length]));
+    return { data: { items: filtered.slice((page - 1) * size, page * size), count: filtered.length, page, page_count: pages, total_open: open.length, late_count: 0, late_waiting_count: 0,
+      waiting_count: open.filter(tests["na-loja"]).length, counts: { todos: matching.length, ...counts }, open_counts: { todos: open.length, ...Object.fromEntries(Object.entries(tests).map(([key, test]) => [key, open.filter(test).length])) } } };
+  }
+
   if (name === "operator_team" && scope === null) {
     return { data: table("user_memberships").filter((row) => row.role === "operator").map((row, index) => ({
       ...row, email: index === 0 ? "administrador@exemplo.com.br" : `operador${index}@exemplo.com.br`,
