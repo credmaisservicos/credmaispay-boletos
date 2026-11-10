@@ -6,9 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { OPERATOR_PAYOUT_FILTERS, operatorPayoutConditions, payoutSearchSaleIds, readOperatorPayoutFilters } from "@/lib/operator/payouts";
-import { selectByIds } from "@/lib/queries/batch";
-import { loadSaleContexts } from "@/lib/queries/billing";
+import { OPERATOR_PAYOUT_FILTERS, loadOperatorPayoutPage, readOperatorPayoutFilters } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
 const ERROR_LABELS: Record<string, string> = {
@@ -39,33 +37,17 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const filters = readOperatorPayoutFilters(params, count("failed") ? OPERATOR_PAYOUT_FILTERS[0] : OPERATOR_PAYOUT_FILTERS[1]);
   const { filter } = filters;
 
-  // Filters and pages of 100 in the database (no 500-row cap).
-  const PAGE = 100;
-  const page = Math.max(1, Number(params.pagina) || 1);
-  const saleIds = await payoutSearchSaleIds(client, filters.q);
-  const conditions = operatorPayoutConditions(filters, saleIds);
-  let query = client.from("store_payouts").select("id, store_id, sale_id, source, installment_id, amount_cents, status, attempts, last_error_code, created_at, processing_started_at, completed_at", { count: "exact" });
-  for (const [column, value] of conditions.eq) query = query.eq(column, value);
-  if (conditions.from) query = query.gte("created_at", conditions.from);
-  if (conditions.to) query = query.lte("created_at", conditions.to);
-  if (conditions.saleIds) query = query.in("sale_id", conditions.saleIds);
-  const [{ data, error, count: total0 }, { data: storeOptions }] = await Promise.all([
-    query.order("created_at", { ascending: filter.status === "pending" }).order("id").range((page - 1) * PAGE, page * PAGE - 1),
+  const [{ rows: payouts, error, count: total, page }, { data: storeOptions }] = await Promise.all([
+    loadOperatorPayoutPage(client, filters, Math.max(1, Math.min(1000000, Math.floor(Number(params.pagina) || 1)))),
     client.from("stores").select("id, name").order("name").limit(1000),
   ]);
-  const payouts = data ?? [];
-  const total = total0 ?? payouts.length;
+  const PAGE = 100;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const search = (extra: Record<string, string>) => { const result = new URLSearchParams({ filtro: filter.key }); for (const [key, value] of Object.entries({ loja: filters.store, de: filters.from, ate: filters.to, q: filters.q })) if (value) result.set(key, value); for (const [key, value] of Object.entries(extra)) { if (value) result.set(key, value); else result.delete(key); } return result; };
   const hrefFor = (extra: Record<string, string>) => `/operador/repasses?${search(extra)}`;
   const filtered = Boolean(filters.store || filters.from || filters.to || filters.q);
-  const [sales, { data: stores }, { data: installments }] = await Promise.all([
-    loadSaleContexts(client, payouts.map((payout) => payout.sale_id)),
-    selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", payouts.map((payout) => payout.store_id)),
-    selectByIds<{ id: string; installment_number: number }>(client, "installments", "id, installment_number", payouts.flatMap((payout) => payout.installment_id ? [payout.installment_id] : [])),
-  ]);
-  const storeById = new Map(stores.map((store) => [store.id, store]));
-  const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
+  const sales = new Map(payouts.filter(row => row.application_id).map(row => [row.sale_id, { applicationId: row.application_id!, customerName: row.customer_name ?? "Cliente", protocol: row.protocol ?? "" }]));
+  const storeById = new Map(payouts.map(row => [row.store_id, { name: row.store_name, payout_method: row.payout_method }]));
   // Read once per request: this page is dynamic and shows the state at the time of the visit.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -120,7 +102,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           return <tr key={payout.id} className={hours >= 1 ? "is-stuck" : undefined}>
             <td><Link href={`/operador/lojas/${payout.store_id}`} className="row-title">{store?.name ?? "Loja"}</Link>{!store?.payout_method && <small className="text-[var(--bad)]">Sem conta de recebimento</small>}</td>
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(payout.installment_id ?? "") ?? ""}`}</td>
+            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`}</td>
             <td className="is-money font-bold">{formatCents(payout.amount_cents)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{payout.attempts} tentativa(s)</small>{hours >= 1 && <small className="stuck-note">parado há {hours} h</small>}</td>
             <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? `Erro do banco: ${payout.last_error_code}. Confira o extrato e fale com o suporte.` : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : hours >= 1 ? "Confira o extrato do banco antes de reconsultar" : "—"}</td>
@@ -129,7 +111,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </tr>;
         })}</tbody>
       </table></div>}
-      {pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={hrefFor({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={hrefFor({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
+      {!error && pages > 1 && <nav className="audit-pager" aria-label="Páginas">{page > 1 ? <Link className="button-secondary" href={hrefFor({ pagina: String(page - 1) })}>Anterior</Link> : <span />}<span>Página {page} de {pages}</span>{page < pages ? <Link className="button-secondary" href={hrefFor({ pagina: String(page + 1) })}>Próxima</Link> : <span />}</nav>}
     </section>
     <p className="page-footnote">Se estiver “Em processamento” há muito tempo, confira o extrato do banco antes de reenviar. O reenvio nunca paga em dobro. Exceções de dinheiro ficam na <Link className="table-link" href="/operador/conciliacao">Conciliação</Link>.</p>
   </div>;

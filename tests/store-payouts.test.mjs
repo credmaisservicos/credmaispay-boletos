@@ -3,120 +3,78 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
-
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => name === "server-only" ? {} : overrides[name] ?? require(name), module, module.exports);
   return module.exports;
 }
-const batch = load("../src/lib/queries/batch.ts");
-const payouts = load("../src/lib/queries/payouts.ts", {
-  "@/lib/queries/applications": { searchTerm: raw => ({ text: raw, digits: raw.replace(/\D/g, "") }) },
-  "@/lib/queries/batch": batch,
-  "@/lib/store/list-filters": { storeFilterDay: value => value },
-});
-
-function database(tables, failedTable) {
+const queryText = (value, limit = 100) => typeof value === "string" ? value.trim().slice(0, limit) : "";
+const { searchTerm } = load("../src/lib/queries/applications.ts", { "@/lib/queries/batch": {} });
+const payouts = load("../src/lib/queries/payouts.ts", { "@/lib/queries/applications": { searchTerm }, "@/lib/store/list-filters": { storeFilterDay: value => value } });
+const operator = load("../src/lib/operator/payouts.ts", { "@/lib/ui/search-params.mjs": { queryText }, "@/lib/queries/payouts": payouts, "@/lib/store/list-filters": { storeFilterDay: value => value } });
+const payload = (overrides = {}) => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [], ...overrides });
+function database(result = { data: payload(), error: null }) {
   const calls = [];
-  return { calls, from(table) {
-    const call = { table, filters: [], orders: [] }; calls.push(call);
-    const query = {
-      select(_columns, options) { call.options = options; return this; },
-      eq(column, value) { call.filters.push([column, "eq", value]); return this; },
-      in(column, value) { call.filters.push([column, "in", value]); return this; },
-      or(value) { call.or = value; return this; },
-      ilike(column, value) { call.filters.push([column, "ilike", value]); return this; },
-      gte(column, value) { call.filters.push([column, "gte", value]); return this; },
-      lte(column, value) { call.filters.push([column, "lte", value]); return this; },
-      order(column, options) { call.orders.push([column, options]); return this; },
-      range(from, to) { call.range = [from, to]; return this; },
-      limit(value) { call.limit = value; return this; },
-      then(resolve, reject) {
-        if (table === failedTable) return Promise.resolve({ data: null, error: { message: "unavailable", code: "XX000" }, count: null }).then(resolve, reject);
-        let rows = tables[table] ?? [];
-        for (const [column, op, value] of call.filters) {
-          if (op === "eq") rows = rows.filter(row => row[column] === value);
-          if (op === "in") rows = rows.filter(row => value.includes(row[column]));
-          if (op === "ilike") rows = rows.filter(row => String(row[column]).includes(value.replaceAll("%", "")));
-        }
-        rows = [...rows].sort((a, b) => {
-          for (const [column, options] of call.orders) {
-            const diff = String(a[column]).localeCompare(String(b[column]));
-            if (diff) return options?.ascending === false ? -diff : diff;
-          }
-          return 0;
-        });
-        const count = rows.length;
-        const [from, to] = call.range ?? [0, (call.limit ?? 1000) - 1];
-        return Promise.resolve({ data: rows.slice(from, to + 1), error: null, count }).then(resolve, reject);
-      },
-    };
-    return query;
-  } };
+  return { calls, from() { throw Error("No UUID lookup or IN query may be issued"); }, async rpc(name, args) { calls.push({ name, args }); return result; } };
 }
 
-for (const table of ["customers", "applications", "sales"]) {
-  test(`payout search propagates ${table} failure instead of no matches`, async () => {
-    const client = database({ customers: [{ id: "customer", store_id: "store" }], applications: [{ id: "application", store_id: "store", customer_id: "customer", status: "sale_completed", protocol: "term" }], sales: [{ id: "sale", store_id: "store", application_id: "application" }] }, table);
-    const result = await payouts.findPayoutSaleIds(client, "store", "term");
-    assert.ok(result.error);
-    assert.equal(result.saleIds, null);
-  });
-}
-
-test("payout search reads every customer and protocol match, with store isolation and small ID batches", async () => {
-  const customers = Array.from({ length: 1205 }, (_, i) => ({ id: `c${i}`, store_id: "store" }));
-  const applications = customers.map((customer, i) => ({ id: `a${i}`, store_id: "store", customer_id: customer.id, status: "sale_completed", protocol: "other" }));
-  applications.push(...Array.from({ length: 1205 }, (_, i) => ({ id: `protocol${i}`, store_id: "store", customer_id: "outside", status: "sale_completed", protocol: "term" })));
-  const sales = applications.map(app => ({ id: `sale-${app.id}`, store_id: "store", application_id: app.id }));
-  const client = database({ customers, applications, sales: [...sales, { id: "foreign", store_id: "other", application_id: "a0" }] });
-  const result = await payouts.findPayoutSaleIds(client, "store", "term");
-  assert.equal(result.error, null);
-  assert.equal(result.saleIds.length, 2410);
-  assert.ok(result.saleIds.includes("sale-a1204"));
-  assert.ok(result.saleIds.includes("sale-protocol1204"));
-  assert.ok(!result.saleIds.includes("foreign"));
-  assert.ok(client.calls.every(call => call.filters.some(([column, op, value]) => column === "store_id" && op === "eq" && value === "store")));
-  assert.ok(client.calls.every(call => call.filters.every(([, op, value]) => op !== "in" || value.length <= 100)));
+test("store search uses one RPC and never sends store/browser IDs or matching UUID lists", async () => {
+  const client = database({ data: payload({ rows: Array.from({ length: 50 }, (_, i) => ({ id: `p-${i}` })), count: 1205, page: 21, amount_cents: 120500 }), error: null });
+  const result = await payouts.loadStorePayoutPage(client, payouts.readPayoutFilters({ status: "concluidos", origem: "entrada", de: "2026-11-01", ate: "2026-11-10" }), 21, "Maria");
+  assert.equal(result.count, 1205); assert.equal(result.rows.length, 50); assert.equal(result.page, 21); assert.equal(result.amount_cents, 120500);
+  assert.equal(client.calls.length, 1); assert.equal(client.calls[0].name, "store_payout_page");
+  assert.deepEqual(client.calls[0].args, { p_page: 21, p_query: "Maria", p_statuses: ["completed"], p_source: "entry", p_from: "2026-11-01", p_to: "2026-11-10", p_export: false });
+  assert.equal(JSON.stringify(client.calls[0].args).includes("sale_ids"), false);
 });
 
-test("database pagination reaches payouts after 500 and keeps exact count and stable order", async () => {
-  const rows = Array.from({ length: 675 }, (_, i) => ({ id: String(999 - i).padStart(4, "0"), store_id: "store", status: "completed", source: "entry" }));
-  const client = database({ store_payouts: rows });
-  const result = await payouts.loadStorePayoutPage(client, "store", payouts.readPayoutFilters({ status: "concluidos", origem: "entrada", de: "2026-11-01", ate: "2026-11-10" }), 12);
-  assert.equal(result.count, 675);
-  assert.equal(result.rows.length, 50);
-  assert.equal(result.rows[0].id, "0449");
-  assert.equal(result.page, 12);
-  assert.deepEqual(client.calls[0].range, [550, 599]);
-  assert.deepEqual(client.calls[0].orders.map(([column]) => column), ["created_at", "id"]);
-  assert.equal(client.calls[0].options.count, "exact");
-  assert.ok(client.calls[0].filters.some(([column, op, value]) => column === "created_at" && op === "gte" && value === "2026-11-01T00:00:00-03:00"));
+test("RPC failure or malformed response is recoverable and never a successful empty/partial export", async () => {
+  const failed = await payouts.loadStorePayoutPage(database({ data: null, error: { code: "42501", message: "denied" } }), payouts.readPayoutFilters({}), 1, "Maria");
+  assert.equal(failed.error.code, "42501");
+  const invalid = await payouts.loadStorePayouts(database({ data: payload({ count: 1205, rows: [{ id: "only-one" }] }), error: null }), payouts.readPayoutFilters({}), "Maria");
+  assert.ok(invalid.error); assert.equal(invalid.rows.length, 0);
+  const missing = await payouts.loadStorePayoutPage(database({ data: null, error: null }), payouts.readPayoutFilters({}), 1);
+  assert.ok(missing.error);
 });
 
-test("out of range payout page reloads the last real page", async () => {
-  const client = database({ store_payouts: Array.from({ length: 675 }, (_, i) => ({ id: String(i), store_id: "store" })) });
-  const result = await payouts.loadStorePayoutPage(client, "store", payouts.readPayoutFilters({}), 999);
-  assert.equal(result.page, 14);
-  assert.equal(result.rows.length, 25);
+test("CSV uses the same scalar search/status/date filters and explicit export mode", async () => {
+  const client = database();
+  await payouts.loadStorePayouts(client, payouts.readPayoutFilters({ status: "receber", origem: "acordo" }), "123.456");
+  assert.deepEqual(client.calls[0].args.p_statuses, ["pending", "processing"]); assert.equal(client.calls[0].args.p_source, "agreement"); assert.equal(client.calls[0].args.p_export, true);
+  assert.equal(client.calls[0].args.p_query, "123 456");
 });
 
-test("payout export refuses failed search and never produces an empty CSV", async () => {
-  let loaded = false;
+test("operator RPC keeps native operator scope, optional store filter, pending tab and CSV parity", async () => {
+  const client = database({ data: payload({ page: 12, count: 1205 }), error: null });
+  const filters = operator.readOperatorPayoutFilters({ filtro: "pendentes", loja: "11111111-1111-4111-8111-111111111111", de: "2026-11-01", q: "Maria" });
+  await operator.loadOperatorPayoutPage(client, filters, 12);
+  await operator.loadOperatorPayoutPage(client, filters, 1, true);
+  assert.equal(client.calls[0].name, "operator_payout_page"); assert.equal(client.calls[0].args.p_store_id, filters.store); assert.deepEqual(client.calls[0].args.p_statuses, ["pending"]);
+  assert.deepEqual({ ...client.calls[0].args, p_page: 1, p_export: true }, client.calls[1].args);
+});
+
+function storeExport(result, canFinance = true, blockedError = null) {
+  const calls = [];
   const { GET } = load("../src/app/loja/repasses/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "store" }, client: { rpc: async () => ({ data: false, error: null }) } }) },
-    "@/lib/store/permissions": { storeCan: () => true },
-    "@/lib/queries/batch": batch,
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
-    "@/lib/queries/payouts": { ...payouts, findPayoutSaleIds: async () => ({ saleIds: null, error: { message: "unavailable" } }), loadStorePayouts: async () => { loaded = true; return { rows: [], error: null }; } },
-    "@/lib/ui/labels": { PAYOUT_STATUS: {} },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: false, error: blockedError }; } } }) },
+    "@/lib/store/permissions": { storeCan: () => canFinance },
+    "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
+    "@/lib/ui/labels": { PAYOUT_STATUS: { completed: { label: "Concluído" } } },
   });
-  const response = await GET(new Request("https://example.test/loja/repasses/exportar?q=term"));
-  assert.equal(response.status, 503);
-  assert.equal(loaded, false);
+  return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };
+}
+test("CSV denies seller, fails closed on access errors and rejects oversize without attachment", async () => {
+  const denied = storeExport({}, false); assert.equal((await denied.run()).status, 403); assert.equal(denied.calls.length, 0);
+  const accessFailed = storeExport({}, true, { code: "XX000" }); assert.equal((await accessFailed.run()).status, 503); assert.equal(accessFailed.calls.length, 1);
+  const oversized = storeExport({ rows: [], error: { code: "54000" } }); const response = await oversized.run();
+  assert.equal(response.status, 413); assert.equal(response.headers.get("content-disposition"), null);
+  const failed = await storeExport({ rows: [], error: { code: "XX000" } }).run(); assert.equal(failed.status, 503);
+});
+test("store CSV retains exact columns, native customer labels and values from joined RPC rows", async () => {
+  const response = await storeExport({ error: null, rows: [{ id: "p", sale_id: "s", customer_name: "Maria", protocol: "CP-1", source: "installment", installment_number: 3, gross_cents: 10000, commission_cents: 500, amount_cents: 9500, status: "completed", created_at: "2026-11-10T12:00:00Z", completed_at: "2026-11-10T13:00:00Z" }] }).run();
+  assert.equal(response.status, 200); const body = await response.text();
+  assert.match(body, /Cliente;Protocolo;Origem;Valor bruto/); assert.match(body, /Maria;CP-1;Parcela 3;100,00;5,00;95,00;Concluído/);
 });
 
 function nodes(tree, predicate) {
@@ -124,40 +82,54 @@ function nodes(tree, predicate) {
   if (!tree || typeof tree !== "object") return [];
   return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
 }
-
-test("store page preserves filters and real totals after page ten, and search failure is recoverable", async () => {
-  let failSearch = false, loads = 0;
+test("store page preserves filters after page ten and does not display false empty results on RPC failure", async () => {
+  let fail = false;
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
   const page = load("../src/app/loja/repasses/page.tsx", new Proxy({
-    "@/lib/ui/search-params.mjs": { queryText: value => value ?? "" },
-    "@/lib/store/list-filters": { storeListPage: value => Number(value) || 1 },
-    "next/link": { __esModule: true, default: "Link" },
+    "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": { storeListPage: value => Number(value) || 1 }, "next/link": { __esModule: true, default: "Link" },
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, STORE_PAYOUT_STATUS: {} },
-    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "store", client: {
-      from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }),
-      rpc: async name => ({ data: name === "payout_summary" ? [] : [{ filter_count: 675, filter_cents: 12000 }], error: null }),
-    } }) },
-    "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
-    "@/lib/queries/payouts": { ...payouts,
-      findPayoutSaleIds: async () => failSearch ? { saleIds: null, error: { message: "unavailable" } } : { saleIds: ["sale"], error: null },
-      loadStorePayoutPage: async (_client, _store, _filters, at) => { loads++; return { rows: [], count: 675, page: at, error: null }; },
-    },
+    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
+    "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
   }, { get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; } })).default;
   const tree = await page({ searchParams: Promise.resolve({ q: "Maria", status: "concluidos", origem: "entrada", pagina: "12" }) });
-  const pager = nodes(tree, node => node.type === "ListPagination")[0];
-  assert.equal(pager.props.count, 675);
-  assert.equal(pager.props.page, 12);
-  const next = new URL(pager.props.href(13), "https://example.test");
-  assert.equal(next.searchParams.get("q"), "Maria");
-  assert.equal(next.searchParams.get("status"), "concluidos");
-  assert.equal(next.searchParams.get("origem"), "entrada");
-  assert.equal(next.searchParams.get("pagina"), "13");
-  failSearch = true;
-  const failed = await page({ searchParams: Promise.resolve({ q: "Maria" }) });
-  assert.equal(loads, 1);
-  assert.equal(nodes(failed, node => node.type === "ListPagination").length, 0);
-  assert.equal(nodes(failed, node => node.type === "StoreResultSummary").length, 0);
-  assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length);
-  assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);
+  const pager = nodes(tree, node => node.type === "ListPagination")[0]; assert.equal(pager.props.count, 675); assert.equal(pager.props.page, 12);
+  const next = new URL(pager.props.href(13), "https://example.test"); assert.equal(next.searchParams.get("q"), "Maria"); assert.equal(next.searchParams.get("status"), "concluidos"); assert.equal(next.searchParams.get("origem"), "entrada"); assert.equal(next.searchParams.get("pagina"), "13");
+  fail = true; const failed = await page({ searchParams: Promise.resolve({ q: "Maria" }) });
+  assert.equal(nodes(failed, node => node.type === "ListPagination").length, 0); assert.equal(nodes(failed, node => node.type === "StoreResultSummary").length, 0);
+  assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length); assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);
+});
+
+test("operator CSV retains read access, native context columns and rejects oversize instead of partial data", async () => {
+  const row = { store_name: "Loja A", customer_name: "Maria", protocol: "CP-1", source: "entry", amount_cents: 9500, status: "completed", attempts: 2, last_error_code: null, provider_transfer_id: "native-transfer", created_at: "2026-11-10T12:00:00Z", completed_at: "2026-11-10T13:00:00Z" };
+  let denied = false, oversized = false, loaded = 0;
+  const { GET } = load("../src/app/operador/repasses/exportar/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: denied ? "store_admin" : "operator", operator_role: "analyst" }, client: {} }) },
+    "@/lib/operator/payouts": { ...operator, loadOperatorPayoutPage: async (_client, filters, page, exportMode) => {
+      loaded++; assert.equal(exportMode, true); assert.equal(page, 1); assert.equal(filters.q, "Maria");
+      return oversized ? { rows: [], error: { code: "54000" } } : { rows: [row], error: null };
+    } },
+    "@/lib/csv": load("../src/lib/csv.ts"), "@/lib/ui/labels": { PAYOUT_STATUS: { completed: { label: "Concluído" } } },
+  });
+  const response = await GET(new Request("https://example.test/operador/repasses/exportar?q=Maria"));
+  assert.equal(response.status, 200); const body = await response.text(); assert.match(body, /Loja A;Maria;CP-1;Entrada;95,00;Concluído;2;;native-transfer/);
+  oversized = true; const failed = await GET(new Request("https://example.test/operador/repasses/exportar?q=Maria")); assert.equal(failed.status, 413); assert.equal(failed.headers.get("content-disposition"), null);
+  denied = true; assert.equal((await GET(new Request("https://example.test/operador/repasses/exportar?q=Maria"))).status, 403); assert.equal(loaded, 2);
+});
+
+test("preview RPC search joins all 1205 matches before paging and shares exact export totals", () => {
+  const customers = [{ id: "c", store_id: "own", full_name: "Maria", cpf: "12345678901" }, { id: "other", store_id: "other", full_name: "Maria", cpf: "12345678902" }];
+  const applications = Array.from({ length: 1205 }, (_, i) => ({ id: `a${i}`, store_id: "own", customer_id: "c", protocol: `CP-${i}` }));
+  applications.push({ id: "foreign", store_id: "other", customer_id: "other", protocol: "CP-foreign" });
+  const sales = applications.map(app => ({ id: app.id, store_id: app.store_id, application_id: app.id }));
+  const ledger = applications.map((app, i) => ({ id: String(i).padStart(4, "0"), store_id: app.store_id, sale_id: app.id, source: "entry", gross_cents: 1000, commission_cents: 50, amount_cents: 950, status: "pending", attempts: 0, created_at: "2026-11-10T12:00:00Z", provider_transfer_id: "operator-only" }));
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_payouts: ledger, stores: [{ id: "own", name: "Loja A", payout_method: "pix" }] } } });
+  const page = previewRpc("store_payout_page", { p_page: 21, p_query: "Maria" }, "own").data;
+  const csv = previewRpc("store_payout_page", { p_query: "Maria", p_export: true }, "own").data;
+  assert.equal(page.count, 1205); assert.equal(page.rows.length, 50); assert.equal(csv.rows.length, 1205); assert.equal(page.amount_cents, 1144750); assert.equal(csv.amount_cents, page.amount_cents);
+  assert.equal(page.by_customer[0].payout_count, 1205); assert.ok(csv.rows.every(row => row.store_id === "own" && !Object.hasOwn(row, "provider_transfer_id")));
+  assert.equal(previewRpc("store_payout_page", { p_query: "12345678901" }, "own").data.count, 1205);
+  assert.equal(previewRpc("store_payout_page", { p_query: "CP-1204" }, "own").data.count, 1);
+  const op = previewRpc("operator_payout_page", { p_query: "Maria", p_statuses: ["pending"] }, null).data;
+  assert.equal(op.count, 1206); assert.equal(op.rows.length, 100); assert.equal(op.rows[0].id, "0000"); assert.equal(op.rows[0].provider_transfer_id, "operator-only");
+  assert.equal(previewRpc("operator_payout_page", { p_query: "Maria", p_store_id: "own" }, null).data.count, 1205);
 });

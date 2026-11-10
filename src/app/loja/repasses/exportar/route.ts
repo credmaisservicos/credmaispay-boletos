@@ -1,8 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
-import { selectByIds } from "@/lib/queries/batch";
-import { loadSaleContexts } from "@/lib/queries/billing";
-import { findPayoutSaleIds, loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
+import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
 import { PAYOUT_STATUS } from "@/lib/ui/labels";
 
 const brazilDateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -20,33 +18,25 @@ export async function GET(request: Request) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const storeId = context.membership.store_id;
-  const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: storeId });
+  const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: storeId });
+  if (blockedError) return new Response("Não foi possível confirmar o acesso da loja. Tente novamente.", { status: 503 });
   if (blocked === true) return new Response("Loja bloqueada: regularize a mensalidade para exportar.", { status: 403 });
 
   const url = new URL(request.url);
   const filters = readPayoutFilters(Object.fromEntries(url.searchParams));
   const rawQuery = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
-  const search = rawQuery ? await findPayoutSaleIds(context.client, storeId, rawQuery) : { saleIds: null, error: null };
-  if (search.error) return new Response("Não foi possível pesquisar os repasses. Tente novamente.", { status: 503 });
-  const saleIds = search.saleIds;
-  const { rows, error } = await loadStorePayouts(context.client, storeId, filters, 10_000, saleIds);
-  if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
-  const [sales, { data: installments }] = await Promise.all([
-    loadSaleContexts(context.client, rows.map((row) => row.sale_id)),
-    selectByIds<{ id: string; installment_number: number }>(context.client, "installments", "id, installment_number", rows.flatMap((row) => row.installment_id ? [row.installment_id] : [])),
-  ]);
-  const installmentNumber = new Map(installments.map((item) => [item.id, item.installment_number]));
+  const { rows, error } = await loadStorePayouts(context.client, filters, rawQuery);
+  if (error) return new Response(error.code === "54000" ? "O filtro supera 10.000 repasses. Reduza o período ou a busca; nenhum arquivo parcial foi gerado." : "Não foi possível pesquisar os repasses. Tente novamente.", { status: error.code === "54000" ? 413 : error.code === "42501" ? 403 : 503 });
 
   const header = ["Gerado em", "Concluído em", "Cliente", "Protocolo", "Origem", "Valor bruto (R$)", "Comissão (R$)", "Valor repassado (R$)", "Situação"];
   const lines = rows.map((row) => {
-    const sale = sales.get(row.sale_id);
     const status = row.status === "failed" ? "Em revisão" : PAYOUT_STATUS[row.status]?.label ?? row.status;
     return [
       brazilDateTime.format(new Date(row.created_at)),
       row.completed_at ? brazilDateTime.format(new Date(row.completed_at)) : "",
-      sale?.customerName ?? "",
-      sale?.protocol ?? "",
-      row.source === "entry" ? "Entrada" : row.source === "agreement" ? "Parcela de acordo" : `Parcela ${installmentNumber.get(row.installment_id ?? "") ?? ""}`.trim(),
+      row.customer_name ?? "",
+      row.protocol ?? "",
+      row.source === "entry" ? "Entrada" : row.source === "agreement" ? "Parcela de acordo" : `Parcela ${row.installment_number ?? ""}`.trim(),
       money(Number(row.gross_cents)),
       money(Number(row.commission_cents)),
       money(Number(row.amount_cents)),
