@@ -7,6 +7,7 @@ import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link"
 const ROLES: Record<string, { role: PreviewRole; home: string }> = {
   loja: { role: "store_admin", home: "/loja" },
   funcionario: { role: "store_staff", home: "/loja" },
+  rua: { role: "field_agent", home: "/rua" },
   operador: { role: "operator", home: "/operador/fila" },
 };
 

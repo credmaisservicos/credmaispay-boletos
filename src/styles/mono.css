@@ -607,9 +607,20 @@ html:root .capp :is(.capp-payment-row, .capp-card, .capp-empty, .capp-summary, .
 html:root .capp summary:has(> svg.lucide-chevron-right)::after { content: none; display: none; }
 html:root .capp .capp-period-filter { padding: 0; border: 0; background: transparent; }
 html:root .capp .capp-period-filter .capp-pay-actions { display: flex; flex-wrap: nowrap; gap: 8px; }
-html:root .capp .capp-period-filter button { flex: 0 0 auto; }
-html:root .capp .capp-chip { white-space: nowrap; }
-html:root .capp .chip-row { padding-inline: 0; }
+html:root .capp .capp-period-filter button { flex: 0 0 auto; width: auto; }
+html:root .capp .capp-period-filter input[type="month"] { flex: 1 1 auto; width: auto; min-width: 0; }
+html:root .capp .field-commission-row { align-items: start; }
+html:root .capp .field-commission-row .capp-row-main :is(strong, small) { white-space: normal; overflow: visible; }
+html:root .capp .field-commission-row .capp-payment-row-end { display: grid; justify-items: end; gap: 6px; }
+html:root .capp .capp-chip { flex: 0 0 auto; white-space: nowrap; }
+html:root .capp .chip-row { display: flex; flex-wrap: nowrap; gap: 8px; padding-inline: 0; overflow-x: auto; scrollbar-width: none; }
+html:root .capp .capp-chip[aria-current="page"] { background: var(--c-ink); color: var(--c-bg); }
+/* .capp resets light tokens on itself, so every capp area (customer, street team) needs the dark set here. */
+html[data-theme="dark"] .capp { --c-bg: #0a0a0a; --c-card: #111111; --c-line: #2a2a2a; --c-ink: #f2f2f0; --c-muted: #a3a3a0; --c-brand: #f2f2f0; --c-soft: #1c1c1c; }
+html:root .capp .capp-pill:not(.is-bad, .is-good, .is-info) { background: var(--c-soft); color: var(--c-muted); }
+html[data-theme="dark"] .capp .capp-pill.is-bad { background: #3a1717; color: #ff8c83; }
+html:root .capp .field-module-nav { flex-wrap: wrap; margin-bottom: 16px; overflow: visible; }
+html:root .capp .field-row-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 html:root .capp .capp-purchase-money { color: var(--c-muted); font-size: var(--c-text-sm); }
 html:root .capp .capp-purchase-money strong { color: var(--c-ink); }
 html:root .capp .capp-row { padding-inline: 0; }

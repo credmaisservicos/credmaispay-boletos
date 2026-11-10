@@ -26,6 +26,7 @@ test("production preview requires the flag and a recognized demo role", () => {
   assert.equal(shouldUsePreview({ ...production, role: "store_admin" }), true);
   assert.equal(shouldUsePreview({ ...production, role: "store_staff" }), true);
   assert.equal(shouldUsePreview({ ...production, role: "operator" }), true);
+  assert.equal(shouldUsePreview({ ...production, role: "field_agent" }), true);
   assert.equal(shouldUsePreview({ ...production, role: "owner" }), false);
 });
 
@@ -42,6 +43,8 @@ test("demo sessions can only read panel pages and the demo entry route", () => {
   assert.equal(isPreviewPagePath("/"), true);
   assert.equal(isPreviewPagePath("/loja/clientes"), true);
   assert.equal(isPreviewPagePath("/operador/fila"), true);
+  assert.equal(isPreviewPagePath("/rua/agenda"), true);
+  assert.equal(isPreviewPagePath("/rua-maliciosa"), false);
   assert.equal(isPreviewPagePath("/previa"), true);
   assert.equal(isPreviewPagePath("/api/cliente/entrar"), false);
   assert.equal(isPreviewPagePath("/auth/confirm"), false);

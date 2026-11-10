@@ -3,12 +3,12 @@ import { cookies } from "next/headers";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getPublicSupabaseConfig } from "@/lib/supabase/env";
 import { previewRpc } from "@/lib/preview/rpc";
-import { PREVIEW_OPERATOR_ID, PREVIEW_STORE_ID, PREVIEW_TABLES, PREVIEW_USER_ID } from "@/lib/preview/fixtures";
+import { PREVIEW_FIELD_ID, PREVIEW_OPERATOR_ID, PREVIEW_STORE_ID, PREVIEW_TABLES, PREVIEW_USER_ID } from "@/lib/preview/fixtures";
 import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isPreviewAvailable, shouldUsePreview, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES } from "@/lib/preview/policy.mjs";
 
 export { PREVIEW_ROLE_COOKIE, PREVIEW_ROLES };
-export type PreviewRole = "store_admin" | "store_staff" | "operator";
+export type PreviewRole = "store_admin" | "store_staff" | "operator" | "field_agent";
 
 /**
  * Read-only preview: development without Supabase or production with its server flag and demo role.
@@ -170,7 +170,7 @@ const previewUser = (id: string, email: string) => ({ id, email, app_metadata: {
 
 /**
  * The area being opened decides the preview role, so the operator and store panels stay
- * separate: `/operador` pages ask for "operator", `/loja` pages for store roles.
+ * separate: `/operador` pages ask for "operator", `/loja` pages for store roles, `/rua` for "field_agent".
  */
 export async function getPreviewAccessContext(allowed?: readonly PreviewRole[]) {
   const stored = await getPreviewRole();
@@ -178,6 +178,10 @@ export async function getPreviewAccessContext(allowed?: readonly PreviewRole[]) 
   if (role === "operator") {
     const user = previewUser(PREVIEW_OPERATOR_ID, "operador@credmaispay.exemplo");
     return { client: createPreviewClient(null, user), user, membership: { role, store_id: null, active: true, operator_role: "admin" as const } };
+  }
+  if (role === "field_agent") {
+    const user = previewUser(PREVIEW_FIELD_ID, "rua@credmaispay.exemplo");
+    return { client: createPreviewClient(null, user), user, membership: { role, store_id: null, active: true, operator_role: null } };
   }
   const user = previewUser(PREVIEW_USER_ID, "previa@lojaexemplo.com.br");
   return { client: createPreviewClient(PREVIEW_STORE_ID, user), user, membership: { role, store_id: PREVIEW_STORE_ID, active: true, operator_role: null } };

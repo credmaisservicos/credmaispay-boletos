@@ -18,10 +18,11 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
   return <>
     <h1 className="capp-title">Metas e resultados</h1>
     <FieldModuleFeedback error={params.erro} saved={params.salvo} />
-    <form className="capp-card capp-form" method="get"><label htmlFor="goals-month">Mês de referência</label><input type="month" id="goals-month" name="mes" required min="2020-01" max="2099-12" defaultValue={month} /><button className="capp-button is-secondary">Consultar mês</button></form>
-    <p><a className="capp-button is-secondary" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV deste mês</a></p>
+    <form className="capp-form capp-period-filter" method="get"><label htmlFor="goals-month">Mês de referência</label><div className="capp-pay-actions"><input type="month" id="goals-month" name="mes" required min="2020-01" max="2099-12" defaultValue={month} /><button className="capp-button is-secondary">Ver mês</button></div></form>
+    <div className="field-row-links"><a className="row-subtle-link" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV deste mês</a></div>
+    <details className="capp-details"><summary className="row-subtle-link">Como os números são contados</summary>
     <p className="capp-muted">Período mensal no horário de Brasília. Visitas são contatos registrados pelo vendedor; oportunidades seguem o responsável atual na equipe de origem. A meta de conversões mede oportunidades com ao menos uma venda real vinculada no mês. Alterar a situação do contato não gera conversão.</p>
-    <p className="capp-muted">Propostas contam solicitações reais vinculadas às fichas, sem rascunhos, pela data de criação da proposta. Vendas efetivadas contam vendas vinculadas não canceladas, pela data da venda. São atividades mensais independentes: uma venda pode vir de proposta de outro mês, e uma ficha pode gerar mais de uma venda. O valor vendido é o valor da venda, sem somar juros, dívida ou recebimentos. Propostas não têm meta própria. Retornos vencidos mostram a posição de hoje.</p>
+    <p className="capp-muted">Propostas contam solicitações reais vinculadas às fichas, sem rascunhos, pela data de criação da proposta. Vendas efetivadas contam vendas vinculadas não canceladas, pela data da venda. São atividades mensais independentes: uma venda pode vir de proposta de outro mês, e uma ficha pode gerar mais de uma venda. O valor vendido é o valor da venda, sem somar juros, dívida ou recebimentos. Propostas não têm meta própria. Retornos vencidos mostram a posição de hoje.</p></details>
     <FieldMonthComparison current={results} previous={previousResults} month={month} previousMonth={previousMonth}/>
     {results.items.length === 0 ? <p className="capp-empty">Nenhum vendedor ativo disponível.</p> : results.items.map(goal => <section className="capp-card" key={goal.seller_id}>
       <h2>{goal.name}</h2>

@@ -1,11 +1,11 @@
 /** @typedef {{ nodeEnv: string, supabaseConfigured: boolean, demoEnabled: boolean }} PreviewEnvironment */
 /** @typedef {PreviewEnvironment & { role: string | null }} PreviewRequest */
 
-export const PREVIEW_ROLES = Object.freeze(["store_admin", "store_staff", "operator"]);
+export const PREVIEW_ROLES = Object.freeze(["store_admin", "store_staff", "operator", "field_agent"]);
 export const PREVIEW_ROLE_COOKIE = "cmp_preview_role";
 export const PREVIEW_BROWSER_COOKIE = "cmp_preview_browser";
 const previewRoles = new Set(PREVIEW_ROLES);
-const PREVIEW_PAGE_PREFIXES = Object.freeze(["/loja", "/operador", "/entrar", "/previa", "/termos", "/privacidade", "/crediario-digital"]);
+const PREVIEW_PAGE_PREFIXES = Object.freeze(["/loja", "/rua", "/operador", "/entrar", "/previa", "/termos", "/privacidade", "/crediario-digital"]);
 
 /** @param {PreviewEnvironment} environment */
 export function isPreviewAvailable({ nodeEnv, supabaseConfigured, demoEnabled }) {

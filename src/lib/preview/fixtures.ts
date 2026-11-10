@@ -30,6 +30,7 @@ const plusMinutes = (iso: unknown, minutes: number) => new Date(Date.parse(Strin
 
 export const PREVIEW_USER_ID = uid(9, 1);
 export const PREVIEW_OPERATOR_ID = uid(9, 2);
+export const PREVIEW_FIELD_ID = uid(9, 7);
 export const PREVIEW_STORE_ID = STORE_ID;
 const STAFF_ID = uid(9, 3);
 

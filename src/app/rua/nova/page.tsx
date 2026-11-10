@@ -51,7 +51,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
     <Link className="capp-button is-secondary" href="/rua">Voltar ao painel</Link>
   </section>;
   return <>
-    <Link href="/rua" className="capp-back action-control">Voltar</Link>
+    <h1 className="capp-title">Nova ficha de cliente</h1>
     <FieldForm stores={stores} />
   </>;
 }

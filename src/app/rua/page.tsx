@@ -39,7 +39,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
   const coordinator = panel.me.kind === "coordinator";
   return <>
     <section className="capp-hero">
-      <p className="capp-hero-hello">Olá, {panel.me.name.split(" ")[0]} · {coordinator ? "Coordenador" : "Vendedor"}</p>
+      <h1 className="capp-hero-hello">Olá, {panel.me.name.split(" ")[0]} · {coordinator ? "Coordenador" : "Vendedor"}</h1>
       <strong className="capp-hero-title">{formatCents(Number(panel.commission.pending_cents))}</strong>
       <span>Comissão a receber. Neste mês: {formatCents(Number(panel.commission.month_cents))} · Já pago: {formatCents(Number(panel.commission.paid_cents))}</span>
       <span className="capp-muted">Sua comissão: {percent(panel.me.rate_bps)} de cada venda feita{coordinator && panel.me.override_bps > 0 ? ` · ${percent(panel.me.override_bps)} sobre as vendas da equipe` : ""}.</span>
@@ -55,7 +55,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
           <span className="capp-row-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
             <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
           <details>
-            <summary className="capp-pill disclosure-button">{member.active ? "Desativar" : "Reativar"}</summary>
+            <summary className="row-subtle-link">{member.active ? "Desativar" : "Reativar"}</summary>
             <form action={coordinatorSaveSeller}>
               <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
               <input type="hidden" name="active" value={member.active ? "false" : "true"} />
