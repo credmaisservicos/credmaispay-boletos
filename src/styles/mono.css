@@ -583,6 +583,12 @@ html:root .portal-installments > li { padding: 16px 0; border: 0; border-bottom:
 html:root .portal-installments > li.is-late { border-left: 3px solid var(--bad); padding-left: 12px; }
 .field-module-nav .capp-button { min-height: 44px; }
 html:root .field-module-nav .capp-button[aria-current="page"] { background: var(--c-brand); color: var(--on-brand); box-shadow: none; }
+html:root .capp-form .capp-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html:root .capp-form .capp-form-row > * { min-width: 0; }
+html:root .capp-form input[type="date"] { min-width: 0; max-width: 100%; }
+@media (max-width: 360px) {
+  html:root .capp-form .capp-form-row { grid-template-columns: minmax(0, 1fr); }
+}
 html:root .page-content :is(.form-error, .form-success, .info-banner) { background: transparent; box-shadow: none; }
 
 /* Customer app: a payment ticket is the only filled block; purchases and summaries share the page. */
