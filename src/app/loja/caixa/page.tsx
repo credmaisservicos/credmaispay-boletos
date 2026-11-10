@@ -31,25 +31,27 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       <div className="inline-actions no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}<Link className="button-secondary" href="/loja/recebiveis">Ver recebíveis</Link></div></div>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
     <section className="panel no-print" aria-label="Escolher dia do caixa">
-      <div className="panel-header"><div><h2>Dia consultado</h2><p>Selecione uma data até hoje. A referência é o horário de Brasília.</p></div></div>
-      <form className="search-form" method="get" action="/loja/caixa"><label className="store-filter-field" htmlFor="cash-day">Dia<input id="cash-day" name="dia" type="date" required defaultValue={day} max={todayInBrazil()} /></label><button className="button-primary" type="submit">Consultar dia</button></form>
-      <nav className="inline-actions store-dashboard-shortcuts" aria-label="Navegar entre dias">
-        <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(day, -1)}`} aria-label="Dia anterior"><ChevronLeft size={14} /> Anterior</Link>
-        {!isToday && <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(day, 1)}`} aria-label="Próximo dia">Próximo <ChevronRight size={14} /></Link>}
-        {day !== shiftDay(todayInBrazil(), -1) && <Link className="button-secondary" href={`/loja/caixa?dia=${shiftDay(todayInBrazil(), -1)}`}>Ontem</Link>}
-        {!isToday && <Link className="button-secondary" href="/loja/caixa">Hoje</Link>}
-      </nav>
+      <h2 className="screen-reader-only">Dia consultado</h2>
+      <div className="cash-day-bar">
+        <Link className="icon-action" href={`/loja/caixa?dia=${shiftDay(day, -1)}`} aria-label="Dia anterior" title="Dia anterior"><ChevronLeft size={17} aria-hidden /></Link>
+        <form className="search-form" method="get" action="/loja/caixa"><label className="store-filter-field" htmlFor="cash-day"><span className="screen-reader-only">Dia (horário de Brasília)</span><input id="cash-day" name="dia" type="date" required defaultValue={day} max={todayInBrazil()} /></label><button className="button-secondary" type="submit">Consultar</button></form>
+        {!isToday && <Link className="icon-action" href={`/loja/caixa?dia=${shiftDay(day, 1)}`} aria-label="Próximo dia" title="Próximo dia"><ChevronRight size={17} aria-hidden /></Link>}
+        <nav className="chip-row" aria-label="Atalhos de dia">
+          {day !== shiftDay(todayInBrazil(), -1) && <Link className="filter-chip" href={`/loja/caixa?dia=${shiftDay(todayInBrazil(), -1)}`}>Ontem</Link>}
+          {!isToday && <Link className="filter-chip" href="/loja/caixa">Hoje</Link>}
+        </nav>
+      </div>
     </section>
     {(error || !cash) && <ErrorNote retry>Não foi possível calcular o caixa deste dia. Exportação e impressão ficam disponíveis quando os valores carregarem.</ErrorNote>}
     {!error && cash && <>
-      <div className="info-banner">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay. Repasses são os valores líquidos destinados à loja. Os totais não representam o mesmo dinheiro disponível no caixa.{isToday && " Os números de hoje ainda podem mudar."}</div>
-      <nav className="inline-actions no-print" aria-label="Seções do caixa"><Link className="button-secondary" href="#recebimentos">Recebimentos</Link><Link className="button-secondary" href="#repasses">Repasses</Link><Link className="button-secondary" href="#vendedores">Vendedores</Link></nav>
+      <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Repasses</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
       <section className="metric-grid" aria-label="Resumo do dia">
         <Metric label="Vendas" value={formatCents(Number(cash.sales.amount_cents))} note={`${cash.sales.count} venda(s) · entradas previstas ${formatCents(Number(cash.sales.entry_cents))}`} icon={<ShoppingBag size={16} />} />
         <Metric label="Recebido dos clientes" value={formatCents(received.amount_cents)} note={`${received.count} pagamento(s): entradas e parcelas`} icon={<Wallet size={16} />} />
         <Metric label="Cancelamentos" value={formatCents(Number(cash.cancellations.amount_cents))} note={`${cash.cancellations.count} venda(s) cancelada(s)`} icon={<XCircle size={16} />} accent={Number(cash.cancellations.count) > 0} />
         <Metric label="Repasses concluídos" value={formatCents(Number(cash.payouts_completed.amount_cents))} note={`${cash.payouts_completed.count} repasse(s) · ${cash.payouts_created.count} gerado(s) no dia (${formatCents(Number(cash.payouts_created.amount_cents))})`} icon={<Send size={16} />} href="/loja/repasses" />
       </section>
+      <p className="page-footnote">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay; repasses são os valores líquidos da loja. Nenhum dos dois é o dinheiro do caixa físico.{isToday && " Os números de hoje ainda podem mudar."}</p>
 
       <section className="panel" id="recebimentos">
         <div className="panel-header"><div><h2>Recebimentos por forma</h2><p>Pagamentos dos clientes registrados neste dia. A baixa manual é o pagamento que a CredMaisPay registrou à mão, fora do banco.</p></div></div>

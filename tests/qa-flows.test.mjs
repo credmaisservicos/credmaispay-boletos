@@ -466,9 +466,9 @@ test("received forms ignore repeated origin filters and retain valid exact sourc
 test("received forms treat inherited free-text source names as text, never React objects or functions", async () => {
   for (const source of ["__proto__", "constructor", "toString", "equipe_rua", "feira-local"]) {
     const { tree } = await receivedForms(source);
-    const group = nodes(tree, n => n.type === "div" && Array.isArray(n.props.children) && n.props.children[0]?.type === "dt" && n.props.children[0].props.children === "Origem")[0];
-    assert.ok(group);
-    const label = group.props.children[1].props.children;
+    const cell = nodes(tree, n => n.type === "td" && n.props["data-label"] === "Recebida")[0];
+    assert.ok(cell);
+    const label = nodes(cell, n => n.type === "small")[0].props.children;
     assert.equal(typeof label, "string", source);
     if (source === "equipe_rua") assert.equal(label, "equipe de rua");
     if (source === "feira-local") assert.equal(label, "feira local");

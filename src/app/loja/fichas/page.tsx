@@ -112,7 +112,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
     {params.restaurada && <div className="info-banner" role="status">Ficha restaurada. Ela voltou para “Para atender”.</div>}
     <section className="panel" aria-labelledby="forms-filter-title">
-      <div className="panel-header"><div><h2 id="forms-filter-title">Organizar atendimento</h2><p>Busque nas fichas permitidas ao seu perfil.</p></div></div>
+      <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
       <form method="get" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="forms-search">Buscar ficha<input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone…" /></label>
         <label className="store-filter-field" htmlFor="forms-status">Situação<select id="forms-status" name="filtro" defaultValue={filter}>{filters.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
@@ -133,30 +133,29 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     {error && <ErrorNote retry>Não foi possível carregar as fichas.</ErrorNote>}
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={24} aria-hidden /><p>Nenhuma ficha corresponde aos filtros atuais.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/fichas">Limpar filtros</Link><Link className="button-primary" href="/loja/divulgacao">Divulgar link da loja</Link></div></div>}
-    <div className="store-form-list">{rows.map((row) => {
+    {rows.length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards">
+      <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th><th>Documentos</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      <tbody>{rows.map((row) => {
       const application = applicationFor(row);
       const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status] ?? { label: "Situação não reconhecida", tone: "status-review" };
       const photos = row.upload_session_id ? photoSlots.get(row.upload_session_id)?.size ?? 0 : 0;
       const phone = storeContactPhone(row.phone);
       const converted = Boolean(application) || row.status === "converted";
-      return <section key={row.id} className="detail-card store-form-card">
-        <div className="store-form-card-heading">
-          <div><h2>{row.full_name}</h2><p className="text-sm text-muted">CPF {formatCpf(row.cpf)}</p></div>
-          <span className="inline-actions">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
-        </div>
-        <dl className="store-form-details"><div><dt>Recebida em</dt><dd><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></dd></div><div><dt>Produto e valor pretendido</dt><dd>{row.product || "Produto não informado"}{row.amount_cents !== null ? ` · ${formatCents(Number(row.amount_cents))}` : " · valor não informado"}</dd></div><div><dt>Origem</dt><dd>{row.source ? sourceLabel(row.source) : "Link direto"}</dd></div><div><dt>Preferência de visita</dt><dd>{row.preferred_visit || "Não informada"}</dd></div></dl>
-        <p className="store-form-documents"><Camera size={16} className="mr-1 inline" aria-hidden />{filesError ? "Documentos indisponíveis. Tente novamente antes de orientar o cliente." : photos ? `${photos} de 7 espaços de documento preenchidos. ${photos < 4 ? "Confira os documentos que faltam com o cliente." : "Revise legibilidade e validade antes de enviar para análise."}` : "Nenhuma foto enviada. Peça os documentos ou fotografe na loja durante o atendimento."}</p>
-        {converted && <p className="status-explainer">Esta ficha já originou uma solicitação. Acompanhe a análise na proposta existente.</p>}
-        {row.status === "discarded" && <p className="status-explainer">Ficha fora da fila. Restaure somente se o cliente quiser continuar.</p>}
-        <div className="inline-actions mt-3">
+      return <tr key={row.id}>
+        <td><strong className="row-title">{row.full_name}</strong><small>CPF {formatCpf(row.cpf)}</small><span className="inline-actions mt-1">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
+          {converted && <small>Já originou uma solicitação.</small>}{row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
+        <td data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
+        <td data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
+        <td data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : `${photos} de 7`}</span><small>{filesError ? "Tente novamente antes de orientar o cliente." : photos === 0 ? "Peça os documentos ou fotografe na loja." : photos < 4 ? "Confira os que faltam." : "Revise antes de enviar."}</small></td>
+        <td className="text-right"><div className="inline-actions">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}`}>Ver solicitação</Link>
             : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.cpf)}`}>Buscar solicitação</Link> : canSell && !relatedUnavailable && row.status !== "discarded" && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><button className="button-primary" type="submit">{row.status === "opened" ? "Continuar atendimento" : "Conferir e criar solicitação"}</button></form>}
           {(phone || (canSell && !relatedUnavailable && !converted)) && <ActionMenu title={`Ficha de ${row.full_name}`}>{phone && <a className="button-secondary" href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Recebemos sua ficha do crediário. ${filesError ? "Podemos conferir os documentos e combinar o atendimento?" : photos >= 4 ? "Quando pode vir à loja para conferirmos os documentos?" : "Para seguir, precisamos das fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Pode mandar por aqui ou trazer na loja?"}`)}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
           {canSell && !relatedUnavailable && !converted && row.status !== "discarded" && <details><summary className="button-secondary cursor-pointer">Descartar</summary><form action={setPreApplicationStatus} className="mt-2"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><button className="button-secondary" type="submit">Confirmar: descartar a ficha de {row.full_name.split(" ")[0]}</button></form></details>}
           {canSell && !relatedUnavailable && !converted && row.status === "discarded" && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><button className="button-secondary" type="submit">Restaurar</button></form>}</ActionMenu>}
-        </div>
-      </section>;
-    })}</div>
+        </div></td>
+      </tr>;
+    })}</tbody></table></div>}
     <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={pageLink} label="Páginas das fichas" />
   </div>;
 }
