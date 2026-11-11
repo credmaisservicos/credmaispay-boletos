@@ -1529,3 +1529,34 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .holiday-month .is-weekend b { background: var(--surface-soft); color: var(--muted); }
 .holiday-month span { display: grid; font-size: 13px; }
 .holiday-month small { color: var(--muted); font-size: 11.5px; }
+
+/* Automatic messages: moments x channels, WhatsApp preview as a chat bubble. */
+.journey-matrix { margin-bottom: 16px; }
+.journey-matrix th[scope="row"] { font-weight: 600; text-align: left; }
+.journey-cell { display: inline-flex; padding: 5px 11px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; }
+.journey-cell.is-custom { background: color-mix(in srgb, var(--chart-1) 18%, transparent); color: var(--ink); }
+.journey-cell:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.wa-chat { padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--chart-2) 10%, var(--surface-soft)); }
+.wa-bubble { position: relative; display: grid; gap: 6px; max-width: 92%; margin: 0 0 0 auto; padding: 10px 12px; border-radius: 12px 12px 2px 12px; background: color-mix(in srgb, var(--chart-2) 24%, var(--surface)); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-bubble small { justify-self: end; color: var(--muted); font-size: 10.5px; }
+/* Saved replies: grid of cards with the fields each one fills. */
+.reply-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 10px; font-size: 13px; }
+.reply-field { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; }
+.reply-field b { color: var(--ink); }
+.reply-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.reply-card { margin: 0; }
+.reply-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+.reply-meta i { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--chart-5) 18%, transparent); color: var(--ink); font-style: normal; }
+/* WhatsApp: connection hero beside the alerts ring. */
+.wa-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; margin-bottom: 16px; align-items: stretch; }
+@media (max-width: 900px) { .wa-band { grid-template-columns: minmax(0, 1fr); } }
+.wa-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 14px 16px; padding: 20px; border-radius: 18px; background: var(--ink); color: var(--on-brand); }
+.wa-hero-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--chart-4) 60%, transparent); }
+.wa-hero.is-open .wa-hero-icon { background: var(--chart-2); }
+.wa-hero > div { display: grid; gap: 2px; }
+.wa-hero small, .wa-hero dt { opacity: .7; font-size: 12px; }
+.wa-hero strong { font-size: 22px; }
+.wa-hero > div > span { opacity: .8; font-size: 12.5px; }
+.wa-hero dl { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; margin: 0; }
+.wa-hero dd { margin: 2px 0 0; font-weight: 600; }
+.wa-hero > .button-secondary { grid-column: 1 / -1; justify-self: start; }

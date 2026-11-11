@@ -2,6 +2,7 @@ import Link from "next/link";
 import { recoverOperationalDelivery } from "@/app/actions/delivery-recovery";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { SegmentBar } from "@/components/charts";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { loadSaleContexts } from "@/lib/queries/billing";
@@ -39,6 +40,8 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   const storeNames = new Map(stores.map((row) => [row.id, row.name]));
   const promiseSales = new Map(contacts.map((row) => [row.id, row.sale_id]));
   const sales = await loadSaleContexts(client, visible.map((row) => row.kind === "contract" ? row.reference_id ?? "" : promiseSales.get(row.reference_id ?? "") ?? ""));
+  const counts = await Promise.all(Object.keys(STATES).map(async (state) => [state, (await client.from("operational_deliveries").select("id", { count: "exact", head: true }).eq("status", state)).count ?? 0] as const));
+  const STATE_COLORS: Record<string, string> = { pending: "var(--chart-1)", reserved: "var(--chart-5)", sending: "var(--chart-3)", sent: "var(--chart-2)", failed: "var(--bad)", unknown: "var(--chart-4)", cancelled: "var(--muted)" };
   const canRecover = operatorCan(membership.operator_role ?? "admin", "admin");
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Entregas e recuperação</h1>
@@ -46,6 +49,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
       <Link href="/operador/saude" className="button-secondary">Saúde do sistema</Link></div>
     {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Uma tentativa liberada será processada pela próxima rotina, enquanto o lembrete ainda for aplicável.</p>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.salvar}</ErrorNote>}
+    <section className="detail-card mb-3"><SegmentBar title="Todas as entregas por situação" caption={`${counts.reduce((sum, [, count]) => sum + count, 0)} no total`} parts={counts.map(([state, count]) => ({ label: STATES[state], value: count, display: String(count), color: STATE_COLORS[state] }))} /></section>
     <FilterChips active={filter} items={Object.entries(FILTERS).map(([key, item]) => ({ key, label: item.label, href: `/operador/entregas?filtro=${key}` }))} />
     <section className="panel">
       <div className="panel-header"><div><h2>{FILTERS[filter].label}</h2><p>Falhas certas permitem até cinco tentativas automáticas, com uma hora de intervalo. Resultado desconhecido exige conferência administrativa. Promessas só são lembradas no dia combinado; contratos, enquanto aguardam aceite. Resumos liberados podem ser recuperados depois do dia 3.</p></div></div>

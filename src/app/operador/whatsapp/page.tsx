@@ -1,6 +1,6 @@
-import { CheckCircle2, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
+import { RefreshCw, Send, Smartphone } from "lucide-react";
 import { saveAlertPhones, sendWhatsAppTest } from "@/app/actions/whatsapp";
-import { Metric } from "@/components/ui";
+import { RingChart } from "@/components/charts";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { getConnectQr, getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
@@ -48,12 +48,19 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
     {params.teste && <div className="info-banner" role="status">Mensagem de teste enviada. Confira se ela chegou nos números cadastrados.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Tente de novo."}</div>}
 
-    <section className="metric-grid" aria-label="Situação do WhatsApp">
-      <Metric label="Conexão" value={<span className={`status-pill ${status.tone}`}>{status.label}</span>} note={config ? `instância ${config.instance}` : "sem configuração"} icon={<Smartphone size={16} />} accent={state !== "open"} />
-      <Metric label="Números de aviso" value={phoneList.length} note="recebem as novas solicitações" icon={<MessageCircle size={16} />} />
-      <Metric label="Avisos enviados" value={(alerts ?? []).filter((alert) => alert.status === "sent").length} note="entre os últimos 10" icon={<CheckCircle2 size={16} />} />
-      <Metric label="Lembretes a clientes" value="Automático" note={`no vencimento e com ${((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} dia(s) de atraso`} icon={<Send size={16} />} href="/operador/cobrancas/lembretes" />
-    </section>
+    <div className="wa-band">
+      <section className={`wa-hero${state === "open" ? " is-open" : ""}`} aria-label="Situação do WhatsApp">
+        <span className="wa-hero-icon" aria-hidden="true"><Smartphone size={22} /></span>
+        <div><small>Conexão</small><strong>{status.label}</strong><span>{config ? `Instância ${config.instance}` : "Sem configuração no servidor"}</span></div>
+        <dl>
+          <div><dt>Números de aviso</dt><dd>{phoneList.length}</dd></div>
+          <div><dt>Lembretes a clientes</dt><dd>No vencimento e com {((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} dia(s) de atraso</dd></div>
+        </dl>
+        <a href="/operador/cobrancas/lembretes" className="button-secondary">Ver lembretes</a>
+      </section>
+      {(() => { const list = alerts ?? [], sent = list.filter((alert) => alert.status === "sent").length, failed = list.filter((alert) => alert.status === "failed").length;
+        return <section className="panel p-4"><RingChart title="Últimos 10 avisos" share={list.length ? sent / list.length : 0} center={String(sent)} centerLabel="enviados" rows={[{ label: "Enviados", display: String(sent), tone: "solid" }, { label: "Falharam", display: String(failed), tone: "bad" }, { label: "Na fila", display: String(list.length - sent - failed), tone: "hollow" }]} /></section>; })()}
+    </div>
 
     <div className="detail-main">
       <div className="side-stack">
