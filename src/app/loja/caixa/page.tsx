@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Send, ShoppingBag, Wallet, XCircle } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
-import { ErrorNote, Metric } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { cashDay, PAID_METHOD_LABELS, sellerName, shiftDay, sumTotals, type DailyCash } from "@/lib/store/daily-cash";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -45,11 +45,16 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
     {(error || !cash) && <ErrorNote retry>Não foi possível calcular o caixa deste dia. Exportação e impressão ficam disponíveis quando os valores carregarem.</ErrorNote>}
     {!error && cash && <>
       <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Repasses</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
-      <section className="metric-grid" aria-label="Resumo do dia">
-        <Metric label="Vendas" value={formatCents(Number(cash.sales.amount_cents))} note={`${cash.sales.count} venda(s) · entradas previstas ${formatCents(Number(cash.sales.entry_cents))}`} icon={<ShoppingBag size={16} />} />
-        <Metric label="Recebido dos clientes" value={formatCents(received.amount_cents)} note={`${received.count} pagamento(s): entradas e parcelas`} icon={<Wallet size={16} />} />
-        <Metric label="Cancelamentos" value={formatCents(Number(cash.cancellations.amount_cents))} note={`${cash.cancellations.count} venda(s) cancelada(s)`} icon={<XCircle size={16} />} accent={Number(cash.cancellations.count) > 0} />
-        <Metric label="Repasses concluídos" value={formatCents(Number(cash.payouts_completed.amount_cents))} note={`${cash.payouts_completed.count} repasse(s) · ${cash.payouts_created.count} gerado(s) no dia (${formatCents(Number(cash.payouts_created.amount_cents))})`} icon={<Send size={16} />} href="/loja/repasses" />
+      <section className="cash-slip" aria-label="Resumo do dia">
+        <header><strong>Caixa do crediário</strong><span>{formatDay(day)}{isToday ? " · parcial" : ""}</span></header>
+        <dl>
+          <div><dt><ShoppingBag size={14} aria-hidden /> Vendas ({cash.sales.count})</dt><dd>{formatCents(Number(cash.sales.amount_cents))}</dd></div>
+          <div className="is-sub"><dt>Entradas previstas</dt><dd>{formatCents(Number(cash.sales.entry_cents))}</dd></div>
+          <div><dt><Wallet size={14} aria-hidden /> Recebido dos clientes ({received.count})</dt><dd>{formatCents(received.amount_cents)}</dd></div>
+          <div className={Number(cash.cancellations.count) > 0 ? "is-bad" : undefined}><dt><XCircle size={14} aria-hidden /> Cancelamentos ({cash.cancellations.count})</dt><dd>− {formatCents(Number(cash.cancellations.amount_cents))}</dd></div>
+          <div className="is-total"><dt><Send size={14} aria-hidden /> Antecipações concluídas ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
+          <div className="is-sub"><dt>Geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div>
+        </dl>
       </section>
       <p className="page-footnote">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay; repasses são os valores líquidos da loja. Nenhum dos dois é o dinheiro do caixa físico.{isToday && " Os números de hoje ainda podem mudar."}</p>
 

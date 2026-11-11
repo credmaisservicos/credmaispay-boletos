@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FileText, ShoppingBag, Target, Trophy, Wallet } from "lucide-react";
+import { Target, Trophy } from "lucide-react";
 import { deleteGoal } from "@/app/actions/store-edits";
 import { StoreGoalForm } from "./goal-form";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
@@ -74,11 +74,15 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     {params.meta && <div className="info-banner" role="status">{params.meta === "removida" ? "Meta removida." : "Meta salva."} Referência: {formatMonth(month)}.</div>}
     {params.erro && <div className="form-error" role="alert">{ERRORS[params.erro] ?? "Não foi possível concluir a alteração. Atualize a página e tente novamente."}</div>}
     <section className="panel performance-period" aria-label="Escolher período"><div className="panel-header"><div><h2>Período do ranking</h2><p>{formatDay(from)} a {formatDay(to)}. Metas mensais não mudam com este filtro.</p></div></div><FilterChips active={filters.period} items={PERFORMANCE_PERIODS.map(item => ({ key: item.key, label: item.label, href: performanceHref({ ...filters, period: item.key, page: 1 }) }))} /></section>
-    {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : <section className="metric-grid" aria-label="Totais da equipe no período, antes da busca">
-      <Metric label="Valor vendido pela equipe" value={formatCents(total.cents)} note="Total do período, antes da busca." icon={<Wallet size={16} aria-hidden="true" />} />
-      <Metric label="Vendas da equipe" value={String(total.sales)} note={`${allRows.length} pessoa(s) no ranking.`} icon={<ShoppingBag size={16} aria-hidden="true" />} />
-      <Metric label="Solicitações enviadas" value={String(total.applications)} note="Total da equipe no período." icon={<FileText size={16} aria-hidden="true" />} />
-    </section>}
+    {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : <div className="podium-band">
+      <section className="panel podium" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do período</h2>
+        {(() => { const top = [...allRows].sort((a, b) => b.sales_cents - a.sales_cents).slice(0, 3); return top.length === 0 || top[0].sales_cents === 0 ? <p className="board-empty">Ninguém vendeu ainda neste período. O pódio aparece com a primeira venda.</p> : <ol className="podium-steps">{[top[1], top[0], top[2]].map((row, index) => row ? <li key={row.user_id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
+          <span className="store-initials">{personName(row.email).split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
+          <strong>{personName(row.email)}</strong><small>{formatCents(row.sales_cents)} · {row.sales} venda(s)</small>
+          <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>; })()}
+      </section>
+      <dl className="money-hero-facts field-facts"><div><dt>Valor vendido</dt><dd>{formatCents(total.cents)}</dd></div><div><dt>Vendas</dt><dd>{total.sales}</dd></div><div><dt>Solicitações enviadas</dt><dd>{total.applications}</dd></div><div><dt>Pessoas no ranking</dt><dd>{allRows.length}</dd></div></dl>
+    </div>}
     <section className="panel" id="ranking">
       <div className="panel-header"><div><h2>Ranking da equipe</h2><p>Posição por valor vendido no período. A busca e a ordenação não alteram a posição geral.</p></div></div>
       {accessError && <ErrorNote retry>Não foi possível consultar os e-mails da equipe. Use o nome exibido na busca ou tente novamente.</ErrorNote>}

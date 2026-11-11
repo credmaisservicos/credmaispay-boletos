@@ -1661,3 +1661,28 @@ html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
 .stock-gauge { position: relative; display: block; height: 6px; border-radius: 999px; background: var(--surface-soft); }
 .stock-gauge i { display: block; height: 100%; border-radius: inherit; background: var(--chart-4); }
 .stock-gauge b { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--ink); }
+
+/* Store advances: waiting money as the hero, paid and account beside it. */
+.payout-hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 900px) { .payout-hero { grid-template-columns: minmax(0, 1fr); } }
+.payout-hero > * { display: grid; align-content: start; gap: 4px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.payout-hero small { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.payout-hero strong { font-size: 24px; }
+.payout-hero span { color: var(--muted); font-size: 12.5px; }
+.payout-hero .payout-hero-main { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+.payout-hero .payout-hero-main :is(small, span) { color: inherit; opacity: .75; }
+.payout-hero .payout-hero-main strong { font-size: 34px; }
+.payout-account:hover { border-color: var(--ink); }
+/* Daily cash: a till slip. */
+.cash-slip { max-width: 560px; margin: 0 0 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-variant-numeric: tabular-nums; box-shadow: 0 10px 24px -18px rgba(0, 0, 0, .35); }
+.cash-slip header { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--muted); font-size: 13px; }
+.cash-slip header span { color: var(--muted); }
+.cash-slip dl { display: grid; margin: 0; }
+.cash-slip dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.cash-slip dt { display: inline-flex; align-items: center; gap: 6px; }
+.cash-slip dd { margin: 0; font-weight: 700; }
+.cash-slip .is-sub { padding-top: 0; color: var(--muted); font-size: 12.5px; }
+.cash-slip .is-sub dt { padding-left: 20px; }
+.cash-slip .is-sub dd { font-weight: 500; }
+.cash-slip .is-bad dd { color: var(--bad); }
+.cash-slip .is-total { margin-top: 4px; border-top: 2px solid var(--ink); border-bottom: 0; font-size: 15px; }

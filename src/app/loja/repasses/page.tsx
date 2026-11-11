@@ -3,7 +3,7 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
 import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
-import { ErrorNote, Metric } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
@@ -56,10 +56,10 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   return <div className="page-content store-list-page store-payouts">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Antecipações</h1><p>A cada venda concluída (contrato aceito e entrada paga), a CredMaisPay antecipa à loja o valor da venda menos 5%, por Pix, em até 24 horas.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/recebiveis">Ver próximos meses</Link></div></div>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
-    <section className="metric-grid" aria-label="Resumo de todos os repasses">
-      <Metric label="Liberado, aguardando envio" value={summaryError ? "—" : formatCents(total(["pending", "processing"]))} note={summaryError ? "Consulta indisponível" : `${count(["pending", "processing"])} repasse(s) a receber (filtro “A receber”)${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`} icon={<Clock3 size={16} />} />
-      <Metric label="Já repassado" value={summaryError ? "—" : formatCents(total(["completed"]))} note={summaryError ? "Consulta indisponível" : `${count(["completed"])} repasse(s) concluído(s)`} icon={<CheckCircle2 size={16} />} />
-      <Metric label="Conta de recebimento" value={storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"} note={storeError ? "Conta indisponível para consulta" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · para trocar, fale com a CredMaisPay` : "cadastro feito pela CredMaisPay"} icon={<Landmark size={16} />} href="/loja/suporte" />
+    <section className="payout-hero" aria-label="Resumo de todas as antecipações">
+      <div className="payout-hero-main"><small><Clock3 size={14} aria-hidden /> Liberado, aguardando envio</small><strong>{summaryError ? "—" : formatCents(total(["pending", "processing"]))}</strong><span>{summaryError ? "Consulta indisponível" : `${count(["pending", "processing"])} a receber em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</span></div>
+      <div><small><CheckCircle2 size={14} aria-hidden /> Já repassado</small><strong>{summaryError ? "—" : formatCents(total(["completed"]))}</strong><span>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</span></div>
+      <Link href="/loja/suporte" className="payout-account"><small><Landmark size={14} aria-hidden /> Conta de recebimento</small><strong>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</strong><span>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</span></Link>
     </section>
 
     <section className="panel">
