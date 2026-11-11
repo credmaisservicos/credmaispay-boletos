@@ -242,7 +242,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
             <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
-            <Data label="Entrada" value={formatCents(application.proposed_entry_cents)} />
+            <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
             <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
             <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
             <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />
@@ -264,7 +264,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Última decisão</h2><p>{DECISION_LABELS[decision.action] ?? decision.action} em {formatDateTime(decision.created_at)}.</p>
           {decision.action === "approved" && <div className="detail-data-grid mb-4">
             <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
-            <Data label="Entrada aprovada" value={formatCents(decision.approved_entry_cents)} />
+            <Data label="Entrada aprovada" value={Number(decision.approved_entry_cents) > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"} />
             <Data label="Frequência" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
             <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
             <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
