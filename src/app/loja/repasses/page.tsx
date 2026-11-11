@@ -54,7 +54,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   return <div className="page-content store-list-page store-payouts">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Repassado</h1><p>Valores que a CredMaisPay repassa à loja conforme os clientes pagam a entrada e as parcelas.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/recebiveis">Ver próximos meses</Link></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Antecipações</h1><p>A cada venda concluída (contrato aceito e entrada paga), a CredMaisPay antecipa à loja o valor da venda menos 5%, por Pix, em até 24 horas.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/recebiveis">Ver próximos meses</Link></div></div>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
     <section className="metric-grid" aria-label="Resumo de todos os repasses">
       <Metric label="Liberado, aguardando envio" value={summaryError ? "—" : formatCents(total(["pending", "processing"]))} note={summaryError ? "Consulta indisponível" : `${count(["pending", "processing"])} repasse(s) a receber (filtro “A receber”)${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`} icon={<Clock3 size={16} />} />

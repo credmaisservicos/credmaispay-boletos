@@ -14,7 +14,7 @@ import { parseMoneyCents } from "@/lib/ui/money";
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const items = (formData: FormData) => formData.getAll("items").filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
 /** Database error messages raised on purpose (start_*_consultation) become the page error codes. */
-const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido"];
+const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "finalidade_obrigatoria", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido"];
 const errorCode = (message: string | undefined) => KNOWN.find((code) => message?.includes(code)) ?? "falha";
 
 async function storeContext() {
@@ -77,6 +77,20 @@ export async function pullOperatorConsultation(formData: FormData) {
   const sent = await submitConsultation(id);
   revalidatePath(back.split("?")[0]);
   redirect(`${back}${sep}bureau=${sent.ok ? "ok" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}#bureau`);
+}
+
+/** Owner/credit operator consults any CPF or CNPJ from the panel, with the stated purpose (LGPD), paid by CredMaisPay. */
+export async function runOperatorFreeConsultation(formData: FormData) {
+  const context = await operatorContext("credit");
+  if (!bureauConfigured()) redirect("/operador/consultas?erro=indisponivel");
+  const { data: id, error } = await context.client.rpc("start_operator_free_consultation", {
+    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null,
+    p_purpose: field(formData, "purpose"), p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
+  });
+  if (error || typeof id !== "string") redirect(`/operador/consultas?erro=${errorCode(error?.message)}`);
+  const sent = await submitConsultation(id);
+  revalidatePath("/operador/consultas");
+  redirect(`/operador/consultas/${id}${sent.ok ? "" : `?erro=${sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`}`);
 }
 
 const percentToBps = (value: string) => {

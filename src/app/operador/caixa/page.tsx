@@ -80,7 +80,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   };
   const activeFilters = Boolean(group || search || newest);
   return <div className="page-content inbox-page">
-    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div>
+      <form action="/operador/consultas#consultar" method="get" className="search-form" role="search" aria-label="Consultar CPF ou CNPJ"><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="CPF ou CNPJ" maxLength={18} /><button className="button-secondary" type="submit">Consultar</button></form></div>
     {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
     <section className="inbox-controls" aria-label="Filtrar pendências">
       <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>

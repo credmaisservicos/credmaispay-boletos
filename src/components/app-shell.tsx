@@ -119,7 +119,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ] },
       { label: "Cobrança e financeiro", items: [
         ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Vencidas" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }, { href: "/operador/cobrancas/lote", label: "Em lote" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
-        ...page("/operador/repasses", "Repasses", Banknote),
+        ...page("/operador/repasses", "Antecipações", Banknote),
         ...page("/operador/conciliacao", "Conciliação", Scale),
         ...mod("Fechamento e custos", ScrollText, { href: "/operador/fechamento", label: "Fechamento do mês" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/custos", label: "Custos e resultado" }, { href: "/operador/tesouraria", label: "Tesouraria Asaas" }] : [])),
       ] },
@@ -158,7 +158,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
       ] },
       ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
-        ...mod("Recebimentos", CalendarClock, { href: "/loja/recebiveis", label: "A receber" }, { href: "/loja/repasses", label: "Repassado" }, { href: "/loja/caixa", label: "Caixa do dia" }),
+        ...mod("Recebimentos", CalendarClock, { href: "/loja/repasses", label: "Antecipações" }, { href: "/loja/caixa", label: "Caixa do dia" }),
         ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
         ...page("/loja/mensalidade", "Mensalidade", Receipt),
       ] }]),
@@ -187,7 +187,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
     // Destinations stay in the same place across pages; the primary action lives in the page and menu.
     : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
       { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Repasses", icon: Banknote }] : [])];
+      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Antecipações", icon: Banknote }] : [])];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
   const barTitle = pathname === "/loja/solicitacoes/nova" || Boolean(current && pathname === current.tab.href);

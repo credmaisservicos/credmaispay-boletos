@@ -64,7 +64,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const stuckHours = (iso: string | null) => iso ? Math.floor((now - Date.parse(iso)) / 3_600_000) : 0;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Repasses às lojas</h1><p>Cada venda concluída gera uma antecipação para a loja: o financeiro aprova e o sistema envia o Pix, a cada poucos minutos.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Antecipações às lojas</h1><p>Cada venda concluída gera uma antecipação para a loja: o financeiro aprova e o sistema envia o Pix, a cada poucos minutos.</p></div>
       <div className="inline-actions">
         <a className="button-secondary" href={`/operador/repasses/exportar?${search({})}`}><Download size={14} /> Exportar CSV</a>
         {canFinance && count("failed") > 0 && <form action={retryFailedPayouts}><button className="button-primary" type="submit"><RotateCcw size={14} /> Reenviar todas as falhas ({count("failed")})</button></form>}
@@ -104,7 +104,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     <section className="panel p-4">{monthlyError ? <ErrorNote retry>Não foi possível carregar os repasses por mês.</ErrorNote> : <MonthBars title="Repassado por mês" caption="Repasses concluídos nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Repasses</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="count-pill">{error ? "—" : total}</span></div>
+      <div className="panel-header"><div><h2>Envios às lojas</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="count-pill">{error ? "—" : total}</span></div>
       <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: !summaryError && item.status ? count(item.status) : undefined }))} />
       <form method="get" className="search-form" role="search">
         <input type="hidden" name="filtro" value={filter.key} />

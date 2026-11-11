@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { runStoreConsultation } from "@/app/actions/bureau";
+import { runOperatorFreeConsultation, runStoreConsultation } from "@/app/actions/bureau";
 import { maskCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf } from "@/lib/ui/masks";
 import { BUREAU_DESCRIPTIONS, BUREAU_GROUPS, bureauGroup, documentLabel, type BureauItem } from "@/lib/bureau/items";
@@ -12,7 +12,8 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 
 /** Store form: document (CPF or CNPJ), items grouped with the store price, LGPD confirmation, total. */
 /** `bundles`: presets set by CredMaisPay ("Análise rápida", "Completa"); items that do not apply to the document are skipped. */
-export function BureauConsultForm({ items, balanceCents, initialDocument = "", bundles = [], preview = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean }) {
+/** Store mode pays from the prepaid balance; operator mode (the owner) is paid by CredMaisPay and states the purpose (LGPD). */
+export function BureauConsultForm({ items, balanceCents, initialDocument = "", bundles = [], preview = false, operator = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean; operator?: boolean }) {
   const [document, setDocument] = useState(initialDocument);
   const [cep, setCep] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
@@ -22,9 +23,10 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const usable = items.filter((item) => item.documents.includes(type));
   const selected = usable.filter((item) => chosen.includes(item.code));
   const total = selected.reduce((sum, item) => sum + item.store_cents, 0);
+  const short = !operator && total > balanceCents;
   const needsCep = selected.some((item) => item.requires_cep);
 
-  return <form action={runStoreConsultation} className="bureau-consult-form">
+  return <form action={operator ? runOperatorFreeConsultation : runStoreConsultation} className="bureau-consult-form">
     {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="form-field"><label htmlFor="bureau-document">CPF ou CNPJ</label>
@@ -58,16 +60,21 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
     </fieldset>
     <label className="cancel-confirm !items-start"><input type="checkbox" name="fresh" />
       <span>Fazer consulta nova. Sem marcar, se este documento já foi consultado nos últimos dias, o resultado guardado aparece na hora (com a data dele).</span></label>
+    {operator && <div className="form-field"><label htmlFor="bureau-purpose">Finalidade da consulta</label><select id="bureau-purpose" name="purpose" required defaultValue="">
+      <option value="" disabled>Escolha a finalidade</option>
+      {["Análise de crédito de cliente", "Análise de cadastro de loja", "Cobrança e localização de devedor", "Prevenção à fraude"].map((purpose) => <option key={purpose} value={purpose}>{purpose}</option>)}
+    </select></div>}
     <label className="cancel-confirm !items-start"><input type="checkbox" name="consent" required checked={consent} onChange={event => setConsent(event.target.checked)} />
       <span>Tenho autorização do consultado ou finalidade legítima (análise de crédito / prevenção à fraude) — LGPD.</span></label>
     {selected.length > 0 && <dl className="bureau-total" aria-live="polite">
       <div><dt>Total estimado</dt><dd>{money(total)}</dd></div>
-      <div><dt>Saldo agora</dt><dd>{money(balanceCents)}</dd></div>
-      <div><dt>Saldo depois</dt><dd className={total > balanceCents ? "text-[var(--bad)]" : ""}>{total > balanceCents ? "insuficiente" : money(balanceCents - total)}</dd></div>
+      {!operator && <><div><dt>Saldo agora</dt><dd>{money(balanceCents)}</dd></div>
+      <div><dt>Saldo depois</dt><dd className={short ? "text-[var(--bad)]" : ""}>{short ? "insuficiente" : money(balanceCents - total)}</dd></div></>}
     </dl>}
     <div className="inline-actions">
-      <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || total > balanceCents || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
-      <small className={total > balanceCents ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{total > balanceCents ? " · saldo insuficiente, recarregue" : ""}</small>
+      <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || short || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
+      {operator ? <small className="text-muted">Custo pago pela CredMaisPay. Nenhuma loja é cobrada.</small>
+        : <small className={short ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{short ? " · saldo insuficiente, recarregue" : ""}</small>}
     </div>
   </form>;
 }
