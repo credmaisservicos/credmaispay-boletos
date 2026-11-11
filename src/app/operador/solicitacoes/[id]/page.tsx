@@ -30,7 +30,7 @@ import { flagDocument } from "@/app/actions/improvements";
 import { selectByIds } from "@/lib/queries/batch";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
-import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
@@ -73,13 +73,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const [{ data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
-    client.from("stores").select("id, name, slug").eq("id", application.store_id).maybeSingle(),
+    client.from("stores").select("id, name, slug, segment").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
       .eq("application_id", id).order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle(),
     client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency").eq("application_id", id).maybeSingle(),
   ]);
   if (!customer) notFound();
@@ -337,7 +337,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
+        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
           <h2>Análise encerrada</h2>
           <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>

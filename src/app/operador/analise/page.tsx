@@ -11,7 +11,7 @@ import { aiRequestDraft } from "@/lib/ai/findings";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { DocumentViewer, type ViewerDocument } from "@/components/operator/document-viewer";
 import { ApplicationStatus } from "@/components/ui";
-import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -51,10 +51,10 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href={`/operador/analise?${queueContext}`} className="button-secondary">Próxima da fila</Link><Link href={queueReturn} className="button-secondary">Voltar à fila</Link></div>;
   const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, city, state, occupation, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
-    client.from("stores").select("name, city, state").eq("id", application.store_id).maybeSingle(),
+    client.from("stores").select("name, city, state, segment").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, mime_type, statement_month").eq("application_id", application.id).eq("active", true).order("document_type").order("statement_month"),
     client.from("document_reviews").select("document_id, issue").eq("application_id", application.id),
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, approval_valid_days").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, approval_valid_days, max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle(),
     client.rpc("application_income_commitment", { p_application_id: application.id }),
     client.rpc("application_attention_signals", { p_application_id: application.id }),
     client.from("application_decisions").select("action, reason, created_at").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -134,7 +134,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         {application.status === "submitted" && !takenByOther && canCredit && <p className="status-explainer">Ao registrar a decisão, a solicitação fica com você.</p>}
         {["submitted", "in_review"].includes(application.status) && canCredit && !takenByOther && <div id="analysis-decision" tabIndex={-1}>
           <p className="analysis-decision-context"><strong>{customer?.full_name ?? "Cliente"}</strong><span>{store?.name} · {application.protocol}</span></p>
-          <DecisionForm key={application.id} queueReturn={queueReturn} mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />
+          <DecisionForm key={application.id} queueReturn={queueReturn} mode="analise" applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />
         </div>}
         {!["submitted", "in_review"].includes(application.status) && <p className="status-explainer">Esta solicitação não está na fila de análise.</p>}
       </div>

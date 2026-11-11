@@ -13,6 +13,8 @@ type Props = {
   proposedInstallmentCount: number;
   paymentFrequency: PaymentFrequency;
   defaultAddonRateBps: number;
+  /** Installment limit of the store (platform or segment); the database refuses more. */
+  maxInstallments: number;
   /** Current date in Brazil, computed on the server. */
   today: string;
 };
@@ -42,7 +44,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, today, validDays = 7, mode, aiRequest, queueReturn }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string }) {
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -78,7 +80,7 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
         <div className="form-grid">
           <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="number" min="0.01" max={(proposedAmount / 100).toFixed(2)} step="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Proposto: {brl(proposedAmount)} (máximo)</small></div>
           <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="number" min="0" step="0.01" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? "A entrada precisa ser menor que o valor aprovado." : `Proposta: ${brl(proposedEntry)}`}</small></div>
-          <div className="form-field"><label htmlFor="approved_installment_count">Parcelas</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max="48" value={count} onChange={(event) => setCount(event.target.value)} required /><small className="form-microcopy">Proposto: {proposedInstallmentCount}x · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></div>
+          <div className="form-field"><label htmlFor="approved_installment_count">Parcelas</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /><small className="form-microcopy">Proposto: {proposedInstallmentCount}x · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · máximo {maxInstallments}x</small></div>
           <div className="form-field"><label htmlFor="approved_addon_percent">Acréscimo por parcela (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Padrão da frequência: {(defaultAddonRateBps / 100).toFixed(2).replace(".", ",")}%</small></div>
         </div>
         <div className="quote-card is-compact" aria-live="polite">

@@ -64,3 +64,10 @@ export function monthlyDueDate(firstDueOn: string, offset: number) {
   const daysInMonth = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
   return new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), Math.min(firstDay, daysInMonth))).toISOString().slice(0, 10);
 }
+
+/** Installment limit of a store, same rule as private.store_max_installments (segment limit, else the platform one). */
+export function storeMaxInstallments(settings: { max_installments?: number | null; max_installments_by_segment?: unknown } | null | undefined, segment?: string | null) {
+  const bySegment = (settings?.max_installments_by_segment ?? {}) as Record<string, unknown>;
+  const value = Number((segment && bySegment[segment]) ?? settings?.max_installments ?? 12);
+  return Number.isInteger(value) && value > 0 ? value : 12;
+}
