@@ -1,3 +1,4 @@
+import { RingChart } from "@/components/charts";
 import { CheckCircle2, GraduationCap } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
 import { TrainingQuiz } from "./training-quiz";
@@ -20,7 +21,7 @@ export default async function TrainingPage() {
   const completed = MODULES.filter(module => done.has(module.id)).length;
   return <div className="page-content store-list-page store-complete store-training">
     <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Treinamento</h1><p>Três módulos rápidos para vender melhor no crediário. Responda o quiz de cada um para concluir.</p></div></div>
-    {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="detail-card complete-card"><h2>Seu progresso</h2><p>{completed} de {MODULES.length} módulos concluídos.</p><progress aria-label="Módulos concluídos" value={completed} max={MODULES.length} /></section>}
+    {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="detail-card complete-card"><RingChart title="Seu progresso" caption={completed === MODULES.length ? "Treinamento concluído." : "Responda o quiz de cada módulo."} share={completed / MODULES.length} center={`${completed}/${MODULES.length}`} centerLabel="módulos" rows={MODULES.map((module) => ({ label: module.title, display: done.has(module.id) ? "Concluído" : "A fazer", tone: done.has(module.id) ? "solid" : "hollow" }))} /></section>}
     {preview && <p className="info-banner">Demonstração: você pode responder, mas nenhuma conclusão será gravada.</p>}
     <nav className="chip-row" aria-label="Módulos de treinamento">{MODULES.map(module => <Link className="filter-chip" key={module.id} href={`#modulo-${module.id}`}>{module.title}</Link>)}</nav>
     <div className="complete-card-list">{MODULES.map((module) => <section key={module.id} className="detail-card complete-card" id={`modulo-${module.id}`}>

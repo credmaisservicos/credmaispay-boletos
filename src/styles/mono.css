@@ -1686,3 +1686,24 @@ html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
 .cash-slip .is-sub dd { font-weight: 500; }
 .cash-slip .is-bad dd { color: var(--bad); }
 .cash-slip .is-total { margin-top: 4px; border-top: 2px solid var(--ink); border-bottom: 0; font-size: 15px; }
+
+/* Store announcements: read meter and a feed on a rail. */
+.read-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 13px; }
+.read-strip small { color: var(--muted); }
+.read-strip-bar { height: 8px; border-radius: 999px; background: var(--surface-soft); }
+.read-strip-bar i { display: block; height: 100%; border-radius: inherit; background: var(--chart-2); }
+.announce-feed { position: relative; display: grid; gap: 12px; padding-left: 22px; }
+.announce-feed::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 6px; width: 2px; background: var(--line); }
+.announce-feed > section { position: relative; margin: 0; }
+.announce-feed > section::before { content: ""; position: absolute; top: 22px; left: -22px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 3px var(--muted); }
+.announce-feed > section.announcement-unread::before { box-shadow: inset 0 0 0 4px var(--chart-1); }
+
+/* Store monthly fee: the last charges as a month strip. */
+.fee-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.fee-months li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); box-shadow: inset 0 3px 0 var(--tone, var(--line)); }
+.fee-months small { color: var(--muted); font-size: 11px; text-transform: capitalize; }
+.fee-months strong { font-size: 13.5px; }
+.fee-months span { color: var(--muted); font-size: 11px; }
+.fee-months .is-paid { --tone: var(--chart-2); }
+.fee-months .is-late { --tone: var(--bad); }
+.fee-months .is-open { --tone: var(--chart-3); }
