@@ -93,7 +93,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
   const pix = Boolean(getBankConfig()) && data.sale_status === "active";
 
   return <main className="portal-page">
-    <section className="portal-card">
+    <section className="portal-card portal-hero">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
       <p className="eyebrow">Meu carnê · protocolo {data.protocol}</p>
       <h1>Olá, {data.customer_first_name}</h1>
@@ -105,6 +105,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
         <div><small>{data.agreement ? "Pagas da compra original" : "Parcelas pagas"}</small><strong>{paid.length} de {data.installment_count}</strong></div>
         {data.agreement && <div><small>Pagas do acordo</small><strong>{agreementPaid.length} de {data.agreement.installment_count}</strong></div>}
       </div>
+      <div className="portal-progress" role="progressbar" aria-label="Parcelas pagas" aria-valuenow={paid.length} aria-valuemin={0} aria-valuemax={data.installment_count}><i style={{ width: `${data.installment_count ? paid.length / data.installment_count * 100 : 0}%` }} /></div>
       {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}
     </section>
 

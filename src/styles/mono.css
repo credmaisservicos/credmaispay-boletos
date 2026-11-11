@@ -1723,3 +1723,19 @@ html:root .store-shell .store-reports .hour-bars > div:nth-child(even) small { v
 /* New application: wider fields (at most four per row), full name across two. */
 html:root .store-shell .application-form .form-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 @media (min-width: 900px) { html:root .store-shell .application-form .form-grid .form-field:has(> #full_name) { grid-column: span 2; } }
+
+/* Customer link page: dark summary on top, separate rounded cards like the customer app. */
+html:root .portal-page { gap: 12px; padding-top: 20px; }
+html:root .portal-card { padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+html:root .portal-card:first-of-type { border-top: 1px solid var(--line); }
+html:root .portal-card.portal-hero { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+html:root .portal-hero :is(.eyebrow, p, small) { color: inherit; }
+html:root .portal-hero .eyebrow { opacity: .7; }
+html:root .portal-hero .portal-logo { filter: grayscale(1) invert(1) brightness(2); }
+html:root .portal-hero .portal-summary { margin-top: 14px; border-color: rgba(255, 255, 255, .18); }
+html:root .portal-hero .portal-summary > div { box-shadow: 1px 0 0 rgba(255, 255, 255, .18); }
+html:root .portal-hero .portal-summary small { opacity: .7; }
+html:root .portal-hero .portal-summary strong { font-size: 17px; }
+.portal-progress { height: 8px; margin-top: 14px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.portal-progress i { display: block; height: 100%; border-radius: inherit; background: #3cc7b0; }
+html:root .portal-installments > li { padding: 14px 0; }
