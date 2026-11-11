@@ -108,9 +108,10 @@ export async function saveBeneficiaryContact(formData: FormData) {
     cnpj: z.string().transform(normalizeCnpj).refine((input) => input === "" || isValidCnpj(input)),
     phone: z.string().max(30),
     email: z.union([z.email(), z.literal("")]),
-  }).safeParse({ legalName: field(formData, "legal_name"), cnpj: field(formData, "cnpj"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase() });
+    address: z.string().max(300),
+  }).safeParse({ legalName: field(formData, "legal_name"), cnpj: field(formData, "cnpj"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase(), address: field(formData, "address") });
   if (!parsed.success) redirect("/operador/configuracoes/contato?erro=contato");
-  const { error } = await context.client.rpc("set_beneficiary_contact", { p_legal_name: parsed.data.legalName, p_cnpj: parsed.data.cnpj, p_phone: parsed.data.phone, p_email: parsed.data.email });
+  const { error } = await context.client.rpc("set_beneficiary_contact", { p_legal_name: parsed.data.legalName, p_cnpj: parsed.data.cnpj, p_phone: parsed.data.phone, p_email: parsed.data.email, p_address: parsed.data.address });
   if (error) redirect("/operador/configuracoes/contato?erro=contato");
   revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/crediario/carnes/[saleId]", "page");

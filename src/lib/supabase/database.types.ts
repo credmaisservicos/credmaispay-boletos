@@ -3910,6 +3910,7 @@ export type Database = {
           auto_approve_enabled: boolean
           auto_approve_max_cents: number
           auto_approve_min_paid: number
+          beneficiary_address: string
           beneficiary_cnpj: string
           beneficiary_legal_name: string
           bureau_default_items: string[]
@@ -3966,6 +3967,7 @@ export type Database = {
           auto_approve_enabled?: boolean
           auto_approve_max_cents?: number
           auto_approve_min_paid?: number
+          beneficiary_address?: string
           beneficiary_cnpj?: string
           beneficiary_legal_name?: string
           bureau_default_items?: string[]
@@ -4022,6 +4024,7 @@ export type Database = {
           auto_approve_enabled?: boolean
           auto_approve_max_cents?: number
           auto_approve_min_paid?: number
+          beneficiary_address?: string
           beneficiary_cnpj?: string
           beneficiary_legal_name?: string
           bureau_default_items?: string[]
@@ -9018,6 +9021,7 @@ export type Database = {
       }
       set_beneficiary_contact: {
         Args: {
+          p_address: string
           p_cnpj: string
           p_email: string
           p_legal_name: string

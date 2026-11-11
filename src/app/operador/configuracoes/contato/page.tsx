@@ -6,7 +6,7 @@ import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const { client } = await requireOperatorPermission("admin");
-  const { data: settings, error: loadError } = await client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email").eq("singleton", true).maybeSingle();
+  const { data: settings, error: loadError } = await client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, beneficiary_address").eq("singleton", true).maybeSingle();
   if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
   const params = await searchParams;
   return <>
@@ -23,6 +23,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
           <div className="form-field"><label htmlFor="beneficiary_cnpj">CNPJ</label><input id="beneficiary_cnpj" name="cnpj" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={settings?.beneficiary_cnpj ?? ""} /></div>
           <div className="form-field"><label htmlFor="support_phone">Telefone de atendimento</label><input id="support_phone" name="phone" type="tel" maxLength={30} defaultValue={settings?.support_phone ?? ""} /></div>
           <div className="form-field"><label htmlFor="support_email">E-mail de atendimento</label><input id="support_email" name="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="email" maxLength={254} defaultValue={settings?.support_email ?? ""} /></div>
+          <div className="form-field form-field-wide"><label htmlFor="beneficiary_address">Endereço</label><input id="beneficiary_address" name="address" maxLength={300} placeholder="Rua, número, bairro, cidade/UF, CEP" defaultValue={settings?.beneficiary_address ?? ""} /></div>
         </div>
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar contato</SettingsSubmitButton></div>
       </SettingsForm>
@@ -31,7 +32,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       <figure className="carne-mock" aria-label="Prévia do rodapé do carnê">
         <div className="carne-mock-head"><b>CredMaisPay</b><span>Parcela 1 de 10 · vence 10/12</span></div>
         <dl>
-          {([["Administradora", settings.beneficiary_legal_name], ["CNPJ", settings.beneficiary_cnpj], ["Telefone", settings.support_phone], ["E-mail", settings.support_email]] as [string, string | null][]).map(([label, value]) => <div key={label} className={value ? undefined : "is-missing"}><dt>{label}</dt><dd>{value || "Não aparece (vazio)"}</dd></div>)}
+          {([["Administradora", settings.beneficiary_legal_name], ["CNPJ", settings.beneficiary_cnpj], ["Telefone", settings.support_phone], ["E-mail", settings.support_email], ["Endereço", settings.beneficiary_address]] as [string, string | null][]).map(([label, value]) => <div key={label} className={value ? undefined : "is-missing"}><dt>{label}</dt><dd>{value || "Não aparece (vazio)"}</dd></div>)}
         </dl>
         <div className="carne-mock-code" aria-hidden="true">{Array.from({ length: 44 }, (_, index) => <i key={index} style={{ width: index % 3 ? 2 : 4 }} />)}</div>
       </figure>

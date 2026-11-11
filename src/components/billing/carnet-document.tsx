@@ -18,7 +18,7 @@ export type CarnetSale = {
 };
 
 /** CredMaisPay contact printed on the carnet (configured by the operator; empty fields are hidden). */
-export type CarnetBeneficiary = { legal_name: string; cnpj: string; phone: string; email: string };
+export type CarnetBeneficiary = { legal_name: string; cnpj: string; phone: string; email: string; address?: string | null };
 
 export type CarnetCustomer = {
   full_name: string;
@@ -110,6 +110,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
           {beneficiary?.cnpj && <small>CNPJ {formatCnpj(beneficiary.cnpj)}</small>}
           {beneficiary?.phone && <small>Atendimento {beneficiary.phone}</small>}
           {beneficiary?.email && <small>{beneficiary.email}</small>}
+          {beneficiary?.address && <small>{beneficiary.address}</small>}
           <small>Recebe as parcelas em nome da loja vendedora.</small></div>
         <div><span>Loja vendedora</span><strong>{storeName}</strong>
           {storeProfile?.legal_name && <small>{storeProfile.legal_name}</small>}

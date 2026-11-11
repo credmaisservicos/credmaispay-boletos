@@ -8,6 +8,7 @@ export const CONTRACT_PLACEHOLDERS: { key: string; label: string }[] = [
   { key: "{{endereco_loja}}", label: "endereço da loja" },
   { key: "{{credora}}", label: "razão social da CredMaisPay (Contato no carnê)" },
   { key: "{{documento_credora}}", label: "CNPJ da CredMaisPay" },
+  { key: "{{endereco_credora}}", label: "endereço da CredMaisPay" },
   { key: "{{contato_credora}}", label: "telefone e e-mail de atendimento" },
   { key: "{{protocolo}}", label: "protocolo da venda" },
   { key: "{{produto}}", label: "produto ou descrição" },
@@ -35,7 +36,7 @@ export const DEFAULT_CONTRACT_TEMPLATE = `CONTRATO DE COMPRA A PRAZO — Protoco
 
 LOJA (vendedora e credora): {{loja}}, {{documento_loja}}, {{endereco_loja}}.
 CLIENTE: {{cliente}}, CPF {{cpf}}, {{endereco_cliente}}.
-ADMINISTRADORA: {{credora}}, {{documento_credora}}, atendimento {{contato_credora}}. Recebe e cobra as parcelas em nome da LOJA.
+ADMINISTRADORA: {{credora}}, {{documento_credora}}, {{endereco_credora}}, atendimento {{contato_credora}}. Recebe e cobra as parcelas em nome da LOJA.
 
 1. COMPRA. O CLIENTE comprou da LOJA "{{produto}}". Entrega, garantia e troca são responsabilidade da LOJA.
 
