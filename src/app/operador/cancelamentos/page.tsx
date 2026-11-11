@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { CheckCircle2, Clock3, PackageX, Undo2, XCircle } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { ConfirmAction } from "@/components/confirm-action";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { DonutChart } from "@/components/charts";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { CANCEL_BLOCKED } from "@/components/cancel-form";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -22,7 +23,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   if (filter === "pendentes") query = query.eq("status", "pending");
   // Counts in the database (head requests), not from the 200 rows listed.
   const head = (status: string | null, kind?: string) => { let count = client.from("sale_cancellation_requests").select("id", { count: "exact", head: true }); if (status) count = count.eq("status", status); if (kind) count = count.eq("kind", kind); return count; };
-  const [{ data, error }, pending, approved, rejected, returns] = await Promise.all([query, head("pending"), head("approved"), head("rejected"), head(null, "devolucao")]);
+  const [{ data, error }, pending, approved, rejected] = await Promise.all([query, head("pending"), head("approved"), head("rejected")]);
   const rows = (data ?? []) as Request[];
   const [{ data: stores }, { data: sales }] = await Promise.all([
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.map((row) => row.store_id)),
@@ -37,12 +38,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cancelamentos e devoluções</h1><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p></div></div>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : "Não foi possível registrar a decisão."}</ErrorNote>}
-    <section className="metric-grid" aria-label="Resumo dos pedidos">
-      <Metric label="Pendentes" value={pending.count ?? 0} note="esperando decisão do financeiro" icon={<Clock3 size={16} />} accent={(pending.count ?? 0) > 0} href="/operador/cancelamentos" />
-      <Metric label="Aprovados" value={approved.count ?? 0} note="vendas canceladas" icon={<CheckCircle2 size={16} />} />
-      <Metric label="Recusados" value={rejected.count ?? 0} note="venda seguiu ativa" icon={<XCircle size={16} />} />
-      <Metric label="Devoluções" value={returns.count ?? 0} note="pedidos de devolução (todas as situações)" icon={<PackageX size={16} />} />
-    </section>
+    <div className="work-layout"><div className="collect-col">
     <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos" }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos" }]} />
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhum pedido esperando decisão. Quando uma loja pedir cancelamento ou devolução, ele aparece aqui e na Caixa de entrada." : "Nenhum pedido de cancelamento ou devolução."}</p>}
@@ -56,7 +52,11 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
             <p className="mt-1 text-[11px] text-muted">{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</p></div>
           <span className={`status-pill ${row.status === "pending" ? "status-pending" : row.status === "approved" ? "status-approved" : row.status === "withdrawn" ? "status-review" : "status-rejected"}`}>{row.status === "pending" ? "Pendente" : row.status === "approved" ? "Aprovado" : row.status === "withdrawn" ? "Retirado pela loja" : "Recusado"}</span>
         </div>
-        <p className="decision-reason mt-2">{row.reason}</p>
+        <blockquote className="cancel-reason">{row.reason}</blockquote>
+        {row.status === "pending" && <ul className="cancel-checks" aria-label="Conferência da regra de cancelamento">
+          <li className={blockers.get(row.id) === "delivered" ? "is-no" : "is-yes"}>{blockers.get(row.id) === "delivered" ? "Produto já entregue" : "Produto não entregue"}</li>
+          <li className={blockers.get(row.id) === "advance_sent" ? "is-no" : "is-yes"}>{blockers.get(row.id) === "advance_sent" ? "Antecipação já enviada" : "Antecipação não enviada"}</li>
+        </ul>}
         {row.decision_note && <p className="status-explainer">Nota: {row.decision_note}</p>}
         {row.status === "pending" && canFinance && <div className="mt-2 grid gap-2">
           {blockers.get(row.id) ? <p className="status-explainer">{CANCEL_BLOCKED[String(blockers.get(row.id))] ?? "Esta venda não pode mais ser cancelada."} Só é possível recusar o pedido.</p> : <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
@@ -68,5 +68,15 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         </div>}
       </section>;
     })}</div>
+    </div>
+    <aside className="work-rail" aria-label="Resumo e regra">
+      <section className="panel"><DonutChart title="Pedidos" center={String((pending.count ?? 0) + (approved.count ?? 0) + (rejected.count ?? 0))} centerLabel="no total" slices={[
+        { label: "Pendentes", value: pending.count ?? 0, display: String(pending.count ?? 0), color: "var(--chart-3)" },
+        { label: "Aprovados", value: approved.count ?? 0, display: String(approved.count ?? 0), color: "var(--chart-4)" },
+        { label: "Recusados", value: rejected.count ?? 0, display: String(rejected.count ?? 0), color: "var(--chart-2)" },
+      ]} /></section>
+      <section className="panel"><h2>Regra de cancelamento</h2><ul className="rail-rules"><li>Só antes da entrega do produto.</li><li>Só antes de a antecipação ser enviada à loja.</li><li>Ao aprovar: parcelas, boletos e Pix Automático são cancelados e a loja é avisada.</li></ul></section>
+    </aside>
+    </div>
   </div>;
 }

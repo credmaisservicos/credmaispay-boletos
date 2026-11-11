@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
+import { DonutChart, LineChart } from "@/components/charts";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
@@ -11,10 +12,15 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   const { client } = await requireOperator();
   const filters = await searchParams;
   const today = todayInBrazil();
-  const [{ rows, error, total, page }, { data: stores }] = await Promise.all([
+  const storeFilter = filters.loja && /^[0-9a-f-]{36}$/i.test(filters.loja) ? filters.loja : null;
+  const [{ rows, error, total, page }, { data: stores }, { data: monthly }, { count: activeCount }, { count: cancelledCount }] = await Promise.all([
     loadSales(client, filters, today),
     client.from("stores").select("id, name").order("name").limit(500),
+    client.rpc("operator_monthly_series", { p_months: 12, p_store_id: storeFilter }),
+    client.from("sales").select("id", { count: "exact", head: true }).eq("status", "active"),
+    client.from("sales").select("id", { count: "exact", head: true }).eq("status", "cancelled"),
   ]);
+  const months = ((monthly ?? []) as { month: string; sold_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.sold_cents), display: formatCents(Number(row.sold_cents)) }));
   const params = new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "pagina" && typeof value === "string" && value) as [string, string][]);
   const pageHref = (target: number) => { const next = new URLSearchParams(params); next.set("pagina", String(target)); return `/operador/vendas?${next}`; };
   const pages = Math.max(1, Math.ceil(total / SALES_PAGE_SIZE));
@@ -22,6 +28,13 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Vendas</h1><p>Todas as vendas concluídas no crediário, de todas as lojas.</p></div>
       <a className="button-secondary" href={`/operador/vendas/exportar?${params}`}><Download size={14} /> Exportar CSV</a></div>
+    <div className="closing-band">
+      <section className="panel"><LineChart title="Vendido por mês" caption={storeFilter ? (stores ?? []).find((store) => store.id === storeFilter)?.name : "Todas as lojas · últimos 12 meses"} legend="Vendido" points={months} /></section>
+      <section className="panel"><DonutChart title="Vendas por situação" center={String((activeCount ?? 0) + (cancelledCount ?? 0))} centerLabel="vendas" slices={[
+        { label: "Ativas", value: activeCount ?? 0, display: String(activeCount ?? 0), color: "var(--chart-2)" },
+        { label: "Canceladas", value: cancelledCount ?? 0, display: String(cancelledCount ?? 0), color: "var(--chart-4)" },
+      ]} /></section>
+    </div>
     <section className="panel">
       <form method="get" className="search-form pt-4" role="search">
         <label className="screen-reader-only" htmlFor="sales-q">Cliente, CPF ou protocolo</label>
@@ -46,7 +59,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
             <Link className="button-secondary !min-h-8 !px-3 !mt-1.5 md:!hidden" href={`/operador/solicitacoes/${row.application_id}`}>Abrir venda</Link></td>
           <td>{row.storeName}</td>
           <td className="font-bold">{formatCents(Number(row.sale_amount_cents))}<small>entrada {formatCents(Number(row.entry_cents))}{Number(row.entry_cents) > 0 ? ` · ${row.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
-          <td>{row.paidCount}/{row.installment_count} pagas<small>total {formatCents(Number(row.total_installments_cents))}</small></td>
+          <td>{row.paidCount}/{row.installment_count} pagas<span className="sale-progress" role="img" aria-label={`${row.paidCount} de ${row.installment_count} parcelas pagas`}><i style={{ width: `${row.installment_count ? row.paidCount / row.installment_count * 100 : 0}%` }} /></span><small>total {formatCents(Number(row.total_installments_cents))} · <Link className="table-link" href={`/crediario/carnes/${row.id}`}>carnê</Link></small></td>
           <td>{formatCents(row.openCents)}{row.overdueCount > 0 && <small className="!font-bold !text-[var(--bad)]">{row.overdueCount} vencida(s)</small>}</td>
           <td><span className={`status-pill ${row.status === "cancelled" ? "status-declined" : row.overdueCount ? "status-pending" : "status-approved"}`}>{row.status === "cancelled" ? "Cancelada" : row.overdueCount ? "Em atraso" : "Em dia"}</span></td>
           <td>{formatDateTime(row.created_at)}</td>

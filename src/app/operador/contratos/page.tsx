@@ -7,6 +7,8 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime } from "@/lib/ui/labels";
 
+const clock = () => Date.now();
+
 /** Sales whose contract is still waiting for the customer's acceptance. */
 export default async function PendingContractsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; erro?: string }> }) {
   const { client } = await requireOperator();
@@ -25,11 +27,16 @@ export default async function PendingContractsPage({ searchParams }: { searchPar
     {error && <ErrorNote retry>Não foi possível carregar os contratos.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhum contrato aguardando aceite. Todos os clientes já aceitaram.</p>}
     {rows.length === 300 && <p className="form-microcopy">Mostrando os 300 contratos mais antigos.</p>}
-    <ul className="action-list">{rows.map((row) => {
+    {rows.length > 0 && <ul className="board-counts mb-4" aria-label="Resumo"><li><b>{rows.length}</b> esperando aceite</li><li className={rows.some((row) => clock() - Date.parse(row.created_at) > 172_800_000) ? "is-late" : undefined}><b>{rows.filter((row) => clock() - Date.parse(row.created_at) > 172_800_000).length}</b> há mais de 2 dias</li></ul>}
+    <ul className="contract-cards">{rows.map((row) => {
       const sale = sales.get(row.sale_id);
-      return <li key={row.sale_id} className="action-item">
-        <div className="min-w-0"><FileSignature size={14} className="mr-1 inline" />{sale ? <Link className="row-title" href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{storeName.get(row.store_id) ?? "Loja"} · {sale?.protocol} · contrato gerado em {formatDateTime(row.created_at)}</small></div>
-        <form action={remindContract}><input type="hidden" name="sale_id" value={row.sale_id} /><button className="button-secondary" type="submit"><Send size={14} /> Enviar lembrete ao cliente</button></form>
+      const hours = Math.max(0, Math.floor((clock() - Date.parse(row.created_at)) / 3_600_000));
+      return <li key={row.sale_id} className={`contract-card${hours > 48 ? " is-late" : ""}`}>
+        <div className="advance-card-top"><span className="store-initials"><FileSignature size={16} aria-hidden="true" /></span><time dateTime={row.created_at}>{hours < 24 ? `há ${hours} h` : `há ${Math.floor(hours / 24)} dia(s)`}</time></div>
+        {sale ? <Link className="row-title" href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}
+        <small className="text-muted">{storeName.get(row.store_id) ?? "Loja"} · {sale?.protocol} · gerado em {formatDateTime(row.created_at)}</small>
+        <span className="offer-validity" role="img" aria-label="Tempo esperando, até 7 dias"><i style={{ width: `${Math.min(100, hours / 168 * 100)}%`, background: hours > 48 ? "var(--chart-4)" : "var(--chart-3)" }} /></span>
+        <form action={remindContract}><input type="hidden" name="sale_id" value={row.sale_id} /><button className="button-primary w-full" type="submit"><Send size={14} /> Enviar lembrete ao cliente</button></form>
       </li>;
     })}</ul>
   </div>;
