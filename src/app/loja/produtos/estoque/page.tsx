@@ -74,8 +74,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <section className="detail-card">
       <h2><AlertTriangle size={16} /> Estoque baixo ({error || variantError ? "—" : low.length})</h2>
       {error || variantError ? <p className="text-muted">Saldo indisponível para conferência.</p> : low.length === 0 ? <p className="text-muted">Nenhum produto abaixo do mínimo.</p>
-        : <ul className="grid gap-1">{low.map((product) => <li key={product.id} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{product.name}</span>
+        : <ul className="stock-low-list">{low.map((product) => <li key={product.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="stock-gauge-name">{product.name}<span className="stock-gauge" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, stockOf(product) / Math.max(1, product.min_stock * 2) * 100))}%` }} /><b style={{ left: "50%" }} /></span></span>
           <span className={`status-pill ${stockOf(product) <= 0 ? "status-declined" : "status-pending"}`}>{stockOf(product) <= 0 ? "Sem estoque" : `${stockOf(product)} (mínimo ${product.min_stock})`}</span>
           <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}#movimentar`}>Lançar entrada</Link>
         </li>)}</ul>}

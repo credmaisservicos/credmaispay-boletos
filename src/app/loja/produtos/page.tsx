@@ -8,7 +8,8 @@ import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
 import { AlertTriangle, Boxes, Calculator, FilePlus2, Package, PackageX, Pencil, Plus, Wrench } from "lucide-react";
 import { toggleProduct } from "@/app/actions/store-tools";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { DonutChart, SegmentBar } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
@@ -88,12 +89,21 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro && params.erro !== "gestao" && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos.{canMove ? " Você pode usá-los na nova solicitação." : " Seu perfil permite consultar o catálogo e simular parcelas."}</div>}
-    <div className="metric-grid">
-      <Metric label="Produtos ativos" value={error ? "—" : active.filter((product) => product.kind === "product").length} icon={<Package size={16} />} href={href("produtos")} />
-      <Metric label="Serviços ativos" value={error ? "—" : active.filter((product) => product.kind === "service").length} icon={<Wrench size={16} />} href={href("servicos")} />
-      <Metric label="Estoque baixo" value={error || variantError ? "—" : active.filter(isLow).length} icon={<AlertTriangle size={16} />} href={href("baixo")} accent={!error && !variantError && active.some(isLow)} />
-      <Metric label="Sem estoque" value={error || variantError ? "—" : active.filter((product) => product.track_stock && product.stock <= 0).length} icon={<PackageX size={16} />} href={canMove ? "/loja/produtos/estoque" : undefined} />
-    </div>
+    {(() => {
+      const tracked = active.filter((product) => product.track_stock), out = tracked.filter((product) => product.stock <= 0).length, low = active.filter(isLow).length - out;
+      const byCategory = [...active.reduce((map, product) => map.set(product.category || "Sem categoria", (map.get(product.category || "Sem categoria") ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+      const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted)"];
+      return <div className="catalog-band">
+        <section className="panel p-4"><DonutChart title="Catálogo ativo por categoria" center={error ? "—" : String(active.length)} centerLabel="ativos" slices={[...byCategory.slice(0, 5), ...(byCategory.length > 5 ? [["Outras", byCategory.slice(5).reduce((sum, [, count]) => sum + count, 0)] as [string, number]] : [])].map(([label, value], index) => ({ label, value, display: String(value), color: colors[index] }))} /></section>
+        <section className="panel p-4"><SegmentBar title="Saúde do estoque" caption={error || variantError ? "Estoque indisponível agora." : `${tracked.length} item(ns) com controle de estoque`} parts={[
+          { label: "Em dia", value: error || variantError ? 0 : tracked.length - low - out, display: error || variantError ? "—" : String(tracked.length - low - out), color: "var(--chart-2)" },
+          { label: "Estoque baixo", value: error || variantError ? 0 : low, display: error || variantError ? "—" : String(low), color: "var(--chart-3)" },
+          { label: "Sem estoque", value: error || variantError ? 0 : out, display: error || variantError ? "—" : String(out), color: "var(--chart-4)" },
+        ]} />
+          <nav className="catalog-links" aria-label="Atalhos do catálogo"><Link href={href("produtos")}><Package size={14} aria-hidden /> {active.filter((product) => product.kind === "product").length} produtos</Link><Link href={href("servicos")}><Wrench size={14} aria-hidden /> {active.filter((product) => product.kind === "service").length} serviços</Link><Link href={href("baixo")}><AlertTriangle size={14} aria-hidden /> Estoque baixo</Link>{canMove && <Link href="/loja/produtos/estoque"><PackageX size={14} aria-hidden /> Lançar estoque</Link>}</nav>
+        </section>
+      </div>;
+    })()}
     <form className="search-form" method="get" role="search" action="/loja/produtos">
       {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
       <div className="form-field"><label htmlFor="busca">Buscar</label><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /></div>
