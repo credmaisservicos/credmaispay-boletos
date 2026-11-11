@@ -1,7 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { AlertTriangle, CalendarX2, MessageCircle, Search, Users } from "lucide-react";
+import { Search } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { writeOffInstallment } from "@/app/actions/compliance";
 import { CancelForm } from "@/components/cancel-form";
@@ -9,7 +9,8 @@ import { CollectionContactForm, contactSummary, isOpenPromise, PromiseActions, t
 import { reverseWriteOff } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { RankBars } from "@/components/charts";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
@@ -89,6 +90,11 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     const value = search.toString();
     return value ? `/operador/vencidas?${value}` : "/operador/vencidas";
   };
+  const aging = [["1 a 7 dias", 1, 7, "ate-7"], ["8 a 15 dias", 8, 15, "8-30"], ["16 a 30 dias", 16, 30, "8-30"], ["31 a 60 dias", 31, 60, "mais-30"], ["61 a 90 dias", 61, 90, "mais-30"], ["mais de 90 dias", 91, Infinity, "mais-30"]].map(([label, min, max, bucketKey], index) => {
+    const inRange = rows.filter((row) => row.late >= Number(min) && row.late <= Number(max));
+    return { label: String(label), bucket: String(bucketKey), cents: inRange.reduce((sum, row) => sum + row.item.amount_cents, 0), count: inRange.length, tone: index < 2 ? "is-mild" : index < 4 ? "is-mid" : "is-severe" };
+  });
+  const agingMax = Math.max(0, ...aging.map((range) => range.cents));
   const pageHref = (target: number) => { const base = hrefFor(bucket.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
 
   return <div className="page-content">
@@ -104,20 +110,26 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
     {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (entre a parcela e a parcela mais multa e juros do dia) e se a parcela ainda está em aberto.</div>}
 
-    <section className="metric-grid" aria-label="Resumo das vencidas">
-      <Metric label="Valor vencido" value={formatCents(totalCents)} note={`${totalCount} parcela(s)`} icon={<AlertTriangle size={16} />} accent={rows.length > 0} />
-      <Metric label="Clientes em atraso" value={customersLate} note="com ao menos uma parcela" icon={<Users size={16} />} />
-      <Metric label="Mais de 30 dias" value={rows.filter((row) => row.late > 30).length} note="contato manual" icon={<MessageCircle size={16} />} href={hrefFor("mais-30")} />
-      <Metric label="Promessas até hoje" value={promisesDue} note={`${noContact} venda(s) sem contato registrado`} icon={<CalendarX2 size={16} />} accent={promisesDue > 0} />
+    <ul className="board-counts mb-4" aria-label="Resumo das vencidas"><li className={rows.length ? "is-late" : undefined}><b>{formatCents(totalCents)}</b> vencidos em {totalCount} parcela(s)</li><li><b>{customersLate}</b> cliente(s) em atraso</li><li className={promisesDue ? "is-late" : undefined}><b>{promisesDue}</b> promessa(s) até hoje</li><li><b>{noContact}</b> venda(s) sem contato</li></ul>
+    <section className="panel aging" aria-labelledby="aging-title">
+      <div className="panel-header"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · clique para filtrar</p></div></div>
+      <ol className="aging-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
+        <small>{range.label}</small><strong>{formatCents(range.cents)}</strong><span>{range.count} parcela(s)</span>
+        <i aria-hidden="true"><b style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
+      </Link></li>)}</ol>
     </section>
+    <div className="archive-band">
 
-    {agenda.length > 0 && <section className="panel mb-3">
+    <section className="panel">
       <div className="panel-header"><div><h2>Agenda de cobrança de hoje</h2><p>Promessas de pagamento e retornos combinados até hoje</p></div><span className="count-pill">{agenda.length}</span></div>
       <ul className="action-list">{agenda.map(({ contact, sale }) => <li key={contact.id} className={`action-item ${contact.promised_on! < today ? "is-danger" : "is-info"}`}>
         <div className="min-w-0"><strong>{sale?.customerName ?? "Cliente"} · {contactSummary(contact)}</strong><small>{sale?.protocol}{contact.note ? ` · ${contact.note}` : ""}</small></div>
         <div className="grid shrink-0 gap-1">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="button-secondary">Abrir venda</Link>}{canFinance && <PromiseActions contact={contact} returnTo={hrefFor(bucket.key)} />}</div>
       </li>)}</ul>
-    </section>}
+      {agenda.length === 0 && <p className="board-empty">Nenhuma promessa ou retorno combinado para hoje.</p>}
+    </section>
+    <section className="panel"><RankBars hatch title="Lojas com mais atraso" empty="Nenhuma loja com parcela vencida." rows={[...new Set(rows.map((row) => row.item.store_id))].map((id) => { const cents = rows.filter((row) => row.item.store_id === id).reduce((sum, row) => sum + row.item.amount_cents, 0); return { key: id, label: storeName.get(id) ?? "Loja", href: `/operador/lojas/${id}`, value: cents, display: formatCents(cents) }; }).sort((a, b) => b.value - a.value).slice(0, 6)} /></section>
+    </div>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 5.000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>

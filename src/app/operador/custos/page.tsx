@@ -7,6 +7,7 @@ import { type Closing } from "@/lib/operator/closing";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, operatorCostTotals, operatorMonthRange, type OperatorExpense } from "@/lib/operator-modules";
 import { ErrorNote } from "@/components/ui";
+import { DonutChart } from "@/components/charts";
 import { ExpenseForm } from "./expense-form";
 
 export default async function CostsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
@@ -25,6 +26,9 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
     commercialUuid(params.editar)?client.from("operator_expenses").select("id,competence,category,description,amount_cents,status").eq("id",params.editar!).maybeSingle():Promise.resolve({data:null,error:null}),
   ]);
   const expenses = (data ?? []) as OperatorExpense[];
+  // Whole month by category for the donut (the list above is paged and filtered).
+  const { data: monthRows } = await client.from("operator_expenses").select("category, amount_cents, status").eq("competence", `${month}-01`).limit(5000);
+  const byCategory = Object.entries(EXPENSE_CATEGORIES).map(([key, label], index) => { const cents = ((monthRows ?? []) as { category: string; amount_cents: number }[]).filter((row) => row.category === key).reduce((sum, row) => sum + Number(row.amount_cents), 0); return { label: String(label), value: cents, display: formatCents(cents), color: ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted)"][index % 6] }; });
   const selected=selectedResult.data as OperatorExpense|null;
   const closing = closingResult.data as Closing | null;
   const summary = summaryResult.data as { expenses_paid_cents: number; expenses_planned_cents: number; fees_cents: number } | null;
@@ -40,6 +44,13 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
     <form method="get" className="inline-actions mb-3"><label>Competência <input type="month" name="mes" defaultValue={month} required className="month-input" /></label><button className="button-secondary">Ver mês</button></form>
     {params.salvo && <div className="info-banner" role="status">Despesa salva.</div>}
     {params.erro && <ErrorNote>{params.erro === "preview" ? "Pré-visualização: registros não são gravados." : params.erro === "dados" ? "Confira competência, descrição e valor positivo com até duas casas decimais." : "Não foi possível salvar. Confira sua permissão e tente novamente."}</ErrorNote>}
+    <div className="closing-band">
+      <section className="panel"><DonutChart title="Despesas por categoria" caption={month} center={formatCents(byCategory.reduce((sum, item) => sum + item.value, 0))} centerLabel="no mês" slices={byCategory} /></section>
+      <section className="panel cost-meter"><h2 className="closing-title">Resultado depois dos custos</h2>{totals ? <>
+        <strong className={totals.result < 0 ? "is-negative" : undefined}>{formatCents(totals.result)}</strong>
+        <span className="advance-split" role="img" aria-label="Quanto do resultado bruto os custos consomem"><i style={{ width: `${(totals.result + totals.paid + totals.fees) > 0 ? Math.max(0, Math.min(100, totals.result / (totals.result + totals.paid + totals.fees) * 100)) : 0}%` }} /><b style={{ width: `${(totals.result + totals.paid + totals.fees) > 0 ? Math.min(100, (totals.paid + totals.fees) / (totals.result + totals.paid + totals.fees) * 100) : 0}%` }} /></span>
+        <p className="form-microcopy">Verde: o que sobra. Âmbar: despesas pagas e tarifas sobre o resultado bruto de {formatCents((totals.result + totals.paid + totals.fees))}.</p></> : <p className="form-microcopy">Resultado indisponível neste mês.</p>}</section>
+    </div>
     {!totals ? <ErrorNote>Não foi possível calcular o resultado deste mês.</ErrorNote> : <section className="panel mb-3"><div className="panel-header"><div><h2>Resultado de {month}</h2><p>Base do fechamento: recebimentos − antecipações geradas + mensalidades recebidas.</p></div></div><table className="closing-table"><tbody>
       <tr><th>Despesas pagas da competência</th><td>{formatCents(totals.paid)}</td></tr><tr><th>Despesas previstas da competência</th><td>{formatCents(totals.planned)}</td></tr><tr><th>Tarifas Asaas registradas no mês (produção)</th><td>{formatCents(totals.fees)}</td></tr><tr className="is-total"><th>Resultado após despesas pagas e tarifas registradas</th><td>{formatCents(totals.result)}</td></tr>
     </tbody></table><p className="px-4 pb-4 form-microcopy">Resultado operacional parcial, não saldo bancário. Não desconta despesas previstas, impostos sem registro nem tarifas ainda não registradas. Competência das despesas e data dos recebimentos podem divergir. Tarifas Asaas incluem recebimentos e transferências concluídas (pela data do primeiro registro), subtraídas uma vez.</p></section>}

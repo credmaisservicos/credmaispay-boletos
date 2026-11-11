@@ -4,6 +4,7 @@ import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { closingLines, type Closing } from "@/lib/operator/closing";
+import { Waterfall } from "@/components/charts";
 import { setOperationGoal } from "@/app/actions/wave3";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
@@ -28,11 +29,27 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
         <a className="button-secondary" href={`/operador/fechamento/exportar?mes=${month}`}><Download size={14} /> Exportar CSV</a>
       </div></div>
     {error || !closing ? <ErrorNote>{error?.code === "42501" ? "O fechamento é do financeiro ou do administrador." : "Não foi possível calcular o fechamento."}</ErrorNote>
-      : <section className="panel"><table className="closing-table"><tbody>
+      : <><div className="closing-band">
+        <section className="panel"><Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
+          { label: "Parcelas", value: Number(closing.installments_cents) },
+          { label: "Entradas", value: Number(closing.entries_cents) },
+          { label: "Acordos", value: Number(closing.agreements_cents) },
+          { label: "Antecipações", value: -Number(closing.payouts_generated_cents) },
+          { label: "Mensalidades", value: Number(closing.fees_cents) },
+          { label: "Resultado", value: Number(closing.installments_cents) + Number(closing.entries_cents) + Number(closing.agreements_cents) - Number(closing.payouts_generated_cents) + Number(closing.fees_cents), total: true },
+        ]} /></section>
+        <section className="panel closing-facts"><h2>Para o contador</h2><dl className="inbox-facts">
+          <div><dt>Vendas no mês</dt><dd>{formatCents(Number(closing.sales_cents))}</dd></div>
+          <div><dt>Comissão retida</dt><dd>{formatCents(Number(closing.commission_cents))}</dd></div>
+          <div><dt>Multa e juros recebidos</dt><dd>{formatCents(Number(closing.late_charges_cents))}</dd></div>
+          <div><dt>Vencido hoje</dt><dd className={Number(closing.overdue_cents) ? "is-hot" : undefined}>{formatCents(Number(closing.overdue_cents))}</dd></div>
+        </dl><p className="form-microcopy">O demonstrativo completo está abaixo e no CSV.</p></section>
+      </div>
+      <section className="panel"><h2 className="closing-title">Demonstrativo do mês</h2><table className="closing-table"><tbody>
         {closingLines(closing).map(([name, cents, note]) => <tr key={name} className={name.startsWith("  ") ? "is-sub" : name.startsWith("Resultado") || name.startsWith("Total") ? "is-total" : ""}>
           <th scope="row">{name.trim()}</th><td className={cents < 0 ? "is-negative" : ""}>{formatCents(cents)}</td><td><small>{note ?? ""}</small></td>
         </tr>)}
-      </tbody></table></section>}
+      </tbody></table></section></>}
     {writeOff && <section className="panel mt-3">
       <div className="panel-header"><div><h2>Perdas (baixas contábeis)</h2><p>Parcelas vencidas há 90 dias ou mais marcadas como perda. A dívida continua em aberto e pode ser cobrada.</p></div></div>
       <table className="closing-table"><tbody>

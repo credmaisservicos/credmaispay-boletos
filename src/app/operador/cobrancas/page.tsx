@@ -2,11 +2,13 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
-import { AlertTriangle, CalendarClock, CheckCircle2, Search, WalletCards } from "lucide-react";
+import { Search } from "lucide-react";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { SegmentBar } from "@/components/charts";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { addDays } from "@/lib/ui/dates";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -92,6 +94,16 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const pageHref = (target: number) => { const base = hrefFor(filter.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
   const plural = (count: number) => `${count} parcela${count === 1 ? "" : "s"}`;
   const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
+  // Due calendar: installments still open with due date in the next 35 days (all stores or the chosen one).
+  const until = addDays(today, 34);
+  let upcomingQuery = client.from("installments").select("due_on, amount_cents").gte("due_on", today).lte("due_on", until).not("status", "in", "(paid,cancelled)").limit(10000);
+  if (storeFilter) upcomingQuery = upcomingQuery.eq("store_id", storeFilter);
+  const { data: upcoming } = await upcomingQuery;
+  const calendar = Array.from({ length: 35 }, (_, index) => {
+    const key = addDays(today, index), rowsOfDay = ((upcoming ?? []) as { due_on: string; amount_cents: number }[]).filter((row) => row.due_on === key);
+    return { key, day: key.slice(8, 10), label: key.split("-").reverse().join("/"), count: rowsOfDay.length, cents: rowsOfDay.reduce((total, row) => total + Number(row.amount_cents), 0) };
+  });
+  const calendarMax = Math.max(0, ...calendar.map((day) => day.cents));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas. O carnê é emitido automaticamente depois do aceite do contrato; o registro manual de boletos é só a alternativa. Dê baixa e acompanhe os lembretes.</p></div></div>
@@ -102,11 +114,26 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
 
-    <section className="metric-grid" aria-label="Resumo das cobranças">
-      <Metric label="Emissão pendente ou com falha" value={noBoleto.count} note="parcelas sem boleto: o carnê automático ainda não emitiu ou falhou" icon={<WalletCards size={16} />} accent={noBoleto.count > 0} href={hrefFor("sem-boleto")} />
-      <Metric label="Em aberto" value={formatCents(open.cents)} note={plural(open.count)} icon={<CalendarClock size={16} />} href={hrefFor("abertas")} />
-      <Metric label="Vencidas" value={formatCents(overdue.cents)} note={plural(overdue.count)} icon={<AlertTriangle size={16} />} href={hrefFor("vencidas")} />
-      <Metric label="Pagas" value={formatCents(paid.cents)} note={plural(paid.count)} icon={<CheckCircle2 size={16} />} href={hrefFor("pagas")} />
+    <div className="archive-band">
+      <section className="panel"><SegmentBar title="Ciclo das parcelas" caption={storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} parts={[
+        { label: "A vencer", value: Math.max(0, open.count - overdue.count), display: plural(Math.max(0, open.count - overdue.count)), detail: formatCents(Math.max(0, open.cents - overdue.cents)), color: "var(--chart-1)" },
+        { label: "Vencidas", value: overdue.count, display: plural(overdue.count), detail: formatCents(overdue.cents), color: "var(--chart-4)" },
+        { label: "Pagas", value: paid.count, display: plural(paid.count), detail: formatCents(paid.cents), color: "var(--chart-2)" },
+      ]} /></section>
+      <section className="panel carnet-status"><h2>Carnê automático</h2>
+        <div className={`carnet-status-badge${noBoleto.count ? " is-warn" : ""}`}><strong>{noBoleto.count}</strong><span>{noBoleto.count ? "parcela(s) sem boleto: emissão pendente ou com falha" : "todas as parcelas em aberto têm boleto"}</span></div>
+        <p className="form-microcopy">O boleto de cada parcela sai sozinho depois do aceite do contrato. Registrar à mão só quando a emissão falhar.</p>
+        {noBoleto.count > 0 && <Link className="button-secondary" href={hrefFor("sem-boleto")}>Ver parcelas sem boleto</Link>}
+      </section>
+    </div>
+    <section className="panel due-calendar" aria-labelledby="due-cal-title">
+      <div className="panel-header"><div><h2 id="due-cal-title">Calendário de vencimentos</h2><p>Próximos 35 dias · valor a receber por dia</p></div></div>
+      <div className="due-calendar-grid">{["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map((day) => <b key={day} className="due-weekday">{day}</b>)}
+        {Array.from({ length: new Date(`${today}T12:00:00Z`).getUTCDay() }, (_, index) => <span key={`pad-${index}`} className="due-pad" aria-hidden="true" />)}
+        {calendar.map((day) => <span key={day.key} className={`due-day${day.key === today ? " is-today" : ""}`} style={{ ["--heat" as string]: calendarMax ? day.cents / calendarMax : 0 }} title={`${day.label}: ${formatCents(day.cents)} em ${day.count} parcela(s)`}>
+          <small>{day.day}</small>{day.count > 0 && <strong>{formatCents(day.cents)}</strong>}{day.count > 0 && <em>{day.count}</em>}
+        </span>)}
+      </div>
     </section>
 
     <section className="panel">

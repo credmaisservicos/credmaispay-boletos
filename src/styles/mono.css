@@ -1102,3 +1102,146 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .offer-validity { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
 .offer-validity i { display: block; height: 100%; border-radius: 999px; background: var(--chart-2); transform-origin: left; animation: cx-wipe .9s ease-out both; }
 .offer-card.is-soon .offer-validity i { background: var(--chart-3); }
+
+/* Collection worklist column. */
+.collect-col { display: grid; gap: 14px; min-width: 0; }
+.collect-col > :is(.detail-card, form) { margin: 0; }
+
+/* Overdue aging: one tile per age range, the bar height is the amount against the largest range. */
+.aging { margin-bottom: 16px; }
+.aging-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aging-tiles a { display: grid; grid-template-rows: auto auto auto 96px; gap: 2px; height: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; }
+.aging-tiles a:hover { border-color: var(--ink); }
+.aging-tiles small { color: var(--muted); font-size: 11.5px; }
+.aging-tiles strong { font-size: 17px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.aging-tiles span { color: var(--muted); font-size: 11.5px; }
+.aging-tiles i { display: flex; align-items: flex-end; margin-top: 8px; border-radius: 10px; background: var(--surface-soft); overflow: hidden; }
+.aging-tiles b { width: 100%; border-radius: 10px 10px 0 0; transform-origin: bottom; animation: rise-bar .9s cubic-bezier(.2, .7, .2, 1) both; }
+.aging-tiles .is-mild b { background: var(--chart-3); }
+.aging-tiles .is-mid b { background: var(--chart-5); }
+.aging-tiles .is-severe b { background: var(--chart-4); }
+@keyframes rise-bar { from { transform: scaleY(0); } }
+@media (max-width: 900px) { .aging-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .aging-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Due calendar (installments): 7 columns, each day tinted by the amount due against the busiest day. */
+.due-calendar { margin-bottom: 16px; }
+.due-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.due-weekday { padding: 0 4px 2px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.due-day { position: relative; display: grid; align-content: start; gap: 2px; min-height: 66px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--chart-1) calc(var(--heat, 0) * 38%), var(--surface)); animation: op-rise .4s ease-out both; }
+.due-day small { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.due-day strong { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due-day em { position: absolute; top: 7px; right: 8px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--on-brand); font-size: 10.5px; font-style: normal; font-weight: 700; text-align: center; }
+.due-day.is-today { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.due-pad { min-height: 66px; }
+@media (max-width: 640px) { .due-day strong { display: none; } .due-day, .due-pad { min-height: 48px; } }
+.carnet-status h2 { margin: 0 0 10px; font-size: 15px; }
+.carnet-status-badge { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--chart-2) 14%, transparent); }
+.carnet-status-badge.is-warn { background: color-mix(in srgb, var(--chart-3) 24%, transparent); }
+.carnet-status-badge strong { font-size: 28px; font-weight: 700; letter-spacing: -.04em; }
+.carnet-status-badge span { font-size: 13px; line-height: 1.4; }
+
+/* Batch page: two tasks side by side, each with its numbered steps. */
+.batch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 960px) { .batch-grid { grid-template-columns: minmax(0, 1fr); } }
+.batch-task { display: grid; align-content: start; gap: 14px; }
+.batch-task-head { display: flex; align-items: flex-start; gap: 12px; }
+.batch-task-head h2 { margin: 0 0 4px; font-size: 16px; }
+.batch-task-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.batch-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--chart-1) 14%, transparent); color: var(--chart-1); }
+.batch-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.batch-steps li { display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: var(--surface-soft); font-size: 12px; line-height: 1.4; }
+.batch-steps b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--on-brand); font-size: 12px; }
+@media (max-width: 560px) { .batch-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.batch-task > .button-secondary { justify-self: start; }
+.batch-rules p { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+/* Reminder ladder: the collection steps on a line (before, due day, after), scheduled count under each. */
+.ladder { margin-bottom: 16px; }
+.ladder-track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); gap: 10px; margin: 6px 0 0; padding: 26px 0 0; list-style: none; overflow-x: auto; }
+.ladder-track::before { content: ""; position: absolute; top: 33px; left: 0; right: 0; height: 2px; background: var(--line); }
+.ladder-track li { position: relative; display: grid; gap: 4px; padding-top: 18px; }
+.ladder-track i { position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 4px var(--step, var(--chart-1)); }
+.ladder-track .is-before { --step: var(--chart-2); }
+.ladder-track .is-due { --step: var(--chart-1); }
+.ladder-track .is-after { --step: var(--chart-4); }
+.ladder-track strong { font-size: 14px; }
+.ladder-track span { color: var(--muted); font-size: 12px; }
+.notice-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 14px; margin-bottom: 14px; align-items: stretch; }
+.notice-band .queue-flow { margin: 0; }
+@media (max-width: 960px) { .notice-band { grid-template-columns: minmax(0, 1fr); } }
+.channel-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+@media (max-width: 640px) { .channel-cards { grid-template-columns: minmax(0, 1fr); } }
+.channel-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.channel-card small { color: var(--muted); font-size: 12px; }
+.channel-card h2 { margin: 2px 0 0; font-size: 18px; }
+.channel-state { padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--chart-2) 18%, transparent); font-size: 12px; font-weight: 700; }
+.channel-card.is-off .channel-state { background: color-mix(in srgb, var(--chart-4) 18%, transparent); color: var(--bad); }
+.channel-card dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.channel-card dt { color: var(--muted); font-size: 12px; }
+.channel-card dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.channel-card > a { grid-column: 1 / -1; }
+
+/* Advances: money flow stages, a failure alert strip and one approval card per advance. */
+.money-flow { margin-bottom: 14px; }
+.money-flow span { font-variant-numeric: tabular-nums; }
+.flow-alert { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 14px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--chart-4) 16%, transparent); color: var(--ink); text-decoration: none; }
+.flow-alert strong { color: var(--bad); }
+.flow-alert span { color: var(--muted); font-size: 13px; }
+.advance-section { margin-bottom: 18px; }
+.advance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.advance-card { display: grid; align-content: start; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.advance-card.is-late { border-color: color-mix(in srgb, var(--chart-4) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chart-4) 12%, transparent); }
+.advance-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.advance-card-top time { color: var(--muted); font-size: 12px; }
+.advance-card.is-late .advance-card-top time { color: var(--bad); font-weight: 700; }
+.advance-split { display: flex; height: 10px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
+.advance-split i { background: var(--chart-2); transform-origin: left; animation: cx-wipe .9s ease-out both; }
+.advance-split b { background: var(--chart-3); }
+.advance-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.advance-facts dt { color: var(--muted); font-size: 11.5px; }
+.advance-facts dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Reconciliation: one status strip, then one explanatory card per exception type (severity colour on top). */
+.reconcile-status { display: grid; gap: 2px; margin-bottom: 14px; padding: 16px 18px; border-radius: 16px; background: color-mix(in srgb, var(--chart-2) 16%, transparent); }
+.reconcile-status.is-open { background: color-mix(in srgb, var(--chart-4) 14%, transparent); }
+.reconcile-status strong { font-size: 17px; }
+.reconcile-status span { color: var(--muted); font-size: 13px; }
+.reconcile-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.reconcile-card { display: grid; align-content: start; gap: 8px; padding: 16px; border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.reconcile-card.is-open { border-top-color: var(--sev); }
+.reconcile-card:hover { border-color: var(--ink); }
+.reconcile-card[aria-current="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
+.reconcile-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-soft); }
+.reconcile-card.is-open .reconcile-icon { background: color-mix(in srgb, var(--sev) 18%, transparent); color: var(--sev); }
+.reconcile-card strong { font-size: 14px; }
+.reconcile-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.reconcile-numbers { display: flex; align-items: baseline; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.reconcile-numbers b { font-size: 24px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.reconcile-numbers span { color: var(--muted); font-size: 12.5px; }
+
+/* Waterfall: one column per step; green adds, orange subtracts, black is the total. */
+.cx-fall { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(70px, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cx-fall li { display: grid; grid-template-rows: 200px auto auto; gap: 4px; text-align: center; outline: 0; }
+.cx-fall-plot { position: relative; border-bottom: 1px solid var(--line); background: linear-gradient(transparent calc(100% - var(--zero) - 1px), var(--line) calc(100% - var(--zero) - 1px), var(--line) calc(100% - var(--zero)), transparent calc(100% - var(--zero))); }
+.cx-fall-plot i { position: absolute; left: 14%; right: 14%; border-radius: 6px; background: var(--chart-2); transform-origin: bottom; animation: rise-bar .8s cubic-bezier(.2, .7, .2, 1) both; }
+.cx-fall .is-down i { background: var(--chart-4); }
+.cx-fall .is-total i { background: var(--ink); }
+.cx-fall li:nth-child(2) i { animation-delay: .06s; } .cx-fall li:nth-child(3) i { animation-delay: .12s; } .cx-fall li:nth-child(4) i { animation-delay: .18s; } .cx-fall li:nth-child(5) i { animation-delay: .24s; } .cx-fall li:nth-child(6) i { animation-delay: .3s; }
+.cx-fall strong { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cx-fall small { color: var(--muted); font-size: 11.5px; }
+.cx-fall li:hover strong, .cx-fall li:focus-visible strong { text-decoration: underline; }
+.closing-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 960px) { .closing-band { grid-template-columns: minmax(0, 1fr); } .cx-fall { overflow-x: auto; } }
+.closing-facts h2, .closing-title { margin: 0 0 10px; font-size: 15px; }
+
+/* Treasury commitments and the costs meter. */
+.commit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0 0 10px; padding: 0; list-style: none; }
+.commit-grid a { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-left: 4px solid var(--chart-4); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.commit-grid .is-in a { border-left-color: var(--chart-2); }
+.commit-grid a:hover { border-color: var(--ink); }
+.commit-grid small { color: var(--muted); font-size: 12px; }
+.commit-grid strong { font-size: 22px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.commit-grid span { color: var(--muted); font-size: 12px; }
+.cost-meter > strong { display: block; margin-bottom: 10px; font-size: 30px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.cost-meter > strong.is-negative { color: var(--bad); }

@@ -5,7 +5,7 @@ import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/r
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -55,10 +55,20 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
     {(summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
 
-    <section className="metric-grid is-five" aria-label="Exceções em aberto">
-      {RECONCILIATION_KIND_KEYS.map((key) => {
+    {!summaryError && (() => {
+      const all = RECONCILIATION_KIND_KEYS.map((key) => totals.get(key) ?? { count: 0, amount: 0 });
+      const count = all.reduce((sum, item) => sum + item.count, 0), cents = all.reduce((sum, item) => sum + item.amount, 0);
+      return <div className={`reconcile-status${count ? " is-open" : ""}`} role="status"><strong>{count ? `${count} exceção(ões) para conferir` : "Tudo conciliado"}</strong><span>{count ? `${formatCents(cents)} em conferência. Comece pelas que envolvem dinheiro do cliente.` : "Todo pagamento recebido bateu com uma cobrança e toda antecipação foi confirmada pelo banco."}</span></div>;
+    })()}
+    <section className="reconcile-cards" aria-label="Exceções em aberto">
+      {RECONCILIATION_KIND_KEYS.map((key, index) => {
         const total = totals.get(key) ?? { count: 0, amount: 0 };
-        return <Metric key={key} label={RECONCILIATION_KINDS[key].label} value={summaryError ? "—" : total.count} note={summaryError ? "Resumo indisponível" : total.amount ? formatCents(total.amount) : "nada em aberto"} icon={ICONS[key]} accent={!summaryError && total.count > 0} href={`/operador/conciliacao?tipo=${key}`} />;
+        return <Link key={key} href={`/operador/conciliacao?tipo=${key}`} aria-current={kind === key ? "true" : undefined} className={`reconcile-card${!summaryError && total.count > 0 ? " is-open" : ""}`} style={{ ["--sev" as string]: ["var(--chart-4)", "var(--chart-4)", "var(--chart-3)", "var(--chart-5)", "var(--chart-3)"][index] }}>
+          <span className="reconcile-icon">{ICONS[key]}</span>
+          <strong>{RECONCILIATION_KINDS[key].label}</strong>
+          <p>{RECONCILIATION_KINDS[key].help}</p>
+          <div className="reconcile-numbers"><b>{summaryError ? "—" : total.count}</b><span>{summaryError ? "Resumo indisponível" : total.amount ? formatCents(total.amount) : "nada em aberto"}</span></div>
+        </Link>;
       })}
     </section>
 

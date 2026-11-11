@@ -142,3 +142,28 @@ export function SegmentBar({ title, caption, parts }: {
     <dl className="cx-seg-legend">{parts.map((part) => <div key={part.label}><dt className="cx-tag" style={{ ["--dot" as string]: part.color }}>{part.label}</dt><dd><strong>{part.display}</strong>{part.detail && <small>{part.detail}</small>}</dd></div>)}</dl>
   </figure>;
 }
+
+/** How a result is built: each step adds (up) or subtracts (down) from the running total; `total` steps show the sum. */
+export function Waterfall({ title, caption, steps, format }: {
+  title: string; caption?: string;
+  steps: { label: string; value: number; total?: boolean }[];
+  format: (value: number) => string;
+}) {
+  const bars = steps.reduce<{ label: string; value: number; total: boolean; from: number; to: number }[]>((list, step) => {
+    const before = list.length ? list[list.length - 1].to : 0;
+    const to = step.total ? step.value : before + step.value;
+    return [...list, { label: step.label, value: step.value, total: Boolean(step.total), from: step.total ? 0 : before, to }];
+  }, []);
+  const low = Math.min(0, ...bars.flatMap((bar) => [bar.from, bar.to])), high = Math.max(0, ...bars.flatMap((bar) => [bar.from, bar.to]));
+  const span = high - low || 1;
+  const pct = (value: number) => (value - low) / span * 100;
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
+    <ol className="cx-fall" style={{ ["--zero" as string]: `${pct(0)}%` }}>
+      {bars.map((bar) => <li key={bar.label} className={bar.total ? "is-total" : bar.value < 0 ? "is-down" : "is-up"} tabIndex={0} aria-label={`${bar.label}: ${format(bar.value)}`} data-tip={`${bar.label}\n${format(bar.value)}`}>
+        <span className="cx-fall-plot"><i style={{ bottom: `${pct(Math.min(bar.from, bar.to))}%`, height: `${Math.max(.8, Math.abs(pct(bar.to) - pct(bar.from)))}%` }} /></span>
+        <strong>{format(bar.value)}</strong><small>{bar.label}</small>
+      </li>)}
+    </ol>
+  </figure>;
+}

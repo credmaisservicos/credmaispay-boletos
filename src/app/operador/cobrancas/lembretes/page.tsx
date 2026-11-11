@@ -3,9 +3,11 @@ import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { manageScheduledNotification } from "@/app/actions/financial-management";
-import { BellRing, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { RingChart } from "@/components/charts";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
@@ -14,6 +16,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { formatCents, formatDay, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 
+const clock = () => Date.now();
 const STATUS = {
   scheduled: { label: "Programada", tone: "status-pending" },
   sending: { label: "Enviando", tone: "status-review" },
@@ -84,18 +87,43 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     return `/operador/cobrancas/lembretes?${search}`;
   };
   const pageHref = (target: number) => `${hrefFor(filter.key)}${target > 1 ? `&pagina=${target}` : ""}`;
+  // Collection ladder (settings), what is scheduled at each step, and per-channel delivery of the last 7 days.
+  const since = new Date(clock() - 7 * 86_400_000).toISOString();
+  const [{ data: policy }, { data: scheduledKinds }, { data: recent }] = await Promise.all([
+    client.from("platform_settings").select("reminder_days_before, overdue_reminder_days").eq("singleton", true).maybeSingle(),
+    client.from("notification_jobs").select("reminder_kind").eq("status", "scheduled").limit(10000),
+    client.from("notification_jobs").select("channel, status").in("status", ["sent", "failed"]).gte("updated_at", since).limit(10000),
+  ]);
+  const before = Number(policy?.reminder_days_before ?? 0), after = ((policy?.overdue_reminder_days ?? []) as number[]);
+  const ladder = [...(before > 0 ? [`before_${before}`] : []), "due", ...after.map((day) => `overdue_${day}`)].map((kind) => ({ kind, label: reminderKindLabel(kind), scheduled: ((scheduledKinds ?? []) as { reminder_kind: string }[]).filter((row) => row.reminder_kind === kind).length }));
+  const channelStats = (channel: string) => { const list = ((recent ?? []) as { channel: string; status: string }[]).filter((row) => row.channel === channel); return { sent: list.filter((row) => row.status === "sent").length, failed: list.filter((row) => row.status === "failed").length }; };
+  const whatsappConfig = getEvolutionConfig();
+  const whatsappState = whatsappConfig ? await getConnectionState(whatsappConfig).catch(() => "unknown") : "off";
+  const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
+  const delivered = countOf("sent"), totalDone = countOf("sent") + failedCount;
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Avisos automáticos</h1><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Configurações). Falhas podem ser reagendadas manualmente.</p></div></div>
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <div className="form-error mb-4">Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</div>}
 
-    <section className="metric-grid" aria-label="Resumo dos envios">
-      <Metric label="Falhas" value={failedCount} note="precisam de revisão manual" icon={<RotateCcw size={16} />} accent={failedCount > 0} href={hrefFor("falhas")} />
-      <Metric label="Programadas" value={countOf("scheduled")} note="saem na data agendada" icon={<BellRing size={16} />} href={hrefFor("programadas")} />
-      <Metric label="Em processamento" value={countOf("sending")} note="resultado ainda não confirmado" icon={<Loader2 size={16} />} href={hrefFor("enviando")} />
-      <Metric label="Enviadas" value={countOf("sent")} note="e-mail e WhatsApp" icon={<CheckCircle2 size={16} />} href={hrefFor("enviadas")} />
+    <section className="panel ladder" aria-labelledby="ladder-title">
+      <div className="panel-header"><div><h2 id="ladder-title">Régua de cobrança</h2><p>Quando cada aviso sai e quantos estão programados · ajuste em Configurações › Cobrança</p></div><Link className="button-secondary" href="/operador/configuracoes/cobranca">Ajustar régua</Link></div>
+      <ol className="ladder-track">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : step.kind.startsWith("before") ? "is-before" : "is-after"}><i aria-hidden="true" /><strong>{step.label}</strong><span>{step.scheduled} programado(s)</span></li>)}</ol>
     </section>
+    <div className="notice-band">
+      <nav className="queue-flow notice-flow" aria-label="Situação dos envios">
+        <Link href={hrefFor("programadas")} aria-current={filter.key === "programadas" ? "page" : undefined}><small>Programadas</small><strong>{countOf("scheduled")}</strong><span>saem na data agendada</span></Link>
+        <Link href={hrefFor("enviando")} aria-current={filter.key === "enviando" ? "page" : undefined}><small>Em processamento</small><strong>{countOf("sending")}</strong><span>esperando confirmação</span></Link>
+        <Link href={hrefFor("enviadas")} aria-current={filter.key === "enviadas" ? "page" : undefined}><small>Enviadas</small><strong>{countOf("sent")}</strong><span>e-mail e WhatsApp</span></Link>
+        <Link href={hrefFor("falhas")} aria-current={filter.key === "falhas" ? "page" : undefined} className={failedCount ? "is-hot" : undefined}><small>Falhas</small><strong>{failedCount}</strong><span>revise e reagende</span></Link>
+      </nav>
+      <section className="panel"><RingChart title="Taxa de entrega" caption="Enviadas sobre enviadas e falhas" share={totalDone ? delivered / totalDone : 0} center={totalDone ? `${Math.round(delivered / totalDone * 100)}%` : "—"} centerLabel="entregues" rows={[{ label: "Enviadas", display: String(delivered), tone: "solid" }, { label: "Falhas", display: String(failedCount), tone: failedCount ? "bad" : "hollow" }]} /></section>
+    </div>
+    <div className="channel-cards">
+      <article className={`channel-card${whatsappState === "open" ? "" : " is-off"}`}><div><small>Canal</small><h2>WhatsApp</h2></div><span className="channel-state">{whatsappState === "open" ? "Conectado" : whatsappConfig ? "Desconectado" : "Não configurado"}</span><dl><div><dt>Enviados em 7 dias</dt><dd>{channelStats("whatsapp").sent}</dd></div><div><dt>Falhas em 7 dias</dt><dd>{channelStats("whatsapp").failed}</dd></div></dl>{whatsappState !== "open" && <Link className="table-link" href="/operador/whatsapp">Reconectar</Link>}</article>
+      <article className={`channel-card${emailReady ? "" : " is-off"}`}><div><small>Canal</small><h2>E-mail</h2></div><span className="channel-state">{emailReady ? "Pronto" : "Não configurado"}</span><dl><div><dt>Enviados em 7 dias</dt><dd>{channelStats("email").sent}</dd></div><div><dt>Falhas em 7 dias</dt><dd>{channelStats("email").failed}</dd></div></dl></article>
+    </div>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Fila de avisos</h2><p>{filter.label} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="count-pill">{rows.length}</span></div>

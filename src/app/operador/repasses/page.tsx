@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
-import { AlertTriangle, CheckCircle2, Clock3, Download, Loader2, RotateCcw } from "lucide-react";
+import { Download, RotateCcw } from "lucide-react";
 import { approveStoreAdvance, retryStorePayout } from "@/app/actions/payments";
 import { getBankConfig } from "@/lib/bank/asaas-api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { OPERATOR_PAYOUT_FILTERS, loadOperatorPayoutPage, readOperatorPayoutFilters } from "@/lib/operator/payouts";
@@ -85,31 +85,32 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
     {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
 
-    <section className="panel" aria-labelledby="advances-heading">
-      <div className="panel-header"><div><h2 id="advances-heading">Antecipações a aprovar</h2><p>Venda concluída, contrato aceito e entrada paga. A loja recebe o valor da venda menos a comissão, em até 24 horas.</p></div><span className="count-pill">{advanceError ? "—" : advances.length}</span></div>
+    <div className="money-hero">
+      <div><small>Esperando sua aprovação</small><strong>{formatCents(advances.reduce((sum, row) => sum + Number(row.amount_cents), 0))}</strong></div>
+      <dl className="money-hero-facts"><div><dt>Antecipações</dt><dd>{advances.length}</dd></div><div><dt>Vendas que geraram</dt><dd>{formatCents(advances.reduce((sum, row) => sum + Number(row.gross_cents), 0))}</dd></div><div><dt>Comissão CredMaisPay</dt><dd>{formatCents(advances.reduce((sum, row) => sum + Number(row.commission_cents), 0))}</dd></div><div className={advances.some((row) => now - Date.parse(row.created_at) > 20 * 3_600_000) ? "is-hot" : undefined}><dt>Mais antiga</dt><dd>{advances.length ? `${stuckHours(advances.reduce((oldest, row) => row.created_at < oldest ? row.created_at : oldest, advances[0].created_at))} h` : "—"}</dd></div></dl>
+    </div>
+    <nav className="queue-flow money-flow" aria-label="Caminho do dinheiro">
+      <a href="#a-aprovar"><small>1. A aprovar</small><strong>{advances.length}</strong><span>{formatCents(advances.reduce((sum, row) => sum + Number(row.amount_cents), 0))}</span></a>
+      <Link href="/operador/repasses?filtro=pendentes"><small>2. Na fila de envio</small><strong>{summaryError ? "—" : count("pending")}</strong><span>{summaryError ? "—" : amount("pending")}</span></Link>
+      <Link href="/operador/repasses?filtro=processando"><small>3. Enviando pelo banco</small><strong>{summaryError ? "—" : count("processing")}</strong><span>{summaryError ? "—" : amount("processing")}</span></Link>
+      <Link href="/operador/repasses?filtro=concluidos"><small>4. Recebidas pela loja</small><strong>{summaryError ? "—" : count("completed")}</strong><span>{summaryError ? "—" : amount("completed")}</span></Link>
+    </nav>
+    {!summaryError && count("failed") > 0 && <Link className="flow-alert" href="/operador/repasses?filtro=falhas"><strong>{count("failed")} envio(s) com falha · {amount("failed")}</strong><span>Confira a conta de recebimento da loja e reenvie.</span></Link>}
+    <section aria-labelledby="advances-heading" id="a-aprovar" className="advance-section">
+      <div className="watch-head"><h2 id="advances-heading">Antecipações a aprovar</h2><span>Contrato aceito e entrada paga · a loja recebe em até 24 horas</span></div>
       {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
-      {!advanceError && advances.length === 0 && <p className="empty-state">Nenhuma antecipação esperando aprovação.</p>}
-      {advances.length > 0 && <div className="overflow-x-auto"><table className="data-table">
-        <thead><tr><th>Loja</th><th>Venda</th><th>Comissão</th><th>A antecipar</th><th>Liberada</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
-        <tbody>{advances.map((row) => { const store = advanceStore.get(row.store_id); const application = advanceApplication.get(row.sale_id); return <tr key={row.id}>
-          <td data-label="Loja"><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{store?.name ?? "Loja"}</Link>{!store?.payout_method && <small className="block text-bad">Sem conta de recebimento</small>}</td>
-          <td data-label="Venda">{application ? <Link className="row-subtle-link" href={`/operador/solicitacoes/${application}`}>{formatCents(Number(row.gross_cents))}</Link> : formatCents(Number(row.gross_cents))}</td>
-          <td data-label="Comissão">{formatCents(Number(row.commission_cents))}</td>
-          <td data-label="A antecipar"><strong>{formatCents(Number(row.amount_cents))}</strong></td>
-          <td data-label="Liberada">{formatDateTime(row.created_at)}</td>
-          <td className="text-right">{canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary" type="submit" disabled={!store?.payout_method || sandbox}>Aprovar e enviar</button></form> : <small className="text-muted">Financeiro aprova</small>}</td>
-        </tr>; })}</tbody>
-      </table></div>}
+      {!advanceError && advances.length === 0 && <p className="board-empty">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
+      {advances.length > 0 && <ul className="advance-grid">{advances.map((row) => { const store = advanceStore.get(row.store_id); const application = advanceApplication.get(row.sale_id); const gross = Number(row.gross_cents) || 1; return <li key={row.id} className={`advance-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
+        <div className="advance-card-top"><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{store?.name ?? "Loja"}</Link><time dateTime={row.created_at}>há {stuckHours(row.created_at)} h</time></div>
+        <strong className="offer-amount">{formatCents(Number(row.amount_cents))}</strong>
+        <span className="advance-split" role="img" aria-label={`Venda ${formatCents(Number(row.gross_cents))}: loja ${formatCents(Number(row.amount_cents))}, comissão ${formatCents(Number(row.commission_cents))}`}><i style={{ width: `${Number(row.amount_cents) / gross * 100}%` }} /><b style={{ width: `${Number(row.commission_cents) / gross * 100}%` }} /></span>
+        <dl className="advance-facts"><div><dt>Venda</dt><dd>{application ? <Link className="row-subtle-link" href={`/operador/solicitacoes/${application}`}>{formatCents(Number(row.gross_cents))}</Link> : formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div><div><dt>Liberada</dt><dd>{formatDateTime(row.created_at)}</dd></div></dl>
+        {!store?.payout_method && <p className="form-error !m-0">A loja ainda não tem conta de recebimento.</p>}
+        {canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary w-full" type="submit" disabled={!store?.payout_method || sandbox}>Aprovar e enviar Pix</button></form> : <small className="text-muted">O financeiro aprova</small>}
+      </li>; })}</ul>}
     </section>
 
-    <section className="metric-grid" aria-label="Resumo das antecipações">
-      <Metric label="Falhas" value={summaryError ? "—" : count("failed")} note={summaryError ? "Resumo indisponível" : `${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={!summaryError && count("failed") > 0} href="/operador/repasses?filtro=falhas" />
-      <Metric label="Pendentes" value={summaryError ? "—" : count("pending")} note={summaryError ? "Resumo indisponível" : `${amount("pending")} na fila de envio`} icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
-      <Metric label="Em processamento" value={summaryError ? "—" : count("processing")} note={summaryError ? "Resumo indisponível" : `${amount("processing")} · resultado pelo banco`} icon={<Loader2 size={16} />} href="/operador/repasses?filtro=processando" />
-      <Metric label="Concluídos" value={summaryError ? "—" : count("completed")} note={summaryError ? "Resumo indisponível" : `${amount("completed")} enviados às lojas`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
-    </section>
-
-    <section className="panel p-4">{monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
+    <section className="panel">{monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Envios às lojas</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="count-pill">{error ? "—" : total}</span></div>

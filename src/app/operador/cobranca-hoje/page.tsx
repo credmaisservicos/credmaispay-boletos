@@ -6,7 +6,9 @@ import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { CollectionContactForm } from "@/components/billing/collection-contact";
 import { CollectionContactFeedback } from "@/components/operator/collection-contact-form";
-import { ErrorNote, Metric } from "@/components/ui";
+import { RingChart, SegmentBar } from "@/components/charts";
+import { ErrorNote } from "@/components/ui";
+import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -47,6 +49,20 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const total = rows.reduce((sum, row) => sum + Number(row.overdue_cents), 0);
   const broken = rows.filter((row) => row.broken_promise).length;
 
+  const contactedToday = rows.filter((row) => row.last_contact_at && new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(row.last_contact_at)) === today).length;
+  const reasons = [
+    { label: "Promessa não cumprida", value: broken, color: "var(--chart-4)" },
+    { label: "Promessa para hoje", value: rows.filter((row) => !row.broken_promise && row.promised_on === today).length, color: "var(--chart-3)" },
+    { label: "Nunca contatado", value: rows.filter((row) => !row.broken_promise && row.promised_on !== today && !row.last_contact_at).length, color: "var(--chart-1)" },
+    { label: "Já contatado antes", value: rows.filter((row) => !row.broken_promise && row.promised_on !== today && row.last_contact_at).length, color: "var(--chart-2)" },
+  ];
+  const ranges = [[1, 15], [16, 30], [31, 60], [61, 90], [91, Infinity]].map(([from, to], index) => {
+    const inRange = rows.filter((row) => Number(row.max_days_late) >= from && Number(row.max_days_late) <= to);
+    return { label: to === Infinity ? "mais de 90 dias" : `${from} a ${to} dias`, value: inRange.length, display: `${inRange.length} cliente(s)`, detail: formatCents(inRange.reduce((sum, row) => sum + Number(row.overdue_cents), 0)), color: ["var(--chart-2)", "var(--chart-1)", "var(--chart-3)", "var(--chart-5)", "var(--chart-4)"][index] };
+  });
+  const whatsapp = getEvolutionConfig();
+  const whatsappState = whatsapp ? await getConnectionState(whatsapp).catch(() => "unknown") : "off";
+  const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
   return <div className="page-content"><CollectionContactFeedback>
     <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobrança de hoje</h1><p>Na ordem de prioridade: promessas quebradas, promessas para hoje, sem contato recente e maior atraso. Quem tem promessa futura ou acordo ativo fica de fora.</p></div>
       <div className="inline-actions"><Link className="button-secondary" href="/operador/vencidas">Todas as vencidas</Link><Link className="button-secondary" href="/operador/cobrancas/lote">Baixas em lote</Link></div></div>
@@ -63,6 +79,11 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.erro === "proposta" && <ErrorNote>Não foi possível criar o acordo: as parcelas mudaram (pagas ou em outro acordo) ou falta permissão do financeiro.</ErrorNote>}
     {params.proposta === "retirada" && <div className="info-banner" role="status">Pedido de acordo recusado. O cliente pode pedir de novo no app.</div>}
     {params.erro === "retirar" && <ErrorNote>Informe o motivo (3 a 300 caracteres) para recusar o pedido.</ErrorNote>}
+    <div className="money-hero">
+      <div><small>A recuperar na lista de hoje</small><strong>{formatCents(total)}</strong></div>
+      <dl className="money-hero-facts"><div><dt>Clientes para contatar</dt><dd>{rows.length}</dd></div><div className={broken ? "is-hot" : undefined}><dt>Promessas quebradas</dt><dd>{broken}</dd></div><div><dt>Já contatados hoje</dt><dd>{contactedToday}</dd></div><div><dt>Pedidos de acordo</dt><dd>{offers.length}</dd></div></dl>
+    </div>
+    <div className="work-layout"><div className="collect-col">
     {offers.length > 0 && <section className="detail-card collect-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
       <h2><Handshake size={15} className="mr-1 inline" />Pedidos de acordo pelo app ({offers.length})</h2>
       <p className="text-muted">O cliente escolheu uma oferta pronta (regras em Configurações). Confira e crie o acordo; a decisão é sua.</p>
@@ -80,11 +101,6 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         </li>;
       })}</ul>
     </section>}
-    <section className="metric-grid" aria-label="Resumo">
-      <Metric label="Para contatar hoje" value={rows.length} note="clientes com parcela vencida" icon={<PhoneCall size={16} />} accent={rows.length > 0} />
-      <Metric label="Em atraso" value={formatCents(total)} note="soma das parcelas vencidas" icon={<PhoneCall size={16} />} />
-      <Metric label="Promessas não cumpridas" value={broken} note="combinaram e não pagaram até o fim do dia" icon={<PhoneCall size={16} />} accent={broken > 0} />
-    </section>
     {rows.length > 0 && canSend && <form action={sendCollectionToAll} className="detail-card bulk-collect">
       <strong><Send size={15} className="mr-1 inline" />Cobrar todos que ainda não foram contatados hoje</strong>
       <label><input type="checkbox" name="channel" value="whatsapp" defaultChecked /> WhatsApp</label>
@@ -94,7 +110,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       <small className="text-muted">Mensagem com as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</small>
     </form>}
     {error && <ErrorNote retry>Não foi possível montar a fila de cobrança.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">Ninguém para contatar hoje. Promessas futuras e acordos ativos ficam fora desta lista. <Link className="table-link action-control" href="/operador/vencidas">Ver todas as vencidas</Link></p>}
+    {!error && rows.length === 0 && <div className="queue-empty"><PhoneCall size={30} aria-hidden="true" /><strong>Ninguém para cobrar hoje</strong><span>Quem tem promessa futura ou acordo ativo fica fora desta lista. As parcelas vencidas continuam em Vencidas.</span><Link className="button-secondary" href="/operador/vencidas">Ver todas as vencidas</Link></div>}
     <ol className="collect-list">{rows.map((row, index) => {
       const phone = row.phone.replace(/\D/g, "");
       const items = bySale.get(row.sale_id) ?? [];
@@ -133,5 +149,20 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         </details>
       </li>;
     })}</ol>
+    </div>
+    <aside className="work-rail" aria-label="Progresso, motivos e canais">
+      <section className="panel"><RingChart title="Progresso de hoje" caption="Contatados da lista" share={rows.length ? contactedToday / rows.length : 0} center={`${contactedToday}/${rows.length}`} centerLabel="contatados" rows={[
+        { label: "Contatados hoje", display: String(contactedToday), tone: "solid" },
+        { label: "Faltam", display: String(Math.max(0, rows.length - contactedToday)), tone: "hollow" },
+      ]} /></section>
+      <section className="panel"><SegmentBar title="Por que estão na lista" parts={reasons.map((reason) => ({ ...reason, display: String(reason.value) }))} /></section>
+      <section className="panel"><SegmentBar title="Faixas de atraso" caption="Maior atraso de cada cliente" parts={ranges} /></section>
+      <section className="panel"><h2>Canais de cobrança</h2><ul className="channel-list">
+        <li className={whatsappState === "open" ? undefined : "is-off"}><span>WhatsApp</span><small>{whatsappState === "open" ? "Conectado" : whatsapp ? "Desconectado" : "Não configurado"}</small></li>
+        <li className={emailReady ? undefined : "is-off"}><span>E-mail</span><small>{emailReady ? "Pronto" : "Não configurado"}</small></li>
+      </ul>{whatsappState !== "open" && <p className="form-microcopy">Sem WhatsApp, use e-mail ou “Abrir conversa” no seu celular.</p>}</section>
+      <section className="panel"><h2>Atalhos</h2><ul className="rail-links"><li><Link href="/operador/vencidas">Todas as vencidas</Link></li><li><Link href="/operador/cobrancas/lote">Baixas em lote</Link></li><li><Link href="/operador/cobrancas/lembretes">Avisos automáticos</Link></li><li><Link href="/operador/conciliacao">Conciliação</Link></li></ul></section>
+    </aside>
+    </div>
   </CollectionContactFeedback></div>;
 }
