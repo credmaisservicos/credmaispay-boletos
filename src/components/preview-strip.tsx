@@ -10,7 +10,7 @@ const STORE_OPTIONS = [
 export async function PreviewStrip({ area }: { area: "store" | "operator" }) {
   if (!await isPreviewMode()) {
     if (getBankConfig()?.environment !== "sandbox") return null;
-    return <div className="preview-strip" role="status"><span><strong>AMBIENTE DE TESTE</strong> — boletos, Pix e repasses usam o sandbox do Asaas: nenhuma cobrança ou transferência é real.</span></div>;
+    return <div className="preview-strip" role="status"><span><strong>AMBIENTE DE TESTE</strong> — boletos, Pix e antecipações usam o sandbox do Asaas: nenhuma cobrança ou transferência é real.</span></div>;
   }
   const current = await getPreviewRole();
   return <div className="preview-strip">

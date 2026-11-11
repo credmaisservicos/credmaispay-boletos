@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
       <div>
         <h1>Crédito claro.<br /><span>Atendimento ágil.</span></h1>
-        <p>Solicitações de crediário com análise da CredMaisPay, carnê para o cliente e repasses para a loja em um só lugar.</p>
+        <p>Solicitações de crediário com análise da CredMaisPay, carnê para o cliente e antecipação para a loja em um só lugar.</p>
       </div>
       <p className="!m-0 !text-xs !text-[#93a3b9]">Acesso restrito a lojas e operadores autorizados.</p>
     </section>

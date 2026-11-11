@@ -1,3 +1,4 @@
+import { maskCep, maskPhone } from "@/lib/ui/masks";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import { SignatureCard } from "@/components/store/signature-card";
@@ -254,10 +255,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Ficha do cliente</h2><p>Dados enviados pela loja {store?.name ?? ""}. A decisão é sempre manual.</p>
           <div className="detail-data-grid">
             <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
-            <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
+            <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
             <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
             <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
-            <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="CEP" value={customer.postal_code ?? "—"} />
+            <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
           </div>
         </section>
 

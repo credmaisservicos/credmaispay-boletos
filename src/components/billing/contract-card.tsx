@@ -17,7 +17,7 @@ export function ContractCard({ contract, area, saleId, applicationId, canManage 
   return <section className="detail-card">
     <h2><FileSignature size={15} className="mr-1 inline" />Contrato do cliente</h2>
     {!contract ? <>
-      <p className="status-explainer">Nenhum contrato gerado. {area === "operator" ? "Cadastre o modelo em Política de crédito → Contrato; vendas novas recebem o contrato automaticamente." : "A CredMaisPay ainda não gerou o contrato desta venda."}</p>
+      <p className="status-explainer">Nenhum contrato gerado. {area === "operator" ? "Cadastre o modelo em Configurações → Contrato do cliente e use “Gerar contrato”; vendas novas recebem o contrato automaticamente." : "A CredMaisPay ainda não gerou o contrato desta venda."}</p>
       {regenerate}
     </> : <>
       <p className="status-explainer">
