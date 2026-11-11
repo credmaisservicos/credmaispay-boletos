@@ -2,7 +2,12 @@ import type { ReactNode } from "react";
 import { XCircle } from "lucide-react";
 
 /** Standard reasons for cancelling a sale (store request and operator), so reports group them. */
-export const SALE_CANCEL_REASONS = ["Cliente desistiu da compra", "Produto devolvido", "Produto com defeito", "Venda registrada com erro", "Suspeita de fraude", "Outro motivo"];
+/** Why a sale can no longer be cancelled (database rule private.sale_cancel_blocker). */
+export const CANCEL_BLOCKED: Record<string, string> = {
+  delivered: "Produto entregue: a venda não pode mais ser cancelada.",
+  advance_sent: "A antecipação já foi enviada à loja: a venda não pode mais ser cancelada.",
+};
+export const SALE_CANCEL_REASONS = ["Cliente desistiu da compra", "Produto com defeito", "Venda registrada com erro", "Suspeita de fraude", "Outro motivo"];
 
 /**
  * Collapsed cancellation form with mandatory reason and explicit confirmation, so a cancel never

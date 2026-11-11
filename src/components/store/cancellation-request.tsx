@@ -1,17 +1,17 @@
 import { Undo2 } from "lucide-react";
 import { withdrawSaleCancellation } from "@/app/actions/store-edits";
 import { requestSaleCancellation } from "@/app/actions/store-tools";
-import { SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
+import { CANCEL_BLOCKED, SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
 import { formatDateTime } from "@/lib/ui/labels";
 
 export type CancellationRequest = { id: string; kind: string; reason: string; status: string; created_at: string; decided_at: string | null; decision_note: string | null };
 const KIND = { cancelamento: "Cancelamento", devolucao: "Devolução" } as Record<string, string>;
 
-/** Store asks CredMaisPay to cancel the sale (or register a return); CredMaisPay decides. */
-export function CancellationRequestCard({ saleId, requests, back, saleActive, preview = null }: { saleId: string; requests: CancellationRequest[]; back: string; saleActive: boolean; preview?: SaleCancellationPreview | null }) {
+/** Store asks CredMaisPay to cancel the sale before delivery; CredMaisPay decides. Delivered sales are not cancelled. */
+export function CancellationRequestCard({ saleId, requests, back, saleActive, blocked = null, preview = null }: { saleId: string; requests: CancellationRequest[]; back: string; saleActive: boolean; blocked?: string | null; preview?: SaleCancellationPreview | null }) {
   const pending = requests.find((request) => request.status === "pending");
   return <section className="detail-card">
-    <div className="form-panel-heading"><span className="form-step"><Undo2 size={15} /></span><div><h2>Cancelamento ou devolução</h2><p>Peça à CredMaisPay. Se aprovado, a venda é cancelada e as parcelas deixam de ser cobradas.</p></div></div>
+    <div className="form-panel-heading"><span className="form-step"><Undo2 size={15} /></span><div><h2>Cancelamento</h2><p>Só antes da entrega do produto. Peça à CredMaisPay; se aprovado, a venda é cancelada e as parcelas deixam de ser cobradas.</p></div></div>
     {requests.map((request) => <div key={request.id} className="status-explainer">
       <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
       {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : request.status === "withdrawn" ? `Retirado pela loja em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
@@ -19,11 +19,12 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, pr
         <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><button className="button-secondary" type="submit">Confirmar: retirar o pedido</button></form>
       </details>}
     </div>)}
-    {saleActive && !pending && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Pedir cancelamento ou devolução</summary>
+    {saleActive && blocked && <p className="status-explainer">{CANCEL_BLOCKED[blocked] ?? "Esta venda não pode mais ser cancelada."}</p>}
+    {saleActive && !blocked && !pending && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Pedir cancelamento</summary>
       <form action={requestSaleCancellation} className="decision-form mt-2">
         <input type="hidden" name="sale_id" value={saleId} />
         <input type="hidden" name="back" value={back} />
-        <div className="form-field"><label htmlFor={`kind-${saleId}`}>Tipo</label><select id={`kind-${saleId}`} name="kind" defaultValue="cancelamento"><option value="cancelamento">Cancelamento da venda</option><option value="devolucao">Devolução do produto</option></select></div>
+        <input type="hidden" name="kind" value="cancelamento" />
         <div className="form-field"><label htmlFor={`reason-${saleId}`}>Motivo</label><select id={`reason-${saleId}`} name="reason_choice" required defaultValue=""><option value="" disabled>Escolha o motivo</option>{SALE_CANCEL_REASONS.map((reason) => <option key={reason} value={reason}>{reason}</option>)}</select></div>
         <div className="form-field"><label htmlFor={`note-${saleId}`}>Detalhes (opcional)</label><textarea id={`note-${saleId}`} name="reason_note" rows={2} maxLength={200} placeholder="Ex.: cliente desistiu antes de retirar o produto." /></div>
         <SaleCancellationEffect preview={preview} />

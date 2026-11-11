@@ -75,6 +75,23 @@ export async function cancelOpenAuthorization(saleId: string) {
   return !error;
 }
 
+/** Cancelled sale: its live authorization is cancelled at Asaas, so no further installment is debited. */
+export async function cancelAuthorizationsOfCancelledSales() {
+  const config = getBankConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { cancelled: 0, failed: 0 };
+  const { data } = await admin.from("pix_automatic_authorizations").select("id, sale_id, remote_id, sales!inner(status)")
+    .eq("environment", config.environment).in("status", ["created", "active"]).eq("sales.status", "cancelled").limit(20);
+  let cancelled = 0, failed = 0;
+  for (const row of data ?? []) {
+    try { await asaasRequest(config, `/pix/automatic/authorizations/${row.remote_id}`, "DELETE"); }
+    catch (caught) { failed++; logger.warn({ saleId: row.sale_id, code: caught instanceof Error ? caught.message : "unknown" }, "Pix Automático cancellation failed"); continue; }
+    const { error } = await admin.from("pix_automatic_authorizations").update({ status: "cancelled", cancellation_reason: "Venda cancelada", updated_at: new Date().toISOString() }).eq("id", row.id);
+    if (error) failed++; else cancelled++;
+  }
+  return { cancelled, failed };
+}
+
 /** Business days from `from` to `to` (Monday to Friday; national holidays are left to the 2-day margin). */
 function businessDaysBetween(from: string, to: string) {
   let count = 0;

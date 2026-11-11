@@ -39,7 +39,7 @@ import { AnalysisInsights, type Commitment, type Signal } from "@/components/ope
 import { BureauCard } from "@/components/operator/bureau-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
-import { SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
+import { CANCEL_BLOCKED, SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
 import { aiRequestDraft } from "@/lib/ai/findings";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
@@ -142,6 +142,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
     sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
   ]);
+  const { data: cancelBlocker } = sale && sale.status === "active" ? await client.rpc("sale_cancel_blocker", { p_sale_id: sale.id }) : { data: null };
   const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
   let exposureCents = 0;
   if (creditLimit) {
@@ -293,7 +294,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             })}
           </tbody></table></div>
           {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3" id="acordo"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
-          {sale.status === "active" && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas e seus repasses são mantidos. Cancele também os boletos emitidos no banco." button="Cancelar venda" reasons={SALE_CANCEL_REASONS} preview={<SaleCancellationEffect preview={cancellationPreview as SaleCancellationPreview | null} />} /></div>}
+          {sale.status === "active" && cancelBlocker && <p className="status-explainer mt-4">{CANCEL_BLOCKED[String(cancelBlocker)] ?? "Esta venda não pode mais ser cancelada."}</p>}{sale.status === "active" && !cancelBlocker && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas são mantidas. Boletos e cobranças abertas no Asaas são cancelados automaticamente." button="Cancelar venda" reasons={SALE_CANCEL_REASONS} preview={<SaleCancellationEffect preview={cancellationPreview as SaleCancellationPreview | null} />} /></div>}
           {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
         </section>}
         {sale && <section className="detail-card" id="cobranca">
