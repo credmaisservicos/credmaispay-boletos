@@ -1,3 +1,4 @@
+import { RankBars, SegmentBar } from "@/components/charts";
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -65,6 +66,10 @@ export default async function ServiceReportPage() {
       <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios">Relatórios financeiros</Link></div></div>
     {(requestsError || ticketsError || messagesError) && <ErrorNote retry>Não foi possível carregar todos os atendimentos.</ErrorNote>}
 
+    <div className="archive-band">
+      <section className="panel">{summary.map((row) => <SegmentBar key={row.label} title={row.label} caption={`${row.rows?.length ?? 0} no período · média ${duration(row.avg)}`} parts={Object.entries(STATUS).map(([status, label], slot) => ({ label, value: count(row.rows, status), display: String(count(row.rows, status)), color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-2)", "var(--muted)"][slot % 4] }))} />)}</section>
+      <section className="panel"><RankBars title="Quem mais respondeu" empty="Nenhuma resposta de operador no período." rows={[...agents.entries()].map(([id, row]) => ({ key: id, label: agentName(id), value: row.requests + row.tickets, display: `${row.requests + row.tickets} resposta(s)` })).sort((a, b) => b.value - a.value).slice(0, 8)} /></section>
+    </div>
     <section className="panel mb-3">
       <div className="panel-header"><div><h2>Por situação</h2><p>Quantidade aberta em cada canal e tempo médio de resposta</p></div></div>
       <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[760px]">

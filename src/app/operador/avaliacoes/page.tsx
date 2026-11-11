@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Star } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -40,11 +39,10 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
       <button className="button-secondary" type="submit">Filtrar</button>{(storeFilter || scoreFilter) && <Link className="button-secondary" href="/operador/avaliacoes">Limpar</Link>}
     </form>
     {!error && low > 0 && <p className="info-banner" role="status">{low} avaliação(ões) com nota 1 ou 2 (loja ou CredMaisPay) neste filtro.</p>}
-    <section className="metric-grid" aria-label="Resumo">
-      <article className="metric-card"><div className="metric-label"><span>Lojas</span><Star size={16} /></div><strong className="metric-value">{avg((ratings ?? []).map((row) => row.store_stars))}</strong><span className="metric-caption">{(ratings ?? []).length === 300 ? "últimas 300 avaliações" : `${(ratings ?? []).length} avaliação(ões)`}</span></article>
-      <article className="metric-card"><div className="metric-label"><span>CredMaisPay</span><Star size={16} /></div><strong className="metric-value">{avg((ratings ?? []).map((row) => row.service_stars))}</strong><span className="metric-caption">nas compras</span></article>
-      <article className="metric-card"><div className="metric-label"><span>Atendimento</span><Star size={16} /></div><strong className="metric-value">{avg((feedback ?? []).map((row) => Number(row.feedback)))}</strong><span className="metric-caption">{(feedback ?? []).length === 1000 ? "últimas 1000 respostas avaliadas" : `${(feedback ?? []).length} resposta(s) avaliada(s)`}</span></article>
-    </section>
+    <div className="rating-band">{([["Lojas", (ratings ?? []).map((row) => row.store_stars), "nas compras"], ["CredMaisPay", (ratings ?? []).map((row) => row.service_stars), "nas compras"], ["Atendimento", (feedback ?? []).map((row) => Number(row.feedback)), "pedidos respondidos"]] as [string, number[], string][]).map(([title, values, note]) => <section key={title} className="panel rating-card">
+      <small>{title}</small><strong>{avg(values)}</strong><span className="rating-stars" aria-hidden="true">{values.length ? stars(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)) : "☆☆☆☆☆"}</span><small>{values.length} avaliação(ões) {note}</small>
+      <ol className="star-bars">{[5, 4, 3, 2, 1].map((star) => { const count = values.filter((value) => value === star).length; return <li key={star}><span>{star}★</span><i><b style={{ width: `${values.length ? count / values.length * 100 : 0}%` }} className={star <= 2 ? "is-low" : undefined} /></i><em>{count}</em></li>; })}</ol>
+    </section>)}</div>
     {error && <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote>}
     {error ? null : (ratings ?? []).length === 0 ? <p className="empty-state">Nenhuma avaliação ainda. Os clientes avaliam pelo app depois da compra.</p> : <div className="grid gap-3">{(ratings ?? []).map((row) => <article key={row.id} className="detail-card">
       <p className="text-[12px] text-muted">{storeName.get(row.store_id) ?? "Loja"} · {formatDateTime(row.created_at)}</p>

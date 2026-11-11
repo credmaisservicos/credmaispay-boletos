@@ -32,7 +32,7 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
       <tbody>{rows.map((row) => <tr key={row.month}>
         <td className="capitalize">{month(row.month)}<small className="md:!hidden !normal-case">{row.sales} venda(s) · 30+ dias {pctText(row.late30_cents, row.financed_cents)}% · 90+ dias {pctText(row.late90_cents, row.financed_cents)}%</small></td><td>{row.sales}</td><td>{formatCents(row.financed_cents)}</td>
         <td>{pctText(row.paid_cents, row.financed_cents)}%</td>
-        {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index}><span className={`vintage-cell ${tone(pct(value, row.financed_cents))}`}>{pctText(value, row.financed_cents)}%</span><small>{formatCents(value)}</small></td>)}
+        {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index} className="heat-cell" style={{ ["--heat" as string]: Math.min(1, pct(value, row.financed_cents) / 15) }}><span className={`vintage-cell ${tone(pct(value, row.financed_cents))}`}>{pctText(value, row.financed_cents)}%</span><small>{formatCents(value)}</small></td>)}
       </tr>)}</tbody>
     </table></div></section>}
     <p className="page-footnote">Safras recentes ainda não tiveram tempo de atrasar 60 ou 90 dias; compare meses com a mesma idade.</p>

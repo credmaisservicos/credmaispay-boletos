@@ -46,6 +46,17 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     {alerts.length > 0 && <div className="form-error mb-4" role="alert"><AlertTriangle size={14} className="mr-1 inline" />{alerts.length} loja(s) com inadimplência acima de 10% ou piorando: {alerts.map((row) => row.name).join(", ")}.</div>}
     {error && <ErrorNote>Não foi possível calcular a saúde das lojas.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhuma loja ativa para comparar ainda.</p>}
+    {rows.length > 0 && (() => {
+      const maxSales = Math.max(1, ...rows.map((row) => Number(row.sales_cents_now)));
+      const maxLate = Math.max(.2, ...rows.map((row) => row.overdue));
+      return <section className="panel risk-matrix" aria-labelledby="risk-title"><div className="panel-header"><div><h2 id="risk-title">Matriz de risco</h2><p>Cada ponto é uma loja: mais à direita vende mais, mais acima atrasa mais ({days} dias).</p></div></div>
+        <div className="risk-plot" role="img" aria-label={rows.map((row) => `${row.name}: vendas ${formatCents(Number(row.sales_cents_now))}, inadimplência ${Math.round(row.overdue * 100)}%`).join("; ")}>
+          <span className="risk-q is-tl">Atenção<small>pouca venda, muito atraso</small></span><span className="risk-q is-tr">Crescer com cuidado<small>vende bem, atraso alto</small></span><span className="risk-q is-bl">Desenvolver<small>pouca venda, em dia</small></span><span className="risk-q is-br">Estrelas<small>vende bem, em dia</small></span>
+          {rows.map((row) => <Link key={row.store_id} href={`/operador/lojas/${row.store_id}`} className={`risk-dot${row.overdue >= .1 ? " is-bad" : ""}`} style={{ left: `${4 + Number(row.sales_cents_now) / maxSales * 92}%`, bottom: `${4 + Math.min(1, row.overdue / maxLate) * 90}%` }} data-tip={`${row.name}\n${formatCents(Number(row.sales_cents_now))} · ${Math.round(row.overdue * 100)}% vencido`} aria-label={row.name}><span>{row.name}</span></Link>)}
+        </div>
+        <div className="risk-axes"><span>Menos vendas</span><span>Mais vendas →</span></div>
+      </section>;
+    })()}
     {rows.length > 0 && <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[920px]">
       <thead><tr><th>Loja</th>{sortTh("vendas", `Vendas (${days}d)`)}<th>Tendência</th>{sortTh("aprovacao", "Aprovação")}{sortTh("aberto", "Em aberto")}{sortTh("inadimplencia", "Inadimplência")}<th>Meta do mês</th></tr></thead>
       <tbody>{rows.map((row) => {
