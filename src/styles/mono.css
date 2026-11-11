@@ -1719,3 +1719,7 @@ html:root .store-shell .store-reports .hour-bars > div { flex: 1 1 0; min-width:
 html:root .store-shell .store-reports .hour-bars span { background: var(--chart-1); }
 html:root .store-shell .store-reports .hour-bars small { font-size: 10px; }
 html:root .store-shell .store-reports .hour-bars > div:nth-child(even) small { visibility: hidden; }
+
+/* New application: wider fields (at most four per row), full name across two. */
+html:root .store-shell .application-form .form-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+@media (min-width: 900px) { html:root .store-shell .application-form .form-grid .form-field:has(> #full_name) { grid-column: span 2; } }
