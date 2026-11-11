@@ -3,13 +3,32 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { sendMessageCode } from "@/lib/auth/mfa-channel";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-/** Second step of the login: the TOTP code upgrades the session to aal2. */
-export function VerifyForm() {
+type Method = "app" | "whatsapp" | "email";
+const LABELS: Record<Method, string> = { app: "App autenticador", whatsapp: "WhatsApp", email: "E-mail" };
+
+/** Second step of the login: a code from the authenticator app, or sent by WhatsApp or e-mail, upgrades the session to aal2. */
+export function VerifyForm({ totpId, phoneId }: { totpId: string | null; phoneId: string | null }) {
   const router = useRouter();
+  const methods = [...(totpId ? ["app" as const] : []), ...(phoneId ? ["whatsapp" as const, "email" as const] : [])];
+  const [method, setMethod] = useState<Method>(methods[0] ?? "app");
+  const [challengeId, setChallengeId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  function choose(next: Method) { setMethod(next); setChallengeId(null); setMessage(""); }
+
+  async function send() {
+    const client = createSupabaseBrowserClient();
+    if (!client || !phoneId || method === "app") return;
+    setBusy(true); setMessage("");
+    const id = await sendMessageCode(client, phoneId, method);
+    setBusy(false);
+    if (!id) { setMessage(`Não foi possível enviar pelo ${LABELS[method]}. Aguarde 1 minuto ou escolha outra opção.`); return; }
+    setChallengeId(id);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -18,12 +37,11 @@ export function VerifyForm() {
     if (!client) return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "").replace(/\D/g, "");
     setBusy(true);
-    const { data } = await client.auth.mfa.listFactors();
-    const factor = data?.totp?.find((item) => item.status === "verified");
-    if (!factor) { router.replace("/inicio"); return; }
-    const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+    const { error } = method === "app"
+      ? await client.auth.mfa.challengeAndVerify({ factorId: totpId!, code })
+      : await client.auth.mfa.verify({ factorId: phoneId!, challengeId: challengeId!, code });
     setBusy(false);
-    if (error) { setMessage("Código inválido ou expirado. Use o código atual do aplicativo."); return; }
+    if (error) { setMessage(method === "app" ? "Código inválido ou expirado. Use o código atual do aplicativo." : "Código inválido ou expirado. Peça um novo código."); return; }
     router.replace("/inicio");
     router.refresh();
   }
@@ -35,14 +53,21 @@ export function VerifyForm() {
     router.refresh();
   }
 
+  const askCode = method === "app" || challengeId;
   return <form onSubmit={handleSubmit}>
-    <div className="form-field">
-      <label htmlFor="code">Código do aplicativo autenticador</label>
-      <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus placeholder="000000" />
-    </div>
-    <button className="button-primary auth-submit" type="submit" disabled={busy}><ShieldCheck size={15} /> {busy ? "Verificando…" : "Verificar e entrar"} <ArrowRight size={15} /></button>
+    {methods.length > 1 && <div className="chip-row !px-0 mb-3" role="group" aria-label="Como receber o código">
+      {methods.map((value) => <button key={value} type="button" className="filter-chip" aria-pressed={method === value} onClick={() => choose(value)}>{LABELS[value]}</button>)}
+    </div>}
+    {askCode ? <>
+      <div className="form-field">
+        <label htmlFor="code">{method === "app" ? "Código do aplicativo autenticador" : `Código enviado pelo ${LABELS[method]}`}</label>
+        <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus placeholder="000000" />
+      </div>
+      <button className="button-primary auth-submit" type="submit" disabled={busy}><ShieldCheck size={15} /> {busy ? "Verificando…" : "Verificar e entrar"} <ArrowRight size={15} /></button>
+      {method !== "app" && <button className="button-secondary mt-3 w-full" type="button" onClick={send} disabled={busy}>Enviar novo código</button>}
+    </> : <button className="button-primary auth-submit" type="button" onClick={send} disabled={busy}>{busy ? "Enviando…" : `Enviar código pelo ${LABELS[method]}`} <ArrowRight size={15} /></button>}
     {message && <p className="auth-message" role="alert">{message}</p>}
     <button className="button-secondary mt-3 w-full" type="button" onClick={cancel}>Entrar com outra conta</button>
-    <p className="form-microcopy mt-3">Perdeu o acesso ao aplicativo? Peça à CredMaisPay para redefinir a verificação da sua conta.</p>
+    <p className="form-microcopy mt-3">Sem acesso a nenhuma das opções? Peça à CredMaisPay para redefinir a verificação da sua conta.</p>
   </form>;
 }

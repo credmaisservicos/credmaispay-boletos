@@ -10,7 +10,7 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
   const list = (branches ?? []) as { store_id: string; name: string; role: string; current: boolean }[];
   const failed = (await searchParams).filial === "erro";
   return <>
-    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} factor={verifiedFactor(user.factors)} />
+    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} factor={verifiedFactor(user.factors)} phoneFactor={verifiedFactor(user.factors, "phone")} />
     {list.length > 1 && <div className="page-content pt-0">
       <section className="detail-card">
         <h2><Store size={15} className="mr-1 inline" />Suas lojas</h2><p>Você tem acesso a mais de uma loja (filiais). Troque para ver e vender pela outra.</p>
