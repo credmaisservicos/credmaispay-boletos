@@ -1,6 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Search, Store } from "lucide-react";
+import { DonutChart, RankBars } from "@/components/charts";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { requireOperator } from "@/lib/operator/context";
@@ -68,7 +69,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   };
 
   return <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a>{canReviewSignups && <Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link>}</div></div>
+      <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Lojas</h1><p>Cadastre lojas, convide usuários e controle o acesso a cada unidade.</p></div><div className="inline-actions"><a className="button-secondary" href="/operador/exportar-lojas">Exportar CSV</a>{canReviewSignups && <Link href="/operador/lojas/cadastros#novo-link" className="button-secondary">Gerar link de cadastro</Link>}{canReviewSignups && <Link href="/operador/lojas/nova" className="button-primary"><Store size={14} /> Cadastrar loja</Link>}</div></div>
       {params.erro && <div className="form-error mb-4" role="alert">{({ cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." } as Record<string, string>)[params.erro] ?? "Não foi possível concluir a ação."}</div>}
       {canReviewSignups && <section className="panel store-signup-entry" aria-labelledby="store-signups-heading">
         <div className="panel-header">
@@ -84,6 +85,10 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
         </div>
       </section>}
       {unknownBillingIds.size > 0 && <ErrorNote retry>Não foi possível consultar o bloqueio financeiro de {unknownBillingIds.size} loja(s). A situação dessas lojas aparece como indisponível; elas não entram na contagem de bloqueadas até a consulta ser recuperada.</ErrorNote>}
+      <div className="archive-band">
+        <section className="panel"><DonutChart title="Rede por segmento" center={String((stores ?? []).filter((store) => store.active).length)} centerLabel="lojas ativas" slices={[...new Set((stores ?? []).map((store) => store.segment ?? "outro"))].map((segment, index) => { const value = (stores ?? []).filter((store) => (store.segment ?? "outro") === segment).length; return { label: STORE_SEGMENTS[segment] ?? "Outro", value, display: `${value} loja(s)`, color: ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted)"][index % 6] }; })} /></section>
+        <section className="panel"><RankBars title="Cidades com mais lojas" empty="Nenhuma loja com cidade cadastrada." rows={[...new Set((stores ?? []).flatMap((store) => store.city ? [`${store.city}/${store.state ?? ""}`] : []))].map((city) => { const value = (stores ?? []).filter((store) => `${store.city}/${store.state ?? ""}` === city).length; return { key: city, label: city, value, display: `${value} loja(s)` }; }).sort((a, b) => b.value - a.value).slice(0, 6)} /></section>
+      </div>
       <div className="stores-layout">
         <section className="panel">
           <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e antecipações.</p></div><span className="count-pill">{visible.length}</span></div>
@@ -100,14 +105,23 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
           {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda.{canReviewSignups && <> <Link className="table-link action-control" href="/operador/lojas/nova">Cadastrar loja</Link></>}</p>}
           {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
-          <div className="store-list">
+          <ul className="store-cards">
             {visible.map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
-              return <Link href={`/operador/lojas/${store.id}`} className="store-list-item" key={store.id}>
-                <span className="store-avatar"><Store size={17} /></span><span className="store-list-main"><strong>{store.name}</strong><small>{store.segment ? `${STORE_SEGMENTS[store.segment] ?? store.segment} · ` : ""}{store.city ? `${store.city}/${store.state} · ` : ""}{count.active} de {count.users} usuário{count.users === 1 ? "" : "s"} ativo{count.active === 1 ? "" : "s"}{openByStore.get(store.id) ? ` · ${openByStore.get(store.id)} solicitação(ões) aberta(s)` : ""}</small>{(perf.get(store.id)?.sold || perf.get(store.id)?.open) ? <small className="store-metrics">Vendido (30 dias) <b>{formatCents(perf.get(store.id)!.sold)}</b> · Em aberto <b>{formatCents(perf.get(store.id)!.open)}</b> · Vencido <b className={perf.get(store.id)!.overdue ? "is-bad" : undefined}>{formatCents(perf.get(store.id)!.overdue)}</b></small> : null}</span>{filter.key === "incompleto" && <span className="status-pill status-pending">Cadastro incompleto</span>}<span className={`status-pill ${!store.active || blockedIds.has(store.id) ? "status-declined" : unknownBillingIds.has(store.id) ? "status-pending" : "status-approved"}`}>{!store.active ? "Suspensa" : blockedIds.has(store.id) ? "Bloqueada: adesão em atraso" : unknownBillingIds.has(store.id) ? "Bloqueio financeiro indisponível" : "Ativa"}</span><ArrowRight size={15} />
-              </Link>;
+              const p = perf.get(store.id) ?? { sold: 0, open: 0, overdue: 0 };
+              const missing = registrationMissing(store as unknown as StoreRegistrationRow).length;
+              const blocked = blockedIds.has(store.id);
+              return <li key={store.id} className={`store-card${!store.active ? " is-off" : blocked ? " is-blocked" : ""}`}>
+                <div className="store-card-head"><span className="store-initials">{store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
+                  <div className="min-w-0"><Link className="row-title" href={`/operador/lojas/${store.id}`}>{store.name}</Link><small>{store.segment ? STORE_SEGMENTS[store.segment] ?? store.segment : "Segmento não informado"}{store.city ? ` · ${store.city}/${store.state}` : ""}</small></div></div>
+                <div className="store-card-tags">{!store.active ? <span className="status-pill status-declined">Inativa</span> : unknownBillingIds.has(store.id) ? <span className="status-pill status-review">Situação financeira indisponível</span> : blocked ? <span className="status-pill status-declined">Bloqueada: adesão em atraso</span> : <span className="status-pill status-approved">Ativa</span>}{missing > 0 && <span className="store-tag">Cadastro incompleto</span>}{openByStore.get(store.id) ? <span className="store-tag">{openByStore.get(store.id)} ficha(s) aberta(s)</span> : null}</div>
+                <dl className="store-card-numbers"><div><dt>Vendido 30 dias</dt><dd>{formatCents(p.sold)}</dd></div><div><dt>Carteira</dt><dd>{formatCents(p.open)}</dd></div><div><dt>Vencido</dt><dd className={p.overdue ? "is-hot" : undefined}>{formatCents(p.overdue)}</dd></div></dl>
+                <span className="store-card-risk" role="img" aria-label={`${p.open ? Math.round(p.overdue / p.open * 100) : 0}% da carteira vencida`}><i style={{ width: `${p.open ? Math.min(100, p.overdue / p.open * 100) : 0}%` }} /></span>
+                <small className="text-muted">{count.active} de {count.users} usuário(s) ativo(s)</small>
+                <nav className="store-card-actions" aria-label={`Ações da loja ${store.name}`}><Link href={`/operador/lojas/${store.id}`}>Ficha</Link><Link href={`/operador/lojas/${store.id}?aba=clientes`}>Clientes</Link><Link href={`/operador/suporte?loja=${store.id}`}>Suporte</Link><Link href={`/operador/mensalidades?loja=${store.id}`}>Mensalidade</Link></nav>
+              </li>;
             })}
-          </div>
+          </ul>
         </section>
       </div>
   </div>;

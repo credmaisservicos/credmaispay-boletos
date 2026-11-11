@@ -16,12 +16,12 @@ import { addDays } from "@/lib/ui/dates";
 import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
 import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
-import { ErrorNote, Metric } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
+import { LineChart, RingChart, SegmentBar } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
 import { StoreCustomers } from "./store-customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
-import { Banknote, CalendarX2, Clock3, TrendingUp } from "lucide-react";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -118,25 +118,31 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
       {tab === "visao" && <>
-      <section className="metric-grid" aria-label="Carteira da loja">
-        <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${Number(money?.sale_count ?? 0)} venda(s) ativas`} icon={<TrendingUp size={16} />} />
-        <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${Number(money?.open_count ?? 0)} parcela(s)`} icon={<Clock3 size={16} />} />
-        <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
-        <Metric label="Antecipações" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
-      </section>
-      <div className="settings-columns mb-3">
-        <section className="panel p-4"><MonthBars title="Vendido por mês" caption="Vendas não canceladas da loja, últimos 12 meses" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
-        <section className="panel p-4"><MonthBars title="Vencido por mês de vencimento" caption="Parcelas em aberto hoje, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} /></section>
-      </div>
+      {(() => {
+        const health = openCents ? Math.max(0, 1 - overdueCents / openCents) : 1;
+        const grade = health >= .95 ? "A" : health >= .88 ? "B" : health >= .75 ? "C" : "D";
+        return <div className="store360">
+          <section className="panel store-health"><RingChart title="Saúde da loja" caption="Parte da carteira em dia" share={health} center={grade} centerLabel={`${Math.round(health * 100)}% em dia`} rows={[
+            { label: "Carteira em aberto", display: formatCents(openCents), tone: "solid" },
+            { label: "Vencido", display: formatCents(overdueCents), tone: overdueCents ? "bad" : "hollow" },
+            { label: "Vendas ativas", display: String(Number(money?.sale_count ?? 0)), tone: "hollow" },
+          ]} /></section>
+          <section className="panel"><LineChart title="Vendido por mês" caption={`${formatCents(soldCents)} no total`} legend="Vendido" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
+          <section className="panel"><SegmentBar title="Dinheiro da loja" caption="Antecipações da CredMaisPay" parts={[
+            { label: "Já antecipado", value: paidOut, display: formatCents(paidOut), color: "var(--chart-2)" },
+            { label: "A enviar", value: toPay, display: formatCents(toPay), color: "var(--chart-3)" },
+          ]} /><MonthBars title="Vencido por mês" caption="Parcelas em aberto, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} /></section>
+        </div>;
+      })()}
       <section className="detail-card" aria-labelledby="store-shortcuts-heading">
         <h2 id="store-shortcuts-heading">Ver só desta loja</h2>
-        <nav className="chip-row mt-2" aria-label="Atalhos desta loja">
-          <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
-          <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>
-          <Link className="filter-chip" href={`/operador/cobrancas?loja=${store.id}`}>Cobranças</Link>
-          <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Antecipações</Link>
-          <Link className="filter-chip" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
-          <Link className="filter-chip" href={`/operador/suporte?loja=${store.id}`}>Suporte</Link>
+        <nav className="action-tiles" aria-label="Atalhos desta loja">
+          <Link href={`/operador/solicitacoes?loja=${store.id}`}><b>Fichas</b><span>Todas as solicitações</span></Link>
+          <Link href={`/operador/fila?loja=${store.id}`}><b>Fila de análise</b><span>Fichas abertas agora</span></Link>
+          <Link href={`/operador/cobrancas?loja=${store.id}`}><b>Cobranças</b><span>Parcelas e boletos</span></Link>
+          <Link href={`/operador/repasses?loja=${store.id}`}><b>Antecipações</b><span>Enviadas e a aprovar</span></Link>
+          <Link href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}><b>Mensalidades</b><span>Faturas da loja</span></Link>
+          <Link href={`/operador/suporte?loja=${store.id}#novo`}><b>Abrir chamado</b><span>Falar com a loja</span></Link>
         </nav>
         <p className="status-explainer">Equipe: {(memberships ?? []).filter((row) => row.active).length} usuário(s) ativo(s) · {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo{(nps ?? []).length ? ` · satisfação recente (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}` : ""}.</p>
       </section>

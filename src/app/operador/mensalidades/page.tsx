@@ -4,13 +4,15 @@ import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { correctOpenFee } from "@/app/actions/financial-management";
-import { AlertTriangle, CheckCircle2, Clock3, QrCode, ReceiptText, Search } from "lucide-react";
+import { QrCode, Search } from "lucide-react";
 import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFeeBoleto } from "@/app/actions/fees";
 import { reopenStoreFee } from "@/app/actions/operator-edits";
 import { CancelForm } from "@/components/cancel-form";
 import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { RingChart } from "@/components/charts";
+import { MonthBars } from "@/components/month-bars";
+import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { FEE_STATUS, feeTitle, formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
@@ -60,6 +62,20 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     return `/operador/mensalidades?${search}`;
   };
   const message = params.erro ? MESSAGES[params.erro] : undefined;
+  // Subscription view: the last 6 months of fees per store, the monthly fee and active stores.
+  const firstMonth = (() => { const [year, month] = today.slice(0, 7).split("-").map(Number); return new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10); })();
+  const [{ data: grid }, { data: feeSettings }, { data: activeStores }] = await Promise.all([
+    client.from("store_fees").select("store_id, kind, reference_month, status, due_on, amount_cents, paid_at").gte("reference_month", firstMonth).limit(10000),
+    client.from("platform_settings").select("monthly_fee_cents").eq("singleton", true).maybeSingle(),
+    client.from("stores").select("id, name").eq("active", true).order("name").limit(1000),
+  ]);
+  const gridRows = (grid ?? []) as { store_id: string; kind: string; reference_month: string; status: string; due_on: string; amount_cents: number; paid_at: string | null }[];
+  const months = Array.from({ length: 6 }, (_, index) => { const [year, month] = firstMonth.split("-").map(Number); const date = new Date(Date.UTC(year, month - 1 + index, 1)); return { key: date.toISOString().slice(0, 10), label: new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "short" }).format(date).replace(".", "") }; });
+  const cell = (storeId: string, month: string) => { const fee = gridRows.find((row) => row.store_id === storeId && row.reference_month === month && row.kind === "monthly"); return !fee ? "none" : fee.status === "paid" ? "paid" : fee.status === "cancelled" ? "none" : fee.due_on < today ? "late" : "open"; };
+  const thisMonth = months[5].key;
+  const dueThisMonth = gridRows.filter((row) => row.reference_month === thisMonth && row.status !== "cancelled");
+  const paidThisMonth = dueThisMonth.filter((row) => row.status === "paid").length;
+  const mrr = Number(feeSettings?.monthly_fee_cents ?? 0) * (activeStores ?? []).length;
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Mensalidades das lojas</h1><p>Uso do sistema: período grátis após o cadastro, depois setup (uma vez) e mensalidade todo mês no mesmo dia. Valores em Configurações.</p></div></div>
@@ -70,12 +86,21 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     {params.reaberta && <div className="info-banner" role="status">Mensalidade reaberta. Ela voltou a ser cobrada.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Atualize a página e tente de novo."}</div>}
 
-    <section className="metric-grid" aria-label="Resumo das mensalidades">
-      <Metric label="Em atraso" value={lateCount.count ?? 0} note="faturas vencidas" icon={<AlertTriangle size={16} />} accent={(lateCount.count ?? 0) > 0} href={hrefFor("atrasadas")} />
-      <Metric label="Em aberto" value={openCount.count ?? 0} note="aguardando pagamento" icon={<Clock3 size={16} />} href={hrefFor("abertas")} />
-      <Metric label="Pagas neste mês" value={paidMonth.count ?? 0} note={formatMonth(`${today.slice(0, 7)}-01`)} icon={<CheckCircle2 size={16} />} href={hrefFor("pagas")} />
-      <Metric label="Lojas" value={stores?.length ?? 0} note="cadastradas" icon={<ReceiptText size={16} />} href="/operador/lojas" />
-    </section>
+    <div className="money-hero">
+      <div><small>Receita recorrente mensal</small><strong>{formatCents(mrr)}</strong><small>{(activeStores ?? []).length} loja(s) ativa(s) × {formatCents(Number(feeSettings?.monthly_fee_cents ?? 0))}</small></div>
+      <dl className="money-hero-facts"><div className={(lateCount.count ?? 0) ? "is-hot" : undefined}><dt>Em atraso</dt><dd>{lateCount.count ?? 0}</dd></div><div><dt>Em aberto</dt><dd>{openCount.count ?? 0}</dd></div><div><dt>Pagas neste mês</dt><dd>{paidMonth.count ?? 0}</dd></div></dl>
+    </div>
+    <div className="closing-band">
+      <section className="panel"><h2 className="closing-title">Pagamentos por loja · últimos 6 meses</h2>
+        <div className="fee-grid" role="table" aria-label="Situação da mensalidade por loja e mês">
+          <div className="fee-grid-row is-head" role="row"><span role="columnheader">Loja</span>{months.map((month) => <span key={month.key} role="columnheader">{month.label}</span>)}</div>
+          {(activeStores ?? []).length === 0 ? <p className="board-empty">Nenhuma loja ativa ainda.</p> : (activeStores ?? []).map((store) => <div key={store.id} className="fee-grid-row" role="row"><Link role="rowheader" href={`/operador/mensalidades?filtro=todas&loja=${store.id}`}>{store.name}</Link>{months.map((month) => { const state = cell(store.id, month.key); return <span key={month.key} role="cell" className={`fee-dot is-${state}`} title={`${store.name} · ${month.label}: ${state === "paid" ? "paga" : state === "late" ? "atrasada" : state === "open" ? "em aberto" : "sem fatura"}`}><i /></span>; })}</div>)}
+        </div>
+        <p className="fee-legend"><span className="fee-dot is-paid"><i /></span> paga <span className="fee-dot is-open"><i /></span> em aberto <span className="fee-dot is-late"><i /></span> atrasada <span className="fee-dot is-none"><i /></span> sem fatura (período grátis ou antes do cadastro)</p>
+      </section>
+      <section className="panel"><RingChart title="Adimplência do mês" caption={formatMonth(thisMonth)} share={dueThisMonth.length ? paidThisMonth / dueThisMonth.length : 0} center={dueThisMonth.length ? `${Math.round(paidThisMonth / dueThisMonth.length * 100)}%` : "—"} centerLabel="pagas" rows={[{ label: "Pagas", display: String(paidThisMonth), tone: "solid" }, { label: "A receber", display: String(dueThisMonth.length - paidThisMonth), tone: dueThisMonth.length - paidThisMonth ? "bad" : "hollow" }]} />
+        <MonthBars title="Recebido por mês" caption="Mensalidades e setup pagos" points={months.map((month) => { const cents = gridRows.filter((row) => row.reference_month === month.key && row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0); return { key: month.key, label: month.label, value: cents, display: formatCents(cents) }; })} /></section>
+    </div>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Faturas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : ""} {(fees?.length ?? 0) === 500 ? " · mostrando as 500 primeiras" : ""}</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>

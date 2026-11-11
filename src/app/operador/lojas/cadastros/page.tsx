@@ -33,6 +33,14 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   ]);
   const pending = (pendingRows ?? []) as SignupRequest[];
   const decided = (decidedRows ?? []) as SignupRequest[];
+  const CHECKS: [string, (data: Record<string, unknown>) => boolean][] = [
+    ["Dados da loja", (data) => Boolean(data.name && data.segment)],
+    ["Documento", (data) => Boolean(data.cnpj || data.owner_cpf)],
+    ["Responsável", (data) => Boolean(data.responsible_name || data.owner_name)],
+    ["Contato", (data) => Boolean(data.phone || data.email)],
+    ["Endereço", (data) => Boolean(data.postal_code && data.city)],
+    ["Pix de recebimento", (data) => Boolean(data.payout_pix_key)],
+  ];
 
   return <div className="page-content store-signup-page">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Abra cada cadastro para conferir os dados na ordem em que a loja preencheu e decidir: aprovar, pedir correção ou recusar.</p></div></div>
@@ -42,6 +50,12 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
+    <nav className="queue-flow" aria-label="Funil de cadastro de lojas">
+      <Link href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}><small>1. Links enviados</small><strong>{(invites ?? []).length}</strong><span>esperando a loja preencher</span></Link>
+      <Link href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined} className={pendingCount ? "is-hot" : undefined}><small>2. Aguardando análise</small><strong>{error ? "—" : pendingCount ?? 0}</strong><span>decida em até 1 dia útil</span></Link>
+      <Link href="/operador/lojas/cadastros?ver=decididos"><small>3. Aprovados recentes</small><strong>{decided.filter((request) => request.status === "approved").length}</strong><span>viraram lojas</span></Link>
+      <Link href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}><small>4. Devolvidos ou recusados</small><strong>{decided.filter((request) => request.status !== "approved").length}</strong><span>com o motivo registrado</span></Link>
+    </nav>
     <nav className="chip-row mb-3" aria-label="Cadastros de lojas">
       <Link className="filter-chip" href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined}>Aguardando análise{!error && typeof pendingCount === "number" ? ` (${pendingCount})` : ""}</Link>
       <Link className="filter-chip" href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}>Decididos</Link>
@@ -51,15 +65,13 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     {view === "pendentes" && <section id="pendentes" className="scroll-mt-24" aria-label="Aguardando análise">
       {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
       {!error && pending.length === 0 && <p className="empty-state">{page > 1 ? "Nenhum cadastro nesta página." : "Nenhum cadastro aguardando."} {page > 1 ? <Link className="row-subtle-link" href="/operador/lojas/cadastros">Voltar à primeira página</Link> : <Link className="row-subtle-link" href="/operador/lojas/cadastros?ver=links">Gerar link de cadastro</Link>}</p>}
-      {pending.length > 0 && <div className="overflow-x-auto"><table className="data-table">
-        <thead><tr><th>Loja</th><th>Origem</th><th>Enviado</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
-        <tbody>{pending.map((request) => <tr key={request.id}>
-          <td data-label="Loja"><Link className="row-title" href={`/operador/lojas/cadastros/${request.id}`}>{String(request.data.name ?? "Loja")}</Link><small className="block text-muted">{String((request.data.person_type === "pf" ? request.data.owner_cpf : request.data.cnpj) ?? "")} · {String(request.data.city ?? "")}{request.data.state ? `/${String(request.data.state)}` : ""}</small></td>
-          <td data-label="Origem">{originLabel(request)}</td>
-          <td data-label="Enviado">{formatDateTime(request.submitted_at)}</td>
-          <td className="text-right"><Link className="button-primary" href={`/operador/lojas/cadastros/${request.id}`}>Analisar</Link></td>
-        </tr>)}</tbody>
-      </table></div>}
+      {pending.length > 0 && <ul className="signup-cards">{pending.map((request) => { const done = CHECKS.filter(([, test]) => test(request.data)).length; return <li key={request.id} className="signup-card">
+        <div className="advance-card-top"><Link className="row-title" href={`/operador/lojas/cadastros/${request.id}`}>{String(request.data.name ?? "Loja")}</Link><time dateTime={request.submitted_at}>{formatDateTime(request.submitted_at)}</time></div>
+        <small className="text-muted">{originLabel(request)}{request.data.city ? ` · ${String(request.data.city)}` : ""}</small>
+        <span className="offer-validity" role="img" aria-label={`${done} de ${CHECKS.length} partes preenchidas`}><i style={{ width: `${done / CHECKS.length * 100}%` }} /></span>
+        <ul className="signup-checks">{CHECKS.map(([label, test]) => <li key={label} className={test(request.data) ? "is-done" : undefined}>{label}</li>)}</ul>
+        <Link className="button-primary" href={`/operador/lojas/cadastros/${request.id}`}>Analisar cadastro</Link>
+      </li>; })}</ul>}
       {!error && <ListPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
     </section>}
 
