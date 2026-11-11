@@ -147,11 +147,15 @@ const notificationJobs: Row[] = [];
     entry_pix_copy_paste: null, entry_charge_expires_at: null,
     entry_paid_at: (decision.approved_entry_cents as number) > 0 ? plusMinutes(soldAt, 20) : null,
   });
-  if ((decision.approved_entry_cents as number) > 0) {
-    storePayouts.push({ id: uid(13, saleIndex * 100), store_id: STORE_ID, sale_id: id, installment_id: null, source: "entry", amount_cents: decision.approved_entry_cents, status: "completed", attempts: 1, last_error_code: null, created_at: plusMinutes(soldAt, 20), completed_at: plusMinutes(soldAt, 80) });
-  }
-  const principal = (decision.approved_sale_amount_cents as number) - (decision.approved_entry_cents as number);
-  let cumulative = 0;
+  // One advance per sale: sale amount minus commission (one failed, one waiting for approval, the rest sent).
+  const advanceStatus = saleIndex === 0 ? "failed" : saleIndex === 2 ? "awaiting_approval" : "completed";
+  storePayouts.push({
+    id: uid(13, saleIndex * 100), store_id: STORE_ID, sale_id: id, installment_id: null, source: "advance",
+    amount_cents: (decision.approved_sale_amount_cents as number) - Math.round((decision.approved_sale_amount_cents as number) * 500 / 10000),
+    gross_cents: decision.approved_sale_amount_cents, commission_cents: Math.round((decision.approved_sale_amount_cents as number) * 500 / 10000),
+    status: advanceStatus, attempts: advanceStatus === "awaiting_approval" ? 0 : 1, last_error_code: advanceStatus === "failed" ? "insufficient_funds" : null,
+    created_at: plusMinutes(soldAt, 20), completed_at: advanceStatus === "completed" ? plusMinutes(soldAt, 80) : null,
+  });
   const step = frequency === "monthly" ? 30 : frequency === "weekly" ? 7 : 15;
   const total = decision.approved_total_installments_cents as number;
   for (let number = 1; number <= count; number += 1) {
@@ -161,17 +165,6 @@ const notificationJobs: Row[] = [];
     const paid = offset < -8 && !(saleIndex < 2 && number === 2);
     const amount = Math.floor(total / count) + (number <= total % count ? 1 : 0);
     const withBoleto = paid || offset < 20;
-    const share = Math.floor(principal * (cumulative + amount) / total) - Math.floor(principal * cumulative / total);
-    cumulative += amount;
-    if (paid) {
-      // One of each state for the preview: failed (oldest of sale 1), pending (recent) and completed.
-      const status = saleIndex === 0 && number === 1 ? "failed" : offset > -40 ? "pending" : "completed";
-      storePayouts.push({
-        id: uid(13, saleIndex * 100 + number), store_id: STORE_ID, sale_id: id, installment_id: installmentId, source: "installment", amount_cents: share,
-        status, attempts: status === "pending" ? 0 : 1, last_error_code: status === "failed" ? "insufficient_funds" : null,
-        created_at: at(offset, 10), completed_at: status === "completed" ? at(offset, 11) : null,
-      });
-    }
     installments.push({
       id: installmentId, store_id: STORE_ID, sale_id: id, installment_number: number, due_on: day(offset), amount_cents: amount,
       status: paid ? "paid" : withBoleto ? "issued" : "scheduled",

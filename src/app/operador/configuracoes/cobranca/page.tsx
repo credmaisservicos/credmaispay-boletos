@@ -17,7 +17,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     {params.erro === "cobranca" && <div className="form-error mb-4" role="alert">Confira a multa (0% a 2%), os juros (0% a 1% ao mês), o lembrete antes (0 a 10 dias) e até 5 lembretes após (1 a 60 dias).</div>}
     <div className="settings-section-body">
 <section className="detail-card" id="cobranca">
-      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; o repasse da loja não muda.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Régua de cobrança, multa e juros</h2><p>Encargos de atraso ficam com a CredMaisPay; a antecipação da loja não muda.</p></div></div>
       <SettingsForm formKey="saveCollectionPolicy" action={saveCollectionPolicy} className="decision-form">
         <div className="rates-grid">
           <div className="form-field"><label htmlFor="late_fee_percent">Multa por atraso (uma vez) (%)</label><div className="percent-input"><input id="late_fee_percent" name="late_fee_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(settings?.late_fee_bps ?? 200)} required aria-describedby="late_fee_percent-help" /><span>%</span></div><small className="form-microcopy" id="late_fee_percent-help">Até 2% (Código de Defesa do Consumidor).</small></div>

@@ -42,8 +42,8 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       </tbody></table>
     </section>}
     {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).length > 0 && <section className="panel mt-3">
-      <div className="panel-header"><div><h2>Resultado por loja</h2><p>Recebido, repassado, comissão e mensalidade de cada loja no mês</p></div></div>
-      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]"><thead><tr><th>Loja</th><th>Recebido</th><th>Repasses</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
+      <div className="panel-header"><div><h2>Resultado por loja</h2><p>Recebido, antecipado, comissão e mensalidade de cada loja no mês</p></div></div>
+      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]"><thead><tr><th>Loja</th><th>Recebido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
         {((byStore ?? []) as { store_id: string; name: string; received_cents: number; payouts_cents: number; commission_cents: number; fees_cents: number; result_cents: number }[]).map((row) => <tr key={row.store_id}><td>{row.name}<small className="md:!hidden">Resultado <strong>{formatCents(Number(row.result_cents))}</strong> · recebido {formatCents(Number(row.received_cents))}</small></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="font-bold">{formatCents(Number(row.result_cents))}</td></tr>)}
       </tbody></table></div></section>}
     {cash.length > 0 && <section className="panel mt-3">
@@ -59,6 +59,6 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       <button className="button-secondary" type="submit">Salvar meta</button>
       <small className="form-microcopy">Aparece em Indicadores para acompanhar o mês. Deixe vazio para não usar meta.</small>
     </form>}
-    <p className="page-footnote">Valores pelo dia em que o pagamento foi registrado (horário de Brasília). Resultado bruto = recebido dos clientes − repasses gerados às lojas + mensalidades; não inclui impostos nem tarifas bancárias.</p>
+    <p className="page-footnote">Valores pelo dia em que o pagamento foi registrado (horário de Brasília). Resultado bruto = recebido dos clientes − antecipações geradas às lojas + mensalidades; não inclui impostos nem tarifas bancárias.</p>
   </div>;
 }

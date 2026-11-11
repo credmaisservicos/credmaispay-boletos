@@ -15,6 +15,6 @@ export async function GET(request: Request) {
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = (data ?? []) as Record<string, string | number | boolean | null>[];
   return csvResponse(`painel-${days}-dias.csv`,
-    ["Loja", "Ativa", "Propostas", "Aprovadas", "Recusadas", "Canceladas", "Análise média (min)", "Vendas", "Vendido (R$)", "Recebido (R$)", "Retido CredMaisPay (R$)", "Em aberto (R$)", "Vencido (R$)", "A repassar (R$)", "Repassado (R$)"],
+    ["Loja", "Ativa", "Propostas", "Aprovadas", "Recusadas", "Canceladas", "Análise média (min)", "Vendas", "Vendido (R$)", "Recebido (R$)", "Recebido menos antecipações (R$)", "Em aberto (R$)", "Vencido (R$)", "Antecipações a enviar (R$)", "Antecipado (R$)"],
     rows.map((row) => [row.store_name, row.store_active ? "sim" : "não", row.applications, row.approved, row.rejected, row.cancelled, row.avg_review_minutes == null ? "" : Math.round(Number(row.avg_review_minutes)), row.sales, csvMoney(row.sold_cents as number), csvMoney(row.received_cents as number), csvMoney(row.credmais_share_cents as number), csvMoney(row.open_cents as number), csvMoney(row.overdue_cents as number), csvMoney(row.payout_pending_cents as number), csvMoney(row.payout_completed_cents as number)]));
 }

@@ -94,16 +94,16 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas: registre os boletos emitidos, dê baixa e acompanhe os lembretes.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Cobranças</h1><p>A CredMaisPay cobra as parcelas de todas as lojas. O carnê é emitido automaticamente depois do aceite do contrato; o registro manual de boletos é só a alternativa. Dê baixa e acompanhe os lembretes.</p></div></div>
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     <ReversalNotice baixa={params.baixa} erro={params.erro} />
     {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
-    {params.baixa && params.baixa !== "desfeita" && <div className="info-banner">Pagamento registrado. O repasse da loja foi gerado e os lembretes pendentes foram cancelados.</div>}
+    {params.baixa && params.baixa !== "desfeita" && <div className="info-banner">Pagamento registrado. Os lembretes pendentes foram cancelados.</div>}
     {params.erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {params.erro === "baixa" && <div className="form-error mb-4">Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
 
     <section className="metric-grid" aria-label="Resumo das cobranças">
-      <Metric label="Sem boleto" value={noBoleto.count} note="parcelas aguardando emissão" icon={<WalletCards size={16} />} accent={noBoleto.count > 0} href={hrefFor("sem-boleto")} />
+      <Metric label="Emissão pendente ou com falha" value={noBoleto.count} note="parcelas sem boleto: o carnê automático ainda não emitiu ou falhou" icon={<WalletCards size={16} />} accent={noBoleto.count > 0} href={hrefFor("sem-boleto")} />
       <Metric label="Em aberto" value={formatCents(open.cents)} note={plural(open.count)} icon={<CalendarClock size={16} />} href={hrefFor("abertas")} />
       <Metric label="Vencidas" value={formatCents(overdue.cents)} note={plural(overdue.count)} icon={<AlertTriangle size={16} />} href={hrefFor("vencidas")} />
       <Metric label="Pagas" value={formatCents(paid.cents)} note={plural(paid.count)} icon={<CheckCircle2 size={16} />} href={hrefFor("pagas")} />
@@ -143,6 +143,6 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       <ListPagination page={page} count={items.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas" />
       {listed.length >= 500 && <p className="page-footnote">A lista mostra as 500 parcelas mais recentes deste filtro e a busca vale só para elas.</p>}
     </section>
-    <p className="page-footnote">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe os repasses conforme as parcelas são pagas.</p>
+    <p className="page-footnote">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe a antecipação da venda.</p>
   </div>;
 }

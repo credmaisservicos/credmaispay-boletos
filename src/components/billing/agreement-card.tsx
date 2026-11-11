@@ -18,8 +18,8 @@ export type AgreementView = {
 const STATUS: Record<string, string> = { active: "Ativo", completed: "Quitado", cancelled: "Cancelado" };
 
 /** Agreement summary and installments. Operator gets write-off, boleto and cancel actions; the store only reads. */
-export function AgreementCard({ agreement, area, applicationId, today, policy, canManage = false }: {
-  agreement: AgreementView; area: "operator" | "store"; applicationId: string; today: string; policy: CollectionPolicy; canManage?: boolean;
+export function AgreementCard({ agreement, area, applicationId, today, policy, canManage = false, payoutModel }: {
+  agreement: AgreementView; area: "operator" | "store"; applicationId: string; today: string; policy: CollectionPolicy; canManage?: boolean; payoutModel?: string;
 }) {
   const paid = agreement.installments.filter((item) => item.status === "paid").length;
   const anyPaid = paid > 0;
@@ -33,7 +33,7 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
       <div className="data-item"><small>Parcelas originais</small><strong>{formatCents(agreement.original_cents)}</strong></div>
       <div className="data-item"><small>Multa e juros</small><strong>{formatCents(agreement.late_charges_cents)}{agreement.discount_cents ? ` (− ${formatCents(agreement.discount_cents)})` : ""}</strong></div>
       <div className="data-item"><small>Total do acordo</small><strong>{formatCents(agreement.total_cents)}</strong></div>
-      <div className="data-item"><small>Repasse previsto à loja</small><strong>{formatCents(agreement.store_share_cents)}</strong></div>
+      {payoutModel !== "advance" && <div className="data-item"><small>Repasse previsto à loja</small><strong>{formatCents(agreement.store_share_cents)}</strong></div>}
     </div>
     <div className="mt-3 overflow-x-auto"><table className="installment-table min-w-[640px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th>{area === "operator" && <th>Ações</th>}</tr></thead><tbody>
       {agreement.installments.map((item) => {

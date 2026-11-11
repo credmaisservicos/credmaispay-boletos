@@ -2,6 +2,8 @@ import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
 import { AlertTriangle, CheckCircle2, Clock3, Download, Loader2, RotateCcw } from "lucide-react";
 import { approveStoreAdvance, retryStorePayout } from "@/app/actions/payments";
+import { getBankConfig } from "@/lib/bank/asaas-api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
@@ -18,10 +20,10 @@ const ERROR_LABELS: Record<string, string> = {
 };
 
 const EMPTY: Record<string, string> = {
-  failed: "Nenhum repasse com falha. Quando o banco recusa um envio, ele aparece aqui para revisar e reenviar.",
-  pending: "Nada na fila de envio. Cada parcela ou entrada paga gera um repasse, enviado sozinho a cada poucos minutos.",
-  processing: "Nenhum repasse aguardando o banco.",
-  completed: "Nenhum repasse concluído com estes filtros.",
+  failed: "Nenhuma antecipação com falha. Quando o banco recusa um envio, ele aparece aqui para revisar e reenviar.",
+  pending: "Nada na fila de envio. Cada antecipação aprovada entra aqui e o Pix é enviado em seguida.",
+  processing: "Nenhuma antecipação aguardando o banco.",
+  completed: "Nenhuma antecipação enviada com estes filtros.",
 };
 
 const monthLabel = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`)).replace(".", "");
@@ -30,6 +32,11 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
+  // Sandbox Asaas moves no real money: approving is blocked until the production account is active.
+  const sandbox = getBankConfig()?.environment === "sandbox";
+  // Private setting: read with the server key only after requireOperator confirmed the session.
+  const { data: batchSetting } = (await createSupabaseAdminClient()?.from("platform_settings").select("payout_daily_batch").eq("singleton", true).maybeSingle()) ?? { data: null };
+  const dailyBatch = batchSetting?.payout_daily_batch === true;
   // Counts and amounts per status are summed in the database.
   const [{ data: summaryData, error: summaryError }, { data: monthly, error: monthlyError }] = await Promise.all([client.rpc("payout_status_summary"), client.rpc("payout_monthly", { p_months: 12 })]);
   const summary = new Map(((summaryError ? [] : summaryData ?? []) as { status: string; item_count: number; amount_cents: number }[]).map((row) => [row.status, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
@@ -64,17 +71,18 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const stuckHours = (iso: string | null) => iso ? Math.floor((now - Date.parse(iso)) / 3_600_000) : 0;
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Antecipações às lojas</h1><p>Cada venda concluída gera uma antecipação para a loja: o financeiro aprova e o sistema envia o Pix, a cada poucos minutos.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Antecipações às lojas</h1><p>A antecipação é gerada quando o contrato é aceito e a entrada é paga (ou não há entrada): o financeiro aprova e o sistema envia o Pix à loja em até 24 horas.</p></div>
       <div className="inline-actions">
         <a className="button-secondary" href={`/operador/repasses/exportar?${search({})}`}><Download size={14} /> Exportar CSV</a>
         {canFinance && count("failed") > 0 && <form action={retryFailedPayouts}><button className="button-primary" type="submit"><RotateCcw size={14} /> Reenviar todas as falhas ({count("failed")})</button></form>}
       </div></div>
-    {params.reenviados && <div className="info-banner" role="status">{params.reenviados} repasse(s) voltaram para a fila de envio.</div>}
+    {params.reenviados && <div className="info-banner" role="status">{params.reenviados} envio(s) voltaram para a fila.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
-    {params.reenviado && <div className="info-banner">Repasse colocado de novo na fila. O banco não paga duas vezes.</div>}
-    {params.erro && params.erro !== "lote" && params.erro !== "antecipacao" && <div className="form-error mb-4">Não foi possível recolocar o repasse na fila.</div>}
-    {summaryError && <ErrorNote retry>Não foi possível carregar o resumo dos repasses.</ErrorNote>}
-    {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. O Pix sai na próxima rodada de envio, em poucos minutos.</div>}
+    {params.reenviado && <div className="info-banner">Envio colocado de novo na fila. O banco não paga duas vezes.</div>}
+    {params.erro && params.erro !== "lote" && params.erro !== "antecipacao" && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
+    {summaryError && <ErrorNote retry>Não foi possível carregar o resumo das antecipações.</ErrorNote>}
+    {sandbox && <div className="form-error" role="alert">Asaas em ambiente de teste: as antecipações aprovadas não movimentam dinheiro real.</div>}
+    {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
     {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
 
     <section className="panel" aria-labelledby="advances-heading">
@@ -89,19 +97,19 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           <td data-label="Comissão">{formatCents(Number(row.commission_cents))}</td>
           <td data-label="A antecipar"><strong>{formatCents(Number(row.amount_cents))}</strong></td>
           <td data-label="Liberada">{formatDateTime(row.created_at)}</td>
-          <td className="text-right">{canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary" type="submit" disabled={!store?.payout_method}>Aprovar e enviar</button></form> : <small className="text-muted">Financeiro aprova</small>}</td>
+          <td className="text-right">{canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary" type="submit" disabled={!store?.payout_method || sandbox}>Aprovar e enviar</button></form> : <small className="text-muted">Financeiro aprova</small>}</td>
         </tr>; })}</tbody>
       </table></div>}
     </section>
 
-    <section className="metric-grid" aria-label="Resumo dos repasses">
+    <section className="metric-grid" aria-label="Resumo das antecipações">
       <Metric label="Falhas" value={summaryError ? "—" : count("failed")} note={summaryError ? "Resumo indisponível" : `${amount("failed")} · revisar e reenviar`} icon={<AlertTriangle size={16} />} accent={!summaryError && count("failed") > 0} href="/operador/repasses?filtro=falhas" />
       <Metric label="Pendentes" value={summaryError ? "—" : count("pending")} note={summaryError ? "Resumo indisponível" : `${amount("pending")} na fila de envio`} icon={<Clock3 size={16} />} href="/operador/repasses?filtro=pendentes" />
       <Metric label="Em processamento" value={summaryError ? "—" : count("processing")} note={summaryError ? "Resumo indisponível" : `${amount("processing")} · resultado pelo banco`} icon={<Loader2 size={16} />} href="/operador/repasses?filtro=processando" />
-      <Metric label="Concluídos" value={summaryError ? "—" : count("completed")} note={summaryError ? "Resumo indisponível" : `${amount("completed")} pagos às lojas`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
+      <Metric label="Concluídos" value={summaryError ? "—" : count("completed")} note={summaryError ? "Resumo indisponível" : `${amount("completed")} enviados às lojas`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
     </section>
 
-    <section className="panel p-4">{monthlyError ? <ErrorNote retry>Não foi possível carregar os repasses por mês.</ErrorNote> : <MonthBars title="Repassado por mês" caption="Repasses concluídos nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
+    <section className="panel p-4">{monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
 
     <section className="panel">
       <div className="panel-header"><div><h2>Envios às lojas</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="count-pill">{error ? "—" : total}</span></div>
@@ -119,8 +127,8 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <button className="button-secondary" type="submit">Filtrar</button>
         {filtered && <Link className="table-link action-control" href={`/operador/repasses?filtro=${filter.key}`}>Limpar</Link>}
       </form>
-      {error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
-      {!error && payouts.length === 0 && <p className="empty-state">{filtered ? "Nenhum repasse com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhum repasse ainda. Eles surgem quando o cliente paga uma parcela ou entrada."}</p>}
+      {error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
+      {!error && payouts.length === 0 && <p className="empty-state">{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</p>}
       {payouts.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[960px]">
         <thead><tr><th>Loja</th><th>Cliente / protocolo</th><th>Origem</th><th className="is-money">Valor</th><th>Situação</th><th>Detalhe</th><th>Gerado em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{payouts.map((payout) => {
@@ -131,7 +139,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           return <tr key={payout.id} className={hours >= 1 ? "is-stuck" : undefined}>
             <td><Link href={`/operador/lojas/${payout.store_id}`} className="row-title">{store?.name ?? "Loja"}</Link>{!store?.payout_method && <small className="text-[var(--bad)]">Sem conta de recebimento</small>}</td>
             <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`}</td>
+            <td>{payout.source === "advance" ? "Antecipação da venda" : payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`}</td>
             <td className="is-money font-bold">{formatCents(payout.amount_cents)}</td>
             <td><span className={`status-pill ${status.tone}`}>{status.label}</span><small>{payout.attempts} tentativa(s)</small>{hours >= 1 && <small className="stuck-note">parado há {hours} h</small>}</td>
             <td className="text-muted">{payout.last_error_code ? ERROR_LABELS[payout.last_error_code] ?? `Erro do banco: ${payout.last_error_code}. Confira o extrato e fale com o suporte.` : payout.completed_at ? `Concluído ${formatDateTime(payout.completed_at)}` : hours >= 1 ? "Confira o extrato do banco antes de reconsultar" : "—"}</td>

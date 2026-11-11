@@ -105,10 +105,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         {([["visao", "Visão geral"], ["clientes", "Clientes"], ["historico", "Histórico"], ["config", "Configurações"]] as const).map(([name, label]) => <Link key={name} href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
-      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: os repasses desta loja vão falhar. <a className="font-bold underline action-control" href={`${tabHref("config")}#conta`}>Cadastrar agora</a></div>}
-      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento dos repasses." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento dos repasses</a>.</>}</div>}
+      {!store.payout_destination && <div className="form-error" role="alert">Sem conta de recebimento: as antecipações desta loja vão falhar. <a className="font-bold underline action-control" href={`${tabHref("config")}#conta`}>Cadastrar agora</a></div>}
+      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
       {query.pix === "erro" && <div className="form-error" role="alert">A chave Pix do cadastro não foi aceita como conta de recebimento. Confira e cadastre em Configurações.</div>}
-      {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento dos repasses."}</div>}
+      {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento das antecipações."}</div>}
       {query.convite && !query.criada && <div className="info-banner" role="status">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
@@ -122,7 +122,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         <Metric label="Vendido (total)" value={formatCents(soldCents)} note={`${Number(money?.sale_count ?? 0)} venda(s) ativas`} icon={<TrendingUp size={16} />} />
         <Metric label="Carteira em aberto" value={formatCents(openCents)} note={`${Number(money?.open_count ?? 0)} parcela(s)`} icon={<Clock3 size={16} />} />
         <Metric label="Inadimplência" value={openCents ? `${(Math.round(overdueCents / openCents * 1000) / 10).toString().replace(".", ",")}%` : "—"} note={`${formatCents(overdueCents)} vencido`} icon={<CalendarX2 size={16} />} accent={overdueCents > 0} />
-        <Metric label="Repasses" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
+        <Metric label="Antecipações" value={formatCents(paidOut)} note={`a enviar: ${formatCents(toPay)}`} icon={<Banknote size={16} />} />
       </section>
       <div className="settings-columns mb-3">
         <section className="panel p-4"><MonthBars title="Vendido por mês" caption="Vendas não canceladas da loja, últimos 12 meses" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} /></section>
@@ -134,7 +134,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           <Link className="filter-chip" href={`/operador/solicitacoes?loja=${store.id}`}>Solicitações</Link>
           <Link className="filter-chip" href={`/operador/fila?loja=${store.id}`}>Fila de análise</Link>
           <Link className="filter-chip" href={`/operador/cobrancas?loja=${store.id}`}>Cobranças</Link>
-          <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Repasses</Link>
+          <Link className="filter-chip" href={`/operador/repasses?loja=${store.id}`}>Antecipações</Link>
           <Link className="filter-chip" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
           <Link className="filter-chip" href={`/operador/suporte?loja=${store.id}`}>Suporte</Link>
         </nav>
@@ -152,7 +152,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             : <ol className="timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>}
         </section>
       </div>}
-      {query.repasse && <div className="info-banner">Conta de recebimento salva. Repasses pendentes desta loja seguem no próximo envio.</div>}
+      {query.repasse && <div className="info-banner">Conta de recebimento salva. Antecipações pendentes desta loja seguem no próximo envio.</div>}
       {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
       {query.erro === "condicoes" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%, até duas casas) e a mensalidade em reais. Deixe vazio para usar o padrão.</div>}
@@ -211,7 +211,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <h2>Credenciamento</h2><p>Checklist da entrada da loja no crediário.{query.credenciamento ? " Salvo." : ""}</p>
             <form action={saveOnboarding} className="decision-form">
               <input type="hidden" name="store_id" value={id} />
-              {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Conta de repasse validada"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
+              {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Conta de recebimento validada"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
               <textarea name="notes" rows={2} maxLength={2000} defaultValue={onboarding?.notes ?? ""} placeholder="Observações" />
               <button className="button-secondary" type="submit">Salvar checklist</button>
             </form>
@@ -263,14 +263,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
           </section>
           <section className="detail-card" id="conta">
-            <h2>Conta de recebimento dos repasses</h2>
-            <p>A CredMaisPay recebe os boletos e a entrada e repassa à loja a entrada e o principal de cada parcela paga.</p>
+            <h2>Conta de recebimento das antecipações</h2>
+            <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
             {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
-              <div className="form-field"><label htmlFor="payout-method">Forma de repasse</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
+              <div className="form-field"><label htmlFor="payout-method">Forma de envio da antecipação</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
               <div className="form-field"><label htmlFor="payout-destination">WalletId Asaas ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
               <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>
-              <label className="cancel-confirm"><input type="checkbox" required /> Conferi a conta com a loja. Os próximos repasses vão para ela{store.payout_destination ? ` (hoje: ${store.payout_destination})` : ""}.</label>
+              <label className="cancel-confirm"><input type="checkbox" required /> Conferi a conta com a loja. As próximas antecipações vão para ela{store.payout_destination ? ` (hoje: ${store.payout_destination})` : ""}.</label>
               <button className="button-primary" type="submit">Salvar conta de recebimento</button>
             </form>}
           </section>

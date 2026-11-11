@@ -40,7 +40,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   // All aggregation happens in the database function (responses are capped at max_rows).
   const previousSince = addDays(since, -period.days);
   const head = { count: "exact" as const, head: true };
-  const [{ data, error }, { data: wider, error: comparisonError }, { data: reviewTimes, error: reviewError }, { data: team, error: teamError }, { data: series, error: seriesError }, { data: reconciliation, error: reconciliationError }, payments, submitted, waiting, documents, support, customerSupport, payouts, recent] = await Promise.all([
+  const [{ data, error }, { data: wider, error: comparisonError }, { data: reviewTimes, error: reviewError }, { data: team, error: teamError }, { data: series, error: seriesError }, { data: reconciliation, error: reconciliationError }, payments, submitted, waiting, documents, support, customerSupport, payouts, advancesWaiting, recent] = await Promise.all([
     client.rpc("operator_dashboard", { p_since: since }),
     // Previous period = (since - days .. since): the wider window minus the current one.
     client.rpc("operator_dashboard", { p_since: previousSince }),
@@ -56,6 +56,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     client.from("support_tickets").select("id", head).eq("status", "open"),
     client.from("customer_requests").select("id", head).eq("status", "open"),
     client.from("store_payouts").select("id", head).eq("status", "failed"),
+    client.from("store_payouts").select("id", head).eq("source", "advance").eq("status", "awaiting_approval"),
     client.from("applications").select("id, protocol, store_id, proposed_sale_amount_cents, submitted_at, customer_waiting").eq("status", "submitted").order("customer_waiting", { ascending: false }).order("submitted_at").limit(6),
   ]);
   const rows = ((data ?? []) as StoreRow[]).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && /_cents$|^(applications|approved|rejected|cancelled|sales)$/.test(key) ? Number(value) : value])) as StoreRow);
@@ -102,7 +103,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const storeName = new Map(rows.map(row => [row.store_id, row.store_name]));
   const paymentMonths = ((payments.data ?? []) as MonthRow[]).map(row => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.entries_received_cents) + Number(row.installments_received_cents) }));
   const open = total("open_cents"), overdue = total("overdue_cents"), upcoming = Math.max(0, open - overdue);
-  const sources = [[submitted, "fila"], [waiting, "clientes na loja"], [documents, "documentos pendentes"], [support, "suporte das lojas"], [customerSupport, "atendimento dos clientes"], [payouts, "falhas de repasse"]] as const;
+  const sources = [[submitted, "fila"], [waiting, "clientes na loja"], [documents, "documentos pendentes"], [support, "suporte das lojas"], [customerSupport, "atendimento dos clientes"], [payouts, "falhas de antecipação"], [advancesWaiting, "antecipações a aprovar"]] as const;
   const failed = sources.flatMap(([result, label]) => result.error ? [label] : []);
 
   const sales = total("sales"), approved = total("approved"), received = total("applications");
@@ -134,7 +135,8 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     <section aria-labelledby="dashboard-priorities"><div className="dashboard-section-head"><div><h2 id="dashboard-priorities">Atenção agora</h2><p>Situação de agora, sem depender do período escolhido.</p></div><Link className="button-secondary" href="/operador/fila?filtro=informacao">{documents.error ? "Documentos: consulta indisponível" : `${documents.count ?? 0} aguardando informações da loja`}<ArrowRight size={16} aria-hidden="true" /></Link></div><div className="dashboard-priorities">
       <Link href="/operador/fila?filtro=na-loja" className={!waiting.error && waiting.count ? "is-hot" : undefined}><Clock3 size={20} aria-hidden="true" /><span>Cliente esperando na loja<strong>{waiting.error ? "—" : waiting.count ?? 0}</strong><small>Abrir prioridades <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
       <Link href="/operador/fila?filtro=aguardando"><FileText size={20} aria-hidden="true" /><span>Aguardando primeira análise<strong>{submitted.error ? "—" : submitted.count ?? 0}</strong><small>Abrir fila <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
-      <Link href="/operador/repasses?filtro=falhas"><AlertTriangle size={20} aria-hidden="true" /><span>Repasses com falha<strong>{payouts.error ? "—" : payouts.count ?? 0}</strong><small>Conferir repasses <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+      <Link href="/operador/repasses?filtro=falhas"><AlertTriangle size={20} aria-hidden="true" /><span>Antecipações com falha<strong>{payouts.error ? "—" : payouts.count ?? 0}</strong><small>Conferir antecipações <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
+      <Link href="/operador/repasses" className={!advancesWaiting.error && advancesWaiting.count ? "is-hot" : undefined}><Banknote size={20} aria-hidden="true" /><span>Antecipações a aprovar<strong>{advancesWaiting.error ? "—" : advancesWaiting.count ?? 0}</strong><small>Aprovar antecipações <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
       <Link href="/operador/caixa"><Headset size={20} aria-hidden="true" /><span>Atendimentos sem resposta<strong>{support.error || customerSupport.error ? "—" : (support.count ?? 0) + (customerSupport.count ?? 0)}</strong><small>Clientes e lojas · abrir caixa <ArrowRight size={14} aria-hidden="true" /></small></span></Link>
     </div></section>
 
@@ -149,7 +151,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       </div>}</section>
     </div>
 
-    <details className="dashboard-disclosure"><summary className="cursor-pointer disclosure-button"><h2 className="inline">Mais indicadores: recebimentos, aprovação, repasses e valores retidos</h2></summary>
+    <details className="dashboard-disclosure"><summary className="cursor-pointer disclosure-button"><h2 className="inline">Mais indicadores: recebimentos, aprovação, antecipações e saldo recebido</h2></summary>
     <div className="dashboard-grid dashboard-more-charts">
       <section>{payments.error ? <ErrorNote retry>Não foi possível carregar os recebimentos por mês.</ErrorNote> : <MonthBars title="Recebimentos por mês" caption="Entradas e parcelas recebidas, últimos 12 meses" points={paymentMonths.map(row => ({ ...row, display: formatCents(row.value) }))} />}</section>
       <section>{seriesError ? <ErrorNote retry>Não foi possível carregar a aprovação mensal.</ErrorNote> : <MonthBars title="Taxa de aprovação por mês" caption="Últimos 12 meses, pelo mês de envio" points={months.map(row => ({ key: row.key, label: row.label, value: row.approved + row.rejected ? row.approved / (row.approved + row.rejected) * 100 : 0, display: row.approved + row.rejected ? percent(row.approved, row.approved + row.rejected) : "Sem decisões" }))} />}</section>
@@ -157,9 +159,9 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     {!error && <div className="metric-grid dashboard-secondary-metrics">
       <Metric label="Taxa de aprovação" value={percent(approved, decided)} note={`${approved} aprovadas · ${total("rejected")} recusadas · ${received} recebidas`} icon={<CheckCircle2 size={16} aria-hidden="true" />} href="/operador/fila" />
       <Metric label="Tempo médio de análise" value={minutes(avgReview)} note="Do envio à primeira decisão" icon={<Clock3 size={16} aria-hidden="true" />} />
-      <Metric label="Repasses a enviar" value={formatCents(total("payout_pending_cents"))} note="pendentes, em processamento ou com falha" icon={<Banknote size={16} />} href="/operador/repasses" />
-      <Metric label="Repassado no período" value={formatCents(total("payout_completed_cents"))} note={`concluídos · ${delta("payout_completed_cents", true)}`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
-      <Metric label="Retido no período" value={formatCents(total("credmais_share_cents"))} note="Acréscimo das parcelas e comissão sobre o produto" icon={<Banknote size={16} aria-hidden="true" />} href="/operador/relatorios" />
+      <Metric label="Antecipações a enviar" value={formatCents(total("payout_pending_cents"))} note="pendentes, em processamento ou com falha" icon={<Banknote size={16} />} href="/operador/repasses" />
+      <Metric label="Antecipado no período" value={formatCents(total("payout_completed_cents"))} note={`enviadas · ${delta("payout_completed_cents", true)}`} icon={<CheckCircle2 size={16} />} href="/operador/repasses?filtro=concluidos" />
+      <Metric label="Recebido menos antecipações" value={formatCents(total("credmais_share_cents"))} note="Saldo de caixa do período (veja a nota no fim da página)" icon={<Banknote size={16} aria-hidden="true" />} href="/operador/relatorios" />
       <Metric label="Exceções de dinheiro" value={reconciliationError ? "—" : exceptions.count} note={reconciliationError ? "Consulta indisponível" : exceptions.count ? `${formatCents(exceptions.amount)} a conferir na conciliação` : "Nada a conferir"} icon={<Scale size={16} />} accent={exceptions.count > 0} href="/operador/conciliacao" />
     </div>}{reconciliationError && <ErrorNote retry>Não foi possível consultar a conciliação.</ErrorNote>}
     <section className="panel dashboard-operators">
@@ -173,15 +175,15 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       {rows.length >= 1000 && <p className="info-banner">A consulta atingiu 1.000 lojas. Os indicadores usam somente os registros carregados; confira o recorte nos relatórios.</p>}
       {visible.length === 0 && <p className="empty-state">{search ? "Nenhuma loja corresponde à busca." : "Nenhuma loja cadastrada."}</p>}
       {visible.length > 0 && <div className="dashboard-table-wrap"><table className="data-table money-table dashboard-stores-table">
-        <thead><tr><th>Loja</th><th>Propostas</th>{sortTh("aprovacao", "Aprovação", false)}<th>Análise média</th><th>Vendas</th>{sortTh("vendido", "Vendido")}{sortTh("recebido", "Recebido")}{sortTh("aberto", "Em aberto")}{sortTh("vencido", "Vencido")}<th className="is-money">A repassar</th></tr></thead>
+        <thead><tr><th>Loja</th><th>Propostas</th>{sortTh("aprovacao", "Aprovação", false)}<th>Análise média</th><th>Vendas</th>{sortTh("vendido", "Vendido")}{sortTh("recebido", "Recebido")}{sortTh("aberto", "Em aberto")}{sortTh("vencido", "Vencido")}<th className="is-money">Antecipações a enviar</th></tr></thead>
         <tbody>{visible.map((row) => <tr key={row.store_id}>
-          <td data-label="Loja"><strong>{row.store_name}</strong>{!row.store_active && <small>Suspensa</small>}<Link href={`/operador/lojas/${row.store_id}`} className="button-secondary" aria-label={`Abrir loja ${row.store_name}`}>Abrir loja <ArrowRight size={16} aria-hidden="true" /></Link><details className="dashboard-store-details"><summary className="button-secondary">Mais indicadores</summary><dl><div><dt>Solicitações</dt><dd>{row.applications} · {row.cancelled} cancelada(s)</dd></div><div><dt>Aprovação</dt><dd>{percent(row.approved, row.approved + row.rejected)}</dd></div><div><dt>Análise média</dt><dd>{minutes(row.avg_review_minutes)}</dd></div><div><dt>Vendas</dt><dd>{row.sales}</dd></div><div><dt>Recebido no período</dt><dd>{formatCents(row.received_cents)}</dd></div><div><dt>Retido no período</dt><dd>{formatCents(row.credmais_share_cents)}</dd></div><div><dt>Repasses a enviar · atual</dt><dd>{formatCents(row.payout_pending_cents)}</dd></div></dl></details></td>
+          <td data-label="Loja"><strong>{row.store_name}</strong>{!row.store_active && <small>Suspensa</small>}<Link href={`/operador/lojas/${row.store_id}`} className="button-secondary" aria-label={`Abrir loja ${row.store_name}`}>Abrir loja <ArrowRight size={16} aria-hidden="true" /></Link><details className="dashboard-store-details"><summary className="button-secondary">Mais indicadores</summary><dl><div><dt>Solicitações</dt><dd>{row.applications} · {row.cancelled} cancelada(s)</dd></div><div><dt>Aprovação</dt><dd>{percent(row.approved, row.approved + row.rejected)}</dd></div><div><dt>Análise média</dt><dd>{minutes(row.avg_review_minutes)}</dd></div><div><dt>Vendas</dt><dd>{row.sales}</dd></div><div><dt>Recebido no período</dt><dd>{formatCents(row.received_cents)}</dd></div><div><dt>Recebido menos antecipações</dt><dd>{formatCents(row.credmais_share_cents)}</dd></div><div><dt>Antecipações a enviar · atual</dt><dd>{formatCents(row.payout_pending_cents)}</dd></div></dl></details></td>
           <td data-label="Solicitações">{row.applications}<small>{row.cancelled ? `${row.cancelled} cancelada(s)` : ""}</small></td>
           <td data-label="Aprovação">{percent(row.approved, row.approved + row.rejected)}<small>{row.approved} / {row.approved + row.rejected}</small></td>
           <td data-label="Análise média">{minutes(row.avg_review_minutes)}</td>
           <td data-label="Vendas">{row.sales}</td>
           <td data-label="Vendido no período" className="is-money font-bold">{formatCents(row.sold_cents)}</td>
-          <td data-label="Recebido no período" className="is-money">{formatCents(row.received_cents)}<small>retido {formatCents(row.credmais_share_cents)}</small></td>
+          <td data-label="Recebido no período" className="is-money">{formatCents(row.received_cents)}<small>saldo {formatCents(row.credmais_share_cents)}</small></td>
           <td data-label="Em aberto · atual" className="is-money">{formatCents(row.open_cents)}</td>
           <td data-label="Vencido · atual" className={`is-money ${row.overdue_cents ? "font-semibold text-[var(--bad)]" : ""}`}>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td>
           <td data-label="A enviar · atual" className="is-money">{formatCents(row.payout_pending_cents)}</td>
@@ -189,6 +191,6 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       </table></div>}
       <ListPagination page={page} count={filtered.length} pageSize={20} href={pageHref} label="Páginas de lojas" />
     </section>}
-    <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; o valor retido é a parte que não vai para a loja (acréscimo das parcelas + comissão sobre o produto). No caminho das solicitações, uma venda do período pode vir de uma aprovação anterior.</p>
+    <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; “Recebido menos antecipações” é o saldo de caixa: o que entrou dos clientes no período menos as antecipações geradas às lojas. A antecipação sai antes de o cliente pagar as parcelas, então o saldo pode ficar negativo e não é lucro. No caminho das solicitações, uma venda do período pode vir de uma aprovação anterior.</p>
   </div>;
 }

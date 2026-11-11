@@ -53,7 +53,7 @@ Vencimentos: {{vencimentos}}
 
 4. ATRASO. Multa de {{multa}} e juros de {{juros}}, proporcionais aos dias. Após 30 dias de atraso, as parcelas seguintes podem ser cobradas de uma vez (com desconto do acréscimo) e o nome pode ser incluído no SPC/Serasa, com aviso prévio. A cobrança será feita sem constrangimento.
 
-5. ANTECIPAÇÃO. O CLIENTE pode adiantar parcelas ou quitar tudo com desconto proporcional do acréscimo.
+5. PAGAMENTO ANTECIPADO. O CLIENTE pode adiantar parcelas ou quitar tudo com desconto proporcional do acréscimo.
 
 6. DESISTÊNCIA. Compra feita fora da loja (internet, telefone ou em casa) pode ser desfeita em até 7 dias.
 

@@ -74,6 +74,8 @@ test("payout summary and monthly failures never render zero metrics or an empty 
     "@/lib/operator/payouts": { OPERATOR_PAYOUT_FILTERS: [{ key: "pendentes", label: "Pendentes", status: "pending" }], readOperatorPayoutFilters: () => ({ filter: { key: "pendentes", label: "Pendentes", status: "pending" } }), loadOperatorPayoutPage: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [], error: null }) },
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
     "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+    "@/lib/bank/asaas-api": { getBankConfig: () => null },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
   });
   assert.ok(nodes(tree, node => node.type === "Metric").every(node => node.props.value === "—"));
   assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
@@ -119,6 +121,6 @@ test("financial report passes negative revenue to its chart unchanged", async ()
   const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-11-01", credmais_revenue_cents: -150 }], error: null } } }), {
     "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses" }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
   });
-  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Receita CredMaisPay por mês")[0];
+  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado de caixa por mês")[0];
   assert.equal(chart.props.points[0].value, -150);
 });

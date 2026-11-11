@@ -104,7 +104,7 @@ export async function decideSaleCancellation(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/operador/cancelamentos?erro=1");
   const { error } = await context.client.rpc("decide_sale_cancellation", { p_id: id.data, p_approve: field(formData, "approve") === "true", p_note: field(formData, "note").slice(0, 500) });
-  if (error) redirect(`/operador/cancelamentos?erro=${error.code === "42501" ? "permissao" : "1"}`);
+  if (error) redirect(`/operador/cancelamentos?erro=${error.code === "42501" ? "permissao" : error.code === "22023" && error.message.includes("sale_not_cancellable") ? "nao-cancelavel" : "1"}`);
   revalidatePath("/operador/cancelamentos");
   redirect("/operador/cancelamentos?decidido=1");
 }

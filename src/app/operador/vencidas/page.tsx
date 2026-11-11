@@ -93,7 +93,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div>{canFinance && <a className="button-secondary" href="/operador/vencidas/exportar">Exportar CSV</a>}</div>
-    {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista e o repasse da loja foi gerado.</div>}
+    {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
     {params.perda && <div className="info-banner" role="status">{params.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. Ela continua na cobrança; um pagamento depois conta como perda recuperada."}</div>}
@@ -167,6 +167,6 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         })}</tbody>
       </table></div>
     </section>}
-    <p className="page-footnote">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; o repasse da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados. O histórico de contatos fica na tela da venda.</p>
+    <p className="page-footnote">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; a antecipação da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados. O histórico de contatos fica na tela da venda.</p>
   </div>;
 }

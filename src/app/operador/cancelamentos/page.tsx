@@ -3,6 +3,7 @@ import { CheckCircle2, Clock3, PackageX, Undo2, XCircle } from "lucide-react";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { CANCEL_BLOCKED } from "@/components/cancel-form";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
@@ -29,11 +30,13 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   ]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const saleById = new Map(sales.map((row) => [row.id, row]));
+  // Database rule: no cancellation after delivery or after the advance was sent.
+  const blockers = new Map(await Promise.all(rows.filter((row) => row.status === "pending").map(async (row) => [row.id, (await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id })).data as string | null] as const)));
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cancelamentos e devoluções</h1><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p></div></div>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
-    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : "Não foi possível registrar a decisão."}</ErrorNote>}
+    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : "Não foi possível registrar a decisão."}</ErrorNote>}
     <section className="metric-grid" aria-label="Resumo dos pedidos">
       <Metric label="Pendentes" value={pending.count ?? 0} note="esperando decisão do financeiro" icon={<Clock3 size={16} />} accent={(pending.count ?? 0) > 0} href="/operador/cancelamentos" />
       <Metric label="Aprovados" value={approved.count ?? 0} note="vendas canceladas" icon={<CheckCircle2 size={16} />} />
@@ -56,9 +59,9 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         <p className="decision-reason mt-2">{row.reason}</p>
         {row.decision_note && <p className="status-explainer">Nota: {row.decision_note}</p>}
         {row.status === "pending" && canFinance && <div className="mt-2 grid gap-2">
-          <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
+          {blockers.get(row.id) ? <p className="status-explainer">{CANCEL_BLOCKED[String(blockers.get(row.id))] ?? "Esta venda não pode mais ser cancelada."} Só é possível recusar o pedido.</p> : <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
             <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
-          </ConfirmAction>
+          </ConfirmAction>}
           <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "false" }} label="Recusar" warning="A venda continua ativa e a loja é avisada da recusa." confirmLabel="Confirmo a recusa do pedido">
             <div className="form-field"><label htmlFor={`deny-${row.id}`}>Motivo da recusa para a loja (opcional)</label><input id={`deny-${row.id}`} name="note" maxLength={500} /></div>
           </ConfirmAction>

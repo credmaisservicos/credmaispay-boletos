@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const months = numericRows<MonthRow>(monthData);
   const aging = numericRows<AgingRow>(agingData);
   const lines = [
-    ["Mês", "Parcelas recebidas (R$)", "Multa e juros (R$)", "Entradas (R$)", "Repasses gerados (R$)", "Comissão (R$)", "Mensalidades (R$)", "Receita CredMaisPay (R$)"].join(";"),
+    ["Mês", "Parcelas recebidas (R$)", "Multa e juros (R$)", "Entradas (R$)", "Antecipações geradas (R$)", "Comissão (R$)", "Mensalidades (R$)", "Resultado de caixa (R$)"].join(";"),
     ...months.map((row) => [row.month.slice(0, 7), money(row.installments_received_cents), money(row.late_charges_cents), money(row.entries_received_cents), money(row.payouts_generated_cents), money(row.commission_cents), money(row.fees_received_cents), money(row.credmais_revenue_cents)].map(cell).join(";")),
     "",
     ["Loja", "A vencer (R$)", "1-30 dias (R$)", "31-60 dias (R$)", "61-90 dias (R$)", "Mais de 90 (R$)", "Parcelas vencidas"].join(";"),

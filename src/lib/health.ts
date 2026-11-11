@@ -2,9 +2,10 @@ import "server-only";
 
 /** Queues that need a person. `alert` items trigger the operator e-mail; the others are informative. */
 export const HEALTH_CHECKS: Record<string, { label: string; action: string; href: string; alert: boolean }> = {
-  payouts_failed: { label: "Repasses com falha", action: "Revisar e reenviar", href: "/operador/repasses?filtro=falhas", alert: true },
-  payouts_stuck: { label: "Repasses em processamento há mais de 1 h", action: "Conferir no extrato do banco", href: "/operador/repasses?filtro=processando", alert: true },
-  payout_events_unmatched: { label: "Confirmações do banco sem repasse correspondente", action: "Conferir na conciliação", href: "/operador/conciliacao?tipo=payout_event", alert: true },
+  payouts_failed: { label: "Antecipações com falha", action: "Revisar e reenviar", href: "/operador/repasses?filtro=falhas", alert: true },
+  payouts_stuck: { label: "Antecipações em processamento há mais de 1 h", action: "Conferir no extrato do banco", href: "/operador/repasses?filtro=processando", alert: true },
+  advances_waiting: { label: "Antecipações esperando aprovação há mais de 20 h", action: "Aprovar em Antecipações", href: "/operador/repasses", alert: true },
+  payout_events_unmatched: { label: "Confirmações do banco sem antecipação correspondente", action: "Conferir na conciliação", href: "/operador/conciliacao?tipo=payout_event", alert: true },
   payments_unknown_charge: { label: "Pagamentos de cobrança desconhecida", action: "Identificar o pagador na conciliação", href: "/operador/conciliacao?tipo=unknown_charge", alert: true },
   payments_duplicate: { label: "Pagamentos em duplicidade", action: "Devolver ou creditar o cliente", href: "/operador/conciliacao?tipo=duplicate_payment", alert: true },
   notifications_failed: { label: "Lembretes com falha", action: "Reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas", alert: false },
@@ -16,7 +17,7 @@ export const HEALTH_CHECKS: Record<string, { label: string; action: string; href
 /** Expected cadence of each background job. A heartbeat older than this is a problem. */
 export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: number; optional?: boolean }> = {
   notificacoes: { label: "Cron de lembretes e mensalidades", maxAgeMinutes: 10 },
-  repasses: { label: "Cron de repasses", maxAgeMinutes: 10, optional: true },
+  repasses: { label: "Envio das antecipações", maxAgeMinutes: 10, optional: true },
   backup: { label: "Backup diário do banco", maxAgeMinutes: 26 * 60 },
   saude: { label: "Verificação de saúde", maxAgeMinutes: 30 },
   retencao: { label: "Retenção de arquivos aprovada", maxAgeMinutes: 30 },

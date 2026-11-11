@@ -86,7 +86,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
       {unknownBillingIds.size > 0 && <ErrorNote retry>Não foi possível consultar o bloqueio financeiro de {unknownBillingIds.size} loja(s). A situação dessas lojas aparece como indisponível; elas não entram na contagem de bloqueadas até a consulta ser recuperada.</ErrorNote>}
       <div className="stores-layout">
         <section className="panel">
-          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e repasses.</p></div><span className="count-pill">{visible.length}</span></div>
+          <div className="panel-header"><div><h2>Lojas cadastradas</h2><p>Cada loja só acessa seus próprios clientes, solicitações e antecipações.</p></div><span className="count-pill">{visible.length}</span></div>
           {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
           <form method="get" className="search-form" role="search">
             {filter.key !== "todas" && <input type="hidden" name="filtro" value={filter.key} />}

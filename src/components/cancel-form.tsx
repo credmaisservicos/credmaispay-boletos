@@ -60,7 +60,7 @@ export function SaleCancellationEffect({ preview }: { preview: SaleCancellationP
     <ul>
       <li>{preview.open_installments} parcela(s) em aberto canceladas ({brl(Number(preview.open_cents))}) e {preview.scheduled_reminders} lembrete(s) cancelado(s)</li>
       <li>{preview.paid_installments} parcela(s) paga(s) mantida(s), sem estorno</li>
-      <li>{preview.pending_payouts > 0 ? `${preview.pending_payouts} repasse(s) pendente(s) de pagamentos já recebidos (${brl(Number(preview.pending_payouts_cents))}): mantidos` : "Nenhum repasse pendente"}</li>
+      <li>{preview.pending_payouts > 0 ? `Antecipação ainda não enviada à loja (${brl(Number(preview.pending_payouts_cents))}): cancelada junto com a venda` : "Nenhuma antecipação pendente de envio"}</li>
       <li>{Number(preview.entry_cents) > 0 ? `Entrada de ${brl(Number(preview.entry_cents))}: ${ENTRY[preview.entry_status] ?? preview.entry_status}` : "Sem entrada"}</li>
     </ul>
   </div>;

@@ -27,10 +27,10 @@ export default async function IntegrationsSettingsPage() {
   const integrations = [
     {
       id: "banco", title: "Asaas", icon: Building2, configured: Boolean(bank),
-      description: "Boletos, Pix, recebimentos e repasses usam somente o Asaas.",
-      detail: bank ? "Integração configurada. A emissão e os repasses exigem conta habilitada e webhook de recebimentos e transferências validado." : "Aguardando conta aprovada, chave, token de webhook e ativação do Asaas no servidor. Nenhuma cobrança ou transferência é simulada.",
+      description: "Boletos, Pix, recebimentos e antecipações às lojas usam somente o Asaas.",
+      detail: bank ? "Integração configurada. A emissão e as antecipações exigem conta habilitada e webhook de recebimentos e transferências validado." : "Aguardando conta aprovada, chave, token de webhook e ativação do Asaas no servidor. Nenhuma cobrança ou transferência é simulada.",
       environment: bank ? (bank.environment === "production" ? "Produção" : "Sandbox") : null,
-      links: [{ href: "/operador/saude", label: "Ver rotinas de cobrança e repasse" }],
+      links: [{ href: "/operador/saude", label: "Ver rotinas de cobrança e antecipação" }],
     },
     {
       id: "bureau", title: "Consultas de crédito", icon: Search, configured: bureauConfigured(),
@@ -81,6 +81,7 @@ export default async function IntegrationsSettingsPage() {
           <span className={`status-pill ${configured ? "status-approved" : "status-pending"}`}>{configured ? "Configuração presente" : "Configuração pendente"}</span>
           {id === "whatsapp" ? <Suspense fallback={<span className="status-pill status-review">Consultando conexão…</span>}><WhatsAppConnectionStatus /></Suspense> : <span className="status-pill status-review">Conexão não verificada</span>}
           {environment && <span className="status-pill status-info">{environment}</span>}
+          {id === "banco" && bank?.environment === "sandbox" && <span className="status-pill status-pending">Sandbox: boletos e antecipações não são reais</span>}
         </div>
         <p>{detail}</p>
         <div className="inline-actions">

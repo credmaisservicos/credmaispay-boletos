@@ -19,7 +19,7 @@ const ERRORS: Record<string, string> = {
   nota: "Escreva o que foi feito (de 3 a 500 caracteres).",
   sumiu: "Este item não está mais em aberto. A lista foi atualizada.",
   conferir: "Não foi possível registrar a conferência. Tente de novo.",
-  reconsulta: "Não foi possível reconsultar o repasse. Tente de novo em instantes.",
+  reconsulta: "Não foi possível reconsultar a antecipação. Tente de novo em instantes.",
 };
 
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string }> }) {
@@ -70,7 +70,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       {!!reviews?.length && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
         {reviews.slice(0, 100).map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>
-          <td>{review.kind === "payment" ? "Pagamento" : "Repasse"}<small><code>{review.ref}</code></small></td>
+          <td>{review.kind === "payment" ? "Pagamento" : "Antecipação"}<small><code>{review.ref}</code></small></td>
           <td><strong className="block">{RESOLUTION_LABELS[review.resolution_type] ?? "Conferência anterior"}</strong>{review.note}{review.evidence && <small>Evidência: {review.evidence}</small>}</td>
           <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {who(review.reopened_by)}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
           <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
@@ -80,7 +80,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     </section> : <section className="panel">
       <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Até 100 por página."}</p></div><span className="count-pill">{unavailable ? "—" : result?.count}</span></div>
       <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: summaryError ? undefined : open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: summaryError ? undefined : totals.get(key)?.count ?? 0 }))]} />
-      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e repasses são enviados a cada poucos minutos. Quando algo não fechar, aparece aqui e na <Link className="row-subtle-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
+      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e antecipações são enviadas depois da aprovação do financeiro. Quando algo não fechar, aparece aqui e na <Link className="row-subtle-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
       {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[980px]">
         <thead><tr><th>Tipo</th><th>Quando</th><th>Loja</th><th>Referência</th><th className="is-money">Valor</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.kind}-${row.ref}`}>

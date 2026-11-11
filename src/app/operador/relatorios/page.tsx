@@ -60,21 +60,21 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section> : <>
     <section className="metric-grid mt-3" aria-label="Resultado do período">
       <Metric label="Recebido de clientes" value={formatCents(received)} note="entradas + parcelas (com encargos)" icon={<Wallet size={16} />} />
-      <Metric label="Receita CredMaisPay" value={formatCents(revenue)} note="recebido − repasses + mensalidades" icon={<TrendingUp size={16} />} />
+      <Metric label="Resultado de caixa" value={formatCents(revenue)} note="recebido − antecipações + mensalidades" icon={<TrendingUp size={16} />} />
       <Metric label="Comissão sobre produtos" value={formatCents(commission)} note={`multa e juros: ${formatCents(late)}`} icon={<Percent size={16} />} />
       <Metric label="Mensalidades e setup" value={formatCents(fees)} note="pagas pelas lojas" icon={<Banknote size={16} />} />
     </section>
 
     <div className="settings-columns mb-3">
-      <section className="panel p-4"><LineChart title="Receita CredMaisPay por mês" caption="Recebido − repasses + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
+      <section className="panel p-4"><LineChart title="Resultado de caixa por mês" caption="Recebido − antecipações + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
       <section className="panel p-4"><LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)) }))} /></section>
     </div>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (repasses pelo mês em que foram gerados){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div></div>
+      <div className="panel-header"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (antecipações pelo mês em que foram geradas){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div></div>
       {activeMonths.length === 0 && <p className="empty-state">Nenhum movimento no período.</p>}
       {activeMonths.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
-        <thead><tr><th>Mês</th><th>Parcelas recebidas</th><th>Multa e juros</th><th>Entradas</th><th>Repasses gerados</th><th>Comissão</th><th>Mensalidades</th><th>Receita CredMaisPay</th></tr></thead>
+        <thead><tr><th>Mês</th><th>Parcelas recebidas</th><th>Multa e juros</th><th>Entradas</th><th>Antecipações geradas</th><th>Comissão</th><th>Mensalidades</th><th>Resultado de caixa (recebido − antecipações + mensalidades)</th></tr></thead>
         <tbody>{activeMonths.map((row) => <tr key={row.month}>
           <td className="font-semibold capitalize">{formatMonth(row.month)}</td>
           <td>{formatCents(row.installments_received_cents)}</td>
@@ -136,6 +136,6 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
         </tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Receita CredMaisPay = valores recebidos dos clientes (entradas e parcelas, com multa e juros) − repasses gerados às lojas + mensalidades e setup pagos. Inclui o acréscimo das parcelas, a comissão sobre o produto e os encargos de atraso. Valores das parcelas em aberto sem encargos.</p>
+    <p className="page-footnote">Resultado de caixa = valores recebidos dos clientes (entradas e parcelas, com multa e juros) − antecipações geradas às lojas + mensalidades e setup pagos. A antecipação sai antes de o cliente pagar as parcelas, então o resultado pode ficar negativo nos primeiros meses e não é lucro. Valores das parcelas em aberto sem encargos.</p>
   </div>;
 }
