@@ -1247,7 +1247,7 @@ html:root :is(.operator-shell, .store-shell) .done-card { display: grid; justify
 .cost-meter > strong.is-negative { color: var(--bad); }
 
 /* Store directory: one card per store with status, numbers, overdue bar and quick actions. */
-.store-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.store-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 .store-card { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .4s ease-out both; }
 .store-card.is-off { opacity: .62; }
 .store-card.is-blocked { border-color: color-mix(in srgb, var(--chart-4) 50%, var(--line)); }

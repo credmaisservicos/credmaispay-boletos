@@ -105,7 +105,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           <FilterChips active={filter.key} items={filters.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter(item.test).length }))} />
           {!error && stores?.length === 0 && <p className="empty-state">Nenhuma loja ainda.{canReviewSignups && <> <Link className="table-link action-control" href="/operador/lojas/nova">Cadastrar loja</Link></>}</p>}
           {!error && Boolean(stores?.length) && visible.length === 0 && <p className="empty-state">Nenhuma loja neste filtro.</p>}
-          <ul className="store-cards">
+          <ul className="store-card-grid">
             {visible.map((store) => {
               const count = counts.get(store.id) ?? { users: 0, active: 0 };
               const p = perf.get(store.id) ?? { sold: 0, open: 0, overdue: 0 };
