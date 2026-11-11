@@ -1,6 +1,7 @@
 import { requireCustomerOverview, openItems } from "@/lib/customer/session";
 import { BudgetCalculator } from "./budget-calculator";
 import { BackToAccount } from "../back-to-account";
+import { formatCents } from "@/lib/ui/labels";
 
 const TIPS = [
   "Anote todas as parcelas num só lugar (adicione os vencimentos à agenda em Meus documentos).",
@@ -14,9 +15,19 @@ const TIPS = [
 /** Simple budget calculator and money tips (information only). */
 export default async function CustomerFinancePage() {
   const overview = await requireCustomerOverview();
-  const monthly = openItems(overview).filter((item) => item.due_on.slice(0, 7) === overview.today.slice(0, 7)).reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  const items = openItems(overview);
+  const monthly = items.filter((item) => item.due_on.slice(0, 7) === overview.today.slice(0, 7)).reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  // Next six months of installments, late ones counted in the current month.
+  const months = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${overview.today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + index); return date.toISOString().slice(0, 7); });
+  const totals = months.map((month, index) => [month, items.filter((item) => index === 0 ? item.due_on.slice(0, 7) <= month : item.due_on.slice(0, 7) === month).reduce((sum, item) => sum + Number(item.amount_cents), 0)] as const);
+  const max = Math.max(1, ...totals.map(([, cents]) => cents));
   return <>
     <BackToAccount /><h1 className="capp-title">Organize suas finanças</h1>
+    <section className="capp-card">
+      <h2 className="capp-form-title">Parcelas dos próximos 6 meses</h2>
+      <p className="capp-muted">Quanto do seu orçamento já está comprometido em cada mês.</p>
+      <div className="capp-month-bars" role="list" aria-label="Parcelas por mês">{totals.map(([month, cents]) => <div key={month} role="listitem"><span aria-hidden style={{ height: `${cents ? Math.max(4, Math.round(cents / max * 100)) : 0}%` }} /><small><span className="sr-only">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`))}: <span className="sensitive-value">{formatCents(cents)}</span></span><span aria-hidden>{month.slice(5)}/{month.slice(2, 4)}</span></small></div>)}</div>
+    </section>
     <BudgetCalculator installmentsCents={monthly} />
     <section className="capp-card">
       <h2 className="capp-form-title">Juros, acréscimo e CET: o que é cada um</h2>
