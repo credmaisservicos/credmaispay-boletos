@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AlarmClock, ArrowRight, Banknote, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { DonutChart } from "@/components/charts";
+import { MonthBars } from "@/components/month-bars";
+import { ErrorNote, FilterChips, Metric } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -14,6 +16,8 @@ type Item = { key: string; group: string; kind: string; icon: ReactNode; title: 
 type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string };
 const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Financeiro", comercial: "Comercial", meus: "Meus lembretes" };
 const PAGE_SIZE = 30;
+const GROUP_COLORS: Record<string, string> = { analise: "var(--chart-1)", lojas: "var(--chart-2)", clientes: "var(--chart-3)", dinheiro: "var(--chart-4)", comercial: "var(--chart-5)", meus: "var(--muted)" };
+const AGES = [{ key: "1h", label: "até 1 h", max: 3_600_000 }, { key: "6h", label: "1 a 6 h", max: 21_600_000 }, { key: "24h", label: "6 a 24 h", max: 86_400_000 }, { key: "2d", label: "1 a 2 dias", max: 172_800_000 }, { key: "old", label: "mais de 2 dias", max: Infinity }];
 const nowIso = () => new Date().toISOString();
 const isOld = (iso: string) => Date.now() - Date.parse(iso) > 2 * 24 * 60 * 60 * 1000;
 const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
@@ -81,9 +85,22 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
   const activeFilters = Boolean(group || search || newest);
+  const now = Date.parse(nowIso());
+  const ages = AGES.map((age, index) => ({ key: age.key, label: age.label, value: all.filter((item) => { const wait = now - Date.parse(item.at); return wait < age.max && (index === 0 || wait >= AGES[index - 1].max); }).length }));
+  const moneyWaiting = [...(advances ?? []), ...(failedPayouts ?? [])].reduce((sum, row) => sum + Number(row.amount_cents), 0);
   return <div className="page-content inbox-page">
     <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div>
       <form action="/operador/consultas#consultar" method="get" className="search-form" role="search" aria-label="Consultar CPF ou CNPJ"><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="CPF ou CNPJ" maxLength={18} /><button className="button-secondary" type="submit">Consultar</button></form></div>
+    <div className="metric-grid">
+      <Metric label="Pendências" value={all.length} note={all.length ? "Itens que esperam alguém" : "Tudo em dia"} icon={<Inbox size={16} aria-hidden="true" />} />
+      <Metric label="Há mais de 2 dias" value={ages.at(-1)!.value} note="Resolva estas primeiro" accent={ages.at(-1)!.value > 0} icon={<Clock3 size={16} aria-hidden="true" />} />
+      <Metric label="Análises na fila" value={(waiting ?? []).length} note={`${(waiting ?? []).filter((row) => row.customer_waiting).length} com cliente na loja`} icon={<FileText size={16} aria-hidden="true" />} href="/operador/fila" />
+      <Metric label="Dinheiro esperando" value={money(moneyWaiting)} note={`${(advances ?? []).length} antecipação(ões) a aprovar · ${(failedPayouts ?? []).length} com falha`} icon={<Banknote size={16} aria-hidden="true" />} href="/operador/repasses" />
+    </div>
+    <div className="overview-grid">
+      <section className="panel"><DonutChart title="Pendências por área" center={String(all.length)} centerLabel="pendências" slices={Object.entries(GROUPS).map(([key, label]) => ({ label, value: all.filter((item) => item.group === key).length, display: String(all.filter((item) => item.group === key).length), color: GROUP_COLORS[key] }))} /></section>
+      <section className="panel"><MonthBars title="Há quanto tempo esperam" caption="Do mais novo ao mais antigo" currentKey="old" points={ages.map((age) => ({ ...age, display: `${age.value} pendência(s)` }))} /></section>
+    </div>
     {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
     <section className="inbox-controls" aria-label="Filtrar pendências">
       <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>

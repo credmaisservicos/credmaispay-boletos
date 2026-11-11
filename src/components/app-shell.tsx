@@ -198,7 +198,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ?? (pathname.startsWith("/operador/configuracoes") ? "Configurações" : pathname.startsWith("/operador/cpf/") ? "Ficha do cliente" : pathname.startsWith("/operador/renegociacoes/") ? "Renegociação" : undefined)
       ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
-  return <div className={`dashboard-shell${area === "store" ? " store-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
+  return <div className={`dashboard-shell${area === "store" ? " store-shell" : area === "operator" ? " operator-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">

@@ -3,6 +3,7 @@ import { AlarmClock, CircleCheck } from "lucide-react";
 import { TaskCard } from "@/components/operator/task-card";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { TaskOverview } from "@/components/operator/task-overview";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
@@ -25,6 +26,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return <div className="page-content reminders-page">
     <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Lembretes</h1><p>Organize retornos, ligações e acompanhamentos. No horário marcado, o responsável recebe um aviso na caixa de entrada.</p></div><Link className="button-secondary" href="/operador/pendencias">Fila de pendências e responsáveis</Link></div>
+    <TaskOverview client={client} userId={user.id} mine="created" />
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
     {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}

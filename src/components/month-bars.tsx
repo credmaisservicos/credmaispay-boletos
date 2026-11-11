@@ -14,11 +14,11 @@ export function MonthBars({ title, caption, points, currentKey }: {
   const current = currentKey === undefined ? points.length - 1 : points.findIndex((point) => point.key === currentKey);
   return <figure className="month-bars" aria-label={title}>
     <figcaption><strong>{title}</strong><span>{caption}</span></figcaption>
-    {max <= 0 ? <p className="empty-state is-compact">Sem valores no período.</p> : <div className="month-bars-plot" role="list">
+    {<div className="month-bars-plot" role="list">
       {points.map((point, index) => <div key={point.key} className={`month-bar${index === current ? " is-current" : ""}`} role="listitem" tabIndex={0} aria-label={`${point.label}: ${point.display}`}>
         <span className="month-bar-tip">{point.label}: {point.display}</span>
         {index === peak && <span className="month-bar-label">{point.display}</span>}
-        <span className="month-bar-fill" style={{ height: `${Math.max(2, Math.round(point.value / max * 100))}%` }} />
+        <span className="month-bar-fill" style={{ height: `${max > 0 && point.value > 0 ? Math.max(2, Math.round(point.value / max * 100)) : 0}%` }} />
         <small>{point.label}</small>
       </div>)}
     </div>}

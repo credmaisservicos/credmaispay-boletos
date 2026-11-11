@@ -4,6 +4,7 @@ import { queueFilters, queueHref, queueProtocol, taskProtocolHref } from "@/lib/
 import { saveQueueTask, completeQueueTask } from "@/app/actions/operator-task-queue";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
+import { TaskOverview } from "@/components/operator/task-overview";
 import { ListPagination } from "@/components/list-pagination";
 import { formatDateTime } from "@/lib/ui/labels";
 import "./queue.css";
@@ -42,6 +43,7 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
     {params.erro && <ErrorNote>{params.erro === "versao" ? "Esta tarefa foi alterada por outra ação. Confira os dados atualizados antes de tentar novamente." : params.erro === "campos" ? "Confira título, prazo, prioridade, responsável e código do protocolo." : "Não foi possível alterar esta tarefa. Somente o autor edita os campos; autor e responsável podem concluir ou reabrir. O responsável precisa estar ativo."}</ErrorNote>}
     {invalidProtocol && <p className="form-error" role="alert">Informe o tipo e o código completo do protocolo para filtrar.</p>}
     {protocol.id && <p className="info-banner">Pendências deste protocolo: {protocol.type} #{protocol.id.toUpperCase()}. Você vê apenas tarefas criadas por você ou atribuídas a você.</p>}
+    {!protocol.id && <TaskOverview client={client} userId={user.id} mine="responsible" />}
     <form method="get" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
       <div className="form-field"><label htmlFor="queue-state">Prazo e situação</label><select id="queue-state" name="filtro" defaultValue={filters.status}><option value="open">Em aberto</option><option value="overdue">Atrasadas</option><option value="today">Para hoje</option><option value="upcoming">A partir de amanhã</option><option value="done">Concluídas</option></select></div>
       <div className="form-field"><label htmlFor="queue-priority">Prioridade</label><select id="queue-priority" name="prioridade" defaultValue={filters.priority}><option value="">Todas</option>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>

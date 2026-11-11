@@ -40,9 +40,10 @@ test("funnel shows sales from older requests even when no new request arrived", 
   assert.equal(nodes(tree, node => node.type === "li").length, 2);
   assert.doesNotMatch(text(tree), /Sem solicitações/);
 });
-test("empty charts remain empty and negative comparison stays within the plot", () => {
-  assert.match(text(charts.LineChart({ title: "Empty", points: [{ key: "1", value: 0 }, { key: "2", value: 0 }] })), /Sem valores/);
-  assert.match(text(charts.FunnelChart({ title: "Empty", steps: [{ label: "Received", value: 0 }] })), /Sem solicitações/);
+test("empty charts are drawn at zero and negative comparison stays within the plot", () => {
+  const flat = nodes(charts.LineChart({ title: "Empty", points: [{ key: "1", label: "Jan", value: 0 }, { key: "2", label: "Feb", value: 0 }] }), node => node.props.className === "cx-line-path")[0].props.d;
+  assert.ok([...flat.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].every(match => Number(match[2]) === 190));
+  assert.match(text(charts.FunnelChart({ title: "Empty", steps: [{ label: "Received", value: 0 }] })), /Received/);
   const tree = charts.LineChart({ title: "Compare", points: [{ key: "1", label: "Jan", value: 100, compare: -100 }, { key: "2", label: "Feb", value: 200, compare: -200 }] });
   const path = nodes(tree, node => node.props.className === "cx-line-compare")[0].props.d;
   const coords = [...path.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(match => Number(match[2]));

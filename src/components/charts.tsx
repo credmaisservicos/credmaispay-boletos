@@ -25,14 +25,15 @@ export function LineChart({ title, caption, points, legend, compareLegend }: {
   const values = points.flatMap((point) => [point.value, point.compare ?? 0]);
   const min = Math.min(...values, 0) * 1.12;
   const max = Math.max(...values, 0) * 1.12;
-  const range = max - min;
+  // All zero (no movement yet): draw a flat line at the base instead of hiding the chart.
+  const range = max - min || 1;
   const x = (index: number) => points.length > 1 ? index * width / (points.length - 1) : width / 2;
   const y = (value: number) => height - (value - min) / (range || 1) * height;
   const path = (pick: (point: Point) => number) => points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(pick(point)).toFixed(1)}`).join(" ");
   const hasCompare = points.some((point) => point.compare !== undefined);
   return <figure className="cx" aria-label={title}>
     <figcaption className="cx-head"><strong>{title}</strong>{legend && <span className="cx-tag">{legend}</span>}{hasCompare && compareLegend && <span className="cx-tag is-hollow">{compareLegend}</span>}{caption && <span>{caption}</span>}</figcaption>
-    {range <= 0 || points.length < 2 ? <p className="empty-state is-compact">Sem valores no período.</p> : <>
+    {points.length < 2 ? <p className="empty-state is-compact">Sem meses suficientes para o gráfico.</p> : <>
       <div className="cx-line" role="list">
         {[.25, .5, .75].map((step) => <span key={step} className="cx-line-grid" style={{ top: `${step * 100}%` }} />)}
         <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
@@ -77,9 +78,9 @@ export function FunnelChart({ title, caption, steps }: { title: string; caption?
   const max = Math.max(0, ...steps.map((step) => step.value));
   return <figure className="cx" aria-label={title}>
     <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
-    {max <= 0 ? <p className="empty-state is-compact">Sem solicitações no período.</p> : <ol className="cx-funnel">
+    {<ol className="cx-funnel">
       {steps.map((step) => <li key={step.label} tabIndex={0} data-tip={step.tip ?? `${step.label}: ${step.value}`} aria-label={step.tip ?? `${step.label}: ${step.value}`}>
-        <i style={{ width: `${step.value > 0 ? Math.max(2, step.value / max * 100) : 0}%` }} /><span>{step.label}<b>{step.value}</b></span>
+        <i style={{ width: `${step.value > 0 && max > 0 ? Math.max(2, step.value / max * 100) : 0}%` }} /><span>{step.label}<b>{step.value}</b></span>
       </li>)}
     </ol>}
   </figure>;
@@ -100,4 +101,29 @@ export function RankBars({ title, rows, hatch = false, empty }: {
       </li>)}
     </ol>}
   </div>;
+}
+
+/** Parts of a whole as a donut with several coloured slices (CSS colours such as var(--chart-1)) and the legend. */
+export function DonutChart({ title, caption, center, centerLabel, slices }: {
+  title: string; caption?: string; center: string; centerLabel: string;
+  slices: { label: string; value: number; display: string; color: string }[];
+}) {
+  const total = slices.reduce((sum, slice) => sum + Math.max(0, slice.value), 0);
+  const drawn = slices.filter((slice) => slice.value > 0);
+  const starts = drawn.map((_, index) => drawn.slice(0, index).reduce((sum, slice) => sum + slice.value / total, 0));
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
+    {<div className="cx-donut">
+      <div className="cx-donut-plot cx-ring-plot" role="img" aria-label={`${title}: ${slices.map((slice) => `${slice.label} ${slice.display}`).join(", ")}`}>
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="cx-donut-track" cx="60" cy="60" r="48" />
+          {drawn.map((slice, index) => {
+            const share = slice.value / total, gap = drawn.length > 1 ? .006 : 0;
+            return <circle key={slice.label} cx="60" cy="60" r="48" pathLength={1} stroke={slice.color} style={{ strokeDasharray: `${Math.max(share - gap, .002)} 1`, strokeDashoffset: -starts[index] }} />;
+          })}
+        </svg>
+        <div className="cx-ring-mid"><strong>{center}</strong><span>{centerLabel}</span></div>
+      </div>
+      <dl className="cx-legend">{slices.map((slice) => <div key={slice.label}><dt className="cx-tag" style={{ ["--dot" as string]: slice.color }}>{slice.label}<span>{total > 0 ? `${Math.round(slice.value / total * 100)}%` : ""}</span></dt><dd>{slice.display}</dd></div>)}</dl>
+    </div>}
+  </figure>;
 }

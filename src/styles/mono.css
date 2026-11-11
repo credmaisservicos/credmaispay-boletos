@@ -831,3 +831,46 @@ html:root :is(.health-delta.is-bad, .commitment.is-bad strong, .commitment.is-ba
   html:root .action-item { flex-wrap: wrap; min-width: 0; }
   html:root .action-item > .notification-copy { flex: 1 1 100%; }
 }
+
+/* Owner (operator) panel, first module of the card redesign: soft grey canvas, rounded white cards, and colour
+   only in the charts (blue, teal, amber, orange). Other areas keep the hairline layout until their turn. */
+.operator-shell { --chart-1: #2f6bff; --chart-2: #12a594; --chart-3: #f5b83d; --chart-4: #e2653a; --chart-5: #7c5cf0; --panel-canvas: #f4f4f2; }
+html[data-theme="dark"] .operator-shell { --chart-1: #6f97ff; --chart-2: #3cc7b0; --chart-3: #f5c45e; --chart-4: #f08a63; --chart-5: #a08cff; --panel-canvas: transparent; }
+.operator-shell .page-content { background: var(--panel-canvas); }
+html:root .operator-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .45s ease-out both; }
+html:root .operator-shell .page-content .metric-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); animation: op-rise .45s ease-out both; }
+html:root .operator-shell .page-content .metric-card.metric-accent { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+.operator-shell .metric-value, .operator-shell .metric-card > strong { font-size: 28px; }
+html:root .operator-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border: 0; animation: none; }
+@keyframes op-rise { from { opacity: 0; transform: translateY(6px); } }
+.operator-shell .cx-line-path, .operator-shell .cx-spark path { stroke: var(--chart-1); }
+.operator-shell .cx-line-area { fill: var(--chart-1); opacity: .12; }
+.operator-shell .cx-ring-value { stroke: var(--chart-2); }
+.operator-shell .cx-tag::before { background: var(--chart-1); }
+.operator-shell .cx-tag.is-hollow::before { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+.operator-shell .cx-funnel i { background: color-mix(in srgb, var(--chart-1) 26%, transparent); box-shadow: inset 3px 0 0 var(--chart-1); }
+.operator-shell .cx-funnel li:nth-child(3) i { background: color-mix(in srgb, var(--chart-2) 28%, transparent); box-shadow: inset 3px 0 0 var(--chart-2); }
+.operator-shell .cx-funnel li:nth-child(4) i { background: color-mix(in srgb, var(--chart-3) 34%, transparent); box-shadow: inset 3px 0 0 var(--chart-3); }
+.operator-shell .cx-funnel span { color: var(--ink); mix-blend-mode: normal; }
+.operator-shell .cx-rank i { background: var(--chart-1); }
+.operator-shell .cx-rank.is-hatch i { background: var(--chart-4); box-shadow: none; }
+/* Indicator strips and the dashboard grid become separate cards (the rest of the app keeps the hairline sheet). */
+html:root .operator-shell :is(.metric-grid, .operator-dashboard .dashboard-priorities, .operator-dashboard .dashboard-grid) { gap: 14px; overflow: visible; border: 0; }
+html:root .operator-shell :is(.metric-grid > *, .operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { box-shadow: none; }
+html:root .operator-shell :is(.operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+html:root .operator-shell .metric-accent, html:root .operator-shell .operator-dashboard .dashboard-priorities a.is-hot { box-shadow: inset 0 3px 0 var(--bad); }
+html:root .operator-shell .operator-dashboard .dashboard-main-metrics > :first-child:not(.metric-accent) { border-color: var(--brand); }
+/* Charts under the indicator strip of a page (two per row, one on a phone). */
+.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+@media (max-width: 860px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Donut with several slices (DonutChart). */
+.cx-donut { display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: 20px; }
+@media (max-width: 520px) { .cx-donut { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.cx-donut-plot { position: relative; width: 148px; height: 148px; }
+.cx-donut-plot svg { width: 100%; height: 100%; transform: rotate(-90deg); animation: cx-spin .9s cubic-bezier(.2, .7, .2, 1) both; }
+.cx-donut-plot circle { fill: none; stroke-width: 18; }
+.cx-donut-plot .cx-donut-track { stroke: var(--line); }
+@keyframes cx-spin { from { transform: rotate(-180deg) scale(.85); opacity: 0; } }
+.cx-donut .cx-legend dt::before { background: var(--dot); }
+.cx-donut .cx-legend dt span { color: var(--muted); font-weight: 500; margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .operator-shell :is(.panel, .detail-card, .metric-card), .cx-donut-plot svg { animation: none; } }

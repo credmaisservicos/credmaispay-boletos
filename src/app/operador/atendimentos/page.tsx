@@ -1,3 +1,4 @@
+import { ServiceOverview } from "@/components/operator/service-overview";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
@@ -65,6 +66,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
+    <ServiceOverview client={client} source="customer" />
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
     {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}

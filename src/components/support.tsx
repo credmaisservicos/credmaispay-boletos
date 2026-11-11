@@ -2,6 +2,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ReactNode } from "react";
 import { ArrowLeft, LifeBuoy } from "lucide-react";
 import { closeSupportTicket } from "@/app/actions/operations";
 import { ErrorNote, FilterChips } from "@/components/ui";
@@ -36,8 +37,10 @@ export function TicketStatus({ status, area }: { status: string; area: Area }) {
 }
 
 /** Ticket list and the "new ticket" form. RLS limits a store to its own tickets. */
-export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId }: {
+export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId, summary }: {
   client: SupabaseClient; area: Area; filter?: string; error?: string; applicationId?: string;
+  /** Indicators and charts shown under the heading (operator). */
+  summary?: ReactNode;
   search?: string; page?: string; storeId?: string;
   userId: string; ownerStoreId?: string;
   /** Operator only: stores to open a ticket for. */
@@ -83,6 +86,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
       <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
+    {summary}
     {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
     <div className="detail-main">
