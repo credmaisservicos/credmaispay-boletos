@@ -41,6 +41,16 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
   return <div className="page-content store-list-page">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Orçamentos e oportunidades</h1><p>Prepare a próxima compra. O orçamento não aprova crédito nem gera cobrança.</p></div><Link className="button-secondary" href="/loja/solicitacoes">Solicitações</Link></div>
     <StoreCommercialAlerts />
+    {!failed && (() => {
+      const open = quotes.filter((quote) => ["open", "sent"].includes(quote.stage));
+      const expiring = open.filter((quote) => quote.valid_until >= today && quote.valid_until <= new Date(Date.parse(`${today}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)).length;
+      return <ul className="quote-facts">
+        <li className="is-dark"><small>Em orçamento (nesta página)</small><strong>{formatCents(open.reduce((sum, quote) => sum + Number(quote.amount_cents), 0))}</strong><span>{open.length} orçamento(s) abertos</span></li>
+        <li><small>Vencem em até 3 dias</small><strong>{expiring}</strong><span>Ligue antes que expirem</span></li>
+        <li><small>Viraram proposta</small><strong>{quotes.filter((quote) => quote.application_id).length}</strong><span>de {quotes.length} nesta página</span></li>
+        <li><small>Clientes interessados</small><strong>{leadPage?.total ?? 0}</strong><a href="#interesses" className="table-link">Ver interesses</a></li>
+      </ul>;
+    })()}
     {params.salvo && <p className="info-banner" role="status">Registro salvo.</p>}
     {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
     {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}

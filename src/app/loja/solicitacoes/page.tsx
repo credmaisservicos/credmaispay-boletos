@@ -140,6 +140,10 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <div><p className="eyebrow">Vendas</p><h1>Solicitações</h1><p>Pesquise por nome, CPF ou protocolo. Os dados são limitados à sua loja.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}</div>
     </div>
+    <nav className="pipeline-strip" aria-label="Etapas das solicitações">
+      {(["rascunhos", "andamento", "acao", "vendidas"] as const).map((key, index) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className={`pipeline-step${key === "acao" ? " is-hot" : ""}`} aria-current={group.key === key ? "true" : undefined}><small>{index + 1}</small><strong>{filtered.filter((row) => inGroup(item, row)).length}</strong><span>{item.label}</span></IntentLink>; })}
+      <div className="pipeline-side">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{filtered.filter((row) => inGroup(item, row)).length}</b></IntentLink>; })}</div>
+    </nav>
     <section className="panel">
       <form method="get" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="store-search">Buscar solicitação<input id="store-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>

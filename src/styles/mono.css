@@ -834,32 +834,32 @@ html:root :is(.health-delta.is-bad, .commitment.is-bad strong, .commitment.is-ba
 
 /* Owner (operator) panel, first module of the card redesign: soft grey canvas, rounded white cards, and colour
    only in the charts (blue, teal, amber, orange). Other areas keep the hairline layout until their turn. */
-.operator-shell { --chart-1: #2f6bff; --chart-2: #12a594; --chart-3: #f5b83d; --chart-4: #e2653a; --chart-5: #7c5cf0; --panel-canvas: #f4f4f2; }
-html[data-theme="dark"] .operator-shell { --chart-1: #6f97ff; --chart-2: #3cc7b0; --chart-3: #f5c45e; --chart-4: #f08a63; --chart-5: #a08cff; --panel-canvas: transparent; }
-.operator-shell .page-content { background: var(--panel-canvas); }
-html:root .operator-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .45s ease-out both; }
-html:root .operator-shell .page-content .metric-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); animation: op-rise .45s ease-out both; }
-html:root .operator-shell .page-content .metric-card.metric-accent { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
-.operator-shell .metric-value, .operator-shell .metric-card > strong { font-size: 28px; }
-html:root .operator-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border: 0; animation: none; }
+:is(.operator-shell, .store-shell) { --chart-1: #2f6bff; --chart-2: #12a594; --chart-3: #f5b83d; --chart-4: #e2653a; --chart-5: #7c5cf0; --panel-canvas: #f4f4f2; }
+html[data-theme="dark"] :is(.operator-shell, .store-shell) { --chart-1: #6f97ff; --chart-2: #3cc7b0; --chart-3: #f5c45e; --chart-4: #f08a63; --chart-5: #a08cff; --panel-canvas: transparent; }
+:is(.operator-shell, .store-shell) .page-content { background: var(--panel-canvas); }
+html:root :is(.operator-shell, .store-shell) .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .45s ease-out both; }
+html:root :is(.operator-shell, .store-shell) .page-content .metric-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); animation: op-rise .45s ease-out both; }
+html:root :is(.operator-shell, .store-shell) .page-content .metric-card.metric-accent { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+:is(.operator-shell, .store-shell) .metric-value, :is(.operator-shell, .store-shell) .metric-card > strong { font-size: 28px; }
+html:root :is(.operator-shell, .store-shell) .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border: 0; animation: none; }
 @keyframes op-rise { from { opacity: 0; transform: translateY(6px); } }
-.operator-shell .cx-line-path, .operator-shell .cx-spark path { stroke: var(--chart-1); }
-.operator-shell .cx-line-area { fill: var(--chart-1); opacity: .12; }
-.operator-shell .cx-ring-value { stroke: var(--chart-2); }
-.operator-shell .cx-tag::before { background: var(--chart-1); }
-.operator-shell .cx-tag.is-hollow::before { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
-.operator-shell .cx-funnel i { background: color-mix(in srgb, var(--chart-1) 26%, transparent); box-shadow: inset 3px 0 0 var(--chart-1); }
-.operator-shell .cx-funnel li:nth-child(3) i { background: color-mix(in srgb, var(--chart-2) 28%, transparent); box-shadow: inset 3px 0 0 var(--chart-2); }
-.operator-shell .cx-funnel li:nth-child(4) i { background: color-mix(in srgb, var(--chart-3) 34%, transparent); box-shadow: inset 3px 0 0 var(--chart-3); }
-.operator-shell .cx-funnel span { color: var(--ink); mix-blend-mode: normal; }
-.operator-shell .cx-rank i { background: var(--chart-1); }
-.operator-shell .cx-rank.is-hatch i { background: var(--chart-4); box-shadow: none; }
+:is(.operator-shell, .store-shell) .cx-line-path, :is(.operator-shell, .store-shell) .cx-spark path { stroke: var(--chart-1); }
+:is(.operator-shell, .store-shell) .cx-line-area { fill: var(--chart-1); opacity: .12; }
+:is(.operator-shell, .store-shell) .cx-ring-value { stroke: var(--chart-2); }
+:is(.operator-shell, .store-shell) .cx-tag::before { background: var(--chart-1); }
+:is(.operator-shell, .store-shell) .cx-tag.is-hollow::before { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+:is(.operator-shell, .store-shell) .cx-funnel i { background: color-mix(in srgb, var(--chart-1) 26%, transparent); box-shadow: inset 3px 0 0 var(--chart-1); }
+:is(.operator-shell, .store-shell) .cx-funnel li:nth-child(3) i { background: color-mix(in srgb, var(--chart-2) 28%, transparent); box-shadow: inset 3px 0 0 var(--chart-2); }
+:is(.operator-shell, .store-shell) .cx-funnel li:nth-child(4) i { background: color-mix(in srgb, var(--chart-3) 34%, transparent); box-shadow: inset 3px 0 0 var(--chart-3); }
+:is(.operator-shell, .store-shell) .cx-funnel span { color: var(--ink); mix-blend-mode: normal; }
+:is(.operator-shell, .store-shell) .cx-rank i { background: var(--chart-1); }
+:is(.operator-shell, .store-shell) .cx-rank.is-hatch i { background: var(--chart-4); box-shadow: none; }
 /* Indicator strips and the dashboard grid become separate cards (the rest of the app keeps the hairline sheet). */
-html:root .operator-shell :is(.metric-grid, .operator-dashboard .dashboard-priorities, .operator-dashboard .dashboard-grid) { gap: 14px; overflow: visible; border: 0; }
-html:root .operator-shell :is(.metric-grid > *, .operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { box-shadow: none; }
-html:root .operator-shell :is(.operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-html:root .operator-shell .metric-accent, html:root .operator-shell .operator-dashboard .dashboard-priorities a.is-hot { box-shadow: inset 0 3px 0 var(--bad); }
-html:root .operator-shell .operator-dashboard .dashboard-main-metrics > :first-child:not(.metric-accent) { border-color: var(--brand); }
+html:root :is(.operator-shell, .store-shell) :is(.metric-grid, .operator-dashboard .dashboard-priorities, .operator-dashboard .dashboard-grid) { gap: 14px; overflow: visible; border: 0; }
+html:root :is(.operator-shell, .store-shell) :is(.metric-grid > *, .operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { box-shadow: none; }
+html:root :is(.operator-shell, .store-shell) :is(.operator-dashboard .dashboard-priorities > a, .operator-dashboard .dashboard-grid > section) { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+html:root :is(.operator-shell, .store-shell) .metric-accent, html:root :is(.operator-shell, .store-shell) .operator-dashboard .dashboard-priorities a.is-hot { box-shadow: inset 0 3px 0 var(--bad); }
+html:root :is(.operator-shell, .store-shell) .operator-dashboard .dashboard-main-metrics > :first-child:not(.metric-accent) { border-color: var(--brand); }
 /* Charts under the indicator strip of a page (two per row, one on a phone). */
 .overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
 @media (max-width: 860px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -873,7 +873,7 @@ html:root .operator-shell .operator-dashboard .dashboard-main-metrics > :first-c
 @keyframes cx-spin { from { transform: rotate(-180deg) scale(.85); opacity: 0; } }
 .cx-donut .cx-legend dt::before { background: var(--dot); }
 .cx-donut .cx-legend dt span { color: var(--muted); font-weight: 500; margin-left: 4px; }
-@media (prefers-reduced-motion: reduce) { .operator-shell :is(.panel, .detail-card, .metric-card), .cx-donut-plot svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.operator-shell, .store-shell) :is(.panel, .detail-card, .metric-card), .cx-donut-plot svg { animation: none; } }
 
 /* Stacked bar (SegmentBar). */
 .cx-seg { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
@@ -891,7 +891,7 @@ html:root .operator-shell .operator-dashboard .dashboard-main-metrics > :first-c
 .work-rail { position: sticky; top: 76px; display: grid; gap: 14px; }
 @media (max-width: 1100px) { .work-layout { grid-template-columns: minmax(0, 1fr); } .work-rail { position: static; order: -1; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
 /* Money hero: one big amount with its context, for pages about recovering or sending money. */
-html:root .operator-shell .money-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 28px; margin-bottom: 18px; padding: 22px 24px; border-radius: 20px; background: var(--ink); color: var(--on-brand); animation: op-rise .45s ease-out both; }
+html:root :is(.operator-shell, .store-shell) .money-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 28px; margin-bottom: 18px; padding: 22px 24px; border-radius: 20px; background: var(--ink); color: var(--on-brand); animation: op-rise .45s ease-out both; }
 .money-hero small { display: block; color: color-mix(in srgb, var(--on-brand) 70%, transparent); font-size: 13px; }
 .money-hero strong { display: block; margin-top: 4px; font-size: clamp(30px, 4vw, 42px); font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .money-hero-facts { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; }
@@ -1052,7 +1052,7 @@ html:root .operator-shell .money-hero { display: flex; flex-wrap: wrap; align-it
 .sequence-progress i { width: 8px; height: 8px; border-radius: 999px; background: var(--line); }
 .sequence-progress i.is-hot { background: var(--chart-4); }
 .sequence-progress i.is-current { width: 26px; background: var(--ink); }
-html:root .operator-shell .done-card { display: grid; justify-items: start; gap: 16px; max-width: 760px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); animation: op-rise .45s ease-out both; }
+html:root :is(.operator-shell, .store-shell) .done-card { display: grid; justify-items: start; gap: 16px; max-width: 760px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); animation: op-rise .45s ease-out both; }
 .done-card > svg { color: var(--chart-2); }
 .done-card h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.02em; }
 .done-card p { max-width: 60ch; margin: 0; color: var(--muted); }
@@ -1587,3 +1587,44 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .routine-tile dt { color: var(--muted); font-size: 11px; }
 .routine-tile dd { margin: 0; font-size: 12.5px; }
 .routine-tile > small { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+
+/* Store requests: the pipeline (steps link to the filter), closed outcomes on the side. */
+.pipeline-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(180px, .9fr); gap: 10px; margin-bottom: 14px; }
+@media (max-width: 960px) { .pipeline-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pipeline-side { grid-column: 1 / -1; } }
+.pipeline-step { position: relative; display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.pipeline-step small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.pipeline-step strong { font-size: 26px; }
+.pipeline-step span { color: var(--muted); font-size: 12.5px; }
+.pipeline-step:not(:nth-child(4))::after { content: ""; position: absolute; top: 50%; right: -8px; width: 6px; height: 6px; border-top: 2px solid var(--line); border-right: 2px solid var(--line); transform: translateY(-50%) rotate(45deg); }
+.pipeline-step.is-hot { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+.pipeline-step.is-hot :is(small, span) { color: inherit; opacity: .75; }
+.pipeline-step[aria-current="true"] { box-shadow: 0 0 0 2px var(--chart-1); }
+.pipeline-side { display: grid; align-content: center; gap: 4px; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); }
+.pipeline-side a { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12.5px; text-decoration: none; }
+.pipeline-side a[aria-current="true"], .pipeline-side a:hover { color: var(--ink); }
+/* Online forms: link visits hero beside the sources ranking. */
+.forms-band { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 14px; margin: 14px 0; align-items: stretch; }
+@media (max-width: 900px) { .forms-band { grid-template-columns: minmax(0, 1fr); } }
+.forms-hero { display: grid; align-content: start; gap: 4px; padding: 20px; border-radius: 18px; background: var(--ink); color: var(--on-brand); }
+.forms-hero small, .forms-hero span { opacity: .75; font-size: 12.5px; }
+.forms-hero strong { font-size: 40px; line-height: 1.05; }
+.forms-hero b { margin-top: 8px; font-size: 14px; }
+.forms-hero .button-secondary { justify-self: start; margin-top: 10px; }
+/* Store agenda: counts by period, cards toned by urgency. */
+.agenda-periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; list-style: none; }
+@media (max-width: 640px) { .agenda-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.agenda-periods li { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); box-shadow: inset 4px 0 0 var(--tone); }
+.agenda-periods strong { font-size: 22px; }
+.agenda-periods span { color: var(--muted); font-size: 12px; }
+:is(.agenda-periods li, .agenda-card).is-late { --tone: var(--bad); }
+:is(.agenda-periods li, .agenda-card).is-today { --tone: var(--chart-3); }
+:is(.agenda-periods li, .agenda-card).is-next { --tone: var(--chart-1); }
+:is(.agenda-periods li, .agenda-card).is-none { --tone: var(--line); }
+html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
+/* Quotes and after-sales: facts row. */
+.quote-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.quote-facts li { display: grid; align-content: start; gap: 3px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.quote-facts li.is-dark { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+.quote-facts small, .quote-facts span { color: var(--muted); font-size: 12px; }
+.quote-facts .is-dark :is(small, span) { color: inherit; opacity: .75; }
+.quote-facts strong { font-size: 22px; }

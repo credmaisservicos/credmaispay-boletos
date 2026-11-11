@@ -9,6 +9,7 @@ import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
 import { setPreApplicationStatus } from "@/app/actions/store-tools";
 import { ErrorNote } from "@/components/ui";
+import { RankBars } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
@@ -129,7 +130,10 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={count ?? 0} />}
     </section>
-    <details className="panel store-list-insights"><summary className="disclosure-button">Visitas ao link nos últimos 30 dias</summary>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <p className="status-explainer">{totalVisits} visita(s){visits.size ? ` · ${[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([source, count]) => `${sourceLabel(source)}: ${count}`).join(" · ")}` : ""}. Identifique a origem dos links em Link e cartaz da loja.</p>}</details>
+    <div className="forms-band">
+      <section className="forms-hero"><small>Link da loja · 30 dias</small><strong>{visitsError ? "—" : totalVisits}</strong><span>visita(s) ao link</span><b>{count ?? 0} ficha(s) neste filtro</b><Link className="button-secondary" href="/loja/divulgacao">Divulgar mais</Link></section>
+      <section className="panel p-4">{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="De onde vêm as visitas" empty="Nenhuma visita nos últimos 30 dias. Compartilhe o link da loja." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</section>
+    </div>
     {error && <ErrorNote retry>Não foi possível carregar as fichas.</ErrorNote>}
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={24} aria-hidden /><p>Nenhuma ficha corresponde aos filtros atuais.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/fichas">Limpar filtros</Link><Link className="button-primary" href="/loja/divulgacao">Divulgar link da loja</Link></div></div>}

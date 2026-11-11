@@ -42,11 +42,13 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
       </form>
       <p className="form-microcopy p-4 pt-0">Sem data reúne registros sem agendamento. Retorno e validade do mesmo orçamento são compromissos separados. Registre o contato ou reagende por aqui; as demais alterações continuam no módulo de origem.</p>
       {error ? <div className="p-4 pt-0"><ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote></div> : <>
+        <ul className="agenda-periods p-4 pt-0">{["Atrasado", "Hoje", "Próximo", "Sem data"].map((label) => <li key={label} className={`is-${label === "Atrasado" ? "late" : label === "Hoje" ? "today" : label === "Próximo" ? "next" : "none"}`}><strong>{(result?.items ?? []).filter((item) => agendaPeriodLabel(item.due_on, today) === label).length}</strong><span>{label}</span></li>)}</ul>
         {!result?.items.length && <p className="p-4 pt-0">Nenhum atendimento em aberto neste filtro.</p>}
         <div className="complete-card-list p-4 pt-0">{result?.items.map(item => {
           const href = agendaSourceHref(item);
           const statuses: Record<string, string> = item.kind === "aftersale" ? AFTERSALE_KINDS : item.kind === "interest" ? INTEREST_STAGES : QUOTATION_STAGES;
-          return <article className="detail-card" key={item.id}>
+          const period = agendaPeriodLabel(item.due_on, today);
+          return <article className={`detail-card agenda-card is-${period === "Atrasado" ? "late" : period === "Hoje" ? "today" : period === "Próximo" ? "next" : "none"}`} key={item.id}>
             <p className="eyebrow">{AGENDA_KINDS[item.kind]}</p><h3>{item.title}</h3><p>{item.customer_name}</p>
             <p><strong>{agendaPeriodLabel(item.due_on, today)}</strong>{item.due_on ? ` · ${item.due_on.split("-").reverse().join("/")}` : " · Agendamento não informado"}</p>
             <p>{statuses[item.status] ?? item.status}</p>
