@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SegmentBar } from "@/components/charts";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatCpf } from "@/lib/ui/labels";
@@ -16,6 +17,7 @@ export default async function InvalidContactsPage() {
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
     {!error && rows.length === 0 && <p className="empty-state">Nenhum contato inválido. Todos os clientes podem receber lembretes e cobrança.</p>}
     {rows.length >= 1000 && <p className="form-microcopy">Mostrando os primeiros 1000 clientes.</p>}
+    {rows.length > 0 && <section className="panel mb-3"><SegmentBar title="O que impede o contato" caption={`${rows.length} cliente(s)`} parts={Object.entries(PROBLEMS).map(([key, label], index) => { const value = rows.filter((row) => row.problems.includes(key)).length; return { label, value, display: `${value} cliente(s)`, color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-4)"][index] }; })} /></section>}
     {rows.length > 0 && <section className="panel"><div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[800px]">
       <thead><tr><th>Cliente</th><th>Loja</th><th>Telefone</th><th>E-mail</th><th>Problema</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.customer_id}>
@@ -23,7 +25,7 @@ export default async function InvalidContactsPage() {
           <small className="md:!hidden">{row.store_name} · {row.problems.map((problem) => PROBLEMS[problem] ?? problem).join(", ")}</small></td>
         <td>{row.store_name}</td><td>{row.phone}</td><td>{row.email.endsWith("@cliente.invalid") ? "—" : row.email}</td>
         <td>{row.problems.map((problem) => <span key={problem} className="tag-pill">{PROBLEMS[problem] ?? problem}</span>)}</td>
-        <td className="text-right"><Link className="table-link action-control" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir cadastro</Link></td>
+        <td className="text-right"><span className="inline-actions !justify-end"><Link className="button-secondary !min-h-8 !px-3" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir</Link><Link className="table-link action-control" href="/operador/suporte#novo">Avisar a loja</Link></span></td>
       </tr>)}</tbody>
     </table></div></section>}
   </div>;

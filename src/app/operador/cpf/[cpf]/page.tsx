@@ -61,9 +61,16 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.erro === "nota" && <div className="form-error" role="alert">Não foi possível salvar a nota. Escreva algum texto; só quem escreveu a nota pode editá-la ou excluí-la.</div>}
     {query.erro === "etiquetas" && <div className="form-error" role="alert">Não foi possível salvar as etiquetas e os pedidos de contato. Tente de novo.</div>}
     {query.erro === "naocontatar" && <div className="form-error" role="alert">Atenção: os pedidos de “não contatar” não foram salvos. Marque os canais e clique em Salvar de novo antes de contatar o cliente.</div>}
+    <nav className="action-tiles mb-3" aria-label="Ações rápidas do cliente">
+      <Link href={`/operador/consultas?documento=${cpf}#consultar`}><b>Consultar CPF</b><span>Birô de crédito</span></Link>
+      <Link href="#pre-aprovado"><b>Pré-aprovar</b><span>Oferta para comprar de novo</span></Link>
+      <Link href="#notas"><b>Nova nota</b><span>Só a CredMaisPay vê</span></Link>
+      <Link href={`/operador/restricoes?q=${cpf}`}><b>Restringir CPF</b><span>Lista de vigilância</span></Link>
+      <Link href={`/operador/atendimentos?q=${cpf}&filtro=todos`}><b>Atendimentos</b><span>Pedidos feitos no app</span></Link>
+    </nav>
     <CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} />
     <div className="settings-columns mb-3 mt-3">
-        <section className="detail-card">
+        <section className="detail-card" id="notas">
           <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
           <details open={query.erro === "nota"}><summary className="row-subtle-link">Escrever nota</summary><form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form></details>
           {(notes ?? []).length === 0 && <p className="status-explainer">Nenhuma nota ainda.</p>}

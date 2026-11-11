@@ -1332,3 +1332,26 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .case-steps .is-done::after { background: var(--chart-2); }
 .case-steps .is-current b { background: var(--ink); color: var(--on-brand); }
 .case-steps .is-current span { color: var(--ink); font-weight: 600; }
+
+/* Customers: segment cards, risk bar; similar records side by side. */
+.segment-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
+.segment-cards a { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--seg, var(--ink)); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.segment-cards .is-ativos { --seg: var(--chart-1); }
+.segment-cards .is-atraso { --seg: var(--chart-4); }
+.segment-cards .is-aniversariantes { --seg: var(--chart-5); }
+.segment-cards .is-bons { --seg: var(--chart-2); }
+.segment-cards a:hover { background: var(--surface-soft); }
+.segment-cards a[aria-current="true"] { background: var(--ink); color: var(--on-brand); border-color: var(--ink); }
+.segment-cards a[aria-current="true"] span { color: color-mix(in srgb, var(--on-brand) 70%, transparent); }
+.segment-cards b { font-size: 13.5px; }
+.segment-cards span { color: var(--muted); font-size: 11.5px; }
+.sale-progress.is-risk i { background: var(--chart-4); }
+.compare-groups { display: grid; gap: 14px; }
+.compare-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.compare-head strong { font-size: 15px; overflow-wrap: anywhere; }
+.store-tag.is-phone { background: color-mix(in srgb, var(--chart-3) 26%, transparent); }
+.compare-cols { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(220px, 1fr)); gap: 10px; overflow-x: auto; }
+.compare-cols article { display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.compare-cols dl { display: grid; gap: 4px; margin: 0; }
+.compare-cols dt { color: var(--muted); font-size: 11px; }
+.compare-cols dd { margin: 0; font-size: 13px; font-weight: 600; }

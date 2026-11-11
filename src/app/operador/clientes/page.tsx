@@ -31,9 +31,9 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
         {filter && <input type="hidden" name="filtro" value={filter} />}
         <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
       </form>
-      <nav className="chip-row" aria-label="Filtros">
-        <Link className="filter-chip" href={link({ filtro: "", pagina: "" })} aria-current={!filter ? "true" : undefined}>Todos</Link>
-        {Object.entries(CUSTOMER_FILTERS).map(([key, label]) => <Link key={key} className="filter-chip" href={link({ filtro: key, pagina: "" })} aria-current={filter === key ? "true" : undefined}>{label}</Link>)}
+      <nav className="segment-cards" aria-label="Segmentos de clientes">
+        <Link href={link({ filtro: "", pagina: "" })} aria-current={!filter ? "true" : undefined}><b>Todos</b><span>Toda a base, um por CPF</span></Link>
+        {Object.entries(CUSTOMER_FILTERS).map(([key, label]) => <Link key={key} href={link({ filtro: key, pagina: "" })} aria-current={filter === key ? "true" : undefined} className={`is-${key}`}><b>{label}</b><span>{({ ativos: "Têm parcela a pagar", atraso: "Cobre ou ofereça acordo", aniversariantes: "Boa hora para um contato", bons: "Candidatos a pré-aprovado" } as Record<string, string>)[key] ?? ""}</span></Link>)}
       </nav>
       {filter === "bons" && <p className="page-footnote px-4">Sem parcela vencida e com ao menos uma compra quitada ou {ON_TIME_MIN} parcelas pagas até o vencimento.</p>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
@@ -47,8 +47,8 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
           <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td>
           <td>{row.purchases}</td>
           <td>{formatCents(row.open)}</td>
-          <td className={row.overdue ? "font-bold text-[var(--bad)]" : ""}>{formatCents(row.overdue)}</td>
-          <td className="text-right"><Link className="table-link action-control" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link></td>
+          <td className={row.overdue ? "font-bold text-[var(--bad)]" : ""}>{formatCents(row.overdue)}<span className="sale-progress is-risk" role="img" aria-label={`${row.open ? Math.round(row.overdue / row.open * 100) : 0}% vencido`}><i style={{ width: `${row.open ? Math.min(100, row.overdue / row.open * 100) : 0}%` }} /></span></td>
+          <td className="text-right"><span className="inline-actions !justify-end"><Link className="table-link action-control" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link><Link className="table-link action-control" href={`/operador/consultas?documento=${row.cpf}#consultar`}>Consultar CPF</Link></span></td>
         </tr>)}</tbody>
       </table></div>}
       <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas" />
