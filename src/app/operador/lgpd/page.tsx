@@ -11,6 +11,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { DonutChart, SegmentBar } from "@/components/charts";
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
@@ -51,6 +52,19 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     {params.erro && params.erro !== "negar" && params.erro !== "encerrar" && <ErrorNote>Não foi possível concluir. Confira CPF, tipo e motivo; o registro original do cliente só permite reabertura.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {params.anonimizacao && (params.anonimizacao === "ok" ? <div className="info-banner" role="status">{anonymizeMessages.ok}</div> : <ErrorNote>{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</ErrorNote>)}
+    {(() => {
+      const open = (data ?? []).filter((row) => row.status === "open");
+      const late = open.filter((row) => row.due_on < today).length, soon = open.filter((row) => row.due_on >= today && daysBetween(today, row.due_on) <= 3).length;
+      const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted)"];
+      return <div className="lgpd-band">
+        <section className="panel p-4"><SegmentBar title="Pedidos em aberto pelo prazo" caption="A LGPD dá até 15 dias para responder." parts={[
+          { label: "Atrasados", value: late, display: String(late), color: "var(--bad)" },
+          { label: "Vencem em até 3 dias", value: soon, display: String(soon), color: "var(--chart-4)" },
+          { label: "No prazo", value: open.length - late - soon, display: String(open.length - late - soon), color: "var(--chart-2)" },
+        ]} /></section>
+        <section className="panel p-4"><DonutChart title="Tipos de pedido" caption={filter === "abertos" ? "Em aberto" : "Todos na lista"} center={String((data ?? []).length)} centerLabel="pedidos" slices={Object.entries(KINDS).map(([key, label], index) => { const value = (data ?? []).filter((row) => row.kind === key).length; return { label, value, display: String(value), color: colors[index] }; })} /></section>
+      </div>;
+    })()}
     <div className="settings-columns">
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div><h2>Novo pedido</h2><p>Confirme a identidade do titular antes de entregar qualquer dado.</p></div></div>

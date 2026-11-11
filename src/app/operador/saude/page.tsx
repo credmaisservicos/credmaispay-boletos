@@ -33,21 +33,18 @@ export default async function OperatorHealthPage() {
 
     <section className="panel">
       <div className="panel-header"><div><h2>Rotinas automáticas</h2><p>Última execução e último sucesso de cada rotina</p></div><Activity size={16} className="text-muted" /></div>
-      <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
-        <thead><tr><th>Rotina</th><th>Situação</th><th>Última execução</th><th>Último sucesso</th><th>Detalhe</th></tr></thead>
-        <tbody>{Object.entries(HEARTBEAT_LIMITS).map(([job, limit]) => {
-          const beat = byJob.get(job);
-          const problem = problems.get(job);
-          const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([, value]) => value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
-          return <tr key={job}>
-            <td><strong className="block">{limit.label}</strong><small>esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small></td>
-            <td>{!beat && limit.optional ? <span className="status-pill status-review">Aguardando configuração</span> : problem ? <span className="status-pill status-declined">{problem}</span> : <span className="status-pill status-approved">Em dia</span>}</td>
-            <td className="text-muted">{beat ? formatDateTime(beat.last_run_at) : "—"}</td>
-            <td className="text-muted">{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</td>
-            <td className="text-muted"><small>{info.slice(0, 160) || "—"}</small></td>
-          </tr>;
-        })}</tbody>
-      </table></div>
+      <ul className="routine-grid">{Object.entries(HEARTBEAT_LIMITS).map(([job, limit]) => {
+        const beat = byJob.get(job);
+        const problem = problems.get(job);
+        const waiting = !beat && limit.optional;
+        const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([, value]) => value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
+        return <li key={job} className={`routine-tile ${waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
+          <div className="routine-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
+          <span className="routine-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
+          <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div></dl>
+          <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}{info ? ` · ${info.slice(0, 120)}` : ""}</small>
+        </li>;
+      })}</ul>
     </section>
 
     <section className="panel">

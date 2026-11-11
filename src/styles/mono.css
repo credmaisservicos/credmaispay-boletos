@@ -1560,3 +1560,30 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .wa-hero dl { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; margin: 0; }
 .wa-hero dd { margin: 2px 0 0; font-weight: 600; }
 .wa-hero > .button-secondary { grid-column: 1 / -1; justify-self: start; }
+
+/* Audit: activity bars beside the areas ranking. */
+.audit-band, .lgpd-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; margin-bottom: 16px; align-items: stretch; }
+@media (max-width: 960px) { .audit-band, .lgpd-band { grid-template-columns: minmax(0, 1fr); } }
+.lgpd-band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* Security: one tile per kind of sensitive action. */
+.sec-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.sec-tile { display: grid; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.sec-tile small { color: var(--muted); font-size: 12px; }
+.sec-tile strong { font-size: 24px; }
+.sec-tile span { color: var(--muted); font-size: 11.5px; }
+.sec-tile.has-events { box-shadow: inset 4px 0 0 var(--chart-4); }
+.sec-tile[aria-current="true"] { border-color: var(--ink); }
+.sec-tile:hover { border-color: var(--ink); }
+/* Health: each routine as a status tile. */
+.routine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin: 0; padding: 0 16px 16px; list-style: none; }
+.routine-tile { display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); --state: var(--chart-2); }
+.routine-tile.is-bad { --state: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.routine-tile.is-waiting { --state: var(--muted); background: var(--surface-soft); }
+.routine-head { display: flex; align-items: center; gap: 8px; }
+.routine-head i { width: 10px; height: 10px; border-radius: 50%; background: var(--state); box-shadow: 0 0 0 4px color-mix(in srgb, var(--state) 20%, transparent); }
+.routine-head strong { font-size: 13.5px; }
+.routine-state { justify-self: start; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--state) 16%, transparent); font-size: 12px; font-weight: 700; }
+.routine-tile dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.routine-tile dt { color: var(--muted); font-size: 11px; }
+.routine-tile dd { margin: 0; font-size: 12.5px; }
+.routine-tile > small { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }

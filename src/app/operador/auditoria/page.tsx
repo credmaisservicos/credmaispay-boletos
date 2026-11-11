@@ -4,7 +4,9 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
-import { AUDIT_EVENT_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatShortDay, todayInBrazil } from "@/lib/ui/labels";
+import { MonthBars } from "@/components/month-bars";
+import { RankBars } from "@/components/charts";
 
 const PAGE_SIZE = 100;
 const DETAIL_LABELS: Record<string, string> = {
@@ -39,12 +41,20 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   if (person) query = query.eq("actor_id", person);
   if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
   if (to) query = query.lte("created_at", `${to}T23:59:59.999-03:00`);
-  const [{ data: events, count, error }, { data: stores }, { data: emails }, { data: team }] = await Promise.all([
+  const since = todayInBrazil(-13);
+  const [{ data: events, count, error }, { data: stores }, { data: emails }, { data: team }, { data: recent }] = await Promise.all([
     query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
     storeId ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
     client.rpc("operator_team"),
+    // shortcut: up to 5000 events in the window, enough for the chart; upgrade to a grouped RPC if the volume grows.
+    client.from("audit_events").select("event_type, created_at").gte("created_at", `${since}T00:00:00-03:00`).limit(5000),
   ]);
+  const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const recentRows = (recent ?? []) as { event_type: string; created_at: string }[];
+  const days = Array.from({ length: 14 }, (_, index) => todayInBrazil(index - 13));
+  const perDay = days.map((day) => ({ key: day, label: formatShortDay(day), value: recentRows.filter((row) => dayOf(row.created_at) === day).length, display: "" })).map((point) => ({ ...point, display: `${point.value} evento(s)` }));
+  const perGroup = AUDIT_GROUPS.map((item) => { const types = auditGroupTypes(item.key); return { key: item.key, label: item.label, href: `/operador/auditoria?grupo=${item.key}`, value: recentRows.filter((row) => types.includes(row.event_type)).length }; }).map((row) => ({ ...row, display: String(row.value) })).sort((a, b) => b.value - a.value);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   // Store members (when a store is chosen) and the operator team, so operator actions show an e-mail too.
   const emailById = new Map([...((team ?? []) as { user_id: string; email: string }[]), ...((emails ?? []) as { user_id: string; email: string }[])].map((row) => [row.user_id, row.email]));
@@ -65,6 +75,10 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div>
       <a className="button-secondary" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries({ loja: storeId, tipo: type, grupo: group, de: from, ate: to, pessoa: person }).filter(([, value]) => value))}`}>Exportar CSV</a></div>
+    <div className="audit-band">
+      <section className="panel p-4"><MonthBars title="Atividade dos últimos 14 dias" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
+      <section className="panel p-4"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
+    </div>
     <section className="panel">
       <div className="panel-header"><div><h2>Eventos</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
       <FilterChips active={group || (type ? "" : "todos")} items={[{ key: "todos", label: "Tudo", href: "/operador/auditoria" }, ...AUDIT_GROUPS.map((item) => ({ key: item.key, label: item.label, href: `/operador/auditoria?grupo=${item.key}` }))]} />

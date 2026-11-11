@@ -49,6 +49,8 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Segurança</h1><p>Ações sensíveis: configurações alteradas, sessões encerradas, anonimizações, baixas manuais, cancelamentos, baixas como perda e condições de loja. Administradores recebem um aviso a cada uma.</p></div></div>
+    <ul className="sec-tiles">{Object.entries(TYPES).map(([key, label]) => { const list = rows.filter((row) => row.event_type === key); return <li key={key}><Link href={hrefFor(key)} className={`sec-tile${list.length ? " has-events" : ""}`} aria-current={type === key ? "true" : undefined}><small>{label}</small><strong>{list.length}</strong><span>{list[0] ? `Última: ${formatDateTime(list[0].created_at)}` : "Nenhuma registrada"}</span></Link></li>; })}</ul>
+    {type && <p className="form-microcopy mb-2">As contagens consideram o filtro atual. <Link className="table-link" href={hrefFor("")}>Ver todos</Link></p>}
     <FilterChips active={type || "todos"} items={[{ key: "todos", label: "Todos", href: hrefFor("") }, ...Object.entries(TYPES).map(([key, label]) => ({ key, label, href: hrefFor(key) }))]} />
     <section className="panel">
       <div className="panel-header"><div><h2>Eventos</h2><p>Últimos {LIMIT} · mais recentes primeiro</p></div><span className="count-pill">{rows.length}</span></div>
