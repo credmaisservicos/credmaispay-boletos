@@ -30,7 +30,7 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   if (policyError || !settings) return { error: "Não foi possível conferir multa e juros. Tente novamente." };
   const policy = readCollectionPolicy(settings);
   try {
-    const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
+    const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : kind === "agreement_installment" ? `Acordo ${item.number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
       idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate: String(item.due_on), payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
     const admin = createSupabaseAdminClient();
     if (!admin) return { error: "Serviço indisponível. A cobrança criada será recuperada na próxima tentativa." };
@@ -42,16 +42,19 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
 }
 
 /**
- * Cron: the whole carnet by boleto. Cancels at Asaas the open boletos of installments already paid by other means,
- * renegotiated or cancelled, then issues the boletos of concluded sales (see migration 158 for who is included).
+ * Cron: the whole carnet and every renegotiation by boleto. Cancels at Asaas the open boletos no longer owed (paid
+ * by other means, renegotiated, cancelled), then issues the waiting ones (migrations 158 and 159 say who is included).
  */
 export async function syncCarnetBoletos(today: string) {
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { issued: 0, cancelled: 0, failed: 0 };
   let issued = 0, cancelled = 0, failed = 0;
-  const { data: stale } = await admin.rpc("stale_installment_boletos", { p_environment: config.environment, p_limit: 20 });
-  for (const op of (stale ?? []) as { operation_id: string; remote_id: string; result: Record<string, unknown> | null }[]) {
+  const [{ data: staleInstallments }, { data: staleAgreements }] = await Promise.all([
+    admin.rpc("stale_installment_boletos", { p_environment: config.environment, p_limit: 20 }),
+    admin.rpc("stale_agreement_boletos", { p_environment: config.environment, p_limit: 20 }),
+  ]);
+  for (const op of [...(staleInstallments ?? []), ...(staleAgreements ?? [])] as { operation_id: string; remote_id: string; result: Record<string, unknown> | null }[]) {
     try {
       const wasOpen = await cancelOpenCharge(config, internalChargeId(op.remote_id, config.environment));
       await admin.from("asaas_operations").update({ result: { ...op.result, carnet_check: wasOpen ? "cancelled" : "settled" }, updated_at: new Date().toISOString() }).eq("id", op.operation_id);
@@ -61,11 +64,18 @@ export async function syncCarnetBoletos(today: string) {
       logger.warn({ operation: op.operation_id, code: caught instanceof Error ? caught.message : "unknown" }, "Stale installment boleto cancellation failed");
     }
   }
-  const { data: due } = await admin.rpc("carnet_installments_to_issue", { p_today: today, p_limit: 24 });
-  for (const row of (due ?? []) as { installment_id: string }[]) {
-    const result = await issueBoleto(admin, "installment", row.installment_id);
+  const [{ data: dueInstallments }, { data: dueAgreements }] = await Promise.all([
+    admin.rpc("carnet_installments_to_issue", { p_today: today, p_limit: 24 }),
+    admin.rpc("agreement_installments_to_issue", { p_today: today, p_limit: 24 }),
+  ]);
+  const due = [
+    ...((dueInstallments ?? []) as { installment_id: string }[]).map((row) => ({ kind: "installment" as const, id: row.installment_id })),
+    ...((dueAgreements ?? []) as { agreement_installment_id: string }[]).map((row) => ({ kind: "agreement_installment" as const, id: row.agreement_installment_id })),
+  ];
+  for (const row of due) {
+    const result = await issueBoleto(admin, row.kind, row.id);
     if ("success" in result) issued++;
-    else { failed++; logger.warn({ installment: row.installment_id, reason: result.error }, "Carnet boleto issuance failed"); }
+    else { failed++; logger.warn({ kind: row.kind, id: row.id, reason: result.error }, "Carnet boleto issuance failed"); }
   }
   return { issued, cancelled, failed };
 }

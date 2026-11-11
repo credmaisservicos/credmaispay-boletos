@@ -12,19 +12,21 @@ function setup(manual = false) {
   const api = load("../src/lib/bank/boleto-charge.ts", { "./asaas": { getBankConfig: () => ({}), createBoletoCharge: async (config, input) => { calls.push({ issue: input }); return { id: "asaas:pay_new", boletoUrl: "https://www.asaas.com/new", digitableLine: "1".repeat(47), copyPaste: "pix", expiresAt: new Date().toISOString() }; } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name, args) => { calls.push({ rpc: name, args }); return { error: null }; } }) }, "@/lib/billing/late-charges": { readCollectionPolicy: () => ({ lateFeeBps: 200, lateInterestMonthlyBps: 100 }) }, "@/lib/logger": { logger: { warn() {} } } });
   return { calls, submit: () => api.issueBoleto(client, "installment", "i") };
 }
-test("carnet sync cancels boletos no longer owed and issues the waiting ones", async () => {
+test("carnet sync cancels boletos no longer owed and issues the waiting ones, renegotiations included", async () => {
   const calls = [];
-  const rows = { installments: { id: "i", store_id: "s", sale_id: "sale", installment_number: 2, status: "scheduled", provider_charge_id: null, boleto_url: null, due_on: "2026-12-09", amount_cents: 40791 }, sales: { application_id: "app", status: "active" }, applications: { customer_id: "customer" }, customers: { full_name: "CUSTOMER QA", cpf: "00000000191" }, platform_settings: { late_fee_bps: 200, late_interest_monthly_bps: 100 } };
+  const rows = { installments: { id: "i", store_id: "s", sale_id: "sale", installment_number: 2, status: "scheduled", provider_charge_id: null, boleto_url: null, due_on: "2026-12-09", amount_cents: 40791 }, sales: { application_id: "app", status: "active" }, applications: { customer_id: "customer" }, customers: { full_name: "CUSTOMER QA", cpf: "00000000191" }, platform_settings: { late_fee_bps: 200, late_interest_monthly_bps: 100 },
+    agreement_installments: { id: "a", store_id: "s", agreement_id: "ag", number: 1, status: "open", pix_charge_id: null, boleto_url: null, due_on: "2026-12-20", amount_cents: 25000 }, agreements: { sale_id: "sale" } };
   const admin = {
-    rpc: async (name, args) => { calls.push({ rpc: name, args }); return name === "stale_installment_boletos" ? { data: [{ operation_id: "op-open", remote_id: "pay_open", result: null }, { operation_id: "op-paid", remote_id: "pay_paid", result: { a: 1 } }] } : name === "carnet_installments_to_issue" ? { data: [{ installment_id: "i" }] } : { error: null }; },
+    rpc: async (name, args) => { calls.push({ rpc: name, args }); return name === "stale_installment_boletos" ? { data: [{ operation_id: "op-open", remote_id: "pay_open", result: null }, { operation_id: "op-paid", remote_id: "pay_paid", result: { a: 1 } }] } : name === "carnet_installments_to_issue" ? { data: [{ installment_id: "i" }] } : name === "agreement_installments_to_issue" ? { data: [{ agreement_installment_id: "a" }] } : { error: null }; },
     from(table) { const q = { select: () => q, eq: (column, value) => { if (q.values) calls.push({ update: q.values, id: value }); return q.values ? Promise.resolve({ error: null }) : q; }, update: (values) => { q.values = values; return q; }, maybeSingle: async () => ({ data: rows[table], error: null }) }; return q; },
   };
   const api = load("../src/lib/bank/boleto-charge.ts", { "./asaas": { getBankConfig: () => ({ environment: "sandbox" }), internalChargeId: (id, env) => `asaas:${env}:${id}`, cancelOpenCharge: async (config, id) => id.endsWith("pay_open"),
     createBoletoCharge: async (config, input) => { calls.push({ issue: input }); return { id: "asaas:sandbox:pay_new", boletoUrl: "https://www.asaas.com/new", digitableLine: "1".repeat(47), copyPaste: "pix", expiresAt: new Date().toISOString() }; } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin }, "@/lib/billing/late-charges": { readCollectionPolicy: () => ({ lateFeeBps: 200, lateInterestMonthlyBps: 100 }) }, "@/lib/logger": { logger: { warn() {} } } });
-  assert.deepEqual(await api.syncCarnetBoletos("2026-11-10"), { issued: 1, cancelled: 1, failed: 0 });
+  assert.deepEqual(await api.syncCarnetBoletos("2026-11-10"), { issued: 2, cancelled: 1, failed: 0 });
   assert.deepEqual(calls.filter((call) => call.update).map((call) => [call.id, call.update.result]), [["op-open", { carnet_check: "cancelled" }], ["op-paid", { a: 1, carnet_check: "settled" }]]);
-  const issue = calls.find((call) => call.issue).issue;
+  const [issue, agreementIssue] = calls.filter((call) => call.issue).map((call) => call.issue);
+  assert.equal(agreementIssue.description, "Acordo 1 - CredMaisPay"); assert.equal(agreementIssue.dueDate, "2026-12-20"); assert.equal(agreementIssue.externalReference, "agreement_installment:a");
   assert.equal(issue.dueDate, "2026-12-09"); assert.equal(issue.description, "Parcela 2 - CredMaisPay"); assert.equal(issue.idempotencyKey, "boleto-installment-i");
 });
 test("existing Asaas PDF does not bypass provider cancellation/reissue checks", async () => { const s = setup(); assert.ok((await s.submit()).success); assert.equal(s.calls[0].issue.previousChargeId, "asaas:pay_old"); assert.equal(s.calls[1].rpc, "attach_asaas_boleto"); assert.equal(s.calls[1].args.p_charge, "asaas:pay_new"); });
