@@ -2,6 +2,7 @@ import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settin
 import { Percent, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { LineChart } from "@/components/charts";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
@@ -46,6 +47,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <h2>Simulação com as taxas salvas</h2>
         <p className="form-microcopy">Depois de ajustar os campos acima, salve as taxas para atualizar esta simulação.</p>
         <p>Venda de {formatCents(EXAMPLE.saleAmountCents)}, sem entrada, em {EXAMPLE.count} parcelas. A entrada reduz só o principal; o acréscimo usa o valor integral.</p>
+        <LineChart title="Parcela mensal por quantidade" caption={`Taxa mensal de ${percent(rates.monthly)}%`} legend="Parcela" points={Array.from({ length: 12 }, (_, index) => {
+          const terms = calculateInstallmentTerms({ ...EXAMPLE, count: index + 1, rateBps: rates.monthly });
+          return { key: String(index + 1), label: `${index + 1}x`, value: terms.installmentCents, display: `${formatCents(terms.installmentCents)} · total ${formatCents(terms.totalCents)}` };
+        })} />
         <table className="installment-table">
           <thead><tr><th>Frequência</th><th>Taxa</th><th>Parcela</th><th>Total</th></tr></thead>
           <tbody>{PAYMENT_FREQUENCIES.map((frequency) => {

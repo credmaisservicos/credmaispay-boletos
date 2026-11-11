@@ -27,6 +27,15 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       <div className="form-field"><label htmlFor="holiday-name">Nome do feriado</label><input id="holiday-name" name="name" required minLength={2} maxLength={80} placeholder="Ex.: aniversário da cidade" /></div>
       <SettingsSubmitButton className="button-primary" pendingLabel="Adicionando…"><CalendarOff size={16} aria-hidden="true" />Adicionar feriado</SettingsSubmitButton>
     </SettingsForm>}
+    {(() => {
+      const months = (data ?? []).filter((row) => row.day >= todayInBrazil()).reduce((map, row) => map.set(row.day.slice(0, 7), [...(map.get(row.day.slice(0, 7)) ?? []), row]), new Map<string, { day: string; name: string }[]>());
+      return <section className="detail-card mb-3" aria-labelledby="holiday-months-title"><h2 id="holiday-months-title">Próximos feriados</h2>
+        {months.size === 0 ? <p className="status-explainer">Nenhum feriado futuro cadastrado. Inclua os nacionais e os municipais das cidades das lojas.</p>
+          : <div className="holiday-months">{[...months].map(([month, rows]) => <div key={month} className="holiday-month"><strong>{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`))}</strong>
+            <ul>{rows.map((row) => { const weekday = new Date(`${row.day}T12:00:00Z`).getUTCDay(); return <li key={row.day} className={weekday === 0 || weekday === 6 ? "is-weekend" : undefined}><b>{row.day.slice(8)}</b><span>{row.name}<small>{["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][weekday]}</small></span></li>; })}</ul>
+          </div>)}</div>}
+      </section>;
+    })()}
     {(data ?? []).length === 0 ? <p className="status-explainer">Nenhum feriado cadastrado neste período.</p> : <ul className="action-list">{(data ?? []).map((row) => <li key={row.day} className="action-item"><div className="min-w-0"><strong>{formatDay(row.day)}</strong><small>{row.name}</small></div>{canEdit && <ActionMenu title={row.name}><details><summary className="disclosure-button">Editar feriado</summary><form action={editHoliday} className="boleto-form"><input type="hidden" name="original_day" value={row.day} /><label>Data<input name="day" type="date" defaultValue={row.day} required /></label><label>Nome<input name="name" defaultValue={row.name} required minLength={2} maxLength={80} /></label><SettingsSubmitButton className="button-primary">Salvar feriado</SettingsSubmitButton></form></details><ConfirmAction action={removeHoliday} hidden={{ day: row.day }} label="Remover" warning="A loja deixa de ser avisada quando o vencimento cair neste dia." confirmLabel="Confirmo a remoção do feriado" /></ActionMenu>}</li>)}</ul>}
     <AdminManagementHistory entries={(history ?? []) as AdminHistoryEntry[]} />
   </div>;

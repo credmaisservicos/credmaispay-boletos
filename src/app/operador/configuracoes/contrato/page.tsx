@@ -24,6 +24,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     {params.contrato && <div className="info-banner" role="status">Modelo de contrato salvo como nova versão. Vale para as vendas concluídas daqui em diante.</div>}
     {params.erro === "contrato" && <div className="form-error mb-4" role="alert">O modelo precisa ter entre 50 e 50.000 caracteres.</div>}
     <div className="settings-section-body">
+<ul className="settings-facts is-static">
+      <li><small>Versão em uso</small><strong>{template ? template.version : "—"}</strong></li>
+      <li><small>Desde</small><strong>{template ? formatDateTime(template.created_at) : "Sem modelo"}</strong></li>
+      <li><small>Tamanho</small><strong>{template ? `${template.body.length.toLocaleString("pt-BR")} caracteres` : "—"}</strong></li>
+      <li><small>Campos automáticos usados</small><strong>{template ? `${CONTRACT_PLACEHOLDERS.filter((item) => template.body.includes(item.key)).length} de ${CONTRACT_PLACEHOLDERS.length}` : "—"}</strong></li>
+    </ul>
 <section className="detail-card is-wide" id="contrato">
       <div className="form-panel-heading"><span className="form-step"><ReceiptText size={15} /></span><div><h2>Contrato do cliente</h2><p>{template ? `Versão ${template.version} em uso desde ${formatDateTime(template.created_at)}.` : "Nenhum modelo cadastrado: as vendas ficam sem contrato até você salvar um."} Cada venda nova gera o contrato com este texto; o cliente aceita pelo link do cliente.</p></div></div>
       <SettingsForm formKey="saveContractTemplate" action={saveContractTemplate} className="decision-form">

@@ -2,6 +2,8 @@ import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settin
 import { Percent, Save } from "lucide-react";
 import { saveCollectionPolicy } from "@/app/actions/fees";
 import { requireOperatorPermission } from "@/lib/operator/context";
+import { Waterfall } from "@/components/charts";
+import { formatCents } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
@@ -11,6 +13,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
   const { data: settings, error: loadError } = await client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, reminder_days_before, overdue_reminder_days").eq("singleton", true).maybeSingle();
   if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
   const params = await searchParams;
+  const before = settings.reminder_days_before ?? 0, after = (settings.overdue_reminder_days ?? [3, 7]) as number[];
+  const fee = Math.round(10_000 * (settings.late_fee_bps ?? 200) / 10000), interest = Math.round(10_000 * (settings.late_interest_monthly_bps ?? 100) / 10000);
   return <>
     <SettingsPageHeading section="cobranca" />
     {params.cobranca && <div className="info-banner" role="status">Régua de cobrança atualizada. Vale para os próximos lembretes e para as baixas daqui em diante.</div>}
@@ -28,6 +32,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar régua de cobrança</SettingsSubmitButton></div>
       </SettingsForm>
     </section>
+    <div className="settings-visual-grid">
+      <section className="detail-card ladder" aria-labelledby="ladder-title"><h2 id="ladder-title">Régua de uma parcela</h2>
+        <ol className="ladder-track">
+          {before > 0 && <li className="is-before"><i /><strong>{before} {before === 1 ? "dia" : "dias"} antes</strong><span>Lembrete do vencimento</span></li>}
+          <li className="is-due"><i /><strong>Vencimento</strong><span>{before > 0 ? "Boleto vence" : "Lembrete no dia"}</span></li>
+          {after.map((day) => <li key={day} className="is-after"><i /><strong>{day} {day === 1 ? "dia" : "dias"} depois</strong><span>Lembrete de atraso</span></li>)}
+        </ol>
+      </section>
+      <section className="detail-card"><Waterfall title="Parcela paga com 30 dias de atraso" caption={`Parcela de ${formatCents(10_000)}`} format={formatCents} steps={[{ label: "Parcela", value: 10_000 }, { label: "Multa", value: fee }, { label: "Juros 30 dias", value: interest }, { label: "Cliente paga", value: 10_000 + fee + interest, total: true }]} /></section>
+    </div>
     </div>
   </>;
 }

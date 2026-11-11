@@ -1440,3 +1440,92 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .risk-dot.is-bad { background: var(--chart-4); box-shadow: 0 0 0 4px color-mix(in srgb, var(--chart-4) 22%, transparent); }
 .risk-dot span { position: absolute; left: 20px; top: -2px; white-space: nowrap; color: var(--ink); font-size: 11px; font-weight: 600; }
 .risk-axes { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+
+/* Settings: a visual of the saved rule under each form (timeline, gates, example). */
+.settings-visual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 1100px) { .settings-visual-grid { grid-template-columns: minmax(0, 1fr); } }
+.settings-visual-grid > .detail-card { min-width: 0; margin: 0; }
+.validity-strip { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; margin: 14px 0 8px; padding: 0; list-style: none; }
+.validity-strip li { display: grid; place-items: center; height: 30px; border-radius: 6px; background: var(--surface-soft); color: var(--muted); font-size: 10px; }
+.validity-strip .is-on { background: color-mix(in srgb, var(--chart-1) 28%, var(--surface-soft)); color: var(--ink); }
+.validity-strip .is-start { background: var(--ink); color: var(--on-brand); font-weight: 700; }
+.validity-strip .is-end { background: var(--chart-1); color: #fff; font-weight: 700; }
+@media (max-width: 640px) { .validity-strip { grid-template-columns: repeat(16, minmax(0, 1fr)); } }
+.validity-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; }
+.validity-legend span { color: var(--muted); }
+.gate-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.gate-head h2 { margin: 0; }
+.gate-state { padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--chart-2) 20%, transparent); font-size: 12px; font-weight: 700; }
+.gate-card.is-off .gate-state { background: var(--surface-soft); color: var(--muted); }
+.gate-flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 1100px) { .gate-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .gate-flow { grid-template-columns: minmax(0, 1fr); } }
+.gate-flow li { position: relative; display: grid; align-content: start; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.gate-flow b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--on-brand); font-size: 12px; }
+.gate-flow strong { font-size: 13px; }
+.gate-flow small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.gate-flow .is-result { border-color: var(--chart-2); background: color-mix(in srgb, var(--chart-2) 10%, var(--surface)); }
+.gate-flow .is-result b { background: var(--chart-2); }
+.gate-card.is-off .gate-flow .is-result { border-color: var(--line); background: var(--surface-soft); }
+.gate-card.is-off .gate-flow .is-result b { background: var(--muted); }
+.offer-band { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: center; }
+@media (max-width: 900px) { .offer-band { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.offer-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 4px 0 0 var(--chart-2); font-size: 13px; animation: op-rise .4s ease-out both; }
+.offer-option span { color: var(--muted); }
+.payout-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+@media (max-width: 760px) { .payout-modes { grid-template-columns: minmax(0, 1fr); } }
+.payout-mode { display: grid; align-content: start; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); color: var(--muted); }
+.payout-mode.is-current { border-color: var(--ink); background: var(--surface); color: var(--ink); }
+.payout-mode > small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.payout-mode ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.payout-mode li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.payout-mode li i { height: 2px; background: var(--line); }
+.payout-mode li b { padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--chart-1) 18%, transparent); font-size: 12px; }
+.payout-mode .is-grouped li b { background: color-mix(in srgb, var(--chart-2) 22%, transparent); }
+
+/* Settings overview: the rules in use as tiles linking to their section. */
+.settings-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 8px; padding: 0; list-style: none; }
+.settings-facts a, .settings-facts.is-static li { display: grid; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.settings-facts a:hover { border-color: var(--ink); }
+.settings-facts small { color: var(--muted); font-size: 12px; }
+.settings-facts strong { font-size: 18px; }
+.settings-facts.is-static { margin-bottom: 16px; }
+/* Contact: the carnet slip with the administrator data. */
+.carne-mock { display: grid; gap: 12px; max-width: 520px; margin: 12px 0 0; padding: 16px; border: 1px dashed var(--ink); border-radius: 10px; background: var(--surface); }
+.carne-mock-head { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.carne-mock-head span { color: var(--muted); }
+.carne-mock dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; }
+.carne-mock dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.carne-mock dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.carne-mock .is-missing dd { color: var(--muted); font-weight: 400; font-style: italic; }
+.carne-mock-code { display: flex; gap: 2px; height: 34px; }
+.carne-mock-code i { display: block; background: var(--ink); }
+/* Notices: the top banner on a mock panel. */
+.notice-state { padding: 5px 11px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 12px; font-weight: 700; }
+.notice-state.is-live { background: color-mix(in srgb, var(--chart-3) 30%, transparent); color: var(--ink); }
+.panel-mock { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.panel-mock-banner { padding: 10px 14px; background: color-mix(in srgb, var(--chart-3) 26%, var(--surface)); font-size: 13px; font-weight: 600; }
+.panel-mock-banner.is-empty { background: transparent; color: var(--muted); font-weight: 400; font-style: italic; }
+.panel-mock-body { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; padding: 14px; }
+.panel-mock-body i { height: 54px; border-radius: 10px; background: var(--surface); }
+/* Service hours: the week as 24 hour cells per day. */
+.week-grid { display: grid; gap: 4px; margin-top: 12px; }
+.week-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; }
+.week-row > span { color: var(--muted); }
+.week-row > div { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.week-row i { height: 16px; border-radius: 3px; background: var(--surface-soft); }
+.week-row i.is-open { background: var(--chart-1); }
+.week-row.is-axis > div { position: relative; display: block; height: 14px; }
+.week-row.is-axis small { position: absolute; color: var(--muted); font-size: 10px; transform: translateX(-50%); }
+.mfa-methods { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.mfa-methods li { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
+/* Holidays: coming dates grouped by month. */
+.holiday-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+.holiday-month { padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.holiday-month > strong { display: block; margin-bottom: 8px; font-size: 13px; text-transform: capitalize; }
+.holiday-month ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.holiday-month li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; }
+.holiday-month b { display: grid; place-items: center; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--chart-5) 22%, var(--surface-soft)); font-size: 16px; }
+.holiday-month .is-weekend b { background: var(--surface-soft); color: var(--muted); }
+.holiday-month span { display: grid; font-size: 13px; }
+.holiday-month small { color: var(--muted); font-size: 11.5px; }

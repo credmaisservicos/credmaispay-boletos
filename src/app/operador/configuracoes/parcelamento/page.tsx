@@ -3,6 +3,7 @@ import { saveInstallmentLimits } from "@/app/actions/settings-installments";
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
+import { RankBars } from "@/components/charts";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 export default async function InstallmentSettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -44,6 +45,8 @@ export default async function InstallmentSettingsPage({ searchParams }: { search
         <p className="status-explainer">A alteração vale para novas propostas e próximas decisões de crédito. Parcelas de vendas já registradas não são recalculadas. Acordos de renegociação seguem seus próprios limites.</p>
         <div><SettingsSubmitButton className="button-primary"><Save size={14} aria-hidden="true" /> Salvar limites</SettingsSubmitButton></div>
       </SettingsForm>
-    </section></div>
+    </section>
+    <section className="detail-card"><RankBars title="Parcelas permitidas por segmento" empty="Nenhum segmento cadastrado." rows={Object.entries(STORE_SEGMENTS).map(([key, label]) => ({ key, label: limits[key] ? `${label} · exceção` : label, value: limits[key] ?? settings.max_installments, display: `até ${limits[key] ?? settings.max_installments}x` })).sort((a, b) => b.value - a.value)} /></section>
+    </div>
   </>;
 }

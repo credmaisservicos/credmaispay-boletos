@@ -27,6 +27,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar contato</SettingsSubmitButton></div>
       </SettingsForm>
     </section>
+    <section className="detail-card" aria-labelledby="carne-preview-title"><h2 id="carne-preview-title">Como sai no carnê</h2>
+      <figure className="carne-mock" aria-label="Prévia do rodapé do carnê">
+        <div className="carne-mock-head"><b>CredMaisPay</b><span>Parcela 1 de 10 · vence 10/12</span></div>
+        <dl>
+          {([["Administradora", settings.beneficiary_legal_name], ["CNPJ", settings.beneficiary_cnpj], ["Telefone", settings.support_phone], ["E-mail", settings.support_email]] as [string, string | null][]).map(([label, value]) => <div key={label} className={value ? undefined : "is-missing"}><dt>{label}</dt><dd>{value || "Não aparece (vazio)"}</dd></div>)}
+        </dl>
+        <div className="carne-mock-code" aria-hidden="true">{Array.from({ length: 44 }, (_, index) => <i key={index} style={{ width: index % 3 ? 2 : 4 }} />)}</div>
+      </figure>
+    </section>
     </div>
   </>;
 }

@@ -2,11 +2,13 @@ import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settin
 import { Save, Sparkles } from "lucide-react";
 import { saveAutoApproval } from "@/app/actions/flow";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
+import { formatCents } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const settings = await readPrivatePlatformSettings("approval");
   const params = await searchParams;
+  const on = settings?.auto_approve_enabled ?? false;
   return <>
     <SettingsPageHeading section="aprovacao-automatica" />
     {params.automatica && <div className="info-banner" role="status">Aprovação automática salva.</div>}
@@ -21,6 +23,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <small className="form-microcopy" id="auto-paid-help">Também precisa: nenhuma parcela paga com atraso, vencida, em acordo ou baixada; nenhum sinal de atenção (restrição, renda comprometida acima de 30%, outras lojas, menor de idade); nenhum documento marcado com problema.</small>
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar aprovação automática</SettingsSubmitButton></div>
       </SettingsForm>
+    </section>
+    <section className={`detail-card gate-card${on ? "" : " is-off"}`} aria-labelledby="gate-title">
+      <div className="gate-head"><h2 id="gate-title">Como uma ficha passa</h2><span className="gate-state">{on ? "Ligada" : "Desligada"}</span></div>
+      <ol className="gate-flow">
+        {[["Parecer da IA", "Recomenda aprovar"], ["Valor financiado", `Até ${formatCents(Number(settings?.auto_approve_max_cents ?? 50000))}`], ["Histórico do CPF", `${settings?.auto_approve_min_paid ?? 3} ou mais parcelas pagas, nenhuma com atraso`], ["Sinais de atenção", "Nenhuma restrição, renda, outras lojas ou idade"], ["Documentos", "Nenhum marcado com problema"]].map(([title, text], index) => <li key={title}><b>{index + 1}</b><strong>{title}</strong><small>{text}</small></li>)}
+        <li className="is-result"><b aria-hidden="true">✓</b><strong>{on ? "Aprovada sem analista" : "Vai para a fila"}</strong><small>{on ? "Se uma regra falhar, a ficha segue para um analista." : "Desligada, toda ficha é decidida por um analista."}</small></li>
+      </ol>
     </section>
     </div>
   </>;

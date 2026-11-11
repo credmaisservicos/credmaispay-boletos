@@ -2,6 +2,8 @@ import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settin
 import { Percent, Save } from "lucide-react";
 import { saveAgreementMaxDiscount } from "@/app/actions/compliance";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
+import { SegmentBar } from "@/components/charts";
+import { formatCents } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
@@ -9,6 +11,7 @@ const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const settings = await readPrivatePlatformSettings("discounts");
   const params = await searchParams;
+  const bps = settings?.agreement_max_discount_bps ?? 10000;
   return <>
     <SettingsPageHeading section="descontos" />
     {params.desconto && <div className="info-banner" role="status">Desconto máximo em acordos salvo.</div>}
@@ -21,6 +24,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar desconto máximo</SettingsSubmitButton></div>
       </SettingsForm>
     </section>
+    <section className="detail-card"><SegmentBar title="Em R$ 20,00 de multa e juros" caption="A parcela em si nunca tem desconto. Administradores não têm limite." parts={[
+      { label: "Equipe pode descontar", value: bps, display: formatCents(Math.round(2000 * bps / 10000)), detail: `${percent(bps)}%`, color: "var(--chart-2)" },
+      { label: "Cliente paga no mínimo", value: 10000 - bps, display: formatCents(2000 - Math.round(2000 * bps / 10000)), detail: `${percent(10000 - bps)}%`, color: "var(--chart-4)" },
+    ]} /></section>
     </div>
   </>;
 }
