@@ -1,4 +1,4 @@
-import { CreditOverview } from "@/components/operator/credit-overview";
+import { RankBars, SegmentBar } from "@/components/charts";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -52,7 +52,13 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       <div><p className="eyebrow">Análise de crédito</p><h1>Todas as solicitações</h1><p>{storeFilter ? `Registros da loja ${storeName ?? ""}.` : "Consulte os registros de todas as lojas."}</p></div>
       {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
     </div>
-    {!storeFilter && <CreditOverview client={client} />}
+    <div className="archive-band">
+      <section className="panel"><SegmentBar title="Panorama" caption={`${matches.length} solicitação(ões) · ${formatCents(matches.reduce((sum, row) => sum + Number(row.proposed_sale_amount_cents), 0))} propostos`} parts={GROUPS.filter((item) => item.statuses).map((item, index) => {
+        const rowsOf = matches.filter((row) => item.statuses!.includes(row.status));
+        return { label: item.label, value: rowsOf.length, display: String(rowsOf.length), detail: formatCents(rowsOf.reduce((sum, row) => sum + Number(row.proposed_sale_amount_cents), 0)), color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--muted)"][index] };
+      })} /></section>
+      <section className="panel"><RankBars title="Lojas que mais enviam" empty="Nenhuma ficha enviada ainda." rows={[...new Set(matches.map((row) => row.store_id))].map((id) => ({ key: id, label: result.stores.get(id) ?? "Loja", href: `/operador/solicitacoes?loja=${id}`, value: matches.filter((row) => row.store_id === id).length, display: `${matches.filter((row) => row.store_id === id).length} ficha(s)` })).sort((a, b) => b.value - a.value).slice(0, 6)} /></section>
+    </div>
     <section className="panel">
       <div className="panel-header"><div><h2>Todas as solicitações</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{filtered.length}</span></div>
       <form method="get" className="search-form" role="search">

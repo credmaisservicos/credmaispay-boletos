@@ -1021,3 +1021,84 @@ html:root .operator-shell .money-hero { display: flex; flex-wrap: wrap; align-it
 .desk-reply textarea { min-height: 110px; }
 .desk-detail-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (max-width: 980px) { .desk { grid-template-columns: minmax(0, 1fr); } .desk-list { position: static; max-height: none; } }
+
+/* Credit queue: the four stages as a connected flow, a response-time bar per row, a calm empty state. */
+.queue-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
+.queue-flow a { position: relative; display: grid; gap: 2px; padding: 16px 22px 16px 20px; color: var(--ink); text-decoration: none; animation: op-rise .4s ease-out both; }
+.queue-flow a + a { border-left: 1px solid var(--line); }
+.queue-flow a:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: -7px; z-index: 1; width: 12px; height: 12px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--surface); transform: translateY(-50%) rotate(45deg); }
+.queue-flow small { color: var(--muted); font-size: 12px; }
+.queue-flow strong { font-size: 30px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.queue-flow span { color: var(--muted); font-size: 11.5px; }
+.queue-flow a:hover { background: var(--surface-soft); }
+.queue-flow a:hover::after { background: var(--surface-soft); }
+.queue-flow a[aria-current="page"] { background: var(--ink); color: var(--on-brand); }
+.queue-flow a[aria-current="page"]::after { background: var(--ink); border-color: var(--ink); }
+.queue-flow a[aria-current="page"] :is(small, span) { color: color-mix(in srgb, var(--on-brand) 70%, transparent); }
+.queue-flow a.is-hot strong { color: var(--bad); }
+.queue-flow a.is-hot[aria-current="page"] strong { color: #ffb38a; }
+@media (max-width: 760px) { .queue-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .queue-flow a:nth-child(3) { border-left: 0; } .queue-flow a:nth-child(n + 3) { border-top: 1px solid var(--line); } .queue-flow a::after { display: none; } }
+.sla-bar { display: block; width: 100%; max-width: 140px; height: 5px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
+.sla-bar i { display: block; height: 100%; border-radius: 999px; background: var(--chart-2); transform-origin: left; animation: cx-wipe .8s ease-out both; }
+.sla-bar.is-near i { background: var(--chart-3); }
+.sla-bar.is-late i { background: var(--chart-4); }
+.queue-empty { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; color: var(--muted); text-align: center; }
+.queue-empty strong { color: var(--ink); font-size: 16px; }
+.queue-empty > svg { color: var(--chart-2); }
+.queue-page .work-rail details.panel > summary { width: 100%; justify-content: space-between; }
+
+/* Analysis in sequence: one dot per form in the queue (current one long, customer in store orange); done screen. */
+.sequence-progress { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+.sequence-progress i { width: 8px; height: 8px; border-radius: 999px; background: var(--line); }
+.sequence-progress i.is-hot { background: var(--chart-4); }
+.sequence-progress i.is-current { width: 26px; background: var(--ink); }
+html:root .operator-shell .done-card { display: grid; justify-items: start; gap: 16px; max-width: 760px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); animation: op-rise .45s ease-out both; }
+.done-card > svg { color: var(--chart-2); }
+.done-card h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.02em; }
+.done-card p { max-width: 60ch; margin: 0; color: var(--muted); }
+.done-card .inbox-facts { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .done-card .inbox-facts { grid-template-columns: 1fr 1fr; } }
+
+/* All applications: a panorama band (status bar and store ranking) above the archive table. */
+.archive-band { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 960px) { .archive-band { grid-template-columns: minmax(0, 1fr); } }
+
+/* Restrictions as a watch list: CPF cards with the reason as a quote, open forms highlighted. */
+.watch { display: grid; gap: 18px; min-width: 0; }
+.watch-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+.watch-head h2 { margin: 0; font-size: 15px; }
+.watch-head span { color: var(--muted); font-size: 12.5px; }
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.watch-card { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-top: 3px solid var(--chart-4); border-radius: 16px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.watch-card.is-hot { border-color: color-mix(in srgb, var(--chart-4) 55%, var(--line)); border-top-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chart-4) 12%, transparent); }
+.watch-card-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.watch-cpf { color: var(--ink); font-size: 16px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; text-decoration: none; }
+.watch-cpf:hover { text-decoration: underline; }
+.watch-card time { color: var(--muted); font-size: 11.5px; }
+.watch-card blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); border-radius: 0 10px 10px 0; background: var(--surface-soft); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.watch-open { display: block; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--chart-4) 14%, transparent); color: var(--ink); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.watch-open:hover { text-decoration: underline; }
+.timeline-list { display: grid; gap: 0; margin: 8px 0 0; padding: 0; list-style: none; }
+.timeline-list li { position: relative; display: grid; gap: 2px; padding: 0 0 14px 18px; border-left: 2px solid var(--line); font-size: 12.5px; }
+.timeline-list li::before { content: ""; position: absolute; left: -6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--chart-2); box-shadow: 0 0 0 3px var(--surface); }
+.timeline-list li:last-child { padding-bottom: 0; }
+.timeline-list small { color: var(--muted); font-size: 11.5px; }
+.timeline-list span { color: var(--ink); overflow-wrap: anywhere; }
+/* Pre-approved offers as a wallet: one card per offer, big amount and a validity bar. */
+.money-hero-action { display: grid; gap: 6px; min-width: min(100%, 300px); }
+.money-hero-action .search-form, .money-hero-action form { margin: 0; }
+.money-hero-action input { background: var(--surface); color: var(--ink); }
+.offer-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.offer-toolbar .chip-row { padding: 0; margin: 0; }
+.offer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 10px 0 16px; padding: 0; list-style: none; }
+.offer-card { display: grid; align-content: start; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .4s ease-out both; }
+.offer-card.is-off { opacity: .66; }
+.offer-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11.5px; }
+.offer-tag { padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--chart-2) 18%, transparent); color: var(--ink); font-weight: 700; }
+.offer-card.is-soon .offer-tag { background: color-mix(in srgb, var(--chart-3) 30%, transparent); }
+.offer-card.is-off .offer-tag { background: var(--surface-soft); }
+.offer-amount { margin-top: 6px; font-size: 28px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.offer-terms { color: var(--muted); font-size: 12.5px; }
+.offer-validity { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
+.offer-validity i { display: block; height: 100%; border-radius: 999px; background: var(--chart-2); transform-origin: left; animation: cx-wipe .9s ease-out both; }
+.offer-card.is-soon .offer-validity i { background: var(--chart-3); }

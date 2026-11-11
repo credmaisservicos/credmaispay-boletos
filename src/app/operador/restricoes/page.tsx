@@ -1,4 +1,3 @@
-import { RestrictionOverview } from "@/components/operator/restriction-overview";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
@@ -45,46 +44,50 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     if (cpf) openByCpf.set(cpf, [...(openByCpf.get(cpf) ?? []), { id: application.id, protocol: application.protocol }]);
   }
 
+  const withOpen = active.filter((row) => openByCpf.has(row.cpf));
+  const quiet = active.filter((row) => !openByCpf.has(row.cpf));
+  const cardOf = (row: Restriction) => <li key={row.id} className={`watch-card${openByCpf.has(row.cpf) ? " is-hot" : ""}`}>
+    <div className="watch-card-top"><Link className="watch-cpf" href={`/operador/cpf/${row.cpf}`}>{formatCpf(row.cpf)}</Link><time dateTime={row.created_at}>desde {formatDateTime(row.created_at)}</time></div>
+    <blockquote>{row.reason}</blockquote>
+    {(openByCpf.get(row.cpf) ?? []).map((item) => <Link key={item.id} className="watch-open" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · conferir antes de decidir</Link>)}
+    {canEdit && <details className="watch-remove"><summary className="table-link cursor-pointer">Retirar da lista</summary>
+      <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
+        <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
+        <button className="button-secondary" type="submit">Retirar da lista</button>
+      </form></details>}
+  </li>;
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Restrições internas de CPF</h1><p>CPFs marcados pela equipe de crédito. A análise mostra um aviso; nada é bloqueado automaticamente e a decisão continua humana. As lojas não veem esta lista.</p></div></div>
-    <RestrictionOverview client={client} withOpenApplication={openByCpf.size} />
+    <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Restrições internas de CPF</h1><p>Lista de vigilância da equipe de crédito. Na análise aparece um aviso; nada é bloqueado automaticamente e a decisão continua humana. As lojas não veem esta lista.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
-
-    <div className="detail-main">
-      <section className="panel">
-        <div className="panel-header"><div><h2>Em vigor</h2><p>Mais recentes primeiro{active.length === 300 ? " · mostrando os 300 últimos registros; busque pelo CPF para achar os mais antigos" : ""}</p></div><span className="count-pill">{active.length}</span></div>
+    <ul className="board-counts mb-4" aria-label="Resumo"><li><b>{active.length}</b> em vigor</li><li className={withOpen.length ? "is-late" : undefined}><b>{withOpen.length}</b> com ficha aberta</li><li><b>{removed.length}</b> retirados</li></ul>
+    <div className="work-layout">
+      <div className="watch">
         <form method="get" className="search-form" role="search">
           <label className="screen-reader-only" htmlFor="restriction-search">Buscar CPF</label>
           <input id="restriction-search" name="q" inputMode="numeric" defaultValue={q} placeholder="Buscar por CPF" />
           <button className="button-secondary" type="submit">Buscar</button>
         </form>
-        {!error && active.length === 0 && <p className="empty-state">Nenhum CPF na lista{q ? " para esta busca" : ""}.{canEdit && !q ? " Para incluir, use o quadro “Incluir CPF”." : ""}</p>}
-        <ul className="action-list">{active.map((row) => <li key={row.id} className="action-item is-danger">
-          <div className="min-w-0"><strong><Link className="table-link" href={`/operador/cpf/${row.cpf}`}>{formatCpf(row.cpf)}</Link></strong><small>{row.reason}</small><small>Incluído em {formatDateTime(row.created_at)}</small>
-            {(openByCpf.get(row.cpf) ?? []).map((item) => <small key={item.id}>Solicitação em aberto: <Link className="table-link" href={`/operador/solicitacoes/${item.id}`}>{item.protocol}</Link></small>)}
-          </div>
-          {canEdit && <details className="boleto-details shrink-0"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Retirar</summary>
-            <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
-              <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
-              <button className="button-secondary" type="submit">Retirar da lista</button>
-            </form></details>}
-        </li>)}</ul>
-        {removed.length > 0 && <details className="px-4 pb-4"><summary className="cursor-pointer text-[12px] font-semibold text-muted disclosure-button">{removed.length} retirado(s)</summary>
-          <ul className="action-list mt-2">{removed.map((row) => <li key={row.id} className="action-item"><div className="min-w-0"><strong><Link className="table-link" href={`/operador/cpf/${row.cpf}`}>{formatCpf(row.cpf)}</Link></strong><small>{row.reason}</small><small>Retirado em {formatDateTime(row.removed_at!)}: {row.removed_reason}</small></div></li>)}</ul>
-        </details>}
-      </section>
-
-      <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><ShieldAlert size={15} /></span><div><h2>Incluir CPF</h2><p>Use para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
-        {canEdit ? <form action={addCpfRestriction} className="decision-form">
-          <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
-          <div className="form-field"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
-          <button className="button-primary" type="submit">Incluir na lista</button>
-        </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
-      </section>
+        <section aria-labelledby="watch-hot"><div className="watch-head"><h2 id="watch-hot">Com ficha aberta agora</h2><span>Confira antes de aprovar</span></div>
+          {withOpen.length ? <ul className="watch-grid">{withOpen.map(cardOf)}</ul> : <p className="board-empty">Nenhum CPF da lista com ficha aberta.</p>}</section>
+        <section aria-labelledby="watch-all"><div className="watch-head"><h2 id="watch-all">Em vigor</h2><span>{active.length === 300 ? "Mostrando os 300 últimos; busque pelo CPF para achar os mais antigos" : "Mais recentes primeiro"}</span></div>
+          {quiet.length ? <ul className="watch-grid">{quiet.map(cardOf)}</ul> : <p className="board-empty">{active.length ? "Todos os CPFs da lista estão com ficha aberta." : `Nenhum CPF na lista${q ? " para esta busca" : ""}.`}</p>}</section>
+      </div>
+      <aside className="work-rail" aria-label="Incluir e histórico">
+        <section className="panel">
+          <div className="form-panel-heading"><span className="form-step"><ShieldAlert size={15} /></span><div><h2>Incluir CPF</h2><p>Para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
+          {canEdit ? <form action={addCpfRestriction} className="decision-form">
+            <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
+            <div className="form-field"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
+            <button className="button-primary" type="submit">Incluir na lista</button>
+          </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
+        </section>
+        <section className="panel"><h2>Retirados</h2>
+          {removed.length ? <ol className="timeline-list">{removed.slice(0, 12).map((row) => <li key={row.id}><Link className="table-link" href={`/operador/cpf/${row.cpf}`}>{formatCpf(row.cpf)}</Link><small>Retirado em {formatDateTime(row.removed_at!)}</small><span>{row.removed_reason}</span></li>)}</ol> : <p className="form-microcopy">Nenhum CPF retirado ainda. O histórico fica guardado aqui.</p>}
+        </section>
+      </aside>
     </div>
   </div>;
 }

@@ -1,4 +1,3 @@
-import { CreditOverview } from "@/components/operator/credit-overview";
 import Link from "next/link";
 import { AnalysisShortcuts } from "@/components/operator/analysis-shortcuts";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-react";
@@ -42,12 +41,23 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const nextId = ordered.find((row) => row.id !== currentId && row.id !== params.feito)?.id ?? null;
   const nextHref = nextId ? `/operador/analise?id=${nextId}&${queueContext}` : null;
 
-  if (!currentId) return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Analisar em sequência</p><h1>Fila vazia</h1><p>Nenhuma solicitação aguardando análise.</p></div></div>
-    {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
-    <Link className="button-secondary" href={queueReturn}>Voltar à fila</Link>
-    <CreditOverview client={client} />
-  </div>;
+  if (!currentId) {
+    const { data: stats } = await client.rpc("analyst_stats");
+    return <div className="page-content">
+      <div className="page-heading"><div><p className="eyebrow">Analisar em sequência</p><h1>Fila zerada</h1><p>Nenhuma ficha esperando a primeira análise.</p></div></div>
+      {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
+      <section className="done-card">
+        <CheckCircle2 size={40} aria-hidden="true" />
+        <div><h2>Tudo analisado por agora</h2><p>Novas fichas entram na fila assim que as lojas enviam. Enquanto isso, confira as que esperam a loja ou a cobrança do dia.</p></div>
+        <dl className="inbox-facts">
+          <div><dt>Suas decisões hoje</dt><dd>{stats ? Number(stats.today) : 0}</dd></div>
+          <div><dt>Em 7 dias</dt><dd>{stats ? Number(stats.week) : 0}</dd></div>
+          <div><dt>Tempo médio</dt><dd>{stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"}</dd></div>
+        </dl>
+        <div className="inline-actions"><Link className="button-primary" href={queueReturn}>Voltar à fila</Link><Link className="button-secondary" href="/operador/fila?filtro=informacao">Aguardando a loja</Link><Link className="button-secondary" href="/operador/cobranca-hoje">Cobrança de hoje</Link></div>
+      </section>
+    </div>;
+  }
 
   const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, store_notes").eq("id", currentId).maybeSingle();
   if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href={`/operador/analise?${queueContext}`} className="button-secondary">Próxima da fila</Link><Link href={queueReturn} className="button-secondary">Voltar à fila</Link></div>;
@@ -87,7 +97,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
 
   return <div className="page-content analysis-mode">
     <div className="page-heading">
-      <div><p className="eyebrow">Analisar em sequência · {ordered.length} na fila</p><h1>{customer?.full_name ?? "Cliente"}</h1>
+      <div><p className="eyebrow">Analisar em sequência · ficha {Math.max(1, ordered.findIndex((row) => row.id === currentId) + 1)} de {ordered.length}</p>
+        <span className="sequence-progress" role="img" aria-label={`Ficha ${Math.max(1, ordered.findIndex((row) => row.id === currentId) + 1)} de ${ordered.length}`}>{ordered.slice(0, 30).map((row) => <i key={row.id} className={row.id === currentId ? "is-current" : row.customer_waiting ? "is-hot" : undefined} />)}</span><h1>{customer?.full_name ?? "Cliente"}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="status-pill status-pending">Cliente aguardando na loja</span>}</p></div>
       <div className="inline-actions">
         <Link className="button-secondary" href={`/operador/solicitacoes/${application.id}?${queueContext}`}><ExternalLink size={14} /> Ficha completa</Link>

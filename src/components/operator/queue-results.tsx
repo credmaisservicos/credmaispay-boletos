@@ -17,10 +17,18 @@ export type QueueResultItem = {
   waiting: string;
   inStore: boolean;
   late: boolean;
+  /** Time waiting over the response target (1 = at the target); drawn as a bar under the wait. */
+  sla?: number;
   assigned: "mine" | "other" | null;
   aiLabel: string | null;
   aiClassName: string | null;
 };
+
+function SlaBar({ item }: { item: QueueResultItem }) {
+  if (item.sla === undefined) return null;
+  const tone = item.sla >= 1 ? " is-late" : item.sla >= .7 ? " is-near" : "";
+  return <span className={`sla-bar${tone}`} role="img" aria-label={`${Math.round(item.sla * 100)}% da meta de resposta`}><i style={{ width: `${Math.min(100, Math.round(item.sla * 100))}%` }} /></span>;
+}
 
 function RowLabels({ item }: { item: QueueResultItem }) {
   return <span className="queue-result-labels">
@@ -44,7 +52,7 @@ export function QueueResults({ items, totalCount, page, pageHref, returnTo }: {
       {items.map((item) => <article key={item.id} className={`queue-mobile-card${item.inStore ? " is-priority" : ""}`}>
         <div className="queue-mobile-card-head"><Link href={detailHref(item.id)} className="row-title">{item.customerName}</Link><strong>{item.amount}</strong></div>
         <p className="queue-mobile-store"><Store size={13} /> {item.storeName} <span>· {item.protocol}</span></p>
-        <div className="queue-mobile-meta"><ApplicationStatus status={item.status} /><span className={`wait-time${item.inStore || item.late ? " urgent" : ""}`}><Clock3 size={12} /> {item.waiting}{item.late ? " · fora da meta" : ""}</span></div>
+        <div className="queue-mobile-meta"><ApplicationStatus status={item.status} /><span className={`wait-time${item.inStore || item.late ? " urgent" : ""}`}><Clock3 size={12} /> {item.waiting}{item.late ? " · fora da meta" : ""}</span><SlaBar item={item} /></div>
         <p className="queue-mobile-description">{item.description} · {item.installments}</p>
         <RowLabels item={item} />
         <Link href={detailHref(item.id)} className="button-primary queue-mobile-action">{item.status === "submitted" ? "Analisar solicitação" : "Abrir solicitação"}<ArrowRight size={14} /></Link>
@@ -58,7 +66,7 @@ export function QueueResults({ items, totalCount, page, pageHref, returnTo }: {
           <td className="text-muted">{item.storeName}</td>
           <td><strong className="block">{item.amount}</strong><small>{item.description} · {item.installments}</small></td>
           <td><ApplicationStatus status={item.status} /></td>
-          <td><span className={`wait-time${item.inStore || item.late ? " urgent" : ""}`}><Clock3 size={12} /> {item.waiting}{item.late ? " · fora da meta" : ""}</span></td>
+          <td><span className={`wait-time${item.inStore || item.late ? " urgent" : ""}`}><Clock3 size={12} /> {item.waiting}{item.late ? " · fora da meta" : ""}</span><SlaBar item={item} /></td>
           <td className="text-right"><Link href={detailHref(item.id)} className={item.status === "submitted" ? "button-primary !min-h-8 !px-3" : "table-link"}>{item.status === "submitted" ? "Analisar" : "Abrir"}</Link></td>
         </tr>)}</tbody>
       </table>
