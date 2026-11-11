@@ -67,6 +67,9 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   return <div className="page-content store-list-page">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/clientes/novo">Cadastrar cliente</Link>}{canSell && <Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
+    <nav className="segment-tiles" aria-label="Grupos de clientes">{segments.filter((item) => item.key !== "arquivados").map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className={`segment-tile${item.key === "atraso" && lateCount > 0 ? " is-alert" : ""}`} aria-current={filter === item.key ? "true" : undefined}>
+      <span>{item.label}</span><strong>{item.key === "atraso" ? lateCount : filter === item.key ? total : "→"}</strong>
+    </Link>)}</nav>
     <section className="panel">
       <form method="get" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="customer-search">Buscar cliente<input id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" /></label>

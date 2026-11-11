@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MessageCircle, Sparkles } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { SegmentBar } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
 import { requireStoreCan } from "@/lib/store/context";
@@ -28,6 +29,13 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, filtro: status, ordem: order, pagina: String(next) })}`;
   return <div className="page-content store-list-page store-complete store-repurchase">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com pelo menos metade das parcelas pagas. Uma nova compra continua sujeita à análise da CredMaisPay.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/clientes">Ver clientes</Link><Link className="button-primary" href="/loja/solicitacoes/nova">Nova solicitação</Link></div></div>
+    {!error && (() => { const paidOff = all.filter((row) => row.paid >= row.total).length; return <div className="repurchase-band">
+      <section className="forms-hero"><small>Prontos para nova compra</small><strong>{all.length}</strong><span>cliente(s) sem atraso e com metade paga</span><b>{formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))} ainda em aberto</b></section>
+      <section className="panel p-4"><SegmentBar title="Situação do carnê" caption="Quem quitou tende a aceitar uma nova compra." parts={[
+        { label: "Quitaram tudo", value: paidOff, display: String(paidOff), color: "var(--chart-2)" },
+        { label: "Ainda pagando", value: all.length - paidOff, display: String(all.length - paidOff), color: "var(--chart-1)" },
+      ]} /></section>
+    </div>; })()}
     <section className="panel"><form method="get" className="store-filter-grid complete-filters">
       <label className="store-filter-field">Buscar cliente<input name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone…" /></label>
       <label className="store-filter-field">Pagamento<select name="filtro" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>

@@ -1628,3 +1628,21 @@ html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
 .quote-facts small, .quote-facts span { color: var(--muted); font-size: 12px; }
 .quote-facts .is-dark :is(small, span) { color: inherit; opacity: .75; }
 .quote-facts strong { font-size: 22px; }
+
+/* Store customers: segment tiles. */
+.segment-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.segment-tile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 13px; text-decoration: none; animation: op-rise .4s ease-out both; }
+.segment-tile strong { font-size: 18px; }
+.segment-tile.is-alert { box-shadow: inset 4px 0 0 var(--chart-4); }
+.segment-tile[aria-current="true"] { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+.segment-tile:hover { border-color: var(--ink); }
+/* Repurchase: ready customers hero beside the carnet split. */
+.repurchase-band { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 14px; margin-bottom: 14px; align-items: stretch; }
+@media (max-width: 900px) { .repurchase-band { grid-template-columns: minmax(0, 1fr); } }
+/* Credit checks: balance meter against the low balance alert. */
+.balance-card.is-low { box-shadow: inset 4px 0 0 var(--chart-4); }
+.balance-meter { position: relative; height: 10px; margin: 14px 0 22px; border-radius: 999px; background: var(--surface-soft); }
+.balance-meter i { display: block; height: 100%; border-radius: inherit; background: var(--chart-2); }
+.balance-card.is-low .balance-meter i { background: var(--chart-4); }
+.balance-meter b { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--ink); }
+.balance-meter small { position: absolute; top: 15px; color: var(--muted); font-size: 11px; transform: translateX(-50%); white-space: nowrap; }

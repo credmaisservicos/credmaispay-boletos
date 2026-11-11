@@ -43,10 +43,11 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
     {params.alerta && <div className="info-banner" role="status">Alerta de saldo baixo salvo.</div>}
     {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
-    <section className="detail-card mb-3"><div className="flex flex-wrap items-center justify-between gap-3">
+    <section className={`detail-card mb-3 balance-card${lowBalance ? " is-low" : ""}`}><div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="eyebrow !mb-0"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className="metric-value">{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
       {storeCan(membership, "financeiro") && <Link className="button-secondary" href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
+      {!balanceError && thresholdCents > 0 && <div className="balance-meter" role="img" aria-label={`Saldo de ${formatCents(balanceCents)}; alerta em ${formatCents(thresholdCents)}`}><i style={{ width: `${Math.min(100, balanceCents / (thresholdCents * 4) * 100)}%` }} /><b style={{ left: "25%" }} /><small style={{ left: "25%" }}>alerta {formatCents(thresholdCents)}</small></div>}
       {balanceError ? <ErrorNote retry>Não foi possível consultar o saldo e o alerta. A consulta e a edição do alerta ficam indisponíveis até os valores carregarem.</ErrorNote> : <details className="mt-2"><summary className="disclosure-button">Alerta de saldo baixo: {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
         <form action={saveLowBalanceAlert} className="inline-actions mt-2">
           <label className="form-field !m-0">Avisar quando o saldo ficar abaixo de (R$)<input name="threshold" inputMode="decimal" defaultValue={(thresholdCents / 100).toFixed(2).replace(".", ",")} pattern="\d{1,5}([.,]\d{1,2})?" required /></label>
