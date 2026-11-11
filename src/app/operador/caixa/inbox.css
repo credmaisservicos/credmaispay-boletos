@@ -49,3 +49,50 @@
   .inbox-item-heading > .status-pill { display: none; }
   .inbox-empty { padding: 24px 0; }
 }
+/* Triage layout: areas and a summary on the left, the items grouped by how long they wait on the right. */
+.inbox-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; gap: 18px; }
+.inbox-rail { position: sticky; top: 76px; display: grid; gap: 14px; }
+.inbox-areas { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.inbox-areas a { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow: hidden; padding: 10px 12px; border-radius: 10px; color: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.inbox-areas a > span { display: inline-flex; align-items: center; gap: 9px; }
+.inbox-areas a > span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--g, var(--ink)); }
+.inbox-areas a b { min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--surface-soft); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.inbox-areas a i { position: absolute; left: 12px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--g, var(--ink)); opacity: .5; transform-origin: left; animation: cx-wipe .8s ease-out both; }
+.inbox-areas a:hover { background: var(--surface-soft); }
+.inbox-areas a[aria-current="page"] { background: var(--ink); color: var(--on-brand); }
+.inbox-areas a[aria-current="page"] b { background: var(--on-brand); color: var(--ink); }
+.inbox-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.inbox-facts > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.inbox-facts dt { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+.inbox-facts dd { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.inbox-facts dd.is-hot { color: var(--bad); }
+.inbox-main { display: grid; gap: 16px; min-width: 0; }
+.inbox-section { padding: 6px 18px 4px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.inbox-section.is-old { border-color: color-mix(in srgb, var(--chart-4) 45%, var(--line)); }
+.inbox-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
+.inbox-section-head h2 { margin: 0; font-size: 15px; }
+.inbox-section-head span { color: var(--muted); font-size: 12.5px; }
+.inbox-section.is-old .inbox-section-head h2 { color: var(--chart-4); }
+.inbox-page .inbox-item { grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 14px 0; }
+.inbox-page .inbox-item:last-child { border-bottom: 0; }
+.inbox-page .inbox-item-icon { width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--g, var(--ink)) 14%, transparent); color: var(--g, var(--ink)); }
+.inbox-page .inbox-item-icon svg { width: 18px; height: 18px; }
+.inbox-page .inbox-item-description { margin: 2px 0 0; -webkit-line-clamp: 1; font-size: 13px; }
+.inbox-page .inbox-item-footer { grid-column: 3; grid-row: 1; gap: 12px; }
+.inbox-wait { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.inbox-wait.is-new { background: color-mix(in srgb, var(--chart-2) 14%, transparent); color: var(--ink); }
+.inbox-wait.is-mid { background: color-mix(in srgb, var(--chart-3) 22%, transparent); color: var(--ink); }
+.inbox-wait.is-old { background: color-mix(in srgb, var(--chart-4) 18%, transparent); color: var(--bad); }
+.inbox-page .inbox-empty { padding: 36px 24px; border: 1px dashed var(--line); border-radius: 18px; background: var(--surface); }
+@media (max-width: 1000px) {
+  .inbox-layout { grid-template-columns: minmax(0, 1fr); }
+  .inbox-rail { position: static; }
+  .inbox-areas { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .inbox-areas a { flex: 0 0 auto; }
+  .inbox-rail > .panel { display: none; }
+}
+@media (max-width: 760px) {
+  .inbox-page .inbox-item { grid-template-columns: 40px minmax(0, 1fr); }
+  .inbox-page .inbox-item-footer { grid-column: 1 / -1; grid-row: auto; justify-content: space-between; margin-left: 54px; }
+  .inbox-facts dd { font-size: 17px; }
+}

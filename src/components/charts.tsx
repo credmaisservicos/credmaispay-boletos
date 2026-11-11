@@ -127,3 +127,18 @@ export function DonutChart({ title, caption, center, centerLabel, slices }: {
     </div>}
   </figure>;
 }
+
+/** One stacked horizontal bar (parts of a whole in order, e.g. late ranges) with a legend of label, count and amount. */
+export function SegmentBar({ title, caption, parts }: {
+  title: string; caption?: string;
+  parts: { label: string; value: number; display: string; detail?: string; color: string }[];
+}) {
+  const total = parts.reduce((sum, part) => sum + Math.max(0, part.value), 0);
+  return <figure className="cx" aria-label={title}>
+    <figcaption className="cx-head"><strong>{title}</strong>{caption && <span>{caption}</span>}</figcaption>
+    <div className="cx-seg" role="img" aria-label={parts.map((part) => `${part.label}: ${part.display}`).join(", ")}>
+      {total > 0 && parts.filter((part) => part.value > 0).map((part) => <i key={part.label} style={{ width: `${part.value / total * 100}%`, background: part.color }} />)}
+    </div>
+    <dl className="cx-seg-legend">{parts.map((part) => <div key={part.label}><dt className="cx-tag" style={{ ["--dot" as string]: part.color }}>{part.label}</dt><dd><strong>{part.display}</strong>{part.detail && <small>{part.detail}</small>}</dd></div>)}</dl>
+  </figure>;
+}

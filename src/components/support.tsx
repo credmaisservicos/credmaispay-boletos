@@ -2,12 +2,11 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ReactNode } from "react";
 import { ArrowLeft, LifeBuoy } from "lucide-react";
 import { closeSupportTicket } from "@/app/actions/operations";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatDateTime } from "@/lib/ui/labels";
+import { formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { ListPagination } from "@/components/list-pagination";
 import { SupportReplyForm, SupportTicketForm } from "@/components/support-forms";
 import { supportListQuery } from "@/lib/support-form-state";
@@ -29,6 +28,8 @@ const ERRORS: Record<string, string> = {
   mensagem: "Não foi possível enviar a mensagem (até 4000 caracteres).",
   fechar: "Não foi possível encerrar o chamado.",
 };
+// The operator sees tickets as a board; a plain function keeps `area` unnarrowed for the store list below.
+const boardView = (area: Area): boolean => area === "operator";
 const prefix = (area: Area) => area === "operator" ? "/operador" : "/loja";
 
 export function TicketStatus({ status, area }: { status: string; area: Area }) {
@@ -37,10 +38,8 @@ export function TicketStatus({ status, area }: { status: string; area: Area }) {
 }
 
 /** Ticket list and the "new ticket" form. RLS limits a store to its own tickets. */
-export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId, summary }: {
+export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId }: {
   client: SupabaseClient; area: Area; filter?: string; error?: string; applicationId?: string;
-  /** Indicators and charts shown under the heading (operator). */
-  summary?: ReactNode;
   search?: string; page?: string; storeId?: string;
   userId: string; ownerStoreId?: string;
   /** Operator only: stores to open a ticket for. */
@@ -83,10 +82,48 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   };
   const returnQuery = listHref(page).split("?")[1] ?? "";
 
+  if (boardView(area)) {
+    const columns = [
+      { key: "open", title: "Esperando a CredMaisPay", hint: "Responda primeiro", empty: "Nenhuma loja esperando resposta." },
+      { key: "answered", title: "Esperando a loja", hint: "Você já respondeu", empty: "Nenhum chamado esperando a loja." },
+      { key: "closed", title: "Encerrados", hint: active === "abertos" ? "Veja em Encerrados" : "Resolvidos", empty: active === "abertos" ? "Use o filtro Encerrados para ver o histórico." : "Nenhum encerrado neste filtro." },
+    ];
+    const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "L";
+    return <div className="page-content board-page">
+      <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Suporte às lojas</h1><p>Chamados abertos pelas lojas e pela equipe. Responda dentro do chamado: a loja é avisada no sininho.</p></div><a className="button-primary" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</a></div>
+      {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
+      {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
+      <div className="board-toolbar">
+        <FilterChips active={active} items={[{ key: "abertos", label: "Em aberto", href: listHref(1, "abertos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
+        <form method="get" className="search-form" role="search">
+          <input type="hidden" name="filtro" value={active} />
+          {applicationId && <input type="hidden" name="solicitacao" value={applicationId} />}
+          <label className="screen-reader-only" htmlFor="support-search">Assunto, loja ou protocolo</label><input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder="Assunto, loja ou protocolo" />
+          <label className="screen-reader-only" htmlFor="support-store">Filtrar por loja</label><select id="support-store" name="loja" defaultValue={selectedStore}><option value="">Todas as lojas</option>{(stores ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+          <button className="button-secondary" type="submit">Buscar</button>
+        </form>
+      </div>
+      <div className="board">{columns.map((column) => { const cards = tickets.filter((ticket) => ticket.status === column.key); return <section key={column.key} className={`board-column is-${column.key === "open" ? "late" : column.key === "answered" ? "week" : "done"}`} aria-labelledby={`sup-${column.key}`}>
+        <header><h2 id={`sup-${column.key}`}>{column.title}</h2><span>{cards.length}</span><small>{column.hint}</small></header>
+        {cards.length === 0 ? <p className="board-empty">{column.empty}</p> : <ul>{cards.map((ticket) => <li key={ticket.id} className={`board-card is-${column.key === "open" ? "high" : column.key === "answered" ? "normal" : "low"}`}>
+          <div className="board-card-top"><span className="board-priority">{ticket.opened_by_operator ? "Aberto pela equipe" : "Aberto pela loja"}</span><time dateTime={ticket.last_message_at}>{waitLabel(ticket.last_message_at)}</time></div>
+          <h3>{ticket.subject}</h3>
+          <div className="board-card-people"><span className="board-avatar">{initials(storeName.get(ticket.store_id) ?? "Loja")}</span><small>{storeName.get(ticket.store_id) ?? "Loja"}<br />última mensagem {formatDateTime(ticket.last_message_at)}{replyTime(ticket)}</small></div>
+          {ticket.application_id && <div className="board-card-links"><Link className="row-subtle-link" href={`/operador/solicitacoes/${ticket.application_id}`}>Solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link></div>}
+          <div className="board-card-actions"><Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary">{column.key === "open" ? "Responder" : "Abrir"}</Link></div>
+        </li>)}</ul>}
+      </section>; })}</div>
+      {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
+      <section className="detail-card board-new" id="novo">
+        <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "Vinculado à solicitação escolhida." : "Abra um chamado para uma loja: avisos, pendências de cadastro ou dúvidas sobre vendas."}</p></div></div>
+        <SupportTicketForm draftKey={`${userId}:${ownerStoreId ?? "operator"}:${applicationId ?? "new"}:${selectedStore}:${returnQuery}`} operator applicationId={applicationId} stores={stores} returnQuery={returnQuery} />
+      </section>
+    </div>;
+  }
+
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
       <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
-    {summary}
     {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
     <div className="detail-main">

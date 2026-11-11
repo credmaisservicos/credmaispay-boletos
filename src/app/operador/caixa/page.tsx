@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AlarmClock, ArrowRight, Banknote, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
-import { DonutChart } from "@/components/charts";
-import { MonthBars } from "@/components/month-bars";
-import { ErrorNote, FilterChips, Metric } from "@/components/ui";
+import { SegmentBar } from "@/components/charts";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -19,7 +18,6 @@ const PAGE_SIZE = 30;
 const GROUP_COLORS: Record<string, string> = { analise: "var(--chart-1)", lojas: "var(--chart-2)", clientes: "var(--chart-3)", dinheiro: "var(--chart-4)", comercial: "var(--chart-5)", meus: "var(--muted)" };
 const AGES = [{ key: "1h", label: "até 1 h", max: 3_600_000 }, { key: "6h", label: "1 a 6 h", max: 21_600_000 }, { key: "24h", label: "6 a 24 h", max: 86_400_000 }, { key: "2d", label: "1 a 2 dias", max: 172_800_000 }, { key: "old", label: "mais de 2 dias", max: Infinity }];
 const nowIso = () => new Date().toISOString();
-const isOld = (iso: string) => Date.now() - Date.parse(iso) > 2 * 24 * 60 * 60 * 1000;
 const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
 /** Pending work under the operator's own session and RLS. No action executes from this list. */
@@ -86,51 +84,63 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   };
   const activeFilters = Boolean(group || search || newest);
   const now = Date.parse(nowIso());
-  const ages = AGES.map((age, index) => ({ key: age.key, label: age.label, value: all.filter((item) => { const wait = now - Date.parse(item.at); return wait < age.max && (index === 0 || wait >= AGES[index - 1].max); }).length }));
+  const waited = (item: Item) => now - Date.parse(item.at);
+  const ages = AGES.map((age, index) => ({ ...age, value: all.filter((item) => waited(item) < age.max && (index === 0 || waited(item) >= AGES[index - 1].max)).length }));
   const moneyWaiting = [...(advances ?? []), ...(failedPayouts ?? [])].reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const inStore = (waiting ?? []).filter((row) => row.customer_waiting).length;
+  const old = all.filter((item) => waited(item) >= 172_800_000).length;
+  const sections = [
+    { key: "old", title: "Esperando há mais de 2 dias", hint: "Comece por aqui", items: items.filter((item) => waited(item) >= 172_800_000) },
+    { key: "mid", title: "Entre 1 e 2 dias", hint: "Ainda dentro do prazo", items: items.filter((item) => waited(item) >= 86_400_000 && waited(item) < 172_800_000) },
+    { key: "new", title: "Últimas 24 horas", hint: "Chegaram há pouco", items: items.filter((item) => waited(item) < 86_400_000) },
+  ];
+  const waitTone = (item: Item) => waited(item) >= 172_800_000 ? "is-old" : waited(item) >= 86_400_000 ? "is-mid" : "is-new";
   return <div className="page-content inbox-page">
-    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1><p>Veja o que precisa de atenção e abra a área certa para continuar o atendimento.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1>
+      <p>{all.length === 0 ? "Nada esperando por você agora." : `${all.length} pendência(s)${old ? ` · ${old} há mais de 2 dias` : ""}${inStore ? ` · ${inStore} cliente(s) esperando na loja` : ""}${moneyWaiting ? ` · ${money(moneyWaiting)} em antecipações esperando` : ""}.`}</p></div>
       <form action="/operador/consultas#consultar" method="get" className="search-form" role="search" aria-label="Consultar CPF ou CNPJ"><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="CPF ou CNPJ" maxLength={18} /><button className="button-secondary" type="submit">Consultar</button></form></div>
-    <div className="metric-grid">
-      <Metric label="Pendências" value={all.length} note={all.length ? "Itens que esperam alguém" : "Tudo em dia"} icon={<Inbox size={16} aria-hidden="true" />} />
-      <Metric label="Há mais de 2 dias" value={ages.at(-1)!.value} note="Resolva estas primeiro" accent={ages.at(-1)!.value > 0} icon={<Clock3 size={16} aria-hidden="true" />} />
-      <Metric label="Análises na fila" value={(waiting ?? []).length} note={`${(waiting ?? []).filter((row) => row.customer_waiting).length} com cliente na loja`} icon={<FileText size={16} aria-hidden="true" />} href="/operador/fila" />
-      <Metric label="Dinheiro esperando" value={money(moneyWaiting)} note={`${(advances ?? []).length} antecipação(ões) a aprovar · ${(failedPayouts ?? []).length} com falha`} icon={<Banknote size={16} aria-hidden="true" />} href="/operador/repasses" />
-    </div>
-    <div className="overview-grid">
-      <section className="panel"><DonutChart title="Pendências por área" center={String(all.length)} centerLabel="pendências" slices={Object.entries(GROUPS).map(([key, label]) => ({ label, value: all.filter((item) => item.group === key).length, display: String(all.filter((item) => item.group === key).length), color: GROUP_COLORS[key] }))} /></section>
-      <section className="panel"><MonthBars title="Há quanto tempo esperam" caption="Do mais novo ao mais antigo" currentKey="old" points={ages.map((age) => ({ ...age, display: `${age.value} pendência(s)` }))} /></section>
-    </div>
     {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
-    <section className="inbox-controls" aria-label="Filtrar pendências">
-      <div className="inbox-controls-heading"><h2>Organizar pendências</h2><p>Quantidades referentes aos itens carregados nesta caixa.</p></div>
-      <FilterChips active={group || "todos"} items={[{ key: "todos", label: "Tudo", count: all.length, href: href("") }, ...Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: all.filter(item => item.group === key).length, href: href(key) }))]} />
-      <details className="inbox-search-disclosure" open={Boolean(search || newest)}>
-        <summary className="button-secondary"><Search size={16} aria-hidden="true" /> Buscar e ordenar</summary>
-      <form method="get" className="inbox-search" role="search">
-        {group && <input type="hidden" name="tipo" value={group} />}
-        <div className="form-field"><label htmlFor="inbox-search">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" /></div>
-        <div className="form-field"><label htmlFor="inbox-order">Ordenar por</label><select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : "antigos"}><option value="antigos">Mais antigos primeiro</option><option value="recentes">Mais recentes primeiro</option></select></div>
-        <button type="submit" className="button-primary"><Search size={16} aria-hidden="true" /> Aplicar</button>
-        {activeFilters && <Link className="button-secondary" href="/operador/caixa">Limpar filtros</Link>}
-      </form>
-      </details>
-    </section>
-    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="button-secondary" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
-    <section aria-labelledby="inbox-items-heading">
-      <div className="inbox-list-heading"><h2 id="inbox-items-heading">{group ? GROUPS[group] : "Pendências carregadas"}</h2><p>{filtered.length} {filtered.length === 1 ? "item encontrado" : "itens encontrados"} · {newest ? "Mais recentes primeiro" : "Mais antigos primeiro"}</p></div>
-      {items.length === 0 ? <div className="inbox-empty"><Inbox size={28} aria-hidden="true" />
-        <h3>{failedSources.length ? "Sem itens disponíveis neste recorte" : activeFilters ? "Nenhum item com estes filtros" : limited ? "Nenhum item neste recorte" : "Tudo em dia por aqui"}</h3>
-        <p>{failedSources.length ? "Existem fontes indisponíveis. Tente carregar novamente antes de considerar a caixa concluída." : activeFilters ? "Ajuste a busca ou volte para todos os grupos." : limited ? "Consulte as áreas para conferir os demais registros." : "Nenhuma pendência foi encontrada nas fontes consultadas."}</p>
-        <Link className="button-secondary" href={activeFilters ? "/operador/caixa" : "/operador/fila"}>{activeFilters ? "Ver todos os grupos" : "Abrir fila de análise"}</Link>
-      </div> : <ul className="inbox-items">{items.map(item => <li key={item.key} className={`inbox-item${isOld(item.at) ? " is-old" : ""}`}>
-        <div className="inbox-item-heading"><span className="inbox-item-icon">{item.icon}</span><div className="inbox-item-copy"><p className="inbox-item-kind">{item.kind}</p><h3>{item.title}</h3></div><span className="status-pill status-info">{GROUPS[item.group]}</span></div>
-        <p className="inbox-item-description">{item.detail}</p>
-        <div className="inbox-item-footer"><div className="inbox-item-time"><Clock3 size={15} aria-hidden="true" /><div><time dateTime={item.at}>{formatDateTime(item.at)}</time><span>{waitLabel(item.at)}</span></div></div>
-          <Link href={item.href} prefetch={false} className="button-secondary" aria-label={`${item.action}: ${item.title}`}>{item.action}<ArrowRight size={16} aria-hidden="true" /></Link>
-        </div>
-      </li>)}</ul>}
-      <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
-    </section>
+    <div className="inbox-layout">
+      <aside className="inbox-rail" aria-label="Áreas e resumo">
+        <nav className="inbox-areas" aria-label="Filtrar por área">
+          <Link href={href("")} aria-current={!group ? "page" : undefined}><span>Tudo</span><b>{all.length}</b></Link>
+          {Object.entries(GROUPS).map(([key, label]) => { const count = all.filter((item) => item.group === key).length; return <Link key={key} href={href(key)} aria-current={group === key ? "page" : undefined} style={{ ["--g" as string]: GROUP_COLORS[key] }}><span>{label}</span><b>{count}</b><i style={{ width: `${all.length ? count / all.length * 100 : 0}%` }} /></Link>; })}
+        </nav>
+        <dl className="inbox-facts">
+          <div><dt>Cliente esperando na loja</dt><dd className={inStore ? "is-hot" : undefined}>{inStore}</dd></div>
+          <div><dt>Análises na fila</dt><dd>{(waiting ?? []).length}</dd></div>
+          <div><dt>Antecipações a aprovar</dt><dd>{(advances ?? []).length}</dd></div>
+          <div><dt>Dinheiro esperando</dt><dd>{money(moneyWaiting)}</dd></div>
+        </dl>
+        <section className="panel"><SegmentBar title="Há quanto tempo esperam" parts={ages.map((age, index) => ({ label: age.label, value: age.value, display: String(age.value), color: ["var(--chart-2)", "var(--chart-1)", "var(--chart-3)", "var(--chart-5)", "var(--chart-4)"][index] }))} /></section>
+      </aside>
+      <div className="inbox-main">
+        <details className="inbox-search-disclosure" open={Boolean(search || newest)}>
+          <summary className="button-secondary"><Search size={16} aria-hidden="true" /> Buscar e ordenar</summary>
+          <form method="get" className="inbox-search" role="search">
+            {group && <input type="hidden" name="tipo" value={group} />}
+            <div className="form-field"><label htmlFor="inbox-search">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" /></div>
+            <div className="form-field"><label htmlFor="inbox-order">Ordenar por</label><select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : "antigos"}><option value="antigos">Mais antigos primeiro</option><option value="recentes">Mais recentes primeiro</option></select></div>
+            <button type="submit" className="button-primary"><Search size={16} aria-hidden="true" /> Aplicar</button>
+            {activeFilters && <Link className="button-secondary" href="/operador/caixa">Limpar filtros</Link>}
+          </form>
+        </details>
+        {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="button-secondary" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
+        {items.length === 0 ? <div className="inbox-empty"><Inbox size={32} aria-hidden="true" />
+          <h3>{failedSources.length ? "Sem itens disponíveis neste recorte" : activeFilters ? "Nenhum item com estes filtros" : limited ? "Nenhum item neste recorte" : "Tudo em dia por aqui"}</h3>
+          <p>{failedSources.length ? "Existem fontes indisponíveis. Tente carregar novamente antes de considerar a caixa concluída." : activeFilters ? "Ajuste a busca ou volte para todas as áreas." : "Quando uma loja mandar ficha, um cliente pedir ajuda ou uma antecipação precisar de aprovação, aparece aqui."}</p>
+          <div className="inline-actions"><Link className="button-secondary" href={activeFilters ? "/operador/caixa" : "/operador/fila"}>{activeFilters ? "Ver todas as áreas" : "Abrir fila de análise"}</Link>{!activeFilters && <Link className="button-secondary" href="/operador/cobranca-hoje">Cobrança de hoje</Link>}</div>
+        </div> : sections.filter((section) => section.items.length).map((section) => <section key={section.key} className={`inbox-section is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
+          <div className="inbox-section-head"><h2 id={`inbox-${section.key}`}>{section.title}</h2><span>{section.items.length} · {section.hint}</span></div>
+          <ul className="inbox-items">{section.items.map(item => <li key={item.key} className="inbox-item" style={{ ["--g" as string]: GROUP_COLORS[item.group] }}>
+            <span className="inbox-item-icon">{item.icon}</span>
+            <div className="inbox-item-copy"><p className="inbox-item-kind">{item.kind} · {GROUPS[item.group]}</p><h3>{item.title}</h3>{item.detail && <p className="inbox-item-description">{item.detail}</p>}</div>
+            <div className="inbox-item-footer"><span className={`inbox-wait ${waitTone(item)}`} title={formatDateTime(item.at)}><Clock3 size={13} aria-hidden="true" /><time dateTime={item.at}>{waitLabel(item.at)}</time></span>
+              <Link href={item.href} prefetch={false} className="button-secondary" aria-label={`${item.action}: ${item.title}`}>{item.action}<ArrowRight size={16} aria-hidden="true" /></Link></div>
+          </li>)}</ul>
+        </section>)}
+        <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
+      </div>
+    </div>
   </div>;
 }

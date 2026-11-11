@@ -12,7 +12,7 @@ test('focused old request joins the visible page without exceeding history RPC b
  const imports={
   'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client})},
   '@/lib/case-followup.mjs':{caseFocusedItems},'@/lib/ui/search-params.mjs':{queryText:v=>typeof v==='string'?v:''},
-  '@/lib/queries/batch':{selectByIds:async()=>({data:[]})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v},
+  '@/lib/queries/batch':{selectByIds:async()=>({data:[]})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
   '@/components/list-pagination':{positivePage:v=>Number(v)||1,ListPagination:()=>null},
  };
  const module={exports:{}};const fallback=new Proxy({},{get:()=>()=>null});

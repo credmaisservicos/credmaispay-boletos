@@ -1,4 +1,3 @@
-import { ServiceOverview } from "@/components/operator/service-overview";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
@@ -8,7 +7,7 @@ import { answerCustomerRequest } from "@/app/actions/customer-requests";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { QuickReplies } from "@/components/operator/quick-replies";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -64,43 +63,59 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const historyError=historyResults.some(result=>result.error);
   const history = Object.assign({},...historyResults.map(result=>result.data??{})) as Record<string, { items: RequestEvent[]; count: number }>;
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app (renegociação, segunda via, dados e dúvidas). A resposta chega a eles pelo app, WhatsApp e e-mail.</p></div></div>
-    <ServiceOverview client={client} source="customer" />
+  const active = (selected && rows.find((row) => row.id === selected.id)) ?? rows[0] ?? null;
+  const openHref = (id: string) => { const search = new URLSearchParams(listHref(page).split("?")[1]); search.set("pedido", id); return `/operador/atendimentos?${search}#detalhe`; };
+  const statusLabel = (status: string) => status === "open" ? "Aguardando" : status === "answered" ? "Respondido" : status === "cancelled" ? "Cancelado" : "Encerrado";
+  const detail = (row: CustomerRequestRow) => <section id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
+    <div className="desk-detail-head">
+      <div><p className="eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2>
+        <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p></div>
+      <span className="inline-actions !gap-1">{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{statusLabel(row.status)}</span></span>
+    </div>
+    <div className="desk-shortcuts"><Link className="button-secondary" href={`/operador/cpf/${row.cpf}`}>Ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
+    <div className="desk-thread">
+      <article className="desk-bubble is-customer"><small>{row.customer_name} · {formatDateTime(row.created_at)}</small><p>{row.message}</p></article>
+      {row.response && <article className="desk-bubble is-team"><small>CredMaisPay · {formatDateTime(row.responded_at!)}</small><p>{row.response}</p></article>}
+    </div>
+    {attachments.filter((file) => file.request_id === row.id).length > 0 && <div className="request-attachments"><strong>Anexos e versões</strong>{attachments.filter((file) => file.request_id === row.id).map((file, index) => <article key={file.id}>{file.storage_removed_at ? <span className="status-explainer">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="button-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "Versão anterior" : "Atual"}</a>}<small className="block mt-2">Enviado em {formatDateTime(file.created_at)}</small></article>)}</div>}
+    {(row.status === "open" || row.status === "answered") && <form action={answerCustomerRequest} className="decision-form desk-reply">
+      <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
+      <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={4} required minLength={2} maxLength={2000} placeholder="Escreva a resposta. Ela chega ao cliente pelo app e por WhatsApp ou e-mail." /></div>
+      <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Respondendo…">Responder</PendingSubmit><PendingSubmit className="button-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</PendingSubmit></div>
+    </form>}
+    <CustomerRequestHistory events={history[row.id]?.items ?? []} total={history[row.id]?.count ?? 0} open={focusedHistory === row.id}>
+      <ListPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={eventPage => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#detalhe`} label={`Histórico do pedido de ${row.customer_name}`} olderLabel="Mais antigas" newerLabel="Mais recentes" />
+    </CustomerRequestHistory>
+    <div className="desk-detail-foot"><span className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</span><ProtocolTaskLinks kind="atendimento" id={row.id}/>
+      <ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
+  </section>;
+  return <div className="page-content desk-page">
+    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Atendimento ao cliente</h1><p>Pedidos feitos pelos clientes no app: renegociação, segunda via, dados e dúvidas. A resposta chega pelo app, WhatsApp e e-mail.</p></div></div>
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
     {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "salvar" ? "Não foi possível salvar a resposta. O pedido pode já ter sido encerrado; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
-    <form method="get" className="search-form" role="search">
-      <input type="hidden" name="filtro" value={filter} />
-      <label className="screen-reader-only" htmlFor="request-search">Buscar por nome, CPF, loja ou protocolo</label><input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
-      <label className="screen-reader-only" htmlFor="request-store">Filtrar por loja</label><select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-      <button className="button-secondary" type="submit">Buscar</button>
-    </form>
-    <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando resposta", href: listHref(1, "abertos") }, { key: "respondidos", label: "Respondidos", href: listHref(1, "respondidos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "nao-reconhece", label: "Não reconhece a compra", href: listHref(1, "nao-reconhece") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
     {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
-    {selected && !result?.items.some(item=>item.id===selected.id) && <p className="info-banner">Atendimento aberto pelo protocolo, fora desta página ou filtro. A contagem se refere à lista filtrada.</p>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
-    {!error && rows.length === 0 && <p className="empty-state">{filter === "abertos" ? "Nenhum pedido esperando resposta." : "Nenhum pedido neste filtro."}</p>}
-    {!error && <p className="form-microcopy">{result?.count ?? 0} pedido(s) neste filtro.</p>}
-    <div className="grid gap-3">{rows.map((row) => <section id={`pedido-${row.id}`} style={{ scrollMarginTop: 110 }} key={row.id} className={`detail-card ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div><h2><Headset size={15} className="mr-1 inline" />{KINDS[row.kind] ?? row.kind} · {row.customer_name}</h2>
-        <p className="mt-1 text-[11px] text-muted">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""} · <Link className="table-link" href={`/operador/cpf/${row.cpf}`}>ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) ? <> · <Link className="table-link" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>venda</Link></> : null}</p></div>
-        <span className="inline-actions !gap-1">{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{row.status === "open" ? "Aguardando" : row.status === "answered" ? "Respondido" : "Encerrado"}</span></span></div>
-      <p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</p><ProtocolTaskLinks kind="atendimento" id={row.id}/><p className="decision-reason mt-2">{row.message}</p>
-      {structuredIds.has(row.id) && <p className="mt-3"><Link className="button-secondary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta estruturada e decisão</Link></p>}
-      {attachments.filter((file) => file.request_id === row.id).length > 0 && <div className="request-attachments"><strong>Anexos e versões</strong>{attachments.filter((file) => file.request_id === row.id).map((file, index) => <article key={file.id}>{file.storage_removed_at ? <span className="status-explainer">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="button-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "Versão anterior" : "Atual"}</a>}<small className="block mt-2">Enviado em {formatDateTime(file.created_at)}</small></article>)}</div>}
-      {row.response && <p className="status-explainer"><strong>Resposta ({formatDateTime(row.responded_at!)}):</strong> {row.response}</p>}
-      <CustomerRequestHistory events={history[row.id]?.items ?? []} total={history[row.id]?.count ?? 0} open={focusedHistory === row.id}>
-        <ListPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={eventPage => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#pedido-${row.id}`} label={`Histórico do pedido de ${row.customer_name}`} olderLabel="Mais antigas" newerLabel="Mais recentes" />
-      </CustomerRequestHistory>
-      {(row.status === "open" || row.status === "answered") && <form action={answerCustomerRequest} className="decision-form mt-2">
-        <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
-        <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={2} required minLength={2} maxLength={2000} /></div>
-        <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Respondendo…">Responder</PendingSubmit><PendingSubmit className="button-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</PendingSubmit></div>
-      </form>}
-      <div className="mt-3"><ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
-    </section>)}</div>
-    {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
+    <div className="desk">
+      <aside className="desk-list" aria-label="Pedidos">
+        <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando", href: listHref(1, "abertos") }, { key: "respondidos", label: "Respondidos", href: listHref(1, "respondidos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "nao-reconhece", label: "Não reconhece", href: listHref(1, "nao-reconhece") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
+        <form method="get" className="desk-search" role="search">
+          <input type="hidden" name="filtro" value={filter} />
+          <label className="screen-reader-only" htmlFor="request-search">Buscar por nome, CPF, loja ou protocolo</label><input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
+          <label className="screen-reader-only" htmlFor="request-store">Filtrar por loja</label><select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+          <button className="button-secondary" type="submit">Buscar</button>
+        </form>
+        <p className="desk-count">{result?.count ?? 0} pedido(s) neste filtro</p>
+        {!error && rows.length === 0 ? <div className="desk-empty"><Headset size={26} aria-hidden="true" /><strong>{filter === "abertos" ? "Ninguém esperando resposta" : "Nenhum pedido neste filtro"}</strong><span>Quando um cliente pedir ajuda pelo app, o pedido aparece aqui.</span></div>
+          : <ul className="desk-items">{rows.map((row) => <li key={row.id}><Link href={openHref(row.id)} aria-current={active?.id === row.id ? "true" : undefined} className={`desk-item is-${row.status}${row.kind === "nao_reconheco" ? " is-alert" : ""}`}>
+            <span className="desk-avatar" aria-hidden="true">{row.customer_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?"}</span>
+            <span className="desk-item-copy"><strong>{row.customer_name}</strong><small>{KINDS[row.kind] ?? row.kind}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</small><em>{row.message}</em></span>
+            <span className="desk-item-meta"><time dateTime={row.created_at}>{waitLabel(row.created_at)}</time><i>{statusLabel(row.status)}</i></span>
+          </Link></li>)}</ul>}
+        {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
+      </aside>
+      <div className="desk-main">{active ? detail(active) : <div className="desk-placeholder"><Headset size={34} aria-hidden="true" /><h2>Escolha um pedido</h2><p>O pedido aberto mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p></div>}</div>
+    </div>
   </div>;
 }
