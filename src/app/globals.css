@@ -964,7 +964,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .month-bars-plot { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 18px; border-bottom: 1px solid var(--line); }
 .month-bar { position: relative; display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; outline: 0; }
 .month-bar-fill { width: min(100%, 26px); border-radius: 4px 4px 0 0; background: var(--brand); transition: opacity .15s ease; }
-.month-bar small { position: absolute; bottom: -18px; color: var(--muted); font-size: 11px; text-transform: capitalize; white-space: nowrap; }
+.month-bar small { position: absolute; bottom: -18px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .month-bar-label { margin-bottom: 3px; color: var(--ink); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .month-bar-tip { position: absolute; bottom: calc(100% + 2px); z-index: 2; display: none; padding: 4px 7px; border-radius: 6px; background: #171717; color: #fff; font-size: 11px; white-space: nowrap; }
 .month-bar:hover .month-bar-tip, .month-bar:focus-visible .month-bar-tip { display: block; }
@@ -1344,7 +1344,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 /* Receivables */
 .receivable-list { display: grid; gap: 4px; margin: 0; padding: 0 16px 16px; list-style: none; }
 .receivable-list li { display: grid; grid-template-columns: 140px 1fr 130px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.receivable-month { font-size: 13px; font-weight: 650; text-transform: capitalize; }
+.receivable-month { font-size: 13px; font-weight: 650; }
 .receivable-bar { height: 10px; border-radius: 999px; background: #f1f1f1; overflow: hidden; }
 .receivable-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #878787, var(--brand)); }
 .receivable-value { display: grid; text-align: right; }
@@ -1689,7 +1689,7 @@ html[data-theme="contrast"] .capp-hero { background: #000; color: #fff; }
 .capp-attach label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
 .capp-month-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
 .capp-month-bars > div { flex: 1; display: grid; grid-template-rows: 1fr auto; align-items: end; height: 100%; text-align: center; }
-.capp-month-bars span { display: block; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #1fb26b, #168653); }
+.capp-month-bars > div > span { display: block; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #1fb26b, #168653); }
 .capp-month-bars small { font-size: 11px; color: var(--c-muted, #727272); }
 .terms-card, .nps-card { display: grid; gap: 8px; border-color: #d1d1d1; }
 .terms-card p { margin: 0; font-size: 13px; line-height: 1.5; }
@@ -1946,3 +1946,8 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
   cursor: pointer;
 }
 :root :is(.form-field, .search-form, .audit-filters, .payout-filters, .capp-form, .store-filter-field) select:disabled { cursor: not-allowed; }
+.capp-month-bars small { display: grid; gap: 1px; }
+.capp-month-value { display: block; font-size: 10px; font-weight: 600; color: var(--c-ink, #111); white-space: nowrap; }
+/* Capitalize only the first letter of dates ("Novembro de 2026", not "Novembro De 2026"). */
+.month-bar small::first-letter, .receivable-month::first-letter { text-transform: uppercase; }
+.capp-pill { white-space: nowrap; }

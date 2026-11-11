@@ -173,7 +173,7 @@ html[data-theme="contrast"] .capp .capp-home-hero-cta { background: #ff0; color:
 .capp .capp-section-head { align-items: center; gap: 12px; }
 .capp .capp-section-head h2 { font-size: var(--c-text-lg); letter-spacing: -.025em; font-weight: 700; }
 .capp .capp-section-head > a { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; flex: none; font-size: var(--c-text-xs); font-weight: 600; }
-.capp .capp-month-label { margin-top: 3px; text-transform: capitalize; font-size: var(--c-text-xs); }
+.capp .capp-month-label { margin-top: 3px; font-size: var(--c-text-xs); }
 .capp .capp-month-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .capp .capp-month-summary > a { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 13px 10px; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); text-decoration: none; color: var(--c-ink); }
 .capp .capp-month-summary small { color: var(--c-muted); font-size: var(--c-text-xs); line-height: 1.4; }
@@ -310,3 +310,4 @@ html[data-theme="contrast"] .capp .capp-home-hero-cta { color: #000; background:
 .capp[data-font="large"] .capp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .capp[data-font="large"] .capp-section-head { flex-wrap: wrap; }
 .capp[data-font="large"] .capp-nav a { padding-inline: 2px; }
+.capp .capp-month-label::first-letter { text-transform: uppercase; }

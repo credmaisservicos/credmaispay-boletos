@@ -26,7 +26,7 @@ export default async function CustomerFinancePage() {
     <section className="capp-card">
       <h2 className="capp-form-title">Parcelas dos próximos 6 meses</h2>
       <p className="capp-muted">Quanto do seu orçamento já está comprometido em cada mês.</p>
-      <div className="capp-month-bars" role="list" aria-label="Parcelas por mês">{totals.map(([month, cents]) => <div key={month} role="listitem"><span aria-hidden style={{ height: `${cents ? Math.max(4, Math.round(cents / max * 100)) : 0}%` }} /><small><span className="sr-only">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`))}: <span className="sensitive-value">{formatCents(cents)}</span></span><span aria-hidden>{month.slice(5)}/{month.slice(2, 4)}</span></small></div>)}</div>
+      <div className="capp-month-bars" role="list" aria-label="Parcelas por mês">{totals.map(([month, cents]) => <div key={month} role="listitem"><span aria-hidden style={{ height: `${cents ? Math.max(4, Math.round(cents / max * 100)) : 0}%` }} /><small><span className="sr-only">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`))}: <span className="sensitive-value">{formatCents(cents)}</span></span><span aria-hidden>{month.slice(5)}/{month.slice(2, 4)}</span><b aria-hidden className="capp-month-value sensitive-value">R$ {Math.round(cents / 100).toLocaleString("pt-BR")}</b></small></div>)}</div>
     </section>
     <BudgetCalculator installmentsCents={monthly} />
     <section className="capp-card">

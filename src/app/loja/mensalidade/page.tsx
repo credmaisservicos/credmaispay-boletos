@@ -50,7 +50,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
 
     {!error && (fees ?? []).length > 0 && <section className="detail-card mb-3" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
       <ol className="fee-months">{[...(fees ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(-12).map((fee) => { const state = fee.status === "paid" ? "is-paid" : fee.due_on < today ? "is-late" : "is-open"; return <li key={fee.id} className={state} title={`${formatCents(Number(fee.amount_cents))} · vence ${formatDay(fee.due_on)}`}>
-        <small>{fee.kind === "setup" ? "Adesão" : new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${(fee.reference_month ?? fee.due_on).slice(0, 7)}-01T00:00:00Z`))}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
+        <small>{fee.kind === "setup" ? "Adesão" : `${(fee.reference_month ?? fee.due_on).slice(5, 7)}/${(fee.reference_month ?? fee.due_on).slice(2, 4)}`}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
       </li>; })}</ol>
     </section>}
     {open.length === 0 && !error && <section className="detail-card mb-3"><p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem a taxa de adesão e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p></section>}

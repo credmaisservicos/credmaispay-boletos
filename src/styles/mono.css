@@ -1712,3 +1712,10 @@ html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
 .journey-matrix tbody th[scope="row"] { border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px; }
 .routine-info summary { color: var(--muted); font-size: 11.5px; cursor: pointer; }
 .routine-info small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+
+/* Store report hours: the whole day fits the card (every other hour labelled). */
+html:root .store-shell .store-reports .hour-bars { width: auto; min-width: 0; gap: 3px; }
+html:root .store-shell .store-reports .hour-bars > div { flex: 1 1 0; min-width: 0; }
+html:root .store-shell .store-reports .hour-bars span { background: var(--chart-1); }
+html:root .store-shell .store-reports .hour-bars small { font-size: 10px; }
+html:root .store-shell .store-reports .hour-bars > div:nth-child(even) small { visibility: hidden; }

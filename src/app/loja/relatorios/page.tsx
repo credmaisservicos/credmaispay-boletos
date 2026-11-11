@@ -41,7 +41,8 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const now = health?.periods.find(period => Number(period.offset) === 0);
   const before = health?.periods.find(period => Number(period.offset) === 1);
   const delinquency = health && Number(health.open_cents) ? Number(health.overdue_cents) / Number(health.open_cents) : 0;
-  const hours = insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const).sort((a, b) => a[0] - b[0]) : [];
+  const byHour = new Map(insights ? Object.entries(insights.by_hour).map(([hour, count]) => [Number(hour), Number(count)] as const) : []);
+  const hours = byHour.size ? [...new Set([...Array.from({ length: 16 }, (_, index) => index + 7), ...byHour.keys()])].sort((a, b) => a - b).map((hour) => [hour, byHour.get(hour) ?? 0] as const) : [];
   const maxHour = Math.max(1, ...hours.map(([, count]) => count));
   const products = [...(insights?.top_products ?? [])].sort((a, b) => Number(b.count) - Number(a.count) || Number(b.cents) - Number(a.cents));
   const reasons = [...(bench?.refusal_reasons ?? [])].sort((a, b) => Number(b.count) - Number(a.count));
@@ -61,7 +62,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
 
     <section className="store-report-section" id="carteira"><div><h2>Carteira hoje</h2><p>Posição de {formatDay(todayInBrazil())}. Estes números não dependem do filtro de período.</p></div>
       {!health ? <ErrorNote retry>Não foi possível consultar a carteira atual.</ErrorNote> : <div className="health-grid">
-        <article className="health-card"><RingChart title="Vencido sobre o aberto" share={Number(health.open_cents) > 0 ? Math.min(1, Number(health.overdue_cents) / Number(health.open_cents)) : 0} center={Number(health.open_cents) > 0 ? pct(delinquency) : "0%"} centerLabel="vencido" rows={[{ label: "Em aberto", display: formatCents(Number(health.open_cents)), tone: "hollow" }, { label: "Vencido", display: formatCents(Number(health.overdue_cents)), tone: "bad" }]} /></article>
+        <article className="health-card"><RingChart title="Vencido sobre o aberto" share={Number(health.open_cents) > 0 ? Math.min(1, Number(health.overdue_cents) / Number(health.open_cents)) : 0} center={Number(health.open_cents) > 0 ? pct(delinquency) : "0%"} centerLabel="vencido" rows={[{ label: "Vencido", display: formatCents(Number(health.overdue_cents)), tone: "solid" }, { label: "Em aberto", display: formatCents(Number(health.open_cents)), tone: "hollow" }]} /></article>
         <article className={`health-card ${delinquency > 0.1 ? "is-bad" : ""}`}><span><AlertTriangle size={16} aria-hidden="true" /> Inadimplência</span><strong>{Number(health.open_cents) > 0 ? pct(delinquency) : "—"}</strong><small>{Number(health.open_cents) > 0 ? `${formatCents(Number(health.overdue_cents))} vencido de ${formatCents(Number(health.open_cents))} em aberto` : "Nenhuma parcela em aberto para calcular a proporção."}</small>{Number(health.overdue_cents) > 0 && <Link className="button-secondary" href="/loja/clientes?filtro=atraso">Ver clientes em atraso</Link>}</article>
         <article className="health-card"><span><Users size={16} aria-hidden="true" /> Clientes com atraso</span><strong>{health.late_customers}</strong><small>A cobrança dos clientes é feita pela CredMaisPay.</small>{Number(health.late_customers) > 0 && <Link className="button-secondary" href="/loja/clientes?filtro=atraso">Ver quem são</Link>}</article>
       </div>}
