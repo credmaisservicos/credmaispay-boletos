@@ -105,7 +105,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <div className="form-field"><label htmlFor="staff-profile">O que a pessoa pode fazer</label><select id="staff-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
           <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
         </form>
-        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê repasses nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
+        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê antecipações nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
         <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
       </section>
 

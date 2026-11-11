@@ -55,7 +55,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   return <div className="page-content store-list-page store-payouts">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Antecipações</h1><p>A cada venda concluída (contrato aceito e entrada paga), a CredMaisPay antecipa à loja o valor da venda menos 5%, por Pix, em até 24 horas.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/recebiveis">Ver próximos meses</Link></div></div>
-    {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. Os repasses ficam aguardando até o cadastro.</div>}
+    {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. As antecipações ficam aguardando até o cadastro.</div>}
     <section className="payout-hero" aria-label="Resumo de todas as antecipações">
       <div className="payout-hero-main"><small><Clock3 size={14} aria-hidden /> Liberado, aguardando envio</small><strong>{summaryError ? "—" : formatCents(total(["pending", "processing"]))}</strong><span>{summaryError ? "Consulta indisponível" : `${count(["pending", "processing"])} a receber em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</span></div>
       <div><small><CheckCircle2 size={14} aria-hidden /> Já repassado</small><strong>{summaryError ? "—" : formatCents(total(["completed"]))}</strong><span>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</span></div>
@@ -63,7 +63,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </section>
 
     <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de repasses</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} repasse(s) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+      <div className="panel-header"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} antecipação(ões) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
       <nav className="chip-row px-4" aria-label="Períodos">
         <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="filter-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
@@ -82,11 +82,11 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       {filters.from && filters.to && filters.from > filters.to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}
       <p className="payout-export-context">CSV: {filters.from || filters.to ? `gerados de ${filters.from ?? "qualquer data"} até ${filters.to ?? "qualquer data"}` : "todos os períodos"} · {filters.status.label} · {filters.source.label}{rawQuery ? ` · busca: “${rawQuery}”` : ""}. Até 10.000 registros.</p>
-      {(error || summaryError || storeError) && <ErrorNote retry>{"Alguns dados dos repasses não puderam ser consultados. Tente novamente."}</ErrorNote>}
+      {(error || summaryError || storeError) && <ErrorNote retry>{"Alguns dados das antecipações não puderam ser consultados. Tente novamente."}</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
-        ? <div className="empty-state"><p>Nenhum repasse neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todos os repasses</Link></div>
-        : <div className="empty-state"><p>Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela, e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona o repasse</Link></div>)}
-      {payouts.length > 0 && <ul className="store-financial-cards" aria-label="Repasses no filtro">{payouts.map((payout) => {
+        ? <div className="empty-state"><p>Nenhuma antecipação neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todas as antecipações</Link></div>
+        : <div className="empty-state"><p>Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga), e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona a antecipação</Link></div>)}
+      {payouts.length > 0 && <ul className="store-financial-cards" aria-label="Antecipações no filtro">{payouts.map((payout) => {
         const sale = sales.get(payout.sale_id);
         const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
         return <li key={payout.id}>
@@ -94,7 +94,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           <p>Gerado em {formatDateTime(payout.created_at)}</p>
-          <details><summary className="disclosure-button">Detalhes do repasse</summary><dl>
+          <details><summary className="disclosure-button">Detalhes da antecipação</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
             <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
@@ -122,14 +122,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         })}</tbody>
       </table></div>}
     </section>
-    {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => link({ pagina: String(next) })} label="Páginas dos repasses" />}
+    {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => link({ pagina: String(next) })} label="Páginas das antecipações" />}
     <div className="settings-columns mt-3">
       <section className="panel">
-        <div className="panel-header"><div><h2>Por cliente</h2><p>Os 10 clientes que mais geraram repasse no filtro acima</p></div></div>
-        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <p className="empty-state">Nenhum repasse.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
+        <div className="panel-header"><div><h2>Por cliente</h2><p>Os 10 clientes que mais geraram antecipação no filtro acima</p></div></div>
+        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <p className="empty-state">Nenhuma antecipação.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
       </section>
     </div>
-    <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto, descontada proporcionalmente em cada repasse. A loja recebe a entrada e o valor da venda sem acréscimo, menos a comissão, conforme o cliente paga. “Liberado, aguardando envio” é o que o cliente já pagou e a CredMaisPay ainda vai enviar para a sua conta.</p>
+    <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto. A cada venda concluída, a loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 horas; a cobrança das parcelas fica com a CredMaisPay. “Liberado, aguardando envio” é o que já foi aprovado e a CredMaisPay ainda vai enviar para a sua conta.</p>
   </div>;
 }
 

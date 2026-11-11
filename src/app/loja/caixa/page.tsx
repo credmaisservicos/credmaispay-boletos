@@ -44,7 +44,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
     </section>
     {(error || !cash) && <ErrorNote retry>Não foi possível calcular o caixa deste dia. Exportação e impressão ficam disponíveis quando os valores carregarem.</ErrorNote>}
     {!error && cash && <>
-      <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Repasses</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
+      <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Antecipações</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
       <section className="cash-slip" aria-label="Resumo do dia">
         <header><strong>Caixa do crediário</strong><span>{formatDay(day)}{isToday ? " · parcial" : ""}</span></header>
         <dl>
@@ -56,7 +56,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           <div className="is-sub"><dt>Geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div>
         </dl>
       </section>
-      <p className="page-footnote">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay; repasses são os valores líquidos da loja. Nenhum dos dois é o dinheiro do caixa físico.{isToday && " Os números de hoje ainda podem mudar."}</p>
+      <p className="page-footnote">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay; antecipações são os valores líquidos da loja. Nenhum dos dois é o dinheiro do caixa físico.{isToday && " Os números de hoje ainda podem mudar."}</p>
 
       <section className="panel" id="recebimentos">
         <div className="panel-header"><div><h2>Recebimentos por forma</h2><p>Pagamentos dos clientes registrados neste dia. A baixa manual é o pagamento que a CredMaisPay registrou à mão, fora do banco.</p></div></div>
@@ -67,7 +67,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       </section>
 
       <section className="panel" id="repasses">
-        <div className="panel-header"><div><h2>Repasses para a loja</h2><p>Valor líquido, já descontada a comissão da CredMaisPay.</p></div></div>
+        <div className="panel-header"><div><h2>Antecipações para a loja</h2><p>Valor líquido, já descontada a comissão da CredMaisPay.</p></div></div>
         <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards">
           <thead><tr><th>Situação</th><th>Quantidade</th><th>Valor</th></tr></thead>
           <tbody>

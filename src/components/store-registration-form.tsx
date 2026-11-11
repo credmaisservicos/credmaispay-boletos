@@ -268,7 +268,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
       </div>
     </section>
     {selfService && <section className="detail-card" hidden={hiddenUnless("recebimento")}>
-      <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe os repasses</h2><p>Opcional. Informe a chave Pix da própria loja (ou do titular) para receber as entradas e as parcelas pagas. A CredMaisPay confere antes de liberar; se preferir, deixe em branco e combine depois.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe as antecipações</h2><p>Opcional. Informe a chave Pix da própria loja (ou do titular) para receber as entradas e as parcelas pagas. A CredMaisPay confere antes de liberar; se preferir, deixe em branco e combine depois.</p></div></div>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="reg-payout_pix_key_type">Tipo da chave Pix</label>
           <select id="reg-payout_pix_key_type" name="payout_pix_key_type" defaultValue={values.payout_pix_key_type ?? ""} aria-invalid={pixError("payout_pix_key_type") ? true : undefined} aria-describedby={pixError("payout_pix_key_type") ? "reg-payout_pix_key_type-error" : undefined}><option value="">Sem chave por enquanto</option>{Object.entries(PIX_KEY_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>

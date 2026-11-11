@@ -212,7 +212,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <Metric label="Em análise" value={inReview.error ? "—" : inReview.count ?? 0} note="Na fila da CredMaisPay" icon={<Clock3 size={18} />} href="/loja/solicitacoes?filtro=andamento" />
         <Metric label="Esperando na loja" value={summaryUnavailable ? "—" : waitingNow} note="Aguardando a análise agora" icon={<Hourglass size={18} />} accent={!summaryUnavailable && waitingNow > 0} href="/loja/solicitacoes?filtro=andamento&loja=1" />
         {seesMoney
-          ? <Metric label="A receber de repasse" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Ainda não concluído" icon={<Banknote size={18} />} href="/loja/repasses" trend={summaryUnavailable ? undefined : paidByMonth.map((row) => row.value)} />
+          ? <Metric label="A receber de antecipação" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Ainda não concluído" icon={<Banknote size={18} />} href="/loja/repasses" trend={summaryUnavailable ? undefined : paidByMonth.map((row) => row.value)} />
           : <Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} />}
       </div>
     </section>
@@ -233,17 +233,17 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div className="store-counter-links"><Link className="table-link" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {counterRequest.protocol} <ArrowRight size={14} aria-hidden /></Link><Link className="table-link" href="/loja/solicitacoes?filtro=andamento&loja=1">Ver atendimentos <ArrowRight size={14} aria-hidden /></Link></div>
       </div> : <><p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum cliente aguardando nas solicitações recentes.</p><Link className="table-link" href="/loja/solicitacoes?filtro=andamento&loja=1">Ver atendimentos <ArrowRight size={14} aria-hidden /></Link></>}
     </section>
-    {seesMoney && <section className="store-payout-overview" aria-labelledby="store-payout-overview-title"><div className="panel-header"><h2 id="store-payout-overview-title">Repasses a receber</h2><span className="store-dashboard-period">Gerados, ainda não concluídos</span></div>
-      {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo dos repasses.</ErrorNote> : <><strong className="store-payout-overview-value">{formatCents(toReceive)}</strong>
+    {seesMoney && <section className="store-payout-overview" aria-labelledby="store-payout-overview-title"><div className="panel-header"><h2 id="store-payout-overview-title">Antecipações a receber</h2><span className="store-dashboard-period">Gerados, ainda não concluídos</span></div>
+      {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo das antecipações.</ErrorNote> : <><strong className="store-payout-overview-value">{formatCents(toReceive)}</strong>
         {toReceive > 0 && <div className="store-payout-stack" aria-hidden="true">{payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} data-tip={`${part.label}\n${formatCents(part.cents)}`} />)}</div>}
         <dl className="store-payout-breakdown">{payoutParts.map((part) => <div key={part.label}><dt className={`cx-tag${part.tone}`}>{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl></>}
-      <Link href="/loja/repasses" className="table-link">Conferir repasses <ArrowRight size={14} aria-hidden /></Link>
+      <Link href="/loja/repasses" className="table-link">Conferir antecipações <ArrowRight size={14} aria-hidden /></Link>
     </section>}
     <section id="resultados" className="store-dashboard-section" aria-labelledby="store-evolution">
       <div className="store-dashboard-section-heading"><h2 id="store-evolution">Vendas por mês</h2><span className="store-dashboard-period">{summaryUnavailable ? chartPeriod : `${formatCents(monthSoldCents)} neste mês`}</span></div>
       {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <div className="store-dashboard-charts">
         <div className="panel store-dashboard-chart"><MonthBars title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>
-        {seesMoney && <details className="store-dashboard-more store-dashboard-payout-history"><summary>Evolução dos repasses <span>Valores gerados em 6 meses</span></summary><div className="store-dashboard-chart"><LineChart title="Repasses gerados" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div></details>}
+        {seesMoney && <details className="store-dashboard-more store-dashboard-payout-history"><summary>Evolução das antecipações <span>Valores gerados em 6 meses</span></summary><div className="store-dashboard-chart"><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div></details>}
       </div>}
       {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="page-footnote store-dashboard-analysis">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
     </section>
@@ -290,10 +290,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
     <section className="store-dashboard-extras" aria-labelledby="store-extras-title">
       <h2 id="store-extras-title">Mais da loja</h2>
-      {seesMoney && <details className="store-dashboard-more store-dashboard-recent-payouts" open={Boolean(recentPayouts.error)}><summary>Repasses recentes <span>Últimos 6 registros da loja</span></summary><section className="panel" aria-labelledby="store-recent-payouts">
-        <div className="panel-header"><div><h2 id="store-recent-payouts">Repasses recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
-        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar os repasses.</ErrorNote>}
-        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum repasse ainda. Eles aparecem quando o cliente paga a entrada ou uma parcela.</p>}
+      {seesMoney && <details className="store-dashboard-more store-dashboard-recent-payouts" open={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros da loja</span></summary><section className="panel" aria-labelledby="store-recent-payouts">
+        <div className="panel-header"><div><h2 id="store-recent-payouts">Antecipações recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
+        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
+        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga).</p>}
         {payouts.length > 0 && <ul className="store-dashboard-payouts">{payouts.map((payout) => {
           const sale = saleContexts.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
@@ -303,13 +303,13 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
             <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
           </li>;
         })}</ul>}
-        <Link href="/loja/repasses" className="panel-more">Ver todos os repasses <ArrowRight size={15} aria-hidden /></Link>
+        <Link href="/loja/repasses" className="panel-more">Ver todas as antecipações <ArrowRight size={15} aria-hidden /></Link>
       </section></details>}
       <details className="store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
         <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
         {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
         <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
-        {seesMoney && <><div><dt>Repasses gerados hoje · exceto cancelados</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount} repasse(s)`}</dd></div><div><dt>Repasses concluídos · todo o histórico</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
+        {seesMoney && <><div><dt>Antecipações geradas hoje · exceto canceladas</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount} antecipação(ões)`}</dd></div><div><dt>Antecipações concluídas · todo o histórico</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
       </dl></details>
       {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="store-dashboard-row"><span>Meta do mês <small>{formatCents(Number(storeGoal.done_cents))} de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</small></span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span><ArrowRight size={15} aria-hidden /></Link>}
       {canSell && <details className="store-dashboard-more store-dashboard-commercial"><summary>Contatos para acompanhar <span>Orçamentos, retornos e novos interesses</span></summary><StoreCommercialAlerts /></details>}

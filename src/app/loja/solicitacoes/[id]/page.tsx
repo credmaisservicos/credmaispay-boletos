@@ -1,3 +1,4 @@
+import { maskPhone } from "@/lib/ui/masks";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import { ActionMenu } from "@/components/action-menu";
 import { Suspense } from "react";
@@ -229,7 +230,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     <div className="mb-3">
         {canSell && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
           <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
-          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), em repasses conforme o cliente paga a entrada e as parcelas.</p>}
+          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), antecipados por Pix em até 24 horas depois que a venda é concluída.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
             <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
@@ -276,7 +277,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {sale && <section className="detail-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-[11px] text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} ao longo dos pagamentos, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
+            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-[11px] text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} como antecipação, em até 24 horas após a venda concluída, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={14} /> Abrir carnê</Link>
           </div>
           {(() => {
@@ -315,7 +316,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <h2>Dados do cliente</h2><p>Informações enviadas pela equipe da loja.</p>
           <div className="detail-data-grid">
             <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
-            <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
+            <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
             <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
             <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
             <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="Renda mensal informada" value={customer.monthly_income_cents == null ? "—" : formatCents(customer.monthly_income_cents)} />

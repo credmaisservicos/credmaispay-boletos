@@ -787,7 +787,7 @@ html:root :is(.status-steps li, .document-meta, .panel-footer, .sidebar-group-la
 html:root .page-heading .eyebrow .row-subtle-link { display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: 0; cursor: pointer; }
 html:root .documents-list-light { gap: 0; }
 html:root .documents-list-light .document-link { justify-content: space-between; min-height: 44px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-html:root .documents-list-light .document-link:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+html:root .documents-list-light .document-link:hover { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- New request: one step rule (as the mockup's counter steps), one step on screen at a time ---------- */
 html:root .store-shell .application-journey { padding: 0 0 8px; border-top: 0; }
