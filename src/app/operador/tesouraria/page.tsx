@@ -13,6 +13,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const { client } = await requireOperatorPermission("finance");
   const params = await searchParams;
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : todayInBrazil().slice(0, 7);
+  const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
   const [{ data, error }, balance] = await Promise.all([client.rpc("operator_treasury_summary", { p_month: `${month}-01` }), readOperatorBalance()]);
   const summary = data as Treasury | null;
   const committed = summary ? Number(summary.committed_payouts_cents) + Number(summary.expenses_planned_cents) : 0;
@@ -26,7 +27,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
     </div>
     {error || !summary ? <ErrorNote>Não foi possível consultar os registros internos.</ErrorNote> : <>
       <div className="closing-band">
-        <section className="panel"><SegmentBar title={`Recebimentos de ${month}`} caption={`${formatCents(Number(summary.received_cents))} brutos registrados em produção`} parts={[
+        <section className="panel"><SegmentBar title={`Recebimentos de ${monthLabel}`} caption={`${formatCents(Number(summary.received_cents))} brutos registrados em produção`} parts={[
           { label: "Líquido para a CredMaisPay", value: Number(summary.net_cents), display: formatCents(Number(summary.net_cents)), color: "var(--chart-2)" },
           { label: "Tarifas dos recebimentos", value: Number(summary.receipt_fees_cents), display: formatCents(Number(summary.receipt_fees_cents)), color: "var(--chart-3)" },
         ]} /><p className="form-microcopy">Tarifas de transferências do mês: {formatCents(Number(summary.transfer_fees_cents))} · total de tarifas: {formatCents(Number(summary.fees_cents))}.</p></section>
@@ -38,7 +39,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
       <section aria-labelledby="commitments"><div className="watch-head"><h2 id="commitments">Compromissos e projeções</h2><span>Posição atual; despesas pela competência escolhida</span></div>
         <ul className="commit-grid">
           <li><Link href="/operador/repasses"><small>Antecipações a enviar</small><strong>{formatCents(Number(summary.committed_payouts_cents))}</strong><span>A aprovar, na fila, enviando ou com falha</span></Link></li>
-          <li><Link href={`/operador/custos?mes=${month}`}><small>Despesas previstas de {month}</small><strong>{formatCents(Number(summary.expenses_planned_cents))}</strong><span>Lançadas em Custos como previstas</span></Link></li>
+          <li><Link href={`/operador/custos?mes=${month}`}><small>Despesas previstas de {monthLabel}</small><strong>{formatCents(Number(summary.expenses_planned_cents))}</strong><span>Lançadas em Custos como previstas</span></Link></li>
           <li className="is-in"><Link href="/operador/cobrancas"><small>Cobranças a receber</small><strong>{formatCents(Number(summary.charges_cents))}</strong><span>Criadas no Asaas sem recebimento registrado</span></Link></li>
         </ul>
         <p className="form-microcopy">Cobranças são projeção e podem exigir conciliação. Tarifas e despesas são da CredMaisPay e não reduzem a antecipação da loja.</p>

@@ -1707,3 +1707,8 @@ html:root .agenda-card { box-shadow: inset 4px 0 0 var(--tone); }
 .fee-months .is-paid { --tone: var(--chart-2); }
 .fee-months .is-late { --tone: var(--bad); }
 .fee-months .is-open { --tone: var(--chart-3); }
+
+/* QA fixes: row headers in the journey matrix look like cells; routine details folded. */
+.journey-matrix tbody th[scope="row"] { border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px; }
+.routine-info summary { color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.routine-info small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }

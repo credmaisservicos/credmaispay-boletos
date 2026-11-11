@@ -49,10 +49,12 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     {rows.length > 0 && (() => {
       const maxSales = Math.max(1, ...rows.map((row) => Number(row.sales_cents_now)));
       const maxLate = Math.max(.2, ...rows.map((row) => row.overdue));
+      const seen = new Map<string, number>();
+      const spot = (row: (typeof rows)[number]) => { const left = 8 + Number(row.sales_cents_now) / maxSales * 84, bottom = 16 + Math.min(1, row.overdue / maxLate) * 70; const key = `${Math.round(left / 4)}:${Math.round(bottom / 4)}`; const index = seen.get(key) ?? 0; seen.set(key, index + 1); return { left, bottom: bottom + index * 9 }; };
       return <section className="panel risk-matrix" aria-labelledby="risk-title"><div className="panel-header"><div><h2 id="risk-title">Matriz de risco</h2><p>Cada ponto é uma loja: mais à direita vende mais, mais acima atrasa mais ({days} dias).</p></div></div>
         <div className="risk-plot" role="img" aria-label={rows.map((row) => `${row.name}: vendas ${formatCents(Number(row.sales_cents_now))}, inadimplência ${Math.round(row.overdue * 100)}%`).join("; ")}>
           <span className="risk-q is-tl">Atenção<small>pouca venda, muito atraso</small></span><span className="risk-q is-tr">Crescer com cuidado<small>vende bem, atraso alto</small></span><span className="risk-q is-bl">Desenvolver<small>pouca venda, em dia</small></span><span className="risk-q is-br">Estrelas<small>vende bem, em dia</small></span>
-          {rows.map((row) => <Link key={row.store_id} href={`/operador/lojas/${row.store_id}`} className={`risk-dot${row.overdue >= .1 ? " is-bad" : ""}`} style={{ left: `${4 + Number(row.sales_cents_now) / maxSales * 92}%`, bottom: `${4 + Math.min(1, row.overdue / maxLate) * 90}%` }} data-tip={`${row.name}\n${formatCents(Number(row.sales_cents_now))} · ${Math.round(row.overdue * 100)}% vencido`} aria-label={row.name}><span>{row.name}</span></Link>)}
+          {rows.map((row) => <Link key={row.store_id} href={`/operador/lojas/${row.store_id}`} className={`risk-dot${row.overdue >= .1 ? " is-bad" : ""}`} style={(({ left, bottom }) => ({ left: `${left}%`, bottom: `${bottom}%` }))(spot(row))} data-tip={`${row.name}\n${formatCents(Number(row.sales_cents_now))} · ${Math.round(row.overdue * 100)}% vencido`} aria-label={row.name}><span>{row.name}</span></Link>)}
         </div>
         <div className="risk-axes"><span>Menos vendas</span><span>Mais vendas →</span></div>
       </section>;

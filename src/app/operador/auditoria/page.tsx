@@ -4,7 +4,7 @@ import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
-import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatShortDay, todayInBrazil } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { MonthBars } from "@/components/month-bars";
 import { RankBars } from "@/components/charts";
 
@@ -53,7 +53,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   const recentRows = (recent ?? []) as { event_type: string; created_at: string }[];
   const days = Array.from({ length: 14 }, (_, index) => todayInBrazil(index - 13));
-  const perDay = days.map((day) => ({ key: day, label: formatShortDay(day), value: recentRows.filter((row) => dayOf(row.created_at) === day).length, display: "" })).map((point) => ({ ...point, display: `${point.value} evento(s)` }));
+  const perDay = days.map((day) => ({ key: day, label: `${day.slice(8)}/${day.slice(5, 7)}`, value: recentRows.filter((row) => dayOf(row.created_at) === day).length, display: "" })).map((point) => ({ ...point, display: `${point.value} evento(s)` }));
   const perGroup = AUDIT_GROUPS.map((item) => { const types = auditGroupTypes(item.key); return { key: item.key, label: item.label, href: `/operador/auditoria?grupo=${item.key}`, value: recentRows.filter((row) => types.includes(row.event_type)).length }; }).map((row) => ({ ...row, display: String(row.value) })).sort((a, b) => b.value - a.value);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   // Store members (when a store is chosen) and the operator team, so operator actions show an e-mail too.

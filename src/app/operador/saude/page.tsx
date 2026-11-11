@@ -42,7 +42,8 @@ export default async function OperatorHealthPage() {
           <div className="routine-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
           <span className="routine-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div></dl>
-          <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}{info ? ` · ${info.slice(0, 120)}` : ""}</small>
+          <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
+          {info && <details className="routine-info"><summary>Detalhes técnicos</summary><small>{info.slice(0, 300)}</small></details>}
         </li>;
       })}</ul>
     </section>
