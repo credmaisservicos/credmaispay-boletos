@@ -1,3 +1,4 @@
+import { PreapprovalOverview } from "@/components/operator/preapproval-overview";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { revokePreapproval } from "@/app/actions/preapprovals";
@@ -40,6 +41,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Crédito pré-aprovado</h1><p>Ofertas concedidas pela equipe de crédito. A loja e o app do cliente mostram o valor; nada é aprovado sozinho e cada compra passa pela análise normal. Para conceder, abra a ficha do CPF.</p></div></div>
+    <PreapprovalOverview client={client} today={today} />
     {params.preaprovado === "revogado" && <div className="info-banner" role="status">Pré-aprovação revogada.</div>}
     {params.erro === "preaprovado" && <div className="form-error" role="alert">Não foi possível revogar. Atualize a página.</div>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}

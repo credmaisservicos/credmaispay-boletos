@@ -1,3 +1,4 @@
+import { CreditOverview } from "@/components/operator/credit-overview";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -51,6 +52,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       <div><p className="eyebrow">Análise de crédito</p><h1>Todas as solicitações</h1><p>{storeFilter ? `Registros da loja ${storeName ?? ""}.` : "Consulte os registros de todas as lojas."}</p></div>
       {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
     </div>
+    {!storeFilter && <CreditOverview client={client} />}
     <section className="panel">
       <div className="panel-header"><div><h2>Todas as solicitações</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{filtered.length}</span></div>
       <form method="get" className="search-form" role="search">

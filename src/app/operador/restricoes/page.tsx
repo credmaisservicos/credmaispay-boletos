@@ -1,3 +1,4 @@
+import { RestrictionOverview } from "@/components/operator/restriction-overview";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
@@ -46,6 +47,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Restrições internas de CPF</h1><p>CPFs marcados pela equipe de crédito. A análise mostra um aviso; nada é bloqueado automaticamente e a decisão continua humana. As lojas não veem esta lista.</p></div></div>
+    <RestrictionOverview client={client} withOpenApplication={openByCpf.size} />
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}

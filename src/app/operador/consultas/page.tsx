@@ -1,3 +1,5 @@
+import { DonutChart } from "@/components/charts";
+import { MonthBars } from "@/components/month-bars";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { adjustStoreCredit, refreshBureauCatalog } from "@/app/actions/bureau";
@@ -66,6 +68,18 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
       <article className="metric-card"><div className="metric-label"><span>Custo das lojas no provedor</span></div><strong className="metric-value">{formatCents(storeCost)}</strong></article>
       <article className="metric-card metric-accent"><div className="metric-label"><span>Receita (margem)</span></div><strong className="metric-value">{formatCents(charged - storeCost)}</strong></article>
       <article className="metric-card"><div className="metric-label"><span>Custo da análise (CredMaisPay)</span></div><strong className="metric-value">{formatCents(operatorCost)}</strong></article>
+    </div>
+    <div className="overview-grid">
+      <section className="panel"><DonutChart title="Consultas por origem" caption={month} center={String(list.length)} centerLabel="consultas" slices={[
+        { label: "Lojas", value: list.filter((row) => row.source === "store").length, display: String(list.filter((row) => row.source === "store").length), color: "var(--chart-1)" },
+        { label: "Análise de fichas", value: list.filter((row) => row.source === "operator" && row.application_id).length, display: String(list.filter((row) => row.source === "operator" && row.application_id).length), color: "var(--chart-2)" },
+        { label: "Consultas avulsas", value: list.filter((row) => row.source === "operator" && !row.application_id).length, display: String(list.filter((row) => row.source === "operator" && !row.application_id).length), color: "var(--chart-3)" },
+      ]} /></section>
+      <section className="panel"><MonthBars title="Consultas por dia" caption={month} currentKey={null} points={Array.from({ length: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() }, (_, index) => {
+        const key = `${month}-${String(index + 1).padStart(2, "0")}`;
+        const value = list.filter((row) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(row.created_at)) === key).length;
+        return { key, label: String(index + 1), value, display: `${value} consulta(s)` };
+      })} /></section>
     </div>
     <section className="panel mb-3"><div className="panel-header"><div><h2>Consultas do mês</h2><p>{list.length} consulta(s){storeFilter || origin ? " neste filtro; os totais acima são do mês inteiro" : ""}</p></div></div>
       {list.length === 0 ? <p className="empty-state">Nenhuma consulta neste mês.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">

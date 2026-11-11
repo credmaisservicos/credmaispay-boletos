@@ -1,3 +1,4 @@
+import { CreditOverview } from "@/components/operator/credit-overview";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { AlertCircle, ChevronDown, Clock3, Search, ShieldCheck, Store, Trash2, UserCheck } from "lucide-react";
@@ -99,6 +100,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <Metric label="Em análise" value={openCounts["em-analise"]??0} note="assumidas por operador" icon={<UserCheck size={16} />} href={hrefFor("em-analise")} />
       <Metric label="Aguardando a loja" value={openCounts.informacao??0} note="pedido de informação enviado" icon={<AlertCircle size={16} />} href={hrefFor("informacao")} />
     </section>
+    <CreditOverview client={client} metrics={false} />
     <section className="panel">
       <div className="panel-header"><div><h2>Solicitações abertas</h2><p>Atualiza sozinha quando uma loja envia ou complementa uma solicitação</p></div><span className="count-pill">{(result?.count??0)}</span></div>
       <form method="get" className="search-form" role="search">

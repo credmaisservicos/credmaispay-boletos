@@ -1,3 +1,4 @@
+import { CreditOverview } from "@/components/operator/credit-overview";
 import Link from "next/link";
 import { AnalysisShortcuts } from "@/components/operator/analysis-shortcuts";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Store } from "lucide-react";
@@ -45,6 +46,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     <div className="page-heading"><div><p className="eyebrow">Analisar em sequência</p><h1>Fila vazia</h1><p>Nenhuma solicitação aguardando análise.</p></div></div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
     <Link className="button-secondary" href={queueReturn}>Voltar à fila</Link>
+    <CreditOverview client={client} />
   </div>;
 
   const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, store_notes").eq("id", currentId).maybeSingle();
