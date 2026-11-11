@@ -86,9 +86,8 @@
 .store-shell .table-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--brand); }
 .store-shell .filter-chip { min-height: 44px; padding: 8px 16px; border-radius: 999px; font-size: 13px; }
 .store-shell .filter-chip[aria-current="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-.store-shell .module-tabs { gap: 26px; padding: 0 28px; background: var(--surface); }
-.store-shell .module-tabs a { min-height: 50px; padding: 0; border-radius: 0; font-size: 14px; }
-.store-shell .module-tabs a[aria-current="page"] { border-color: transparent; border-bottom-color: var(--ink); background: transparent; color: var(--ink); }
+.store-shell .module-tabs { gap: 8px; padding: 12px 28px; background: var(--surface); }
+.store-shell .module-tabs a { height: 36px; padding: 0 15px; font-size: 14px; }
 .store-shell .form-field label { color: var(--ink); font-size: 13px; line-height: 1.5; }
 .store-shell :is(.form-field, .search-form, .audit-filters, .payout-filters, .cpf-lookup-form) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: 48px; border-color: var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 15px; }
 .store-shell .form-field textarea { min-height: 100px; }
@@ -235,7 +234,7 @@
   .store-shell .action-item .button-secondary { justify-content: center; background: var(--surface-soft); color: var(--brand); }
   .store-shell .action-item strong { font-size: 15px; }
   .store-shell .action-item small { font-size: 13px; }
-  .store-shell .module-tabs { gap: 20px; padding: 0 18px; scroll-padding-inline: 18px; }
+  .store-shell .module-tabs { gap: 8px; padding: 10px 18px; scroll-padding-inline: 18px; }
   .store-shell .module-tabs a { flex: none; }
   .store-shell :is(.form-field, .search-form, .audit-filters, .payout-filters, .cpf-lookup-form) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
   .store-shell :is(.search-form, .audit-filters) summary { min-height: 44px; padding-block: 10px; font-size: 13px; }

@@ -51,10 +51,11 @@ html:root .signup-track li:not(:last-child)::after { content: ""; position: abso
 html:root .signup-track li.is-done:not(:last-child)::after { background: var(--ink); }
 html:root .signup-correction-note { border-top: 2px solid var(--ink); }
 @media (max-width: 560px) { html:root .signup-review dl > div { grid-template-columns: 1fr; gap: 2px; } }
-/* Store detail sections: one underlined tab per area of a single store. */
-html:root .store-detail-tabs { display: flex; gap: 24px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-html:root .store-detail-tabs a { flex: 0 0 auto; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
-html:root .store-detail-tabs a[aria-current="page"] { border-color: var(--ink); color: var(--ink); }
+/* Store detail sections: one button (pill) per area of a single store, like the section tabs. */
+html:root .store-detail-tabs { display: flex; gap: 8px; margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+html:root .store-detail-tabs a { flex: 0 0 auto; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+html:root .store-detail-tabs a:hover:not([aria-current="page"]) { border-color: var(--ink); color: var(--ink); }
+html:root .store-detail-tabs a[aria-current="page"] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
 /* Operator signup review: numbered blocks, then one decision area. */
 html:root .signup-review-blocks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 html:root .signup-review-blocks > li h2 { display: flex; align-items: center; gap: 10px; }
@@ -98,16 +99,17 @@ html:root .boleto-details > summary { width: max-content; max-width: none; white
 .live-toast small, .live-toast-dot { color: inherit; }
 .live-toast-dot { background: currentColor; }
 html[data-theme="dark"] .rail-button[aria-current="page"] { background: var(--brand); color: var(--on-brand); }
-html[data-theme="dark"] .module-tabs a:not([aria-current="page"]) { background: transparent; color: var(--muted); }
-html[data-theme="dark"] .module-tabs a[aria-current="page"] { border-color: var(--ink); background: transparent; color: var(--ink); }
+/* Section tabs are buttons (pills), like the filter chips; the current one is filled. */
+html[data-theme="dark"] .module-tabs a:not([aria-current="page"]) { background: var(--surface); color: var(--muted); }
+html[data-theme="dark"] .module-tabs a[aria-current="page"] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
 
 /* Tabs and filter chips: black when selected. */
-.module-tabs { gap: 24px; max-width: none; margin: 0; padding: 0 28px; border-bottom: 1px solid var(--line); }
-.module-tabs a { height: 46px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
-.module-tabs a:hover { color: var(--ink); }
-.module-tabs a[aria-current="page"] { border-bottom-color: var(--ink); background: transparent; color: var(--ink); font-weight: 650; }
-.module-tabs + .page-content { padding-top: 22px; }
-.module-tabs a[aria-current="page"] .nav-count { background: var(--brand); color: var(--on-brand); }
+.module-tabs { gap: 8px; max-width: none; margin: 0; padding: 12px 28px; border-bottom: 1px solid var(--line); }
+.module-tabs a { height: 34px; margin: 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; }
+.module-tabs a:hover:not([aria-current="page"]) { border-color: var(--ink); color: var(--ink); }
+.module-tabs a[aria-current="page"] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 650; }
+.module-tabs + .page-content { padding-top: 20px; }
+.module-tabs a[aria-current="page"] .nav-count { background: var(--on-brand); color: var(--brand); }
 .filter-chip { border-color: var(--line); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
 .chip-row .filter-chip:hover:not([aria-current="true"]) { border-color: var(--ink); background: var(--surface); color: var(--ink); }
 .filter-chip[aria-pressed="true"], .chip-row .filter-chip:is([aria-current="true"], [aria-current="page"]) { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
@@ -331,7 +333,7 @@ html[data-theme="dark"] .status-info { color: var(--ink); }
   .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
   .topbar { padding-inline: 14px; }
   .page-content { padding: 16px 14px 32px; }
-  .module-tabs { gap: 20px; padding-inline: 14px; }
+  .module-tabs { gap: 8px; padding-inline: 14px; }
 }
 /* Everything inside an area starts at the area's left edge (older rules gave each child its own inset). */
 .panel > :is(.search-form, .audit-filters, .payout-filters, form, [class*="px-"], .empty-state, .side-empty, .panel-more, .action-list, .page-footnote) { padding-inline: 0; }
