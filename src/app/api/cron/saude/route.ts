@@ -10,6 +10,8 @@ import { emailLayout } from "@/lib/email/layout";
 import { BodyTooLargeError, readBoundedText } from "@/lib/http/bounded-body";
 import { cleanupExpiredStoreSignupDocuments } from "@/lib/store/signup-document-cleanup";
 
+// Reserved test domains (RFC 2606/6761): one undeliverable address makes the provider refuse the whole alert.
+const TEST_EMAIL = /@(example\.(com|net|org)|[^@]+\.(example|invalid|test|localhost))$/i;
 const ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
 
@@ -130,7 +132,7 @@ async function emailOperators(
   if (!apiKey || !from) return false;
   const { data: operators } = await admin.from("user_memberships").select("user_id").eq("role", "operator").eq("active", true);
   const emails = (await Promise.all((operators ?? []).map(async (row) => (await admin.auth.admin.getUserById(row.user_id)).data.user?.email)))
-    .filter((email): email is string => Boolean(email) && !/^qa-.*@example\.com$/.test(email!));
+    .filter((email): email is string => Boolean(email) && !TEST_EMAIL.test(email!));
   if (!emails.length) return false;
   const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
   const items = [
