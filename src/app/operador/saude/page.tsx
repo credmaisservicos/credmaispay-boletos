@@ -60,7 +60,7 @@ export default async function OperatorHealthPage() {
     </section>
     <section className="panel">
       <div className="panel-header"><div><h2>Histórico de falhas</h2><p>Últimas 30 falhas registradas pelas rotinas</p></div><span className="count-pill">{(failures ?? []).length}</span></div>
-      {(failures ?? []).length === 0 ? <p className="empty-state">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ol className="timeline px-4 pb-4">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? row.job}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
+      {(failures ?? []).length === 0 ? <p className="empty-state">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ol className="timeline px-4 pb-4">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? (row.job === "app" ? "Erro no servidor" : row.job)}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
     </section>
     <p className="page-footnote">Último aviso por e-mail: {typeof alert?.details?.sent_at === "string" ? formatDateTime(alert.details.sent_at) : "nenhum enviado"}. Os avisos vão para os e-mails dos operadores ativos.</p>
   </div>;

@@ -22,7 +22,12 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
   retencao: { label: "Retenção de arquivos aprovada", maxAgeMinutes: 30 },
   analise_ia: { label: "Parecer da IA nas fichas", maxAgeMinutes: 10, optional: true },
   bureau: { label: "Consultas de crédito (bureau)", maxAgeMinutes: 10, optional: true },
+  boletos: { label: "Boletos do carnê", maxAgeMinutes: 10, optional: true },
+  pix_automatico: { label: "Débitos do Pix Automático", maxAgeMinutes: 70, optional: true },
 };
+
+/** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
+export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico"]);
 
 export type Heartbeat = { job: string; last_run_at: string; last_ok_at: string | null; last_error: string | null; details: Record<string, unknown> };
 

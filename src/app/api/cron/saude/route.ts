@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
+import { asaasRequest } from "@/lib/bank/asaas-api";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -40,18 +41,26 @@ export async function POST(request: Request) {
     });
   }
 
-  const [{ data: beats }, { data: checks, error }] = await Promise.all([
+  const [{ data: beats }, { data: checks, error }, { data: appErrors }, webhookProblem] = await Promise.all([
     admin.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     admin.rpc("system_health"),
+    admin.from("system_heartbeat_failures").select("error").eq("job", "app").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()).limit(50),
+    asaasWebhookProblem(),
   ]);
   if (error) {
     await admin.rpc("record_heartbeat", { p_job: "saude", p_ok: false, p_error: "system_health_failed" });
     return NextResponse.json({ error: "health_failed" }, { status: 500 });
   }
-  // Repasses only run with the bank key; without it its heartbeat is not expected.
-  const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => beat.job !== "repasses" || getBankConfig());
+  // Bank jobs only run with the bank key; without it their heartbeat is not expected.
+  const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => !BANK_JOBS.has(beat.job) || getBankConfig());
   // This run records its own result below; do not report the monitor as missing by removing its heartbeat.
   const jobProblems = heartbeatProblems(heartbeats).filter((problem) => problem.job !== "saude");
+  // Server errors of the last 10 minutes (route pattern only). The problem text stays the same, so the alert repeats only every 6 hours.
+  if (appErrors?.length) {
+    const routes = [...new Set(appErrors.map((row) => String(row.error ?? "").split(" ").slice(0, 2).join(" ")))].slice(0, 5).join(", ");
+    jobProblems.push({ job: "app", label: `Erros no servidor (${appErrors.length} em 10 min: ${routes})`, problem: "erros recentes" });
+  }
+  if (webhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: webhookProblem });
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
@@ -73,6 +82,24 @@ export async function POST(request: Request) {
   const sent = emailed || whatsapped;
   await admin.rpc("record_heartbeat", { p_job: "alerta", p_ok: sent, p_error: sent ? null : "alert_email_failed", p_details: { signature, sent_at: sent ? new Date().toISOString() : previous?.details?.sent_at ?? null } });
   return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: sent });
+}
+
+/**
+ * The Asaas webhook queue is sequential: one rejected event pauses every later one (settlements stop). Returns the
+ * problem, or null when the webhook of this app is enabled and running (or the integration is off).
+ */
+async function asaasWebhookProblem() {
+  const config = getBankConfig();
+  if (!config) return null;
+  try {
+    const list = await asaasRequest(config, "/webhooks?limit=100");
+    const hooks = (Array.isArray(list.data) ? list.data : []) as { url?: string; enabled?: boolean; interrupted?: boolean }[];
+    const mine = hooks.filter((hook) => String(hook.url ?? "").endsWith("/api/webhooks/asaas"));
+    if (!mine.length) return "não cadastrado no Asaas";
+    if (mine.some((hook) => hook.interrupted)) return "fila pausada: as baixas pararam até reativar no Asaas";
+    if (mine.some((hook) => hook.enabled === false)) return "desativado no Asaas";
+    return null;
+  } catch { return "não foi possível consultar o Asaas"; }
 }
 
 /** Same alert by WhatsApp to the operator alert phones (Política de crédito → WhatsApp), when connected. */
