@@ -40,12 +40,8 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
     {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
-    <details className="detail-card" open={Boolean(params.erro)}>
-      <summary className="cursor-pointer disclosure-button"><h2 className="inline">Novo comunicado</h2></summary>
-      <p className="form-microcopy">Ex.: novas taxas, horário de atendimento, campanhas.</p>
-      <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} />
-    </details>
-    <section className="panel mt-3">
+    <div className="work-layout"><div className="collect-col">
+    <section className="panel">
       <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
       {error ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda. Use o formulário acima para avisar as lojas.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
         <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
@@ -70,8 +66,14 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
           </ActionMenu>}
           <ActionMenu title={`Duplicar ${item.title}`} label="Nova publicação"><details><summary className="disclosure-button">Duplicar como nova publicação</summary><form action={duplicateAnnouncement} className="boleto-form"><input type="hidden" name="id" value={item.id} /><label>Publicar em (futuro)<input name="visible_from" type="datetime-local" required /></label><p className="form-microcopy">Cria um comunicado agendado com o mesmo texto e público; você pode revisar antes do envio.</p><SettingsSubmitButton className="button-secondary">Criar nova publicação</SettingsSubmitButton></form></details></ActionMenu>
           </div>
-        <span className="count-pill" title="Lojas que leram / lojas que receberam">{readStores(item.id)}/{targetCount(item.audience, item.segment)}</span>
+        <span className="read-meter" title="Lojas que leram / lojas que receberam"><b>{readStores(item.id)}/{targetCount(item.audience, item.segment)}</b><small>leram</small><i><em style={{ width: `${targetCount(item.audience, item.segment) ? Math.min(100, readStores(item.id) / targetCount(item.audience, item.segment) * 100) : 0}%` }} /></i></span>
       </li>)}</ul>}
     </section>
+    </div>
+    <aside className="work-rail" aria-label="Novo comunicado">
+      <section className="panel"><h2>Novo comunicado</h2><p className="form-microcopy">Ex.: novas taxas, horário de atendimento, campanhas. As lojas são avisadas na hora ou na data marcada.</p>
+        <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} /></section>
+    </aside>
+    </div>
   </div>;
 }

@@ -72,11 +72,14 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
     {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
-    <div className="metric-grid mb-4">
-      <div className="metric-card"><span>Fichas no mês</span><strong>{totals.forms}</strong></div>
-      <div className="metric-card"><span>Vendas no mês</span><strong>{totals.sales}</strong></div>
-      <div className="metric-card"><span>Valor vendido</span><strong>{formatCents(totals.cents)}</strong></div>
-      <div className="metric-card"><span>Comissão a pagar</span><strong>{formatCents(totals.pending)}</strong></div>
+    <div className="podium-band">
+      <section className="panel podium" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do mês</h2>
+        {(() => { const top = [...agents].filter((agent) => agent.active).sort((a, b) => Number(b.sales_month_cents) - Number(a.sales_month_cents)).slice(0, 3); return top.length === 0 || Number(top[0].sales_month_cents) === 0 ? <p className="board-empty">Ninguém vendeu ainda neste mês. O pódio aparece com a primeira venda.</p> : <ol className="podium-steps">{[top[1], top[0], top[2]].map((agent, index) => agent ? <li key={agent.id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
+          <span className="store-initials">{agent.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
+          <strong>{agent.name}</strong><small>{formatCents(Number(agent.sales_month_cents))} · {agent.sales_month} venda(s)</small>
+          <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>; })()}
+      </section>
+      <dl className="money-hero-facts field-facts"><div><dt>Fichas no mês</dt><dd>{totals.forms}</dd></div><div><dt>Vendas no mês</dt><dd>{totals.sales}</dd></div><div><dt>Valor vendido</dt><dd>{formatCents(totals.cents)}</dd></div><div className={totals.pending ? "is-hot" : undefined}><dt>Comissão a pagar</dt><dd>{formatCents(totals.pending)}</dd></div></dl>
     </div>
 
     <div className="detail-main">

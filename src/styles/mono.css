@@ -1355,3 +1355,57 @@ html:root .operator-shell .done-card { display: grid; justify-items: start; gap:
 .compare-cols dl { display: grid; gap: 4px; margin: 0; }
 .compare-cols dt { color: var(--muted); font-size: 11px; }
 .compare-cols dd { margin: 0; font-size: 13px; font-weight: 600; }
+
+/* Announcements: read meter per message. */
+.read-meter { display: grid; justify-items: end; gap: 3px; min-width: 90px; }
+.read-meter b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.read-meter small { color: var(--muted); font-size: 11px; }
+.read-meter i { display: block; width: 90px; height: 5px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
+.read-meter em { display: block; height: 100%; background: var(--chart-2); }
+
+/* Customer notices: composer beside a phone preview of the app home. */
+.notice-compose { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; margin-bottom: 18px; }
+@media (max-width: 900px) { .notice-compose { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.phone-preview { display: grid; justify-items: center; gap: 8px; margin: 0; }
+.phone-preview figcaption { color: var(--muted); font-size: 12px; }
+.phone-screen { position: relative; display: grid; align-content: start; gap: 10px; width: 260px; min-height: 460px; padding: 34px 14px 16px; border: 8px solid var(--ink); border-radius: 36px; background: var(--surface-soft); }
+.phone-notch { position: absolute; top: 8px; left: 50%; width: 80px; height: 14px; border-radius: 999px; background: var(--ink); transform: translateX(-50%); }
+.phone-app { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.phone-hello { margin: 0; font-size: 18px; font-weight: 700; }
+.phone-notice { display: grid; gap: 4px; padding: 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 4px 0 0 var(--chart-1); font-size: 12.5px; line-height: 1.45; animation: op-rise .4s ease-out both; }
+.phone-notice strong { font-size: 13px; }
+.phone-notice span { color: var(--muted); overflow-wrap: anywhere; }
+.phone-notice.is-alert, .phone-notice.is-warning { box-shadow: inset 4px 0 0 var(--chart-4); }
+.phone-notice.is-empty { box-shadow: inset 4px 0 0 var(--line); }
+.phone-card { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); }
+.phone-card b { font-size: 12px; }
+.phone-card i { display: block; height: 8px; border-radius: 4px; background: var(--surface-soft); }
+.notice-group { margin-bottom: 16px; }
+
+.phone-notice.is-aviso { box-shadow: inset 4px 0 0 var(--chart-4); }
+.phone-notice.is-promo { box-shadow: inset 4px 0 0 var(--chart-5); }
+
+/* Field team: podium of the month and the totals beside it. */
+.podium-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 14px; margin-bottom: 16px; align-items: stretch; }
+@media (max-width: 900px) { .podium-band { grid-template-columns: minmax(0, 1fr); } }
+.podium h2 { margin: 0 0 12px; font-size: 15px; }
+.podium-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.podium-steps li { display: grid; justify-items: center; gap: 4px; text-align: center; animation: op-rise .5s ease-out both; }
+.podium-steps strong { font-size: 13px; }
+.podium-steps small { color: var(--muted); font-size: 11.5px; }
+.podium-steps i { display: grid; place-items: center; width: 100%; margin-top: 6px; border-radius: 12px 12px 0 0; background: var(--surface-soft); font-size: 18px; font-style: normal; font-weight: 800; }
+.podium-steps .is-first i { height: 110px; background: var(--chart-3); }
+.podium-steps .is-second i { height: 80px; background: color-mix(in srgb, var(--chart-1) 30%, var(--surface-soft)); }
+.podium-steps .is-third i { height: 60px; background: color-mix(in srgb, var(--chart-4) 26%, var(--surface-soft)); }
+.field-facts { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 14px; padding: 20px; border-radius: 18px; background: var(--ink); color: var(--on-brand); }
+
+/* Materials header and demo preview tiles. */
+.material-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.material-head span { color: var(--muted); font-size: 12.5px; }
+.demo-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.demo-tiles li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.demo-tiles span { display: grid; gap: 5px; margin-bottom: 6px; padding: 10px; border-radius: 10px; background: var(--surface-soft); }
+.demo-tiles span i { display: block; height: 7px; border-radius: 4px; background: var(--line); }
+.demo-tiles span i:first-child { width: 60%; background: var(--chart-1); }
+.demo-tiles b { font-size: 13.5px; }
+.demo-tiles small { color: var(--muted); font-size: 12px; }

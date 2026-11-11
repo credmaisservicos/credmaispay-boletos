@@ -36,6 +36,10 @@ export default async function DemoLinkPage({ searchParams }: { searchParams: Pro
         </div>
         <p className="status-explainer">Quem abrir o link vê o painel da loja como um lojista veria, com a faixa “Demonstração” no topo. Para sair, basta tocar em “Sair da demonstração”.</p>
       </section>}
+      <section className="detail-card demo-preview">
+        <div className="form-panel-heading"><span className="form-step">{url ? 3 : 2}</span><div><h2>O que a loja vai ver</h2><p>O painel completo da loja, com dados fictícios e a faixa Demonstração no topo.</p></div></div>
+        <ul className="demo-tiles">{[["Início", "Vendas do mês, fichas e atalhos"], ["Nova ficha", "Ficha do cliente em passos"], ["Venda em uma tela", "Entrada, contrato e carnê"], ["Antecipações", "Valor da venda menos 5% em até 24 h"]].map(([title, text]) => <li key={title}><span aria-hidden="true"><i /><i /><i /></span><b>{title}</b><small>{text}</small></li>)}</ul>
+      </section>
     </div>
   </div>;
 }

@@ -38,6 +38,12 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
     {params.salvo === "recompensada" && <div className="info-banner" role="status">Benefício marcado como concedido.</div>}
     {params.salvo === "cancelada" && <div className="info-banner" role="status">Indicação cancelada.</div>}
     <FilterChips active={filter} items={FILTERS.map((key) => ({ key, label: key === "todas" ? "Todas" : STATUS[key].label, href: hrefFor({ filtro: key }), count: key === "todas" ? undefined : Number(result.counts[key] ?? 0) }))} />
+    <nav className="queue-flow" aria-label="Funil das indicações">
+      <Link href={hrefFor({ filtro: "pendente" })} aria-current={filter === "pendente" ? "page" : undefined}><small>1. Indicados</small><strong>{Number(result.counts.pendente ?? 0)}</strong><span>esperando a primeira compra</span></Link>
+      <Link href={hrefFor({ filtro: "qualificada" })} aria-current={filter === "qualificada" ? "page" : undefined} className={Number(result.counts.qualificada ?? 0) ? "is-hot" : undefined}><small>2. Viraram compra</small><strong>{Number(result.counts.qualificada ?? 0)}</strong><span>dê o benefício</span></Link>
+      <Link href={hrefFor({ filtro: "recompensada" })} aria-current={filter === "recompensada" ? "page" : undefined}><small>3. Benefício dado</small><strong>{Number(result.counts.recompensada ?? 0)}</strong><span>ciclo concluído</span></Link>
+      <Link href={hrefFor({ filtro: "cancelada" })} aria-current={filter === "cancelada" ? "page" : undefined}><small>Canceladas</small><strong>{Number(result.counts.cancelada ?? 0)}</strong><span>não contam</span></Link>
+    </nav>
     {error && <ErrorNote retry>Não foi possível carregar as indicações.</ErrorNote>}
     {!error && result.rows.length === 0 && <div className="empty-state"><Gift size={20} /><p>Nenhuma indicação neste filtro.</p></div>}
     {result.rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
