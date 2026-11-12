@@ -77,7 +77,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       const pixActive = Boolean(fee.pix_copy_paste) && isFutureInstant(fee.charge_expires_at);
       return <section key={fee.id} className={`detail-card mn-invoice om-rise ${overdue ? "fee-overdue" : "action-card"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p className="mt-1.5 text-[11px] text-muted">{formatCents(Number(fee.amount_cents))} · vence em {formatDay(fee.due_on)}{overdue ? " · em atraso" : ""}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-[11px] font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
+          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p className="mt-1.5 text-xs text-muted">{formatCents(Number(fee.amount_cents))} · vence em {formatDay(fee.due_on)}{overdue ? " · em atraso" : ""}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-xs font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
           <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
         </div>
         <div className="fee-pay">
@@ -94,7 +94,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <input type="hidden" name="fee_id" value={fee.id} />
             <button className="button-primary" type="submit"><QrCode size={14} /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</button>
           </form>}
-          {fee.boleto_url && <p className="mt-2 text-[11px]"><a className="table-link action-control" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
+          {fee.boleto_url && <p className="mt-2 text-xs"><a className="table-link action-control" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
         </div>
       </section>;
     })}
@@ -117,7 +117,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
         })}</tbody>
       </table></div>}
     </section>
-    <p className="text-[13px]">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
+    <p className="text-sm">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
     </div>
     </div>
   </div>;

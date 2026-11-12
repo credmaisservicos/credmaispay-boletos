@@ -367,7 +367,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {sale && <section className="detail-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-[11px] text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} como antecipação, em até 24 horas após a venda concluída, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
+            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} como antecipação, em até 24 horas após a venda concluída, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={16} /> Abrir carnê</Link>
           </div>
           {(() => {
@@ -437,7 +437,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>; })}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
-          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
+          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-muted disclosure-button">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
             <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
             </a>)}</div>
@@ -445,7 +445,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </section>
 
         <details className="detail-card">
-          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
+          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-xs text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
           {((documentAccess ?? []) as DocumentAccess[]).length === 0 && <p className="text-xs text-muted">Nenhum acesso registrado.</p>}
           <ol className="timeline">
             {((documentAccess ?? []) as DocumentAccess[]).map((row, index) => <li key={index}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}
@@ -458,12 +458,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {decision && <RatingCard applicationId={application.id} rating={rating ?? null} />}
         <details className="detail-card">
-          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-[11px] text-muted">Eventos registrados desta solicitação.</p>
+          <summary className="cursor-pointer disclosure-button"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-xs text-muted">Eventos registrados desta solicitação.</p>
           {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}
           <ol className="timeline">
             {(events ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}
           </ol>
-          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">Decisões anteriores</summary>
+          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-muted disclosure-button">Decisões anteriores</summary>
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
         </details>

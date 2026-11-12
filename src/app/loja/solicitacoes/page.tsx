@@ -22,6 +22,7 @@ import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
 import { StoreSavedFilters } from "@/components/store/saved-filters";
 import { StoreToast } from "@/components/store/store-toast";
+import { BulkActions, BulkCheck, BulkSelectAll } from "@/components/store/bulk-actions";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -44,7 +45,7 @@ function waitedFor(iso: string) {
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
@@ -169,8 +170,12 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const preview = typeof params.ver === "string" ? allRows.find((row) => row.id === params.ver) ?? null : null;
   const previewAction = preview ? actionFor(preview) : null;
   const previewNext = preview && previewAction && !preview.discarded_at && !["Abrir", "Ver solicitação"].includes(previewAction.label) ? previewAction : null;
+  // Result of the bulk discard: "<discarded>-<kept>".
+  const [bulkDone, bulkKept] = /^\d{1,2}-\d{1,2}$/.test(params.lote ?? "") ? params.lote!.split("-").map(Number) : [0, 0];
   return <div className="page-content store-list-page is-list-first ob-page lv-page">
-    <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
+    <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : bulkDone ? `${bulkDone} rascunho(s) descartado(s).` : null} />
+    {bulkKept > 0 && <ErrorNote>{bulkKept} rascunho(s) não puderam ser descartados: já foram enviados ou têm documentos. Eles continuam em Rascunhos.</ErrorNote>}
+    {params.lote === "vazio" && <ErrorNote>Selecione pelo menos um rascunho para descartar.</ErrorNote>}
     <div className="ob-hello">
       <div><p>{yourTurn ? `${yourTurn} na sua vez` : "Nada na sua vez"} · {waitingCount ? `${waitingCount} cliente(s) esperando na loja` : "ninguém esperando na loja"}</p><h1>Solicitações</h1></div>
       <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link>}</div>
@@ -218,13 +223,15 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         : <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>)}
       {!result.error && <StoreResultSummary page={page} count={rows.length} total={allRows.length} />}
       {!result.error && result.rows.length >= 5000 && <p className="page-footnote">Mostrando as 5.000 solicitações mais recentes. Use a busca ou o período para encontrar as mais antigas.</p>}
+      {rows.length > 0 && canSell && <BulkActions query={hrefFor(group.key).split("?")[1] ?? ""} />}
       {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <thead><tr>{canSell && <th className="lv-check-cell"><BulkSelectAll /></th>}<th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => {
           const cpf = result.customerCpfs.get(row.customer_id);
           const status = statusOf(row);
           const action = actionFor(row);
           return <tr key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
+            {canSell && <td className="lv-check-cell"><BulkCheck id={row.id} draft={row.status === "draft" && !row.discarded_at} label={`Selecionar ${result.customers.get(row.customer_id) ?? "cliente"}, ${row.protocol}`} /></td>}
             <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
             <td data-label="Proposta"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td data-label="Situação">{statusBadge(row)}

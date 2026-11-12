@@ -69,7 +69,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       : catalog.items.length === 0 ? <p className="empty-state">Nenhum item de consulta disponível no catálogo. Fale com a CredMaisPay.</p>
       : !balanceError && <section className="ob-card" id="consultar">
         <BureauConsultForm items={catalog.items} balanceCents={balanceCents} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
-        <p className="mt-2 text-[11px] text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="row-subtle-link" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
+        <p className="mt-2 text-xs text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="row-subtle-link" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
       </section>}
     <section className="ob-card">
       <div className="panel-header"><div><h2>Últimas consultas</h2><p>Até 5 consultas mais recentes.</p></div><Link className="button-secondary" href="/loja/consultas/historico">Ver histórico completo</Link></div>

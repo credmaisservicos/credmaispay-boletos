@@ -11,7 +11,7 @@ import { Boxes, Calculator, FilePlus2, MessageCircle, Minus, Package, Pencil, Pl
 import "./produtos.css";
 import { CountUp } from "@/components/operator/count-up";
 import { toggleProduct } from "@/app/actions/store-tools";
-import { adjustStock } from "@/app/actions/products";
+import { adjustStock, updateProductPrice } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
@@ -21,7 +21,8 @@ import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY
 import { requireStore } from "@/lib/store/context";
 import { isNicheKey, NICHES, productPhotoUrl } from "@/lib/store/niches";
 import { storeCan } from "@/lib/store/permissions";
-import { formatCents } from "@/lib/ui/labels";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { addDays } from "@/lib/ui/dates";
 
 type Product = {
   id: string; name: string; kind: string; niche: string | null; category: string | null; unit: string; price_cents: number; entry_cents: number;
@@ -32,7 +33,7 @@ const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²
 
 /** Products and services the store sells: photo, price, installment estimate and stock at a glance. */
 export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; filtro?: string; categoria?: string; movimentado?: string; permissao?: string; ordem?: string; pagina?: string }> }) {
-  const { client, membership, storeName } = await requireStore();
+  const { client, membership, storeName, storeId } = await requireStore();
   const canEdit = membership.role === "store_admin";
   const canMove = storeCan(membership, "vender");
   // Stock movements also need the "produtos" adjustment; selling from the catalog only needs "vender".
@@ -66,11 +67,20 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     && (filter !== "produtos" || product.kind === "product") && (filter !== "servicos" || product.kind === "service") && (filter !== "baixo" || isLow(product))
     && (!categoryFilter || product.category === categoryFilter)
     && (!query || [product.name, product.sku, product.brand, product.category, product.barcode].some((value) => value?.toLowerCase().includes(query))));
-  const order = ["preco-menor", "preco-maior", "estoque"].includes(params.ordem ?? "") ? params.ordem! : "nome";
+  const order = ["preco-menor", "preco-maior", "estoque", "vendidos"].includes(params.ordem ?? "") ? params.ordem! : "nome";
+  // "Mais vendido": sales of the last 90 days (not cancelled) whose request names the product; only loaded for this sort.
+  const sold = order === "vendidos" ? await selectAllPages((from, to) => client.from("sales").select("id, applications!inner(product_id)").eq("store_id", storeId)
+    .in("status", ["active", "paid"]).gte("created_at", `${addDays(todayInBrazil(), -89)}T00:00:00-03:00`).not("applications.product_id", "is", null).order("id").range(from, to)) : null;
+  const soldCount = new Map<string, number>();
+  for (const row of (sold?.data ?? []) as unknown as { applications: { product_id: string | null } | null }[]) {
+    const productId = row.applications?.product_id;
+    if (productId) soldCount.set(productId, (soldCount.get(productId) ?? 0) + 1);
+  }
   const stockFilterUnavailable = Boolean(variantError && filter === "baixo");
   const sorted = (stockFilterUnavailable ? [] : [...filteredProducts]).sort((a, b) => order === "preco-menor" ? Number(a.price_cents) - Number(b.price_cents)
     : order === "preco-maior" ? Number(b.price_cents) - Number(a.price_cents)
-      : order === "estoque" && !variantError ? a.stock - b.stock : a.name.localeCompare(b.name, "pt-BR"));
+      : order === "estoque" && !variantError ? a.stock - b.stock
+        : order === "vendidos" && !sold?.error ? (soldCount.get(b.id) ?? 0) - (soldCount.get(a.id) ?? 0) || a.name.localeCompare(b.name, "pt-BR") : a.name.localeCompare(b.name, "pt-BR"));
   const PAGE = 24, pages = Math.max(1, Math.ceil(sorted.length / PAGE));
   const page = Math.min(pages, storeListPage(params.pagina));
   const products = sorted.slice((page - 1) * PAGE, page * PAGE);
@@ -85,7 +95,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     ...(query ? [{ label: `Busca: ${query}`, href: link({ q: "" }) }] : []),
     ...(categoryFilter ? [{ label: `Categoria: ${categoryFilter}`, href: link({ categoria: "" }) }] : []),
     ...(filter !== "todos" ? [{ label: `Grupo: ${{ produtos: "Produtos", servicos: "Serviços", baixo: "Estoque baixo", inativos: "Inativos" }[filter]}`, href: link({ filtro: "" }) }] : []),
-    ...(order !== "nome" ? [{ label: `Ordenação: ${{ "preco-menor": "menor preço", "preco-maior": "maior preço", estoque: "menor estoque" }[order]}`, href: link({ ordem: "" }) }] : []),
+    ...(order !== "nome" ? [{ label: `Ordenação: ${{ "preco-menor": "menor preço", "preco-maior": "maior preço", estoque: "menor estoque", vendidos: "mais vendido (90 dias)" }[order]}`, href: link({ ordem: "" }) }] : []),
   ];
 
   const tracked = active.filter((product) => product.track_stock), out = tracked.filter((product) => product.stock <= 0).length, low = active.filter(isLow).length - out;
@@ -104,10 +114,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
     <PullRefresh />
-    <StoreToast message={params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
+    <StoreToast message={params.salvo === "preco" ? "Preço atualizado." : params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
     {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
-    {params.erro && params.erro !== "gestao" && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
+    {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
+    {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
+    {sold?.error && <ErrorNote retry>Não foi possível contar as vendas dos últimos 90 dias. A lista ficou em ordem de nome.</ErrorNote>}
+    {params.erro && !["gestao", "preco", "preco-entrada"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos.{canMove ? " Você pode usá-los na nova solicitação." : " Seu perfil permite consultar o catálogo e simular parcelas."}</div>}
 
     <div className="ob-grid om-stagger">
@@ -125,7 +138,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       <label className="ob-search" htmlFor="busca"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar</span><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /><button className="ob-chip is-on" type="submit">Buscar</button></label>
       <BarcodeScanButton target="busca" submit />
       {categories.length > 0 && <label className="pk-select" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
-      <label className="pk-select" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option></select></label>
+      <label className="pk-select" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option><option value="vendidos">Mais vendido (90 dias)</option></select></label>
     </form>
     <nav className="ob-chips" aria-label="Filtros">{chips.map((chip) => <Link key={chip.key} href={href(chip.key)} className="ob-chip" aria-current={chip.key === filter ? "true" : undefined}>{chip.label}{chip.count !== undefined && <b>{chip.count}</b>}</Link>)}</nav>
     <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
@@ -166,6 +179,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           <h2>{canEdit ? <Link href={`/loja/produtos/${product.id}`}>{product.name}</Link> : product.name}</h2>
           <p className="pk-meta">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ") || "Sem detalhes"}</p>
           <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong>
+          {canEdit && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
+            <form action={updateProductPrice} className="pk-price-form">
+              <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
+              <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
+              <button className="ob-btn is-dark" type="submit">Salvar preço</button>
+            </form></details>}
+          {order === "vendidos" && !sold?.error && <p className="pk-meta">{soldCount.get(product.id) ?? 0} venda(s) em 90 dias</p>}
           <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
           {product.track_stock && !variantError && product.min_stock > 0 && <span className={`pk-meter${product.stock <= product.min_stock ? " is-low" : ""}`} title={`${product.stock} em estoque, mínimo ${product.min_stock}`} aria-hidden><i className="om-grow" style={{ width: `${Math.min(100, Math.round(Math.max(0, product.stock) / (product.min_stock * 3) * 100))}%` }} /></span>}
         </div>

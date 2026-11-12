@@ -41,12 +41,15 @@ export async function GET(request: Request) {
   const statusOf = (row: { id: string; status: string }) => row.status === "approved" && (validUntil.get(row.id) ?? today) < today ? "expired" : row.status;
   const atStore = params.get("loja") === "1";
   const order = ["valor", "antigas", "cliente"].includes(params.get("ordem") ?? "") ? params.get("ordem")! : "recentes";
+  // "Exportar selecionadas": only these ids (still within the filters and RLS above); invalid ids are ignored.
+  const picked = params.getAll("ids").filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0, 200);
+  const ids = params.has("ids") ? new Set(picked) : null;
   let rows = result.rows.filter((row) => (!q || result.customers.get(row.customer_id)?.toLocaleLowerCase("pt-BR").includes(q)
     || row.protocol.toLocaleLowerCase("pt-BR").includes(q) || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)) || phoneIds.has(row.customer_id))
     && (!atStore || (row.customer_waiting && ["submitted", "in_review"].includes(row.status)))
     && (!from || localDay(row.created_at) >= from) && (!to || localDay(row.created_at) <= to)
     && (minCents === null || Number(row.proposed_sale_amount_cents) >= minCents) && (maxCents === null || Number(row.proposed_sale_amount_cents) <= maxCents)
-    && (!who || row.created_by === who) && (!statuses || statuses.includes(statusOf(row))));
+    && (!who || row.created_by === who) && (!statuses || statuses.includes(statusOf(row))) && (!ids || ids.has(row.id)));
   if (statusKey === "contrato") {
     const { data: sales } = await selectByIds<{ id: string; application_id: string }>(context.client, "sales", "id, application_id", rows.map((row) => row.id), "application_id");
     const { data: contracts } = await selectByIds<{ sale_id: string; status: string }>(context.client, "sale_contracts", "sale_id, status", sales.map((row) => row.id), "sale_id");

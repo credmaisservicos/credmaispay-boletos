@@ -23,6 +23,7 @@ function harness(customers = [], error = null) {
   const imports = {
     'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
     '@/components/bureau/poller': { BureauPoller: () => null },
+    '@/components/store/store-status': { StoreBureauStatus: ({ status }) => React.createElement('span', { className: 'status-pill store-status' }, items.BUREAU_STATUS[status]?.[0] ?? status) },
     '@/lib/bureau/items': items,
     '@/lib/ui/labels': { formatCents: cents => `BRL ${cents}`, formatDateTime: value => value },
     '@/lib/preview/client': { isPreviewMode: async () => false },

@@ -164,8 +164,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         {product && !rows.some((row) => row.id) && <p className="form-field text-muted">Estoque atual: {product.stock_qty}. Para mudar, use Movimentar estoque.</p>}
       </div>}
       {axes.length > 0 && <div className="mt-3">
-        <h3 className="text-[13px] font-bold">Variações ({axes.map((axis) => axis.label.toLowerCase()).join(" e ")})</h3>
-        <p className="text-muted text-[12px]">Cadastre cada combinação que você tem na loja. {trackStock ? "O estoque fica em cada variação." : ""}</p>
+        <h3 className="text-sm font-bold">Variações ({axes.map((axis) => axis.label.toLowerCase()).join(" e ")})</h3>
+        <p className="text-muted text-xs">Cadastre cada combinação que você tem na loja. {trackStock ? "O estoque fica em cada variação." : ""}</p>
         {rows.map((row) => <div key={row.key} className="product-variant-row">
           {axes.map((axis) => <div key={axis.key} className="form-field"><label htmlFor={`v-${row.key}-${axis.key}`}>{axis.label}</label><select id={`v-${row.key}-${axis.key}`} value={row.attributes[axis.key] ?? ""} onChange={(event) => updateRow(row.key, { attributes: { ...row.attributes, [axis.key]: event.target.value } })}><option value="">—</option>{axis.options.map((option) => <option key={option}>{option}</option>)}</select></div>)}
           <div className="form-field"><label htmlFor={`v-${row.key}-sku`}>SKU</label><input id={`v-${row.key}-sku`} maxLength={60} value={row.sku} onChange={(event) => updateRow(row.key, { sku: event.target.value })} /></div>
@@ -181,7 +181,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
 
     <section className="ob-card">
       <h2>5. Fotos ({photos.length}/6)</h2>
-      <p className="text-muted text-[12px]">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
+      <p className="text-muted text-xs">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
       {photos.length > 0 && <ul className="product-photo-grid">{photos.map((path, index) => <li key={path}>
         {/* eslint-disable-next-line @next/next/no-img-element -- public storage URL, sizes vary per store. */}
         <img src={productPhotoUrl(path)} alt={`Foto ${index + 1}`} />
@@ -196,7 +196,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       {photos.length < 6 && <div className="inline-actions mt-2">
         <label className="button-secondary"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
         <label className="button-secondary"><ImagePlus size={16} aria-hidden /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
-        {uploading && <span className="text-muted text-[12px]"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
+        {uploading && <span className="text-muted text-xs"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
       </div>}
       {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}
     </section>

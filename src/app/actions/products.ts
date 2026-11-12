@@ -158,3 +158,22 @@ export async function adjustStock(formData: FormData) {
   revalidatePath("/loja/produtos/estoque");
   redirect(`${back}?movimentado=1`);
 }
+
+/** Quick price change from the catalog card (store admin only, own store; RLS and the entry < price check also apply). */
+export async function updateProductPrice(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || !context.membership.store_id || context.membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
+  const back = /^\/loja\/produtos(\?[\w%=&.,+*-]*)?$/.test(field(formData, "back")) ? field(formData, "back") : "/loja/produtos";
+  const join = back.includes("?") ? "&" : "?";
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const cents = parseMoneyCents(field(formData, "price"));
+  if (!id.success || !Number.isSafeInteger(cents) || cents <= 0 || cents > 99_999_999_999) redirect(`${back}${join}erro=preco`);
+  const { data: product } = await context.client.from("store_products").select("entry_cents").eq("id", id.data).eq("store_id", context.membership.store_id).maybeSingle();
+  if (!product) redirect(`${back}${join}erro=1`);
+  if (cents <= Number(product.entry_cents)) redirect(`${back}${join}erro=preco-entrada`);
+  const { data, error } = await context.client.from("store_products").update({ price_cents: cents, updated_at: new Date().toISOString() })
+    .eq("id", id.data).eq("store_id", context.membership.store_id).select("id").maybeSingle();
+  if (error || !data) redirect(`${back}${join}erro=1`);
+  revalidatePath("/loja/produtos");
+  redirect(`${back}${join}salvo=preco`);
+}

@@ -41,15 +41,15 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
     {query.erro === "provedor" && <div className="form-error mb-4" role="alert">O birô não respondeu. A situação da consulta e os valores registrados aparecem no resumo abaixo.</div>}
     <section className="ob-card ob-dark"><div className="flex flex-wrap items-center justify-between gap-2">
       <StoreBureauStatus status={row.status} />
-      <span className="text-[12px]">Cobrado {formatCents(Number(row.charged_cents))} · estornado {formatCents(Number(row.refunded_cents))} · custo líquido {formatCents(Number(row.charged_cents) - Number(row.refunded_cents))}{row.sandbox ? " · teste (sandbox)" : ""}</span>
+      <span className="text-xs">Cobrado {formatCents(Number(row.charged_cents))} · estornado {formatCents(Number(row.refunded_cents))} · custo líquido {formatCents(Number(row.charged_cents) - Number(row.refunded_cents))}{row.sandbox ? " · teste (sandbox)" : ""}</span>
     </div>
-      {row.reused_from && row.cached_at && <p className="mt-2 text-[12px] font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
-      {row.status === "processando" && <p className="mt-2 text-[12px] text-muted">{preview ? "Demonstração de uma consulta em processamento. Nenhum birô será consultado." : "Consultando os birôs. Alguns itens levam até 2 minutos; esta página atualiza sozinha."}</p>}
-      {row.status === "erro" && <p className="mt-2 text-[12px] text-muted">A consulta falhou. O resumo informa o estorno já registrado no saldo. Se houver diferença no valor esperado, <Link className="button-secondary" href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p>}
+      {row.reused_from && row.cached_at && <p className="mt-2 text-xs font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
+      {row.status === "processando" && <p className="mt-2 text-xs text-muted">{preview ? "Demonstração de uma consulta em processamento. Nenhum birô será consultado." : "Consultando os birôs. Alguns itens levam até 2 minutos; esta página atualiza sozinha."}</p>}
+      {row.status === "erro" && <p className="mt-2 text-xs text-muted">A consulta falhou. O resumo informa o estorno já registrado no saldo. Se houver diferença no valor esperado, <Link className="button-secondary" href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p>}
     </section>
     {row.status === "processando" && <section className="ob-card lv-loading" aria-label="Resultado em preparo"><div className="ob-head"><h2>Resultado</h2><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> consultando</span></div>{row.items.map((code: string) => <div key={code} className="lv-loading-row"><span>{nameOf[code] ?? code}</span><i className="om-shimmer" aria-hidden="true" /></div>)}</section>}
     {/* Same data as before, laid out as one card per subject (score, lists, plain fields) by the page CSS. */}
     {row.status === "concluido" && <div className="lc-report"><BureauResultView results={row.results} names={nameOf} /></div>}
-    <p className="mt-3 text-[11px] text-muted">Informação de apoio. A decisão de crédito do crediário CredMaisPay continua com o analista.</p>
+    <p className="mt-3 text-xs text-muted">Informação de apoio. A decisão de crédito do crediário CredMaisPay continua com o analista.</p>
   </div>;
 }
