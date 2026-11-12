@@ -45,7 +45,7 @@ try {
 
   // Store panel
   const home = await page(STORE_HOST, "/loja", S);
-  check("loja: cartões de hoje", home.status === 200 && home.text.includes("Hoje na loja"));
+  check("loja: cartões de hoje", home.status === 200 && home.text.includes("Solicitações enviadas hoje"));
   check("loja: filtro aguardando aceite", (await page(STORE_HOST, "/loja/solicitacoes?filtro=contrato", S)).status === 200);
   const list = await page(STORE_HOST, "/loja/clientes", S);
   const formatted = `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
@@ -71,7 +71,7 @@ try {
   token = randomBytes(32).toString("base64url");
   await service("POST", "/rest/v1/customer_sessions", { cpf: "39053344705", token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
   const app = async (path) => { const r = await fetch(`${STORE_HOST}${path}`, { headers: { cookie: `cmp_cliente=${token}` }, redirect: "manual" }); return { status: r.status, type: r.headers.get("content-type") ?? "", text: await r.text() }; };
-  check("cliente: calendário de vencimentos", (await app("/cliente/pagamentos")).text.includes("Calendário de vencimentos"));
+  check("cliente: calendário de vencimentos", (await app("/cliente/pagamentos")).text.includes("Calendário completo de vencimentos"));
   check("cliente: compras abre", (await app("/cliente/compras")).status === 200);
   check("cliente: link oficial na ajuda", (await app("/cliente/ajuda")).text.includes("Como reconhecer o link oficial"));
   check("cliente: documentos abre", (await app("/cliente/documentos")).status === 200);

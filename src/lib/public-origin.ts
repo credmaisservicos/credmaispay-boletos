@@ -10,5 +10,7 @@ export function publicOrigin(request: Request) {
   const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
   if (allowed.includes(forwarded)) return `https://${forwarded}`;
   if (allowed.length) return `https://${allowed[0]}`;
+  // Single-host environments (staging) set only APP_URL.
+  if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
   return new URL(request.url).origin;
 }

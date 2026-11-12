@@ -81,20 +81,21 @@ try {
   check("lista de clientes do banco acha o cliente", list.ok && list.data?.total === 1 && list.data?.rows?.[0]?.cpf === customer.cpf, JSON.stringify(list.data).slice(0, 200));
   check("filtro em atraso no banco", (await rpc(an1.session, "operator_customer_list", { p_search: name, p_filter: "atraso", p_limit: 50, p_offset: 0 })).data?.total === 0);
   check("loja não usa a lista de clientes da rede", !(await rpc(st.session, "operator_customer_list", { p_search: null, p_filter: null, p_limit: 5, p_offset: 0 })).ok);
-  const customersPage = await page(`/operador/clientes?q=${encodeURIComponent(name)}`, an1.session);
+  const customersPage = await page(`/operador/clientes?q=${encodeURIComponent(name)}&ver=${customer.cpf}`, an1.session);
   check("tela de clientes lista pelo banco", customersPage.includes(name) && customersPage.includes("Abrir ficha"), customersPage.includes("Não foi possível carregar") ? "tela com erro" : "");
 
   // Role-gated buttons.
-  const storePageAnalyst = await page(`/operador/lojas/${storeId}`, an1.session);
+  const storePageAnalyst = await page(`/operador/lojas/${storeId}?aba=config`, an1.session);
   check("analista não vê convite nem troca de conta de repasse", storePageAnalyst.includes("Só administradores convidam usuários") && storePageAnalyst.includes("Só o financeiro ou um administrador altera"));
-  const storePageFinance = await page(`/operador/lojas/${storeId}`, fin.session);
+  const storePageFinance = await page(`/operador/lojas/${storeId}?aba=config`, fin.session);
   check("financeiro troca conta de repasse com confirmação", storePageFinance.includes("Conferi a conta com a loja"));
   check("analista não vê envio de cobrança em lote", !(await page("/operador/cobranca-hoje", an1.session)).includes("Enviar cobrança (até 40)"));
-  const holidaysAnalyst = await page("/operador/feriados", an1.session);
+  const holidaysAnalyst = await page("/operador/configuracoes/feriados", an1.session); // /operador/feriados redirects after streaming starts
   check("analista vê feriados sem editar", holidaysAnalyst.includes("Só administradores incluem ou removem feriados") && !holidaysAnalyst.includes("Adicionar"));
   const queueFinance = await page("/operador/fila", fin.session);
-  check("financeiro não vê pausa nem meta da fila", !queueFinance.includes("Pausar a fila") && !queueFinance.includes("Meta de tempo de resposta"));
-  check("admin vê pausa e meta da fila", (await page("/operador/fila", A)).includes("Meta de tempo de resposta"));
+  check("financeiro não vê pausa nem meta da fila", !queueFinance.includes("Avisar lojas (pausa)") && !queueFinance.includes("Meta de resposta:"));
+  const queueAdmin = await page("/operador/fila", A);
+  check("admin vê pausa e meta da fila", queueAdmin.includes("Avisar lojas (pausa)") && queueAdmin.includes("Meta de resposta:"));
   check("fechamento: meta só para admin", !(await page("/operador/fechamento", an1.session)).includes("Meta mensal de vendas") && (await page("/operador/fechamento", A)).includes("Meta mensal de vendas"));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

@@ -43,7 +43,7 @@ try {
   await rpc(A, "assign_store_membership", { p_user_id: staff.id, p_store_id: storeId, p_role: "store_staff" });
   await rpc(A, "assign_store_membership", { p_user_id: ownerB.id, p_store_id: storeB, p_role: "store_admin" });
   const S = owner.session, F = staff.session, SB = ownerB.session;
-  const customer = (await post(F, "customers", { store_id: storeId, created_by: staff.id, full_name: "Cliente Onda Dois QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: `c-${tag}@teste.invalid` })).data?.[0];
+  const customer = (await post(F, "customers", { store_id: storeId, created_by: staff.id, full_name: "Cliente Onda Dois QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: "qa-52998224725@teste.invalid" })).data?.[0];
   const app = (await post(F, "applications", { store_id: storeId, created_by: staff.id, customer_id: customer?.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() })).data?.[0];
   check("dados de teste", Boolean(app?.id));
 
@@ -82,7 +82,7 @@ try {
 
   for (const [path, session] of [["/loja/mural", F], ["/loja/etiquetas", F], ["/loja/avaliacoes", F], ["/loja/novidades", F], [`/loja/clientes/${customer.id}`, F], [`/loja/solicitacoes/${app.id}`, S], ["/loja", F]]) check(`página ${path}`, await okPage(STORE_HOST, path, { cookie: cookie(session) }));
   check("simulador público da loja", await okPage(STORE_HOST, `/simular/${slug}`, {}));
-  for (const path of ["/operador/feriados", "/operador/avaliacoes", "/operador/cpf/52998224725", "/operador/fila", "/operador/comunicados", "/operador/indicadores"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
+  for (const path of ["/operador/configuracoes/feriados", "/operador/avaliacoes", "/operador/cpf/52998224725", "/operador/fila", "/operador/comunicados", "/operador/indicadores"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
 
   const CPF = "39053344705";
   const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");

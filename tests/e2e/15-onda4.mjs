@@ -51,7 +51,7 @@ try {
   const csv = await fetch(`${ADMIN_HOST}/operador/exportar-lojas`, { headers: { cookie: cookie(A) } });
   check("exportação das lojas", csv.ok && (await csv.text()).includes("Razão social"));
   check("loja não exporta lojas", (await fetch(`${ADMIN_HOST}/operador/exportar-lojas`, { headers: { cookie: cookie(S) } })).status === 403);
-  for (const path of ["/loja", "/loja/relatorios", "/loja/recebiveis", "/loja/solicitacoes/nova"]) check(`página ${path}`, await okPage(STORE_HOST, path, { cookie: cookie(S) }));
+  for (const path of ["/loja", "/loja/relatorios", "/loja/repasses", "/loja/solicitacoes/nova"]) check(`página ${path}`, await okPage(STORE_HOST, path, { cookie: cookie(S) }));
   for (const path of ["/operador/fechamento", "/operador/indicadores", "/operador/contratos", "/operador/lojas"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
 
   const token = randomBytes(32).toString("base64url");

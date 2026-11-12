@@ -71,7 +71,7 @@ try {
 
   group("Solicitação, documentos pedidos e validade");
   const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
-  const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, full_name: "Joana da Silva QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: `c-${tag}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data[0];
+  const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, full_name: "Joana da Silva QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: "qa-52998224725@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data[0];
   const app = (await call("POST", "/rest/v1/applications", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data[0];
   await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m)))), await up(app.id, "payslip", null)] });
   await rpc(AN, "start_application_review", { p_application_id: app.id });
@@ -81,9 +81,9 @@ try {
   check("loja não altera os documentos pedidos", !(await rpc(S, "set_requested_documents", { p_application_id: app.id, p_types: [] })).ok);
   const complement = await page(STORE_HOST, `/loja/solicitacoes/nova?retomar=${app.id}`, S);
   check("ficha de complemento destaca o que foi pedido", complement.text.includes("A análise pediu") && complement.text.includes("os três extratos") && complement.text.includes("Pedido pela análise"));
-  check("complemento mostra só os documentos pedidos", complement.text.includes("Precisa corrigir algum dado") && complement.text.includes('name="bank_statement_1"') && !complement.text.includes('name="identity"') && !complement.text.includes('name="address"'));
+  check("complemento mostra só os documentos pedidos", complement.text.includes('name="bank_statement_1"') && !complement.text.includes('name="identity"') && !complement.text.includes('name="address"'));
   const detailStore = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
-  check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("Documentos pedidos"));
+  check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("A análise pediu informações") && detailStore.text.includes("Enviar os três extratos"));
   check("administrador define validade padrão", (await rpc(A, "set_approval_validity", { p_days: 10 })).ok && !(await rpc(AN, "set_approval_validity", { p_days: 3 })).ok);
   await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m))))] });
   await rpc(AN, "start_application_review", { p_application_id: app.id });
@@ -123,7 +123,7 @@ try {
   const pdfPortal = await fetch(`${STORE_HOST}/c/${link}/contrato`);
   check("cliente baixa o contrato pelo portal", pdfPortal.status === 200 && pdfPortal.headers.get("content-type") === "application/pdf");
   const portal = await page(STORE_HOST, `/c/${link}`);
-  check("portal mostra pagamentos recebidos", portal.text.includes("Pagamentos recebidos") && portal.text.includes("Baixar o contrato em PDF"));
+  check("portal mostra pagamentos recebidos", portal.text.includes("Parcelas recebidas") && portal.text.includes("Baixar o contrato em PDF"));
   check("loja lê o texto de boas-vindas", (await get(S, "message_templates?select=key")).ok);
 
   group("Cobrança e relatórios");
@@ -139,9 +139,9 @@ try {
   const audit = await page(ADMIN_HOST, `/operador/auditoria?pessoa=${finance.id}`, A);
   check("auditoria filtra por pessoa", audit.status === 200 && audit.text.includes("Pessoa"));
   const msgs = await page(ADMIN_HOST, "/operador/mensagens", A);
-  check("mensagens por estágio, pagamento e boas-vindas", msgs.text.includes("2º lembrete de atraso") && msgs.text.includes("pagamento confirmado") && msgs.text.includes("boas-vindas"));
+  check("mensagens por estágio, pagamento e boas-vindas", msgs.text.includes("texto=whatsapp_overdue_2") && msgs.text.includes("texto=whatsapp_paid") && msgs.text.includes("texto=whatsapp_welcome"));
   const home = await page(STORE_HOST, "/loja", S);
-  check("visão geral da loja mostra desempenho da análise", home.text.includes("das análises aprovadas"));
+  check("visão geral da loja mostra desempenho da análise", home.text.includes("Análises dos últimos 90 dias:"));
   const newForm = await page(STORE_HOST, "/loja/solicitacoes/nova", S);
   check("ficha oferece continuar aqui ou no celular", newForm.text.includes("Neste aparelho") && newForm.text.includes("Usar outro celular"));
 } catch (error) {

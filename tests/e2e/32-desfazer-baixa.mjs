@@ -40,7 +40,7 @@ try {
   const app = (await service("POST", "/rest/v1/applications", { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), status: "submitted", proposed_sale_amount_cents: 100000, proposed_entry_cents: 20000, proposed_installment_count: 4, proposed_installment_cents: 20000, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() })).data?.[0];
   await rpc(A, "start_application_review", { p_application_id: app.id });
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 100000, p_approved_entry_cents: 20000, p_approved_installment_count: 4, p_approved_addon_rate_bps: 0, p_valid_until: day(7) });
-  const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: app.id, created_by: st.id, sale_amount_cents: 100000, entry_cents: 20000, installment_count: 4, installment_cents: 20000, total_installments_cents: 80000, pricing_version: 0, status: "active" })).data?.[0];
+  const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: app.id, created_by: st.id, sale_amount_cents: 100000, entry_cents: 20000, installment_count: 4, installment_cents: 20000, total_installments_cents: 80000, pricing_version: 0, status: "active", payout_model: "installments" })).data?.[0]; // advance-model sales have no per-installment payouts to undo
   const chargeId = `qa-dbx-${tag}`;
   const inst = (await service("POST", "/rest/v1/installments", [1, 2, 3, 4].map((n) => ({ store_id: storeId, sale_id: sale.id, installment_number: n, due_on: day(30 * n), amount_cents: 20000, status: "issued", boleto_url: `https://example.com/qa-${tag}-${n}`, provider_charge_id: n === 1 ? chargeId : null })))).data ?? [];
   const byNumber = (n) => inst.find((row) => row.installment_number === n);
@@ -104,8 +104,8 @@ try {
 
   // 6. Screens.
   await rpc(F, "mark_installment_paid", { p_installment_id: byNumber(3).id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
-  check("financeiro vê o botão Desfazer baixa", (await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, F)).includes("Desfazer baixa"));
-  check("analista não vê o botão Desfazer baixa", !(await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, analyst.session)).includes("Desfazer baixa"));
+  check("financeiro vê o botão Desfazer baixa", (await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}?aba=venda`, F)).includes("Desfazer baixa"));
+  check("analista não vê o botão Desfazer baixa", !(await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}?aba=venda`, analyst.session)).includes("Desfazer baixa"));
   check("loja vê o repasse cancelado como Cancelado", (await page(STORE_HOST, "/loja/repasses", st.session)).includes("Cancelado"));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

@@ -19,7 +19,8 @@ async function makeUser(label, membership) {
   return (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-const page = async (host, path, s) => (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) } })).text();
+// Suspense markers (<!--$-->) sit between a label and its count badge; drop them before matching markup.
+const page = async (host, path, s) => (await (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!--\/?\$\??-->/g, "");
 const tabBar = (html) => html.match(/<nav class="module-tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
 const sidebar = (html) => html.match(/<nav class="sidebar-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
 
@@ -55,7 +56,7 @@ try {
   for (const [path, tabs] of [
     ["/loja/fichas", ["/loja/solicitacoes"]],
     ["/loja/recompra", ["/loja/clientes"]],
-    ["/loja/repasses", ["/loja/recebiveis"]],
+    ["/loja/repasses", ["/loja/caixa"]],
     ["/loja/desempenho", ["/loja/relatorios"]],
     ["/loja/mural", ["/loja/comunicados", "/loja/novidades"]],
     ["/loja/treinamento", ["/loja/ajuda"]],
@@ -64,7 +65,10 @@ try {
     check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`aria-current="page" href="${path}"`), bar.slice(0, 300));
   }
   const storeMenu = sidebar(await page(STORE_HOST, "/loja", sa));
-  check("menu da loja sem itens duplicados", !storeMenu.includes('href="/loja/fichas"') && !storeMenu.includes('href="/loja/recompra"') && !storeMenu.includes('href="/loja/treinamento"') && storeMenu.includes("Recebimentos"));
+  // Modules fold their pages under one entry; every page shows up once in the menu.
+  const storeHrefs = [...storeMenu.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  const repeated = storeHrefs.filter((href, index) => storeHrefs.indexOf(href) !== index);
+  check("menu da loja sem itens duplicados", storeHrefs.length > 0 && repeated.length === 0 && storeMenu.includes("Recebimentos") && storeMenu.includes('class="store-nav-module"'), repeated.join(", "));
   check("solicitação nova sem abas", !tabBar(await page(STORE_HOST, "/loja/solicitacoes/nova", sa)));
 
   // Pending counts on the menu and the tabs; visible date labels.
@@ -72,7 +76,7 @@ try {
   const formsPage = await page(STORE_HOST, "/loja/fichas", sa);
   check("contador de fichas na aba", /href="\/loja\/fichas">Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)) || /Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)), tabBar(formsPage).slice(0, 400));
   check("contador de fichas no menu", /Solicitações<\/span><span class="nav-count"[^>]*>2</.test(sidebar(formsPage)));
-  check("datas com rótulo visível", (await page(STORE_HOST, "/loja/solicitacoes", sa)).includes('<span>De</span><input id="store-from"'));
+  check("datas com rótulo visível", (await page(STORE_HOST, "/loja/solicitacoes", sa)).includes('Criada a partir de<input id="store-from"'));
   check("operador vê contadores sem erro", !(await page(ADMIN_HOST, "/operador/caixa", op)).includes("Não foi possível carregar esta tela"));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

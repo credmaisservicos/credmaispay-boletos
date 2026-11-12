@@ -46,7 +46,7 @@ try {
   const SA = owner.session, S = staff.session;
 
   const newApp = async (session, userId, name, cpf) => {
-    const customer = (await call("POST", "/rest/v1/customers", { token: session.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: userId, full_name: name, cpf, birth_date: "1990-05-10", phone: "11999990000", email: `c-${randomUUID().slice(0, 6)}@teste.invalid` } })).data?.[0];
+    const customer = (await call("POST", "/rest/v1/customers", { token: session.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: userId, full_name: name, cpf, birth_date: "1990-05-10", phone: "11999990000", email: `qa-${cpf}@teste.invalid` } })).data?.[0];
     const app = (await call("POST", "/rest/v1/applications", { token: session.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: userId, customer_id: customer?.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data?.[0];
     return { customer, app };
   };
@@ -117,7 +117,7 @@ try {
   check("loja não decide cancelamento", !(await rpc(S, "decide_sale_cancellation", { p_id: randomUUID(), p_approve: true, p_note: "" })).ok);
 
   // Pages
-  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/recebiveis", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, "/loja/solicitacoes/nova?cpf=52998224725"]) {
+  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/repasses", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, "/loja/solicitacoes/nova?cpf=52998224725"]) {
     const r = await page(STORE_HOST, path, path === "/loja/desempenho" || path === "/loja/equipe" ? SA : S);
     check(`página ${path}`, r.status === 200 && !r.broken && !r.redirected, `HTTP ${r.status}${r.broken ? " quebrada" : ""}${r.redirected ? " redirecionou" : ""}`);
   }

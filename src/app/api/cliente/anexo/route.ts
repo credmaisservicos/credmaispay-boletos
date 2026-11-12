@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { customerToken } from "@/lib/customer/session";
 import { attachCustomerFile } from "@/lib/customer/attachment";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
@@ -8,7 +9,7 @@ const MAX_REQUEST_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 /** Customer attaches a file to one of their requests (session and ownership checked by the database). */
 export async function POST(request: Request) {
   const token = await customerToken();
-  if (!token) return NextResponse.redirect(new URL("/cliente", request.url), 303);
+  if (!token) return NextResponse.redirect(new URL("/cliente", publicOrigin(request)), 303);
   let form: FormData;
   try { form = await readBoundedFormData(request, MAX_REQUEST_BYTES); }
   catch (error) {

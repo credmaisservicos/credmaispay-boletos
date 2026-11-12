@@ -58,7 +58,7 @@ try {
   const row = (await get(A, `stores?id=eq.${pf.data}&select=person_type,owner_cpf,responsible_cpf,cnpj`)).data?.[0];
   check("PF guarda CPF e usa como responsável", row?.person_type === "pf" && row.owner_cpf === "11144477735" && row.responsible_cpf === "11144477735" && row.cnpj === null);
   check("edição do cadastro", (await rpc(A, "update_store_registration", { p_store_id: created.data, p_data: { ...base, whatsapp: "11977776666", segment: "outro", segment_other: "Papelaria" } })).ok);
-  for (const [path, must] of [["/operador/lojas", "Cadastrar loja"], ["/operador/lojas/nova", "Responsável"], [`/operador/lojas/${created.data}`, "Dados cadastrais"], [`/operador/lojas/${created.data}/cadastro`, "Salvar cadastro"]]) {
+  for (const [path, must] of [["/operador/lojas", "Cadastrar loja"], ["/operador/lojas/nova", "Dono ou representante legal"], [`/operador/lojas/${created.data}?aba=config`, "Dados cadastrais"], [`/operador/lojas/${created.data}/cadastro`, "Salvar cadastro"]]) {
     const r = await page(ADMIN_HOST, path, A);
     check(`abre ${path}`, r.status === 200 && !r.broken && r.text.includes(must), `HTTP ${r.status}`);
   }
