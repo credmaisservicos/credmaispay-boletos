@@ -113,3 +113,10 @@ test("a server draft never restores a browser draft over its saved values", () =
   assert.equal(recover(app.mount(own, { initialRequestKey: "saved-request", initialValues: { full_name: "Cadastro do servidor" } })), undefined);
   assert.deepEqual(app.reads, []);
 });
+test("the device draft keeps only sale fields, never customer data", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
+  const fields = JSON.parse(source.match(/const DRAFT_FIELDS = new Set\((\[[^\]]*\])\)/)[1]);
+  for (const personal of ["full_name", "cpf", "birth_date", "phone", "email", "postal_code", "address_line", "address_number", "neighborhood", "city", "state", "monthly_income", "other_income", "occupation"]) assert.ok(!fields.includes(personal), personal);
+  assert.ok(fields.includes("proposed_sale_amount"));
+});

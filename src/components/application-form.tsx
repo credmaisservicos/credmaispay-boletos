@@ -90,6 +90,10 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
   event.currentTarget.value = mask(event.currentTarget.value);
 };
 
+/** Fields kept in the on-device draft: the sale only, no customer data. */
+const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
+const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
+
 export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, prescription = false }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
@@ -220,6 +224,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
 
   // Unidentified legacy drafts stay untouched; their ownership cannot be established.
   const DRAFT_KEY = draftStorageKey;
+  // The store computer can be shared: the device draft keeps only the sale, never who the customer is (LGPD).
   const autosave = !initialRequestKey;
   const [initial] = useState(initialValues);
   useEffect(() => {
@@ -228,6 +233,8 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     const timer = window.setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
+        // Drafts saved by older versions held personal data: keep only the sale fields.
+        if (saved && Object.keys(saved.values).some((name) => !DRAFT_FIELDS.has(name))) { saved.values = draftOnly(saved.values); localStorage.setItem(DRAFT_KEY, JSON.stringify(saved)); }
         if (saved && Date.now() - saved.at < 24 * 3600_000 && (!initial.full_name || Object.entries(saved.values).some(([name, value]) => value && name in initial && value !== (initial as Record<string, string | undefined>)[name]))) setDraftSavedAt(new Date(saved.at).toISOString());
         else if (saved && Date.now() - saved.at >= 24 * 3600_000) localStorage.removeItem(DRAFT_KEY);
       } catch { /* storage blocked */ }
@@ -241,7 +248,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     if (!autosave || !formRef.current) return;
     const values: Record<string, string> = {};
     for (const element of Array.from(formRef.current.elements)) {
-      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) || !element.name || element.type === "file" || element.type === "hidden") continue;
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) || !DRAFT_FIELDS.has(element.name) || element.type === "file" || element.type === "hidden") continue;
       if (element instanceof HTMLInputElement && element.type === "checkbox") values[element.name] = element.checked ? "1" : "";
       else values[element.name] = element.value;
     }
@@ -276,7 +283,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     try {
       const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
       if (!saved || !formRef.current || !Number.isFinite(saved.at) || Date.now() - saved.at >= 24 * 3600_000) return;
-      for (const [name, value] of Object.entries(saved.values)) {
+      for (const [name, value] of Object.entries(draftOnly(saved.values))) {
         const element = formRef.current.elements.namedItem(name);
         if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
         else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) { element.value = value; element.setCustomValidity(""); }
@@ -285,7 +292,6 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       if (saved.values.proposed_entry) { setEntryAmount(saved.values.proposed_entry); setHasEntry(Number(saved.values.proposed_entry) > 0); }
       if (saved.values.proposed_installment_count) setInstallmentCount(allowedInstallmentCount(saved.values.proposed_installment_count, maxInstallments));
       setPaymentFrequency(PAYMENT_FREQUENCIES.find((frequency) => frequency === saved.values.proposed_payment_frequency) ?? "monthly");
-      if (saved.values.monthly_income) setIncome(saved.values.monthly_income);
       if (saved.values.product_id !== undefined) setProductId(products.some((item) => item.id === saved.values.product_id) ? saved.values.product_id : "");
       if (saved.values.variant_id !== undefined) setVariantId(saved.values.variant_id);
       const consent = formRef.current.elements.namedItem("consent");
@@ -298,7 +304,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
-  function discardDraft() { if (!window.confirm("Descartar a ficha salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); setLocalSavedAt(null); }
+  function discardDraft() { if (!window.confirm("Descartar a venda salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); setLocalSavedAt(null); }
 
   useEffect(() => {
     if (!busy) return;
@@ -503,13 +509,13 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
   const completedCount = completedSteps.filter(Boolean).length;
 
   return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
-    {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste aparelho ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
+    {draftSavedAt && <div className="info-banner" role="status">Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {currency.format(saleAmountCents / 100)} · entrada de {currency.format(entryAmountCents / 100)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
     <div className="lv-wizard">
     <div className="lv-wizard-main">
     <fieldset disabled={busy} className="application-fieldset">
       <nav className="application-journey" aria-label="Etapas da solicitação">
-        <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span>{savedSeconds !== null && <span className="lv-draft-saved"><CheckCircle2 size={13} aria-hidden /> Rascunho salvo neste aparelho {savedSeconds < 5 ? "agora" : savedSeconds < 60 ? `há ${savedSeconds}s` : `há ${Math.floor(savedSeconds / 60)} min`}</span>}</p>
+        <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span>{savedSeconds !== null && <span className="lv-draft-saved"><CheckCircle2 size={13} aria-hidden /> Venda salva neste aparelho (sem dados do cliente) {savedSeconds < 5 ? "agora" : savedSeconds < 60 ? `há ${savedSeconds}s` : `há ${Math.floor(savedSeconds / 60)} min`}</span>}</p>
         <progress max={4} value={completedCount} aria-label={`${completedCount} de 4 etapas completas`} />
         <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" className={completedSteps[index] ? "is-done" : undefined} aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
       </nav>
