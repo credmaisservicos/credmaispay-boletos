@@ -59,20 +59,48 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const nextHref = nextId ? `/operador/analise?id=${nextId}&${queueContext}` : null;
 
   if (!currentId) {
-    const { data: stats } = await client.rpc("analyst_stats");
-    return <div className="ob-page">
-      <div className="ob-hello"><div><p>Analisar em sequência</p><h1>Fila zerada</h1></div></div>
+    const [{ data: stats }, { count: waitingStore }, { count: openRestricted }, { data: recentDecisions }] = await Promise.all([
+      client.rpc("analyst_stats"),
+      client.from("applications").select("id", { count: "exact", head: true }).eq("status", "needs_information"),
+      client.from("cpf_restrictions").select("id", { count: "exact", head: true }).is("removed_at", null),
+      client.from("application_decisions").select("application_id, action, created_at").eq("operator_id", user.id).order("created_at", { ascending: false }).limit(5),
+    ]);
+    const today = stats ? Number(stats.today) : 0;
+    const week = stats ? Number(stats.week) : 0;
+    const avg = stats?.avg_minutes_week != null ? Number(stats.avg_minutes_week) : null;
+    const decisionLabel: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de ajuste" };
+    // Empty queue: a resting workspace with the analyst's numbers, what to do meanwhile and the keyboard map.
+    return <div className="page-content ob-page aw-empty">
+      <div className="ob-hello"><div><p>Analisar em sequência</p><h1>Fila zerada</h1></div><div className="ob-acts"><Link className="ob-btn is-dark" href={queueReturn}>Voltar à fila <ArrowRight size={16} aria-hidden="true" /></Link></div></div>
       {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
-      <section className="ob-card om-rise aw-done">
-        <CheckCircle2 size={40} aria-hidden="true" />
-        <div><h2>Tudo analisado por agora</h2><p className="ob-label">Novas fichas entram na fila assim que as lojas enviam. Enquanto isso, confira as que esperam a loja ou a cobrança do dia.</p></div>
-        <dl className="inbox-facts">
-          <div><dt>Suas decisões hoje</dt><dd>{stats ? Number(stats.today) : 0}</dd></div>
-          <div><dt>Em 7 dias</dt><dd>{stats ? Number(stats.week) : 0}</dd></div>
-          <div><dt>Tempo médio</dt><dd>{stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"}</dd></div>
-        </dl>
-        <div className="ob-acts"><Link className="ob-btn is-dark" href={queueReturn}>Voltar à fila</Link><Link className="ob-btn" href="/operador/fila?filtro=informacao">Aguardando a loja</Link><Link className="ob-btn" href="/operador/cobranca-hoje">Cobrança de hoje</Link></div>
-      </section>
+      <div className="aw-empty-grid om-stagger">
+        <section className="ob-card ob-dark aw-empty-hero" aria-labelledby="aw-empty-title">
+          <svg viewBox="0 0 120 120" className="aw-empty-check" aria-hidden="true"><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></svg>
+          <div><h2 id="aw-empty-title" className="ob-dark-title">Tudo analisado por agora</h2><p>Novas fichas entram assim que as lojas enviam. Quando chegar uma, ela abre aqui com documentos, fatos do cliente e a decisão lado a lado.</p></div>
+          <span className="aw-empty-live"><span className="om-live" aria-hidden="true" /> Esperando novas fichas</span>
+        </section>
+        <section className="ob-card aw-empty-stat"><span className="ob-label">Suas decisões hoje</span><CountUp className="ob-big" value={today} /><span className="ob-quiet">{week} nos últimos 7 dias</span></section>
+        <section className="ob-card aw-empty-stat"><span className="ob-label">Tempo médio por ficha</span><span className="ob-big">{avg === null ? "—" : `${avg} min`}</span><span className="ob-quiet">da abertura à decisão, 7 dias</span></section>
+        <section className="ob-card aw-empty-next" aria-labelledby="aw-next-title">
+          <h2 id="aw-next-title">Enquanto isso</h2>
+          <ul className="ob-list">
+            <li><Link href="/operador/fila?filtro=informacao"><span className="ob-ico">{waitingStore ?? 0}</span><span className="ob-txt"><strong>Aguardando a loja</strong><small>fichas com pedido de documento ou ajuste</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+            <li><Link href="/operador/restricoes"><span className="ob-ico">{openRestricted ?? 0}</span><span className="ob-txt"><strong>Restrições de CPF</strong><small>lista de atenção em vigor</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+            <li><Link href="/operador/cobranca-hoje"><span className="ob-ico">$</span><span className="ob-txt"><strong>Cobrança de hoje</strong><small>vencidas e promessas</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+            <li><Link href="/operador/solicitacoes"><span className="ob-ico">≡</span><span className="ob-txt"><strong>Todas as solicitações</strong><small>funil e histórico</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+          </ul>
+        </section>
+        <section className="ob-card aw-empty-recent" aria-labelledby="aw-recent-title">
+          <h2 id="aw-recent-title">Suas últimas decisões</h2>
+          {(recentDecisions ?? []).length === 0 ? <p className="ob-ghost">Suas decisões aparecem aqui, com o link para reabrir a ficha.</p>
+            : <ol className="aw-empty-timeline">{(recentDecisions ?? []).map((row) => <li key={`${row.application_id}-${row.created_at}`}><Link href={`/operador/solicitacoes/${row.application_id}`}><strong>{decisionLabel[row.action] ?? row.action}</strong><small>{formatDateTime(row.created_at)}</small></Link></li>)}</ol>}
+        </section>
+        <section className="ob-card aw-empty-keys" aria-labelledby="aw-keys-title">
+          <h2 id="aw-keys-title">Atalhos da sequência</h2>
+          <dl className="aw-keymap"><div><dt><kbd>A</kbd></dt><dd>Aprovar</dd></div><div><dt><kbd>J</kbd></dt><dd>Pedir ajuste</dd></div><div><dt><kbd>R</kbd></dt><dd>Recusar</dd></div><div><dt><kbd>N</kbd></dt><dd>Próxima ficha</dd></div><div><dt><kbd>D</kbd></dt><dd>Documentos</dd></div></dl>
+          <p className="ob-quiet">As teclas só escolhem a opção; a decisão é sempre confirmada por você.</p>
+        </section>
+      </div>
     </div>;
   }
 
@@ -131,7 +159,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const back = `/operador/analise?id=${application.id}&${queueContext}`;
   const today = todayInBrazil();
 
-  return <div className="ob-page analysis-mode">
+  return <div className="page-content ob-page analysis-mode">
     <ViewHeartbeat applicationId={application.id} />
     <div className="ob-hello">
       <div><p>Analisar em sequência · ficha {position} de {ordered.length}</p><h1>{customer?.full_name ?? "Cliente"}</h1>

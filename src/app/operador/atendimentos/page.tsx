@@ -136,7 +136,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     <div className="desk-detail-foot"><span className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</span><ProtocolTaskLinks kind="atendimento" id={row.id}/>
       <ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
   </section>;
-  return <div className="ob-page desk-page">
+  return <div className="page-content ob-page desk-page">
     <div className="ob-hello"><div><p>Pedidos feitos pelos clientes no app. A resposta chega pelo app, WhatsApp e e-mail.</p><h1>Atendimento ao cliente</h1></div></div>
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) enviada(s){Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}

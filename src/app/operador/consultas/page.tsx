@@ -84,7 +84,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   const lowCount = [...balanceOf.values()].filter((value) => value < LOW_BALANCE_CENTS).length;
   const monthQuery = (extra: Record<string, string>) => `/operador/consultas?${new URLSearchParams({ mes: month, ...(storeFilter ? { loja: storeFilter } : {}), ...extra })}`;
 
-  return <div className="ob-page cs-page">
+  return <div className="page-content ob-page cs-page">
     <header className="ob-hello">
       <div><p>Consultas das lojas (pagas pelo saldo) e da análise (pagas pela CredMaisPay).{items?.[0] ? ` Preços atualizados em ${formatDateTime(items[0].updated_at)}.` : ""}</p><h1>Consultas de crédito</h1></div>
       <div className="ob-acts">{isAdmin && <form action={refreshBureauCatalog}><button className="ob-btn" type="submit"><RefreshCw size={14} aria-hidden="true" /> Atualizar catálogo</button></form>}</div>

@@ -119,7 +119,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     </li>;
   };
 
-  return <div className="ob-page rs-page">
+  return <div className="page-content ob-page rs-page">
     <header className="ob-hello">
       <div><p>Avisam o analista; nunca recusam sozinhas. As lojas não veem esta lista.</p><h1>Restrições de CPF</h1></div>
       {canEdit && <a className="ob-btn is-dark" href="#rs-incluir">+ Incluir CPF</a>}

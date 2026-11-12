@@ -49,7 +49,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerCpf: task.customer_id ? cpfOf.get(task.customer_id) ?? null : null, dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
   const list = (items: Task[]) => <ul className="reminders-list">{items.map(card)}</ul>;
 
-  return <div className="ob-page reminders-page">
+  return <div className="page-content ob-page reminders-page">
     <div className="ob-hello"><div><p>Só seus. No horário marcado, o aviso chega na caixa de entrada.</p><h1>Meus lembretes</h1></div>
       <div className="ob-acts"><nav className="ob-chips" aria-label="Filtros"><Link className="ob-chip" href="/operador/tarefas" aria-current={done ? undefined : "page"}>Agenda</Link><Link className="ob-chip" href="/operador/tarefas?filtro=feitas" aria-current={done ? "page" : undefined}>Concluídos</Link></nav>
         <Link className="ob-btn" href="/operador/pendencias">Tarefas da equipe</Link></div></div>

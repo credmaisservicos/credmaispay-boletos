@@ -137,7 +137,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
   const assignOptions = <>{creditTeam.map(member => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}{member.user_id === user.id ? " (você)" : ""}</option>)}</>;
 
-  return <div className="ob-page">
+  return <div className="page-content ob-page">
     <div className="ob-hello">
       <div><p>Fichas aguardando decisão humana</p><h1>Fila de análise</h1></div>
       <div className="ob-acts">{(openCounts.aguardando??0)>0 && <Link className="ob-btn is-dark" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>Analisar em sequência ({openCounts.aguardando??0})</Link>}<span className="ob-chip"><ShieldCheck size={13} aria-hidden="true" /> Decisão manual</span></div>

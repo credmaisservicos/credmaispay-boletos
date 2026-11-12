@@ -110,3 +110,21 @@
   .aw-decide { position: static; max-height: none; }
   .aw-stepper span { display: none; }
 }
+
+/* Empty queue: resting workspace. */
+.aw-empty-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "hero hero s1 s2" "hero hero next next" "recent recent keys keys"; gap: 12px; }
+.aw-empty-hero { grid-area: hero; justify-content: space-between; gap: 18px; min-height: 280px; }
+.aw-empty-stat { justify-content: space-between; } .aw-empty-grid > .aw-empty-stat:nth-of-type(2) { grid-area: s1; } .aw-empty-grid > .aw-empty-stat:nth-of-type(3) { grid-area: s2; }
+.aw-empty-next { grid-area: next; } .aw-empty-recent { grid-area: recent; } .aw-empty-keys { grid-area: keys; }
+.aw-empty-check { width: 96px; height: 96px; }
+.aw-empty-check :is(circle, path) { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.aw-empty-live { display: inline-flex; align-items: center; gap: 10px; color: #c9ced8; font-size: 13px; font-weight: 700; }
+.aw-empty-timeline { display: grid; gap: 0; margin: 0; padding: 0 0 0 16px; list-style: none; border-left: 2px solid var(--line); }
+.aw-empty-timeline a { display: grid; padding: 6px 0 6px 10px; color: var(--ink); text-decoration: none; }
+.aw-empty-timeline small { color: var(--muted); font-size: 11px; }
+.aw-keymap { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 0; }
+.aw-keymap > div { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--surface-soft); }
+.aw-keymap dd { margin: 0; font-size: 13px; }
+.aw-keymap kbd { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 8px; background: var(--surface); font: 800 13px/1 inherit; }
+@media (max-width: 1100px) { .aw-empty-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "s1 s2" "next next" "recent keys"; } }
+@media (max-width: 760px) { .aw-empty-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "s1" "s2" "next" "recent" "keys"; } }

@@ -84,7 +84,7 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
   ];
   const dash = (value: number | undefined) => value === undefined ? "—" : value;
   const scopes = [{ key: "responsible", label: "Minhas" }, { key: "created", label: "Criadas por mim" }, { key: "participating", label: "Toda a participação" }];
-  return <div className="ob-page queue-page">
+  return <div className="page-content ob-page queue-page">
     <div className="ob-hello"><div><p>Tarefas da equipe por prazo. Concluir não encerra o protocolo nem executa decisões, cobranças ou antecipações.</p><h1>Fila de pendências</h1></div>
       <div className="ob-acts"><nav className="ob-chips" aria-label="Participação">{scopes.map((scope) => <Link key={scope.key} className="ob-chip" href={queueHref({ ...filters, scope: scope.key })} aria-current={filters.scope === scope.key ? "page" : undefined}>{scope.label}</Link>)}</nav>
         <Link className="ob-btn" href="/operador/tarefas">Meus lembretes</Link><a className="ob-btn is-dark" href="#nova-tarefa"><span className="ob-btn-icon" aria-hidden="true">+</span>Nova tarefa</a></div></div>

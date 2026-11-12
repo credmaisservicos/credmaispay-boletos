@@ -105,7 +105,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   });
   const firstOpen = filtered.find((row) => OPEN.includes(row.status));
 
-  return <div className="ob-page sl-page">
+  return <div className="page-content ob-page sl-page">
     <header className="ob-hello">
       <div><p>{storeFilter ? `Registros da loja ${storeName ?? ""}` : "Todas as fichas de todas as lojas"}</p><h1>Todas as solicitações</h1></div>
       <div className="ob-acts">

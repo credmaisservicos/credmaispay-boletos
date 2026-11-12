@@ -115,7 +115,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     <button className="button-primary" type="submit">Conceder pré-aprovado</button>
   </form>;
 
-  return <div className="ob-page pa-page">
+  return <div className="page-content ob-page pa-page">
     <header className="ob-hello">
       <div><p>Crédito liberado para a próxima compra. Nada é aprovado sozinho: cada compra passa pela análise.</p><h1>Crédito pré-aprovado</h1></div>
       <form method="get" className="ob-search" role="search">
