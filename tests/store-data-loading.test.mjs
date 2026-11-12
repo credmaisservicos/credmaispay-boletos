@@ -9,8 +9,8 @@ import * as documentRef from "../src/lib/security/document-ref.mjs";
 
 const require = createRequire(import.meta.url);
 const today = "2026-11-06";
-// Components render as their names; `applicationTone` (store status helper) is the one plain function the pages call.
-const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : name === "applicationTone" ? () => "neutral" : String(name) });
+// Components render as their names; `applicationTone` (store status helper) and the `load*` preloaders are the plain functions the pages call.
+const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : name === "applicationTone" ? () => "neutral" : String(name).startsWith("load") ? async () => ({ data: null, error: null }) : String(name) });
 
 // Execute the actual server page with deterministic data at its imported I/O boundaries.
 function loadPage(path, overrides) {
@@ -183,6 +183,8 @@ test("home omits financial reads for sellers and keeps them for financial profil
     assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
     assert.ok(reads.includes("store_home_summary"));
     assert.ok(reads.includes("store_fees"));
+    // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
+    for (const adminOnly of ["store_insights", "store_nps", "store_products"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
     assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
   }
 });

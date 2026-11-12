@@ -1,13 +1,19 @@
 import Link from "next/link";
+import { cache } from "react";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { requireRole } from "@/lib/auth/access";
 
 type StoreAlerts = { expired_quotes:number; expiring_quotes:number; overdue_contacts:number; today_contacts:number; new_leads:number; total:number; items:{kind:string;id:string;label:string;href:string;due_date:string}[] };
 
-export async function StoreCommercialAlerts() {
+/** One read per request: the home page starts it early (preload) and the card reuses it. */
+export const loadStoreCommercialAlerts = cache(async () => {
  const {client}=await requireStoreCan("vender");
- const {data,error}=await client.rpc("store_commercial_alerts");
+ return client.rpc("store_commercial_alerts");
+});
+
+export async function StoreCommercialAlerts() {
+ const {data,error}=await loadStoreCommercialAlerts();
  if(error||!data)return <ErrorNote retry>Não foi possível consultar os alertas comerciais. Abra os orçamentos para acompanhar os contatos.</ErrorNote>;
  const alerts=data as StoreAlerts;
  return <section className="panel" aria-label="Alertas comerciais"><div className="panel-header"><div><h2>Contatos para acompanhar</h2><p>{alerts.total} registro(s) precisam de atenção. Um orçamento pode aparecer em mais de uma categoria.</p></div><Link href="/loja/orcamentos" className="button-secondary">Ver orçamentos e interesses</Link></div>

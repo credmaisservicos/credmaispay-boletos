@@ -1,4 +1,4 @@
-import { StoreCommercialAlerts } from "@/components/commercial-alerts";
+import { StoreCommercialAlerts, loadStoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, BookOpen, Cake, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
@@ -8,7 +8,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
 import { CpfLookup } from "@/components/store/cpf-lookup";
 import { HomeShortcuts } from "@/components/store/home-shortcuts";
-import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
+import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause-notice";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -33,6 +33,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
   // Follow-ups that waited more than 2 days (entry not paid, contract not accepted), counted from midnight.
   const twoDaysAgo = new Date(Date.parse(todayStart) - 2 * 86_400_000).toISOString();
+  const isAdmin = membership.role === "store_admin";
+  const canSell = storeCan(membership, "vender");
+  // The pause notice and the commercial alerts render below; start their reads now instead of after this wave.
+  void loadQueuePause(client);
+  if (canSell) void loadStoreCommercialAlerts();
   // Every independent read in one parallel round trip (they were 10 sequential waves).
   const [
     [{ data: announcements }, { data: announcementReads }],
@@ -52,14 +57,15 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
     client.from("store_announcement_reads").select("announcement_id").eq("user_id", user.id),
    ]),
-   Promise.all([client.rpc("store_insights", { p_days: 30 }), client.rpc("store_benchmarks")]),
+   // store_insights only feeds the goal gauge, NPS only the admin survey, the forms strip and repurchase only who sells.
+   Promise.all([isAdmin ? client.rpc("store_insights", { p_days: 30 }) : { data: null }, client.rpc("store_benchmarks")]),
    Promise.all([
     client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
-    client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    isAdmin ? client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
    ]),
    client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-   // New online forms: the count plus the oldest few names for the avatars on the waiting card.
-   client.from("pre_applications").select("id, full_name", { count: "exact" }).eq("store_id", storeId).eq("status", "new").order("created_at").limit(4),
+   // New online forms: the count plus the 3 oldest names for the avatars on the waiting card.
+   canSell ? client.from("pre_applications").select("id, full_name", { count: "exact" }).eq("store_id", storeId).eq("status", "new").order("created_at").limit(3) : { data: null, count: null },
    // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
    Promise.all([
     loadApplicationRows(client, { storeId, limit: 8, ascending: false, managementState: "active" }),
@@ -86,9 +92,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("sale_contracts").select("sale_id, created_at").eq("store_id", storeId).eq("status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
     client.rpc("store_customer_list", { p_store_id: storeId, p_query: "", p_filter: "aniversario_hoje", p_neighborhood: "", p_min_spent_cents: null, p_page: 1, p_page_size: 1 }),
    ]),
-   client.rpc("store_repurchase_candidates"),
+   canSell ? client.rpc("store_repurchase_candidates") : { data: null },
    // First steps of a new store (owner only).
-   membership.role === "store_admin" ? Promise.all([
+   isAdmin ? Promise.all([
     client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
     client.from("user_memberships").select("user_id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("store_products").select("id", { count: "exact", head: true }).eq("store_id", storeId),
@@ -100,8 +106,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
   const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
-  const askNps = membership.role === "store_admin" && (!lastNps || olderThanDays(lastNps.created_at, 90));
-  const canSell = storeCan(membership, "vender");
+  const askNps = isAdmin && (!lastNps || olderThanDays(lastNps.created_at, 90));
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
