@@ -1,0 +1,25 @@
+.reminders-grid { grid-template-areas: "wk wk wk td" "new new now now" "new new nxt nxt" "lt op rg hs"; }
+.reminders-grid.is-done { grid-template-areas: "wk wk wk td" "new new lst lst" "new new lst lst" "lt op rg hs"; }
+.rem-week { grid-area: wk; } .rem-today { grid-area: td; } .rem-new { grid-area: new; } .rem-now { grid-area: now; } .rem-next { grid-area: nxt; }
+.rem-list { grid-area: lst; } .rem-late { grid-area: lt; } .rem-open { grid-area: op; } .rem-ring { grid-area: rg; } .rem-hist { grid-area: hs; }
+.rem-week .ob-week li { padding: 0; }
+.rem-week .ob-week li > :is(a, div) { display: grid; justify-items: center; gap: 2px; width: 100%; min-height: 64px; padding: 10px 4px; border-radius: inherit; color: inherit; text-decoration: none; }
+.rem-week .ob-week li > a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rem-week .ob-week li.is-today > a:hover { box-shadow: inset 0 0 0 1.5px var(--surface); }
+.rem-week .ob-week li > :is(a, div) > span { text-transform: capitalize; }
+.rem-group { display: grid; gap: 8px; }
+.reminders-page .reminders-list { margin: 0; }
+.rem-new .task-create-panel { margin-top: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.rem-new .task-panel-heading { display: none; }
+.rem-new .task-fields { grid-template-columns: minmax(0, 1fr); }
+.rem-new .task-fields :is(label, .form-microcopy) { color: #c9ced8; }
+.rem-new .task-create-trigger, .rem-new .task-form-actions .button-primary { background: #fff; color: #0e1116; border: 0; }
+.rem-new .task-form-actions .button-secondary { background: transparent; color: #fff; border: 1px solid #2c3340; }
+@media (max-width: 1100px) {
+  .reminders-grid { grid-template-areas: "wk wk" "td lt" "new new" "now now" "nxt nxt" "op rg" "hs hs"; }
+  .reminders-grid.is-done { grid-template-areas: "wk wk" "td lt" "new new" "lst lst" "op rg" "hs hs"; }
+}
+@media (max-width: 760px) {
+  .rem-week .ob-week { gap: 3px; }
+  .rem-week .ob-week li > :is(a, div) { padding: 8px 0; font-size: 10px; }
+}

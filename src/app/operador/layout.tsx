@@ -7,6 +7,7 @@ import { loadPlatformNotice } from "@/lib/notice";
 import { requireOperator } from "@/lib/operator/context";
 import { loadOperatorCounts } from "@/lib/nav-counts";
 import "@/styles/operador-wave.css";
+import "@/styles/operator-bento.css";
 
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const context = await requireOperator();

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, ArrowRight, Banknote, Clock3, FileText, Headset, Inbox, LifeBuoy, MessagesSquare, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
-import { SegmentBar } from "@/components/charts";
+import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
+import { heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -15,8 +15,7 @@ type Item = { key: string; group: string; kind: string; icon: ReactNode; title: 
 type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string };
 const GROUPS: Record<string, string> = { analise: "Análise", lojas: "Lojas", clientes: "Clientes", dinheiro: "Financeiro", comercial: "Comercial", meus: "Meus lembretes" };
 const PAGE_SIZE = 30;
-const GROUP_COLORS: Record<string, string> = { analise: "var(--chart-1)", lojas: "var(--chart-2)", clientes: "var(--chart-3)", dinheiro: "var(--chart-4)", comercial: "var(--chart-5)", meus: "var(--muted)" };
-const AGES = [{ key: "1h", label: "até 1 h", max: 3_600_000 }, { key: "6h", label: "1 a 6 h", max: 21_600_000 }, { key: "24h", label: "6 a 24 h", max: 86_400_000 }, { key: "2d", label: "1 a 2 dias", max: 172_800_000 }, { key: "old", label: "mais de 2 dias", max: Infinity }];
+const AGES = [{ key: "1h", label: "até 1 h", max: 3_600_000 }, { key: "6h", label: "1–6 h", max: 21_600_000 }, { key: "24h", label: "6–24 h", max: 86_400_000 }, { key: "2d", label: "1–2 d", max: 172_800_000 }, { key: "old", label: "+2 d", max: Infinity }];
 const nowIso = () => new Date().toISOString();
 const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
@@ -51,6 +50,15 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   // Page of each source, same order as sourceLabels (messages have no list of their own).
   const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao", "/operador/repasses"];
   const cutSources = results.flatMap((result, index) => Array.isArray(result.data) && result.data.length >= 100 && sourceHrefs[index] ? [index] : []);
+  const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
+  const mine = `assignee_id.eq.${user.id},and(assignee_id.is.null,created_by.eq.${user.id})`;
+  // Side cards: my tasks done today against the open ones, job health and stores blocking advances.
+  const [{ count: doneToday }, { count: openTasks }, { data: beats }, { count: storesWithoutAccount }] = await Promise.all([
+    client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).gte("done_at", todayStart),
+    client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).is("done_at", null),
+    client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
+    client.from("stores").select("id", { count: "exact", head: true }).eq("active", true).is("payout_method", null),
+  ]);
   const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id)]);
   if (storesError) failedSources.push("nomes das lojas");
   const storeName = new Map(stores.map(row => [row.id, row.name]));
@@ -85,6 +93,13 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     if (targetPage > 1) next.set("pagina", String(targetPage));
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
+  const newestHref = (recent: boolean) => {
+    const next = new URLSearchParams();
+    if (group) next.set("tipo", group);
+    if (search) next.set("q", search);
+    if (recent) next.set("ordem", "recentes");
+    return `/operador/caixa${next.size ? `?${next}` : ""}`;
+  };
   const activeFilters = Boolean(group || search || newest);
   const now = Date.parse(nowIso());
   const waited = (item: Item) => now - Date.parse(item.at);
@@ -98,52 +113,114 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     { key: "new", title: "Últimas 24 horas", hint: "Chegaram há pouco", items: items.filter((item) => waited(item) < 86_400_000) },
   ];
   const waitTone = (item: Item) => waited(item) >= 172_800_000 ? "is-old" : waited(item) >= 86_400_000 ? "is-mid" : "is-new";
-  return <div className="page-content inbox-page">
-    <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Caixa de entrada</h1>
-      <p>{all.length === 0 ? "Nada esperando por você agora." : `${all.length} pendência(s)${old ? ` · ${old} há mais de 2 dias` : ""}${inStore ? ` · ${inStore} cliente(s) esperando na loja` : ""}${moneyWaiting ? ` · ${money(moneyWaiting)} em antecipações esperando` : ""}.`}</p></div>
-      <form action="/operador/consultas#consultar" method="get" className="search-form" role="search" aria-label="Consultar CPF ou CNPJ"><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="CPF ou CNPJ" maxLength={18} /><button className="button-secondary" type="submit">Consultar</button></form></div>
-    {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
-    <div className="inbox-layout">
-      <aside className="inbox-rail" aria-label="Áreas e resumo">
-        <nav className="inbox-areas" aria-label="Filtrar por área">
-          <Link href={href("")} aria-current={!group ? "page" : undefined}><span>Tudo</span><b>{all.length}</b></Link>
-          {Object.entries(GROUPS).map(([key, label]) => { const count = all.filter((item) => item.group === key).length; return <Link key={key} href={href(key)} aria-current={group === key ? "page" : undefined} style={{ ["--g" as string]: GROUP_COLORS[key] }}><span>{label}</span><b>{count}</b><i style={{ width: `${all.length ? count / all.length * 100 : 0}%` }} /></Link>; })}
-        </nav>
-        <dl className="inbox-facts">
-          <div><dt>Cliente esperando na loja</dt><dd className={inStore ? "is-hot" : undefined}>{inStore}</dd></div>
-          <div><dt>Análises na fila</dt><dd>{(waiting ?? []).length}</dd></div>
-          <div><dt>Antecipações a aprovar</dt><dd>{(advances ?? []).length}</dd></div>
-          <div><dt>Dinheiro esperando</dt><dd>{money(moneyWaiting)}</dd></div>
-        </dl>
-        <section className="panel"><SegmentBar title="Há quanto tempo esperam" parts={ages.map((age, index) => ({ label: age.label, value: age.value, display: String(age.value), color: ["var(--chart-2)", "var(--chart-1)", "var(--chart-3)", "var(--chart-5)", "var(--chart-4)"][index] }))} /></section>
-      </aside>
-      <div className="inbox-main">
-        <details className="inbox-search-disclosure" open={Boolean(search || newest)}>
-          <summary className="button-secondary"><Search size={16} aria-hidden="true" /> Buscar e ordenar</summary>
-          <form method="get" className="inbox-search" role="search">
-            {group && <input type="hidden" name="tipo" value={group} />}
-            <div className="form-field"><label htmlFor="inbox-search">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" /></div>
-            <div className="form-field"><label htmlFor="inbox-order">Ordenar por</label><select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : "antigos"}><option value="antigos">Mais antigos primeiro</option><option value="recentes">Mais recentes primeiro</option></select></div>
-            <button type="submit" className="button-primary"><Search size={16} aria-hidden="true" /> Aplicar</button>
-            {activeFilters && <Link className="button-secondary" href="/operador/caixa">Limpar filtros</Link>}
-          </form>
-        </details>
-        {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="button-secondary" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
-        {items.length === 0 ? <div className="inbox-empty"><Inbox size={32} aria-hidden="true" />
-          <h3>{failedSources.length ? "Sem itens disponíveis neste recorte" : activeFilters ? "Nenhum item com estes filtros" : limited ? "Nenhum item neste recorte" : "Tudo em dia por aqui"}</h3>
-          <p>{failedSources.length ? "Existem fontes indisponíveis. Tente carregar novamente antes de considerar a caixa concluída." : activeFilters ? "Ajuste a busca ou volte para todas as áreas." : "Quando uma loja mandar ficha, um cliente pedir ajuda ou uma antecipação precisar de aprovação, aparece aqui."}</p>
-          <div className="inline-actions"><Link className="button-secondary" href={activeFilters ? "/operador/caixa" : "/operador/fila"}>{activeFilters ? "Ver todas as áreas" : "Abrir fila de análise"}</Link>{!activeFilters && <Link className="button-secondary" href="/operador/cobranca-hoje">Cobrança de hoje</Link>}</div>
-        </div> : sections.filter((section) => section.items.length).map((section) => <section key={section.key} className={`inbox-section is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
-          <div className="inbox-section-head"><h2 id={`inbox-${section.key}`}>{section.title}</h2><span>{section.items.length} · {section.hint}</span></div>
-          <ul className="inbox-items">{section.items.map(item => <li key={item.key} className="inbox-item" style={{ ["--g" as string]: GROUP_COLORS[item.group] }}>
-            <span className="inbox-item-icon">{item.icon}</span>
-            <div className="inbox-item-copy"><p className="inbox-item-kind">{item.kind} · {GROUPS[item.group]}</p><h3>{item.title}</h3>{item.detail && <p className="inbox-item-description">{item.detail}</p>}</div>
-            <div className="inbox-item-footer"><span className={`inbox-wait ${waitTone(item)}`} title={formatDateTime(item.at)}><Clock3 size={13} aria-hidden="true" /><time dateTime={item.at}>{waitLabel(item.at)}</time></span>
-              <Link href={item.href} prefetch={false} className="button-secondary" aria-label={`${item.action}: ${item.title}`}>{item.action}<ArrowRight size={16} aria-hidden="true" /></Link></div>
-          </li>)}</ul>
-        </section>)}
-        <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
+  const next = [...all].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+  const groupCounts = Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: all.filter((item) => item.group === key).length }));
+  const maxGroup = Math.max(1, ...groupCounts.map((row) => row.count));
+  const maxAge = Math.max(1, ...ages.map((age) => age.value));
+  const done = doneToday ?? 0;
+  const doneTotal = done + (openTasks ?? 0);
+  const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
+  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now);
+  const routine = [
+    { href: "/operador/fila", label: "Fila de análise", hint: "solicitações aguardando decisão", count: (waiting ?? []).length },
+    { href: "/operador/repasses", label: "Antecipações", hint: "a loja recebe em até 24 h", count: (advances ?? []).length + (failedPayouts ?? []).length },
+    { href: "/operador/conciliacao", label: "Conciliação", hint: "banco × sistema", count: ((reconciliation ?? []) as ReconciliationRow[]).length },
+  ];
+  return <div className="page-content ob-page inbox-bento">
+    <header className="ob-hello">
+      <div><p>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} · tudo o que precisa de uma pessoa</p><h1>Caixa de entrada</h1></div>
+      <div className="ob-acts">
+        <form action="/operador/consultas#consultar" method="get" className="ob-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={16} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="ob-chip" type="submit">Consultar</button></form>
+        <Link className="ob-btn is-dark" href={next?.href ?? "/operador/fila"} prefetch={false}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link>
       </div>
+    </header>
+    {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
+    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="ob-chip" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
+
+    <div className="ob-grid inbox-grid">
+      <Link href={href("")} className="ob-card inbox-k1"><div className="ob-head"><span className="ob-label">Itens abertos</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
+        <div className="ob-kpi"><div><span className="ob-big">{all.length}</span><small>{groupCounts.filter((row) => row.count).length} de {groupCounts.length} áreas com itens</small></div><Ticks value={all.length} /></div></Link>
+      <article className="ob-card inbox-k2"><div className="ob-head"><span className="ob-label">Esperando há mais de 2 dias</span>{old > 0 && <span className="ob-dot" aria-hidden="true" />}</div>
+        <div className="ob-kpi"><div><span className="ob-big">{old}</span><small>{old ? "comece por eles" : "meta: nenhum item antigo"}</small></div><Ticks value={old} /></div></article>
+      <Link href="/operador/repasses" className="ob-card inbox-k3"><div className="ob-head"><span className="ob-label">Dinheiro parado</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
+        <div className="ob-kpi"><div><span className="ob-big">{money(moneyWaiting)}</span><small>{(advances ?? []).length} antecipação(ões) a aprovar · {(failedPayouts ?? []).length} com falha</small></div></div></Link>
+
+      <section className="ob-card ob-dark inbox-focus" aria-labelledby="inbox-next">
+        <div className="ob-head"><h2 id="inbox-next" className="ob-label">Próximo item</h2>{inStore > 0 && <span className="ob-chip is-on">{inStore} cliente(s) na loja</span>}</div>
+        {next ? <>
+          <div><small>{next.kind} · {GROUPS[next.group]} · espera {waitLabel(next.at)}</small><p className="ob-dark-title">{next.title}</p>{next.detail && <p>{next.detail.length > 140 ? `${next.detail.slice(0, 140)}…` : next.detail}</p>}</div>
+          <Link className="ob-white-btn" href={next.href} prefetch={false}>{next.action} <ArrowRight size={16} aria-hidden="true" /></Link>
+        </> : <>
+          <div><small>Nada esperando agora</small><p className="ob-dark-title">Caixa zerada</p><p>Quando chegar uma análise, antecipação, pedido de cliente ou chamado de loja, o mais antigo aparece aqui com o botão para resolver.</p></div>
+          <Link className="ob-white-btn" href="/operador/fila">Abrir fila de análise <ArrowRight size={16} aria-hidden="true" /></Link>
+        </>}
+        <h3>Rotina do dia</h3>
+        <ul className="ob-list">{routine.map((row) => <li key={row.href}><Link href={row.href} prefetch={false}><span className="ob-ico">{row.count}</span><span className="ob-txt"><strong>{row.label}</strong><small>{row.hint}</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>)}</ul>
+      </section>
+
+      <section className="ob-card inbox-areas-card" aria-labelledby="inbox-areas-title">
+        <div className="ob-head"><div><h2 id="inbox-areas-title">Por área</h2><p>Escolha uma área para filtrar a lista</p></div><Link className={`ob-chip${!group ? " is-on" : ""}`} href={href("")} aria-current={!group ? "page" : undefined}>Tudo {all.length}</Link></div>
+        <ul className="ob-bars">{groupCounts.map((row) => <li key={row.key}><Link href={href(row.key)} aria-current={group === row.key ? "page" : undefined}><span>{row.label}</span><span className="ob-track"><i style={{ width: `${row.count / maxGroup * 100}%` }} /></span><b>{row.count}</b></Link></li>)}</ul>
+      </section>
+
+      <section className="ob-card inbox-age" aria-labelledby="inbox-age-title">
+        <div className="ob-head"><h2 id="inbox-age-title">Idade dos itens</h2></div>
+        <ul className="ob-hist" aria-label="Itens por tempo de espera">{ages.map((age) => <li key={age.key} className={age.key === "old" && age.value ? "is-on" : undefined} aria-label={`${age.label}: ${age.value}`}><b>{age.value}</b><i style={{ height: `${Math.max(6, age.value / maxAge * 70)}px` }} />{age.label}</li>)}</ul>
+        <p className="ob-quiet">Itens com mais de 2 dias geram aviso por e-mail.</p>
+      </section>
+
+      <section className="ob-card inbox-work" aria-labelledby="inbox-work-title">
+        <div className="ob-head inbox-work-head"><div><h2 id="inbox-work-title">Lista de trabalho</h2><p>{group ? `${GROUPS[group]} · ` : ""}{filtered.length} item(ns) · {newest ? "mais recentes primeiro" : "mais antigos primeiro"}</p></div>
+          <form method="get" className="ob-search inbox-search" role="search">
+            {group && <input type="hidden" name="tipo" value={group} />}
+            {newest && <input type="hidden" name="ordem" value="recentes" />}
+            <Search size={16} aria-hidden="true" /><label htmlFor="inbox-search" className="screen-reader-only">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" />
+          </form>
+          <div className="ob-chips"><Link className={`ob-chip${!newest ? " is-on" : ""}`} href={newestHref(false)}>Mais antigos</Link><Link className={`ob-chip${newest ? " is-on" : ""}`} href={newestHref(true)}>Mais recentes</Link>{activeFilters && <Link className="ob-chip" href="/operador/caixa">Limpar filtros</Link>}</div>
+        </div>
+        <div className="ob-cols">{sections.map((section) => <section key={section.key} className={`ob-col inbox-col is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
+          <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><span>{section.items.length}</span></header>
+          {section.items.length === 0 ? <p className="ob-ghost">{activeFilters ? "Nada com estes filtros." : EMPTY_COLUMN[section.key]}</p>
+            : <ul className="ob-list">{section.items.map(item => <li key={item.key}><Link href={item.href} prefetch={false} aria-label={`${item.action}: ${item.title}`} className={`inbox-row ${waitTone(item)}`}>
+              <span className="ob-ico">{item.icon}</span>
+              <span className="ob-txt"><small>{item.kind} · {GROUPS[item.group]}</small><strong>{item.title}</strong>{item.detail && <small>{item.detail}</small>}<small className="inbox-wait" title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" /> <time dateTime={item.at}>{waitLabel(item.at)}</time> · {item.action}</small></span>
+            </Link></li>)}</ul>}
+        </section>)}</div>
+        <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
+      </section>
+
+      <section className="ob-card inbox-done" aria-labelledby="inbox-done-title">
+        <div className="ob-head"><h2 id="inbox-done-title">Concluídos hoje</h2><Link className="ob-arrow" href="/operador/pendencias" aria-label="Abrir fila de pendências"><ArrowRight size={14} aria-hidden="true" /></Link></div>
+        <div className="ob-ring" style={{ ["--v" as string]: doneShare }} role="img" aria-label={`${done} tarefa(s) concluída(s) hoje de ${doneTotal}`}><span>{done}<small>de {doneTotal}</small></span></div>
+        <p className="ob-quiet">Suas tarefas e lembretes concluídos hoje, contra os que ainda estão abertos.</p>
+      </section>
+
+      <section className="ob-card inbox-shortcuts" aria-labelledby="inbox-shortcuts-title">
+        <div className="ob-head"><h2 id="inbox-shortcuts-title">Atalhos</h2></div>
+        <div className="ob-chips">
+          <Link className="ob-chip" href="/operador/pendencias#nova-tarefa">+ Nova tarefa</Link>
+          <Link className="ob-chip" href="/operador/tarefas">+ Lembrete</Link>
+          <Link className="ob-chip" href="/operador/fila">Fila de análise</Link>
+          <Link className="ob-chip" href="/operador/cobranca-hoje">Cobrança de hoje</Link>
+          <Link className="ob-chip" href="/operador/atendimentos">Atendimento ao cliente</Link>
+          <Link className="ob-chip" href="/operador/suporte">Suporte às lojas</Link>
+        </div>
+      </section>
+
+      <section className="ob-card inbox-system" aria-labelledby="inbox-system-title">
+        <div className="ob-head"><h2 id="inbox-system-title">Agora no sistema</h2><Link className="ob-arrow" href="/operador/saude" aria-label="Abrir saúde do sistema"><ArrowRight size={14} aria-hidden="true" /></Link></div>
+        <ul className="ob-list">
+          <li><Link href="/operador/saude" prefetch={false}><span className="ob-ico">{jobProblems.length ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{jobProblems.length ? `${jobProblems.length} rotina(s) com problema` : "Rotinas automáticas em dia"}</strong><small>{jobProblems.length ? jobProblems.slice(0, 2).map((row) => `${row.label}: ${row.problem}`).join(" · ") : "lembretes, backup e verificações"}</small></span></Link></li>
+          <li><Link href="/operador/lojas?filtro=incompleto" prefetch={false}><span className="ob-ico">{storesWithoutAccount ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{storesWithoutAccount ? `${storesWithoutAccount} loja(s) sem conta de recebimento` : "Todas as lojas com conta de recebimento"}</strong><small>{storesWithoutAccount ? "antecipações travadas até o cadastro" : "antecipações podem ser enviadas"}</small></span></Link></li>
+        </ul>
+      </section>
     </div>
   </div>;
+}
+
+const EMPTY_COLUMN: Record<string, string> = { old: "Nada atrasado.", mid: "Nada no limite do prazo.", new: "O que chegar hoje aparece aqui." };
+
+/** Twelve ticks, one filled per item up to twelve. */
+function Ticks({ value }: { value: number }) {
+  return <span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < value ? "is-on" : undefined} />)}</span>;
 }

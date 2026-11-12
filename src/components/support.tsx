@@ -2,6 +2,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ReactNode } from "react";
 import { ArrowLeft, LifeBuoy } from "lucide-react";
 import { closeSupportTicket } from "@/app/actions/operations";
 import { ErrorNote, FilterChips } from "@/components/ui";
@@ -38,10 +39,12 @@ export function TicketStatus({ status, area }: { status: string; area: Area }) {
 }
 
 /** Ticket list and the "new ticket" form. RLS limits a store to its own tickets. */
-export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId }: {
+export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, userId, ownerStoreId, kpis, insights }: {
   client: SupabaseClient; area: Area; filter?: string; error?: string; applicationId?: string;
   search?: string; page?: string; storeId?: string;
   userId: string; ownerStoreId?: string;
+  /** Operator only: bento cards placed before and after the ticket board (the page owns their data). */
+  kpis?: ReactNode; insights?: ReactNode;
   /** Operator only: stores to open a ticket for. */
   stores?: { id: string; name: string }[];
 }) {
@@ -89,10 +92,13 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
       { key: "closed", title: "Encerrados", hint: active === "abertos" ? "Veja em Encerrados" : "Resolvidos", empty: active === "abertos" ? "Use o filtro Encerrados para ver o histórico." : "Nenhum encerrado neste filtro." },
     ];
     const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "L";
-    return <div className="page-content board-page">
-      <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Suporte às lojas</h1><p>Chamados abertos pelas lojas e pela equipe. Responda dentro do chamado: a loja é avisada no sininho.</p></div><a className="button-primary" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</a></div>
-      {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
+    return <div className="ob-page board-page sp-page">
+      <div className="ob-hello"><div><p>Chamados abertos pelas lojas e pela equipe. A loja é avisada no sininho.</p><h1>Suporte às lojas</h1></div><div className="ob-acts"><a className="ob-btn is-dark" href="#novo"><span className="ob-btn-icon"><LifeBuoy size={14} aria-hidden="true" /></span> Escrever para uma loja</a></div></div>
+      {error && <div className="form-error" role="alert">{ERRORS[error] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
       {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
+      <div className="ob-grid sp-grid">
+      {kpis}
+      <section className="ob-card sp-board" aria-label="Chamados">
       <div className="board-toolbar">
         <FilterChips active={active} items={[{ key: "abertos", label: "Em aberto", href: listHref(1, "abertos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
         <form method="get" className="search-form" role="search">
@@ -114,10 +120,13 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
         </li>)}</ul>}
       </section>; })}</div>
       {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
-      <section className="detail-card board-new" id="novo">
+      </section>
+      {insights}
+      <section className="detail-card board-new sp-novo" id="novo">
         <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "Vinculado à solicitação escolhida." : "Abra um chamado para uma loja: avisos, pendências de cadastro ou dúvidas sobre vendas."}</p></div></div>
         <SupportTicketForm draftKey={`${userId}:${ownerStoreId ?? "operator"}:${applicationId ?? "new"}:${selectedStore}:${returnQuery}`} operator applicationId={applicationId} stores={stores} returnQuery={returnQuery} />
       </section>
+      </div>
     </div>;
   }
 
