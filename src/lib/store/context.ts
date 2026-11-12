@@ -32,9 +32,9 @@ export async function requireStore(allowWhenBlocked = false) {
   return context;
 }
 
-/** Store context for pages limited by the staff profile (the database applies the same rule to sales and payouts). */
-export async function requireStoreCan(capability: StoreCapability, allowWhenBlocked = false) {
+/** Store context for pages limited by the staff profile (the database applies the same rule to sales and payouts). Several capabilities: all are required. */
+export async function requireStoreCan(capability: StoreCapability | StoreCapability[], allowWhenBlocked = false) {
   const context = await requireStore(allowWhenBlocked);
-  if (!storeCan(context.membership, capability)) redirect("/loja?permissao=1");
+  if (![capability].flat().every((item) => storeCan(context.membership, item))) redirect("/loja?permissao=1");
   return context;
 }

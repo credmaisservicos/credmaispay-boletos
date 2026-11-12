@@ -27,7 +27,7 @@ const ERRORS: Record<string, string> = {
 
 /** Entry charged by CredMaisPay via Pix: shows the code to pay, its status, or the payment date. */
 /** `manual` (operator only) adds the manual write-off for an entry received outside the Pix charge. */
-export function EntryChargeCard({ sale, applicationId, error, manual, automatic = null }: { sale: EntrySale & { payment_frequency?: string | null }; applicationId: string; error?: string; manual?: { returnTo: string; today: string; canReverse?: boolean }; automatic?: AutomaticState }) {
+export function EntryChargeCard({ sale, applicationId, error, manual, automatic = null, canCharge = true }: { sale: EntrySale & { payment_frequency?: string | null }; applicationId: string; error?: string; canCharge?: boolean; manual?: { returnTo: string; today: string; canReverse?: boolean }; automatic?: AutomaticState }) {
   if (sale.entry_cents <= 0 || sale.entry_status === "not_required") return null;
   if (sale.entry_status === "cancelled") return <section className="detail-card"><h2>Entrada · {formatCents(sale.entry_cents)}</h2><p className="status-explainer !m-0">Entrada cancelada junto com a venda. Nenhum Pix deve ser pago.</p></section>;
 
@@ -41,7 +41,8 @@ export function EntryChargeCard({ sale, applicationId, error, manual, automatic 
       : <>
         <p>A entrada é paga à CredMaisPay: Pix ou cartão do cliente, ou, se o cliente pagou em dinheiro, Pix da loja. A confirmação chega automaticamente pelo banco.</p>
         {error && ERRORS[error] && <p className="decision-error mb-3" role="alert">{ERRORS[error]}</p>}
-        <EntryPaymentOptions sale={sale} applicationId={applicationId} action={createEntryCharge} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />
+        {canCharge ? <EntryPaymentOptions sale={sale} applicationId={applicationId} action={createEntryCharge} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />
+          : <p className="status-explainer">Seu acesso não permite gerar a cobrança da entrada. Fale com o responsável da loja.</p>}
         {manual && <div className="mt-3"><ManualPaymentForm kind="entry" id={sale.id} returnTo={manual.returnTo} today={manual.today} label="Registrar entrada recebida por outro meio" /></div>}
       </>}
   </section>;

@@ -23,7 +23,7 @@ const ERRORS: Record<string, string> = {
 
 /** Read-only lists remain available when Pix generation is unavailable. Only the finance role creates a top-up. */
 export default async function StoreBureauTopupPage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; pagina?: string }> }) {
-  const { client, storeId } = await requireStoreCan("financeiro");
+  const { client, storeId } = await requireStoreCan(["financeiro", "consultas"]);
   const [params, preview] = await Promise.all([searchParams, isPreviewMode()]);
   const bankReady = !preview && Boolean(getBankConfig() && createSupabaseAdminClient());
   const pageSize = 25;

@@ -17,7 +17,8 @@ import { hideCpf, hidePhone } from "@/lib/ui/masks";
 export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStore();
   const canSell = storeCan(membership, "vender");
-  const canExport = storeCan(membership, "vender") && storeCan(membership, "financeiro");
+  const canManage = canSell && storeCan(membership, "clientes");
+  const canExport = canManage && storeCan(membership, "financeiro");
   const params = await searchParams;
   const rawQuery = queryText(params.q);
 
@@ -69,7 +70,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
     <header className="ob-hello"><div><p>Vendas</p><h1>Clientes</h1></div>
-      <div className="ob-acts">{canSell && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="ob-btn" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
+      <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="ob-btn" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
     <div className="ob-grid cl-kpis om-stagger">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>
       <Link className="ob-card" href={link({ filtro: "atraso", pagina: "" })}><div className="ob-head"><h2>Com parcela em atraso</h2></div><div className="ob-kpi"><div><strong className={`ob-big${lateCount > 0 ? " cl-bad" : ""}`}><CountUp value={lateCount} /></strong><small>{lateCount > 0 ? "vale um contato hoje" : "ninguém em atraso"}</small></div></div></Link>
@@ -92,7 +93,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {actionStatesError && <ErrorNote retry>Não foi possível consultar as ações disponíveis para alguns cadastros.</ErrorNote>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes. Tente novamente.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={total} />}
-      {!error && rows.length === 0 && <div className="empty-state"><p>{rawQuery || filter || bairro || minSpentCents !== null ? "Nenhum cliente corresponde aos filtros aplicados." : "Nenhum cliente cadastrado ainda. Cadastre um a um ou importe sua planilha."}</p><div className="inline-actions"><Link href="/loja/clientes" className="button-secondary">Limpar filtros</Link>{canSell && <Link href="/loja/clientes/novo" className="button-primary">Cadastrar cliente</Link>}</div></div>}
+      {!error && rows.length === 0 && <div className="empty-state"><p>{rawQuery || filter || bairro || minSpentCents !== null ? "Nenhum cliente corresponde aos filtros aplicados." : "Nenhum cliente cadastrado ainda. Cadastre um a um ou importe sua planilha."}</p><div className="inline-actions"><Link href="/loja/clientes" className="button-secondary">Limpar filtros</Link>{canManage && <Link href="/loja/clientes/novo" className="button-primary">Cadastrar cliente</Link>}</div></div>}
       {rows.length > 0 && <ul className="cl-list">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
@@ -114,7 +115,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           <div className="cl-actions">
             {wa && <><a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a><a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
             {canRequest && <Link className="ob-chip is-on" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
-            {canSell && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
+            {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
           </div>
         </li>;
       })}</ul>}

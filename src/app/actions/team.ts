@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { STORE_CAPABILITIES, permissionOverrides } from "@/lib/store/permissions";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -67,6 +68,36 @@ export async function setStaffProfile(formData: FormData) {
   if (!userId.success || !["gerente", "vendedor", "caixa"].includes(profile)) redirect("/loja/equipe?erro=usuario");
   const { error } = await context.client.rpc("set_store_staff_profile", { p_user_id: userId.data, p_profile: profile });
   if (error) redirect("/loja/equipe?erro=usuario");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?atualizado=1");
+}
+
+/**
+ * Store admin turns single permissions on or off for a staff member of their own store. Only the values that
+ * differ from the profile are saved; the database checks the store, the role and that it is not the admin.
+ */
+export async function setStaffPermissions(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
+  const chosen = new Set(formData.getAll("capability").filter((item): item is string => typeof item === "string"));
+  // The profile comes from this store's row (session + RLS), never from the form.
+  const { data: member } = await context.client.from("user_memberships").select("role, staff_profile").eq("user_id", userId.data).eq("store_id", context.membership!.store_id!).maybeSingle();
+  if (member?.role !== "store_staff") redirect("/loja/equipe?erro=usuario");
+  const overrides = permissionOverrides(member.staff_profile, Object.fromEntries(STORE_CAPABILITIES.map(({ key }) => [key, chosen.has(key)])));
+  const { error } = await context.client.rpc("set_store_staff_permissions", { p_user_id: userId.data, p_permissions: overrides });
+  if (error) redirect("/loja/equipe?erro=permissoes");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?atualizado=1");
+}
+
+/** Store admin clears the adjustments of a staff member: back to the profile defaults. */
+export async function resetStaffPermissions(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
+  const { error } = await context.client.rpc("set_store_staff_permissions", { p_user_id: userId.data, p_permissions: {} });
+  if (error) redirect("/loja/equipe?erro=permissoes");
   revalidatePath("/loja/equipe");
   redirect("/loja/equipe?atualizado=1");
 }

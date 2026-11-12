@@ -33,7 +33,7 @@ async function operatorContext(permission: "credit" | "admin") {
 /** Store runs a paid consultation: the database validates, checks consent and debits before the provider is called. */
 export async function runStoreConsultation(formData: FormData) {
   const context = await storeContext();
-  if (!storeCan(context.membership, "vender")) redirect("/loja?permissao=1");
+  if (!storeCan(context.membership, "vender") || !storeCan(context.membership, "consultas")) redirect("/loja?permissao=1");
   if (!bureauConfigured()) redirect("/loja/consultas?erro=indisponivel");
   const { data: id, error } = await context.client.rpc("start_store_consultation", {
     p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null, p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
@@ -48,7 +48,7 @@ export async function runStoreConsultation(formData: FormData) {
 /** Store admin or finance: Pix to add balance (minimum R$ 50). The webhook credits it once. */
 export async function createStoreCreditTopup(formData: FormData) {
   const context = await storeContext();
-  if (!storeCan(context.membership, "financeiro")) redirect("/loja?permissao=1");
+  if (!storeCan(context.membership, "financeiro") || !storeCan(context.membership, "consultas")) redirect("/loja?permissao=1");
   const amount = parseMoneyCents(field(formData, "amount"));
   if (!Number.isInteger(amount) || amount < 5000 || amount > 1_000_000) redirect("/loja/consultas/recarga?erro=valor");
   const result = await issueStoreCreditTopupCharge(context.client, amount);

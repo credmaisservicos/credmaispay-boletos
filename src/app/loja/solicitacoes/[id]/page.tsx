@@ -158,6 +158,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
   const phoneDigits = customer.phone.replace(/\D/g, "");
   const canSell = storeCan(membership, "vender");
+  // Cancel, complete the sale and charge the entry: selling plus the "vendas_sensiveis" adjustment.
+  const canSensitive = canSell && storeCan(membership, "vendas_sensiveis");
   // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
   const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "vender")
     && Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
@@ -169,7 +171,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
   // Header keeps one primary action (next step for the status) and two secondary buttons; the rest lives in "Ações".
   const primaryAction = canSell && !application.discarded_at
-    ? application.status === "approved" && approvalValid ? <a className="button-primary" href="#concluir"><WalletCards size={14} /> Concluir venda</a>
+    ? application.status === "approved" && approvalValid ? (canSensitive ? <a className="button-primary" href="#concluir"><WalletCards size={14} /> Concluir venda</a> : null)
     : application.status === "needs_information" || application.status === "draft" ? <Link className="button-primary" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Enviar documentos"}</Link>
     : sale && sale.status === "active" ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela</Link>
     : null : null;
@@ -258,7 +260,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
     <div className="mb-3">
-        {canSell && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
+        {canSell && !canSensitive && application.status === "approved" && approvalValid && <p className="status-explainer">Aprovada. Seu acesso não permite concluir a venda: peça ao responsável da loja ou a quem tem essa permissão.</p>}
+        {canSensitive && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
           <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
           {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), antecipados por Pix em até 24 horas depois que a venda é concluída.</p>}
           <form action={completeSale} className="sale-completion">
@@ -357,12 +360,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <aside className="side-stack">
         {canSell && ["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />}
         {canSell && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
-        {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} /></div>}
+        {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} canCharge={canSensitive} /></div>}
         {canSell && sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
         {sale && <div id="contrato-status"><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</div>}
-        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} />}
+        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_sensiveis")} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card no-print"><h2>Vendedor responsável</h2><ModalAction label="Transferir para outro vendedor" title="Transferir para outro vendedor"><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></ModalAction></section>}
 
@@ -391,7 +394,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </ol>
         </details>
 
-        {canSell && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+        {canSensitive && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Cliente comprou à vista", "Dados enviados com erro", "Produto indisponível", "Condições não atenderam o cliente"]} />
         </section>}
 

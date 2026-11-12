@@ -84,6 +84,7 @@ export async function setPreApplicationStatus(formData: FormData) {
 // ---- 11. Cancellation / return request --------------------------------------------------------
 export async function requestSaleCancellation(formData: FormData) {
   const context = await storeContext();
+  if (!storeCan(context.membership!, "vendas_sensiveis")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const path = back(formData, "/loja/solicitacoes");
   const kind = field(formData, "kind");

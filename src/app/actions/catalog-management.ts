@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 const field=(data:FormData,key:string)=>String(data.get(key)??"").trim();
 export async function manageCatalogProduct(data:FormData) {
   const { client, membership }=await requireStoreCan("vender");
@@ -15,7 +16,8 @@ export async function manageCatalogProduct(data:FormData) {
   redirect(operation==="duplicate" ? `/loja/produtos/${newId}?duplicado=1` : "/loja/produtos?salvo=1");
 }
 export async function reverseStockMovement(data:FormData) {
-  const {client}=await requireStoreCan("vender");
+  const {client,membership}=await requireStoreCan("vender");
+  if(!storeCan(membership,"produtos")) redirect("/acesso-negado");
   const id=field(data,"id"), reason=field(data,"reason");
   if(!z.uuid().safeParse(id).success || reason.length<3 || reason.length>250) redirect("/loja/produtos/estoque?erro=estorno");
   const {error}=await client.rpc("reverse_stock_movement",{p_id:id,p_reason:reason});

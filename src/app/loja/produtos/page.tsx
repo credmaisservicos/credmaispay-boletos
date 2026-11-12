@@ -31,6 +31,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const { client, membership, storeName } = await requireStore();
   const canEdit = membership.role === "store_admin";
   const canMove = storeCan(membership, "vender");
+  // Stock movements also need the "produtos" adjustment; selling from the catalog only needs "vender".
+  const canStock = canMove && storeCan(membership, "produtos");
   const params = await searchParams;
   const filter = (FILTERS as readonly string[]).includes(params.filtro ?? "") ? params.filtro! : "todos";
   const query = queryText(params.q, 80).toLowerCase();
@@ -93,7 +95,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   return <div className="page-content store-list-page ob-page pk-page">
     <header className="ob-hello"><div><p>Vendas</p><h1>Produtos e planos</h1></div>
       <div className="ob-acts">
-        {canMove && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
+        {canStock && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
         <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
@@ -135,7 +137,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       const frequency = PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase();
       const plan = `${product.installment_count}x${installment !== null ? ` de ${formatCents(installment)}` : ""} ${frequency ?? ""}`.trim();
       const share = `https://wa.me/?text=${encodeURIComponent(`${product.name} na ${storeName}: ${formatCents(Number(product.price_cents))} à vista${installment !== null ? `, ou ${plan} no crediário` : ""}. Sujeito a análise de crédito.`)}`;
-      const quick = canMove && product.track_stock && !variantStock.has(product.id) && product.active;
+      const quick = canStock && product.track_stock && !variantStock.has(product.id) && product.active;
       return <article key={product.id} className={`ob-card pk-card${product.active ? "" : " is-muted"}`}>
         {photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
@@ -166,8 +168,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
             <span aria-hidden>{product.stock}</span>
             <button type="submit" name="reason" value="entrada" aria-label={`Somar 1 ao estoque de ${product.name}`} title="Somar 1 ao estoque"><Plus size={16} aria-hidden /></button>
           </form>}
-          {(canEdit || (canMove && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
-            {canMove && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
+          {(canEdit || (canStock && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
+            {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
             {canEdit && <><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
             {canEdit && <ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />}</ActionMenu>}
         </div>

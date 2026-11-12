@@ -56,7 +56,7 @@ export type ImportResult = { created: number; skipped: number; errors: string[] 
 /** Imports customers from a spreadsheet (name, CPF, phone, e-mail, birth date); skips existing CPFs. */
 export async function importCustomers(rows: { line: number; full_name: string; cpf: string; phone: string; email?: string; birth_date?: string }[]): Promise<ImportResult> {
   const context = await store();
-  if (!storeCan(context.membership!, "vender")) return { created: 0, skipped: 0, errors: ["Seu perfil não pode importar clientes."] };
+  if (!storeCan(context.membership!, "vender") || !storeCan(context.membership!, "clientes")) return { created: 0, skipped: 0, errors: ["Seu perfil não pode importar clientes."] };
   const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
   if (!list.success) return { created: 0, skipped: 0, errors: ["Máximo de 500 linhas."] };
   const { data: existing } = await context.client.from("customers").select("cpf").limit(5000);

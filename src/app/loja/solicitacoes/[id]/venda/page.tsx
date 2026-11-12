@@ -9,6 +9,7 @@ import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -27,7 +28,8 @@ const ENTRY_ERRORS: Record<string, string> = {
 export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName } = await requireStoreCan("vender");
+  const { client, storeName, membership } = await requireStoreCan("vender");
+  const canSensitive = storeCan(membership, "vendas_sensiveis");
   const query = await searchParams;
   const [{ data: application }, { data: decision }, { data: sale }] = await Promise.all([
     client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on").eq("id", id).maybeSingle(),
@@ -77,7 +79,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {query.venda && sale && <div className="info-banner" role="status">Venda concluída. Agora o cliente paga a entrada e aceita o contrato no celular.</div>}
     {query.erro && ENTRY_ERRORS[query.erro] && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
 
-    {!sale && decision && <section className="ob-card ob-dark">
+    {!sale && decision && !canSensitive && <section className="ob-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
+    {!sale && decision && canSensitive && <section className="ob-card ob-dark">
       <h2>Confirmar a venda</h2>
       <p>Aprovação válida até {formatDay(decision.valid_until)}. {decision.approved_installment_count} × até {formatCents(decision.approved_installment_cents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")} · entrada {formatCents(decision.approved_entry_cents)} · total parcelado {formatCents(decision.approved_total_installments_cents)}.</p>
       <form action={completeSale} className="sale-completion">
@@ -107,7 +110,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
           ? <div className="lv-next"><h3>Próximo passo: cobrar a entrada de {formatCents(sale.entry_cents)}</h3>
-            <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /></div>
+            {canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}</div>
           : <div className="lv-next"><h3>Próximo passo: entregar o carnê ao cliente</h3>
             {entryNeeded && entryPaid && <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>}
             <p>{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : "Os boletos de todas as parcelas são emitidos em até 1 minuto e aparecem no app do cliente. Imprima o carnê ou mande o resumo."}</p>
@@ -117,7 +120,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <h2><QrCode size={15} className="mr-1 inline" />Entrada · {formatCents(sale.entry_cents)}</h2>
         {entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
           : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
-          : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />}
+          : canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}
       </section>}
       <p className="status-explainer">{sale.installment_count} × {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency)}. Código do cliente, aceite no balcão e entrega continuam na <Link className="table-link" href={`/loja/solicitacoes/${id}`}>ficha da solicitação</Link>.</p>
     </>}

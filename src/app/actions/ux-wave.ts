@@ -36,7 +36,7 @@ export async function precheckDocument(documentId: string): Promise<PrecheckOutc
 /** Sale screen: Pix of the entry (same rules as the detail page), back to the sale screen. */
 export async function createSaleEntryPix(formData: FormData) {
   const context = await sellerContext();
-  if (!context) redirect("/acesso-negado");
+  if (!context || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect("/loja/solicitacoes");

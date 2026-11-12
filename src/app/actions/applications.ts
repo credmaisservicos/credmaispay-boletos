@@ -364,7 +364,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
 
 export async function completeSale(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vender")) redirect("/acesso-negado");
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vender") || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
   const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
   if (!id.success || !firstDue.success || !context.membership.store_id) redirect(id.success ? `/loja/solicitacoes/${id.data}?erro=venda` : "/loja/solicitacoes");

@@ -34,7 +34,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
     {!preview && row.status === "processando" && <BureauPoller ids={[row.id]} />}
     <div className="ob-hello om-rise"><div><p>Consulta de crédito · {formatDateTime(row.created_at)}</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
       <p>{row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
-      <div className="inline-actions ob-acts"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
+      <div className="inline-actions ob-acts"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && storeCan(membership, "consultas") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
         {row.status === "concluido" && row.provider_id && <a className="button-primary" href={`/api/consultas/${row.id}/pdf`}><Download size={14} /> Baixar PDF</a>}</div>
     </div>
     {namesError && <ErrorNote retry>Os nomes dos itens não puderam ser carregados. Os códigos originais estão sendo exibidos.</ErrorNote>}

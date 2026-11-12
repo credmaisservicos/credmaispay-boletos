@@ -11,6 +11,8 @@ export type Membership = {
   operator_role?: "admin" | "analyst" | "finance" | null;
   /** Store staff only: gerente, vendedor or caixa (null = gerente). See lib/store/permissions. */
   staff_profile?: "gerente" | "vendedor" | "caixa" | null;
+  /** Store staff only: per-member adjustments over the profile ({} = profile default). */
+  staff_permissions?: Partial<Record<"vender" | "financeiro" | "vendas_sensiveis" | "consultas" | "clientes" | "produtos", boolean>> | null;
 };
 
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
@@ -33,7 +35,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
 
   const { data: membership, error: membershipError } = await client
     .from("user_memberships")
-    .select("role, store_id, active, operator_role, staff_profile")
+    .select("role, store_id, active, operator_role, staff_profile, staff_permissions")
     .eq("user_id", user.id)
     .maybeSingle();
 

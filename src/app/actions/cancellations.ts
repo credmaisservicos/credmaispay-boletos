@@ -22,7 +22,7 @@ export async function cancelApplication(formData: FormData) {
   const context = await getAccessContext();
   const role = context?.membership?.role;
   if (!context?.membership?.active || !role) redirect("/acesso-negado");
-  if (role !== "operator" && !storeCan(context.membership, "vender")) redirect("/acesso-negado");
+  if (role !== "operator" && !(storeCan(context.membership, "vender") && storeCan(context.membership, "vendas_sensiveis"))) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "application_id"));
   if (!id.success) redirect(role === "operator" ? "/operador/solicitacoes" : "/loja/solicitacoes");
   const back = role === "operator" ? `/operador/solicitacoes/${id.data}` : `/loja/solicitacoes/${id.data}`;

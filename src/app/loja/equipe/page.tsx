@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BarChart3, EyeOff, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
-import { endMemberSessions, inviteStaffMember, resendStaffInvite, setMemberName, setStaffActive, setStaffProfile } from "@/app/actions/team";
-import { STAFF_PROFILES } from "@/lib/store/permissions";
+import { endMemberSessions, inviteStaffMember, resendStaffInvite, resetStaffPermissions, setMemberName, setStaffActive, setStaffPermissions, setStaffProfile } from "@/app/actions/team";
+import { STAFF_PROFILES, STORE_CAPABILITIES, profileDefault, storeCan, type StaffPermissions } from "@/lib/store/permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   nome: "Use um nome de 2 a 80 letras.",
   visibilidade: "Não foi possível alterar a visibilidade das solicitações. Tente novamente.",
   perfil: "O convite foi enviado, mas não foi possível salvar o perfil ou o nome. Ajuste na lista abaixo.",
+  permissoes: "Não foi possível salvar as permissões desta pessoa. Tente novamente.",
 };
 
 export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; visibilidade?: string; sessoes?: string; q?: string; filtro?: string; pagina?: string }> }) {
@@ -36,7 +37,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
   const [{ data: members, error }, { data: emails, error: accessError }, params, { data: storeRow, error: visibilityError }] = await Promise.all([
-    client.from("user_memberships").select("user_id, role, active, created_at, staff_profile, display_name").eq("store_id", storeId).order("created_at", { ascending: true }),
+    client.from("user_memberships").select("user_id, role, active, created_at, staff_profile, staff_permissions, display_name").eq("store_id", storeId).order("created_at", { ascending: true }),
     client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
     client.from("stores").select("staff_sees_own_only").eq("id", storeId).maybeSingle(),
@@ -81,13 +82,31 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const self = member.user_id === user.id;
             const access = accessById.get(member.user_id);
             const pending = pendingInvite(member.user_id);
+            const adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
+            const adjusted = STORE_CAPABILITIES.filter(({ key }) => typeof adjustments[key] === "boolean").length;
+            const staffProfile = member.staff_profile ?? "gerente";
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
-              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
                 <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                   <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
                 <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>
+                {member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
+                  <form action={setStaffPermissions} className="decision-form">
+                    <input type="hidden" name="user_id" value={member.user_id} />
+                    <fieldset className="grid gap-2">
+                      <legend className="text-muted">Ponto de partida: {STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}. Marque o que a pessoa pode fazer.</legend>
+                      {STORE_CAPABILITIES.map(({ key, label, hint }) => {
+                        const id = `perm-${member.user_id}-${key}`;
+                        const isAdjusted = typeof adjustments[key] === "boolean" && adjustments[key] !== profileDefault(staffProfile, key);
+                        return <div key={key}><label className="cancel-confirm" htmlFor={id}><input id={id} type="checkbox" name="capability" value={key} aria-describedby={`${id}-hint`} defaultChecked={storeCan({ role: "store_staff", staff_profile: staffProfile, staff_permissions: adjustments }, key)} /> {label}{isAdjusted && <span className="priority-tag">Ajuste</span>}</label><small id={`${id}-hint`} className="text-muted">{hint}</small></div>;
+                      })}
+                    </fieldset>
+                    <PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar permissões</PendingSubmit>
+                  </form>
+                  {adjusted > 0 && <form action={resetStaffPermissions} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Voltando…">Voltar ao padrão do perfil</PendingSubmit></form>}
+                </ModalAction>}
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…">Reenviar convite</PendingSubmit></form>}</div>
               {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
@@ -107,7 +126,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <div className="form-field"><label htmlFor="staff-profile">O que a pessoa pode fazer</label><select id="staff-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
           <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
         </form>
-        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê antecipações nem recebíveis; o caixa não abre novas solicitações. A regra vale no banco de dados.</p>
+        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê antecipações nem recebíveis; o caixa não abre novas solicitações. Depois do convite, use Permissões em cada pessoa para ligar ou desligar ações. A regra vale no banco de dados.</p>
         <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
       </section>
 

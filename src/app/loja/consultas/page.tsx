@@ -24,7 +24,7 @@ const BUREAU_ERRORS: Record<string, string> = {
 
 /** Store tool: paid credit-bureau consultations from a prepaid balance. */
 export default async function StoreBureauPage({ searchParams }: { searchParams: Promise<{ erro?: string; documento?: string; alerta?: string }> }) {
-  const { client, storeId, membership } = await requireStoreCan("vender");
+  const { client, storeId, membership } = await requireStoreCan(["vender", "consultas"]);
   const params = await searchParams;
   const [catalog, { data: balance, error: balanceError }, { data: recent, error: recentError }] = await Promise.all([
     loadBureauCatalog(client),
@@ -43,10 +43,10 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
     {params.alerta && <div className="info-banner" role="status">Alerta de saldo baixo salvo.</div>}
-    {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
+    {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") && storeCan(membership, "consultas") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
     <section className={`ob-card ob-dark balance-card${lowBalance ? " is-low" : ""}`}><div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="ob-label"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className={`lv-balance${lowBalance ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
-      {storeCan(membership, "financeiro") && <Link className="ob-btn is-dark" href="/loja/consultas/recarga">Recarregar saldo</Link>}
+      {storeCan(membership, "financeiro") && storeCan(membership, "consultas") && <Link className="ob-btn is-dark" href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
       {!balanceError && thresholdCents > 0 && <div className="balance-meter" role="img" aria-label={`Saldo de ${formatCents(balanceCents)}; alerta em ${formatCents(thresholdCents)}`}><i style={{ width: `${Math.min(100, balanceCents / (thresholdCents * 4) * 100)}%` }} /><b style={{ left: "25%" }} /><small style={{ left: "25%" }}>alerta {formatCents(thresholdCents)}</small></div>}
       {balanceError ? <ErrorNote retry>Não foi possível consultar o saldo e o alerta. A consulta e a edição do alerta ficam indisponíveis até os valores carregarem.</ErrorNote> : <details className="mt-2"><summary className="disclosure-button">Alerta de saldo baixo: {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>

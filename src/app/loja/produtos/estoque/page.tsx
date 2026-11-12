@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
 
 /** Stock: low items, entry/adjustment/loss form and the movement history (last 200). */
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ produto?: string; motivo?: string; pagina?: string; erro?: string; movimentado?: string }> }) {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan(["vender", "produtos"]);
   const params = await searchParams;
   const productFilter = /^[0-9a-f-]{36}$/i.test(params.produto ?? "") ? params.produto! : "";
   const reasonFilter = REASONS[params.motivo ?? ""] ? params.motivo! : "";

@@ -4,7 +4,7 @@ import { CustomerRegistrationForm, type CustomerRegistration } from "@/component
 import { requireStoreCan } from "@/lib/store/context";
 export default async function EditCustomerPage({params}:{params:Promise<{id:string}>}) {
   const {id}=await params; if(!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const {client,storeId}=await requireStoreCan("vender");
+  const {client,storeId}=await requireStoreCan(["vender", "clientes"]);
   const [{data:customer},{data:locked,error}]=await Promise.all([
     client.from("customers").select("id,store_id,full_name,cpf,phone,email,birth_date,postal_code,address_line,address_number,address_complement,neighborhood,city,state,occupation,monthly_income_cents").eq("id",id).eq("store_id",storeId).maybeSingle(),
     client.rpc("customer_contact_locked",{p_customer_id:id}),

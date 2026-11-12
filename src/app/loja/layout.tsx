@@ -18,7 +18,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   const userFirstName = String(user.user_metadata?.full_name ?? "").trim().split(/\s+/)[0];
   const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
   const notice = await loadPlatformNotice(client);
-  return <AppShell area="store" storeName={storeName} userFirstName={userFirstName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} blocked={blocked} notice={notice} counts={counts}>
+  return <AppShell area="store" storeName={storeName} userFirstName={userFirstName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts}>
     <PreviewStrip area="store" />
     <ConnectionNotice />
     <div className="loja-wave"><Suspense fallback={null}><FeeBlockBanner client={client} storeId={storeId} blocked={blocked} /></Suspense>{children}</div>

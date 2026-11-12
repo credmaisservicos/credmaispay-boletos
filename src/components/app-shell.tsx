@@ -1,6 +1,6 @@
 "use client";
 
-import { storeCan } from "@/lib/store/permissions";
+import { storeCan, type StaffPermissions, type StoreCapability } from "@/lib/store/permissions";
 import Link from "next/link";
 import Form from "next/form";
 import { usePathname } from "next/navigation";
@@ -22,7 +22,7 @@ function BrandMark() {
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
-export function AppShell({ children, area, storeName, userFirstName = "", role, staffProfile = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
+export function AppShell({ children, area, storeName, userFirstName = "", role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
@@ -31,6 +31,8 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   role?: keyof typeof ROLE_LABELS;
   /** Store staff profile: hides the sections the profile can't use (pages and database re-check). */
   staffProfile?: string | null;
+  /** Store staff adjustments over the profile (same rule as storeCan; pages and database re-check). */
+  staffPermissions?: StaffPermissions | null;
   /** Store blocked for overdue setup: only the fee page is reachable (the context redirects the rest). */
   blocked?: boolean;
   /** Operator role: admin-only entries are hidden for analysts and finance. */
@@ -92,8 +94,9 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
     };
   }, [menuOpen, mobileViewport]);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
-  const canSell = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender");
-  const canSeeMoney = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro");
+  const can = (capability: StoreCapability) => area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile, staff_permissions: staffPermissions }, capability);
+  const canSell = can("vender");
+  const canSeeMoney = can("financeiro");
   type Item = { href: string; label: string; full?: string; icon: typeof Home };
   type Tab = { href: string; label: string; admin?: boolean };
   /** A menu entry; with several tabs it is a module whose pages share a tab bar (each page keeps its URL and role checks). */
@@ -150,14 +153,14 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
         ...mod("Consultas de crédito", SearchCheck,
-          ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
-          ...(storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
+          ...(canSell && can("consultas") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
+          ...(canSeeMoney && can("consultas") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
           { href: "/loja/consultas/historico", label: "Consultas feitas" }, { href: "/loja/consultas/precos", label: "Preços" }),
         // Quick quote for the customer at the counter: no CPF or documents.
         ...page("/loja/simulador", "Simular parcelas", Calculator),
-        ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
+        ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell && can("produtos") ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
       ] },
-      ...(!storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro") ? [] : [{ label: "Financeiro", items: [
+      ...(!canSeeMoney ? [] : [{ label: "Financeiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/repasses", label: "Recebimentos" }, { href: "/loja/caixa", label: "Movimento do dia" }),
         ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
         ...page("/loja/mensalidade", "Mensalidade", Receipt),
@@ -170,7 +173,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }, { href: "/loja/tutorial", label: "Tutorial" }),
       ] },
       { label: "Mais", items: [
-        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),
+        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, ...(can("produtos") ? [{ href: "/loja/etiquetas", label: "Etiquetas e cartazes" }] : [])),
         ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         ...page("/loja/avaliacoes", "Avaliações", Star),
         ...page("/loja/historico", "Registro de atividades", History),

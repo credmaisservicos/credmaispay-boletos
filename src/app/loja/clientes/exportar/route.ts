@@ -8,7 +8,7 @@ import { storeCan } from "@/lib/store/permissions";
 export async function GET(request: Request) {
   const context = await getAccessContext();
   const storeId = context?.membership?.store_id;
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender") || !storeCan(context.membership, "financeiro")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender") || !storeCan(context.membership, "financeiro") || !storeCan(context.membership, "clientes")) return new Response("Acesso negado.", { status: 403 });
   const search = new URL(request.url).searchParams;
   const rawQuery = (search.get("q") ?? "").trim().slice(0, 100);
   type Row = { id: string; full_name: string; cpf: string; birth_date: string | null; phone: string; email: string; city: string | null; state: string | null; created_at: string };

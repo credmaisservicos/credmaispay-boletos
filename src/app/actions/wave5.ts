@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const RELATIONS = ["familiar", "conjuge", "amigo", "trabalho", "vizinho", "outro"] as const;
@@ -25,6 +26,7 @@ async function operator() {
 // ---- Store: reference contacts of a customer -----------------------------------------------------
 export async function addCustomerReference(formData: FormData) {
   const context = await store();
+  if (!storeCan(context.membership!, "clientes")) redirect("/acesso-negado");
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!customerId.success) redirect("/loja/clientes");
   const back = `/loja/clientes/${customerId.data}`;
@@ -41,6 +43,7 @@ export async function addCustomerReference(formData: FormData) {
 
 export async function deleteCustomerReference(formData: FormData) {
   const context = await store();
+  if (!storeCan(context.membership!, "clientes")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "id"));
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!id.success || !customerId.success) redirect("/loja/clientes");

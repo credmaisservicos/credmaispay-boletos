@@ -135,7 +135,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
 /** Stock entry, adjustment, loss or return (store admin or staff who sells). */
 export async function adjustStock(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "vender")) redirect("/acesso-negado");
+  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "vender") || !storeCan(context.membership, "produtos")) redirect("/acesso-negado");
   // "item" is "<product id>" or "<product id>:<variant id>" (one select lists products and their variants).
   const [productRaw = "", variantRaw = ""] = field(formData, "item").split(":");
   const productId = z.uuid().safeParse(productRaw);

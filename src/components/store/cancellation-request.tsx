@@ -9,7 +9,7 @@ export type CancellationRequest = { id: string; kind: string; reason: string; st
 const KIND = { cancelamento: "Cancelamento", devolucao: "Devolução" } as Record<string, string>;
 
 /** Store asks CredMaisPay to cancel the sale before delivery; CredMaisPay decides. Delivered sales are not cancelled. */
-export function CancellationRequestCard({ saleId, requests, back, saleActive, blocked = null, preview = null }: { saleId: string; requests: CancellationRequest[]; back: string; saleActive: boolean; blocked?: string | null; preview?: SaleCancellationPreview | null }) {
+export function CancellationRequestCard({ saleId, requests, back, saleActive, blocked = null, preview = null, canRequest = true }: { saleId: string; requests: CancellationRequest[]; back: string; saleActive: boolean; blocked?: string | null; canRequest?: boolean; preview?: SaleCancellationPreview | null }) {
   const pending = requests.find((request) => request.status === "pending");
   return <section className="detail-card">
     <div className="form-panel-heading"><span className="form-step"><Undo2 size={15} /></span><div><h2>Cancelamento</h2><p>Só antes da entrega do produto. Peça à CredMaisPay; se aprovado, a venda é cancelada e as parcelas deixam de ser cobradas.</p></div></div>
@@ -21,7 +21,8 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, bl
       </ModalAction>}
     </div>)}
     {saleActive && blocked && <p className="status-explainer">{CANCEL_BLOCKED[blocked] ?? "Esta venda não pode mais ser cancelada."}</p>}
-    {saleActive && !blocked && !pending && <ModalAction label="Pedir cancelamento" title="Pedir cancelamento da venda" tone="danger">
+    {saleActive && !blocked && !pending && !canRequest && <p className="status-explainer">Seu acesso não permite pedir o cancelamento. Fale com o responsável da loja.</p>}
+    {saleActive && !blocked && !pending && canRequest && <ModalAction label="Pedir cancelamento" title="Pedir cancelamento da venda" tone="danger">
       <form action={requestSaleCancellation} className="decision-form mt-2">
         <input type="hidden" name="sale_id" value={saleId} />
         <input type="hidden" name="back" value={back} />

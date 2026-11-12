@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorNote } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { publicStoreLink } from "@/lib/store/public-link";
 import { PriceTagMaker } from "./price-tag-maker";
 import "./etiquetas.css";
 
 export default async function PriceTagsPage() {
-  const { client, storeId, storeName } = await requireStore();
+  const { client, storeId, storeName } = await requireStoreCan("produtos");
   const [{ data: store, error: storeError }, { data: rates, error: ratesError }, { data: products, error: productsError }, { data: maximum, error: maximumError }] = await Promise.all([
     client.from("stores").select("slug").eq("id", storeId).maybeSingle(),
     client.rpc("public_simulation_rates"),
