@@ -63,7 +63,7 @@
 .operator-dashboard .dashboard-worklist :is(.button-primary, .button-secondary) { min-height: 34px; }
 
 .operator-dashboard .dashboard-disclosure > summary { cursor: pointer; width: fit-content; }
-.operator-dashboard .dashboard-disclosure > summary::after { content: "+"; margin-left: 12px; }
+.operator-dashboard .dashboard-disclosure > summary::after { content: "+"; width: auto; height: auto; margin-left: 12px; border: 0; transform: none; }
 .operator-dashboard .dashboard-disclosure[open] > summary::after { content: "−"; }
 .operator-dashboard .dashboard-controls .dashboard-disclosure { margin-top: 12px; }
 .operator-dashboard .dashboard-disclosure[open] > summary { margin-bottom: 14px; }

@@ -111,7 +111,7 @@ html:root .store-shell .store-dashboard-priority > :is(section, aside) { min-wid
 .store-shell .store-dashboard-tools .cpf-lookup-form input { min-width: 0; flex: 1 1 150px; }
 .store-shell .store-dashboard-more > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; padding: 12px 0; color: var(--ink); font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
 .store-shell .store-dashboard-more > summary::-webkit-details-marker { display: none; }
-.store-shell .store-dashboard-more > summary::after { content: "+"; margin-left: auto; font-size: 20px; line-height: 1; }
+.store-shell .store-dashboard-more > summary::after { content: "+"; width: auto; height: auto; margin-left: auto; border: 0; transform: none; font-size: 20px; line-height: 1; }
 .store-shell .store-dashboard-more[open] > summary::after { content: "−"; }
 .store-shell .store-dashboard-more > summary > span { color: var(--muted); font-size: 11px; font-weight: 400; }
 html:root .store-shell .store-dashboard .store-dashboard-recent-payouts { padding-block: 0; }

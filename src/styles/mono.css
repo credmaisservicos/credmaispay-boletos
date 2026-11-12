@@ -1743,3 +1743,13 @@ html:root .portal-installments > li { padding: 14px 0; }
 /* Text size uses CSS zoom on <html>; full-height panels divide by it so they still fill the screen. */
 @media (min-width: 851px) { .app-sidebar { height: calc(100vh / var(--page-zoom, 1)); min-height: calc(100vh / var(--page-zoom, 1)); } }
 .dashboard-frame { min-height: calc(100vh / var(--page-zoom, 1)); }
+
+/* Store home: advances to receive split by stage (awaiting approval, queued, processing, under review). */
+.store-payout-stack { display: flex; height: 10px; margin: 10px 0 12px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
+.store-payout-stack i { display: block; height: 100%; background: var(--chart-1); }
+.store-payout-stack i.is-soft { background: var(--chart-3); }
+.store-payout-stack i.is-mid { background: var(--chart-2); }
+.store-payout-stack i.is-hatch { background: var(--chart-4); }
+.store-payout-breakdown .cx-tag.is-soft::before { background: var(--chart-3); }
+.store-payout-breakdown .cx-tag.is-mid::before { background: var(--chart-2); }
+.store-payout-breakdown .cx-tag.is-hatch::before { background: var(--chart-4); box-shadow: none; }

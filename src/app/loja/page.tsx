@@ -124,7 +124,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const dueSetup = dueFees.find((fee) => fee.kind === "setup");
   const payoutRows = (payoutSummary.data ?? []) as { status: string; payout_count: number; amount_cents: number }[];
   const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const toReceive = payoutTotal(["pending", "processing", "failed"]);
+  const toReceive = payoutTotal(["awaiting_approval", "pending", "processing", "failed"]);
   const payouts = recentPayouts.data ?? [];
   const followSaleIds = [...(entryPending ?? []).map((row) => row.id), ...(contractPending ?? []).map((row) => row.sale_id)];
   const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, [...payouts.map((item) => item.sale_id), ...followSaleIds])]);
@@ -176,6 +176,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const greeting = `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${firstName ? `, ${firstName}` : ""}`;
   const monthSoldCents = soldByMonth[soldByMonth.length - 1].value;
   const payoutParts = [
+    { label: "Aguardando aprovação", cents: payoutTotal(["awaiting_approval"]), tone: " is-soft" },
     { label: "Aguardando envio", cents: payoutTotal(["pending"]), tone: "" },
     { label: "Em processamento", cents: payoutTotal(["processing"]), tone: " is-mid" },
     { label: "Em revisão", cents: payoutTotal(["failed"]), tone: " is-hatch" },
