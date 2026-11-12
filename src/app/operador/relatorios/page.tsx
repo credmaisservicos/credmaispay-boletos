@@ -76,7 +76,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       {activeMonths.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
         <thead><tr><th>Mês</th><th>Parcelas recebidas</th><th>Multa e juros</th><th>Entradas</th><th>Antecipações geradas</th><th>Comissão</th><th>Mensalidades</th><th>Resultado de caixa (recebido − antecipações + mensalidades)</th></tr></thead>
         <tbody>{activeMonths.map((row) => <tr key={row.month}>
-          <td className="font-semibold capitalize">{formatMonth(row.month)}</td>
+          <td className="font-semibold first-letter:uppercase">{formatMonth(row.month)}</td>
           <td>{formatCents(row.installments_received_cents)}</td>
           <td>{formatCents(row.late_charges_cents)}</td>
           <td>{formatCents(row.entries_received_cents)}</td>
@@ -97,7 +97,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       {cohortError ? <ErrorNote retry>Não foi possível carregar as safras de venda.</ErrorNote> : cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
         <thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Parcelas (total)</th><th>Pago</th><th>Vencido hoje</th><th>Mais de 30 dias</th><th>Inadimplência</th></tr></thead>
         <tbody>{cohorts.map((row) => <tr key={row.month}>
-          <td className="font-semibold capitalize">{formatMonth(`${row.month}-01`)}</td>
+          <td className="font-semibold first-letter:uppercase">{formatMonth(`${row.month}-01`)}</td>
           <td>{row.sales}{row.cancelled ? <small>{row.cancelled} cancelada(s)</small> : null}</td>
           <td>{formatCents(row.sold)}</td><td>{formatCents(row.financed)}</td><td>{formatCents(row.paid)}</td>
           <td className={row.late ? "font-semibold text-[var(--bad)]" : ""}>{formatCents(row.late)}</td>

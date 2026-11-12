@@ -969,7 +969,8 @@ html:root :is(.operator-shell, .store-shell) .money-hero { display: flex; flex-w
 .agenda-group { scroll-margin-top: 90px; padding: 4px 18px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
 .agenda-group.is-late { border-color: color-mix(in srgb, var(--chart-4) 45%, var(--line)); }
 .agenda-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
-.agenda-group-head h2 { margin: 0; font-size: 15px; text-transform: capitalize; }
+.agenda-group-head h2 { margin: 0; font-size: 15px; }
+.agenda-group-head h2::first-letter { text-transform: uppercase; }
 .agenda-group.is-late .agenda-group-head h2 { color: var(--chart-4); }
 .agenda-group-head span { padding: 1px 9px; border-radius: 999px; background: var(--surface-soft); font-size: 12px; font-weight: 700; }
 .agenda-free { margin: 0; padding: 12px 0 4px; color: var(--muted); font-size: 13px; }
@@ -1522,7 +1523,8 @@ html:root :is(.operator-shell, .store-shell) .done-card { display: grid; justify
 /* Holidays: coming dates grouped by month. */
 .holiday-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
 .holiday-month { padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
-.holiday-month > strong { display: block; margin-bottom: 8px; font-size: 13px; text-transform: capitalize; }
+.holiday-month > strong { display: block; margin-bottom: 8px; font-size: 13px; }
+.holiday-month > strong::first-letter { text-transform: uppercase; }
 .holiday-month ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .holiday-month li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; }
 .holiday-month b { display: grid; place-items: center; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--chart-5) 22%, var(--surface-soft)); font-size: 16px; }
