@@ -94,7 +94,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxSeller * 100)}%` }} /></span>
           <small>{row.count} venda(s)</small>
         </li>)}</ol>}
-        {membership.role === "store_admin" && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href="/loja/desempenho">Abrir desempenho da equipe</Link></div>}
+        {membership.role === "store_admin" && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href="/loja/desempenho">Ver desempenho</Link></div>}
       </section>
       </div>
       </div>

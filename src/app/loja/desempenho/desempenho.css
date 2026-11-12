@@ -19,3 +19,8 @@
 .dp-ranking .search-form { padding: 0; }
 @media (max-width: 640px) { .dp-goal-body { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .dp-goal-text { justify-items: center; } .dp-gauge { max-width: 240px; } }
 @media (prefers-reduced-motion: reduce) { .dp-podium > li { animation: none !important; } }
+
+/* Facts card stays white in the store panel (no big black blocks). */
+html:root .store-shell .dp-page .field-facts, html:root .store-shell .field-facts { background: var(--surface); color: var(--ink); border-top: 4px solid var(--ink); }
+html:root .store-shell .field-facts dt { color: var(--muted); }
+html:root .store-shell .field-facts .is-hot dd { color: var(--bad); }

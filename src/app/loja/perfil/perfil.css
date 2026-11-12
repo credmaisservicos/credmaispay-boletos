@@ -1,7 +1,7 @@
 /* Store profile: preview of what the customer sees, then the form. */
 .ob-card.pf-preview { border-top: 4px solid var(--ink); }
 /* Settings layout: live preview and section menu on the side, the forms in the main column. */
-.pr-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 12px; align-items: start; }
+.pr-layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .pr-main { display: grid; gap: 12px; min-width: 0; }
 .pr-main .detail-card { margin: 0; }
 .pr-side { position: sticky; top: 76px; display: grid; gap: 12px; min-width: 0; }
