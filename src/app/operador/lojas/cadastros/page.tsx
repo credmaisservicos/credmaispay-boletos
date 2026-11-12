@@ -44,7 +44,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
 
   return <div className="page-content store-signup-page">
     <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Abra cada cadastro para conferir os dados na ordem em que a loja preencheu e decidir: aprovar, pedir correção ou recusar.</p></div></div>
-    {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
+    {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}

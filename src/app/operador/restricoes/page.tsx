@@ -61,7 +61,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Restrições internas de CPF</h1><p>Lista de vigilância da equipe de crédito. Na análise aparece um aviso; nada é bloqueado automaticamente e a decisão continua humana. As lojas não veem esta lista.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
     <ul className="board-counts mb-4" aria-label="Resumo"><li><b>{active.length}</b> em vigor</li><li className={withOpen.length ? "is-late" : undefined}><b>{withOpen.length}</b> com ficha aberta</li><li><b>{removed.length}</b> retirados</li></ul>
     <div className="work-layout">

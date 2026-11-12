@@ -46,7 +46,7 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
     <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>WhatsApp</h1><p>Número da CredMaisPay: envia os lembretes de cobrança aos clientes e avisa você quando chega uma nova solicitação. As lojas não usam o WhatsApp.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Números de aviso salvos.</div>}
     {params.teste && <div className="info-banner" role="status">Mensagem de teste enviada. Confira se ela chegou nos números cadastrados.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Tente de novo."}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{message ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
 
     <div className="wa-band">
       <section className={`wa-hero${state === "open" ? " is-open" : ""}`} aria-label="Situação do WhatsApp">

@@ -44,7 +44,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
     {params["2fa"] && <div className="info-banner" role="status">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</div>}
     {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe.</ErrorNote>}
 
     <div className="detail-main">

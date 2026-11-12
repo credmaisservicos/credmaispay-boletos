@@ -91,7 +91,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
     const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "L";
     return <div className="page-content board-page">
       <div className="page-heading"><div><p className="eyebrow">Hoje</p><h1>Suporte às lojas</h1><p>Chamados abertos pelas lojas e pela equipe. Responda dentro do chamado: a loja é avisada no sininho.</p></div><a className="button-primary" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</a></div>
-      {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
+      {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
       {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
       <div className="board-toolbar">
         <FilterChips active={active} items={[{ key: "abertos", label: "Em aberto", href: listHref(1, "abertos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
@@ -124,7 +124,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
       <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
-    {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir."}</div>}
+    {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
     <div className="detail-main">
       <section className="panel" id="chamados">
@@ -198,7 +198,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
     {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
     {query.enviado && <div className="info-banner" role="status">Mensagem enviada.</div>}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
-    {query.erro && <div className="form-error mb-4" role="alert">{ERRORS[query.erro] ?? "Não foi possível concluir."}</div>}
+    {query.erro && <div className="form-error mb-4" role="alert">{ERRORS[query.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar as mensagens.</ErrorNote>}
     <section className="panel" id="conversa" style={{ scrollMarginTop: 110 }}>
       <div className="panel-header"><div><h2>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>

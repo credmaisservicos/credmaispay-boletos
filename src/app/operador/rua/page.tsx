@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   "outro-painel": "Este e-mail já é de um operador ou de uma loja. Use outro e-mail.",
   equipe: "Não dá para trocar entre coordenador e vendedor quem já tem equipe ou coordenador. Cadastre com outro e-mail.",
   transferencia: "A equipe desta pessoa mudou. Atualize a página; para mudar o coordenador, use Transferir vendedor e informe o motivo.",
-  salvar: "Não foi possível salvar.",
+  salvar: "Não foi possível salvar. Confira os campos e tente de novo.",
   confirmar: "Marque a confirmação do pagamento.",
   pagar: "Não foi possível marcar as comissões como pagas.",
 };
@@ -71,7 +71,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     <div className="page-heading"><div><p className="eyebrow">Captação</p><h1>Equipe de rua</h1><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p></div></div>
     {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir."}</div>}
+    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
     <div className="podium-band">
       <section className="panel podium" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do mês</h2>
