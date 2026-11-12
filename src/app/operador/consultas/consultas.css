@@ -52,3 +52,7 @@
 @media (prefers-reduced-motion: reduce) { .cs-cursor::after { animation: none; } .cs-wallet { transition: none; } .cs-wallet:hover { transform: none; } }
 .cs-wallet dialog, .cs-wallet dialog small { color: var(--ink); }
 .cs-wallet dialog small { color: var(--muted); }
+/* Side column: terminal on top, store wallets stacked below it. */
+.cs-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.cs-side .cs-wallets { display: grid; gap: 10px; overflow: visible; padding: 0; }
+.cs-side .cs-wallet { width: auto; min-height: 140px; }

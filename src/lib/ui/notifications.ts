@@ -11,7 +11,7 @@ export type NotificationItem = {
 
 /** Explicit event groups shared by list queries and action return paths. */
 export const NOTIFICATION_TYPES = [
-  { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
+  { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "preapproval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
   { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
   { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
@@ -61,6 +61,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "agreement.proposal_accepted": return `${typeof details.name === "string" ? details.name : "O cliente"} aceitou a proposta de acordo. Confirme na venda para criar o acordo.`;
     case "application.transferred": return `Uma solicitação${typeof details.protocol === "string" ? ` (${details.protocol})` : ""} foi transferida para você.`;
     case "customer.rating": return `Nova avaliação de cliente: ${"★".repeat(Number(details.stars) || 0)}.`;
+    case "preapproval.expiring": return "Pré-aprovado de cliente vence em até 7 dias.";
     case "approval.expiring": return `Aprovação${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} vence ${details.valid_until ? `em ${String(details.valid_until).split("-").reverse().join("/")}` : "em breve"}. Conclua a venda antes disso.`;
     case "material.new": return `Novo material de divulgação: ${typeof details.title === "string" ? details.title : "banner ou promoção"}. Baixe em Materiais de divulgação.`;
     case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;

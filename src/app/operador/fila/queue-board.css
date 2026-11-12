@@ -15,8 +15,8 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-toggle.is-on i { background: var(--ink); }
 .qb-toggle.is-on i::after { left: 16px; }
 
-.qb-hero { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; align-items: start; }
-.qb-gauge { align-items: center; text-align: center; }
+.qb-hero { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.qb-gauge { align-items: center; justify-content: center; text-align: center; }
 .qb-gauge svg { width: 220px; max-width: 100%; height: 130px; }
 .qb-gauge-val { margin-top: -58px; font-size: 40px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .qb-gauge-val small { font-size: 16px; }
@@ -81,4 +81,14 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
   .qb-flight { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .qb-who { grid-column: 1 / -1; }
   .qb-open { grid-column: 1 / -1; }
+}
+
+/* Phone: search input and button share one pill row; "Ordenar e filtrar" stays collapsed on its own line below. */
+@media (max-width: 700px) {
+  .qb-board .ob-search { flex-wrap: wrap; gap: 6px; padding: 0; background: transparent; }
+  .qb-board .ob-search > svg { display: none; }
+  .qb-board .ob-search #queue-search { flex: 1 1 0; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--surface-soft); }
+  .qb-board .ob-search #queue-search:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .qb-board .ob-search .qb-btn { flex: none; border-radius: 999px; }
+  .qb-board .qb-filters { flex: 1 0 100%; }
 }

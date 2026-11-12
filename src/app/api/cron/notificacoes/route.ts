@@ -225,6 +225,8 @@ export async function POST(request: Request) {
   if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
   const { error: restrictionError } = await admin.rpc("expire_cpf_restrictions");
   if (restrictionError) logger.warn({ code: restrictionError.code }, "Failed to expire temporary CPF restrictions");
+  const { error: preapprovalError } = await admin.rpc("notify_expiring_preapprovals");
+  if (preapprovalError) logger.warn({ code: preapprovalError.code }, "Failed to notify expiring preapprovals");
   // Promises: a promised day that is over becomes broken or kept, then operators are told about the broken ones.
   const { error: closeError } = await admin.rpc("close_due_promises");
   if (closeError) logger.error({ code: closeError.code }, "Failed to close due promises");

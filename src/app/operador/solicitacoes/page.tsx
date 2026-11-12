@@ -1,10 +1,13 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { ListPagination, positivePage } from "@/components/list-pagination";
+import { deleteRequestsView, saveRequestsView } from "@/app/actions/operator-saved-filters";
+import { APPLICATION_GROUPS as GROUPS, filterApplications } from "@/lib/operator/application-list";
+import { normalizeSavedRequestsView } from "@/lib/operator/saved-requests-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRows } from "@/lib/queries/applications";
@@ -13,36 +16,22 @@ import { APPLICATION_STATUS_LABELS, applicationStatusClass, formatCents, formatC
 import { ApplicationsTable, type TableRow } from "./applications-table";
 import "./solicitacoes.css";
 
-const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
-  { key: "todas", label: "Todas", statuses: null },
-  { key: "abertas", label: "Abertas", statuses: ["submitted", "in_review", "needs_information"] },
-  { key: "aprovadas", label: "Aprovadas", statuses: ["approved"] },
-  { key: "vendidas", label: "Vendas concluídas", statuses: ["sale_completed"] },
-  { key: "recusadas", label: "Recusadas", statuses: ["rejected", "cancelled"] },
-  { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
-];
 const OPEN = ["submitted", "in_review", "needs_information"];
 const clock = () => Date.now();
 const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) : 0;
 
-export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string }> }) {
+export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string; salvo?: string; removido?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const params = await searchParams;
   const rawQuery = queryText(params.q);
-  const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const digits = q.replace(/\D/g, "");
-  const group = GROUPS.find((item) => item.key === params.filtro) ?? GROUPS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : undefined;
   const compare = params.comparar === "1", byStore = params.taxa === "1";
 
   // The search runs in the database (customer, CPF or protocol), so older requests are found too.
   const result = await loadApplicationRows(client, { limit: 3000, ascending: false, storeId: storeFilter, search: rawQuery });
-  const matches = result.rows.filter((row) => !q
-    || [result.customers.get(row.customer_id), row.protocol, result.stores.get(row.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))
-    || (digits.length >= 3 && result.customerCpfs.get(row.customer_id)?.includes(digits)));
-  const filtered = group.statuses ? matches.filter((row) => group.statuses!.includes(row.status)) : matches;
+  const { group, matches, filtered } = filterApplications(result, rawQuery, params.filtro);
   const pageSize = 50;
   const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -58,6 +47,8 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     const value = search.toString();
     return value ? `/operador/solicitacoes?${value}` : "/operador/solicitacoes";
   };
+  const currentQuery = normalizeSavedRequestsView(hrefFor({}).split("?")[1] ?? "");
+  const exportHref = `/operador/solicitacoes/exportar${currentQuery ? `?${currentQuery}` : ""}`;
   const storeName = storeFilter ? result.stores.get(storeFilter) : undefined;
 
   // Funnel (30 days) and heat map (90 days) come from the loaded requests; contracts are counted in the database.
@@ -67,11 +58,14 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const stage = (rows: typeof matches, contracts: number) => [rows.length, rows.filter((row) => ["approved", "sale_completed"].includes(row.status)).length, contracts, rows.filter((row) => row.status === "sale_completed").length];
   const contractCount = (from: string, to: string) => client.from("sale_contracts").select("id", { count: "exact", head: true }).eq("status", "accepted").gte("accepted_at", from).lt("accepted_at", to).then(({ count }) => count ?? 0);
   const future = new Date(now + 86_400_000).toISOString();
-  const [contracts, previousContracts, assignmentResult] = await Promise.all([
+  const [contracts, previousContracts, assignmentResult, { data: savedViews, error: savedViewsError }] = await Promise.all([
     contractCount(since, future),
     compare ? contractCount(sincePrevious, since) : Promise.resolve(0),
     selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", pageRows.map((row) => row.id), "application_id"),
+    client.from("operator_saved_filters").select("id, name, query").eq("user_id", user.id).eq("page", "solicitacoes").order("created_at", { ascending: false }).limit(10),
   ]);
+  const { data: analysts } = await selectByIds<{ user_id: string; display_name: string | null }>(client, "user_memberships", "user_id, display_name", [...new Set(assignmentResult.data.map((row) => row.user_id))], "user_id");
+  const analystName = new Map(analysts.map((row) => [row.user_id, row.display_name ?? "Operador"]));
   const current = stage(cohort(since, future), contracts);
   const previous = compare ? stage(cohort(sincePrevious, since), previousContracts) : null;
   const FUNNEL = ["Enviadas", "Aprovadas", "Contrato aceito", "Venda concluída"];
@@ -100,7 +94,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       store: result.stores.get(row.store_id) ?? "Loja", storeId: row.store_id, amount: formatCents(row.proposed_sale_amount_cents),
       terms: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
       status: row.status, statusLabel: APPLICATION_STATUS_LABELS[row.status] ?? row.status, statusClass: applicationStatusClass(row.status),
-      sentAt: sent, sentLabel: formatDateTime(sent), assigned: owner ? (owner === user.id ? "me" : "other") : null, open: OPEN.includes(row.status),
+      sentAt: sent, sentLabel: formatDateTime(sent), assigned: owner ? (owner === user.id ? "me" : "other") : null, analyst: owner ? analystName.get(owner) ?? "Equipe" : "", open: OPEN.includes(row.status),
     };
   });
   const firstOpen = filtered.find((row) => OPEN.includes(row.status));
@@ -111,12 +105,14 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       <div className="ob-acts">
         {storeFilter && <Link href="/operador/solicitacoes" className="ob-btn">Ver todas as lojas</Link>}
         {canCredit && firstOpen && <Link className="ob-btn is-dark" href={`/operador/analise?id=${firstOpen.id}`} title="A análise segue a fila do analista; o filtro escolhe só a primeira ficha">Abrir em sequência</Link>}
+        {canCredit && <a className="ob-btn" href={exportHref} title="Baixa a lista inteira do filtro atual, até 5.000 fichas">Exportar lista filtrada (CSV)</a>}
         <Link className="ob-btn" href={hrefFor({ comparar: !compare })}>{compare ? "Ocultar comparação" : "Comparar períodos"}</Link>
         <Link className="ob-btn" href={hrefFor({ taxa: !byStore })}>{byStore ? "Ocultar taxa por loja" : "Taxa por loja"}</Link>
       </div>
     </header>
     {params.atribuidas && <div className="info-banner" role="status">{params.atribuidas} solicitação(ões) assumida(s) por você.</div>}
-    {params.erro && <div className="form-error" role="alert">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : "Não foi possível atribuir. Atualize a página e tente de novo."}</div>}
+    {(params.salvo || params.removido) && <div className="info-banner" role="status">{params.salvo ? "Visão salva." : "Visão removida."}</div>}
+    {params.erro && <div className="form-error" role="alert">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : params.erro === "filtro" ? "Não foi possível salvar ou remover a visão. Use um nome de até 40 caracteres (limite de 10 filtros por operador)." : "Não foi possível atribuir. Atualize a página e tente de novo."}</div>}
     <div className="sl-top">
       <section className="ob-card om-rise" aria-labelledby="sl-funnel"><div className="ob-head"><div><h2 id="sl-funnel">Funil de 30 dias</h2><p>Fichas enviadas até a venda concluída</p></div><span className="ob-chip">30 dias</span></div>
         <ol className="sl-funnel">{FUNNEL.map((label, index) => <li key={label} style={{ width: `${Math.max(46, current[0] ? Math.min(100, percent(current[index], current[0])) : 100 - index * 14)}%` }} className="om-grow"><span>{label}</span><b><CountUp value={current[index]} /></b>{previous && <small>antes: {previous[index]}</small>}</li>)}</ol>
@@ -140,6 +136,19 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
           <button className="ob-btn is-dark" type="submit">Buscar</button>
         </form>
         <nav className="ob-chips" aria-label="Filtros">{GROUPS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "true" : undefined}>{item.label} · {item.statuses ? matches.filter((row) => item.statuses!.includes(row.status)).length : matches.length}</Link>)}</nav>
+        <div className="sl-views" aria-label="Visões salvas">
+          {savedViewsError ? <p className="form-error" role="alert">Não foi possível carregar as visões salvas.</p> : (savedViews ?? []).map((view) => {
+            const query = normalizeSavedRequestsView(view.query);
+            return <span key={view.id} className="sl-view">
+              {query === null ? <span className="ob-chip">{view.name} (inválida)</span> : <Link className="ob-chip" href={query ? `/operador/solicitacoes?${query}` : "/operador/solicitacoes"} aria-current={query === (currentQuery ?? "") ? "true" : undefined}>Visão: {view.name}</Link>}
+              <form action={deleteRequestsView}><input type="hidden" name="id" value={view.id} /><input type="hidden" name="query" value={currentQuery ?? ""} />
+                <button className="sl-view-x" type="submit" aria-label={`Remover visão ${view.name}`}><Trash2 size={14} aria-hidden="true" /></button></form></span>;
+          })}
+          {!savedViewsError && (savedViews ?? []).length < 10 && currentQuery !== null && <details className="sl-view-new"><summary className="ob-chip">+ visão</summary>
+            <form action={saveRequestsView} className="sl-view-form"><label className="screen-reader-only" htmlFor="sl-view-name">Nome da visão</label>
+              <input id="sl-view-name" name="name" required maxLength={40} placeholder="Ex.: abertas da loja X" /><input type="hidden" name="query" value={currentQuery} />
+              <button className="ob-btn is-dark" type="submit">Salvar visão atual</button></form></details>}
+        </div>
       </div>
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
       {!result.error && tableRows.length === 0 ? <div className="ob-ghost">Nenhuma solicitação encontrada{rawQuery || group.key !== "todas" ? " neste filtro" : ""}. Quando uma loja enviar uma ficha, ela aparece nesta lista.</div>

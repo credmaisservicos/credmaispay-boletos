@@ -17,7 +17,8 @@ import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { ApplicationStatus } from "@/components/ui";
 import { addApplicationInternalNote, saveChecklistInSequence } from "@/app/actions/credit-queue";
 import { setCreditLimit } from "@/app/actions/improvements";
-import { addCpfRestriction } from "@/app/actions/operations";
+import { addCpfRestrictionDetailed } from "@/app/actions/credit-lists";
+import { RESTRICTION_CATEGORIES } from "@/lib/operator/restriction-csv.mjs";
 import { grantPreapproval } from "@/app/actions/preapprovals";
 import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -34,7 +35,7 @@ const VIEWER_WINDOW_MS = 3 * 60_000;
 const DOCUMENT_GROUP: Record<string, string> = { identity: "identity", address: "address", bank_statement: "bank_statement", payslip: "income", other_income: "income" };
 
 /** Analysis mode: facts on the left, the document large in the center, the human decision on the right; "next" goes down the queue. */
-export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string; limite?: string; erro?: string }> }) {
+export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string; limite?: string; erro?: string; restricao?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const raw = client as unknown as SupabaseClient;
   const params = await searchParams;
@@ -172,6 +173,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     </div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
     {params.limite && <div className="info-banner" role="status">Limite do CPF salvo.</div>}
+    {params.restricao === "ok" && <div className="info-banner" role="status">CPF incluído na lista de restrição. Segue como aviso; a decisão é sua.</div>}
+    {params.restricao && params.restricao !== "ok" && <div className="form-error" role="alert">{params.restricao === "duplicado" ? "Este CPF já está na lista de restrição." : "Não foi possível incluir a restrição. Confira o motivo (5 a 500 caracteres) e a validade."}</div>}
     {params.erro === "limite" && <div className="form-error" role="alert">Não foi possível salvar o limite. Confira o valor.</div>}
     {viewers.length > 0 && <div className="info-banner" role="status"><Eye size={14} className="mr-1 inline" /> {viewers.join(", ")} também {viewers.length > 1 ? "estão" : "está"} com esta ficha aberta agora.</div>}
     {restriction && <div className="form-error" role="alert"><strong>CPF na lista de restrição da CredMaisPay:</strong> {restriction.reason}. É um aviso; a decisão é sua.</div>}
@@ -186,10 +189,12 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <AnalysisShortcuts nextHref={nextHref} canDecide={canDecide} />
       {canDecide && <span className="aw-sep" aria-hidden="true" />}
       {customer && <Link className="aw-btn" href={`/operador/consultas?documento=${customer.cpf}`}>Consultar bureau</Link>}
-      {customer && canCredit && <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestriction} className="decision-form">
-        <input type="hidden" name="cpf" value={customer.cpf} />
+      {customer && canCredit && <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestrictionDetailed} className="decision-form">
+        <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="back" value={back} />
+        <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
         <div className="form-field"><label htmlFor="restriction-reason">Motivo (de 5 a 500 caracteres)</label><textarea id="restriction-reason" name="reason" rows={3} minLength={5} maxLength={500} required /></div>
-        <p className="form-microcopy">Depois de salvar, você segue para a lista de restrições.</p>
+        <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
+        <p className="form-microcopy">Depois de salvar, você continua nesta ficha.</p>
         <div><button className="button-primary" type="submit">Incluir restrição</button></div></form></ModalAction>}
       {customer && canCredit && <ModalAction label="Definir limite do CPF" title="Limite de crédito do CPF" triggerClassName="aw-btn"><form action={setCreditLimit} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />

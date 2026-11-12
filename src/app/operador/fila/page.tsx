@@ -61,7 +61,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     client.rpc("operator_analysis_queue",{p_page:Number.isInteger(requestedPage)?Math.max(1,Math.min(1000000,requestedPage)):1,p_filter:filter.key,p_query:rawQuery,p_store:storeFilter||null,p_min:minCents,p_max:maxCents,p_mine:Boolean(params.minhas),p_order:order}),
     client.from("platform_settings").select("hours_start,hours_end,hours_days,response_target_minutes,queue_paused_until,queue_pause_message").eq("singleton",true).maybeSingle(),
     client.from("stores").select("id,name,phone,whatsapp").order("name").limit(500),
-    client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).order("created_at",{ascending:false}).limit(10),
+    client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).eq("page","fila").order("created_at",{ascending:false}).limit(10),
     client.rpc("analyst_stats"),
     raw.from("platform_settings").select("auto_assign_enabled").eq("singleton",true).maybeSingle(),
     client.from("user_memberships").select("user_id,display_name,operator_role").eq("role","operator").eq("active",true).limit(100),

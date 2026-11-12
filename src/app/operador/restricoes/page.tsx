@@ -148,10 +148,19 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       </nav>
     </div>
     <div className="rs-grid">
-      <section className="ob-card" aria-labelledby="rs-list"><div className="ob-head"><div><h2 id="rs-list">{filter ? FILTERS[filter] : "Lista de atenção"}</h2><p>{active.length === 300 ? "Mostrando os 300 últimos; busque pelo CPF para achar os mais antigos" : `${active.length} em vigor · mais recentes primeiro`}</p></div><span className="ob-chip">{shown.length}</span></div>
+      <div className="rs-main"><section className="ob-card" aria-labelledby="rs-list"><div className="ob-head"><div><h2 id="rs-list">{filter ? FILTERS[filter] : "Lista de atenção"}</h2><p>{active.length === 300 ? "Mostrando os 300 últimos; busque pelo CPF para achar os mais antigos" : `${active.length} em vigor · mais recentes primeiro`}</p></div><span className="ob-chip">{shown.length}</span></div>
         {shown.length ? <ul className="rs-cards om-stagger">{shown.map(cardOf)}</ul>
           : <div className="ob-ghost">{active.length || removed.length ? "Nenhum CPF neste filtro." : `Nenhum CPF na lista${q ? " para esta busca" : ""}. Inclua um CPF com motivo; quem incluiu e quando ficam registrados.`}</div>}
       </section>
+      <section className="ob-card" id="rs-incluir" aria-labelledby="rs-add"><div className="ob-head"><div><h2 id="rs-add">Incluir CPF</h2><p>Para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
+      {canEdit ? <form action={addCpfRestrictionDetailed} className="rs-form">
+        <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
+        <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
+        <div className="form-field rs-wide"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
+        <button className="ob-btn is-dark" type="submit">Incluir na lista</button>
+      </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
+    </section></div>
       <div className="rs-side">
         <section className="ob-card" aria-labelledby="rs-donut"><h2 id="rs-donut">Por categoria</h2>
           <svg className="rs-donut" viewBox="0 0 100 100" role="img" aria-label={active.length ? counts.map((item) => `${item.label} ${item.total}`).join(", ") : "Nenhum CPF em vigor"}>
@@ -169,14 +178,6 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
             : <div className="ob-ghost">Inclusões e retiradas aparecem aqui, com quem fez e quando.</div>}</section>
       </div>
     </div>
-    <section className="ob-card" id="rs-incluir" aria-labelledby="rs-add"><div className="ob-head"><div><h2 id="rs-add">Incluir CPF</h2><p>Para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
-      {canEdit ? <form action={addCpfRestrictionDetailed} className="rs-form">
-        <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
-        <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
-        <div className="form-field rs-wide"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
-        <button className="ob-btn is-dark" type="submit">Incluir na lista</button>
-      </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
-    </section>
+    
   </div>;
 }

@@ -21,8 +21,8 @@ const CONSULT_ERRORS: Record<string, string> = {
 };
 const CATALOG: Record<string, string> = { updated: "Preços atualizados pelo catálogo do provedor.", fresh: "Preços já estavam atualizados.", not_configured: "Chave do provedor não configurada.", failed: "Não foi possível ler o catálogo agora." };
 const LEDGER_KIND: Record<string, string> = { topup: "Recarga", consulta: "Consulta", estorno: "Estorno", ajuste: "Ajuste" };
-// Visual cue only: a balance under this value is shown in dark red. It blocks nothing.
-const LOW_BALANCE_CENTS = 2000;
+// Visual cue only: a balance under the store limit is shown in dark red. It blocks nothing. A store without a balance row uses the column default.
+const DEFAULT_LOW_BALANCE_CENTS = 3000;
 const WALLET_LIMIT = 24;
 const clock = () => Date.now();
 const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -45,7 +45,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   const [{ data: rows }, { data: balances }, { data: stores }, { data: items }, { data: totals }, catalog, { data: sales }, { data: ledger }, { data: recent }] = await Promise.all([
     client.from("bureau_consultations").select("id, source, store_id, document, document_type, items, status, provider_cost_cents, charged_cents, refunded_cents, created_at, application_id, stores(name)")
       .gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).limit(1000).match({ ...(storeFilter ? { store_id: storeFilter } : {}), ...(origin ? { source: origin } : {}) }),
-    client.from("store_credit_balances").select("store_id, balance_cents, stores(name)").order("balance_cents", { ascending: false }).limit(200),
+    client.from("store_credit_balances").select("store_id, balance_cents, low_balance_cents, stores(name)").order("balance_cents", { ascending: false }).limit(200),
     client.from("stores").select("id, name").order("name").limit(1000),
     client.from("bureau_items").select("updated_at").order("updated_at", { ascending: false }).limit(1),
     client.rpc("bureau_period_summary", { p_from: from, p_to: to }).maybeSingle<{ charged_cents: number; store_cost_cents: number; operator_cost_cents: number }>(),
@@ -79,9 +79,11 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   // Wallets: stores with a balance row first, then the rest by name.
   const balanceOf = new Map((balances ?? []).map((row) => [row.store_id, Number(row.balance_cents)]));
   const walletStores = [...(stores ?? [])].sort((a, b) => Number(balanceOf.has(b.id)) - Number(balanceOf.has(a.id)) || (balanceOf.get(b.id) ?? 0) - (balanceOf.get(a.id) ?? 0)).slice(0, WALLET_LIMIT);
+  const limitOf = new Map((balances ?? []).map((row) => [row.store_id, Number(row.low_balance_cents)]));
+  const lowLimit = (id: string) => limitOf.get(id) ?? DEFAULT_LOW_BALANCE_CENTS;
   const consultsOf = (id: string) => perStore.get(id)?.consults ?? 0;
   const statementOf = (id: string) => (ledger ?? []).filter((row) => row.store_id === id).slice(0, 10);
-  const lowCount = [...balanceOf.values()].filter((value) => value < LOW_BALANCE_CENTS).length;
+  const lowCount = [...balanceOf].filter(([id, value]) => value < lowLimit(id)).length;
   const monthQuery = (extra: Record<string, string>) => `/operador/consultas?${new URLSearchParams({ mes: month, ...(storeFilter ? { loja: storeFilter } : {}), ...extra })}`;
 
   return <div className="page-content ob-page cs-page">
@@ -102,7 +104,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
       <nav className="ob-chips" aria-label="Origem">{[["", "Todas as origens"], ["store", "Lojas"], ["operator", "Análise"]].map(([value, label]) => <Link key={label} className="ob-chip" href={monthQuery(value ? { origem: value } : {})} aria-current={origin === value ? "true" : undefined}>{label}</Link>)}</nav>
     </div>
     <div className="cs-grid">
-      {canConsult && catalog && <section className="ob-card ob-dark cs-term" id="consultar" aria-labelledby="cs-term-title">
+      <div className="cs-side">{canConsult && catalog && <section className="ob-card ob-dark cs-term" id="consultar" aria-labelledby="cs-term-title">
         <h2 id="cs-term-title" className="ob-dark-title">$ consultar<span className="cs-cursor" aria-hidden="true" /></h2>
         <p className="cs-line">Consulta avulsa da CredMaisPay, paga por ela. Fica registrada com a finalidade escolhida.</p>
         <form method="get" className="cs-check" role="search">
@@ -118,6 +120,25 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
           : <BureauConsultForm operator items={catalog.items.map((item) => ({ ...item, store_cents: item.price_cents }))} balanceCents={0} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />}
         <p className="cs-line">O resultado do birô não vai para a IA.</p>
       </section>}
+        <section className="ob-card" aria-labelledby="cs-wallets"><div className="ob-head"><div><h2 id="cs-wallets">Carteiras das lojas</h2><p>Recargas por Pix menos consultas{lowCount ? ` · ${lowCount} com saldo baixo` : ""}</p></div></div>
+          {walletStores.length === 0 ? <div className="ob-ghost">Nenhuma loja cadastrada ainda.</div> : <ul className="cs-wallets">{walletStores.map((store) => {
+            const balance = balanceOf.get(store.id) ?? 0;
+            const low = balanceOf.has(store.id) && balance < lowLimit(store.id);
+            const statement = statementOf(store.id);
+            return <li key={store.id} className={`cs-wallet${low ? " is-low" : ""}`}>
+              <small>{store.name}{low ? " · saldo baixo" : ""}</small><strong>{formatCents(balance)}</strong><small>{consultsOf(store.id)} consulta(s) no mês · alerta abaixo de {formatCents(lowLimit(store.id))}</small>
+              <div className="cs-wallet-acts">
+                {isAdmin && <ModalAction label="Ajustar" title={`Ajustar saldo · ${store.name}`} triggerClassName="ob-chip">
+                  <form action={adjustStoreCredit} className="boleto-form"><input type="hidden" name="store_id" value={store.id} />
+                    <label>Valor (R$; negativo para tirar)<input name="amount" required placeholder="50,00 ou -50,00" /></label>
+                    <label>Motivo<input name="reason" required minLength={3} maxLength={300} /></label>
+                    <button className="button-primary" type="submit">Registrar ajuste</button></form></ModalAction>}
+                <ModalAction label="Extrato" title={`Extrato · ${store.name}`} triggerClassName="ob-chip">
+                  {statement.length ? <ul className="cs-statement">{statement.map((row, index) => <li key={`${row.created_at}-${index}`}><span>{LEDGER_KIND[row.kind] ?? row.kind}{row.reason ? ` · ${row.reason}` : ""}<small>{formatDateTime(row.created_at)}</small></span><b>{formatCents(Number(row.amount_cents))}</b><small>saldo {formatCents(Number(row.balance_after_cents))}</small></li>)}</ul>
+                    : <p className="form-microcopy">Nenhuma movimentação recente.</p>}</ModalAction>
+              </div></li>;
+          })}</ul>}
+          {(stores ?? []).length > WALLET_LIMIT && <p className="ob-quiet">Mostrando {WALLET_LIMIT} de {(stores ?? []).length} lojas, as com saldo primeiro.</p>}</section></div>
       <div className="cs-main">
         <section className="ob-card" aria-labelledby="cs-cost"><div className="ob-head"><div><h2 id="cs-cost">Custo no mês</h2><p>{month} · {list.length} consulta(s){storeFilter || origin ? " neste filtro" : ""}</p></div><span className="ob-chip">custo no provedor</span></div>
           <div className="cs-money"><span className="ob-big"><CountUp value={storeCost + operatorCost} format="brl" /></span>
@@ -130,28 +151,8 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         <section className="ob-card" aria-labelledby="cs-stores"><div className="ob-head"><h2 id="cs-stores">Custo × vendas por loja</h2></div>
           {costRows.length === 0 ? <div className="ob-ghost">Nenhuma loja consultou neste mês. Aqui aparece quanto cada loja custa por venda.</div> : <div className="cs-scroll"><table className="cs-table"><thead><tr><th>Loja</th><th>Consultas</th><th>Custo</th><th>Vendas</th><th>Custo/venda</th></tr></thead>
             <tbody>{costRows.map(([id, row]) => <tr key={id}><td><Link href={`/operador/lojas/${id}`}>{row.name}</Link></td><td>{row.consults}</td><td>{formatCents(row.cost)}</td><td>{row.sales}</td><td>{row.sales ? formatCents(Math.round(row.cost / row.sales)) : "—"}</td></tr>)}</tbody></table></div>}</section>
-        <section className="ob-card" aria-labelledby="cs-wallets"><div className="ob-head"><div><h2 id="cs-wallets">Carteiras das lojas</h2><p>Recargas por Pix menos consultas{lowCount ? ` · ${lowCount} com saldo baixo` : ""}</p></div></div>
-          {walletStores.length === 0 ? <div className="ob-ghost">Nenhuma loja cadastrada ainda.</div> : <ul className="cs-wallets">{walletStores.map((store) => {
-            const balance = balanceOf.get(store.id) ?? 0;
-            const low = balanceOf.has(store.id) && balance < LOW_BALANCE_CENTS;
-            const statement = statementOf(store.id);
-            return <li key={store.id} className={`cs-wallet${low ? " is-low" : ""}`}>
-              <small>{store.name}{low ? " · saldo baixo" : ""}</small><strong>{formatCents(balance)}</strong><small>{consultsOf(store.id)} consulta(s) no mês</small>
-              <div className="cs-wallet-acts">
-                {isAdmin && <ModalAction label="Ajustar" title={`Ajustar saldo · ${store.name}`} triggerClassName="ob-chip">
-                  <form action={adjustStoreCredit} className="boleto-form"><input type="hidden" name="store_id" value={store.id} />
-                    <label>Valor (R$; negativo para tirar)<input name="amount" required placeholder="50,00 ou -50,00" /></label>
-                    <label>Motivo<input name="reason" required minLength={3} maxLength={300} /></label>
-                    <button className="button-primary" type="submit">Registrar ajuste</button></form></ModalAction>}
-                <ModalAction label="Extrato" title={`Extrato · ${store.name}`} triggerClassName="ob-chip">
-                  {statement.length ? <ul className="cs-statement">{statement.map((row, index) => <li key={`${row.created_at}-${index}`}><span>{LEDGER_KIND[row.kind] ?? row.kind}{row.reason ? ` · ${row.reason}` : ""}<small>{formatDateTime(row.created_at)}</small></span><b>{formatCents(Number(row.amount_cents))}</b><small>saldo {formatCents(Number(row.balance_after_cents))}</small></li>)}</ul>
-                    : <p className="form-microcopy">Nenhuma movimentação recente.</p>}</ModalAction>
-              </div></li>;
-          })}</ul>}
-          {(stores ?? []).length > WALLET_LIMIT && <p className="ob-quiet">Mostrando {WALLET_LIMIT} de {(stores ?? []).length} lojas, as com saldo primeiro.</p>}</section>
-      </div>
-    </div>
-    <section className="ob-card" id="cs-historico" aria-labelledby="cs-hist"><div className="ob-head"><div><h2 id="cs-hist">Consultas do mês</h2><p>{list.length} consulta(s){storeFilter || origin ? " neste filtro; os totais acima são do mês inteiro" : ""}</p></div></div>
+        
+        <section className="ob-card" id="cs-historico" aria-labelledby="cs-hist"><div className="ob-head"><div><h2 id="cs-hist">Consultas do mês</h2><p>{list.length} consulta(s){storeFilter || origin ? " neste filtro; os totais acima são do mês inteiro" : ""}</p></div></div>
       {list.length === 0 ? <div className="ob-ghost">Nenhuma consulta neste mês.</div> : <div className="cs-scroll"><table className="cs-table">
         <thead><tr><th>Data</th><th>Origem</th><th>Documento</th><th>Itens</th><th>Custo</th><th>Cobrado</th><th>Situação</th></tr></thead>
         <tbody>{list.map((row) => {
@@ -168,5 +169,8 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         })}</tbody>
       </table></div>}
     </section>
+      </div>
+    </div>
+    
   </div>;
 }

@@ -52,3 +52,12 @@ html[data-theme="dark"] .sl-funnel li { background: #1b2029; }
 
 @media (max-width: 1100px) { .sl-top { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .sl-heat li, .sl-drawer { animation: none; } .sl-table tbody tr { transition: none; } }
+
+.sl-views { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sl-view { display: inline-flex; align-items: center; gap: 2px; }
+.sl-view form { display: block; }
+.sl-view-x { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.sl-view-x:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.sl-view-new summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+.sl-view-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sl-view-form input { min-height: 44px; flex: 1 1 200px; }

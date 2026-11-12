@@ -5,18 +5,21 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireOperator } from "@/lib/operator/context";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
+import { normalizeSavedRequestsView } from "@/lib/operator/saved-requests-view";
 
 const field = (formData: FormData, key: string) => {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
 };
 
-function queueLocation(query: string, status?: "salvo" | "removido" | "erro") {
+function location(path: string, query: string, status?: "salvo" | "removido" | "erro") {
   const search = new URLSearchParams(query);
   if (status) search.set(status, status === "erro" ? "filtro" : "1");
   const value = search.toString();
-  return value ? "/operador/fila?" + value : "/operador/fila";
+  return value ? path + "?" + value : path;
 }
+const queueLocation = (query: string, status?: "salvo" | "removido" | "erro") => location("/operador/fila", query, status);
+const requestsLocation = (query: string, status?: "salvo" | "removido" | "erro") => location("/operador/solicitacoes", query, status);
 
 export async function saveQueueFilter(formData: FormData) {
   const { client, user } = await requireOperator();
@@ -24,7 +27,7 @@ export async function saveQueueFilter(formData: FormData) {
   const query = normalizeSavedQueueFilter(field(formData, "query"));
   if (!name || [...name].length > 40 || query === null) redirect(queueLocation(query ?? "", "erro"));
 
-  const { error } = await client.from("operator_saved_filters").insert({ user_id: user.id, name, query });
+  const { error } = await client.from("operator_saved_filters").insert({ user_id: user.id, page: "fila", name, query });
   if (error) redirect(queueLocation(query, "erro"));
 
   revalidatePath("/operador/fila");
@@ -38,9 +41,37 @@ export async function deleteQueueFilter(formData: FormData) {
   if (!id.success || query === null) redirect(queueLocation(query ?? "", "erro"));
 
   const { data, error } = await client.from("operator_saved_filters").delete()
-    .eq("id", id.data).eq("user_id", user.id).select("id");
+    .eq("id", id.data).eq("user_id", user.id).eq("page", "fila").select("id");
   if (error || !data?.length) redirect(queueLocation(query, "erro"));
 
   revalidatePath("/operador/fila");
   redirect(queueLocation(query, "removido"));
+}
+
+/** Saves the current query of the requests list as a named view (same table, page = "solicitacoes"). */
+export async function saveRequestsView(formData: FormData) {
+  const { client, user } = await requireOperator();
+  const name = field(formData, "name");
+  const query = normalizeSavedRequestsView(field(formData, "query"));
+  if (!name || [...name].length > 40 || query === null) redirect(requestsLocation(query ?? "", "erro"));
+
+  const { error } = await client.from("operator_saved_filters").insert({ user_id: user.id, page: "solicitacoes", name, query });
+  if (error) redirect(requestsLocation(query, "erro"));
+
+  revalidatePath("/operador/solicitacoes");
+  redirect(requestsLocation(query, "salvo"));
+}
+
+export async function deleteRequestsView(formData: FormData) {
+  const { client, user } = await requireOperator();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const query = normalizeSavedRequestsView(field(formData, "query"));
+  if (!id.success || query === null) redirect(requestsLocation(query ?? "", "erro"));
+
+  const { data, error } = await client.from("operator_saved_filters").delete()
+    .eq("id", id.data).eq("user_id", user.id).eq("page", "solicitacoes").select("id");
+  if (error || !data?.length) redirect(requestsLocation(query, "erro"));
+
+  revalidatePath("/operador/solicitacoes");
+  redirect(requestsLocation(query, "removido"));
 }

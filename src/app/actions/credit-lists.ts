@@ -38,18 +38,19 @@ async function includeRestriction(client: Client, row: NewRestriction) {
   return detailError ? "Incluído, mas a categoria e a validade não foram gravadas. Edite na lista." : null;
 }
 
-/** Same as addCpfRestriction (operations.ts) plus category and optional end date. */
+/** Same as addCpfRestriction (operations.ts) plus category and optional end date. An optional `back` (only /operador/analise...) keeps the analyst in the sequence. */
 export async function addCpfRestrictionDetailed(formData: FormData) {
   const context = await creditOperator();
+  const sequence = /^\/operador\/analise[A-Za-z0-9_/?=&%.-]*$/.test(field(formData, "back")) ? field(formData, "back") : null;
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   const reason = field(formData, "reason");
   const category = field(formData, "category") || "outro";
   const expiresOn = restrictionDay(field(formData, "expires_on"));
-  if (!/^\d{11}$/.test(cpf) || reason.length < 5 || reason.length > 500 || !Object.hasOwn(RESTRICTION_CATEGORIES, category) || expiresOn === undefined || (expiresOn && expiresOn <= todayInBrazil())) redirect("/operador/restricoes?erro=dados");
+  if (!/^\d{11}$/.test(cpf) || reason.length < 5 || reason.length > 500 || !Object.hasOwn(RESTRICTION_CATEGORIES, category) || expiresOn === undefined || (expiresOn && expiresOn <= todayInBrazil())) redirect(sequence ? withParam(sequence, "restricao=dados") : "/operador/restricoes?erro=dados");
   const failure = await includeRestriction(context.client, { cpf, category, reason, expiresOn });
-  if (failure) redirect(`/operador/restricoes?erro=${failure.startsWith("CPF já") ? "duplicado" : "salvar"}`);
+  if (failure) redirect(sequence ? withParam(sequence, `restricao=${failure.startsWith("CPF já") ? "duplicado" : "salvar"}`) : `/operador/restricoes?erro=${failure.startsWith("CPF já") ? "duplicado" : "salvar"}`);
   revalidatePath("/operador/restricoes");
-  redirect("/operador/restricoes?salvo=1");
+  redirect(sequence ? withParam(sequence, "restricao=ok") : "/operador/restricoes?salvo=1");
 }
 
 export type ImportReport = { message: string; ok: number; errors: { line: number; cpf: string; message: string }[] } | null;

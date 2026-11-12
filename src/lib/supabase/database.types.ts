@@ -1455,6 +1455,7 @@ export type Database = {
           id: string
           max_installments: number | null
           note: string | null
+          reminded_at: string | null
           revoked_at: string | null
           revoked_by: string | null
           valid_until: string
@@ -1467,6 +1468,7 @@ export type Database = {
           id?: string
           max_installments?: number | null
           note?: string | null
+          reminded_at?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
           valid_until: string
@@ -1479,6 +1481,7 @@ export type Database = {
           id?: string
           max_installments?: number | null
           note?: string | null
+          reminded_at?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
           valid_until?: string
@@ -3562,6 +3565,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          page: string
           query: string
           user_id: string
         }
@@ -3569,6 +3573,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          page?: string
           query: string
           user_id: string
         }
@@ -3576,6 +3581,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          page?: string
           query?: string
           user_id?: string
         }
@@ -8190,6 +8196,7 @@ export type Database = {
       notify_broken_promises: { Args: never; Returns: number }
       notify_due_tasks: { Args: never; Returns: number }
       notify_expiring_approvals: { Args: never; Returns: number }
+      notify_expiring_preapprovals: { Args: never; Returns: number }
       notify_lgpd_due: { Args: never; Returns: number }
       notify_scheduled_announcements: { Args: never; Returns: number }
       open_support_ticket: {

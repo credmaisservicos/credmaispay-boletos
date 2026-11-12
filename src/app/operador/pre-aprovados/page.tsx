@@ -37,6 +37,9 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   const withSuggestions = params.sugeridos === "1" && canCredit;
   const { data, error } = await client.rpc("operator_preapproval_list", { p_query: q, p_filter: filter, p_page: page, p_page_size: PAGE_SIZE });
   const rows = (data ?? []) as Row[];
+  // The list function does not return the store reminder date: read it for the offers on this page.
+  const { data: reminders } = rows.length ? await client.from("cpf_preapprovals").select("id, reminded_at").in("id", rows.map((row) => row.id)).not("reminded_at", "is", null) : { data: [] };
+  const remindedOn = new Map((reminders ?? []).map((row) => [row.id, row.reminded_at as string]));
   const total = Number(rows[0]?.total_count ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const today = todayInBrazil();
@@ -176,7 +179,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
             <Link className="row-title" href={`/operador/cpf/${row.cpf}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
             <small className="text-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
             <span className="pa-life" role="img" aria-label={active ? `${left} dia(s) de validade` : "Fora da validade"}><i className="om-grow" style={{ width: `${active ? Math.min(100, left / span * 100) : 0}%` }} /></span>
-            <small className="text-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}</small>
+            <small className="text-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}{remindedOn.has(row.id) ? ` · lembrete enviado em ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(remindedOn.get(row.id)!))}` : ""}</small>
           </div>
           <div className="pa-coupon-stub"><b>{row.revoked_at ? "—" : active ? left : 0}</b>dias</div>
           {canCredit && <div className="pa-coupon-acts">
