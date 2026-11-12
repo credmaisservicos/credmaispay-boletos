@@ -1,0 +1,50 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
+import { SIMILAR_LINK_REASON } from "@/lib/operator/sales-customers-view";
+
+const field = (formData: FormData, key: string) => {
+  const item = formData.get(key);
+  return typeof item === "string" ? item.trim() : "";
+};
+const BACK = "/operador/cadastros-parecidos";
+
+/** Operator with the credit permission; the database function checks the same rule again. */
+async function requireCreditOperator() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect(`${BACK}?erro=permissao`);
+  return context;
+}
+
+/** Marks a group of similar records as different people (or puts it back in the review list). Needs migration 202611120172. */
+export async function dismissSimilarCustomers(formData: FormData) {
+  const context = await requireCreditOperator();
+  const reason = field(formData, "reason");
+  const key = field(formData, "match_key");
+  const undo = field(formData, "undo") === "1";
+  if (!(reason in SIMILAR_LINK_REASON) || key.length < 1 || key.length > 300) redirect(`${BACK}?erro=separar`);
+  const { error } = await context.client.rpc("dismiss_similar_customers", { p_reason: reason, p_match_key: key, p_undo: undo });
+  if (error) redirect(`${BACK}?erro=${error.code === "42501" ? "permissao" : "separar"}`);
+  revalidatePath(BACK);
+  redirect(`${BACK}?${undo ? "devolvido" : "separado"}=1`);
+}
+
+/** Registers two CPFs of a similar group as the same person, with a fixed reason; the debt of one then shows in the analysis of the other. */
+export async function linkSimilarCustomers(formData: FormData) {
+  const context = await requireCreditOperator();
+  const cpf = field(formData, "cpf").replace(/\D/g, "");
+  const other = field(formData, "other_cpf").replace(/\D/g, "");
+  const reason = SIMILAR_LINK_REASON[field(formData, "reason")];
+  if (cpf.length !== 11 || other.length !== 11 || cpf === other || !reason) redirect(`${BACK}?erro=vincular`);
+  const [cpfA, cpfB] = cpf < other ? [cpf, other] : [other, cpf];
+  const { error } = await context.client.from("cpf_identity_links").insert({ cpf_a: cpfA, cpf_b: cpfB, reason, created_by: context.user.id });
+  if (error) redirect(`${BACK}?erro=${error.code === "23505" ? "vinculo-duplicado" : "vincular"}`);
+  revalidatePath(BACK);
+  revalidatePath(`/operador/cpf/${cpf}`);
+  revalidatePath(`/operador/cpf/${other}`);
+  redirect(`${BACK}?vinculado=1`);
+}

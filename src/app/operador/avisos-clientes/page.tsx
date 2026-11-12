@@ -8,6 +8,9 @@ import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
+import { CustomerNoticePreview } from "./notice-preview";
+import { CountUp } from "@/components/operator/count-up";
+import "./avisos-clientes.css";
 
 /** yyyy-mm-dd of an instant in Brazil time, for the date inputs. */
 const brDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -21,16 +24,22 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
   const params = await searchParams;
   const { data, error } = await client.from("customer_announcements").select("id, title, body, tone, visible_from, visible_until, created_at").order("visible_from", { ascending: false }).limit(100);
   const now = new Date().toISOString();
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Avisos no app do cliente</h1><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p></div></div>
+  const rowsAll = data ?? [];
+  const live = rowsAll.find((row) => row.visible_from <= now && (!row.visible_until || row.visible_until > now)) ?? null;
+  const scheduledCount = rowsAll.filter((row) => row.visible_from > now).length;
+  return <div className="page-content ob-page av-page">
+    <header className="ob-hello">
+      <div><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p><h1>Avisos no app do cliente</h1></div>
+      <ul className="av-counts" aria-label="Resumo dos avisos"><li><b><CountUp value={live ? 1 : 0} /></b><span>no ar</span></li><li><b><CountUp value={scheduledCount} /></b><span>agendados</span></li><li><b><CountUp value={rowsAll.length} /></b><span>no total</span></li></ul>
+    </header>
     {params.duplicado && <div className="info-banner" role="status">Novo aviso agendado.</div>}
     {params.criado && <div className="info-banner" role="status">Aviso publicado.</div>}
     {params.removido && <div className="info-banner" role="status">Aviso removido.</div>}
     {params.editado && <div className="info-banner" role="status">Aviso atualizado.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só administradores publicam, editam ou removem avisos." : params.erro === "remover" ? "Não foi possível remover o aviso. Só administradores removem avisos; atualize a página e tente de novo." : params.erro === "salvar" ? "Não foi possível publicar o aviso agora. Tente de novo." : "Confira o título, o texto e as datas (a data final precisa ser depois da inicial)."}</ErrorNote>}
     {!canEdit && <p className="status-explainer mb-3">Só administradores publicam, editam ou removem avisos. Você pode ver os avisos abaixo.</p>}
-    <div className="notice-compose">
-    {canEdit ? <form action={createCustomerAnnouncement} className="detail-card decision-form">
+    <div className="av-compose">
+    {canEdit ? <form action={createCustomerAnnouncement} id="cust-ann-form" className="ob-card decision-form">
       <div className="form-grid">
         <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" required minLength={3} maxLength={120} /></div>
         <div className="form-field"><label htmlFor="ann-tone">Tipo</label><select id="ann-tone" name="tone" defaultValue="info">{Object.entries(TONES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -40,16 +49,12 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
       <div className="form-field"><label htmlFor="ann-body">Texto</label><textarea id="ann-body" name="body" rows={3} required minLength={3} maxLength={1500} /></div>
       <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
       <p className="form-microcopy !m-0">Sem data inicial, o aviso aparece na hora para todos os clientes.</p>
-    </form> : <div />}
-    {(() => { const live = (data ?? []).find((row) => row.visible_from <= now && (!row.visible_until || row.visible_until > now)); return <figure className="phone-preview" aria-label="Como o cliente vê no app">
-      <div className="phone-screen"><span className="phone-notch" aria-hidden="true" /><small className="phone-app">CredMaisPay</small><p className="phone-hello">Olá, Maria</p>
-        {live ? <div className={`phone-notice is-${live.tone}`}><strong>{live.title}</strong><span>{live.body}</span></div> : <div className="phone-notice is-empty"><strong>Nenhum aviso no ar</strong><span>O próximo aviso publicado aparece aqui, no início do app.</span></div>}
-        <div className="phone-card" aria-hidden="true"><b>Próxima parcela</b><i /><i /></div><div className="phone-card" aria-hidden="true"><b>Minhas compras</b><i /></div></div>
-      <figcaption>Prévia do início do app</figcaption></figure>; })()}
+    </form> : <div className="ob-card"><h2>Só leitura</h2><p className="form-microcopy">Só administradores publicam avisos. A prévia ao lado mostra o que está no ar.</p></div>}
+    <CustomerNoticePreview live={live ? { title: live.title, body: live.body, tone: live.tone } : null} />
     </div>
     {error && <ErrorNote retry>Não foi possível carregar os avisos.</ErrorNote>}
-    {!error && (data ?? []).length === 0 && <p className="empty-state">Nenhum aviso publicado.{canEdit ? " Use o formulário acima para publicar o primeiro." : ""}</p>}
-    {(["no ar", "agendado", "encerrado"] as const).map((group) => { const rows = (data ?? []).filter((row) => (row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar") === group); return rows.length === 0 && group !== "no ar" ? null : <section key={group} className="notice-group" aria-label={group}><div className="watch-head"><h2>{group === "no ar" ? "No ar agora" : group === "agendado" ? "Agendados" : "Encerrados"}</h2><span>{rows.length}</span></div>{rows.length === 0 ? <p className="board-empty">Nenhum aviso no ar.</p> : <ul className="action-list">{rows.map((row) => {
+    {!error && (data ?? []).length === 0 && <div className="ob-card av-empty"><strong>Nenhum aviso publicado.</strong><span>{canEdit ? "Escreva o primeiro no formulário acima e veja na prévia como o cliente vai ver." : "Quando um administrador publicar, o aviso aparece aqui."}</span></div>}
+    {(["no ar", "agendado", "encerrado"] as const).map((group) => { const rows = (data ?? []).filter((row) => (row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar") === group); return rows.length === 0 && group !== "no ar" ? null : <section key={group} className="ob-card notice-group" aria-label={group}><div className="watch-head"><h2>{group === "no ar" ? "No ar agora" : group === "agendado" ? "Agendados" : "Encerrados"}</h2><span>{rows.length}</span></div>{rows.length === 0 ? <p className="board-empty">Nenhum aviso no ar.</p> : <ul className="action-list">{rows.map((row) => {
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";
       return <li key={row.id} className="action-item">
         <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>

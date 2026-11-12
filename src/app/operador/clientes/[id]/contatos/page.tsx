@@ -18,9 +18,9 @@ export default async function CustomerContactRecoveryPage({ params }: { params: 
   if (!customer) notFound();
   const info = !error ? data as CustomerContactInfo | null : null;
   const active = info?.history.find((change) => change.status === "active" && !change.expired);
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cliente · Segurança</p><h1>Recuperar contato de acesso</h1><p>{customer.full_name} · CPF final {customer.cpf.slice(-4)}. O CPF identifica o acesso em todas as lojas.</p></div><Link className="button-secondary" href={`/operador/cpf/${customer.cpf}`}>Voltar à ficha</Link></div>
-    <section className="detail-card"><h2>Contatos atuais</h2><p>Telefone: {info?.phone ?? customer.phone} · E-mail: {info?.email ?? customer.email}</p>
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>{customer.full_name} · CPF final {customer.cpf.slice(-4)}. O CPF identifica o acesso em todas as lojas.</p><h1>Recuperar contato de acesso</h1></div><div className="ob-acts"><Link className="ob-btn" href={`/operador/cpf/${customer.cpf}`}>Voltar à ficha</Link></div></header>
+    <section className="ob-card"><h2>Contatos atuais</h2><p>Telefone: {info?.phone ?? customer.phone} · E-mail: {info?.email ?? customer.email}</p>
       <p className="form-microcopy">O sistema tenta avisar o contato antigo sobre a recuperação. Confira a identidade antes de iniciar. O histórico guarda autoria, motivo, método e referência da prova para auditoria.</p>
       {info ? <CustomerContactVerification customerId={id} active={active} /> : <p className="form-error" role="alert">Não foi possível carregar as autorizações. Atualize a página; nenhuma recuperação foi iniciada.</p>}
       {info && <CustomerContactHistory history={info.history} operator />}

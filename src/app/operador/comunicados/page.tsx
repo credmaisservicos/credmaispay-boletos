@@ -3,11 +3,14 @@ import { ActionMenu } from "@/components/action-menu";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { cancelStoreAnnouncement } from "@/app/actions/operator-edits";
 import { AnnouncementForm } from "./announcement-form";
+import { AnnouncementPreview } from "./announcement-preview";
+import { CountUp } from "@/components/operator/count-up";
 import { CancelForm } from "@/components/cancel-form";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
+import "./comunicados.css";
 
 const SEGMENTS = STORE_SEGMENTS;
 /** "yyyy-mm-ddThh:mm" in Brazil time, for the datetime-local input. */
@@ -33,17 +36,35 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const readStores = (id: string) => new Set(reads.filter((read) => read.announcement_id === id).map((read) => read.store_id)).size;
   const targetCount = (audience: string, segment: string | null) => audience === "all" ? (stores ?? []).length : audience === "segment" ? (stores ?? []).filter((store) => store.segment === segment).length : 1;
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Comunicados</h1><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p></div></div>
+  const list = announcements ?? [];
+  const scheduled = list.filter((item) => !item.cancelled_at && item.visible_from > now).length;
+  const cancelled = list.filter((item) => item.cancelled_at).length;
+  const readTotal = list.reduce((sum, item) => sum + readStores(item.id), 0);
+
+  return <div className="page-content ob-page cm-page">
+    <header className="ob-hello">
+      <div><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p><h1>Comunicados</h1></div>
+    </header>
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}
     {params.duplicado && <div className="info-banner" role="status">Nova publicação agendada. Leituras e notificações anteriores não foram copiadas.</div>}
     {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
     {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
-    <div className="work-layout"><div className="collect-col">
-    <section className="panel">
-      <div className="panel-header"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
-      {error ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <p className="empty-state">Nenhum comunicado ainda. Use o formulário acima para avisar as lojas.</p> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
+
+    <div className="cm-compose">
+      <section className="ob-card" aria-labelledby="cm-new">
+        <div className="ob-head"><div><h2 id="cm-new">Novo comunicado</h2><p>Ex.: novas taxas, horário de atendimento, campanhas. As lojas são avisadas na hora ou na data marcada.</p></div></div>
+        <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} />
+      </section>
+      <aside className="ob-card ob-dark cm-side" aria-label="Prévia para as lojas">
+        <div className="ob-head"><div><h2>Como a loja vai ver</h2><p>A prévia muda enquanto você escreve</p></div><span className="om-live" aria-hidden="true" /></div>
+        <AnnouncementPreview stores={(stores ?? []).map((store) => ({ id: store.id, name: store.name, segment: store.segment }))} />
+        <ul className="cm-stats om-stagger" aria-label="Resumo dos enviados"><li><b><CountUp value={list.length} /></b><span>enviados</span></li><li><b><CountUp value={scheduled} /></b><span>agendados</span></li><li><b><CountUp value={readTotal} /></b><span>leituras</span></li><li><b><CountUp value={cancelled} /></b><span>cancelados</span></li></ul>
+      </aside>
+    </div>
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Enviados</h2><p>O número ao lado mostra lojas que leram / lojas que receberam{(announcements ?? []).length === 50 ? ". Mostrando os 50 mais recentes." : "."}</p></div></div>
+      {error ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : (announcements ?? []).length === 0 ? <div className="cm-empty"><strong>Nenhum comunicado ainda.</strong><span>Escreva o primeiro no formulário acima. Ele aparece no painel das lojas e aqui você acompanha quantas leram.</span></div> : <ul className="action-list">{(announcements ?? []).map((item) => <li key={item.id} className="action-item">
         <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : storeName.get(item.store_id ?? "") ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
           {item.cancelled_at ? <span className="status-pill status-declined">Cancelado em {formatDateTime(item.cancelled_at)}</span> : <ActionMenu title={item.title}>
             <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
@@ -69,11 +90,5 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         <span className="read-meter" title="Lojas que leram / lojas que receberam"><b>{readStores(item.id)}/{targetCount(item.audience, item.segment)}</b><small>leram</small><i><em style={{ width: `${targetCount(item.audience, item.segment) ? Math.min(100, readStores(item.id) / targetCount(item.audience, item.segment) * 100) : 0}%` }} /></i></span>
       </li>)}</ul>}
     </section>
-    </div>
-    <aside className="work-rail" aria-label="Novo comunicado">
-      <section className="panel"><h2>Novo comunicado</h2><p className="form-microcopy">Ex.: novas taxas, horário de atendimento, campanhas. As lojas são avisadas na hora ou na data marcada.</p>
-        <AnnouncementForm key={user.id} segments={segments} stores={stores ?? []} /></section>
-    </aside>
-    </div>
   </div>;
 }

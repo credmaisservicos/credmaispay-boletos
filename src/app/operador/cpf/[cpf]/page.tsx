@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { linkCpf, unlinkCpf } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
-import { ShieldAlert } from "lucide-react";
+import { MessageCircle, Phone, ShieldAlert } from "lucide-react";
 import { setCreditLimit } from "@/app/actions/improvements";
 import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals";
 import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
@@ -16,9 +16,11 @@ import { CustomerFile } from "@/components/customer-file";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
+import { initials, telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import "./ficha-cliente.css";
 
-/** Read-only view of one CPF across every store: requests, sales, open balance and restrictions. */
+/** Profile of one CPF across every store: identity and situation on top, sticky actions and sections, then purchases, notes, registrations, credit and links. */
 export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ cpf: string }>; searchParams: Promise<{ cadastro?: string; referencia?: string; limite?: string; preaprovado?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
   const [{ cpf: raw }, query] = await Promise.all([params, searchParams]);
   const cpf = raw.replace(/\D/g, "");
@@ -48,7 +50,18 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const links = await loadCpfLinks(client, cpf);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Ficha do cliente · todas as lojas</p><h1>{name}</h1><p>{formatCpf(cpf)}. A decisão de crédito continua manual em cada solicitação.</p></div></div>
+    <header className="ob-card ob-dark fc-head">
+      <div className="fc-id"><span className="fc-avatar" aria-hidden="true">{initials(name)}</span>
+        <div><h1>{name}</h1><p>{formatCpf(cpf)} · {[...new Set((customers ?? []).map((row) => storeName.get(row.store_id) ?? "Loja"))].join(", ") || "Sem cadastro em nenhuma loja"}</p>
+          <div className="ob-chips">
+            {restriction && <span className="ob-chip is-on">CPF restrito</span>}
+            {preapproval && <span className="ob-chip">Pré-aprovado até {formatCents(Number(preapproval.amount_cents))}</span>}
+            {limit && <span className="ob-chip">Limite {formatCents(Number(limit.limit_cents))}</span>}
+            {blockedChannels.size > 0 && <span className="ob-chip">Não contatar</span>}
+            {(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="ob-chip">{tag}</span>)}
+          </div></div></div>
+      <p className="ob-quiet">A decisão de crédito continua manual em cada solicitação.</p>
+    </header>
     {query.referencia && <p className="info-banner" role="status">Referência atualizada.</p>}
     {query.erro === "referencia" && <p className="form-error" role="alert">Não foi possível salvar a referência. Confira nome, telefone com DDD e relação.</p>}
     {query.cadastro && <p className="info-banner" role="status">Cadastro atualizado.</p>}
@@ -62,16 +75,22 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.erro === "nota" && <div className="form-error" role="alert">Não foi possível salvar a nota. Escreva algum texto; só quem escreveu a nota pode editá-la ou excluí-la.</div>}
     {query.erro === "etiquetas" && <div className="form-error" role="alert">Não foi possível salvar as etiquetas e os pedidos de contato. Tente de novo.</div>}
     {query.erro === "naocontatar" && <div className="form-error" role="alert">Atenção: os pedidos de “não contatar” não foram salvos. Marque os canais e clique em Salvar de novo antes de contatar o cliente.</div>}
-    <nav className="action-tiles mb-3" aria-label="Ações rápidas do cliente">
-      <Link href={`/operador/consultas?documento=${cpf}#consultar`}><b>Consultar CPF</b><span>Birô de crédito</span></Link>
-      <Link href="#pre-aprovado"><b>Pré-aprovar</b><span>Oferta para comprar de novo</span></Link>
-      <Link href="#notas"><b>Nova nota</b><span>Só a CredMaisPay vê</span></Link>
-      <Link href={`/operador/restricoes?q=${cpf}`}><b>Restringir CPF</b><span>Lista de vigilância</span></Link>
-      <Link href={`/operador/atendimentos?q=${cpf}&filtro=todos`}><b>Atendimentos</b><span>Pedidos feitos no app</span></Link>
-    </nav>
-    <CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} />
-    <div className="settings-columns mb-3 mt-3">
-        <section className="detail-card" id="notas">
+    <div className="fc-sticky">
+      <nav className="fc-tabs" aria-label="Seções da ficha"><a href="#visao">Compras e histórico</a><a href="#notas">Notas</a><a href="#cadastros">Cadastros</a><a href="#credito">Crédito</a><a href="#mesma-pessoa">Mesma pessoa</a></nav>
+      <div className="fc-actions" aria-label="Ações rápidas do cliente">
+        {telHref(customers?.[0]?.phone) && <a className="ob-btn" href={telHref(customers?.[0]?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
+        {whatsappHref(customers?.[0]?.phone) && <a className="ob-btn" href={whatsappHref(customers?.[0]?.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
+        <Link className="ob-btn is-dark" href={`/operador/consultas?documento=${cpf}#consultar`}>Consultar CPF</Link>
+        <Link className="ob-btn" href="#pre-aprovado">Pré-aprovar</Link>
+        <Link className="ob-btn" href="#notas">Nova nota</Link>
+        <Link className="ob-btn" href={`/operador/atendimentos?q=${cpf}&filtro=todos`}>Atendimentos</Link>
+        <Link className="ob-btn" href={`/operador/restricoes?q=${cpf}`}>Restringir CPF</Link>
+      </div>
+    </div>
+    <div id="visao" className="fc-anchor"><CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} /></div>
+    <p className="ob-quiet mt-2">Acordo, cancelamento e 2ª via do carnê ficam em cada compra da tabela acima.</p>
+    <div className="fc-cols mt-3">
+        <section className="ob-card fc-anchor" id="notas">
           <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
           <ModalAction label="Escrever nota" title="Escrever nota"><form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form></ModalAction>
           {(notes ?? []).length === 0 && <p className="status-explainer">Nenhuma nota ainda.</p>}
@@ -84,7 +103,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
             </div>}
           </li>)}</ol>
         </section>
-        <section className="detail-card">
+        <section className="ob-card">
           <h2>Etiquetas e contato</h2><p>Etiquetas para organizar e pedidos de “não perturbe” (a cobrança pelo sistema respeita).</p>
           {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
           {blockedChannels.size > 0 && <p className="status-explainer">Não contatar: {[...blockedChannels].map(channel => channel === "all" ? "nenhum canal" : channel === "email" ? "e-mail" : "WhatsApp").join(", ")}</p>}
@@ -102,13 +121,13 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           </form></ModalAction>
         </section>
     </div>
-    <div className="settings-columns mb-3">
-        <section className="detail-card">
+    <div className="fc-cols mb-3">
+        <section className="ob-card fc-anchor" id="cadastros">
           <h2>Cadastros</h2><p>Dados informados por cada loja.</p>
           <ol className="timeline">{(customers ?? []).map((row) => <li key={row.id}><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDay(row.created_at.slice(0, 10))}</small><span>{row.phone} · {row.email} · {[row.city, row.state].filter(Boolean).join("/")}{row.archived_at ? " · arquivado na loja" : ""}</span>{canCredit && <CustomerManagementMenu id={row.id} archived={Boolean(row.archived_at)} operator/>}</li>)}</ol>
           {(references ?? []).length > 0 && <><h3 className="mt-3 text-sm font-semibold">Contatos de referência</h3><ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{ref.relation} · {ref.phone}</small></div>{canCredit && <ActionMenu title="Ações da referência"><details><summary className="table-link disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={ref.customer_id}/><label>Nome<input name="name" required minLength={2} maxLength={120} defaultValue={ref.name}/></label><label>Telefone com DDD<input name="phone" type="tel" required maxLength={18} defaultValue={ref.phone}/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{[["familiar","Familiar"],["conjuge","Cônjuge"],["amigo","Amigo(a)"],["trabalho","Trabalho"],["vizinho","Vizinho(a)"],["outro","Outro"]].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details></ActionMenu>}</li>)}</ul></>}
         </section>
-        <section className="detail-card">
+        <section className="ob-card fc-anchor" id="credito">
           <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>
           {limit && <p className="status-explainer">Atual: {formatCents(Number(limit.limit_cents))}{limit.reason ? ` · ${limit.reason}` : ""} · definido em {formatDateTime(limit.set_at)}</p>}
           {canCredit ? <ModalAction label={limit ? "Alterar limite" : "Definir limite"} title="Limite de crédito do CPF"><form action={setCreditLimit} className="decision-form">
@@ -120,7 +139,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           {canCredit && limit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}
         </section>
     </div>
-    <section className="detail-card mb-3" id="pre-aprovado">
+    <section className="ob-card mb-3" id="pre-aprovado">
       <h2>Crédito pré-aprovado</h2><p>Oferta para o cliente comprar de novo: a loja e o app do cliente mostram o valor. Não aprova nada sozinho; cada compra passa pela análise normal.</p>
       {preapproval && <p className="status-explainer">{preapproval.valid_until < today ? "Vencida: " : "Atual: "}até {formatCents(Number(preapproval.amount_cents))}{preapproval.max_installments ? ` em até ${preapproval.max_installments}x` : ""} · válida até {formatDay(preapproval.valid_until)}{preapproval.note ? ` · ${preapproval.note}` : ""} · concedida em {formatDateTime(preapproval.created_at)}</p>}
       {canCredit ? <ModalAction label={preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"} title="Pré-aprovação" wide><form action={grantPreapproval} className="decision-form">
@@ -133,7 +152,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
       </form></ModalAction> : <p className="status-explainer">Somente analistas e administradores concedem pré-aprovação.</p>}
       {canCredit && preapproval && <div className="mt-2"><ConfirmAction action={revokePreapproval} hidden={{ id: preapproval.id, return_to: back }} label="Revogar pré-aprovação" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" /></div>}
     </section>
-    <section className="detail-card mb-3" id="mesma-pessoa">
+    <section className="ob-card mb-3" id="mesma-pessoa">
       <h2>Mesma pessoa (outros CPFs)</h2><p>CPFs marcados pela equipe como da mesma pessoa. A dívida de um aparece na análise do outro; é um aviso, a decisão continua manual.</p>
       {query.vinculo && <p className="info-banner" role="status">{query.vinculo === "removido" ? "Vínculo removido." : "Vínculo registrado."}</p>}
       {query.erro?.startsWith("vinculo") && <p className="form-error" role="alert">{query.erro === "vinculo-duplicado" ? "Esses CPFs já estão vinculados." : query.erro === "vinculo-remover" ? "Não foi possível remover o vínculo. Atualize a página; só administradores desvinculam CPFs." : "Não foi possível salvar. Confira o CPF (11 dígitos, diferente deste) e o motivo (3 a 300 caracteres)."}</p>}

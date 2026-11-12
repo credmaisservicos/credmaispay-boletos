@@ -15,7 +15,7 @@ export function AnnouncementForm({ segments, stores }: { segments: string[]; sto
       return { values, message: "Não foi possível confirmar o envio. Seus campos foram preservados. Confira a lista antes de tentar novamente." };
     }
   }, {});
-  return <form action={action} className="decision-form" key={JSON.stringify(state.values ?? {})}>
+  return <form action={action} id="ann-form" className="decision-form" key={JSON.stringify(state.values ?? {})}>
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
     <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" defaultValue={state.values?.title} required minLength={3} maxLength={120} /></div>
     <div className="form-field"><label htmlFor="ann-body">Mensagem</label><textarea id="ann-body" name="body" defaultValue={state.values?.body} rows={5} required minLength={3} maxLength={4000} /></div>
