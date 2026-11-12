@@ -38,7 +38,8 @@
     "k3 k3"
     "focus focus"
     "areas areas"
-    "age done"
+    "age age"
+    "done done"
     "work work"
     "short short"
     "sys sys"; }
@@ -64,5 +65,6 @@
 .inbox-skip { width: 100%; justify-content: center; min-height: 44px; }
 .inbox-store-filter { display: flex; gap: 6px; }
 .inbox-store-filter select { min-height: 40px; border-radius: 999px; padding-inline: 12px; font-size: 13px; }
+.inbox-keys { flex-wrap: wrap; }
 .inbox-keys kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font: 600 11px/1.4 inherit; }
 .inbox-focus .ob-head small { color: #a9b0bd; font-size: 12px; }

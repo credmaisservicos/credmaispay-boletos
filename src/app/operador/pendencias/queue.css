@@ -1,4 +1,4 @@
-.queue-grid { grid-template-areas: "k0 k1 k2 k3" "u0 u1 bp bp" "board board board board" "new new flt flt"; }
+.queue-grid { grid-template-areas: "k0 k1 k2 k3" "u0 u1 bp bp" "board board board new" "flt flt flt new"; }
 .queue-kpi-0 { grid-area: k0; } .queue-kpi-1 { grid-area: k1; } .queue-kpi-2 { grid-area: k2; } .queue-kpi-3 { grid-area: k3; }
 .queue-unassigned { grid-area: u0; } .queue-week-done { grid-area: u1; } .queue-people { grid-area: bp; }
 .queue-board { grid-area: board; }

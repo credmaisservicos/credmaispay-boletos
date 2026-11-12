@@ -1,5 +1,5 @@
-.reminders-grid { grid-template-areas: "wk wk wk td" "new new now now" "new new nxt nxt" "lt op rg hs"; }
-.reminders-grid.is-done { grid-template-areas: "wk wk wk td" "new new lst lst" "new new lst lst" "lt op rg hs"; }
+.reminders-grid { grid-template-areas: "wk wk wk td" "now now nxt nxt" "new new new new" "lt op rg hs"; }
+.reminders-grid.is-done { grid-template-areas: "wk wk wk td" "lst lst lst lst" "new new new new" "lt op rg hs"; }
 .rem-week { grid-area: wk; } .rem-today { grid-area: td; } .rem-new { grid-area: new; } .rem-now { grid-area: now; } .rem-next { grid-area: nxt; }
 .rem-list { grid-area: lst; } .rem-late { grid-area: lt; } .rem-open { grid-area: op; } .rem-ring { grid-area: rg; } .rem-hist { grid-area: hs; }
 .rem-week .ob-week li { padding: 0; }
@@ -11,7 +11,8 @@
 .reminders-page .reminders-list { margin: 0; }
 .rem-new .task-create-panel { margin-top: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .rem-new .task-panel-heading { display: none; }
-.rem-new .task-fields { grid-template-columns: minmax(0, 1fr); }
+/* Full-width card: fields side by side on wide screens, stacked on narrow ones. */
+.rem-new .task-fields { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .rem-new .task-fields :is(label, .form-microcopy) { color: #c9ced8; }
 .rem-new .task-create-trigger, .rem-new .task-form-actions .button-primary { background: #fff; color: #0e1116; border: 0; }
 .rem-new .task-form-actions .button-secondary { background: transparent; color: #fff; border: 1px solid #2c3340; }
