@@ -79,7 +79,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         </form></ModalAction>
         <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
-            {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
+            {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link whitespace-nowrap" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
             <ModalAction label="Editar" title="Editar nota">
               <form action={updateStoreCustomerNote} className="decision-form mt-1">
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
