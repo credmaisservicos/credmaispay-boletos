@@ -1,0 +1,39 @@
+import { getAccessContext } from "@/lib/auth/access";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
+import { MAX_UPLOAD_REQUEST_BYTES } from "@/lib/attachment-file.mjs";
+import { removeUpload, uploadAttachment } from "@/lib/attachment-upload";
+import { chatAttachmentFolder } from "@/lib/application-chat-files.mjs";
+
+const bucket = "application-chat";
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Store member or operator attaches a file to the application chat (user session proves access; the database registers it). */
+export async function POST(request: Request) {
+  const context = await getAccessContext();
+  const role = context?.membership?.active ? context.membership.role : null;
+  if (!context || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
+  const area = role === "operator" ? "operador" : "loja";
+  const back = (id: string, flag: string) => new Response(null, { status: 303, headers: { Location: `/${area}/solicitacoes/${id}?anexo=${flag}#conversa` } });
+  let form: FormData;
+  try { form = await readBoundedFormData(request, MAX_UPLOAD_REQUEST_BYTES); }
+  catch (error) {
+    // The form also sends the application in the query string, so the notice lands on the same application.
+    const flag = error instanceof BodyTooLargeError ? "tamanho" : "erro";
+    const applicationId = new URL(request.url).searchParams.get("application_id") ?? "";
+    return UUID.test(applicationId) ? back(applicationId, flag) : new Response(null, { status: 303, headers: { Location: `/${area}/solicitacoes?erro=anexo-${flag}` } });
+  }
+  const id = String(form.get("application_id") ?? "");
+  if (!UUID.test(id)) return new Response("Solicitação inválida.", { status: 400 });
+  // RLS: only operators and the application's store can read it.
+  const { data: application } = await context.client.from("applications").select("id, store_id").eq("id", id).maybeSingle();
+  const folder = application ? chatAttachmentFolder(application.store_id, application.id) : null;
+  if (!folder) return new Response("Solicitação não encontrada.", { status: 404 });
+  const admin = createSupabaseAdminClient();
+  if (!admin) return back(id, "erro");
+  const uploaded = await uploadAttachment(admin, bucket, folder, form.get("file"));
+  if ("error" in uploaded) return back(id, uploaded.error);
+  const { error } = await context.client.rpc("post_application_attachment", { p_application_id: id, p_object_path: uploaded.path, p_mime: uploaded.mime, p_size: uploaded.size });
+  if (error) { await removeUpload(admin, bucket, uploaded.path); return back(id, "erro"); }
+  return back(id, "1");
+}

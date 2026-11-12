@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Eye, Store } from "lucide-react";
@@ -180,7 +181,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     {restriction && <div className="form-error" role="alert"><strong>CPF na lista de restrição da CredMaisPay:</strong> {restriction.reason}. É um aviso; a decisão é sua.</div>}
     {creditLimit && <div className="info-banner" role="status">Limite manual deste CPF: <strong>{formatCents(Number(creditLimit.limit_cents))}</strong>{creditLimit.reason ? ` · ${creditLimit.reason}` : ""}.</div>}
     {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
-    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`/operador/cpf/${customer!.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
+    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer!.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
 
     <ol className="aw-stepper" aria-label={`Checklist da análise: ${checked.size} de ${CHECKLIST_ITEMS.length} conferidos`}>{CHECKLIST_ITEMS.map((item, step) =>
       <li key={item.key} className={checked.has(item.key) ? "is-done" : step === currentStep ? "is-current" : undefined} title={item.label}><i className={step === currentStep ? "om-breathe" : undefined} /><span>{item.label}</span></li>)}</ol>
@@ -212,7 +213,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <span className="aw-sep" aria-hidden="true" />
       <ModalAction label={`Compras anteriores (${earlier.length})`} title="Fichas anteriores deste CPF" subtitle="Em todas as lojas." triggerClassName="aw-btn">
         {earlier.length ? <ul className="ob-list">{earlier.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes/${row.id}`}><span className="ob-txt"><strong>{formatCents(row.proposed_sale_amount_cents)} · {APPLICATION_STATUS_LABELS[row.status] ?? row.status}</strong><small>{earlierStoreName.get(row.store_id) ?? "Loja"} · {row.protocol} · {formatDay(row.created_at.slice(0, 10))}</small></span></Link></li>)}</ul> : <p className="ob-label">Nenhuma ficha anterior deste CPF.</p>}
-        {customer && <p><Link className="table-link action-control" href={`/operador/cpf/${customer.cpf}`}>Histórico completo do CPF</Link></p>}
+        {customer && <p><Link className="table-link action-control" href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link></p>}
       </ModalAction>
       <a className="aw-btn" href="#analysis-note">Nota interna</a>
       {nextHref ? <Link className="aw-btn" href={nextHref} data-k="N">Próxima</Link> : null}

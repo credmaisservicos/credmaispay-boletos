@@ -9,6 +9,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { todayInBrazil } from "@/lib/ui/labels";
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 async function access() {
@@ -42,8 +43,8 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
   const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
   if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente." };
   revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes");
-  revalidatePath(`/loja/clientes/${savedId}`); revalidatePath(`/operador/cpf/${parsed.data.cpf}`);
-  redirect(operator ? `/operador/cpf/${parsed.data.cpf}?cadastro=1` : `/loja/clientes/${savedId}?cadastro=1`);
+  revalidatePath(`/loja/clientes/${savedId}`); revalidatePath("/operador/cpf/r/[ref]", "page");
+  redirect(operator ? `${cpfHref(parsed.data.cpf)}?cadastro=1` : `/loja/clientes/${savedId}?cadastro=1`);
 }
 export async function manageCustomerRegistration(data: FormData) {
   const { client, membership } = await access();
@@ -51,7 +52,7 @@ export async function manageCustomerRegistration(data: FormData) {
   if (!z.uuid().safeParse(id).success || !["archive","restore","delete"].includes(action)) redirect("/acesso-negado");
   const operator = membership.role === "operator";
   const { data: customer } = await client.from("customers").select("cpf").eq("id",id).maybeSingle();
-  const back = operator && customer ? `/operador/cpf/${customer.cpf}` : `/loja/clientes/${id}`;
+  const back = operator && customer ? cpfHref(customer.cpf) : `/loja/clientes/${id}`;
   const { error } = await client.rpc("manage_customer_registration", { p_id:id, p_action:action });
   if (error) redirect(`${back}?erro=gestao`);
   revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes"); revalidatePath(back);
@@ -62,7 +63,7 @@ export async function updateCustomerReference(data: FormData) {
   const id=field(data,"id"), customer=field(data,"customer_id"), name=field(data,"name"), phone=field(data,"phone").replace(/\D/g,""), relation=field(data,"relation");
   if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(customer).success) redirect("/loja/clientes");
   const { data: row } = await client.from("customers").select("cpf").eq("id",customer).maybeSingle();
-  const back=membership.role === "operator" && row ? `/operador/cpf/${row.cpf}` : `/loja/clientes/${customer}`;
+  const back=membership.role === "operator" && row ? cpfHref(row.cpf) : `/loja/clientes/${customer}`;
   if (name.length<2 || name.length>120 || !/^\d{10,11}$/.test(phone) || !["familiar","conjuge","amigo","trabalho","vizinho","outro"].includes(relation)) redirect(`${back}?erro=referencia`);
   const { error }=await client.rpc("update_customer_reference",{p_id:id,p_customer_id:customer,p_name:name,p_phone:phone,p_relation:relation});
   revalidatePath(back); redirect(`${back}?${error ? "erro=referencia" : "referencia=1"}`);

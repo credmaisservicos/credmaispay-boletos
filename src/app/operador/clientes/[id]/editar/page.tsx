@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CustomerRegistrationForm, type CustomerRegistration } from "@/components/customer-registration-form";
@@ -12,5 +13,5 @@ export default async function OperatorEditCustomerPage({params}:{params:Promise<
     client.rpc("customer_contact_locked",{p_customer_id:id}),
   ]);
   if(!customer) notFound();
-  return <div className="page-content ob-page"><header className="ob-hello"><div><p>A alteração pertence somente a este cadastro. O CPF permanece fixo.</p><h1>Editar cadastro da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href={`/operador/cpf/${customer.cpf}`}>Voltar à ficha</Link></div></header><section className="ob-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false} recoveryHref={operatorCan(membership.operator_role,"admin") ? `/operador/clientes/${id}/contatos` : undefined}/></section></div>;
+  return <div className="page-content ob-page"><header className="ob-hello"><div><p>A alteração pertence somente a este cadastro. O CPF permanece fixo.</p><h1>Editar cadastro da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href={cpfHref(customer.cpf)}>Voltar à ficha</Link></div></header><section className="ob-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false} recoveryHref={operatorCan(membership.operator_role,"admin") ? `/operador/clientes/${id}/contatos` : undefined}/></section></div>;
 }

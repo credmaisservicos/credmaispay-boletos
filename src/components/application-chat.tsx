@@ -1,15 +1,40 @@
-import { MessagesSquare } from "lucide-react";
+import { Suspense } from "react";
+import { FileText, ImageIcon, MessagesSquare, Paperclip } from "lucide-react";
 import { postApplicationMessage } from "@/app/actions/store-tools";
 import { formatDateTime } from "@/lib/ui/labels";
 import { QuickReplies, type ReplyVars } from "@/components/operator/quick-replies";
+import { PendingSubmit } from "@/components/pending-submit";
+import { ApplicationChatNotice } from "@/components/application-chat-notice";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ApplicationMessage = { id: string; author_side: "store" | "operator"; body: string; created_at: string };
+type ChatFile = { id: string; message_id: string; mime_type: string; file_size_bytes: number };
+
+const UPLOAD_MESSAGES = { tipo: "Arquivo não aceito. Envie PDF, JPG ou PNG.", tamanho: "O arquivo passa de 10 MB.", erro: "Não foi possível enviar o arquivo. Tente de novo." };
+const fileSize = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Files of the chat, read with the user session (RLS); without them the conversation still shows. */
+async function chatFiles(applicationId: string) {
+  const client = await createSupabaseServerClient();
+  if (!client) return new Map<string, ChatFile[]>();
+  const { data } = await client.from("application_message_attachments").select("id, message_id, mime_type, file_size_bytes").eq("application_id", applicationId).order("created_at").limit(200);
+  const files = new Map<string, ChatFile[]>();
+  for (const file of (data ?? []) as ChatFile[]) files.set(file.message_id, [...(files.get(file.message_id) ?? []), file]);
+  return files;
+}
 
 /** Conversation between the store and the CredMaisPay analyst inside one application. */
-export function ApplicationChat({ applicationId, messages, side, back, error, replies = [], replyVars }: {
+export async function ApplicationChat({ applicationId, messages, side, back, error, replies = [], replyVars }: {
   applicationId: string; messages: ApplicationMessage[]; side: "store" | "operator"; back: string; error?: boolean;
   replies?: { id: string; title: string; body: string }[]; replyVars?: ReplyVars;
 }) {
+  const files = messages.length ? await chatFiles(applicationId) : new Map<string, ChatFile[]>();
+  const attached = (message: ApplicationMessage) => (files.get(message.id) ?? []).map((file) => {
+    const pdf = file.mime_type === "application/pdf";
+    return <a key={file.id} className="chat-file" href={`/api/solicitacoes/anexo/${file.id}`} target="_blank" rel="noreferrer">
+      {pdf ? <FileText size={16} aria-hidden /> : <ImageIcon size={16} aria-hidden />}<span>{pdf ? "Abrir PDF" : "Abrir imagem"}</span><small>{fileSize(file.file_size_bytes)}</small>
+    </a>;
+  });
   return <section className="detail-card app-chat" id="conversa">
     <div className="form-panel-heading"><span className="form-step"><MessagesSquare size={15} /></span><div><h2>Conversa {side === "store" ? "com o analista" : "com a loja"}</h2><p>{side === "store" ? "Tire dúvidas sobre esta solicitação. O analista recebe na hora." : "A loja recebe na hora, com aviso no painel."}</p></div></div>
     {messages.length === 0 ? <p className="text-[12px] text-muted">Nenhuma mensagem ainda.</p> : <ol className="chat-list">
@@ -18,10 +43,12 @@ export function ApplicationChat({ applicationId, messages, side, back, error, re
         {side === "store" ? <>
           <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"}</span>
           <p>{message.body}</p>
+          {attached(message)}
           <time className="chat-time" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
         </> : <>
           <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"} · {formatDateTime(message.created_at)}</span>
           <p>{message.body}</p>
+          {attached(message)}
         </>}
       </li>)}
     </ol>}
@@ -33,6 +60,14 @@ export function ApplicationChat({ applicationId, messages, side, back, error, re
       {side === "operator" && <QuickReplies target={`chat-${applicationId}`} replies={replies} vars={replyVars} />}
       <textarea id={`chat-${applicationId}`} name="body" rows={2} required maxLength={2000} placeholder="Escreva uma mensagem…" />
       <button className="button-primary" type="submit">Enviar</button>
+    </form>
+    <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
+    {/* The id also goes in the URL so an oversized upload (body not read) still returns to the same application. */}
+    <form action={`/api/solicitacoes/anexo?application_id=${encodeURIComponent(applicationId)}`} method="post" encType="multipart/form-data" className="chat-attach">
+      <input type="hidden" name="application_id" value={applicationId} />
+      <label htmlFor={`chat-file-${applicationId}`}><Paperclip size={14} aria-hidden /> Anexar arquivo <small>PDF, JPG ou PNG, até 10 MB</small></label>
+      <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />
+      <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
     </form>
   </section>;
 }

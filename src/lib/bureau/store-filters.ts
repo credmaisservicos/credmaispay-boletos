@@ -1,13 +1,15 @@
 import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { isFutureInstant } from "@/lib/ui/labels";
+import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 
 export const CREDIT_LEDGER_KINDS: Record<string, string> = { topup: "Recarga", consulta: "Consulta", estorno: "Estorno", ajuste: "Ajuste CredMaisPay" };
 
-export function readBureauHistoryFilters(params: { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string }) {
+export function readBureauHistoryFilters(params: { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string; busca?: string }) {
   const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);
   // CPF/CNPJ search: digits only (so no LIKE wildcards), 3 to 14 of them; anything else is ignored.
-  const digits = String(params.cpf ?? "").replace(/\D/g, "");
+  // Typed in the form (`cpf`, sent by POST) or the opaque reference in the URL (`busca`); never plain digits in a link.
+  const digits = String(params.cpf || openDocument(params.busca) || "").replace(/\D/g, "");
   return {
     status: Object.hasOwn(BUREAU_STATUS, params.filtro ?? "") ? params.filtro! : "",
     document: ["cpf", "cnpj"].includes(params.documento ?? "") ? params.documento! : "",
@@ -20,7 +22,7 @@ export function readBureauHistoryFilters(params: { filtro?: string; documento?: 
 
 export function bureauHistoryHref(filters: ReturnType<typeof readBureauHistoryFilters>) {
   const query = new URLSearchParams();
-  for (const [key, value] of [["filtro", filters.status], ["documento", filters.document], ["tipo", filters.kind], ["de", filters.from], ["ate", filters.to], ["cpf", filters.search]]) if (value) query.set(key, value);
+  for (const [key, value] of [["filtro", filters.status], ["documento", filters.document], ["tipo", filters.kind], ["de", filters.from], ["ate", filters.to], ["busca", filters.search ? sealDocument(filters.search) ?? "" : ""]]) if (value) query.set(key, value);
   if (filters.page > 1) query.set("pagina", String(filters.page));
   if (filters.ledgerPage > 1) query.set("extrato", String(filters.ledgerPage));
   return `/loja/consultas/historico${query.size ? `?${query}` : ""}`;

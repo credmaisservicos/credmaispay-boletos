@@ -10,6 +10,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
@@ -111,18 +112,18 @@ export async function addOperatorCustomerNote(formData: FormData) {
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   const body = field(formData, "body").slice(0, 2000);
   if (cpf.length !== 11) redirect("/operador/clientes");
-  if (!body) redirect(`/operador/cpf/${cpf}?erro=nota`);
+  if (!body) redirect(`${cpfHref(cpf)}?erro=nota`);
   const { error } = await context.client.from("operator_customer_notes").insert({ cpf, body, created_by: context.user.id });
-  if (error) redirect(`/operador/cpf/${cpf}?erro=nota`);
-  revalidatePath(`/operador/cpf/${cpf}`);
-  redirect(`/operador/cpf/${cpf}?nota=1`);
+  if (error) redirect(`${cpfHref(cpf)}?erro=nota`);
+  revalidatePath("/operador/cpf/r/[ref]", "page");
+  redirect(`${cpfHref(cpf)}?nota=1`);
 }
 
 export async function saveOperatorCustomerTags(formData: FormData) {
   const context = await operator();
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   if (cpf.length !== 11) redirect("/operador/clientes");
-  const back = `/operador/cpf/${cpf}`;
+  const back = cpfHref(cpf);
   const { error: tagsError } = await context.client.from("operator_customer_tags").upsert({ cpf, tags: tagsOf(field(formData, "tags")), updated_at: new Date().toISOString() });
   if (tagsError) redirect(`${back}?erro=etiquetas`);
   const channels = formData.getAll("optout").map(String).filter((channel) => ["whatsapp", "email", "all"].includes(channel));
@@ -133,8 +134,8 @@ export async function saveOperatorCustomerTags(formData: FormData) {
     // The old opt-outs are already gone: say so, so the operator saves again instead of contacting the customer.
     if (error) redirect(`${back}?erro=naocontatar`);
   }
-  revalidatePath(`/operador/cpf/${cpf}`);
-  redirect(`/operador/cpf/${cpf}?etiquetas=1`);
+  revalidatePath("/operador/cpf/r/[ref]", "page");
+  redirect(`${cpfHref(cpf)}?etiquetas=1`);
 }
 
 // ---- Operator: agreement proposals ------------------------------------------------------------

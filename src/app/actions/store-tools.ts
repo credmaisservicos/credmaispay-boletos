@@ -10,6 +10,8 @@ import type { Preapproval } from "@/components/store/preapproval-badge";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 import { storeCan } from "@/lib/store/permissions";
 import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
+import { sealDocument } from "@/lib/security/document-ref.mjs";
+import { bureauHistoryHref, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -29,6 +31,8 @@ export type CpfLookup = {
   cpf: string; known: boolean; customer_id: string | null; name: string | null; active_purchases: number; finished_purchases: number;
   open_cents: number; late_installments: number; max_days_late: number; paid_installments: number; pending_applications: number;
   restricted: boolean; limit_cents: number | null; preapproval?: Preapproval | null;
+  /** Opaque, expiring reference to the CPF for links (the CPF itself never goes into a URL). */
+  ref?: string | null;
 };
 export type CpfLookupState = { result?: CpfLookup; error?: string; cpf?: string };
 
@@ -45,7 +49,14 @@ export async function lookupCpf(_previous: CpfLookupState, formData: FormData): 
   if (result.error || result.cpf !== cpf || typeof result.known !== "boolean") return { cpf, error: "A resposta não pôde ser conferida. Tente novamente." };
   // Offer only (shown as a badge); a failure here never hides the lookup result.
   const { data: preapproval } = await context.client.rpc("store_cpf_preapproval", { p_cpf: cpf });
-  return { result: { ...result, preapproval: (preapproval as Preapproval | null) ?? null } };
+  return { result: { ...result, preapproval: (preapproval as Preapproval | null) ?? null, ref: sealDocument(cpf) } };
+}
+
+/** History filters go by POST, so a searched CPF/CNPJ never lands in the URL (the page gets an opaque reference). */
+export async function filterBureauHistory(formData: FormData) {
+  const { membership } = await storeContext();
+  if (!storeCan(membership!, "vender") && !storeCan(membership!, "financeiro")) redirect("/loja?permissao=1");
+  redirect(bureauHistoryHref(readBureauHistoryFilters(Object.fromEntries(["filtro", "documento", "tipo", "de", "ate", "cpf"].map((key) => [key, field(formData, key)])))));
 }
 
 // ---- 3. Saved products -------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Download, MessageCircle, Phone, Search } from "lucide-react";
@@ -83,7 +84,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
             <p className="ob-quiet">{chosen.phone}{chosen.city ? ` · ${chosen.city}` : ""}</p>
             <p className="ob-quiet">{[...chosen.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</p>
             <div className="ob-acts">
-              <Link className="ob-btn is-dark" href={`/operador/cpf/${chosen.cpf}`}>Abrir ficha</Link>
+              <Link className="ob-btn is-dark" href={cpfHref(chosen.cpf)}>Abrir ficha</Link>
               <Link className="ob-btn" href={`/operador/consultas?documento=${chosen.cpf}#consultar`}>Consultar CPF</Link>
               {telHref(chosen.phone) && <a className="ob-btn" href={telHref(chosen.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
               {whatsappHref(chosen.phone) && <a className="ob-btn" href={whatsappHref(chosen.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}

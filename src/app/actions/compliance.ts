@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -111,13 +112,13 @@ export async function linkCpf(formData: FormData) {
   const other = field(formData, "other_cpf").replace(/\D/g, "");
   const reason = field(formData, "reason");
   if (cpf.length !== 11) redirect("/operador/clientes");
-  const back = `/operador/cpf/${cpf}`;
+  const back = cpfHref(cpf);
   if (other.length !== 11 || other === cpf || reason.length < 3 || reason.length > 300) redirect(`${back}?erro=vinculo#mesma-pessoa`);
   const [cpfA, cpfB] = cpf < other ? [cpf, other] : [other, cpf];
   const { error } = await context.client.from("cpf_identity_links").insert({ cpf_a: cpfA, cpf_b: cpfB, reason, created_by: context.user.id });
   if (error) redirect(`${back}?erro=${error.code === "23505" ? "vinculo-duplicado" : "vinculo"}#mesma-pessoa`);
   revalidatePath(back);
-  revalidatePath(`/operador/cpf/${other}`);
+  revalidatePath("/operador/cpf/r/[ref]", "page");
   redirect(`${back}?vinculo=1#mesma-pessoa`);
 }
 
@@ -127,7 +128,7 @@ export async function unlinkCpf(formData: FormData) {
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (cpf.length !== 11) redirect("/operador/clientes");
-  const back = `/operador/cpf/${cpf}`;
+  const back = cpfHref(cpf);
   if (!id.success) redirect(`${back}?erro=vinculo#mesma-pessoa`);
   const { data, error } = await context.client.from("cpf_identity_links").delete().eq("id", id.data).select("id");
   if (error || !data?.length) redirect(`${back}?erro=vinculo-remover#mesma-pessoa`);

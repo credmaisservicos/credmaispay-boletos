@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { selectAllPages } from "@/lib/queries/batch";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
 import { ApplicationForm } from "@/components/application-form";
@@ -13,10 +14,19 @@ import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
+import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ficha?: string; produto?: string; variacao?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string }> }) {
   const { client, storeId, user } = await requireStoreCan("vender");
-  const { retomar, cliente, valor, entrada, parcelas, frequencia, cpf, ficha, produto, variacao } = await searchParams;
+  const query = await searchParams;
+  const { retomar, cliente, valor, entrada, parcelas, frequencia, ficha, produto, variacao } = query;
+  // Old links carried the CPF in the URL: move them to the opaque reference, keeping the other values.
+  if (typeof query.cpf === "string" && /^\d{11}$/.test(query.cpf)) {
+    const kept = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => key !== "cpf" && key !== "ref" && typeof value === "string" ? [[key, value]] : []));
+    kept.set("ref", sealDocument(query.cpf) ?? "");
+    redirect(`/loja/solicitacoes/nova?${kept}`);
+  }
+  const cpf = openDocument(query.ref) ?? undefined;
   const catalogAndSettings = Promise.all([
     client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("store_id", storeId).eq("active", true).order("name").limit(200),
     // Every variant, page by page (the API caps a response at 1000 rows).

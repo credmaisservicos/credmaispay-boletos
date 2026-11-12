@@ -44,7 +44,6 @@ export async function linkSimilarCustomers(formData: FormData) {
   const { error } = await context.client.from("cpf_identity_links").insert({ cpf_a: cpfA, cpf_b: cpfB, reason, created_by: context.user.id });
   if (error) redirect(`${BACK}?erro=${error.code === "23505" ? "vinculo-duplicado" : "vincular"}`);
   revalidatePath(BACK);
-  revalidatePath(`/operador/cpf/${cpf}`);
-  revalidatePath(`/operador/cpf/${other}`);
+  revalidatePath("/operador/cpf/r/[ref]", "page");
   redirect(`${BACK}?vinculado=1`);
 }

@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { maskPhone } from "@/lib/ui/masks";
 import Link from "next/link";
 import { CheckCircle2, MessageCircle, Phone } from "lucide-react";
@@ -46,7 +47,7 @@ export default async function InvalidContactsPage() {
     {!error && rows.length === 0 ? <section className="ob-card ci-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum contato inválido.</strong><span>Quando um cliente for cadastrado com telefone curto, celular sem o 9 ou e-mail de enchimento, ele aparece aqui para você corrigir ou pedir à loja.</span><Link className="ob-btn is-dark" href="/operador/clientes">Ver clientes</Link></section> : <ul className="ci-cards om-stagger" aria-label="Clientes com contato inválido">{rows.map((row) => {
       const noEmail = row.email.endsWith("@cliente.invalid");
       return <li key={row.customer_id} className="ob-card ci-card">
-        <div className="ci-id"><span className="ob-ico" aria-hidden="true">{initials(row.full_name)}</span><div><Link className="row-title" href={`/operador/cpf/${row.cpf}`}>{row.full_name}</Link><small>{formatCpf(row.cpf)} · {row.store_name}</small></div></div>
+        <div className="ci-id"><span className="ob-ico" aria-hidden="true">{initials(row.full_name)}</span><div><Link className="row-title" href={cpfHref(row.cpf)}>{row.full_name}</Link><small>{formatCpf(row.cpf)} · {row.store_name}</small></div></div>
         <div className="ob-chips">{row.problems.map((problem) => <span key={problem} className="tag-pill">{PROBLEMS[problem] ?? problem}</span>)}</div>
         <dl className="ci-data"><div><dt>Telefone</dt><dd>{row.phone ? maskPhone(row.phone) : "—"}</dd></div><div><dt>E-mail</dt><dd>{noEmail ? "—" : row.email}</dd></div></dl>
         <div className="ci-acts">

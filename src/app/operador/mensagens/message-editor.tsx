@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Mail, RotateCcw, Save } from "lucide-react";
+import { useActionState, useRef, useState } from "react";
+import { Mail, RotateCcw, Save, Send } from "lucide-react";
 import { saveMessageTemplate } from "@/app/actions/operations";
+import { sendMessageTemplateTest, type MessageTestState } from "@/app/actions/message-test";
 import { PendingSubmit } from "@/components/pending-submit";
 import { MESSAGE_PLACEHOLDERS, renderMessage, sampleValues, type MessageKey } from "@/lib/messages/templates";
 
@@ -11,6 +12,7 @@ export function MessageEditor({ messageKey, channel, hint, subject: initialSubje
   const [subject, setSubject] = useState(initialSubject ?? "");
   const [body, setBody] = useState(initialBody);
   const area = useRef<HTMLTextAreaElement>(null);
+  const [test, testAction, testing] = useActionState<MessageTestState, FormData>(sendMessageTemplateTest, {});
   const sample = sampleValues();
   const insert = (field: string) => {
     const el = area.current;
@@ -28,7 +30,10 @@ export function MessageEditor({ messageKey, channel, hint, subject: initialSubje
       <div className="inline-actions">
         <PendingSubmit className="button-primary" pendingLabel="Salvando…"><Save size={14} aria-hidden="true" /> Salvar texto</PendingSubmit>
         {custom && <button className="button-secondary" type="submit" name="reset" value="1" formNoValidate><RotateCcw size={14} aria-hidden="true" /> Voltar ao padrão</button>}
+        <button className="button-secondary" type="submit" formAction={testAction} disabled={testing}><Send size={14} aria-hidden="true" /> {testing ? "Enviando teste…" : `Testar envio (${channel === "email" ? "meu e-mail" : "meu WhatsApp"})`}</button>
       </div>
+      <p className="form-microcopy !m-0">O teste usa o texto da tela com dados de exemplo e vai só para você. Limite de 5 por hora.</p>
+      {test.message && <p className={test.tone === "ok" ? "info-banner" : "form-error"} role={test.tone === "ok" ? "status" : "alert"}>{test.message}</p>}
     </form>
     <div className="msg-preview" aria-live="polite">
       <p className="ob-quiet"><span className="ob-dot" aria-hidden="true" /> Como o cliente vê, com dados de exemplo</p>

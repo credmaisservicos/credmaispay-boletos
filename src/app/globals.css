@@ -1146,6 +1146,8 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .capp-hero { position: relative; overflow: hidden; display: grid; gap: 2px; padding: 22px 20px 18px; border-radius: 24px; background: linear-gradient(140deg, #0a0a0a 0%, var(--c-brand) 45%, var(--c-brand-2) 100%); color: #fff; box-shadow: 0 16px 34px rgb(0 0 0 / 0.28); }
 .capp-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: rgb(255 255 255 / 0.10); }
 .capp-hero-hello { font-size: 17px; font-weight: 700; margin-bottom: 10px !important; }
+.capp-hero-hello:has(.capp-store-logo) { display: flex; align-items: center; gap: 10px; }
+.capp-store-logo { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #0a0a0a; font-size: 14px; font-weight: 800; object-fit: contain; }
 .capp-hero > span { font-size: 13px; opacity: 0.85; }
 .capp-hero > strong { font-size: 36px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .capp-hero-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.22); }
@@ -1376,6 +1378,12 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .chat-author { color: var(--muted); font-size: 11px; font-weight: 700; }
 .chat-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .chat-form textarea { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; font-size: 13px; resize: vertical; }
+.chat-file { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font-size: 12px; font-weight: 600; text-decoration: none; }
+.chat-file small { margin-left: auto; color: var(--muted); font-weight: 500; }
+.chat-attach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; }
+.chat-attach label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.chat-attach label small { color: var(--muted); font-weight: 500; }
+.chat-attach input[type="file"] { flex: 1 1 180px; min-width: 0; font-size: 12px; }
 
 /* Counter acceptance */
 .counter-contract { max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafc; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }

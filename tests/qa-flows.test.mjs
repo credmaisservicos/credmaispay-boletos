@@ -7,6 +7,7 @@ import * as terms from "../src/lib/billing/payment-terms.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeQueryText, storeListPage, storeFilterDay, storeContactPhone } from "../src/lib/store/list-filters.ts";
+import * as documentRef from "../src/lib/security/document-ref.mjs";
 import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
 
@@ -23,6 +24,8 @@ function load(path, overrides = {}) {
     if (name === "lucide-react" || name.startsWith("@/components/")) return components;
     if (name === "@/lib/billing/payment-terms") return terms;
     if (name === "@/lib/ui/money") return { parseMoneyCents };
+    if (name === "@/lib/security/document-ref.mjs") return documentRef;
+    if (name === "next/navigation") return { redirect(path) { throw Object.assign(new Error(`REDIRECT ${path}`), { path }); }, notFound() { throw new Error("NOT_FOUND"); } };
     if (name === "@/lib/ui/labels") return { formatCents: String, formatDateTime: String };
     throw new Error(`Unexpected import: ${name}`);
   }, module, module.exports);
@@ -492,14 +495,16 @@ test("a customer and an incoming form have separate local drafts and unused URL 
 });
 test("quick CPF lookup isolates customers without exposing the CPF in the draft key", async () => {
   const identity = { storeId: "store-a", userId: "user-a" };
-  const a = await newApplicationDraftIdentity(identity, { cpf: "52998224725" });
-  const b = await newApplicationDraftIdentity(identity, { cpf: "11144477735" });
+  const a = await newApplicationDraftIdentity(identity, { ref: documentRef.sealDocument("52998224725") });
+  const b = await newApplicationDraftIdentity(identity, { ref: documentRef.sealDocument("11144477735") });
   const blank = await newApplicationDraftIdentity(identity);
   assert.notEqual(a.key, b.key);
   assert.notEqual(a.key, blank.key);
   assert.ok(!a.props.draftStorageKey.includes("52998224725"));
   assert.equal(a.props.initialValues.cpf, "52998224725");
-  const repeated = await newApplicationDraftIdentity(identity, { cpf: ["52998224725"] });
+  // An old link with the CPF in the URL moves to the opaque reference, keeping the other values.
+  await assert.rejects(newApplicationDraftIdentity(identity, { cpf: "52998224725", valor: "100" }), (error) => /^\/loja\/solicitacoes\/nova\?valor=100&ref=[A-Za-z0-9_-]+$/.test(error.path) && !error.path.includes("52998224725"));
+  const repeated = await newApplicationDraftIdentity(identity, { ref: [documentRef.sealDocument("52998224725")] });
   assert.equal(repeated.key, blank.key);
   assert.equal(repeated.props.initialValues?.cpf, undefined);
 });

@@ -12,7 +12,7 @@ import { REPEAT_RULES, isRepeatRule } from "@/lib/operator/task-repeat";
 export type ReminderCardData = {
   id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string;
   dueLocal: string; dueLabel: string; doneLabel: string | null; overdue: boolean; customer_request_id?:string|null;aftersale_event_id?:string|null;
-  repeat_rule?: string | null; store_id?: string | null; customerCpf?: string | null;
+  repeat_rule?: string | null; store_id?: string | null; customerHref?: string | null;
 };
 
 export function TaskCard({ task, stores }: { task: ReminderCardData; stores?: StoreOption[] }) {
@@ -48,7 +48,7 @@ export function TaskCard({ task, stores }: { task: ReminderCardData; stores?: St
         <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="amanha">Amanhã 9h</TaskSubmitButton>
       </form>}
       {task.store_id && <Link className="button-secondary" href={`/operador/lojas/${task.store_id}`}>Abrir loja</Link>}
-      {task.customerCpf && <Link className="button-secondary" href={`/operador/cpf/${task.customerCpf}`}>Abrir cliente</Link>}
+      {task.customerHref && <Link className="button-secondary" href={task.customerHref}>Abrir cliente</Link>}
       {task.application_id && <Link className="button-secondary" href={`/operador/solicitacoes/${task.application_id}`}><ArrowUpRight size={16} aria-hidden="true" /> Ver solicitação</Link>}
       {taskProtocolHref(task) && <Link className="button-secondary" href={taskProtocolHref(task)!}>Abrir protocolo</Link>}
       <button ref={deleteTrigger} className="button-secondary task-delete-trigger" type="button" aria-expanded={panel === "delete"} aria-controls={`${id}-delete`} onClick={() => setPanel(panel === "delete" ? null : "delete")}><Trash2 size={15} aria-hidden="true" /> Excluir</button>

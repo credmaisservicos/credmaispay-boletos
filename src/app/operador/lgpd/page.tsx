@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
 import { ActionMenu } from "@/components/action-menu";
 import { correctLgpdRequest } from "@/app/actions/admin-management";
@@ -72,7 +73,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
           </form>
         </ModalAction>}
         {row.status === "open" && <form action={remindLgpdRequest}><input type="hidden" name="id" value={row.id} /><PendingSubmit className="disclosure-button" pendingLabel="Criando…"><AlarmClock size={14} aria-hidden="true" /> Lembrar-me</PendingSubmit></form>}
-        <Link className="disclosure-button" href={`/operador/cpf/${row.cpf}`}>Ver cliente</Link>
+        <Link className="disclosure-button" href={cpfHref(row.cpf)}>Ver cliente</Link>
         <ActionMenu title={`Pedido LGPD ${row.id}`}>
           {row.source !== "cliente" && <details><summary className="disclosure-button">Corrigir registro do operador</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><label>CPF<input name="cpf" defaultValue={formatCpf(row.cpf)} inputMode="numeric" required /></label><label>Tipo<select name="kind" defaultValue={row.kind}>{Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Canal<input name="channel" defaultValue={row.channel ?? ""} maxLength={60} /></label><label>Detalhes<textarea name="note" defaultValue={row.note ?? ""} rows={3} maxLength={2000} /></label><label>Motivo da correção<input name="reason" required minLength={3} maxLength={300} /></label><SettingsSubmitButton className="button-secondary">Salvar correção</SettingsSubmitButton></form></details>}
           {row.status !== "open" && <details><summary className="disclosure-button">Reabrir pedido</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="reopen" value="yes" /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Mantém CPF, texto original do cliente, respostas e prazo inicial.</p><SettingsSubmitButton className="button-secondary">Reabrir pedido</SettingsSubmitButton></form></details>}

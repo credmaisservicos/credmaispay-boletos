@@ -8493,6 +8493,12 @@ export type Database = {
           object_name: string
         }[]
       }
+      orphan_support_attachment_objects: {
+        Args: { p_limit?: number }
+        Returns: {
+          object_name: string
+        }[]
+      }
       overdue_buckets: {
         Args: { p_maxs: number[]; p_mins: number[] }
         Returns: {

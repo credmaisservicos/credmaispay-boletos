@@ -16,7 +16,8 @@ html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; 
 @media (prefers-reduced-motion: reduce) { .pk-frame .pk-photo, .pk-card:hover .pk-frame .pk-photo { transition: none; transform: none; } }
 .pk-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .pk-card { gap: 10px; padding: 12px; }
-.pk-card.is-muted { opacity: .7; }
+.pk-card.is-muted .pk-frame { filter: grayscale(1); }
+.pk-card.is-muted { background: var(--surface-soft); }
 .pk-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--surface-soft); }
 .pk-photo-empty { display: grid; place-items: center; color: var(--muted); }
 .pk-body { display: grid; align-content: start; gap: 4px; padding: 0 6px; }

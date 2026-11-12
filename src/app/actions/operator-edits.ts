@@ -10,6 +10,7 @@ import { isQuickTime, quickTime } from "@/lib/operator/quick-times";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
 import { taskLinks } from "@/lib/operator/task-links";
 import { isRepeatRule } from "@/lib/operator/task-repeat";
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const withParam = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -92,7 +93,7 @@ export async function updateMaterial(formData: FormData) {
 function cpfBack(formData: FormData) {
   const cpf = field(formData, "cpf").replace(/\D/g, "");
   if (cpf.length !== 11) redirect("/operador/clientes");
-  return `/operador/cpf/${cpf}`;
+  return cpfHref(cpf);
 }
 
 export async function updateOperatorCustomerNote(formData: FormData) {

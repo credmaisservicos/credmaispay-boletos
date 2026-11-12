@@ -5,6 +5,7 @@ import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import "./reminders.css";
 
 type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string; customer_request_id:string|null; aftersale_event_id:string|null; repeat_rule: string | null; store_id: string | null; customer_id: string | null };
@@ -46,7 +47,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     { key: "depois", label: "Mais adiante", tasks: upcoming.filter((task) => dayKey(Date.parse(task.due_at)) > lastDay) },
   ].filter((group) => group.tasks.length);
   const doneShare = doneWeek ? Math.round((doneWeek / (doneWeek + tasks.length)) * 100) : 0;
-  const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerCpf: task.customer_id ? cpfOf.get(task.customer_id) ?? null : null, dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
+  const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerHref: task.customer_id && cpfOf.get(task.customer_id) ? cpfHref(cpfOf.get(task.customer_id)) : null, dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
   const list = (items: Task[]) => <ul className="reminders-list">{items.map(card)}</ul>;
 
   return <div className="page-content ob-page reminders-page">

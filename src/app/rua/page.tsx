@@ -31,13 +31,23 @@ function stage(form: Form): { label: string; tone: string } {
 /** Street team home: month goal and next visits first, then commission, the team (coordinator), the forms sent and the late customers. */
 const TEAM_MESSAGES: Record<string, string> = { ok: "Equipe atualizada. Quem é novo recebe um e-mail para criar a senha.", dados: "Confira o nome e o e-mail.", outro: "Este e-mail já é usado em outro painel. Use outro e-mail.", erro: "Não foi possível salvar. Tente de novo." };
 
-export default async function FieldHome({ searchParams }: { searchParams: Promise<{ equipe?: string | string[] }> }) {
+const FORMS_STEP = 25, FORMS_MAX = 500;
+
+export default async function FieldHome({ searchParams }: { searchParams: Promise<{ equipe?: string | string[]; fichas?: string | string[] }> }) {
   const { client } = await requireRole(["field_agent"]);
-  const equipe = queryText((await searchParams).equipe);
-  const { data, error } = await client.rpc("field_panel");
+  const query = await searchParams;
+  const equipe = queryText(query.equipe);
+  // "Carregar mais": ?fichas=50, 75… (multiples of 25, up to 500); the RPC returns one extra row to tell if there is more.
+  const asked = Number(queryText(query.fichas, 4));
+  const formsLimit = Number.isInteger(asked) && asked >= FORMS_STEP ? Math.min(FORMS_MAX, Math.ceil(asked / FORMS_STEP) * FORMS_STEP) : FORMS_STEP;
+  const [{ data, error }, { data: pagedForms, error: formsError }] = await Promise.all([client.rpc("field_panel"), client.rpc("field_forms_page", { p_limit: formsLimit })]);
   if (error || !data) return <section className="capp-card"><p role="alert">Não foi possível carregar seu painel. Tente de novo em instantes.</p></section>;
   const panel = data as Panel;
   const coordinator = panel.me.kind === "coordinator";
+  // Before the migration (or in preview) the panel sample is the fallback, without "carregar mais".
+  const paged = !formsError && Array.isArray(pagedForms);
+  const forms = paged ? (pagedForms as Form[]).slice(0, formsLimit) : panel.forms;
+  const moreForms = paged && (pagedForms as Form[]).length > formsLimit && formsLimit < FORMS_MAX;
   return <div className="ob-page">
     <div className="ob-hello om-rise">
       <div><p>{coordinator ? "Coordenador" : "Vendedor"}</p><h1>Olá, {panel.me.name.split(" ")[0]}</h1></div>
@@ -93,9 +103,9 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
     </section>
 
     <section className="ob-card" aria-labelledby="rua-forms-title">
-      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{panel.forms.length}</span></div>
-      {panel.forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
-        : <div className="rua-list">{panel.forms.map((form) => {
+      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span></div>
+      {forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
+        : <div className="rua-list">{forms.map((form) => {
           const current = stage(form);
           return <div key={form.id} className="rua-row">
             <span className="rua-main"><strong>{form.name}</strong>
@@ -103,6 +113,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
             <span className={`rua-pill ${current.tone}`}>{current.label}</span>
           </div>;
         })}</div>}
+      {moreForms && <Link className="ob-btn" href={`/rua?fichas=${formsLimit + FORMS_STEP}#rua-forms-title`} scroll={false}>Carregar mais fichas</Link>}
     </section>
   </div>;
 }

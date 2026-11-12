@@ -23,7 +23,7 @@ function boardHarness({ denied = false, error = null, network = false, changed =
     "next/navigation": { redirect(path) { redirects.push(path); throw Error(`REDIRECT ${path}`); } },
     "@/lib/auth/access": { getAccessContext: async () => denied ? null : ({ client: { from: () => query }, membership: { active: true, store_id: "own-store", role: admin ? "store_admin" : "store_staff" }, user: { id: "own-user" } }) },
     "@/lib/customer/session": {}, "@/lib/messages/welcome": {}, "@/lib/operator/permissions": {}, "@/lib/store/permissions": {}, "@/lib/store/performance-filters": {},
-    "@/lib/store/form-state": helpers, "@/lib/store/customer-tags": {}, "@/lib/store/store-logo": {},
+    "@/lib/store/form-state": helpers, "@/lib/store/customer-tags": {}, "@/lib/store/store-logo": {}, "@/lib/security/document-ref.mjs": {},
   };
   return { ...load("../src/app/actions/wave2.ts", imports), ...load("../src/app/actions/store-edits.ts", imports), writes, filters, redirects, invalidated };
 }

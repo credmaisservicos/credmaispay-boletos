@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Store } from "lucide-react";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { storeLogoUrl } from "@/lib/store/store-logo";
 import { SelfServiceForm } from "./self-service-form";
 
 export const metadata: Metadata = { title: "Ficha do crediário · CredMaisPay", robots: { index: false, follow: false } };
 
-type StorePage = { name: string; city: string | null; state: string | null; segment: string | null; whatsapp: string | null };
+type StorePage = { name: string; city: string | null; state: string | null; segment: string | null; whatsapp: string | null; logo_path?: string | null };
 
 /** Store's public page: the customer fills the credit form at home and sends the document photos. */
 export default async function SelfServicePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ref?: string; indicacao?: string }> }) {
@@ -33,12 +33,18 @@ export default async function SelfServicePage({ params, searchParams }: { params
   const referrer = referralResponse?.ok ? await referralResponse.json() as string | null : null;
   const products = productResponse.ok ? await productResponse.json() as { name: string; price_cents: number }[] : [];
   const phone = (store.whatsapp ?? "").replace(/\D/g, "");
+  // Only paths the logo upload creates (<store_id>/logo-<time>.<ext>) become an image URL.
+  const logo = store.logo_path && /^[0-9a-f-]{36}\/logo-\d+\.(png|jpg|webp)$/.test(store.logo_path) ? storeLogoUrl(store.logo_path) : null;
+  const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
   return <main className="capp capp-public">
     <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></header>
     <div className="capp-main">
       <section className="capp-hero">
-        <p className="capp-hero-hello"><Store size={16} className="inline" /> {store.name}</p>
+        <p className="capp-hero-hello">{logo
+          // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
+          ? <img className="capp-store-logo" src={logo} alt={store.name} width={40} height={40} />
+          : <span className="capp-store-logo" aria-hidden>{initials}</span>} {store.name}</p>
         <strong className="capp-hero-title">Compre no crediário</strong>
         <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredMaisPay analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
       </section>

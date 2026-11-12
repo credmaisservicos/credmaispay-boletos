@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -254,7 +255,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 <Link className="qb-act" href={`${detailHref(row.id)}#analise`}>Pedir documento</Link>
                 {canCredit && <form action={setApplicationPriority}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="qb-act" type="submit" name="priority" value={priority ? "0" : "1"}>{priority ? "Tirar prioridade" : "Prioridade"}</button></form>}
                 {phone.length >= 10 ? <a className="qb-act" href={`tel:+55${phone.replace(/^55(?=\d{10,11}$)/, "")}`}>Ligar para a loja</a> : <span className="qb-act" aria-disabled="true">Loja sem telefone</span>}
-                {customer && <Link className="qb-act" href={`/operador/cpf/${customer.cpf}`}>Histórico do CPF</Link>}
+                {customer && <Link className="qb-act" href={cpfHref(customer.cpf)}>Histórico do CPF</Link>}
               </div>
             </li>;
           })}</ul>

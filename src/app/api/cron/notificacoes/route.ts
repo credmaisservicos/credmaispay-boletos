@@ -13,6 +13,7 @@ import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
+import { CHAT_ATTACHMENT_PATH } from "@/lib/application-chat-files.mjs";
 
 type NotificationJob = {
   job_id: string;
@@ -182,7 +183,8 @@ export async function POST(request: Request) {
   // LGPD requests near or past the legal deadline alert operator admins once a day.
   const { error: lgpdError } = await admin.rpc("notify_lgpd_due");
   if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
-  await Promise.all([removeOrphanUploads(admin), removeOrphanCustomerAttachments(admin)]);
+  await Promise.all([removeOrphanUploads(admin), removeOrphanCustomerAttachments(admin), removeOrphanSupportAttachments(admin)]);
+  await removeOrphanChatAttachments(admin);
 
   // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
   // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
@@ -399,6 +401,36 @@ async function removeOrphanCustomerAttachments(admin: NonNullable<ReturnType<typ
   const { error: removeError } = await admin.storage.from("customer-attachments").remove(names);
   if (removeError) logger.error({ count: names.length }, "Failed to remove orphan customer attachments");
   else logger.info({ count: names.length }, "Removed orphan customer attachments");
+}
+
+const SUPPORT_ATTACHMENT_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|pdf)$/i;
+
+/** Removes support files older than a day that were never registered to a ticket (or whose ticket is gone). */
+async function removeOrphanSupportAttachments(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("orphan_support_attachment_objects", { p_limit: 100 });
+  // Before the migration the function does not exist: log and keep the rest of the cron running.
+  if (error) { logger.error({ code: error.code }, "Failed to list orphan support attachments"); return; }
+  const rows = (data ?? []) as { object_name: string }[];
+  const names = rows.map((row) => row.object_name).filter((name) => SUPPORT_ATTACHMENT_PATH.test(name));
+  if (names.length !== rows.length) logger.warn({ invalid: rows.length - names.length }, "Ignored invalid orphan support attachment paths");
+  if (!names.length) return;
+  const { error: removeError } = await admin.storage.from("support-attachments").remove(names);
+  if (removeError) logger.error({ count: names.length }, "Failed to remove orphan support attachments");
+  else logger.info({ count: names.length }, "Removed orphan support attachments");
+}
+
+/** Removes application chat files older than an hour that were never registered to a message. */
+async function removeOrphanChatAttachments(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
+  const { data, error } = await admin.rpc("orphan_application_chat_objects", { p_limit: 100 });
+  // Before the migration the function does not exist: log and keep the rest of the cron running.
+  if (error) { logger.error({ code: error.code }, "Failed to list orphan chat attachments"); return; }
+  const rows = (data ?? []) as { object_name: string }[];
+  const names = rows.map((row) => row.object_name).filter((name) => CHAT_ATTACHMENT_PATH.test(name));
+  if (names.length !== rows.length) logger.warn({ invalid: rows.length - names.length }, "Ignored invalid orphan chat attachment paths");
+  if (!names.length) return;
+  const { error: removeError } = await admin.storage.from("application-chat").remove(names);
+  if (removeError) logger.error({ count: names.length }, "Failed to remove orphan chat attachments");
+  else logger.info({ count: names.length }, "Removed orphan chat attachments");
 }
 
 type OperatorAlert = {

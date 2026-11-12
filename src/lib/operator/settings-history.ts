@@ -3,8 +3,9 @@ import { settingsDifferences } from "@/lib/operator/setting-labels";
 export type SettingsChangeEvent = { id: string; actor_id: string | null; details: unknown; created_at: string };
 
 /**
- * Settings the history can put back to the previous value. Mirrors public.revert_platform_settings:
- * lists, 2FA and automatic approval are left out on purpose (they change only through their own form).
+ * Settings the history can put back to the previous value. Mirrors public.revert_platform_settings
+ * (migration 202611120180): 2FA and automatic approval on/off are left out on purpose (they change only
+ * through their own form). Lists are rechecked by the database with the rules of their forms.
  */
 export const REVERTIBLE_SETTINGS = new Set([
   "default_addon_rate_bps", "default_weekly_rate_bps", "default_fortnightly_rate_bps",
@@ -16,6 +17,8 @@ export const REVERTIBLE_SETTINGS = new Set([
   "agreement_offers_enabled", "agreement_offer_max_installments", "agreement_offer_min_part_cents",
   "agreement_offer_max_overdue_days", "agreement_offer_discount_bps", "bureau_markup_bps", "bureau_store_enabled",
   "bureau_reuse_days", "referral_enabled", "referral_benefit_text",
+  "overdue_reminder_days", "hours_days", "max_installments_by_segment",
+  "bureau_default_items", "bureau_quick_items", "bureau_full_items",
 ]);
 
 /** Newest change (events come newest first) that touched one of the section's settings, limited to those settings. */

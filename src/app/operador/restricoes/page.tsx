@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
@@ -102,7 +103,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       {open.map((item) => <Link key={item.id} className="ob-chip is-on" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · {item.store}</Link>)}
       <div className="rs-acts">
         {!gone && open[0] && <Link className="ob-chip" href={`/operador/solicitacoes/${open[0].id}`}>Abrir ficha</Link>}
-        <Link className="ob-chip" href={`/operador/cpf/${row.cpf}`}>Histórico do CPF</Link>
+        <Link className="ob-chip" href={cpfHref(row.cpf)}>Histórico do CPF</Link>
         {canEdit && !gone && <ModalAction label="Editar" title="Editar restrição" triggerClassName="ob-chip">
           <form action={editCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
             <label>Categoria<select name="category" defaultValue={row.category}>{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -171,7 +172,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
           <ul className="rs-legend">{counts.map((item) => <li key={item.key}><i style={{ background: SHADE[item.key] }} />{item.label}<b>{item.total}</b></li>)}</ul></section>
         <section className="ob-card" aria-labelledby="rs-links"><h2 id="rs-links">CPFs ligados</h2>
           <p className="ob-quiet">Mesmo telefone ou endereço de um CPF da lista. Serve para conferir; nada é bloqueado.</p>
-          {links.length ? <ul className="ob-list">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={`/operador/cpf/${item.cpf}`}><span className="ob-txt"><strong>{mask(item.cpf)}</strong><small>mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></span></Link></li>)}</ul>
+          {links.length ? <ul className="ob-list">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={cpfHref(item.cpf)}><span className="ob-txt"><strong>{mask(item.cpf)}</strong><small>mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></span></Link></li>)}</ul>
             : <div className="ob-ghost">{canEdit ? "Nenhum CPF ligado a um CPF da lista." : "Somente a equipe de crédito vê as ligações."}</div>}</section>
         <section className="ob-card" aria-labelledby="rs-time"><h2 id="rs-time">Linha do tempo</h2>
           {timeline.length ? <ol className="rs-timeline">{timeline.map((item, index) => <li key={`${item.row.id}-${item.kind}-${index}`}><b>{item.kind}</b> {mask(item.row.cpf)} · {item.note}<small>{item.by ? who.get(item.by) ?? "Equipe" : "Sistema"} · {formatDateTime(item.at)}</small></li>)}</ol>

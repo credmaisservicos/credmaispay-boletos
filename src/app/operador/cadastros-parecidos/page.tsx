@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { dismissSimilarCustomers, linkSimilarCustomers } from "@/app/actions/sales-customers";
@@ -66,10 +67,10 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
         <div className="ob-head"><div><h2>{group.reason === "telefone" ? "Mesmo telefone" : "Mesmo nome e nascimento"}</h2><p>{group.match_key}</p></div><span className="ob-chip is-on">{group.customers.length} CPFs</span></div>
         <div className="cp-cols" style={{ ["--cols" as string]: group.customers.length }}>{group.customers.map((row, index) => <article key={row.id} className="cp-person">
           <span className="ob-ico" aria-hidden="true">{initials(row.full_name)}</span>
-          <Link className="row-title" href={`/operador/cpf/${row.cpf}`}>{row.full_name}</Link>
+          <Link className="row-title" href={cpfHref(row.cpf)}>{row.full_name}</Link>
           <small>CPF {formatCpf(row.cpf)} · {row.store_name}</small>
           <div className="cp-acts">
-            <Link className="ob-btn" href={`/operador/cpf/${row.cpf}`}>Abrir ficha</Link>
+            <Link className="ob-btn" href={cpfHref(row.cpf)}>Abrir ficha</Link>
             <Link className="ob-btn" href={`/operador/consultas?documento=${row.cpf}#consultar`}>Consultar</Link>
             {canCredit && index > 0 && first.cpf !== row.cpf && <form action={linkSimilarCustomers}><input type="hidden" name="cpf" value={first.cpf} /><input type="hidden" name="other_cpf" value={row.cpf} /><input type="hidden" name="reason" value={group.reason} /><button className="ob-btn is-dark" type="submit">Mesma pessoa que {first.full_name.split(" ")[0]}</button></form>}
           </div>

@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ErrorNote } from "@/components/ui";
@@ -49,7 +50,7 @@ export async function StoreCustomers({ client, storeId, query, page }: { client:
     {customers.length > 0 && <div className="overflow-x-auto"><table className="data-table">
       <thead><tr><th>Cliente</th><th>Compras</th><th>Em aberto</th><th>Vencido</th><th>Cliente desde</th></tr></thead>
       <tbody>{customers.map((customer) => { const total = totals.get(customer.id); return <tr key={customer.id}>
-        <td data-label="Cliente"><Link className="row-title" href={`/operador/cpf/${customer.cpf}`}>{customer.full_name}</Link><small className="block text-muted">{[customer.phone, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.archived_at && "arquivado na loja"].filter(Boolean).join(" · ")}</small></td>
+        <td data-label="Cliente"><Link className="row-title" href={cpfHref(customer.cpf)}>{customer.full_name}</Link><small className="block text-muted">{[customer.phone, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.archived_at && "arquivado na loja"].filter(Boolean).join(" · ")}</small></td>
         <td data-label="Compras">{total?.purchases ?? 0}</td>
         <td data-label="Em aberto">{formatCents(total?.open ?? 0)}</td>
         <td data-label="Vencido" className={total?.overdue ? "text-bad font-semibold" : undefined}>{formatCents(total?.overdue ?? 0)}</td>

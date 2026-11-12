@@ -46,10 +46,10 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
         {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{money(result.limit_cents)}</dd></div>}
       </dl>}
       <div className="inline-actions">
-        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={16} /> Nova solicitação</Link>
+        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?ref=${result.ref ?? ""}`}><FilePlus2 size={16} /> Nova solicitação</Link>
         {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
         {!result.restricted && <Link className="button-secondary" href="/loja/simulador">Simular parcelas</Link>}
-        <Link className="button-secondary" href={`/loja/consultas?documento=${result.cpf}`}>Consulta de crédito (SPC/Serasa)</Link>
+        <Link className="button-secondary" href={`/loja/consultas?ref=${result.ref ?? ""}`}>Consulta de crédito (SPC/Serasa)</Link>
       </div>
       <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
     </div>}

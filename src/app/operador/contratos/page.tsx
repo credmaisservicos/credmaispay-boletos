@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import { CheckCircle2, FileSignature, Phone, Send } from "lucide-react";
 import { remindContract } from "@/app/actions/wave3";
@@ -45,7 +46,7 @@ export default async function PendingContractsPage({ searchParams }: { searchPar
       <div className="ct-acts">
         <form action={remindContract}><input type="hidden" name="sale_id" value={row.sale_id} /><button className="ob-btn is-dark" type="submit"><Send size={14} aria-hidden="true" /> Enviar lembrete</button></form>
         {telHref(customer?.phone) && <a className="ob-btn" href={telHref(customer?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
-        {customer && <Link className="ob-btn" href={`/operador/cpf/${customer.cpf}`}>Ficha</Link>}
+        {customer && <Link className="ob-btn" href={cpfHref(customer.cpf)}>Ficha</Link>}
       </div>
     </>;
   };

@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Search } from "lucide-react";
@@ -52,7 +53,7 @@ export async function OperatorSearchResults({ client, query, type: typeParam }: 
         <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus placeholder="Nome, CPF, telefone, protocolo ou loja" />
         {only && <input type="hidden" name="tipo" value={only} />}
         <button className="ob-btn is-dark" type="submit">Buscar</button></label>
-      {digits.length === 11 && <Link className="ob-btn" href={`/operador/cpf/${digits}`}>Visão completa do CPF</Link>}
+      {digits.length === 11 && <Link className="ob-btn" href={cpfHref(digits)}>Visão completa do CPF</Link>}
     </form>
     <p className="ob-quiet"><kbd>/</kbd> busca de qualquer tela · <kbd>↓</kbd> <kbd>↑</kbd> percorrem os resultados · <kbd>Enter</kbd> abre · <kbd>Esc</kbd> sai do campo</p>
     {q.length >= 2 && <nav className="ob-chips" aria-label="Tipo de resultado">
@@ -64,7 +65,7 @@ export async function OperatorSearchResults({ client, query, type: typeParam }: 
     {!lookupError && q.length >= 2 && total === 0 && <p className="ob-ghost">Nada encontrado. Confira a grafia ou busque por parte do nome, CPF ou protocolo.</p>}
     {total > 0 && <div className="bs-groups">
       {show("clientes") && <section className="ob-card" aria-labelledby="bs-clientes"><div className="ob-head"><h2 id="bs-clientes">Clientes</h2><span className="ob-label">{customers.length}</span></div>
-        {customers.length === 0 ? <p className="ob-ghost">Nenhum cliente.</p> : <ul className="ob-list">{customers.map((row) => <li key={row.id}><Link data-search-hit href={`/operador/cpf/${row.cpf}`}>
+        {customers.length === 0 ? <p className="ob-ghost">Nenhum cliente.</p> : <ul className="ob-list">{customers.map((row) => <li key={row.id}><Link data-search-hit href={cpfHref(row.cpf)}>
           <span className="ob-txt"><strong>{row.full_name}</strong><small>{formatCpf(row.cpf)} · {row.phone} · {storeName.get(row.store_id) ?? ""}</small></span><span className="ob-arrow" aria-hidden="true">→</span></Link></li>)}</ul>}</section>}
       {show("solicitacoes") && <section className="ob-card" aria-labelledby="bs-solicitacoes"><div className="ob-head"><div><h2 id="bs-solicitacoes">Solicitações</h2><p>Pelo protocolo ou pelo cliente encontrado</p></div><span className="ob-label">{all.length}</span></div>
         {all.length === 0 ? <p className="ob-ghost">Nenhuma solicitação.</p> : <ul className="ob-list">{all.slice(0, 50).map((row) => <li key={row.id}><Link data-search-hit href={`/operador/solicitacoes/${row.id}`}>

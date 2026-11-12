@@ -8,8 +8,9 @@ import { storeCan } from "@/lib/store/permissions";
 import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { bureauHistoryHref, CREDIT_LEDGER_KINDS, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { filterBureauHistory } from "@/app/actions/store-tools";
 
-type Params = { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string };
+type Params = { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string; busca?: string };
 const PERIODS = [{ days: 7, label: "Últimos 7 dias" }, { days: 30, label: "Últimos 30 dias" }, { days: 90, label: "Últimos 90 dias" }];
 /** A calendar day in Brasília, `days` before today (YYYY-MM-DD, the format of the date filters). */
 const brasiliaDay = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(Date.now() - days * 86_400_000);
@@ -18,7 +19,9 @@ const brasiliaDay = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZon
 export default async function StoreBureauHistoryPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, storeId, membership } = await requireStore();
   if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
-  const filters = readBureauHistoryFilters(await searchParams), pageSize = 50;
+  const params = await searchParams, filters = readBureauHistoryFilters(params), pageSize = 50;
+  // Old links carried the searched CPF/CNPJ in the URL: move them to the opaque reference.
+  if (params.cpf) redirect(bureauHistoryHref(filters));
   const until = filters.to ? new Date(new Date(`${filters.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString() : "";
   const loadConsultations = (page: number) => {
     let query = client.from("bureau_consultations").select("id, document, document_type, items, status, charged_cents, refunded_cents, created_at", { count: "exact" }).eq("store_id", storeId);
@@ -55,7 +58,7 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
     <div className="ob-hello"><div><p>Consultas de crédito · {consultations.error ? "consultas indisponíveis" : `${consultations.count ?? 0} consulta(s)`} · {ledger.error ? "extrato indisponível" : `${ledger.count ?? 0} movimento(s) no saldo`}</p><h1>Histórico e extrato</h1></div><div className="ob-acts">{storeCan(membership, "vender") && storeCan(membership, "consultas") && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}{storeCan(membership, "financeiro") && storeCan(membership, "consultas") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}<Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link></div></div>
     <p className="ob-quiet">Consultas da loja e movimentações do saldo, com filtros e páginas independentes. As datas seguem o horário de Brasília.</p>
     <section className="panel"><div className="panel-header"><div><h2>Filtros</h2><p>Datas valem para as duas listas. Situação e documento filtram consultas; movimento filtra o extrato.</p></div></div>
-      <form method="get" className="store-filter-grid bureau-history-filters">
+      <form action={filterBureauHistory} className="store-filter-grid bureau-history-filters">
         <label className="store-filter-field" htmlFor="bureau-status">Situação da consulta<select id="bureau-status" name="filtro" defaultValue={filters.status}><option value="">Todas</option>{Object.entries(BUREAU_STATUS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="store-filter-field" htmlFor="bureau-type">Documento<select id="bureau-type" name="documento" defaultValue={filters.document}><option value="">CPF e CNPJ</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option></select></label>
         <label className="store-filter-field" htmlFor="ledger-kind">Movimento do extrato<select id="ledger-kind" name="tipo" defaultValue={filters.kind}><option value="">Todos</option>{Object.entries(CREDIT_LEDGER_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

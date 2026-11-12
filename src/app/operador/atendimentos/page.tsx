@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
@@ -110,7 +111,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
         <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p></div>
       <span className="inline-actions !gap-1">{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <span className={`svc-sla${sla.late ? " is-late" : ""}`}>Prazo: {sla.text}</span>; })()}{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{statusLabel(row.status)}</span></span>
     </div>
-    <div className="desk-shortcuts"><Link className="button-secondary" href={`/operador/cpf/${row.cpf}`}>Ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
+    <div className="desk-shortcuts"><Link className="button-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
     <div className="svc-stack">
       <section className="svc-panel" aria-label="Falar com o cliente"><h3>Falar com o cliente</h3>
         {customerContact ? <div className="svc-row"><a className="button-secondary" href={customerContact.wa} target="_blank" rel="noreferrer">WhatsApp</a><a className="button-secondary" href={customerContact.tel}>Ligar</a></div> : <p className="form-microcopy">Telefone do cliente não disponível.</p>}</section>

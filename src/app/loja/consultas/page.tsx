@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BellRing, Wallet } from "lucide-react";
 import { saveLowBalanceAlert } from "@/app/actions/ux-wave";
 import { BureauConsultForm } from "@/components/bureau/consult-form";
@@ -10,6 +11,7 @@ import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { PendingSubmit } from "@/components/pending-submit";
+import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 
 const BUREAU_ERRORS: Record<string, string> = {
   indisponivel: "Consulta indisponível no momento. Nada foi cobrado.",
@@ -24,9 +26,11 @@ const BUREAU_ERRORS: Record<string, string> = {
 };
 
 /** Store tool: paid credit-bureau consultations from a prepaid balance. */
-export default async function StoreBureauPage({ searchParams }: { searchParams: Promise<{ erro?: string; documento?: string; alerta?: string }> }) {
+export default async function StoreBureauPage({ searchParams }: { searchParams: Promise<{ erro?: string; documento?: string; alerta?: string; ref?: string }> }) {
   const { client, storeId, membership } = await requireStoreCan(["vender", "consultas"]);
   const params = await searchParams;
+  // Old links carried the document in the URL: move them to the opaque reference.
+  if (/^[0-9A-Z]{11,14}$/.test(params.documento ?? "")) redirect(`/loja/consultas?ref=${sealDocument(params.documento!)}`);
   const [catalog, { data: balance, error: balanceError }, { data: recent, error: recentError }] = await Promise.all([
     loadBureauCatalog(client),
     client.from("store_credit_balances").select("balance_cents, low_balance_cents").eq("store_id", storeId).maybeSingle(),
@@ -40,7 +44,8 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const cheapestCents = !catalog.loadError && catalog.items.length ? Math.min(...catalog.items.map((item) => item.store_cents)) : null;
   const cannotAfford = !balanceError && cheapestCents !== null && balanceCents < cheapestCents;
   const topUp = storeCan(membership, "financeiro") && storeCan(membership, "consultas");
-  const initialDocument = /^[0-9A-Z]{11,14}$/.test(params.documento ?? "") ? params.documento! : "";
+  const opened = openDocument(params.ref) ?? "";
+  const initialDocument = /^[0-9A-Z]{11,14}$/.test(opened) ? opened : "";
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
     <div className="ob-hello"><div><p>{balanceError ? "Saldo indisponível" : `Saldo de ${formatCents(balanceCents)}`} · CPF ou CNPJ · item que o birô não retornar volta ao saldo</p><h1>Consultas de crédito</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link></div></div>

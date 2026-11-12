@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import { Download, MessageCircle, Phone, Search } from "lucide-react";
 import { LineChart } from "@/components/charts";
@@ -108,7 +109,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
             <div className="ob-acts">
               <Link className="ob-btn is-dark" href={`/operador/solicitacoes/${chosen.application_id}`}>Abrir venda</Link>
               <Link className="ob-btn" href={`/crediario/carnes/${chosen.id}`}>Carnê</Link>
-              {customer && <Link className="ob-btn" href={`/operador/cpf/${customer.cpf}`}>Ficha do cliente</Link>}
+              {customer && <Link className="ob-btn" href={cpfHref(customer.cpf)}>Ficha do cliente</Link>}
               {telHref(customer?.phone) && <a className="ob-btn" href={telHref(customer?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
               {whatsappHref(customer?.phone) && <a className="ob-btn" href={whatsappHref(customer?.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
             </div>

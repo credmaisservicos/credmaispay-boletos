@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -42,7 +43,7 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
       <label className="screen-reader-only" htmlFor="search-page">Buscar</label>
       <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus />
       <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-      {area === "operator" && digits.length === 11 && <Link className="button-secondary" href={`/operador/cpf/${digits}`}>Visão completa do CPF</Link>}
+      {area === "operator" && digits.length === 11 && <Link className="button-secondary" href={cpfHref(digits)}>Visão completa do CPF</Link>}
     </form>
     {lookupError && <ErrorNote retry>Alguns resultados não puderam ser carregados. Confira a conexão e tente novamente; a busca pode estar incompleta.</ErrorNote>}
     {!lookupError && q.length >= 2 && total === 0 && <p className="empty-state">Nada encontrado. Confira a grafia ou busque por parte do nome, CPF ou protocolo.</p>}
@@ -65,7 +66,7 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
           <div className="panel-header"><div><h2>Clientes</h2></div><span className="count-pill">{lookupError ? "—" : customers.length}</span></div>
           <ul className="action-list">{customers.map((row) => <li key={row.id} className="action-item">
             <div className="min-w-0"><strong>{row.full_name}</strong><small>{formatCpf(row.cpf)} · {row.phone}{area === "operator" ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</small></div>
-            <Link className="button-secondary shrink-0" href={area === "operator" ? `/operador/cpf/${row.cpf}` : `/loja/clientes/${row.id}`}>Abrir</Link>
+            <Link className="button-secondary shrink-0" href={area === "operator" ? cpfHref(row.cpf) : `/loja/clientes/${row.id}`}>Abrir</Link>
           </li>)}</ul>
           {!lookupError && customers.length === 0 && <p className="empty-state">Nenhum cliente.</p>}
         </section>

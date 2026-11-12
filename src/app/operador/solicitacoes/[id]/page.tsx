@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { ModalAction } from "@/components/modal-action";
 import { maskCep, maskPhone } from "@/lib/ui/masks";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
@@ -231,7 +232,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {prioritized && <span className="ob-chip is-on">Prioridade</span>}
           {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
         </div>
-        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="ob-btn">Visão do CPF</Link></div>
+        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}<Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link></div>
       </div>
       <dl className="sd-facts">
         <div><dt>Valor da venda</dt><dd className="ob-big"><CountUp value={Number(application.proposed_sale_amount_cents)} format="brl" /></dd></div>
@@ -257,7 +258,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
-    {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
+    {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
     {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}

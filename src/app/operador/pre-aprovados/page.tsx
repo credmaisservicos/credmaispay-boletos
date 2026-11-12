@@ -1,3 +1,4 @@
+import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -176,7 +177,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
           <div className="pa-coupon-main">
             <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{canCredit && active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="id" value={row.id} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
             <strong className="pa-amount">{formatCents(Number(row.amount_cents))}</strong>
-            <Link className="row-title" href={`/operador/cpf/${row.cpf}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
+            <Link className="row-title" href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
             <small className="text-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
             <span className="pa-life" role="img" aria-label={active ? `${left} dia(s) de validade` : "Fora da validade"}><i className="om-grow" style={{ width: `${active ? Math.min(100, left / span * 100) : 0}%` }} /></span>
             <small className="text-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}{remindedOn.has(row.id) ? ` · lembrete enviado em ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(remindedOn.get(row.id)!))}` : ""}</small>
@@ -191,7 +192,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
                 <label>Válida até<input name="valid_until" type="date" required min={today} defaultValue={row.valid_until} /></label>
                 <button className="button-primary" type="submit">Salvar</button></form></ModalAction>}
             {active && person && <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={person.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Avisar a loja</button></form>}
-            <Link className="ob-chip" href={`/operador/cpf/${row.cpf}#pre-aprovado`}>Ver cliente</Link>
+            <Link className="ob-chip" href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
             {active && <ConfirmAction action={revokePreapproval} hidden={{ id: row.id, return_to: self }} label="Revogar" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" />}
           </div>}
         </li>;
