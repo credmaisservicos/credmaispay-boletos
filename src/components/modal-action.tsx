@@ -29,7 +29,7 @@ export function ModalAction({ label, title, subtitle, children, triggerClassName
     <button type="button" className={`${triggerClassName}${tone === "danger" ? " is-danger" : ""}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>{label}</button>
     <dialog ref={dialog} className={`record-actions-dialog modal-action${wide ? " is-wide" : ""}${tone === "danger" ? " is-danger" : ""}`} aria-labelledby={heading} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className="record-actions-surface">
-        <header><div><h2 id={heading}>{title ?? label}</h2>{subtitle && <p className="form-microcopy !m-0">{subtitle}</p>}</div><button className="record-actions-close" type="button" aria-label="Fechar" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></header>
+        <header><button className="sheet-cancel" type="button" onClick={() => dialog.current?.close()}>Cancelar</button><div><h2 id={heading}>{title ?? label}</h2>{subtitle && <p className="form-microcopy !m-0">{subtitle}</p>}</div><button className="record-actions-close" type="button" aria-label="Fechar" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></header>
         <div className="modal-action-body">{children}</div>
         <button className="button-secondary modal-action-cancel" type="button" onClick={() => dialog.current?.close()}>Cancelar</button>
       </div>

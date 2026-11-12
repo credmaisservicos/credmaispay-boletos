@@ -1947,7 +1947,7 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
 }
 :root :is(.form-field, .search-form, .audit-filters, .payout-filters, .capp-form, .store-filter-field) select:disabled { cursor: not-allowed; }
 .capp-month-bars small { display: grid; gap: 1px; }
-.capp-month-value { display: block; font-size: 10px; font-weight: 600; color: var(--c-ink, #111); white-space: nowrap; }
+.capp-month-value { display: block; font-size: 11px; font-weight: 600; color: var(--c-ink, #111); white-space: nowrap; }
 /* Capitalize only the first letter of dates ("Novembro de 2026", not "Novembro De 2026"). */
 .month-bar small::first-letter, .receivable-month::first-letter { text-transform: uppercase; }
 .capp-pill { white-space: nowrap; }

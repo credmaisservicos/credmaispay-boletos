@@ -1802,11 +1802,32 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 
 /* Mobile tab bar: equal columns, labels that never overflow, the active tab marks only its icon. */
 @media (max-width: 850px) {
-  html:root .mobile-tabbar > :is(a, button) { min-width: 0; gap: 3px; padding: 6px 2px 4px; border-radius: 14px; background: none; font-size: 10.5px; font-weight: 600; line-height: 1.15; }
+  html:root .mobile-tabbar > :is(a, button) { min-width: 0; min-height: 50px; gap: 3px; padding: 6px 2px 4px; border-radius: 14px; background: none; font-size: 11px; font-weight: 600; line-height: 1.15; }
   html:root .mobile-tabbar > :is(a, button) > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
   html:root .mobile-tabbar .tab-icon { display: grid; place-items: center; width: 48px; height: 30px; border-radius: 999px; font-style: normal; transition: background .15s ease; }
   html:root .mobile-tabbar > a[aria-current="page"], html:root .mobile-tabbar > button[aria-expanded="true"] { background: none; color: var(--ink); font-weight: 800; }
   html:root .mobile-tabbar > a[aria-current="page"] .tab-icon, html:root .mobile-tabbar > button[aria-expanded="true"] .tab-icon { background: var(--ink); color: var(--on-brand); }
-  html:root .store-shell .mobile-tabbar > :is(a, button) { min-height: 54px; font-size: 10.5px; }
+  html:root .store-shell .mobile-tabbar > :is(a, button) { min-height: 54px; font-size: 11px; }
   html:root .store-shell .mobile-tabbar .nav-count { top: 0; right: calc(50% - 30px); }
 }
+
+/* iPhone (Apple HIG): modals become bottom sheets with a grabber and Cancel on the leading edge;
+   44 pt touch targets; 16 px inputs so Safari does not zoom; no text under 11 px. */
+.sheet-cancel { display: none; }
+@media (max-width: 640px) {
+  html:root dialog.record-actions-dialog { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border: 0; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); animation: sheet-up .22s ease-out; }
+  html:root dialog.record-actions-dialog .record-actions-surface { position: relative; padding: 22px 16px 18px; }
+  html:root dialog.record-actions-dialog .record-actions-surface::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; border-radius: 999px; background: var(--line); transform: translateX(-50%); }
+  html:root .modal-action .sheet-cancel { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 4px -6px -4px; padding: 0 6px; border: 0; background: none; color: var(--chart-1); font: inherit; font-size: 16px; font-weight: 500; }
+  html:root .modal-action .record-actions-surface > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  html:root .modal-action .record-actions-surface > header h2 { font-size: 17px; text-align: center; }
+  html:root .modal-action .record-actions-surface > header p { text-align: center; }
+  html:root .modal-action .record-actions-close { visibility: hidden; }
+  html:root .modal-action .modal-action-cancel { display: none; }
+  html:root .modal-action-body :is(.button-primary, button[type="submit"]) { width: 100%; min-height: 50px; justify-content: center; }
+  html:root :is(.store-shell, .operator-shell, .capp) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
+  html:root :is(.store-shell, .operator-shell) :is(.row-subtle-link, .table-link, .disclosure-button, .filter-chip) { min-height: 44px; display: inline-flex; align-items: center; }
+  html:root .store-shell .topbar-caption, html:root .store-shell .store-reports .hour-bars small { font-size: 11px; }
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html:root dialog.record-actions-dialog { animation: none; } }
