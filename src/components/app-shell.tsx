@@ -167,7 +167,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...page("/loja/notificacoes", "Notificações", Bell),
         // Team management is for the store admin only; the page re-checks the role.
         ...page("/loja/equipe", "Equipe", Users, true),
-        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }),
+        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }, { href: "/loja/tutorial", label: "Tutorial" }),
       ] },
       { label: "Mais", items: [
         ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, { href: "/loja/etiquetas", label: "Etiquetas e cartazes" }),

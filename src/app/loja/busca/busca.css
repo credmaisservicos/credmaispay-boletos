@@ -13,3 +13,4 @@
 .ls-search .count-pill { background: var(--ink); color: var(--surface); }
 .ls-search .action-item .button-secondary { min-height: 44px; }
 @media (max-width: 900px) { .ls-search .detail-main { grid-template-columns: minmax(0, 1fr); } }
+.ls-search-guides { margin-top: 10px; }

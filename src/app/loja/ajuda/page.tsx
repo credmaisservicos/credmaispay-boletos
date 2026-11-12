@@ -36,6 +36,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     ] },
     { title: "Equipe, segurança e suporte", items: [
       { q: "Treinamento", a: "Leia os três módulos e responda os quizzes. A conclusão só aparece após o resultado ser salvo.", href: "/loja/treinamento", link: "Abrir treinamento" },
+      { q: "Tutorial", a: "Guias passo a passo de cada tela do painel da loja, com busca e botões para abrir a tela certa.", href: "/loja/tutorial", link: "Abrir tutorial" },
       { q: "Contato", a: settings && !settingsError ? [settings.support_phone, settings.support_email].filter(Boolean).join(" · ") || "Use o suporte no sistema." : "Contatos indisponíveis agora. Use o suporte no sistema.", href: "/loja/suporte#novo", link: "Abrir chamado" },
       { q: "Segurança", a: "Cada pessoa deve ter seu próprio acesso. Ative a verificação em duas etapas e proteja os documentos dos clientes.", href: "/loja/conta", link: "Minha conta" },
     ] },
@@ -54,7 +55,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
   ].filter(item => !item.need || storeCan(membership, item.need));
   return <div className="page-content ob-page ls-help">
-    <div className="ob-hello"><div><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja.</p><h1>Central de ajuda</h1></div></div>
+    <div className="ob-hello"><div><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja.</p><h1>Central de ajuda</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link></div></div>
     <section className="ob-card ls-help-desk" aria-label="Atalhos do balcão"><h2>Atalhos do balcão</h2><div className="ls-help-shortcuts">{desk.map(({ href, label, Icon }) => <Link key={href} href={href} className="ls-help-shortcut"><Icon size={18} aria-hidden="true" />{label}</Link>)}</div></section>
     <form role="search" className="ls-help-search" action="/loja/ajuda">
       <label htmlFor="help-search">Buscar na ajuda</label>
