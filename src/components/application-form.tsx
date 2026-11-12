@@ -574,7 +574,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
               </dl></details>
               <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(maxInstallments, count + 3)])].map((option) => {
-                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
+                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
               })}</div>
               {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
                 ? "A parcela cabe em até 30% da renda informada."

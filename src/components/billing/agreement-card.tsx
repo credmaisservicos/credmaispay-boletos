@@ -53,7 +53,7 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
               <label>Observação<input name="note" maxLength={300} /></label>
               <button className="button-primary !min-h-9" type="submit">Confirmar pagamento</button>
             </form></details>
-            {href && <AsaasBoletoForm kind="agreement_installment" id={item.id} />}
+            {href && <AsaasBoletoForm kind="agreement_installment" id={item.id} reissue />}
             {!href && <><AsaasBoletoForm kind="agreement_installment" id={item.id} /><details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form action={registerAgreementBoleto} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" required /></label>
