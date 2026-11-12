@@ -80,7 +80,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
     </section>
 
     <section className="store-report-section" id="atendimento"><div><h2>Preenchimento no balcão</h2><p>Referência fixa dos últimos 90 dias.</p></div>
-      {!fill ? <ErrorNote retry>Não foi possível consultar o tempo de preenchimento das fichas.</ErrorNote> : <div className="health-grid"><article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de preenchimento</span><strong>{duration(fill.avg_minutes === null ? null : Number(fill.avg_minutes))}</strong><small>Da abertura da ficha ao envio · {fill.form_count} ficha(s) nos últimos 90 dias.</small></article></div>}
+      {!fill ? <ErrorNote retry>Não foi possível consultar o tempo de preenchimento das fichas.</ErrorNote> : <div className="health-grid"><article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de preenchimento</span><strong>{Number(fill.form_count) < 3 ? "Poucos dados" : duration(fill.avg_minutes === null ? null : Number(fill.avg_minutes))}</strong><small>Da abertura da ficha ao envio · {fill.form_count} ficha(s) nos últimos 90 dias.</small></article></div>}
     </section>
 
     <section className="store-report-section" id="segmento"><div><h2>Comparação por segmento</h2><p>{bench?.segment ?? "Segmento da loja"} · ticket e aprovação em 90 dias; motivos de recusa em 6 meses.</p></div>

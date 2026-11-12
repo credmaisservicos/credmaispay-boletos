@@ -43,7 +43,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
       <p className="form-microcopy p-4 pt-0">Sem data reúne registros sem agendamento. Retorno e validade do mesmo orçamento são compromissos separados. Registre o contato ou reagende por aqui; as demais alterações continuam no módulo de origem.</p>
       {error ? <div className="p-4 pt-0"><ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote></div> : <>
         <ul className="agenda-periods p-4 pt-0">{["Atrasado", "Hoje", "Próximo", "Sem data"].map((label) => <li key={label} className={`is-${label === "Atrasado" ? "late" : label === "Hoje" ? "today" : label === "Próximo" ? "next" : "none"}`}><strong>{(result?.items ?? []).filter((item) => agendaPeriodLabel(item.due_on, today) === label).length}</strong><span>{label}</span></li>)}</ul>
-        {!result?.items.length && <p className="p-4 pt-0">Nenhum atendimento em aberto neste filtro.</p>}
+        {!result?.items.length && <div className="empty-state"><p>Nenhum atendimento em aberto neste filtro. Os compromissos aparecem aqui quando você marca um retorno num orçamento ou acompanha uma entrega no pós-venda.</p><div className="inline-actions mt-3"><Link className="button-secondary" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="button-secondary" href="/loja/pos-venda">Abrir pós-venda</Link></div></div>}
         <div className="complete-card-list p-4 pt-0">{result?.items.map(item => {
           const href = agendaSourceHref(item);
           const statuses: Record<string, string> = item.kind === "aftersale" ? AFTERSALE_KINDS : item.kind === "interest" ? INTEREST_STAGES : QUOTATION_STAGES;

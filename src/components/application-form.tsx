@@ -512,7 +512,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
           <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
           <div className="form-field"><label htmlFor="neighborhood">Bairro</label><input id="neighborhood" name="neighborhood" defaultValue={v("neighborhood")} required maxLength={100} /></div>
           <div className="form-field"><label htmlFor="city">Cidade</label><input id="city" name="city" defaultValue={v("city")} required maxLength={100} autoComplete="address-level2" /></div>
-          <div className="form-field"><label htmlFor="state">UF</label><input id="state" name="state" defaultValue={v("state")} onChange={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/[^a-z]/gi, "").toUpperCase(); }} required minLength={2} maxLength={2} pattern="[A-Z]{2}" autoComplete="address-level1" placeholder="SP" /></div>
+          <div className="form-field"><label htmlFor="state">UF</label><select id="state" name="state" defaultValue={v("state")} required autoComplete="address-level1"><option value="">UF</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></div>
         </div>
       </section>
       <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => continueStep(0)}>Continuar para proposta <ArrowRight size={16} /></button></div>
@@ -633,17 +633,19 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     {message && <div className="form-error" role="alert" ref={errorRef}>{message}</div>}
     <div className="form-submit-row">
       {busy
-        ? <button type="button" className="button-secondary" disabled><ArrowLeft size={15} /> Voltar</button>
-        : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Voltar</Link>}
+        ? <button type="button" className="button-secondary" disabled><ArrowLeft size={15} /> Sair</button>
+        : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Sair</Link>}
       <div className="submit-action">
         {progress && <span className="upload-progress" role="status"><LoaderCircle size={14} className="spin" />{progress}</span>}
-        {/* One primary action on screen: the step's "Continuar" until the review step. */}
-        <button className={busy || (reviewReady && activeStep === 3) ? "button-primary" : "button-secondary"} type="submit" disabled={busy}>{busy ? "Enviando…" : reviewReady && activeStep === 3 ? "Confirmar e enviar para análise" : "Revisar antes de enviar"}<ArrowRight size={15} /></button>
+        {/* One primary action on screen: each step has its own "Continuar"; sending appears on the review step. */}
+        {(busy || activeStep === 3) && <button className={busy || reviewReady ? "button-primary" : "button-secondary"} type="submit" disabled={busy}>{busy ? "Enviando…" : reviewReady && activeStep === 3 ? "Confirmar e enviar para análise" : "Revisar antes de enviar"}<ArrowRight size={15} /></button>}
       </div>
     </div>
     <p className="privacy-note"><ShieldCheck size={14} /> Os documentos ficam em armazenamento privado e só podem ser acessados pela loja responsável e pela equipe autorizada.</p>
   </form>;
 }
+
+const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 
 const OCCUPATIONS = ["Assalariado(a) CLT", "Autônomo(a)", "Aposentado(a)", "Pensionista", "Servidor(a) público(a)", "Empresário(a)", "MEI", "Comerciante", "Vendedor(a)", "Motorista", "Professor(a)", "Enfermeiro(a)", "Pedreiro", "Eletricista", "Diarista", "Cozinheiro(a)", "Estudante", "Do lar"];
 const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com.br", "yahoo.com", "icloud.com", "live.com", "bol.com.br", "uol.com.br"];

@@ -309,3 +309,17 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
   .store-shell .is-list-first > .segment-tiles .segment-tile { flex: none; min-height: 44px; padding: 8px 14px; border-radius: 999px; animation: none; }
   .store-shell .is-list-first > .segment-tiles .segment-tile strong { font-size: 14px; }
 }
+
+/* Store home on phones: the "A receber" card already links to Recebimentos, so the payout block below would repeat it;
+   CPF lookup moves up as a shortcut and the bottom lookup panel steps aside. */
+@media (max-width: 640px) {
+  .store-shell .store-payout-overview { display: none; }
+  .store-shell .store-dashboard-tools > :first-child:not(details) { display: none; }
+}
+@media (min-width: 641px) { .store-shell .store-dashboard-cpf { display: none; } }
+
+/* Phones: the topbar bell, account button and sub-tabs keep 44px touch targets. */
+@media (max-width: 640px) {
+  html:root .store-shell .topbar-actions :is(.notification-button, .store-account-button) { min-width: 44px; min-height: 44px; height: 44px; }
+  .store-shell .module-tabs a { height: 44px; }
+}

@@ -1,7 +1,7 @@
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, ShoppingBag } from "lucide-react";
+import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Search, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
@@ -202,7 +202,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-home store-dashboard">
     <header className="page-heading store-home-heading">
       <div><h1>{greeting}<small>{storeName}</small></h1><p className="store-dashboard-updated"><Clock3 size={14} aria-hidden /> Dados consultados em <time dateTime={consultedAt}>{formatDateTime(consultedAt)}</time></p></div>
-      <div className="inline-actions store-dashboard-actions">{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} aria-hidden /> Nova solicitação</Link>}<Link className="button-secondary" href="/loja/simulador"><Calculator size={18} aria-hidden /> Simular parcelas</Link></div>
+      <div className="inline-actions store-dashboard-actions">{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} aria-hidden /> Nova solicitação</Link>}<Link className="button-secondary" href="/loja/simulador"><Calculator size={18} aria-hidden /> Simular parcelas</Link>{canSell && <Link className="button-secondary store-dashboard-cpf" href="/loja/consulta"><Search size={18} aria-hidden /> Consultar CPF</Link>}</div>
     </header>
 
     <section id="resumo" className="store-dashboard-section" aria-labelledby="store-today">
