@@ -63,9 +63,9 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
     </section>
     <section className="ob-card ob-dark lv-sticky" aria-live="polite">
       <div className="ob-head"><div><h2>Parcelas possíveis</h2><p>Estimativa. A CredMaisPay pode aprovar condições diferentes.</p></div></div>
-      {shown ? <div className="lv-result"><span className="ob-label">{shown.count}x de</span><strong className="lv-big">{money.format(shown.installmentCents / 100)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small></div>
+      {shown ? <div className="lv-result"><span className="ob-label">{shown.count}x de</span><strong className="lv-big om-rise" key={`${shown.count}-${shown.installmentCents}`}>{money.format(shown.installmentCents / 100)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small></div>
         : <p className="ob-quiet">Informe o valor da venda para ver as parcelas.</p>}
-      {valid && <ul className="lv-options" aria-label="Opções de parcelamento">{table.map((row) => <li key={row.count}><b>{row.count}x</b><span>{money.format(row.installmentCents / 100)}<small>{unit}</small></span>
+      {valid && <ul className="lv-options om-stagger" key={frequency} aria-label="Opções de parcelamento">{table.map((row) => <li key={row.count} className={shown?.count === row.count ? "is-on" : undefined}><b>{row.count}x</b><span>{money.format(row.installmentCents / 100)}<small>{unit}</small><i className="lv-opt-bar om-grow" aria-hidden="true" style={{ width: `${Math.round(row.installmentCents / Math.max(1, table[0].installmentCents) * 100)}%` }} /></span>
         <button type="button" className="ob-chip" aria-pressed={shown?.count === row.count} onClick={() => setPick(row.count)}>{shown?.count === row.count ? "Mostrando" : "Ver"}</button>
         <Link href={prefill(row.count)} aria-label={`Abrir solicitação em ${row.count} parcelas`}>Usar</Link></li>)}</ul>}
       {valid && <a className="ob-white-btn" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Mandar ao cliente</a>}

@@ -139,13 +139,13 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const countOf = (key: string) => filtered.filter((row) => inGroup(GROUPS.find((entry) => entry.key === key)!, row)).length;
   const yourTurn = countOf("acao");
   return <div className="page-content store-list-page is-list-first ob-page lv-page">
-    <div className="ob-hello om-rise">
-      <div><p>Vendas</p><h1>Solicitações</h1></div>
+    <div className="ob-hello">
+      <div><p>{yourTurn ? `${yourTurn} na sua vez` : "Nada na sua vez"} · {waitingCount ? `${waitingCount} cliente(s) esperando na loja` : "ninguém esperando na loja"}</p><h1>Solicitações</h1></div>
       <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={15} aria-hidden /></span> Nova solicitação</Link>}</div>
     </div>
-    <nav className="lv-funnel" aria-label="Etapas das solicitações">
+    <nav className="lv-funnel om-stagger" aria-label="Etapas das solicitações">
       <IntentLink href={hrefFor("acao")} className="ob-card ob-dark" aria-current={group.key === "acao" ? "true" : undefined}><div className="ob-head"><h2>Sua vez</h2>{yourTurn > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={yourTurn} /></strong><p className="ob-quiet">{yourTurn ? "Aprovadas para vender ou com pedido de informação" : "Nada esperando por você agora"}</p></IntentLink>
-      {(["andamento", "vendidas", "rascunhos"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-card" aria-current={group.key === key ? "true" : undefined}><div className="ob-head"><h2>{item.label}</h2></div><strong className="lv-num">{countOf(key)}</strong></IntentLink>; })}
+      {(["andamento", "vendidas", "rascunhos"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-card" aria-current={group.key === key ? "true" : undefined}><div className="ob-head"><h2>{item.label}</h2></div><strong className="lv-num"><CountUp value={countOf(key)} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${filtered.length ? Math.round(countOf(key) / filtered.length * 100) : 0}%` }} /></span></IntentLink>; })}
     </nav>
     <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>
     <section className="panel">

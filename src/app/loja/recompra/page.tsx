@@ -3,6 +3,7 @@ import { MessageCircle, Search, Sparkles } from "lucide-react";
 import "./recompra.css";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
 import { requireStoreCan } from "@/lib/store/context";
@@ -30,11 +31,11 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, filtro: status, ordem: order, pagina: String(next) })}`;
   const paidOff = all.filter((row) => row.paid >= row.total).length;
   return <div className="page-content store-list-page ob-page rc-page">
-    <header className="ob-hello"><div><p>Vendas · clientes sem atraso e com metade das parcelas paga</p><h1>Prontos para nova compra</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link><Link className="ob-btn is-dark" href="/loja/solicitacoes/nova"><span className="ob-btn-icon"><Sparkles size={14} aria-hidden /></span> Nova solicitação</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Vendas · Nova compra</p><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com metade das parcelas paga, com a oferta pronta para mandar no WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link><Link className="ob-btn is-dark" href="/loja/solicitacoes/nova"><span className="ob-btn-icon"><Sparkles size={14} aria-hidden /></span> Nova solicitação</Link></div></header>
     <div className="ob-grid rc-kpis om-stagger">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>Oportunidades</h2><span className="ob-quiet"><span className="om-live" aria-hidden /> hoje</span></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={all.length} />}</strong><small>cliente(s) prontos para voltar</small></div></div></section>
       <section className="ob-card"><div className="ob-head"><h2>Quitaram tudo</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={paidOff} />}</strong><small>os que mais aceitam uma nova compra</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Ainda em aberto</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={all.reduce((sum, row) => sum + row.open_cents, 0)} format="brl" />}</strong><small>nos carnês desses clientes</small></div></div></section>
+      <section className="ob-card"><div className="ob-head"><h2>Ainda em aberto</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))}</strong><small>nos carnês desses clientes</small></div></div></section>
     </div>
     <form method="get" className="rc-filters">
       <label className="ob-search" htmlFor="rc-q"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><input id="rc-q" name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone…" /><button className="ob-chip is-on" type="submit">Buscar</button></label>
@@ -45,11 +46,16 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
     {!error && <p className="store-result-summary" role="status">{filtered.length} cliente(s) no filtro, de {all.length} retornado(s). O serviço retorna até 300 candidatos por vez.</p>}
     {error && <ErrorNote retry>Não foi possível consultar os clientes elegíveis.</ErrorNote>}
     {offersError && <ErrorNote retry>As ofertas de crédito não puderam ser conferidas. Nenhuma oferta foi presumida.</ErrorNote>}
-    {!error && !rows.length && <div className="empty-state"><Sparkles size={22} aria-hidden /><p>{q || status ? "Nenhum cliente corresponde aos filtros." : "Ainda não há clientes elegíveis. Quando um cliente pagar metade do carnê sem atraso, ele aparece aqui com a mensagem pronta."}</p><Link className="button-secondary" href={q || status ? "/loja/recompra" : "/loja/clientes"}>{q || status ? "Limpar filtros" : "Ver clientes"}</Link></div>}
-    {!error && rows.length > 0 && <ul className="rc-grid">{rows.map(row => {
+    {!error && !rows.length && <section className="ob-card rc-empty">{q || status
+      ? <EmptyGuide title="Nenhum cliente neste filtro" text="Tente outro nome ou mostre todos os elegíveis." guide="nova-compra"><Link className="ob-btn is-dark" href="/loja/recompra">Limpar filtros</Link></EmptyGuide>
+      : <><div className="rc-ghost" aria-hidden><span /><i /><span /></div><EmptyGuide title="Os cupons aparecem aqui" text="Quando um cliente pagar metade do carnê sem atraso, ele vira um cupom com a mensagem de nova compra pronta para o WhatsApp." guide="nova-compra" steps={[
+        { label: "Veja quem já é cliente recorrente", hint: "Duas compras ou mais na loja", href: "/loja/clientes?filtro=recorrentes" },
+        { label: "Faça o pós-venda das compras recentes", hint: "Cliente bem atendido volta a comprar", href: "/loja/pos-venda" },
+      ]} /></>}</section>}
+    {!error && rows.length > 0 && <ul className="rc-grid om-stagger">{rows.map(row => {
       const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
       const message = `Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Obrigado por pagar seu crediário em dia! Temos novidades na loja. Quer conhecer as opções de compra no carnê? Uma nova proposta depende de análise.`;
-      return <li key={row.customer_id} className="ob-card rc-coupon">
+      return <li key={row.customer_id} className="ob-card rc-coupon om-lift">
         <div className="rc-top"><div><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} compra(s) · última em {formatDateTime(row.last_sale_at)}</small></div><span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${percentage}% pago`}</span></div>
         <PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} />
         <div className="rc-tear" aria-hidden />

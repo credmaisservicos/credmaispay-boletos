@@ -4,6 +4,7 @@ import { requireStore } from "@/lib/store/context";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { loadApprovalValidity } from "@/lib/queries/applications";
 import { TvClock } from "./tv-clock";
+import { CountUp } from "@/components/operator/count-up";
 
 /** Store TV panel: sales of the day and month, analysis queue, approvals waiting and the month goal (refreshes every minute). */
 export default async function StoreTvPage() {
@@ -26,16 +27,17 @@ export default async function StoreTvPage() {
   const tiles = [
     { label: "Vendido hoje", value: formatCents(Number(sales.data?.amount_cents ?? 0)), note: `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
     { label: "Vendido no mês", value: formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
-    { label: "Em análise", value: String(waiting.count ?? 0), note: "solicitações na fila da CredMaisPay" },
-    { label: "Aprovadas para concluir", value: String(approvedCount), note: "o cliente pode fechar a compra" },
+    { label: "Em análise", value: String(waiting.count ?? 0), count: waiting.count ?? 0, note: "solicitações na fila da CredMaisPay" },
+    { label: "Aprovadas para concluir", value: String(approvedCount), count: approvedCount, note: "o cliente pode fechar a compra" },
     ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];
   return <div className="ls-tv">
     <AutoRefresh seconds={60} />
-    <header className="ls-tv-head"><div><h1>{storeName}</h1><p><span className="ls-tv-dot" aria-hidden="true" />ao vivo · atualiza a cada minuto</p></div><TvClock /></header>
-    <div className="ls-tv-grid">{tiles.map((tile) => <article key={tile.label} className={`ls-tv-tile${tile.main ? " is-main" : ""}`}>
-      <span>{tile.label}</span><strong>{tile.value}</strong>
-      {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i style={{ width: `${tile.bar}%` }} /></div>}
+    <header className="ls-tv-head om-rise"><div><h1>{storeName}</h1><p><span className="om-live ls-tv-live" aria-hidden="true" />ao vivo · atualiza a cada minuto</p></div><TvClock /></header>
+    {approvedCount > 0 && <div className="om-ticker ls-tv-ticker" role="status"><div><span>{approvedCount} aprovação(ões) aguardando a conclusão da venda</span><span>{waiting.count ?? 0} solicitação(ões) em análise na CredMaisPay</span><span>Chame o cliente aprovado e conclua a venda antes da validade</span></div></div>}
+    <div className="ls-tv-grid om-stagger">{tiles.map((tile) => <article key={tile.label} className={`ls-tv-tile${tile.main ? " is-main" : ""}`}>
+      <span>{tile.label}</span><strong>{"count" in tile && typeof tile.count === "number" ? <CountUp value={tile.count} /> : tile.value}</strong>
+      {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i className="om-grow" style={{ width: `${tile.bar}%` }} /></div>}
       <small>{tile.note}</small>
     </article>)}</div>
   </div>;

@@ -32,10 +32,10 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
     {!preview && row.status === "processando" && <BureauPoller ids={[row.id]} />}
-    <div className="ob-hello om-rise"><div><p>Consulta de crédito · {formatDateTime(row.created_at)}</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
+    <div className="ob-hello"><div><p>Consulta de crédito · {formatDateTime(row.created_at)}</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
       <p>{row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
-      <div className="inline-actions ob-acts"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && storeCan(membership, "consultas") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
-        {row.status === "concluido" && row.provider_id && <a className="button-primary" href={`/api/consultas/${row.id}/pdf`}><Download size={14} /> Baixar PDF</a>}</div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="ob-btn" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && storeCan(membership, "consultas") && <Link className="ob-btn" href="/loja/consultas">Nova consulta</Link>}
+        {row.status === "concluido" && row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={14} aria-hidden /> Baixar PDF</a>}</div>
     </div>
     {namesError && <ErrorNote retry>Os nomes dos itens não puderam ser carregados. Os códigos originais estão sendo exibidos.</ErrorNote>}
     {query.erro === "limite" && <div className="form-error mb-4" role="alert">O birô está ocupado. Confira o custo e os estornos registrados no resumo antes de tentar uma nova consulta.</div>}
@@ -48,6 +48,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
       {row.status === "processando" && <p className="mt-2 text-[12px] text-muted">{preview ? "Demonstração de uma consulta em processamento. Nenhum birô será consultado." : "Consultando os birôs. Alguns itens levam até 2 minutos; esta página atualiza sozinha."}</p>}
       {row.status === "erro" && <p className="mt-2 text-[12px] text-muted">A consulta falhou. O resumo informa o estorno já registrado no saldo. Se houver diferença no valor esperado, <Link className="button-secondary" href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p>}
     </section>
+    {row.status === "processando" && <section className="ob-card lv-loading" aria-label="Resultado em preparo"><div className="ob-head"><h2>Resultado</h2><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> consultando</span></div>{row.items.map((code: string) => <div key={code} className="lv-loading-row"><span>{nameOf[code] ?? code}</span><i className="om-shimmer" aria-hidden="true" /></div>)}</section>}
     {row.status === "concluido" && <BureauResultView results={row.results} names={nameOf} />}
     <p className="mt-3 text-[11px] text-muted">Informação de apoio. A decisão de crédito do crediário CredMaisPay continua com o analista.</p>
   </div>;

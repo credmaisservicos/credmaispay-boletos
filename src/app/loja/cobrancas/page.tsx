@@ -3,6 +3,7 @@ import { MessageCircle, Phone } from "lucide-react";
 import "./cobrancas.css";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
@@ -21,12 +22,22 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
   const total = Number(rows[0]?.total_count ?? 0);
   const page = Math.min(requested, Math.max(1, Math.ceil(total / PAGE)));
   return <div className="page-content store-list-page ob-page cb-page">
-    <header className="ob-hello"><div><p>Acompanhamento</p><h1>Clientes em atraso</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Abrir em Clientes</Link></div></header>
-    <section className="ob-card cb-hero om-rise"><div className="ob-head"><h2>Precisam de atenção</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{total ? "cliente(s) com parcela vencida" : "ninguém em atraso agora"}</small></div></div>
+    <header className="ob-hello om-rise"><div><p>Acompanhamento · Carteira</p><h1>Clientes em atraso</h1><p>Quem tem parcela vencida, com a mensagem pronta para orientar o pagamento pelo WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Abrir em Clientes</Link></div></header>
+    <div className="cb-layout">
+    <aside className="cb-rail">
+    <section className="ob-card cb-hero om-rise"><div className="ob-head"><h2>{total > 0 && <span className="cb-dot om-breathe" aria-hidden />} Precisam de atenção</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{total ? "cliente(s) com parcela vencida" : "ninguém em atraso agora"}</small></div></div>
       <p className="ob-quiet">Quem cobra é a CredMaisPay. Sua loja só orienta: lembre o cliente de pagar pelo app do cliente ou de pedir um acordo, sem enviar boletos próprios.</p></section>
+    <section className="ob-card om-rise" aria-labelledby="cb-how"><h2 id="cb-how">Como orientar sem cobrar</h2>
+      <ol className="cb-steps"><li><b>1</b><span>Mande a mensagem pronta pelo WhatsApp: ela lembra a parcela sem citar valores.</span></li><li><b>2</b><span>Explique que o pagamento é pelo app do cliente CredMaisPay, por Pix ou boleto.</span></li><li><b>3</b><span>Se o cliente não consegue pagar, ele pede um acordo pelo próprio app.</span></li></ol>
+      <Link className="ob-chip" href="/loja/tutorial/cobrancas-da-carteira">Guia: cobranças da carteira</Link></section>
+    </aside>
+    <div className="cb-main-col">
     {error && <ErrorNote retry>Não foi possível carregar os clientes em atraso. Tente novamente.</ErrorNote>}
-    {!error && rows.length === 0 && <div className="empty-state"><p>Nenhum cliente com parcela em atraso. Quando alguém atrasar, aparece aqui com um botão para orientar pelo WhatsApp.</p><Link className="button-secondary mt-3" href="/loja/clientes">Ver todos os clientes</Link></div>}
-    {rows.length > 0 && <ul className="ob-card cb-list">{rows.map((customer) => {
+    {!error && rows.length === 0 && <section className="ob-card"><EmptyGuide title="Ninguém em atraso agora" text="Quando um cliente atrasar uma parcela, ele aparece aqui com o botão para orientar pelo WhatsApp e ligar." guide="cobrancas-da-carteira" steps={[
+      { label: "Confira quem paga em dia", hint: "Clientes recorrentes são os melhores para uma nova compra", href: "/loja/clientes?filtro=recorrentes" },
+      { label: "Veja a saúde da carteira", hint: "Atraso, recebimentos e tendência por mês", href: "/loja/relatorios" },
+    ]}><Link className="ob-btn" href="/loja/clientes">Ver todos os clientes</Link></EmptyGuide></section>}
+    {rows.length > 0 && <ul className="ob-card cb-list om-stagger">{rows.map((customer) => {
       const phone = storeContactPhone(customer.phone), first = customer.full_name.split(" ")[0];
       const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${first}! Aqui é da ${storeName}. Notamos uma parcela em aberto no seu crediário. Você pode pagar pelo app do cliente CredMaisPay ou pedir um acordo por lá. Qualquer dúvida, estamos aqui.`)}` : null;
       return <li key={customer.id}>
@@ -39,5 +50,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
       </li>;
     })}</ul>}
     {!error && <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => `/loja/cobrancas?pagina=${n}`} label="Páginas de clientes em atraso" />}
+    </div>
+    </div>
   </div>;
 }

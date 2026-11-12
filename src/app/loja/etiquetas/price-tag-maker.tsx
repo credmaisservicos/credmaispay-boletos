@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Printer } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Printer } from "lucide-react";
 import { calculateInstallmentTerms, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -26,10 +27,10 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
   const draft: Tag = { name: name.trim(), priceCents: parseMoneyCents(price), entryCents: parseMoneyCents(entry), count: Number(count), frequency };
   const draftTerms = draft.name && draft.priceCents > 0 && draft.entryCents >= 0 && draft.entryCents < draft.priceCents ? terms(draft) : null;
   return <div className="tg-split">
-    <section className="ob-card no-print tg-form">
-      <div className="ob-head"><div><h2>1. Escolha o produto</h2><p>Produtos salvos: até 100 ativos, por nome. Itens fora das condições atuais precisam ser preenchidos manualmente.</p></div></div>
+    <section className="ob-card no-print tg-form om-rise">
+      <div className="ob-head"><div><h2><span className="tg-step" aria-hidden>1</span> Escolha o produto</h2><p>Produtos salvos: até 100 ativos, por nome. Itens fora das condições atuais precisam ser preenchidos manualmente.</p></div></div>
       {products.length > 0 && <div className="form-field"><label htmlFor="tag-product">Usar produto salvo</label><select id="tag-product" defaultValue="" disabled={tags.length >= 24} onChange={event => { if (!event.target.value) return; const product = products[Number(event.target.value)]; if (product && add({ name: product.name, priceCents: product.price_cents, entryCents: product.entry_cents, count: product.installment_count, frequency: product.payment_frequency as PaymentFrequency })) event.target.value = ""; }}><option value="">Escolha para adicionar…</option>{products.map((product, index) => <option key={product.name + index} value={index}>{product.name}</option>)}</select></div>}
-      <div className="ob-head"><h2>2. Ou preencha à mão</h2></div>
+      <div className="ob-head"><h2><span className="tg-step" aria-hidden>2</span> Ou preencha à mão</h2></div>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="tag-name">Produto</label><input id="tag-name" value={name} onChange={event => setName(event.target.value)} maxLength={60} placeholder="Ex.: Óculos completo" /></div>
         <div className="form-field"><label htmlFor="tag-price">Preço à vista (R$)</label><input id="tag-price" value={price} onChange={event => setPrice(event.target.value)} inputMode="decimal" /></div>
@@ -39,15 +40,19 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="inline-actions"><button className="ob-btn is-dark" type="button" disabled={tags.length >= 24} onClick={() => { if (add({ ...draft, name: draft.name })) { setName(""); setPrice(""); } }}>Adicionar etiqueta</button><label className="cancel-confirm"><input type="checkbox" checked={big} onChange={event => setBig(event.target.checked)} />Cartaz grande (1 por folha)</label></div>
-      {draftTerms && <div className="tg-draft" aria-live="polite"><small>Prévia desta etiqueta</small><strong>{draft.count}x{UNIT[draft.frequency]} de {money(draftTerms.installmentCents)}</strong><span>à vista {money(draft.priceCents)}</span></div>}
+      {draftTerms && <div className="tg-draft om-rise" aria-live="polite"><small>Prévia desta etiqueta</small><strong>{draft.count}x{UNIT[draft.frequency]} de {money(draftTerms.installmentCents)}</strong><span>à vista {money(draft.priceCents)}</span></div>}
     </section>
-    <section className="ob-card tg-sheet">
-      <div className="ob-head no-print"><div><h2>3. Confira e imprima</h2><p role="status">{tags.length} de 24 etiquetas preparadas. Esta lista fica somente nesta tela; imprimir não salva no cadastro.</p></div>
+    <section className="ob-card tg-sheet om-rise">
+      <div className="ob-head no-print"><div><h2><span className="tg-step" aria-hidden>3</span> Confira e imprima</h2><p role="status">{tags.length} de 24 etiquetas preparadas. Esta lista fica somente nesta tela; imprimir não salva no cadastro.</p></div>
         {tags.length > 0 && <button className="ob-btn is-dark" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden />Imprimir {tags.length}</button>}</div>
-      {!tags.length && <p className="ob-ghost no-print">Adicione um produto para ver as etiquetas aqui antes de imprimir.</p>}
+      {!tags.length && <div className="tg-empty no-print">
+        <div className="tg-ghosts om-stagger" aria-hidden>{[0, 1, 2].map(index => <span key={index}><i /><i /><b /><i /></span>)}</div>
+        <p className="ob-quiet">A folha aparece aqui: cada etiqueta mostra a parcela em destaque, o preço à vista e o total a prazo. Escolha um produto salvo ou preencha à mão.</p>
+        <Link className="ob-chip" href="/loja/tutorial/etiquetas"><BookOpen size={14} aria-hidden /> Guia: etiquetas e cartazes</Link>
+      </div>}
       <div className={big ? "price-posters" : "price-tags"}>{tags.map((tag, index) => {
         const result = terms(tag);
-        return <article key={index} className={big ? "price-poster" : "price-tag"}><span className="price-tag-store">{storeName}</span><strong className="price-tag-name">{tag.name}</strong>{result ? <><span className="price-tag-installments">{tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de</span><span className="price-tag-value">{money(result.installmentCents)}</span><span className="price-tag-cash">no carnê · à vista {money(tag.priceCents)} · total a prazo {money(result.totalCents + tag.entryCents)}</span></> : <span>Confira os valores</span>}<span className="price-tag-foot">Crediário CredMaisPay · sujeito a análise</span><button className="button-secondary no-print" type="button" aria-label={`Remover etiqueta ${index + 1}: ${tag.name}`} onClick={() => setTags(current => current.filter((_, position) => position !== index))}>Remover etiqueta</button></article>;
+        return <article key={index} className={`${big ? "price-poster" : "price-tag"} om-rise`}><span className="price-tag-store">{storeName}</span><strong className="price-tag-name">{tag.name}</strong>{result ? <><span className="price-tag-installments">{tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de</span><span className="price-tag-value">{money(result.installmentCents)}</span><span className="price-tag-cash">no carnê · à vista {money(tag.priceCents)} · total a prazo {money(result.totalCents + tag.entryCents)}</span></> : <span>Confira os valores</span>}<span className="price-tag-foot">Crediário CredMaisPay · sujeito a análise</span><button className="button-secondary no-print" type="button" aria-label={`Remover etiqueta ${index + 1}: ${tag.name}`} onClick={() => setTags(current => current.filter((_, position) => position !== index))}>Remover etiqueta</button></article>;
       })}</div>
       {tags.length > 0 && <details className="no-print"><summary className="disclosure-button">Limpar todas as etiquetas</summary><div className="complete-editor mt-3"><p>Remove as etiquetas preparadas nesta tela. Os produtos cadastrados são preservados.</p><button className="button-secondary" type="button" onClick={() => { setTags([]); setError(""); }}>Confirmar: limpar lista de etiquetas</button></div></details>}
     </section>

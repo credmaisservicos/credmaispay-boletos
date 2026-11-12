@@ -27,29 +27,33 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   ];
 
   const sellers = [...(cash?.sellers ?? [])].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents) || sellerName(a.name).localeCompare(sellerName(b.name), "pt-BR"));
+  const maxRow = Math.max(1, ...rows.map((row) => Number(row.amount_cents)));
+  const maxSeller = Math.max(1, ...sellers.map((row) => Number(row.amount_cents)));
   return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
-    <header className="ob-hello"><div><p>Financeiro · {formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}</p><h1>Movimento do dia</h1></div>
+    <header className="ob-hello om-rise"><div><p>Financeiro · {formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}</p><h1>{isToday && <span className="om-live cx-live" aria-hidden />}Movimento do dia</h1><p>Vendas, pagamentos, cancelamentos e antecipações de um dia, para conferir com o caixa e o banco.</p></div>
       <div className="ob-acts no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}</div></header>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
-    <section className="panel no-print" aria-label="Escolher dia do caixa">
+    <section className="ob-card cx-picker no-print om-rise" aria-label="Escolher dia do caixa">
       <h2 className="screen-reader-only">Dia consultado</h2>
       <div className="cash-day-bar">
         <Link className="icon-action" href={`/loja/caixa?dia=${shiftDay(day, -1)}`} aria-label="Dia anterior" title="Dia anterior"><ChevronLeft size={17} aria-hidden /></Link>
         <form className="search-form" method="get" action="/loja/caixa"><label className="store-filter-field" htmlFor="cash-day"><span className="screen-reader-only">Dia (horário de Brasília)</span><input id="cash-day" name="dia" type="date" required defaultValue={day} max={todayInBrazil()} /></label><button className="button-secondary" type="submit">Consultar</button></form>
         {!isToday && <Link className="icon-action" href={`/loja/caixa?dia=${shiftDay(day, 1)}`} aria-label="Próximo dia" title="Próximo dia"><ChevronRight size={17} aria-hidden /></Link>}
-        <nav className="chip-row" aria-label="Atalhos de dia">
-          {day !== shiftDay(todayInBrazil(), -1) && <Link className="filter-chip" href={`/loja/caixa?dia=${shiftDay(todayInBrazil(), -1)}`}>Ontem</Link>}
-          {!isToday && <Link className="filter-chip" href="/loja/caixa">Hoje</Link>}
+        <nav className="ob-chips" aria-label="Atalhos de dia">
+          {day !== shiftDay(todayInBrazil(), -1) && <Link className="ob-chip" href={`/loja/caixa?dia=${shiftDay(todayInBrazil(), -1)}`}>Ontem</Link>}
+          {!isToday && <Link className="ob-chip" href="/loja/caixa">Hoje</Link>}
         </nav>
       </div>
     </section>
     {(error || !cash) && <ErrorNote retry>Não foi possível calcular o caixa deste dia. Exportação e impressão ficam disponíveis quando os valores carregarem.</ErrorNote>}
     {!error && cash && <>
-      <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Antecipações</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
+      <nav className="ob-chips no-print" aria-label="Seções do caixa"><Link className="ob-chip" href="#recebimentos">Recebimentos</Link><Link className="ob-chip" href="#repasses">Antecipações</Link><Link className="ob-chip" href="#vendedores">Vendedores</Link></nav>
+      <div className="cx-desk">
+      <div className="cx-main">
       <section className="ob-card cx-total om-rise" aria-label="Total recebido no dia"><h2>Pago pelos clientes à CredMaisPay</h2><strong className="cx-big">{formatCents(received.amount_cents)}</strong><p>{received.count} pagamento(s) em {formatDay(day)}. Extrato abaixo, em ordem de leitura do caixa.</p></section>
-      <section className="cash-slip" aria-label="Resumo do dia">
+      <section className="cash-slip cx-slip om-rise" aria-label="Resumo do dia">
         <header><strong>Caixa do crediário</strong><span>{formatDay(day)}{isToday ? " · parcial" : ""}</span></header>
-        <dl>
+        <dl className="om-stagger">
           <div><dt><ShoppingBag size={14} aria-hidden /> Vendas ({cash.sales.count})</dt><dd>{formatCents(Number(cash.sales.amount_cents))}</dd></div>
           <div className="is-sub"><dt>Entradas previstas</dt><dd>{formatCents(Number(cash.sales.entry_cents))}</dd></div>
           <div><dt><Wallet size={14} aria-hidden /> Pago pelos clientes à CredMaisPay ({received.count})</dt><dd>{formatCents(received.amount_cents)}</dd></div>
@@ -59,18 +63,21 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         </dl>
       </section>
       <p className="page-footnote">Recebimentos são pagamentos dos clientes registrados pela CredMaisPay; antecipações são os valores líquidos da loja. Nenhum dos dois é o dinheiro do caixa físico.{isToday && " Os números de hoje ainda podem mudar."}</p>
+      </div>
 
-      <section className="panel" id="recebimentos">
-        <div className="panel-header"><div><h2>Recebimentos por forma</h2><p>Pagamentos dos clientes registrados neste dia. A baixa manual é o pagamento que a CredMaisPay registrou à mão, fora do banco.</p></div></div>
-        {rows.length === 0 ? <p className="empty-state">Nenhum recebimento registrado em {formatDay(day)}.</p> : <><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards">
-          <thead><tr><th>Tipo</th><th>Forma</th><th>Quantidade</th><th>Valor</th></tr></thead>
-          <tbody>{rows.map((row) => <tr key={row.key}><td data-label="Tipo">{row.kind}</td><td data-label="Forma">{row.method ?? "Sem forma registrada"}</td><td data-label="Quantidade">{row.count}</td><td data-label="Valor">{formatCents(Number(row.amount_cents))}</td></tr>)}</tbody>
-        </table></div><p className="store-result-summary">Total recebido: <strong>{formatCents(received.amount_cents)}</strong> · {received.count} pagamento(s).</p></>}
+      <div className="cx-side">
+      <section className="ob-card om-rise" id="recebimentos">
+        <div className="ob-head"><div><h2>Recebimentos por forma</h2><p>Pagamentos dos clientes registrados neste dia. A baixa manual é o pagamento que a CredMaisPay registrou à mão, fora do banco.</p></div></div>
+        {rows.length === 0 ? <p className="ob-ghost">Nenhum recebimento registrado em {formatDay(day)}. Pix, boleto e baixas do dia aparecem aqui por forma.</p> : <><ul className="cx-bars om-stagger" aria-label="Recebimentos por tipo e forma">{rows.map((row) => <li key={row.key}>
+          <span className="cx-bar-top"><span>{row.kind} · {row.method ?? "Sem forma registrada"}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
+          <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxRow * 100)}%` }} /></span>
+          <small>{row.count} pagamento(s)</small>
+        </li>)}</ul><p className="store-result-summary">Total recebido: <strong>{formatCents(received.amount_cents)}</strong> · {received.count} pagamento(s).</p></>}
       </section>
 
-      <section className="panel" id="repasses">
-        <div className="panel-header"><div><h2>Antecipações para a loja</h2><p>Valor líquido, já descontada a comissão da CredMaisPay.</p></div></div>
-        <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards">
+      <section className="ob-card om-rise" id="repasses">
+        <div className="ob-head"><div><h2>Antecipações para a loja</h2><p>Valor líquido, já descontada a comissão da CredMaisPay.</p></div></div>
+        <div className="overflow-x-auto"><table className="data-table store-cards">
           <thead><tr><th>Situação</th><th>Quantidade</th><th>Valor</th></tr></thead>
           <tbody>
             <tr><td data-label="Situação">Gerados no dia</td><td data-label="Quantidade">{cash.payouts_created.count}</td><td data-label="Valor">{formatCents(Number(cash.payouts_created.amount_cents))}</td></tr>
@@ -80,14 +87,17 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/repasses?de=${day}&ate=${day}`}>Ver gerados neste dia</Link><Link className="button-secondary" href="/loja/repasses?filtro=concluidos">Ver todos os concluídos</Link></div>
       </section>
 
-      <section className="panel" id="vendedores">
-        <div className="panel-header"><div><h2>Vendas por vendedor</h2><p>Por quem cadastrou a solicitação, como em Desempenho por vendedor.</p></div></div>
-        {sellers.length === 0 ? <p className="empty-state">Nenhuma venda registrada em {formatDay(day)}. Consulte outro dia no seletor acima.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards">
-          <thead><tr><th>Vendedor</th><th>Vendas</th><th>Valor</th></tr></thead>
-          <tbody>{sellers.map((row, index) => <tr key={`${row.name}-${index}`}><td data-label="Vendedor">{sellerName(row.name)}</td><td data-label="Vendas">{row.count}</td><td data-label="Valor vendido">{formatCents(Number(row.amount_cents))}</td></tr>)}</tbody>
-        </table></div>}
+      <section className="ob-card om-rise" id="vendedores">
+        <div className="ob-head"><div><h2>Vendas por vendedor</h2><p>Por quem cadastrou a solicitação, como em Desempenho por vendedor.</p></div></div>
+        {sellers.length === 0 ? <p className="ob-ghost">Nenhuma venda registrada em {formatDay(day)}. Consulte outro dia no seletor acima.</p> : <ol className="cx-bars om-stagger" aria-label="Vendas por vendedor">{sellers.map((row, index) => <li key={`${row.name}-${index}`}>
+          <span className="cx-bar-top"><span>{sellerName(row.name)}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
+          <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxSeller * 100)}%` }} /></span>
+          <small>{row.count} venda(s)</small>
+        </li>)}</ol>}
         {membership.role === "store_admin" && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href="/loja/desempenho">Abrir desempenho da equipe</Link></div>}
       </section>
+      </div>
+      </div>
     </>}
     <p className="page-footnote">Vendas canceladas depois não entram em Vendas. Pagamentos por baixa manual contam no dia informado como data do pagamento.</p>
   </div>;

@@ -12,6 +12,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
@@ -93,7 +94,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   ];
 
   return <div className="page-content store-list-page ob-page pk-page">
-    <header className="ob-hello"><div><p>Vendas</p><h1>Produtos e planos</h1></div>
+    <header className="ob-hello om-rise"><div><p>Vendas · Vitrine</p><h1>Produtos e planos</h1><p>O que a loja vende, com preço à vista, plano no crediário e estoque. Toque em “Vender este” para abrir a solicitação pronta.</p></div>
       <div className="ob-acts">
         {canStock && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
         <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>
@@ -109,10 +110,10 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     <div className="ob-grid om-stagger">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>No catálogo</h2><span className="ob-quiet"><span className="om-live" aria-hidden /> ativos</span></div>
         <div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={active.length} />}</strong><small>{active.filter((product) => product.kind === "product").length} produtos · {active.filter((product) => product.kind === "service").length} serviços</small></div></div></section>
-      <Link className="ob-card" href={href("baixo")}><div className="ob-head"><h2>Estoque baixo</h2></div><div className="ob-kpi"><div><strong className={`ob-big${low > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={Math.max(0, low)} />}</strong><small>abaixo do mínimo</small></div></div></Link>
-      <Link className="ob-card" href={href("baixo")}><div className="ob-head"><h2>Sem estoque</h2></div><div className="ob-kpi"><div><strong className={`ob-big${out > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={out} />}</strong><small>de {tracked.length} com controle</small></div></div></Link>
-      <section className="ob-card"><div className="ob-head"><h2>Por categoria</h2></div>
-        {byCategory.length === 0 ? <p className="ob-quiet">As categorias do catálogo aparecem aqui.</p>
+      <Link className="ob-card om-lift" href={href("baixo")}><div className="ob-head"><h2>Estoque baixo</h2></div><div className="ob-kpi"><div><strong className={`ob-big${low > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={Math.max(0, low)} />}</strong><small>abaixo do mínimo</small></div></div></Link>
+      <Link className="ob-card om-lift" href={href("baixo")}><div className="ob-head"><h2>Sem estoque</h2></div><div className="ob-kpi"><div><strong className={`ob-big${out > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={out} />}</strong><small>de {tracked.length} com controle</small></div></div></Link>
+      <section className="ob-card"><div className="ob-head"><h2>Por categoria</h2><span className="ob-label">{categories.length} no total</span></div>
+        {byCategory.length === 0 ? <p className="ob-quiet">As categorias aparecem aqui quando você cadastra o primeiro produto com categoria.</p>
           : <ul className="ob-bars">{byCategory.map(([label, count]) => <li key={label}><div><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Math.round(count / byCategory[0][1] * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul>}</section>
     </div>
 
@@ -129,20 +130,24 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {settingsError && <ErrorNote retry>Não foi possível consultar as taxas para a estimativa das parcelas.</ErrorNote>}
     {!error && !stockFilterUnavailable && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={sorted.length} />}
     {all.length === 300 && <p className="page-footnote">Catálogo limitado aos 300 itens carregados. Busca, contagens e ordenação se referem a esses itens.</p>}
-    {!error && all.length === 0 && <div className="empty-state"><Package size={20} /><p>Nenhum produto cadastrado ainda.{canEdit ? " Cadastre o que você mais vende: com o produto salvo, a proposta da solicitação sai pronta." : " Peça ao responsável da loja para cadastrar os produtos."}</p>{canEdit && <Link className="button-primary" href="/loja/produtos/novo"><Plus size={14} /> Cadastrar o primeiro</Link>}</div>}
-    {!error && !(variantError && filter === "baixo") && all.length > 0 && products.length === 0 && <div className="empty-state"><Package size={20} /><p>Nenhum item neste filtro.</p><Link className="button-secondary" href="/loja/produtos">Ver todos</Link></div>}
-    <div className="pk-grid">{products.map((product) => {
+    {!error && all.length === 0 && <section className="ob-card"><EmptyGuide title="A vitrine ainda está vazia" text={canEdit ? "Cadastre o que você mais vende: com o produto salvo, a proposta da solicitação sai pronta com preço, entrada e parcelas." : "Peça ao responsável da loja para cadastrar os produtos. Enquanto isso, simule parcelas pelo simulador."} guide="cadastrar-produto" steps={[
+      { label: "Cadastre o produto ou serviço", hint: "Foto, preço, entrada e número de parcelas", href: canEdit ? "/loja/produtos/novo" : undefined },
+      { label: "Ligue o controle de estoque", hint: "O alerta de estoque baixo avisa antes de faltar", href: canStock ? "/loja/produtos/estoque" : undefined },
+      { label: "Imprima as etiquetas com a parcela", hint: "O cliente vê o valor no crediário na prateleira", href: "/loja/etiquetas" },
+    ]}>{canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Cadastrar o primeiro</Link>}</EmptyGuide></section>}
+    {!error && !(variantError && filter === "baixo") && all.length > 0 && products.length === 0 && <section className="ob-card"><EmptyGuide title="Nada neste filtro" text="Nenhum item corresponde à busca ou ao grupo escolhido. Tente outra palavra ou volte ao catálogo completo." guide="cadastrar-produto"><Link className="ob-btn is-dark" href="/loja/produtos">Ver todos</Link></EmptyGuide></section>}
+    <div className="pk-grid om-stagger">{products.map((product) => {
       const installment = estimate(product);
       const photo = product.photo_paths?.[0];
       const frequency = PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase();
       const plan = `${product.installment_count}x${installment !== null ? ` de ${formatCents(installment)}` : ""} ${frequency ?? ""}`.trim();
       const share = `https://wa.me/?text=${encodeURIComponent(`${product.name} na ${storeName}: ${formatCents(Number(product.price_cents))} à vista${installment !== null ? `, ou ${plan} no crediário` : ""}. Sujeito a análise de crédito.`)}`;
       const quick = canStock && product.track_stock && !variantStock.has(product.id) && product.active;
-      return <article key={product.id} className={`ob-card pk-card${product.active ? "" : " is-muted"}`}>
-        {photo
+      return <article key={product.id} className={`ob-card pk-card om-lift${product.active ? "" : " is-muted"}`}>
+        <div className="pk-frame">{photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
           ? <img className="pk-photo" src={productPhotoUrl(photo)} alt="" loading="lazy" width={320} height={240} />
-          : <span className="pk-photo pk-photo-empty" aria-hidden="true">{product.kind === "service" ? <Wrench size={28} /> : <Package size={28} />}</span>}
+          : <span className="pk-photo pk-photo-empty" aria-hidden="true">{product.kind === "service" ? <Wrench size={28} /> : <Package size={28} />}</span>}</div>
         <div className="pk-body">
           <div className="pk-tags">
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
@@ -155,6 +160,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           <p className="pk-meta">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ") || "Sem detalhes"}</p>
           <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong>
           <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
+          {product.track_stock && !variantError && product.min_stock > 0 && <span className={`pk-meter${product.stock <= product.min_stock ? " is-low" : ""}`} title={`${product.stock} em estoque, mínimo ${product.min_stock}`} aria-hidden><i className="om-grow" style={{ width: `${Math.min(100, Math.round(Math.max(0, product.stock) / (product.min_stock * 3) * 100))}%` }} /></span>}
         </div>
         <div className="pk-actions">
           {product.active && canMove && <Link className="ob-btn is-dark" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={15} aria-hidden /> Vender este</Link>}

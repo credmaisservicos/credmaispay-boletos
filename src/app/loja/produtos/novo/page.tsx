@@ -13,7 +13,7 @@ export default async function NewProductPage() {
     client.rpc("my_max_installments"),
   ]);
   return <div className="page-content ob-page">
-    <header className="ob-hello"><div><p>Produtos e planos · escolha o nicho e os campos mudam para o seu ramo</p><h1>Novo produto ou serviço</h1></div>
+    <header className="ob-hello om-rise"><div><p>Produtos e planos · Cadastro</p><h1>Novo produto ou serviço</h1><p>Escolha o nicho e os campos mudam para o seu ramo. O resumo ao lado mostra a parcela na hora.</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/produtos">Voltar</Link></div></header>
     <ProductForm maxInstallments={Number(maxInstallments ?? 12) || 12} storeId={storeId} defaultNiche={isNicheKey(store?.segment) ? store.segment : null} />
   </div>;

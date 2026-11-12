@@ -38,7 +38,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(params.documento ?? "") ? params.documento! : "";
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
-    <div className="ob-hello om-rise"><div><p>Vendas</p><h1>Consultas de crédito</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link></div></div>
+    <div className="ob-hello"><div><p>{balanceError ? "Saldo indisponível" : `Saldo de ${formatCents(balanceCents)}`} · CPF ou CNPJ · item que o birô não retornar volta ao saldo</p><h1>Consultas de crédito</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link></div></div>
     <p className="ob-quiet">Consulte os itens disponíveis para CPF ou CNPJ, com os preços e a estimativa de consumo do saldo antes do envio.</p>
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
@@ -48,7 +48,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       <div><p className="ob-label"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className={`lv-balance${lowBalance ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
       {storeCan(membership, "financeiro") && storeCan(membership, "consultas") && <Link className="ob-btn is-dark" href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
-      {!balanceError && thresholdCents > 0 && <div className="balance-meter" role="img" aria-label={`Saldo de ${formatCents(balanceCents)}; alerta em ${formatCents(thresholdCents)}`}><i style={{ width: `${Math.min(100, balanceCents / (thresholdCents * 4) * 100)}%` }} /><b style={{ left: "25%" }} /><small style={{ left: "25%" }}>alerta {formatCents(thresholdCents)}</small></div>}
+      {!balanceError && thresholdCents > 0 && <div className="balance-meter" role="img" aria-label={`Saldo de ${formatCents(balanceCents)}; alerta em ${formatCents(thresholdCents)}`}><i className="om-grow" style={{ width: `${Math.min(100, balanceCents / (thresholdCents * 4) * 100)}%` }} /><b style={{ left: "25%" }} /><small style={{ left: "25%" }}>alerta {formatCents(thresholdCents)}</small></div>}
       {balanceError ? <ErrorNote retry>Não foi possível consultar o saldo e o alerta. A consulta e a edição do alerta ficam indisponíveis até os valores carregarem.</ErrorNote> : <details className="mt-2"><summary className="disclosure-button">Alerta de saldo baixo: {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
         <form action={saveLowBalanceAlert} className="inline-actions mt-2">
           <label className="form-field !m-0">Avisar quando o saldo ficar abaixo de (R$)<input name="threshold" inputMode="decimal" defaultValue={(thresholdCents / 100).toFixed(2).replace(".", ",")} pattern="\d{1,5}([.,]\d{1,2})?" required /></label>

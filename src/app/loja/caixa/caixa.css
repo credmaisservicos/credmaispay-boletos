@@ -4,3 +4,19 @@
 .cx-big { font-size: clamp(34px, 6vw, 48px); font-weight: 700; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .cx-total p { margin: 0; color: var(--muted); font-size: 13px; }
 .cx-page .cash-day-bar .icon-action { min-width: 44px; min-height: 44px; }
+.cx-live { margin-right: 10px; vertical-align: 4px; }
+/* Desk: total and receipt slip on the left, breakdowns as bars on the right. */
+.cx-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
+.cx-main, .cx-side { display: grid; gap: 12px; min-width: 0; }
+.cx-slip { margin: 0; }
+.cx-bars { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cx-bars li { display: grid; gap: 4px; font-size: 13px; }
+.cx-bar-top { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+.cx-bar-top > span { min-width: 0; overflow-wrap: anywhere; }
+.cx-bar-top strong { flex: none; font-variant-numeric: tabular-nums; }
+.cx-track { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.cx-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.cx-bars small { color: var(--muted); font-size: 11px; }
+.cx-page .store-result-summary { margin: 0; }
+@media (max-width: 1000px) { .cx-desk { grid-template-columns: minmax(0, 1fr); } }
+@media print { .cx-desk { display: block; } .cx-track { display: none; } }

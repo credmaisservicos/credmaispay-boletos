@@ -4,3 +4,18 @@
 .dp-track { height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
 .dp-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
 .dp-goal .ob-chip { align-self: flex-start; min-height: 44px; }
+/* Goal gauge: a half ring that draws itself to the month's progress. */
+.dp-goal-body { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); align-items: center; gap: 12px 24px; }
+.dp-gauge { width: 100%; height: auto; }
+.dp-gauge text { fill: var(--ink); font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.dp-goal-text { display: grid; gap: 6px; min-width: 0; }
+.dp-goal-money { margin: 0; font-size: clamp(24px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dp-goal-money span { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.dp-podium > li:not(.is-empty) { transform-origin: bottom; animation: om-grow-y .8s cubic-bezier(.2, .8, .2, 1) both; }
+.dp-podium > li.is-first { animation-delay: .15s; }
+.dp-podium > li.is-third { animation-delay: .3s; }
+.dp-share { display: block; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.dp-share i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.dp-ranking .search-form { padding: 0; }
+@media (max-width: 640px) { .dp-goal-body { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .dp-goal-text { justify-items: center; } .dp-gauge { max-width: 240px; } }
+@media (prefers-reduced-motion: reduce) { .dp-podium > li { animation: none !important; } }

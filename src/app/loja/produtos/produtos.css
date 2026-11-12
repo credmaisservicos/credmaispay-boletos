@@ -6,6 +6,14 @@
 .pk-select { display: grid; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
 html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; border-radius: 999px; background: var(--surface); }
 .pk-page .ob-chip b { font-variant-numeric: tabular-nums; }
+.pk-frame { overflow: hidden; border-radius: 14px; }
+.pk-frame .pk-photo { transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.pk-card:hover .pk-frame .pk-photo { transform: scale(1.04); }
+/* Stock meter: full at three times the minimum; red edge when at or below the minimum. */
+.pk-meter { display: block; height: 4px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.pk-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.pk-meter.is-low i { background: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .pk-frame .pk-photo, .pk-card:hover .pk-frame .pk-photo { transition: none; transform: none; } }
 .pk-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .pk-card { gap: 10px; padding: 12px; }
 .pk-card.is-muted { opacity: .7; }

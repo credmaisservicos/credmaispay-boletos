@@ -1,7 +1,19 @@
 /* Store support: "conversation" type, scoped to .ls-support. */
 .ls-support .page-content { padding-inline: 0; }
 .ls-support .page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.03em; }
-.ls-support .page-heading .eyebrow { display: none; }
+.ls-support .page-heading .eyebrow { margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+/* Conversation motion: heading and panels rise, tickets stagger in, each message slides from its side. */
+.ls-support .page-heading { animation: om-rise .55s cubic-bezier(.2, .8, .2, 1) both; }
+.ls-support :is(.panel, .detail-card) { animation: om-rise .55s cubic-bezier(.2, .8, .2, 1) .06s both; }
+.ls-support .action-list > li { animation: om-rise .45s cubic-bezier(.2, .8, .2, 1) both; transition: box-shadow .15s ease; }
+.ls-support .action-list > li:nth-child(2) { animation-delay: .04s; } .ls-support .action-list > li:nth-child(3) { animation-delay: .08s; }
+.ls-support .action-list > li:nth-child(4) { animation-delay: .12s; } .ls-support .action-list > li:nth-child(n + 5) { animation-delay: .16s; }
+.ls-support .action-list > li:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ls-support .support-message { animation: ls-msg-in .4s cubic-bezier(.2, .8, .2, 1) both; }
+.ls-support .support-message.is-mine { animation-name: ls-msg-mine; }
+@keyframes ls-msg-in { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes ls-msg-mine { from { opacity: 0; transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .ls-support :is(.page-heading, .panel, .detail-card, .action-list > li, .support-message) { animation: none !important; } }
 /* "Abrir chamado" is the main action on every screen size. */
 .ls-support .page-heading > .button-primary.mobile-only { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 700; }
 .ls-support :is(.panel, .detail-card) { border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }

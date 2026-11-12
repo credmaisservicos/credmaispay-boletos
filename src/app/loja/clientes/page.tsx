@@ -3,7 +3,8 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Download, FilePlus2, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
+import { Cake, Download, FilePlus2, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import "./clientes.css";
 import { CountUp } from "@/components/operator/count-up";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
@@ -69,15 +70,16 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   ];
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
-    <header className="ob-hello"><div><p>Vendas</p><h1>Clientes</h1></div>
+    <header className="ob-hello om-rise"><div><p>Vendas · Carteira</p><h1>Clientes</h1><p className="cl-sub">Quem compra na {storeName}: contato, compras, atraso e o próximo pedido a um toque.</p></div>
       <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="ob-btn" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
-    <div className="ob-grid cl-kpis om-stagger">
+    <div className="cl-layout">
+    <aside className="cl-rail om-stagger" aria-label="Resumo e grupos">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>
-      <Link className="ob-card" href={link({ filtro: "atraso", pagina: "" })}><div className="ob-head"><h2>Com parcela em atraso</h2></div><div className="ob-kpi"><div><strong className={`ob-big${lateCount > 0 ? " cl-bad" : ""}`}><CountUp value={lateCount} /></strong><small>{lateCount > 0 ? "vale um contato hoje" : "ninguém em atraso"}</small></div></div></Link>
-      <Link className="ob-card" href={link({ filtro: "aniversario_hoje", pagina: "" })}><div className="ob-head"><h2>Aniversário hoje</h2></div><p className="ob-quiet">Abra a lista e mande um parabéns pelo WhatsApp, com mensagem pronta.</p></Link>
-    </div>
-    <nav className="ob-chips" aria-label="Grupos de clientes">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</nav>
-    <section className="ob-card cl-panel">
+      <Link className="ob-card om-lift" href={link({ filtro: "atraso", pagina: "" })}><div className="ob-head"><h2>Com parcela em atraso</h2></div><div className="ob-kpi"><div><strong className={`ob-big${lateCount > 0 ? " cl-bad" : ""}`}><CountUp value={lateCount} /></strong><small>{lateCount > 0 ? "vale um contato hoje" : "ninguém em atraso"}</small></div></div></Link>
+      <Link className="ob-card om-lift" href={link({ filtro: "aniversario_hoje", pagina: "" })}><div className="ob-head"><h2>Aniversário hoje</h2><span className="ob-arrow" aria-hidden><Cake size={15} /></span></div><p className="ob-quiet">Abra a lista e mande um parabéns pelo WhatsApp, com mensagem pronta.</p></Link>
+      <nav className="ob-card cl-groups" aria-label="Grupos de clientes"><h2>Grupos</h2><div className="ob-chips">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</div></nav>
+    </aside>
+    <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
       <form method="get" className="cl-search" role="search">
         {filter && <input type="hidden" name="filtro" value={filter} />}
         <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><input id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" /><button className="ob-chip is-on" type="submit">Buscar</button></label>
@@ -93,8 +95,14 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {actionStatesError && <ErrorNote retry>Não foi possível consultar as ações disponíveis para alguns cadastros.</ErrorNote>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes. Tente novamente.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={total} />}
-      {!error && rows.length === 0 && <div className="empty-state"><p>{rawQuery || filter || bairro || minSpentCents !== null ? "Nenhum cliente corresponde aos filtros aplicados." : "Nenhum cliente cadastrado ainda. Cadastre um a um ou importe sua planilha."}</p><div className="inline-actions"><Link href="/loja/clientes" className="button-secondary">Limpar filtros</Link>{canManage && <Link href="/loja/clientes/novo" className="button-primary">Cadastrar cliente</Link>}</div></div>}
-      {rows.length > 0 && <ul className="cl-list">{rows.map((customer) => {
+      {!error && rows.length === 0 && (rawQuery || filter || bairro || minSpentCents !== null
+        ? <EmptyGuide title="Nenhum cliente neste filtro" text="A busca e os filtros não encontraram ninguém. Confira a grafia, use só o CPF ou volte para a lista completa." guide="lista-de-clientes"><Link href="/loja/clientes" className="ob-btn is-dark">Limpar filtros</Link></EmptyGuide>
+        : <EmptyGuide title="Sua carteira começa aqui" text="Cada cliente aparece nesta lista com compras, saldo, atraso e atalhos de WhatsApp e ligação." guide="cadastrar-cliente" steps={[
+          { label: "Cadastre o primeiro cliente", hint: "Nome, CPF e celular bastam para começar", href: canSell ? "/loja/clientes/novo" : undefined },
+          { label: "Traga a planilha que você já usa", hint: "Importe vários clientes de uma vez", href: canManage ? "/loja/clientes/importar" : undefined },
+          { label: "Faça a primeira solicitação de crédito", hint: "A proposta e o carnê ficam ligados à ficha", href: canSell ? "/loja/solicitacoes/nova" : undefined },
+        ]} />)}
+      {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
@@ -121,5 +129,6 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       })}</ul>}
       <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} />
     </section>
+    </div>
   </div>;
 }

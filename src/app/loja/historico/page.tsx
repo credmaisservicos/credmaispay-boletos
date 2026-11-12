@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
@@ -45,8 +46,8 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
     return groups;
   }, []);
   return <div className="page-content store-list-page store-complete store-activity ob-page hs-page">
-    <header className="ob-hello"><div><p>Mais · atividades da sua loja no horário de Brasília. A abertura de documentos não aparece aqui.</p><h1>Registro de atividades</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda</Link></div></header>
-    <section className="ob-card hs-filters">
+    <header className="ob-hello om-rise"><div><p>Loja · Auditoria</p><h1>Registro de atividades</h1><p>Tudo o que aconteceu na loja, dia a dia, no horário de Brasília. A abertura de documentos não aparece aqui.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda</Link></div></header>
+    <section className="ob-card hs-filters om-rise">
       <nav className="ob-chips" aria-label="Assuntos"><Link className="ob-chip" href={subjectHref("")} aria-current={subject ? undefined : "true"}>Todos</Link>{Object.entries(SUBJECTS).map(([key, item]) => <Link key={key} className="ob-chip" href={subjectHref(key)} aria-current={subject === key ? "true" : undefined}>{item.label}</Link>)}</nav>
       <form method="get" className="hs-form">{subject && <input type="hidden" name="assunto" value={subject} />}<label className="store-filter-field">De<input type="date" name="de" defaultValue={from} /></label><label className="store-filter-field">Até<input type="date" name="ate" defaultValue={to} /></label><button className="ob-btn" type="submit">Aplicar datas</button>{(subject || from || to) && <Link className="ob-chip" href="/loja/historico">Limpar filtros</Link>}</form>
       {!invalid && !list.error && <p className="store-result-summary" role="status">{list.count ?? 0} evento(s) neste filtro · mais recentes primeiro.</p>}
@@ -54,9 +55,13 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
     {invalid && <p className="form-error" role="alert">A data inicial está depois da final. Corrija o intervalo para consultar o histórico.</p>}
     {appsError && <ErrorNote retry>Alguns protocolos não puderam ser consultados. Os eventos continuam disponíveis.</ErrorNote>}
     {list.error ? <ErrorNote retry>Não foi possível carregar o histórico.</ErrorNote> : !invalid && <>
-      {!days.length && <section className="ob-card"><p className="ob-ghost">{subject || from || to ? "Nenhum evento corresponde aos filtros." : "Nenhum evento registrado ainda. Solicitações, vendas e pagamentos aparecem aqui conforme acontecem."}</p></section>}
-      {days.map(group => <section key={group.day} className="ob-card hs-day"><div className="ob-head"><h2>{group.day}</h2><span className="ob-quiet">{group.items.length} evento(s)</span></div>
-        <ol className="timeline complete-timeline">{group.items.map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id) ?? "solicitação"}</Link>}</li>)}</ol></section>)}
+      {!days.length && <section className="ob-card">{subject || from || to
+        ? <EmptyGuide title="Nenhum evento neste filtro" text="Mude o assunto ou as datas, ou volte para todo o histórico." guide="registro-de-atividades"><Link className="ob-btn is-dark" href="/loja/historico">Limpar filtros</Link></EmptyGuide>
+        : <EmptyGuide title="O histórico começa com a primeira ação" text="Solicitações, vendas, pagamentos e mudanças na equipe aparecem aqui, agrupados por dia, conforme acontecem." guide="registro-de-atividades" />}</section>}
+      <div className="hs-days om-stagger">
+      {days.map(group => <section key={group.day} className="ob-card hs-day"><div className="ob-head hs-day-head"><h2>{group.day}</h2><span className="ob-quiet">{group.items.length} evento(s)</span></div>
+        <ol className="timeline complete-timeline hs-events">{group.items.map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id) ?? "solicitação"}</Link>}</li>)}</ol></section>)}
+      </div>
       <ListPagination page={page} count={list.count ?? 0} pageSize={PAGE} href={href} label="Páginas de atividade" />
     </>}
   </div>;

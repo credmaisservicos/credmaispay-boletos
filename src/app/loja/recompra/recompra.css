@@ -20,4 +20,8 @@ html:root .page-content .rc-select select { min-height: 44px; min-width: 160px; 
 .rc-mid strong { display: grid; justify-items: end; font-size: 18px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-actions .ob-btn { flex: 1 1 auto; justify-content: center; }
+/* Empty: a dashed coupon outline above the guide, so the owner sees what will show up. */
+.rc-ghost { display: flex; align-items: center; gap: 0; height: 64px; max-width: 360px; border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, var(--surface)); border-radius: 16px; }
+.rc-ghost span { flex: 1; height: 10px; margin: 0 16px; border-radius: 99px; background: var(--surface-soft); }
+.rc-ghost i { align-self: stretch; border-left: 2px dashed var(--line); }
 @media (max-width: 860px) { .rc-kpis { grid-template-columns: minmax(0, 1fr); } .rc-grid { grid-template-columns: minmax(0, 1fr); } }

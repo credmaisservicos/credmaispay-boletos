@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./repasses.css";
 import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
@@ -54,14 +55,18 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const byCustomer = payoutPage.by_customer;
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
+  const recent = payouts.slice(0, 12).reverse();
+  const peak = Math.max(1, ...recent.map((payout) => payout.amount_cents));
+  const topCustomer = Math.max(1, ...perCustomer.map((row) => row.cents));
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
-    <header className="ob-hello"><div><p>Antecipações das vendas</p><h1>Recebimentos</h1></div>
+    <header className="ob-hello om-rise"><div><p>Financeiro · Antecipações</p><h1>Recebimentos</h1><p>Quanto a loja vai receber de cada venda, o que já caiu na conta e o extrato para a contabilidade.</p></div>
       <div className="ob-acts"><a className="ob-btn" href="/loja/repasses/ofx"><Download size={15} aria-hidden /> Extrato OFX</a><a className="ob-btn is-dark" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><span className="ob-btn-icon"><Download size={14} aria-hidden /></span> Exportar CSV</a></div></header>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
-    <section className="rp-hero ob-card" aria-label="Resumo de todas as antecipações">
-      <div className="rp-money"><h2><Clock3 size={14} aria-hidden /> Quanto vou receber</h2><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
+    <section className="rp-hero ob-card om-rise" aria-label="Resumo de todas as antecipações">
+      <div className="rp-money"><h2>{count(["pending", "processing"]) > 0 ? <span className="om-live" aria-hidden /> : <Clock3 size={14} aria-hidden />} Quanto vou receber</h2><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
       <dl className="rp-facts">
         <div><dt><CheckCircle2 size={14} aria-hidden /> Já antecipado</dt><dd>{summaryError ? "—" : formatCents(total(["completed"]))}</dd><small>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</small></div>
+        {!error && recent.length > 1 && <div className="rp-spark"><dt>Últimas {recent.length} no filtro</dt><dd><ol className="ob-hist rp-hist" aria-label="Valor das últimas antecipações, da mais antiga para a mais recente">{recent.map((payout, index) => <li key={payout.id} className={index === recent.length - 1 ? "is-current" : "is-on"} title={formatCents(payout.amount_cents)}><i className="om-grow-y" style={{ height: `${Math.max(6, Math.round(payout.amount_cents / peak * 100))}%`, animationDelay: `${index * 40}ms` }} /></li>)}</ol></dd></div>}
         <div><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></div>
       </dl>
       {!error && payouts.length > 0 && <ol className="rp-timeline om-stagger" aria-label="Últimas antecipações">{payouts.slice(0, 5).map((payout) => {
@@ -70,13 +75,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       })}</ol>}
     </section>
 
-    <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} antecipação(ões) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
-      <nav className="chip-row px-4" aria-label="Períodos">
-        <Link className="filter-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
-        <Link className="filter-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
-        <Link className="filter-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd })} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
-        <Link className="filter-chip" href={link({ filtro: "receber" })} aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
+    <div className="rp-body">
+    <section className="ob-card rp-history om-rise">
+      <div className="ob-head"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} antecipação(ões) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div></div>
+      <nav className="ob-chips" aria-label="Períodos">
+        <Link className="ob-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
+        <Link className="ob-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
+        <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd })} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
+        <Link className="ob-chip" href={link({ filtro: "receber" })} aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
       </nav>
       <form method="get" className="search-form payout-filters" role="search"><div className="store-filter-grid w-full">
         <label className="store-filter-field" htmlFor="payout-search">Cliente, CPF ou protocolo<input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo…" /></label>
@@ -92,9 +98,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       <p className="payout-export-context">CSV: {filters.from || filters.to ? `gerados de ${filters.from ?? "qualquer data"} até ${filters.to ?? "qualquer data"}` : "todos os períodos"} · {filters.status.label} · {filters.source.label}{rawQuery ? ` · busca: “${rawQuery}”` : ""}. Até 10.000 registros.</p>
       {(error || summaryError || storeError) && <ErrorNote retry>{"Alguns dados das antecipações não puderam ser consultados. Tente novamente."}</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
-        ? <div className="empty-state"><p>Nenhuma antecipação neste filtro.</p><Link className="button-secondary mt-3" href="/loja/repasses">Ver todas as antecipações</Link></div>
-        : <div className="empty-state"><p>Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga), e a CredMaisPay envia o valor para a conta da loja.</p><Link className="button-secondary mt-3" href="/loja/ajuda">Como funciona a antecipação</Link></div>)}
-      {payouts.length > 0 && <ul className="store-financial-cards" aria-label="Antecipações no filtro">{payouts.map((payout) => {
+        ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="ob-btn is-dark" href="/loja/repasses">Ver todas as antecipações</Link></EmptyGuide>
+        : <EmptyGuide title="A primeira antecipação aparece aqui" text="Ela é gerada quando a venda é concluída (contrato aceito e entrada paga), e a CredMaisPay envia o valor para a conta da loja." guide="quando-recebo" steps={[
+          { label: "Cadastre a conta de recebimento", hint: "Envie a chave Pix da loja pelo suporte", href: "/loja/suporte" },
+          { label: "Conclua a venda aprovada", hint: "Contrato aceito pelo cliente e entrada paga", href: "/loja/solicitacoes" },
+          { label: "Acompanhe o envio aqui", hint: "Aguardando aprovação, liberado e concluído" },
+        ]} />)}
+      {payouts.length > 0 && <ul className="store-financial-cards om-stagger" aria-label="Antecipações no filtro">{payouts.map((payout) => {
         const sale = sales.get(payout.sale_id);
         const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
         return <li key={payout.id}>
@@ -113,9 +123,9 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}{payout.status === "failed" && <Link className="button-secondary" href="/loja/suporte">Falar com a CredMaisPay</Link>}</div>
         </li>;
       })}</ul>}
-      {payouts.length > 0 && <div className="store-financial-table overflow-x-auto px-3 pb-3"><table className="data-table min-w-[720px]">
+      {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
         <thead><tr><th>Cliente / protocolo</th><th>Origem</th><th>Valor pago pelo cliente</th><th>Comissão CredMaisPay</th><th>Valor repassado</th><th>Situação</th><th>Gerado em</th><th>Concluído em</th></tr></thead>
-        <tbody>{payouts.map((payout) => {
+        <tbody className="om-stagger">{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
           return <tr key={payout.id}>
@@ -130,13 +140,23 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           </tr>;
         })}</tbody>
       </table></div>}
+      {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => link({ pagina: String(next) })} label="Páginas das antecipações" />}
     </section>
-    {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => link({ pagina: String(next) })} label="Páginas das antecipações" />}
-    <div className="settings-columns mt-3">
-      <section className="panel">
-        <div className="panel-header"><div><h2>Por cliente</h2><p>Os 10 clientes que mais geraram antecipação no filtro acima</p></div></div>
-        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <p className="empty-state">Nenhuma antecipação.</p> : <ul className="ranking-list px-3 pb-3">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}><span>{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)} · {row.count}</strong></li>)}</ul>}
+    <aside className="rp-side">
+      <section className="ob-card om-rise" aria-labelledby="rp-by-customer">
+        <div className="ob-head"><div><h2 id="rp-by-customer">Por cliente</h2><p>Os 10 que mais geraram antecipação no filtro</p></div></div>
+        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <p className="ob-ghost">Os clientes que mais geram antecipação aparecem aqui, com valor e quantidade.</p> : <ol className="rp-rank om-stagger">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}>
+          <span className="rp-rank-top"><span className="rp-rank-pos">{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)}</strong></span>
+          <span className="rp-rank-bar" aria-hidden><i className="om-grow" style={{ width: `${Math.round(row.cents / topCustomer * 100)}%` }} /></span>
+          <small>{row.count} antecipação(ões)</small>
+        </li>)}</ol>}
       </section>
+      <section className="ob-card om-rise" aria-labelledby="rp-how">
+        <h2 id="rp-how">Como o valor chega</h2>
+        <ol className="rp-steps"><li><b>1</b><span>Venda concluída: contrato aceito e entrada paga.</span></li><li><b>2</b><span>A CredMaisPay aprova e libera a antecipação.</span></li><li><b>3</b><span>O Pix cai na conta da loja em até 24 horas.</span></li></ol>
+        <Link className="ob-chip" href="/loja/tutorial/quando-recebo">Guia: quando recebo</Link>
+      </section>
+    </aside>
     </div>
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto. A cada venda concluída, a loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 horas; a cobrança das parcelas fica com a CredMaisPay. “Liberado, aguardando envio” é o que já foi aprovado e a CredMaisPay ainda vai enviar para a sua conta.</p>
   </div>;

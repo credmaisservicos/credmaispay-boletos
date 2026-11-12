@@ -22,7 +22,7 @@ export default async function StoreSimulatorPage({ searchParams }: { searchParam
   const { data: customer } = customerId ? await client.from("customers").select("phone").eq("id", customerId).eq("store_id", storeId).maybeSingle() : { data: null };
   const fromUrl = (value?: string) => typeof value === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(value) ? Number(value).toFixed(2).replace(".", ",") : undefined;
   return <div className="page-content store-list-page store-complete store-simulator ob-page lv-page">
-    <div className="ob-hello om-rise"><div><p>Vendas</p><h1>Simular parcelas</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/solicitacoes">Ver solicitações</Link><Link className="ob-btn" href="/loja/produtos">Ver produtos</Link></div></div>
+    <div className="ob-hello"><div><p>{ready ? `Condições atuais da loja · até ${maximum} parcelas · sem CPF` : "Condições da loja indisponíveis"}</p><h1>Simular parcelas</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/solicitacoes">Ver solicitações</Link><Link className="ob-btn" href="/loja/produtos">Ver produtos</Link></div></div>
     <p className="ob-quiet">Confira as opções antes de preencher a ficha. A simulação usa as condições atuais da loja e continua sujeita à análise de crédito.</p>
     {!ready ? <ErrorNote retry>Não foi possível conferir as taxas, a comissão ou o limite de parcelas. A simulação ficará indisponível até os dados carregarem; nenhum valor padrão foi presumido.</ErrorNote> : <>
       {productsError && <ErrorNote retry>Os produtos salvos não puderam ser carregados. Você pode simular preenchendo os valores manualmente.</ErrorNote>}

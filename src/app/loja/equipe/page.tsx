@@ -14,6 +14,9 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { ListPagination } from "@/components/list-pagination";
 import { storeListPage } from "@/lib/store/list-filters";
 import "../loja-mais.css";
+import "./equipe.css";
+import { CountUp } from "@/components/operator/count-up";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { RetryButton } from "@/components/retry-button";
 
 const MESSAGES: Record<string, string> = {
@@ -61,7 +64,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   };
 
   return <div className="page-content store-list-page store-team ob-page lm-page">
-    <header className="ob-hello"><div><p>Loja · responsáveis são definidos pela CredMaisPay</p><h1>Equipe</h1></div>
+    <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
@@ -69,15 +72,27 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo.</div>}
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
-    <div className="detail-main">
-      <section className="panel">
-        <div className="panel-header" id="pessoas"><div><h2>Pessoas com acesso</h2><p>{error ? "Equipe indisponível" : `${members?.length ?? 0} pessoa(s) · ${(members ?? []).filter(m => m.active).length} ativa(s) · ${(members ?? []).filter(m => !m.active).length} inativa(s) · ${accessError ? "convites indisponíveis" : `${(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} convite(s) pendente(s)`}`}</p></div></div>
+    {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
+      <li><strong className="ob-big"><CountUp value={(members ?? []).filter(m => m.active).length} /></strong><span>ativas</span></li>
+      <li><strong className="ob-big">{accessError ? "—" : <CountUp value={(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} />}</strong><span>convites pendentes</span></li>
+      <li><strong className="ob-big"><CountUp value={(members ?? []).filter(m => !m.active).length} /></strong><span>inativas</span></li>
+      <li><strong className="ob-big tm-mode">{visibilityUnavailable ? "—" : ownOnly ? "Próprios" : "Todos"}</strong><span>cadastros que o funcionário vê</span></li>
+    </ul>}
+
+    <div className="tm-layout">
+      <section className="ob-card tm-roster om-rise">
+        <div className="ob-head" id="pessoas"><div><h2>Pessoas com acesso</h2><p>{error ? "Equipe indisponível" : `${members?.length ?? 0} pessoa(s) · ${(members ?? []).filter(m => m.active).length} ativa(s) · ${(members ?? []).filter(m => !m.active).length} inativa(s) · ${accessError ? "convites indisponíveis" : `${(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} convite(s) pendente(s)`}`}</p></div></div>
         {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
         {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
         <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
         <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
         {!error && !unavailablePending && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
-        <ul className="action-list store-team-list">
+        {!error && (members ?? []).length <= 1 && !term && filter === "todos" && <EmptyGuide title="Monte a equipe da loja" text="Convide quem atende no balcão: cada pessoa entra com o próprio e-mail e só faz o que o perfil permite." guide="convidar-funcionario" steps={[
+          { label: "Convide o primeiro funcionário", hint: "Nome, e-mail e o perfil de acesso", href: "#convidar" },
+          { label: "Ajuste as permissões de cada pessoa", hint: "Ligue ou desligue ações além do perfil" },
+          { label: "Defina o que o funcionário vê", hint: "Todos os cadastros ou só os próprios", href: "#permissoes" },
+        ]} />}
+        <ul className="action-list store-team-list om-stagger">
           {(!error && !unavailablePending ? rows.slice((page - 1) * pageSize, page * pageSize) : []).map((member) => {
             const self = member.user_id === user.id;
             const access = accessById.get(member.user_id);
@@ -85,7 +100,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
             const adjusted = STORE_CAPABILITIES.filter(({ key }) => typeof adjustments[key] === "boolean").length;
             const staffProfile = member.staff_profile ?? "gerente";
-            return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
+            const label = member.display_name ?? access?.email ?? "Usuário";
+            return <li key={member.user_id} className={`action-item tm-person ${member.active ? "is-approved" : "is-expired"}`}>
+              <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
               <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
                 <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
@@ -118,7 +135,8 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         {!error && !unavailablePending && <ListPagination page={page} count={rows.length} pageSize={pageSize} href={href} label="Páginas da equipe" />}
       </section>
 
-      <section className="detail-card" id="convidar">
+      <aside className="tm-side">
+      <section className="detail-card om-rise" id="convidar">
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Cada e-mail pode pertencer a uma única loja.</p></div></div>
         <form action={inviteStaffMember} className="decision-form">
           <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
@@ -130,14 +148,16 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
       </section>
 
-      <section className="detail-card" id="permissoes">
+      <section className="detail-card om-rise" id="permissoes">
         <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{visibilityUnavailable ? "Não foi possível consultar a configuração atual. Tente novamente antes de alterar." : ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
         {visibilityUnavailable ? <RetryButton /> : <form action={setStaffVisibility} className="decision-form">
           <input type="hidden" name="own_only" value={ownOnly ? "false" : "true"} />
           <PendingSubmit className="button-secondary">{ownOnly ? "Mostrar todos os cadastros" : "Limitar aos próprios cadastros"}</PendingSubmit>
         </form>}
         <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
+        <Link className="ob-chip" href="/loja/tutorial/perfis-de-acesso">Guia: perfis de acesso</Link>
       </section>
+      </aside>
     </div>
   </div>;
 }

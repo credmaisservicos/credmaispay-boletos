@@ -106,3 +106,62 @@
 /* Setup fee close to the block date: banner on every store page. */
 .fee-block-banner { display: grid; gap: 8px; margin-bottom: 12px; }
 .fee-block-banner p { margin: 0; }
+
+/* Operator look on every store page (shared layer: page files only add their own layout).
+   - Entrance: the page sections rise one after another, once, on load.
+   - Legacy panels, tables, chips and list rows take the same card, radius and row treatment as the .ob-* kit.
+   - Cards that open something lift on hover. Everything stops under prefers-reduced-motion. */
+.loja-wave .page-content > * { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.loja-wave .page-content > :nth-child(2) { animation-delay: .04s; } .loja-wave .page-content > :nth-child(3) { animation-delay: .08s; }
+.loja-wave .page-content > :nth-child(4) { animation-delay: .12s; } .loja-wave .page-content > :nth-child(5) { animation-delay: .16s; }
+.loja-wave .page-content > :nth-child(6) { animation-delay: .2s; } .loja-wave .page-content > :nth-child(n + 7) { animation-delay: .24s; }
+.loja-wave :is(a.ob-card, .ob-list > li > a, .lv-quicklinks a, .lv-cards > a) { transition: transform .2s ease, box-shadow .2s ease; }
+.loja-wave :is(a.ob-card, .lv-cards > a):hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgb(0 0 0 / 8%); }
+.loja-wave :is(.ob-list > li > a, .lv-quicklinks a):hover { transform: translateX(2px); }
+
+/* Charts in ink shades (the shared chart palette was blue, teal, yellow and orange; blue stripes too). */
+html:root body .store-shell {
+  --chart-1: var(--ink); --chart-2: color-mix(in srgb, var(--ink) 62%, var(--surface)); --chart-3: color-mix(in srgb, var(--ink) 38%, var(--surface));
+  --chart-4: color-mix(in srgb, var(--ink) 22%, var(--surface)); --chart-5: color-mix(in srgb, var(--ink) 12%, var(--surface));
+  --hatch: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 30%, var(--surface)) 3px 6px);
+}
+html:root body .store-shell .cx-line-area { opacity: .06; }
+
+/* Cards: white, no border, 20px radius, as .ob-card. */
+html:root body .store-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+html:root body .store-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border-radius: 0; }
+html:root body .store-shell .page-content .panel-header { padding: 4px 0 12px; }
+html:root body .store-shell .page-content .panel-header h2 { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+
+/* Old page headings read like .ob-hello: short context line, then the title. */
+html:root body .store-shell .page-content .page-heading { align-items: end; gap: 12px; margin: 0; padding: 4px 2px 0; }
+html:root body .store-shell .page-content .page-heading .eyebrow { margin: 0 0 2px; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+/* Tables: muted small headers, hairline rows, soft hover (as the operator lists). */
+html:root body .store-shell .page-content .data-table th { padding: 10px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
+html:root body .store-shell .page-content .data-table td { padding: 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+html:root body .store-shell .page-content .data-table tbody tr { transition: background .15s; }
+html:root body .store-shell .page-content .data-table tbody tr:hover { background: var(--surface-soft); }
+
+/* Filter chips: outlined pills, the current one filled in ink (as .ob-chip). */
+html:root body .store-shell .page-content .filter-chip { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; }
+html:root body .store-shell .page-content .filter-chip:hover { border-color: var(--ink); color: var(--ink); }
+html:root body .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+html:root body .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) .chip-count { background: var(--surface); color: var(--ink); }
+
+/* Action rows: soft rounded rows, as .ob-list. */
+html:root body .store-shell .page-content .action-list { display: grid; gap: 8px; }
+html:root body .store-shell .page-content .action-item { padding: 10px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); }
+
+@media (max-width: 640px) {
+  /* Phone list cards: soft rows inside the white card instead of white boxes on white. */
+  html:root body .store-shell .page-content .data-table.store-cards tr { margin: 0 0 8px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); box-shadow: none; }
+  html:root body .store-shell .page-content .data-table.store-cards tbody tr:hover { background: var(--surface-soft); }
+  html:root body .store-shell .page-content .data-table.store-cards td { padding: 4px 0; border: 0; }
+  html:root body .store-shell .page-content .panel { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loja-wave .page-content > * { animation: none; }
+  .loja-wave :is(a.ob-card, .ob-list > li > a, .lv-quicklinks a, .lv-cards > a), html:root body .store-shell .page-content .data-table tbody tr { transition: none; }
+  .loja-wave :is(a.ob-card, .lv-cards > a, .ob-list > li > a, .lv-quicklinks a):hover { transform: none; }
+}

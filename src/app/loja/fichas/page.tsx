@@ -109,19 +109,20 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
 
   return <div className="page-content store-list-page ob-page lv-page">
-    <div className="ob-hello om-rise">
-      <div><p>Vendas</p><h1>Fichas online</h1></div>
+    <div className="ob-hello">
+      <div><p>{newCount ? `${newCount} ficha(s) nova(s) esperando atendimento` : "Nenhuma ficha nova agora"} · {visitsError ? "visitas indisponíveis" : `${totalVisits} visita(s) ao link em 30 dias`}</p><h1>Fichas online</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/divulgacao"><Megaphone size={15} aria-hidden /> Link e cartaz da loja</Link></div>
     </div>
     <p className="ob-quiet">Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p>
-    <div className="lv-funnel">
+    <div className="lv-funnel om-stagger">
       <Link href={link({ filtro: "novas", pagina: "" })} className="ob-card ob-dark"><div className="ob-head"><h2>Novas</h2>{(newCount ?? 0) > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={newCount ?? 0} /></strong><p className="ob-quiet">{newCount ? "Esperando o primeiro atendimento" : "Nenhuma ficha nova agora"}</p></Link>
-      <Link href={link({ filtro: "atendimento", pagina: "" })} className="ob-card"><div className="ob-head"><h2>Em atendimento</h2></div><strong className="lv-num">{openedCount ?? 0}</strong></Link>
-      <div className="ob-card"><div className="ob-head"><h2>Visitas ao link</h2></div><strong className="lv-num">{visitsError ? "—" : totalVisits}</strong><p className="ob-quiet">últimos 30 dias</p></div>
-      <Link href="/loja/divulgacao" className="ob-card"><div className="ob-head"><h2>Divulgar mais</h2></div><p className="ob-quiet">Cartaz com QR code, link para WhatsApp e redes.</p></Link>
+      <Link href={link({ filtro: "atendimento", pagina: "" })} className="ob-card"><div className="ob-head"><h2>Em atendimento</h2></div><strong className="lv-num"><CountUp value={openedCount ?? 0} /></strong></Link>
+      <div className="ob-card"><div className="ob-head"><h2>Visitas ao link</h2></div><strong className="lv-num">{visitsError ? "—" : <CountUp value={totalVisits} />}</strong><p className="ob-quiet">últimos 30 dias</p></div>
+      <Link href="/loja/divulgacao" className="ob-card"><div className="ob-head"><h2>Divulgar mais</h2><span className="ob-arrow"><Megaphone size={15} aria-hidden /></span></div><p className="ob-quiet">Cartaz com QR code, link para WhatsApp e redes.</p></Link>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
     {params.restaurada && <div className="info-banner" role="status">Ficha restaurada. Ela voltou para “Para atender”.</div>}
+    <div className="lv-duo">
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
       <form method="get" className="search-form" role="search">
@@ -142,12 +143,13 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       {!error && <StoreResultSummary page={page} count={rows.length} total={count ?? 0} />}
     </section>
     <section className="ob-card"><div className="ob-head"><h2>De onde vêm as visitas</h2></div>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="Origem das visitas" empty="Nenhuma visita nos últimos 30 dias. Compartilhe o link da loja." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</section>
+    </div>
     {error && <ErrorNote retry>Não foi possível carregar as fichas.</ErrorNote>}
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
-    {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={24} aria-hidden /><p>Nenhuma ficha corresponde aos filtros atuais.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/fichas">Limpar filtros</Link><Link className="button-primary" href="/loja/divulgacao">Divulgar link da loja</Link></div></div>}
-    {rows.length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards">
+    {!error && rows.length === 0 && <section className="ob-card lv-empty"><ClipboardList size={24} aria-hidden /><div><h2>Nenhuma ficha neste filtro</h2><p className="ob-quiet">Quando um cliente preencher a ficha pelo link ou pelo cartaz da loja, ela aparece aqui com os documentos enviados e o botão para atender.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/fichas">Limpar filtros</Link><Link className="ob-btn is-dark" href="/loja/divulgacao">Divulgar link da loja</Link></div></section>}
+    {rows.length > 0 && <div className="overflow-x-auto ob-card lv-table-card"><table className="data-table store-cards">
       <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th><th>Documentos</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-      <tbody>{rows.map((row) => {
+      <tbody className="om-stagger">{rows.map((row) => {
       const application = applicationFor(row);
       const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status] ?? { label: "Situação não reconhecida", tone: "status-review" };
       const photos = row.upload_session_id ? photoSlots.get(row.upload_session_id)?.size ?? 0 : 0;

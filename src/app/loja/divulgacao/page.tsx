@@ -22,12 +22,12 @@ export default async function StorePromotionPage() {
   const share = `Compre no crediário da ${storeName}! Preencha sua ficha pelo celular, sem sair de casa: ${link}`;
 
   return <div className="page-content store-list-page store-complete store-promotion ob-page dv-page">
-    <header className="ob-hello no-print"><div><p>Divulgação</p><h1>Link e QR da ficha online</h1></div>
+    <header className="ob-hello no-print om-rise"><div><p>Divulgação · Ficha online</p><h1>Link e QR da ficha online</h1><p>O cliente escaneia, preenche a ficha em casa e ela chega pronta para você revisar.</p></div>
       <div className="ob-acts"><PrintCarnetButton label="Imprimir cartaz" /><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link><Link className="ob-btn" href="/loja/etiquetas">Etiquetas de preço</Link></div></header>
     <section className="ob-card dv-hero no-print om-rise">
-      <div className="dv-qr" role="img" aria-label="QR code da ficha online da loja" dangerouslySetInnerHTML={{ __html: qr }} />
+      <div className="dv-qr-wrap"><div className="dv-qr" role="img" aria-label="QR code da ficha online da loja" dangerouslySetInnerHTML={{ __html: qr }} /><span className="dv-scan" aria-hidden /></div>
       <div className="dv-body">
-        <h2>Seu link da ficha online</h2>
+        <h2 className="dv-title"><span className="om-live" aria-hidden /> Seu link da ficha online está no ar</h2>
         <p className="ob-quiet">O cliente aponta a câmera, preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p>
         <div className="pix-box"><label htmlFor="store-link">Endereço da ficha online</label><textarea id="store-link" readOnly value={link} rows={2} /></div>
         <div className="inline-actions">
@@ -44,9 +44,11 @@ export default async function StorePromotionPage() {
       </div>
     </section>
 
-    <OriginLink link={link} storeName={storeName} />
-    <StoryMaker storeName={storeName} link={link} />
-    <section className="detail-card no-print"><h2>Certificado de loja parceira</h2><p>Mostre ao cliente que sua loja é credenciada no crediário CredMaisPay.</p><a className="button-secondary" href="/loja/certificado">Baixar certificado (PDF)</a></section>
+    <div className="dv-kit">
+    <div className="dv-kit-col om-rise"><OriginLink link={link} storeName={storeName} /></div>
+    <div className="dv-kit-col om-rise"><StoryMaker storeName={storeName} link={link} /></div>
+    </div>
+    <section className="detail-card no-print om-rise"><h2>Certificado de loja parceira</h2><p>Mostre ao cliente que sua loja é credenciada no crediário CredMaisPay.</p><a className="button-secondary" href="/loja/certificado">Baixar certificado (PDF)</a></section>
 
     <article className="promo-poster" aria-label="Cartaz para imprimir">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="promo-logo" />

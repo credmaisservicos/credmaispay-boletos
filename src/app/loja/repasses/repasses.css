@@ -16,4 +16,27 @@
 .rp-timeline li.is-bad > i { border-color: var(--bad); }
 .rp-timeline li > span { display: grid; gap: 2px; font-size: 14px; }
 .rp-timeline small { color: var(--muted); font-size: 11px; }
+.rp-spark dd { margin-top: 4px; }
+.rp-hist { height: 48px; gap: 4px; }
+.rp-hist li i { min-height: 3px; border-radius: 4px; }
+/* History in the main column; ranking and "how the money arrives" in the side column. */
+.rp-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 12px; align-items: start; }
+.rp-body > * { min-width: 0; }
+.rp-side { display: grid; gap: 12px; }
+.rp-history .store-financial-cards { padding: 0; }
+.rp-history .payout-export-context { padding: 0; font-size: 12px; }
+.rp-history .search-form { padding: 0; }
+.rp-rank { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.rp-rank li { display: grid; gap: 4px; font-size: 13px; }
+.rp-rank-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rp-rank-top > :is(a, span:not(.rp-rank-pos)) { flex: 1; min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.rp-rank-top strong { flex: none; font-variant-numeric: tabular-nums; }
+.rp-rank-pos { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-soft); font-size: 11px; font-weight: 800; }
+.rp-rank-bar { display: block; height: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.rp-rank-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.rp-rank small { color: var(--muted); font-size: 11px; }
+.rp-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.rp-steps li { display: flex; align-items: flex-start; gap: 10px; }
+.rp-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; }
+@media (max-width: 1100px) { .rp-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .rp-hero { grid-template-columns: minmax(0, 1fr); } }

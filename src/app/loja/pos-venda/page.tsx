@@ -7,6 +7,7 @@ import { requireStoreCan } from "@/lib/store/context";
 import { AFTERSALE_KINDS } from "@/lib/store-modules";
 import { StoreAftersaleForm } from "@/components/store-draft-forms";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import "./pos-venda.css";
 
@@ -35,17 +36,21 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const error = pageError || !result || eventsResult.error;
   const stages = [{ key: "active", label: "Ativas", note: "Acompanhe a entrega" }, { key: "paid", label: "Quitadas", note: "Boa hora para nova compra" }, { key: "cancelled", label: "Canceladas", note: "Só consulta" }] as const;
   return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello"><div><p>Vendas · entregas, trocas e atendimentos. Os registros não mudam dívida, estoque nem dinheiro: para cancelar ou devolver valores, abra a compra e peça à CredMaisPay.</p><h1>Pós-venda</h1></div>
+    <header className="ob-hello om-rise"><div><p>Vendas · Entregas, trocas e atendimentos</p><h1>Pós-venda</h1><p>Os registros não mudam dívida, estoque nem dinheiro: para cancelar ou devolver valores, abra a compra e peça à CredMaisPay.</p></div>
       <div className="ob-acts">{!error && !!choices.length && <a className="ob-btn is-dark" href="#registrar">Registrar evento</a>}<ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
     {params.salvo && <p className="info-banner" role="status">Evento registrado no histórico.</p>}
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
     {params.venda && !selected && <ErrorNote>A venda escolhida não está disponível nesta lista.</ErrorNote>}
-    <section className="ob-card pv-filters"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{salesResult.count??0} vendas no filtro. Escolha uma venda para registrar e consultar todo o histórico.</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/></section>
-    {!error && !sales.length && <section className="ob-card"><div className="ob-head"><div><h2>Nenhuma venda neste filtro</h2><p>As vendas da loja aparecerão aqui para acompanhar a entrega e o atendimento.</p></div></div></section>}
+    <section className="ob-card pv-filters om-rise"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{salesResult.count??0} vendas no filtro. Escolha uma venda para registrar e consultar todo o histórico.</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/></section>
+    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="As vendas da loja aparecem aqui em três colunas (ativas, quitadas e canceladas) para registrar entrega, troca e atendimento." guide="pos-venda" steps={[
+      { label: "Conclua uma venda aprovada", hint: "Ela entra na coluna Ativas", href: "/loja/solicitacoes" },
+      { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
+      { label: "Chame quem quitou para uma nova compra", href: "/loja/recompra" },
+    ]} /></section>}
     {!error && sales.length > 0 && <div className="ob-cols om-stagger">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return <section key={stage.key} className="ob-col" aria-label={stage.label}>
-      <header><span>{stage.label}</span><b>{list.length}</b></header>
-      {list.length === 0 ? <p className="ob-ghost">{stage.note}. Nada nesta etapa na página.</p> : <ul className="ob-list">{list.map(sale => { const app = apps.get(sale.application_id); return <li key={sale.id}><div className="pv-sale">
+      <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
+      {list.length === 0 ? <p className="ob-ghost">{stage.note}. Nada nesta etapa na página.</p> : <ul className="ob-list om-stagger">{list.map(sale => { const app = apps.get(sale.application_id); return <li key={sale.id}><div className={`pv-sale${selected?.id === sale.id ? " is-picked" : ""}`}>
         <span className="ob-txt"><Link href={`/loja/solicitacoes/${sale.application_id}`} className="row-title" aria-label={`Abrir compra ${app?.protocol ?? ""}`}>{app?.sale_description ?? "Compra"}</Link><small>{customerName.get(app?.customer_id ?? "") ?? "—"} · {app?.protocol}</small></span>
         <strong>{formatCents(Number(sale.sale_amount_cents))}</strong>
         <Link className="ob-chip" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>Registrar evento</Link>
@@ -53,6 +58,6 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
     </section>; })}</div>}
     <CommercialPagination path="/loja/pos-venda" params={params} page={range.page} count={salesResult.count??0}/>
     {!error && !!choices.length && <details className="ob-card" id="registrar" open={Boolean(selected || params.erro)}><summary className="cursor-pointer disclosure-button"><h2 className="inline">Registrar evento</h2></summary><StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} /></details>}
-    {selected&&<section className="ob-card"><div className="ob-head"><div><h2>Histórico de {apps.get(selected.application_id)?.protocol}</h2><p>{eventsResult.count??0} evento(s). Inclui registros antigos desta venda.</p></div></div><CommercialFilters params={params} prefix="h_" stages={AFTERSALE_KINDS}/>{!events.length&&!error&&<p className="ob-ghost">Nenhum evento neste filtro. Registre a entrega ou o atendimento acima.</p>}<ol className="timeline">{events.map(event=><li key={event.id}><strong>{AFTERSALE_KINDS[event.kind]}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on?` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}`:""}</small><span className="whitespace-pre-wrap">{event.notes}</span></li>)}</ol><CommercialPagination path="/loja/pos-venda" params={params} page={historyRange.page} count={eventsResult.count??0} name="h_pagina"/></section>}
+    {selected&&<section className="ob-card om-rise"><div className="ob-head"><div><h2>Histórico de {apps.get(selected.application_id)?.protocol}</h2><p>{eventsResult.count??0} evento(s). Inclui registros antigos desta venda.</p></div></div><CommercialFilters params={params} prefix="h_" stages={AFTERSALE_KINDS}/>{!events.length&&!error&&<p className="ob-ghost">Nenhum evento neste filtro. Registre a entrega ou o atendimento acima.</p>}<ol className="timeline om-stagger">{events.map(event=><li key={event.id}><strong>{AFTERSALE_KINDS[event.kind]}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on?` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}`:""}</small><span className="whitespace-pre-wrap">{event.notes}</span></li>)}</ol><CommercialPagination path="/loja/pos-venda" params={params} page={historyRange.page} count={eventsResult.count??0} name="h_pagina"/></section>}
   </div>;
 }

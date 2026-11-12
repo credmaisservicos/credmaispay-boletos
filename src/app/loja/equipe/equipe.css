@@ -1,0 +1,17 @@
+/* Team roster: counts strip on top, people with avatars on the left, invite and visibility on the right. */
+.tm-numbers { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0; padding: 4px 2px; list-style: none; }
+.tm-numbers li { display: grid; gap: 4px; }
+.tm-numbers span { color: var(--muted); font-size: 12px; }
+.tm-mode { font-size: clamp(20px, 2vw, 26px); }
+.tm-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 12px; align-items: start; }
+.tm-side { display: grid; gap: 12px; min-width: 0; }
+.tm-side .detail-card { margin: 0; }
+.tm-roster .search-form { padding: 0; }
+.tm-roster .action-list { margin: 0; padding: 0; }
+.tm-person { display: flex; align-items: flex-start; gap: 12px; }
+.tm-person > .min-w-0 { flex: 1; }
+.tm-avatar { position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
+.tm-avatar.is-admin { background: var(--ink); color: var(--surface); }
+.tm-avatar i { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
+.tm-person.is-expired .tm-avatar { opacity: .5; }
+@media (max-width: 1100px) { .tm-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,11 @@
+/* Team board: composer and filters on the side, the recados as a wall of notes. */
+.mu-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.mu-side, .mu-wall-col { display: grid; gap: 12px; min-width: 0; }
+.mu-side > .panel { margin: 0; }
+.mu-filters { grid-template-columns: minmax(0, 1fr) !important; }
+.mu-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; align-items: start; }
+.mu-note { margin: 0; transition: transform .2s ease, box-shadow .2s ease; }
+.mu-note:hover { transform: translateY(-2px) rotate(-.3deg); box-shadow: 0 10px 22px rgb(0 0 0 / 7%); }
+.mu-note.is-pinned { border-top: 4px solid var(--ink); }
+@media (max-width: 1000px) { .mu-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .mu-note, .mu-note:hover { transition: none; transform: none; } }

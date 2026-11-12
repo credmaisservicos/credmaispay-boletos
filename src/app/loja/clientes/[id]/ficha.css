@@ -8,6 +8,11 @@
 .cf-page .data-item small { color: var(--muted); font-size: 11px; }
 .cf-page .data-item strong { font-size: 14px; overflow-wrap: anywhere; }
 .cf-page .timeline > li { padding-block: 8px; }
+/* The file reads top to bottom: each block rises in turn after the identity header. */
+.cf-page > :is(section, .settings-columns, details) { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.cf-page > :nth-child(3) { animation-delay: .05s; } .cf-page > :nth-child(4) { animation-delay: .1s; } .cf-page > :nth-child(n + 5) { animation-delay: .15s; }
+.cf-page .timeline > li { animation: om-rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cf-page > *, .cf-page .timeline > li { animation: none !important; } }
 @media (max-width: 860px) {
   .cf-page .settings-columns { grid-template-columns: minmax(0, 1fr); }
   .cf-page .ob-acts > * { flex: 1 1 auto; justify-content: center; }

@@ -6,5 +6,21 @@
 .rl-num.is-bad { color: var(--bad); }
 .rl-map small { color: var(--muted); font-size: 12px; }
 .rl-hist { height: 140px; overflow-x: auto; }
+/* Fixed period and section filters while reading; main chart beside the period comparison. */
+.rl-bar { position: sticky; top: 76px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 999px; background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.rl-lead { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; align-items: stretch; }
+.rl-lead > * { min-width: 0; }
+.rl-lead > :only-child { grid-column: 1 / -1; }
+.rl-pair { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.rl-pair li { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.rl-pair li.is-now { color: var(--ink); }
+.rl-pair-top { display: flex; justify-content: space-between; gap: 10px; }
+.rl-pair-top strong { font-size: 18px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rl-pair-track { display: block; height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.rl-pair-track i { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--ink) 28%, var(--surface)); }
+.rl-pair li.is-now .rl-pair-track i { background: var(--ink); }
+.rl-pair small { font-size: 11px; }
+.rl-compare .health-delta { margin-top: auto; }
+@media (max-width: 1000px) { .rl-lead { grid-template-columns: minmax(0, 1fr); } .rl-bar { position: static; border-radius: 20px; } }
 .rl-hist li { min-width: 22px; }
 @media (max-width: 900px) { .rl-map { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

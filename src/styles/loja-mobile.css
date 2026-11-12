@@ -63,10 +63,9 @@
 .store-shell .notification-enable { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px; border-color: var(--line); background: var(--surface-soft); color: var(--brand); font-size: 12px; }
 .store-shell .page-content { max-width: none; padding: 26px 28px 48px; }
 .store-shell .page-heading { gap: 20px; margin-bottom: 24px; }
-.store-shell .page-heading h1 { color: var(--ink); font-size: clamp(28px, 3vw, 36px); letter-spacing: -.04em; line-height: 1.13; }
+.store-shell .page-heading h1 { color: var(--ink); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
 .store-shell .page-heading p:not(.eyebrow) { max-width: 64ch; color: var(--muted); font-size: 14px; line-height: 1.55; }
-.store-shell .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
-.store-shell :is(.panel, .detail-card, .form-panel) { border: 0; border-top: 1.5px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; }
+.store-shell .eyebrow { color: var(--muted); font-size: 13px; letter-spacing: 0; }
 .store-shell .panel-header { align-items: center; gap: 12px; padding: 20px 0; }
 .store-shell .panel-header h2 { font-size: 17px; font-weight: 650; letter-spacing: -.025em; line-height: 1.3; }
 .store-shell .panel-header p { margin-top: 5px; font-size: 12px; line-height: 1.5; }
@@ -78,7 +77,6 @@
 .store-shell .metric-label { color: var(--muted); font-size: 12px; }
 .store-shell .metric-value { margin-top: 10px; font-size: 28px; line-height: 1.1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .store-shell .metric-caption { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.store-shell .metric-accent { background: var(--brand); color: var(--on-brand); }
 .store-shell .data-table { font-size: 13px; }
 .store-shell .data-table :is(th, td) { padding: 14px 12px; }
 .store-shell .data-table td small { font-size: 12px; line-height: 1.4; }
@@ -213,7 +211,7 @@
   .store-shell .topbar-actions .live-indicator { display: none; }
   .store-shell .page-content { padding: 24px max(18px, env(safe-area-inset-right)) 32px max(18px, env(safe-area-inset-left)); }
   .store-shell .page-heading { gap: 18px; margin-bottom: 22px; }
-  .store-shell .page-heading h1 { font-size: 31px; }
+  .store-shell .page-heading h1 { font-size: 26px; }
   .store-shell .page-heading > div:first-child > p:not(.eyebrow) { font-size: 14px; }
   .store-shell .page-heading .inline-actions > .button-primary { grid-column: 1 / -1; }
   .store-shell .store-home-heading .inline-actions { display: flex; flex-direction: column; }

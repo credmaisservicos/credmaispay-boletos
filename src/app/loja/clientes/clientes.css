@@ -1,6 +1,10 @@
 /* Customers: dense rows with the contact actions always one tap away (counter and phone use). */
+/* Layout: summary rail on the left (count, late, birthdays, groups) and the dense list on the right. */
 .cl-page { gap: 14px; }
-.cl-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cl-sub { max-width: 62ch; }
+.cl-layout { display: grid; grid-template-columns: minmax(240px, 290px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.cl-rail { display: grid; gap: 12px; min-width: 0; }
+.cl-groups { gap: 10px; }
 .cl-bad { color: var(--bad); }
 .cl-page .ob-chip b { font-variant-numeric: tabular-nums; }
 .cl-panel { gap: 10px; }
@@ -8,6 +12,8 @@
 .cl-more > summary { list-style: none; width: fit-content; }
 .cl-more > summary::-webkit-details-marker { display: none; }
 .cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.cl-row { transition: background-color .15s ease; }
+.cl-row:hover { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
 .cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
 .cl-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
 .cl-main { display: grid; gap: 2px; min-width: 0; }
@@ -17,8 +23,13 @@
 .cl-spent small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .cl-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .cl-actions :is(.icon-action, .ob-chip) { min-height: 44px; min-width: 44px; justify-content: center; }
+@media (max-width: 1100px) {
+  .cl-layout { grid-template-columns: minmax(0, 1fr); }
+  .cl-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cl-groups { grid-column: 1 / -1; }
+}
 @media (max-width: 860px) {
-  .cl-kpis { grid-template-columns: minmax(0, 1fr); }
+  .cl-rail { grid-template-columns: minmax(0, 1fr); }
   .cl-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .cl-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }

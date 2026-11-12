@@ -845,7 +845,8 @@ html[data-theme="dark"] :is(.operator-shell, .store-shell) { --chart-1: #6f97ff;
 :is(.operator-shell, .store-shell) .page-content { background: var(--panel-canvas); }
 html:root :is(.operator-shell, .store-shell) .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .45s ease-out both; }
 html:root :is(.operator-shell, .store-shell) .page-content .metric-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); animation: op-rise .45s ease-out both; }
-html:root :is(.operator-shell, .store-shell) .page-content .metric-card.metric-accent { border-color: var(--ink); background: var(--ink); color: var(--on-brand); }
+/* Highlight metric: white like the rest, marked by a 4px ink bar on top (no big black cards). */
+html:root :is(.operator-shell, .store-shell) .page-content .metric-card.metric-accent { border-color: var(--line); border-top: 4px solid var(--ink); background: var(--surface); color: var(--ink); }
 :is(.operator-shell, .store-shell) .metric-value, :is(.operator-shell, .store-shell) .metric-card > strong { font-size: 28px; }
 html:root :is(.operator-shell, .store-shell) .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border: 0; animation: none; }
 @keyframes op-rise { from { opacity: 0; transform: translateY(6px); } }

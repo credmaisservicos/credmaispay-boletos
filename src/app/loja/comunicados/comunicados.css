@@ -1,0 +1,7 @@
+/* Announcements as a timeline: a rail with one mark per notice; unread ones carry the live dot. */
+.co-timeline { position: relative; display: grid; gap: 12px; margin: 0; padding: 0 0 0 28px; list-style: none; }
+.co-timeline::before { content: ""; position: absolute; top: 10px; bottom: 10px; left: 8px; width: 2px; border-radius: 2px; background: var(--line); transform-origin: top; animation: om-grow-y .9s cubic-bezier(.2, .8, .2, 1) both; }
+.co-timeline > li { position: relative; }
+.co-mark { position: absolute; top: 22px; left: -28px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--canvas); }
+.co-mark i { width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); }
+@media (prefers-reduced-motion: reduce) { .co-timeline::before { animation: none; } }

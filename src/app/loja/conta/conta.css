@@ -3,7 +3,18 @@
 .ls-account-2fa { border-top: 4px solid var(--line); }
 .ls-account-2fa.is-on { border-top-color: var(--ink); }
 .ls-account-2fa p { margin: 0; color: var(--muted); font-size: 13px; }
-.ls-account-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.ls-account-steps { margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; list-style: none; }
+.ls-account-steps li { display: flex; align-items: flex-start; gap: 10px; }
+.ls-account-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; }
+/* Shield: a drawn check when protected, a hollow ring with "!" when not. */
+.ls-shield { display: flex; align-items: center; gap: 20px; }
+.ls-shield-art { flex: none; width: 84px; height: 84px; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.ls-shield-art .is-off { stroke: var(--line); }
+.ls-account-2fa:not(.is-on) .ls-shield-art path { stroke: var(--bad); }
+.ls-shield-text { display: grid; flex: 1; gap: 10px; min-width: 0; }
+.ls-branches .is-current { box-shadow: inset 4px 0 0 var(--ink); }
+.ls-here { margin-right: 10px; vertical-align: 1px; }
+@media (max-width: 560px) { .ls-shield { flex-direction: column; align-items: flex-start; } .ls-shield-art { width: 64px; height: 64px; } }
 .ls-account .ob-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* The shared panel repeats the e-mail as its title; own heading above replaces it. */
 .ls-account > .page-content:not(.ob-page):not(.pt-0) > .page-heading { display: none; }

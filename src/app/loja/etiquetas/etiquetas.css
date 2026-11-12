@@ -6,6 +6,16 @@
 .tg-draft small { color: var(--muted); font-size: 11px; }
 .tg-draft strong { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .tg-draft span { color: var(--muted); font-size: 12px; }
+.tg-step { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+/* Empty sheet: dashed tag outlines so the owner sees what the printout will look like. */
+.tg-empty { display: grid; gap: 12px; justify-items: start; }
+.tg-ghosts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.tg-ghosts span { display: grid; gap: 8px; padding: 16px 14px; border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, var(--surface)); border-radius: 14px; }
+.tg-ghosts i { display: block; width: 60%; height: 8px; border-radius: 99px; background: var(--surface-soft); }
+.tg-ghosts i:nth-child(2) { width: 85%; }
+.tg-ghosts b { display: block; width: 70%; height: 22px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); }
+@media (max-width: 560px) { .tg-ghosts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tg-ghosts span:nth-child(3) { display: none; } }
+@media print { .om-rise { animation: none !important; } }
 .tg-sheet .price-tags { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 @media (max-width: 1000px) { .tg-split { grid-template-columns: minmax(0, 1fr); } .tg-form { position: static; } }
 @media print { .tg-split { display: block; } .tg-sheet { padding: 0; background: transparent; } }

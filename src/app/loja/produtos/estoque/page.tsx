@@ -11,6 +11,7 @@ import "./estoque.css";
 import { CountUp } from "@/components/operator/count-up";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
@@ -69,22 +70,32 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const out = products.filter((product) => product.active && stockOf(product) <= 0).length;
   const quickQty = [1, 5, 10];
   return <div className="page-content store-list-page ob-page sk-page">
-    <header className="ob-hello"><div><p>Produtos e planos</p><h1>Estoque</h1></div>
+    <header className="ob-hello om-rise"><div><p>Produtos e planos · Estoque</p><h1>Estoque</h1><p>Reponha o que está acabando, lance entradas e perdas e confira cada movimentação.</p></div>
       <div className="ob-acts"><a className="ob-btn" href="#movimentar">Lançar movimentação</a><Link className="ob-btn is-dark" href="/loja/produtos">Ver produtos</Link></div></header>
     {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
     {(error || variantError || movementError || reversalError) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
 
-    <div className="ob-grid sk-kpis om-stagger">
-      <section className="ob-card ob-dark"><div className="ob-head"><h2>Pedem reposição</h2></div><div className="ob-kpi"><div><strong className={`ob-big${low.length > 0 ? " sk-warn" : ""}`}>{error || variantError ? "—" : <CountUp value={low.length} />}</strong><small>abaixo do mínimo</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Sem estoque</h2></div><div className="ob-kpi"><div><strong className={`ob-big${out > 0 ? " sk-warn" : ""}`}>{error || variantError ? "—" : <CountUp value={out} />}</strong><small>não dá para vender</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Com controle</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={products.length} />}</strong><small>produtos acompanhados</small></div></div></section>
-    </div>
+    <section className="ob-card ob-dark sk-health om-rise" aria-labelledby="sk-health-title">
+      <div className="ob-head"><div><h2 id="sk-health-title">Saúde do estoque</h2><p>{error || variantError ? "Saldo indisponível para conferência." : `${products.length} produtos com controle de estoque`}</p></div></div>
+      <div className="sk-health-row">
+        <span className="sk-strip" aria-hidden="true">{!(error || variantError) && products.length > 0 && <>{products.length > low.length && <i className="om-grow" style={{ flexGrow: products.length - low.length }} />}{low.length > out && <b className="om-grow" style={{ flexGrow: low.length - out }} />}{out > 0 && <em className="om-grow" style={{ flexGrow: out }} />}</>}</span>
+        <dl className="sk-facts">
+          <div><dt>Em dia</dt><dd>{error || variantError ? "—" : <CountUp value={Math.max(0, products.length - low.length)} />}</dd></div>
+          <div><dt>Pedem reposição</dt><dd className={low.length - out > 0 ? "sk-bad" : undefined}>{error || variantError ? "—" : <CountUp value={Math.max(0, low.length - out)} />}</dd></div>
+          <div><dt>Sem estoque</dt><dd className={out > 0 ? "sk-bad" : undefined}>{error || variantError ? "—" : <CountUp value={out} />}</dd></div>
+        </dl>
+      </div>
+    </section>
 
+    <div className="sk-desk">
     <section className="ob-card">
       <div className="ob-head"><div><h2>Precisam de reposição</h2><p>Some uma entrada em um toque. Para outra quantidade, abra o lançamento.</p></div></div>
-      {error || variantError ? <p className="ob-quiet">Saldo indisponível para conferência.</p> : low.length === 0 ? <p className="ob-ghost">Nenhum produto abaixo do mínimo. Quando um item baixar, ele aparece aqui para repor.</p>
-        : <ul className="sk-list">{low.map((product) => { const empty = stockOf(product) <= 0, loose = activeVariants(product.id).length === 0; return <li key={product.id} className="sk-item">
+      {error || variantError ? <p className="ob-quiet">Saldo indisponível para conferência.</p> : low.length === 0 ? <EmptyGuide title="Nada para repor agora" text="Quando um produto chegar ao estoque mínimo, ele aparece aqui com botões de +1, +5 e +10." guide="estoque" steps={[
+          { label: "Defina o estoque mínimo de cada produto", hint: "Na edição do produto, em Controlar estoque", href: "/loja/produtos" },
+          { label: "Lance a entrada da mercadoria", hint: "Use o formulário ao lado ao receber o fornecedor", href: "#movimentar" },
+        ]} />
+        : <ul className="sk-list om-stagger">{low.map((product) => { const empty = stockOf(product) <= 0, loose = activeVariants(product.id).length === 0; return <li key={product.id} className="sk-item">
           <div className="sk-name"><strong>{product.name}</strong><span className="stock-gauge" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, stockOf(product) / Math.max(1, product.min_stock * 2) * 100))}%` }} /><b style={{ left: "50%" }} /></span>
             <small className={empty ? "sk-bad" : undefined}>{empty ? "Sem estoque" : `${stockOf(product)} em estoque`} · mínimo {product.min_stock}</small></div>
           <div className="sk-quick">
@@ -95,8 +106,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     </section>
 
     <section id="movimentar" className="ob-card">
-      <h2><Boxes size={16} /> Entrada / ajuste / perda</h2>
-      {!products.some((product) => product.active) ? <div className="empty-state"><p>Nenhum produto com controle de estoque. Ligue &quot;Controlar estoque&quot; ao cadastrar ou editar o produto.</p><Link className="button-secondary" href="/loja/produtos">Ver produtos</Link></div>
+      <div className="ob-head"><div><h2><Boxes size={16} aria-hidden /> Entrada / ajuste / perda</h2><p>Cada lançamento fica no histórico abaixo e pode ser estornado.</p></div></div>
+      {!products.some((product) => product.active) ? <EmptyGuide title="Nenhum produto com controle de estoque" text="Ligue “Controlar estoque” ao cadastrar ou editar o produto para lançar entradas, ajustes e perdas aqui." guide="estoque"><Link className="ob-btn is-dark" href="/loja/produtos">Ver produtos</Link></EmptyGuide>
         : <form action={adjustStock}><fieldset disabled={Boolean(error || variantError)} className="form-grid"><legend className="screen-reader-only">Dados da movimentação</legend>
           <div className="form-field form-field-wide"><label htmlFor="s-item">Produto</label><select id="s-item" name="item" required defaultValue={preselected} aria-describedby="stock-selection-hint">
             <option value="" disabled>Escolha</option>
@@ -116,8 +127,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar movimentação</PendingSubmit></div>
         </fieldset></form>}
     </section>
+    </div>
 
-    <section className="ob-card">
+    <section className="ob-card om-rise">
       <h2>Movimentações{productFilter && byProduct.get(productFilter) ? ` · ${byProduct.get(productFilter)!.name}` : ""}</h2>
       <form method="get" className="search-form"><div className="store-filter-grid w-full">
         <label className="store-filter-field" htmlFor="stock-filter-product">Produto<select id="stock-filter-product" name="produto" defaultValue={productFilter}><option value="">Todos os produtos</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.active ? "" : " (inativo)"}</option>)}</select></label>
@@ -126,8 +138,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </div></form>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos/estoque" />
       {!movementError && <StoreResultSummary page={page} count={movements?.length ?? 0} total={movementCount ?? 0} />}
-      {movementError ? <ErrorNote retry>Histórico indisponível.</ErrorNote> : (movements ?? []).length === 0 ? <p className="text-muted mt-2">Nenhuma movimentação ainda.</p>
-        : <div className="overflow-x-auto"><table className="data-table store-cards min-w-[560px]"><thead><tr><th>Quando</th><th>Produto</th><th>Motivo</th><th>Qtd.</th><th>Observação</th><th>Ações</th></tr></thead><tbody>
+      {movementError ? <ErrorNote retry>Histórico indisponível.</ErrorNote> : (movements ?? []).length === 0 ? <p className="ob-ghost">{productFilter || reasonFilter ? "Nenhuma movimentação com estes filtros." : "As entradas, vendas, ajustes e perdas aparecem aqui, da mais recente para a mais antiga."}</p>
+        : <div className="overflow-x-auto"><table className="data-table store-cards min-w-[560px]"><thead><tr><th>Quando</th><th>Produto</th><th>Motivo</th><th>Qtd.</th><th>Observação</th><th>Ações</th></tr></thead><tbody className="om-stagger">
           {(movements ?? []).map((movement) => {
             const variant = movement.variant_id ? variantById.get(movement.variant_id) : null;
             return <tr key={movement.id}>

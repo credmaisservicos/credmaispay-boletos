@@ -1,0 +1,12 @@
+/* Ratings: score with partial stars and clickable distribution bars, then the reviews as quote cards. */
+.av-score-stars { position: relative; display: inline-block; margin: 6px 0 0; color: var(--line); font-size: 18px; letter-spacing: 2px; line-height: 1; }
+.av-score-stars span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--ink); white-space: nowrap; transform-origin: left; animation: om-grow .9s cubic-bezier(.2, .8, .2, 1) .1s both; }
+.av-dist li { display: block; }
+.av-dist a { display: grid; grid-template-columns: 90px minmax(0, 1fr) 36px; align-items: center; gap: 10px; min-height: 32px; border-radius: 8px; color: var(--ink); font-size: 12px; text-decoration: none; }
+.av-dist a:hover, .av-dist a[aria-current="true"] { font-weight: 700; }
+.av-track { display: block; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.av-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.av-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; align-items: start; }
+.av-quote { position: relative; margin: 0; }
+.av-quote::before { content: "\201C"; position: absolute; top: 4px; right: 16px; color: var(--surface-soft); font-size: 56px; font-weight: 800; line-height: 1; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .av-score-stars span { animation: none; } }
