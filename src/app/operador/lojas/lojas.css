@@ -1,0 +1,63 @@
+/* Lojas: network band, dense list and a side preview of the selected store (kits: operator-bento/motion). */
+.lj-band { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(220px, 300px); align-items: center; gap: 20px; }
+.lj-band-main { display: grid; gap: 4px; }
+.lj-band-main small { color: var(--muted); font-size: 12px; }
+.lj-band-alerts { display: grid; gap: 8px; }
+.lj-band-alerts .ob-chip b { font-variant-numeric: tabular-nums; }
+.lj-band-signups { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 16px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
+.lj-band-signups > span { display: grid; flex: 1; min-width: 0; }
+.lj-band-signups b { font-size: 13px; }
+.lj-band-signups small { color: var(--muted); font-size: 12px; }
+.lj-band-signups:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.lj-main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+.lj-main > * { min-width: 0; }
+.lj-side { position: sticky; top: 12px; display: grid; gap: 12px; }
+.lj-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lj-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(130px, auto) minmax(0, 1.5fr); grid-template-areas: "main state nums" "main risk tags"; align-items: center; gap: 6px 14px; padding: 10px 12px; border-left: 4px solid transparent; border-radius: 14px; background: var(--surface-soft); }
+.lj-row.is-critical { border-left-color: var(--bad); }
+.lj-row.is-attention { border-left-color: color-mix(in srgb, var(--ink) 35%, var(--surface)); }
+.lj-row.is-selected { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+.lj-row-main { grid-area: main; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; color: var(--ink); text-decoration: none; }
+.lj-initials { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
+.lj-row.is-selected .lj-initials { background: var(--ink); color: var(--surface); }
+.lj-initials.is-big { width: 48px; height: 48px; background: var(--ink); color: var(--surface); font-size: 14px; }
+.lj-name { display: grid; min-width: 0; }
+.lj-name strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.lj-name small { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.lj-state { grid-area: state; justify-self: start; }
+.lj-nums { grid-area: nums; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.lj-nums dt, .lj-preview-nums dt { color: var(--muted); font-size: 11px; }
+.lj-nums dd, .lj-preview-nums dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lj-nums dd.is-hot, .lj-preview-nums dd.is-hot { color: var(--bad); }
+.lj-risk { grid-area: risk; display: block; height: 6px; overflow: hidden; border-radius: 99px; background: var(--surface); }
+.lj-risk i { display: block; height: 100%; border-radius: inherit; background: var(--bad); }
+.lj-tags { grid-area: tags; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lj-tags small { color: var(--muted); font-size: 11px; }
+.lj-tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.lj-tag.is-bad { border-color: var(--bad); color: var(--bad); }
+.lj-empty { gap: 10px; }
+.lj-empty p { margin: 0; }
+.lj-preview { border-top: 4px solid var(--ink); }
+.lj-preview.is-critical { border-top-color: var(--bad); }
+.lj-preview-head { display: flex; align-items: center; gap: 12px; }
+.lj-preview-head h2 { overflow-wrap: anywhere; font-size: 17px; }
+.lj-preview-head p { margin: 2px 0 0; }
+.lj-level { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 700; }
+.lj-level-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+.lj-preview.is-critical .lj-level { color: var(--bad); }
+.lj-preview.is-critical .lj-level-dot { background: var(--bad); }
+.lj-alerts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lj-alerts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 12px; }
+.lj-alerts li.is-bad span { color: var(--bad); font-weight: 700; }
+.lj-alerts a { flex: none; color: var(--ink); font-weight: 700; text-decoration: underline; }
+.lj-preview-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.lj-contact { display: flex; flex-wrap: wrap; gap: 8px; }
+.lj-contact p { margin: 0; }
+.lj-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.lj-actions .ob-chip { min-height: 44px; }
+.lj-actions .ob-btn { flex-basis: 100%; justify-content: center; }
+@media (max-width: 1200px) { .lj-main { grid-template-columns: minmax(0, 1fr); } .lj-side { position: static; } }
+@media (max-width: 900px) { .lj-band { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .lj-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "state" "nums" "risk" "tags"; }
+}

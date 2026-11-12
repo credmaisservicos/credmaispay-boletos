@@ -102,3 +102,5 @@ a.ob-ghost:hover { border-color: var(--ink); color: var(--ink); }
   .ob-search { flex: 1; min-width: 0; }
   .ob-card { padding: 16px; }
 }
+/* Button labels stay on one line; a row of buttons wraps as a whole instead. */
+html:root .ob-btn { flex: none; white-space: nowrap; }
