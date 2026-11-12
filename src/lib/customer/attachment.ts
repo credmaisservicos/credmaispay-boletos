@@ -1,13 +1,9 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { MAX_ATTACHMENT_BYTES, sniffAttachment } from "@/lib/attachment-file.mjs";
 
-const MAX = 10 * 1024 * 1024;
-function sniff(bytes: Uint8Array) {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return { mime: "image/png", ext: "png" };
-  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return { mime: "application/pdf", ext: "pdf" };
-  return null;
-}
+const MAX = MAX_ATTACHMENT_BYTES;
+const sniff = sniffAttachment;
 
 async function removeAttachmentObject(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, path: string) {
   try {

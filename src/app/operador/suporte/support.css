@@ -1,9 +1,9 @@
 /* Suporte às lojas: places the bento cards around the ticket board so rows close without gaps (4 and 2 columns). */
 .sp-k1 { grid-area: k1; } .sp-k2 { grid-area: k2; } .sp-k3 { grid-area: k3; } .sp-k4 { grid-area: k4; }
 .sp-board { grid-area: board; } .sp-stores { grid-area: stores; } .sp-help { grid-area: help; } .sp-novo { grid-area: novo; }
-.sp-grid { grid-template-areas: "k1 k2 k3 k4" "board board board board" "stores stores help help" "novo novo novo novo"; }
+.sp-grid { grid-template-areas: "k1 k2 k3 k4" "board board board board" "stores stores help help" "novo novo topics topics" "novo novo mat mat"; }
 @media (max-width: 1100px) {
-  .sp-grid { grid-template-areas: "k1 k2" "k3 k4" "board board" "stores stores" "help help" "novo novo"; }
+  .sp-grid { grid-template-areas: "k1 k2" "k3 k4" "board board" "stores stores" "help help" "topics topics" "mat mat" "novo novo"; }
 }
 
 /* Board and form sit inside white cards: black and white, no colored column edges. */
@@ -13,3 +13,4 @@
 .sp-page .board-card { border-color: transparent; box-shadow: none; }
 .sp-page .board-priority { background: var(--surface-soft); }
 .sp-novo { border: 0; border-radius: var(--radius-card, 20px); margin-top: 0; }
+.sp-topics { grid-area: topics; } .sp-mat { grid-area: mat; }

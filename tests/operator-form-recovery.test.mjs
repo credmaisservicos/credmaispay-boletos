@@ -30,7 +30,7 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/operator-modules": modules,
     "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: commercial.commercialHiddenParams },
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: "admin" }, client }) },
-    "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/operator/task-date": { parseTaskDateTime },
+    "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/operator/task-date": { parseTaskDateTime }, "@/lib/operator/task-links": {}, "@/lib/operator/task-repeat": {},
     "@/lib/auth/invite": { findOrInviteUser: async () => { calls.push(["invite"]); return inviteOk ? { ok: true, userId: id } : { ok: false, reason: "email" }; } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push(["admin"]); return configured ? {} : null; } },
   };

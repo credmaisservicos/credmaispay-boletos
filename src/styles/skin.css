@@ -26,8 +26,16 @@ html:root button:focus-visible, html:root a:focus-visible, html:root :is(input, 
 html:root .app-sidebar { margin: 12px 0 12px 12px; height: calc(100vh / var(--page-zoom, 1) - 24px); min-height: 0; border: 0; border-radius: var(--radius-card); background: var(--surface); }
 html:root .topbar { border: 0; background: color-mix(in srgb, var(--canvas) 88%, transparent); }
 html:root .topbar-search { background: var(--surface); }
-html:root .module-tabs { border: 0; }
-html:root .module-tabs a { border-color: transparent; background: var(--surface); }
+/* Section tabs: one white pill bar on the canvas, the current tab filled black. */
+html:root .module-tabs { width: max-content; max-width: calc(100% - 48px); margin: 14px 24px 0; padding: 4px; gap: 2px; border: 0; border-radius: 999px; background: var(--surface); }
+html:root .module-tabs a { height: 38px; padding: 0 16px; border: 0; background: transparent; color: var(--muted); font-weight: 650; }
+html:root .module-tabs a:hover:not([aria-current="page"]) { background: var(--surface-soft); color: var(--ink); }
+html:root .module-tabs a[aria-current="page"] { background: var(--ink); color: var(--surface); }
+html:root .module-tabs a[aria-current="page"] .nav-count { background: var(--surface); color: var(--ink); }
+@media (max-width: 900px) {
+  html:root .module-tabs { max-width: calc(100% - 24px); margin: 10px 12px 0; box-shadow: 0 6px 18px rgb(0 0 0 / 6%); }
+  html:root .module-tabs a { height: 40px; }
+}
 
 /* Areas: white cards, no rules. */
 html:root .page-content :is(.panel, .detail-card, .form-panel),

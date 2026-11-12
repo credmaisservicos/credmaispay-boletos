@@ -5,15 +5,17 @@ import { useId, useRef, useState } from "react";
 import { AlarmClock, ArrowUpRight, Check, CircleCheck, Pencil, RotateCcw, Save, Trash2 } from "lucide-react";
 import { updateTask } from "@/app/actions/operator-edits";
 import { deleteTask, setTaskDone } from "@/app/actions/operator-tools";
-import { TaskFields, TaskSubmitButton } from "./task-quick-add";
+import { TaskFields, TaskSubmitButton, type StoreOption } from "./task-quick-add";
 import { taskProtocolHref } from "@/lib/operator/task-queue.mjs";
+import { REPEAT_RULES, isRepeatRule } from "@/lib/operator/task-repeat";
 
 export type ReminderCardData = {
   id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string;
   dueLocal: string; dueLabel: string; doneLabel: string | null; overdue: boolean; customer_request_id?:string|null;aftersale_event_id?:string|null;
+  repeat_rule?: string | null; store_id?: string | null; customerCpf?: string | null;
 };
 
-export function TaskCard({ task }: { task: ReminderCardData }) {
+export function TaskCard({ task, stores }: { task: ReminderCardData; stores?: StoreOption[] }) {
   const [panel, setPanel] = useState<"edit" | "delete" | null>(null);
   const id = useId();
   const editTrigger = useRef<HTMLButtonElement>(null);
@@ -27,7 +29,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
       <span className="reminder-icon">{task.done_at ? <CircleCheck size={20} aria-hidden="true" /> : <AlarmClock size={20} aria-hidden="true" />}</span>
       <div className="reminder-copy"><h3>{task.title}</h3><p>
         {task.done_at ? <>Concluído em <time dateTime={task.done_at}>{task.doneLabel}</time></> : <>Agendado para <time dateTime={task.due_at}>{task.dueLabel}</time></>}
-      </p></div>
+      </p>{task.repeat_rule && isRepeatRule(task.repeat_rule) && <p>{REPEAT_RULES[task.repeat_rule]}</p>}</div>
       <span className={`status-pill ${task.done_at ? "status-approved" : task.overdue ? "status-pending" : "status-info"}`}>
         {task.done_at ? "Concluído" : task.overdue ? "Vencido" : "Agendado"}
       </span>
@@ -40,6 +42,13 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
         </TaskSubmitButton>
       </form>
       {!task.done_at && <button ref={editTrigger} className="button-secondary" type="button" aria-expanded={panel === "edit"} aria-controls={`${id}-edit`} onClick={() => setPanel(panel === "edit" ? null : "edit")}><Pencil size={15} aria-hidden="true" /> Editar</button>}
+      {!task.done_at && <form action={updateTask}>
+        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} />
+        <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="1h"><AlarmClock size={15} aria-hidden="true" /> +1 h</TaskSubmitButton>
+        <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="amanha">Amanhã 9h</TaskSubmitButton>
+      </form>}
+      {task.store_id && <Link className="button-secondary" href={`/operador/lojas/${task.store_id}`}>Abrir loja</Link>}
+      {task.customerCpf && <Link className="button-secondary" href={`/operador/cpf/${task.customerCpf}`}>Abrir cliente</Link>}
       {task.application_id && <Link className="button-secondary" href={`/operador/solicitacoes/${task.application_id}`}><ArrowUpRight size={16} aria-hidden="true" /> Ver solicitação</Link>}
       {taskProtocolHref(task) && <Link className="button-secondary" href={taskProtocolHref(task)!}>Abrir protocolo</Link>}
       <button ref={deleteTrigger} className="button-secondary task-delete-trigger" type="button" aria-expanded={panel === "delete"} aria-controls={`${id}-delete`} onClick={() => setPanel(panel === "delete" ? null : "delete")}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
@@ -48,7 +57,7 @@ export function TaskCard({ task }: { task: ReminderCardData }) {
       <h4>Editar lembrete</h4>
       <form action={updateTask} className="task-form">
         <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} />
-        <TaskFields prefix={id} title={task.title} due={task.dueLocal} />
+        <TaskFields prefix={id} title={task.title} due={task.dueLocal} stores={stores} editing links={{ repeat: task.repeat_rule, storeId: task.store_id, protocolType: task.customer_request_id ? "atendimento" : task.aftersale_event_id ? "pos-venda" : "", protocolId: task.customer_request_id ?? task.aftersale_event_id ?? "" }} />
         <div className="task-form-actions"><TaskSubmitButton pendingLabel="Salvando…"><Save size={16} aria-hidden="true" /> Salvar alterações</TaskSubmitButton><button type="button" className="button-secondary" onClick={close}>Cancelar</button></div>
       </form>
     </div>}

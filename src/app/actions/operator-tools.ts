@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccessContext } from "@/lib/auth/access";
 import { emailLayout } from "@/lib/email/layout";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
+import { taskLinks } from "@/lib/operator/task-links";
+import { isRepeatRule, nextRepeatDue } from "@/lib/operator/task-repeat";
 import { isPreviewMode } from "@/lib/preview/client";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
@@ -184,9 +187,13 @@ export async function createTask(formData: FormData) {
   const dueAt = parseTaskDateTime(due);
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
-  if (title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
-  const { error } = await context.client.from("operator_tasks").insert({
-    title, due_at: dueAt.toISOString(), created_by: context.user.id,
+  const repeat = field(formData, "repeat_rule");
+  if (title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime()) || (repeat && !isRepeatRule(repeat))) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
+  const links = await taskLinks(context.client, formData);
+  if ("error" in links) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=${links.error === "cpf" ? "cpf" : "tarefa"}`);
+  // The generated types do not know repeat_rule, store_id and customer_id yet.
+  const { error } = await (context.client as unknown as SupabaseClient).from("operator_tasks").insert({
+    title, due_at: dueAt.toISOString(), created_by: context.user.id, repeat_rule: repeat || null, ...links.values,
     application_id: applicationId.success ? applicationId.data : null, sale_id: saleId.success ? saleId.data : null,
   });
   if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}erro=tarefa`);
@@ -204,13 +211,26 @@ export async function setTaskDone(formData: FormData) {
   const target = field(formData, "done");
   if (!id.success || !field(formData, "version") || (target !== "true" && target !== "false")) redirect("/operador/tarefas?erro=salvar");
   const done = target === "true";
-  const { data, error } = await context.client.from("operator_tasks").update(done ? { done_at: new Date().toISOString() } : { done_at: null, notified_at: null }).eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version")).select("id");
+  const client = context.client as unknown as SupabaseClient;
+  const { data, error } = await client.from("operator_tasks").update(done ? { done_at: new Date().toISOString() } : { done_at: null, notified_at: null }).eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version"))
+    .select("id, title, due_at, repeat_rule, application_id, sale_id, store_id, customer_id, customer_request_id, aftersale_event_id");
   if (error || !data?.length) redirect("/operador/tarefas?erro=salvar");
+  // Only marking as done creates the next occurrence; the version check above makes a repeated submit a no-op.
+  const row = data[0] as { title: string; due_at: string; repeat_rule: string | null } & Record<string, string | null>;
+  let repeated = "";
+  if (done && row.repeat_rule && isRepeatRule(row.repeat_rule)) {
+    const { error: nextError } = await client.from("operator_tasks").insert({
+      title: row.title, due_at: nextRepeatDue(new Date(row.due_at), row.repeat_rule).toISOString(), created_by: context.user.id, repeat_rule: row.repeat_rule,
+      application_id: row.application_id, sale_id: row.sale_id, store_id: row.store_id, customer_id: row.customer_id,
+      customer_request_id: row.customer_request_id, aftersale_event_id: row.aftersale_event_id,
+    });
+    repeated = nextError ? "&repetir=falhou" : "&repetido=1";
+  }
   revalidatePath("/operador/tarefas");
   revalidatePath("/operador/pendencias");
   revalidatePath("/operador", "layout");
   revalidatePath("/operador/caixa");
-  redirect(done ? "/operador/tarefas?feita=1" : "/operador/tarefas?reaberta=1");
+  redirect(done ? `/operador/tarefas?feita=1${repeated}` : "/operador/tarefas?reaberta=1");
 }
 
 export async function deleteTask(formData: FormData) {

@@ -72,4 +72,6 @@
   .task-form-actions > button { flex: 1 1 140px; }
   .reminders-empty { padding: 24px; }
 }
+.task-quick-times { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.task-quick-times button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .task-saving-icon { animation: none; } }

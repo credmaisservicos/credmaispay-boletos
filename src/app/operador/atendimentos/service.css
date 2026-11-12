@@ -1,9 +1,9 @@
 /* Atendimento ao cliente: places the bento cards so rows close without gaps (4 and 2 columns). */
 .at-open { grid-area: k1; } .at-late { grid-area: k2; } .at-avg { grid-area: k3; } .at-done { grid-area: k4; }
 .at-split { grid-area: split; } .at-tpl { grid-area: tpl; } .at-days { grid-area: days; } .at-kinds { grid-area: kinds; }
-.at-grid { grid-template-areas: "k1 k2 k3 k4" "split split split tpl" "days days kinds kinds"; }
+.at-grid { grid-template-areas: "k1 k2 k3 k4" "split split split tpl" "split split split rate" "days days kinds kinds"; }
 @media (max-width: 1100px) {
-  .at-grid { grid-template-areas: "k1 k2" "k3 k4" "split split" "tpl tpl" "days days" "kinds kinds"; }
+  .at-grid { grid-template-areas: "k1 k2" "k3 k4" "split split" "tpl tpl" "rate rate" "days days" "kinds kinds"; }
 }
 
 /* The inbox pieces keep their markup; here they drop their own frame inside the bento card. */
@@ -14,3 +14,12 @@
 }
 .at-split .ob-pane-empty { display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 320px; text-align: center; }
 .at-split .ob-pane-empty h2 { margin: 0; font-size: 18px; }
+
+/* Search bar: input and compact button on one line, store filter below at full width (targets 44px). */
+.at-split .desk-search { grid-template-columns: minmax(0, 1fr) auto; }
+.at-split .desk-search :is(input, select, button) { height: 44px; min-height: 44px; }
+.at-split .desk-search input { grid-column: 1; grid-row: 1; border-radius: 999px; }
+.at-split .desk-search button { grid-column: 2; grid-row: 1; align-self: auto; width: auto; padding-inline: 18px; border-radius: 999px; }
+.at-split .desk-search select { grid-column: 1 / -1; grid-row: 2; }
+.at-rate { grid-area: rate; }
+.at-split .svc-pick .desk-item { width: 100%; }

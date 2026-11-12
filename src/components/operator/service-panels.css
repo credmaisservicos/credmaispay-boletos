@@ -1,0 +1,25 @@
+/* Panels shared by "Atendimento ao cliente" and "Suporte às lojas": team controls, notes, files, contact links. Black and white. */
+.svc-panel { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.svc-panel h3 { margin: 0; font-size: 14px; }
+.svc-panel p { margin: 0; }
+.svc-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.svc-row > label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.svc-panel :is(select, input[type="file"], .button-secondary, .button-primary, button, textarea) { min-height: 44px; }
+.svc-panel :is(.button-secondary, .button-primary) { display: inline-flex; align-items: center; }
+.svc-panel textarea { width: 100%; }
+.svc-notes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.svc-notes li { padding: 8px 10px; border-radius: 10px; background: var(--surface-soft); }
+.svc-notes small { display: block; color: var(--muted, inherit); }
+.svc-notes p { white-space: pre-wrap; }
+.svc-sla { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface-soft); font-size: 12px; font-weight: 700; }
+.svc-sla.is-late { background: var(--ink); color: var(--surface); }
+.svc-bulk { display: grid; gap: 8px; margin-bottom: 8px; }
+.svc-pick { display: flex; align-items: stretch; gap: 4px; }
+.svc-pick > label { display: grid; place-items: center; min-width: 44px; cursor: pointer; }
+.svc-pick > label input { width: 20px; height: 20px; }
+.svc-pick > :last-child { flex: 1; min-width: 0; }
+.svc-stack { display: grid; gap: 12px; margin-top: 16px; }
+.svc-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.svc-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.svc-files .button-secondary { min-height: 44px; display: inline-flex; align-items: center; }
+.svc-bulk :is(select, button) { min-height: 44px; }

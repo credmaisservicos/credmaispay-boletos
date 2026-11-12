@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
+import { isQuickTime, quickTime } from "@/lib/operator/quick-times";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
+import { taskLinks } from "@/lib/operator/task-links";
+import { isRepeatRule } from "@/lib/operator/task-repeat";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const withParam = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -33,10 +37,24 @@ export async function updateTask(formData: FormData) {
   const context = await operatorAction(null, back);
   const id = z.uuid().safeParse(field(formData, "id"));
   const title = field(formData, "title");
-  const dueAt = parseTaskDateTime(field(formData, "due_at"));
-  if (!id.success || !field(formData, "version") || title.length < 2 || title.length > 200 || !dueAt || Number.isNaN(dueAt.getTime())) redirect(withParam(back, "erro=editar"));
+  const snooze = field(formData, "snooze");
+  // "Snooze" buttons only move the time; the other fields stay as they are.
+  const dueAt = snooze ? (isQuickTime(snooze) ? quickTime(snooze) : null) : parseTaskDateTime(field(formData, "due_at"));
+  const repeat = field(formData, "repeat_rule");
+  if (!id.success || !field(formData, "version") || (!snooze && (title.length < 2 || title.length > 200)) || !dueAt || Number.isNaN(dueAt.getTime()) || (repeat && !isRepeatRule(repeat))) redirect(withParam(back, "erro=editar"));
   // A new time makes the reminder notify again.
-  const { data, error } = await context.client.from("operator_tasks").update({ title, due_at: dueAt.toISOString(), notified_at: null })
+  const patch: Record<string, unknown> = { due_at: dueAt.toISOString(), notified_at: null };
+  if (!snooze) {
+    patch.title = title;
+    if (formData.has("repeat_rule")) patch.repeat_rule = repeat || null;
+    if (formData.has("link_fields")) {
+      const links = await taskLinks(context.client, formData);
+      if ("error" in links) redirect(withParam(back, links.error === "cpf" ? "erro=cpf" : "erro=editar"));
+      Object.assign(patch, links.values);
+    }
+  }
+  // The generated types do not know repeat_rule, store_id and customer_id yet.
+  const { data, error } = await (context.client as unknown as SupabaseClient).from("operator_tasks").update(patch)
     .eq("id", id.data).eq("created_by", context.user.id).eq("updated_at", field(formData, "version")).is("done_at", null).select("id");
   if (error || !data?.length) redirect(withParam(back, "erro=editar"));
   revalidatePath(back);

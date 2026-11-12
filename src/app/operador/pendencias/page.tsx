@@ -1,8 +1,12 @@
 import { ModalAction } from "@/components/modal-action";
+import { ConfirmAction } from "@/components/confirm-action";
 import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireOperator } from "@/lib/operator/context";
 import { queueFilters, queueHref, queueProtocol, taskProtocolHref } from "@/lib/operator/task-queue.mjs";
-import { saveQueueTask, completeQueueTask } from "@/app/actions/operator-task-queue";
+import { saveQueueTask, completeQueueTask, completeQueueTasks, claimQueueTask, moveQueueTask, deleteQueueTask, addQueueComment } from "@/app/actions/operator-task-queue";
+import { quickTime, type QuickTime } from "@/lib/operator/quick-times";
+import { QueueDnd } from "./queue-dnd";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -11,6 +15,15 @@ import "./queue.css";
 
 type Operator = { id: string; name: string };
 type Task = { id: string; title: string; due_at: string; priority: string; assignee_id: string | null; created_by: string; updated_at: string; done_at: string | null; overdue: boolean; application_id: string | null; responsible_name: string; creator_name: string; customer_request_id:string|null; aftersale_event_id:string|null };
+type Comment = { id: string; task_id: string; author_id: string; body: string; created_at: string };
+type TeamCounts = { unassigned: number; done_week: number; by_person: { user_id: string; name: string; open: number; overdue: number }[] };
+/** Task models: title and suggested deadline (a quick option from the shared helper). */
+const templates: Record<string, { label: string; title: string; when: QuickTime }> = {
+  ligar: { label: "Ligar para a loja", title: "Ligar para a loja", when: "amanha" },
+  documento: { label: "Pedir documento", title: "Pedir documento à loja", when: "amanha" },
+  pagamento: { label: "Conferir pagamento", title: "Conferir pagamento", when: "tarde" },
+  contrato: { label: "Revisar contrato", title: "Revisar contrato", when: "segunda" },
+};
 type Queue = { items: Task[]; count: number; operators: Operator[] };
 type Params = Record<string, string | string[] | undefined>;
 const priorities: Record<string, string> = { high: "Alta", normal: "Normal", low: "Baixa" };
@@ -18,13 +31,13 @@ const clock = () => Date.now();
 const brDay = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ms));
 const localTime = (value: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(value)).replace(" ", "T");
 
-function TaskFields({ task, operators, prefix, protocol={type:'',id:''} }: { task?: Task; operators: Operator[]; prefix: string; protocol?:{type:string;id:string} }) {
+function TaskFields({ task, operators, prefix, protocol={type:'',id:''}, template }: { task?: Task; operators: Operator[]; prefix: string; protocol?:{type:string;id:string}; template?: { title: string; due: string } }) {
   const assignee = task?.assignee_id ?? "";
   const protocolType=task ? task.customer_request_id?'atendimento':task.aftersale_event_id?'pos-venda':'':protocol.type;
   const protocolId=task ? task.customer_request_id??task.aftersale_event_id??'':protocol.id;
   return <div className="grid gap-3 sm:grid-cols-2">
-    <div className="form-field sm:col-span-2"><label htmlFor={`${prefix}-title`}>O que precisa ser feito?</label><input id={`${prefix}-title`} name="title" required minLength={2} maxLength={200} defaultValue={task?.title ?? (protocol.id ? `Retornar ${protocol.type === "atendimento" ? "atendimento" : "pós-venda"} #${protocol.id.slice(0,8).toUpperCase()}` : "")} /></div>
-    <div className="form-field"><label htmlFor={`${prefix}-due`}>Prazo (horário de Brasília)</label><input id={`${prefix}-due`} name="due_at" type="datetime-local" required defaultValue={task ? localTime(task.due_at) : ""} /></div>
+    <div className="form-field sm:col-span-2"><label htmlFor={`${prefix}-title`}>O que precisa ser feito?</label><input id={`${prefix}-title`} name="title" required minLength={2} maxLength={200} defaultValue={task?.title ?? template?.title ?? (protocol.id ? `Retornar ${protocol.type === "atendimento" ? "atendimento" : "pós-venda"} #${protocol.id.slice(0,8).toUpperCase()}` : "")} /></div>
+    <div className="form-field"><label htmlFor={`${prefix}-due`}>Prazo (horário de Brasília)</label><input id={`${prefix}-due`} name="due_at" type="datetime-local" required defaultValue={task ? localTime(task.due_at) : template?.due ?? ""} /></div>
     <div className="form-field"><label htmlFor={`${prefix}-priority`}>Prioridade</label><select id={`${prefix}-priority`} name="priority" defaultValue={task?.priority ?? "normal"}>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
     <div className="form-field sm:col-span-2"><label htmlFor={`${prefix}-assignee`}>Responsável</label><select id={`${prefix}-assignee`} name="assignee_id" defaultValue={assignee}><option value="">Eu, autor desta tarefa</option>{assignee && !operators.some(operator => operator.id === assignee) && <option value={assignee} disabled>{task?.responsible_name} (inativo; escolha outro responsável)</option>}{operators.map(operator => <option key={operator.id} value={operator.id}>{operator.name}</option>)}</select><p className="form-microcopy">Atribuir compartilha esta tarefa com o operador escolhido. Evite dados pessoais no título.</p></div>
     <div className="form-field"><label htmlFor={`${prefix}-protocol-type`}>Tipo de protocolo</label><select id={`${prefix}-protocol-type`} name="protocol_type" defaultValue={protocolType}><option value="">Sem vínculo</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></div>
@@ -39,7 +52,19 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
   const args={p_page:filters.page,p_query:filters.query,p_status:filters.status,p_priority:filters.priority,p_scope:filters.scope};
   const { data, error } = invalidProtocol ? {data:null,error:{code:"22023"}} : protocol.id ? await client.rpc("operator_task_queue_case",{...args,p_protocol_type:protocol.type,p_protocol_id:protocol.id}) : await client.rpc("operator_task_queue",args);
   const result = data && Array.isArray(data.items) && Array.isArray(data.operators) ? data as Queue : null;
-  const hidden = <>{Object.entries({ filtro: filters.status, prioridade: filters.priority, escopo: filters.scope, q: filters.query, pagina: String(filters.page), protocolo_tipo: protocol.type, protocolo: protocol.id }).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}</>;
+  const fields = { filtro: filters.status, prioridade: filters.priority, escopo: filters.scope, q: filters.query, pagina: String(filters.page), protocolo_tipo: protocol.type, protocolo: protocol.id };
+  const hidden = <>{Object.entries(fields).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}</>;
+  const untyped = client as unknown as SupabaseClient;
+  const operatorName = new Map((result?.operators ?? []).map(operator => [operator.id, operator.name]));
+  // Team counters and comments come from the workflow migration; if it is missing the page still works.
+  const teamResult = await untyped.rpc("operator_task_team_counts");
+  const team = !teamResult.error && teamResult.data && Array.isArray(teamResult.data.by_person) ? teamResult.data as TeamCounts : null;
+  const taskIds = (result?.items ?? []).map(task => task.id);
+  const commentRows = taskIds.length ? (await untyped.from("operator_task_comments").select("id, task_id, author_id, body, created_at").in("task_id", taskIds).order("created_at").limit(500)).data as Comment[] | null : null;
+  const commentsOf = (taskId: string) => (commentRows ?? []).filter(comment => comment.task_id === taskId);
+  const modelKey = typeof params.modelo === "string" && Object.hasOwn(templates, params.modelo) ? params.modelo : "";
+  const template = modelKey ? { title: templates[modelKey].title, due: localTime(quickTime(templates[modelKey].when, new Date(clock())).toISOString()) } : undefined;
+  const maxOpen = Math.max(1, ...(team?.by_person ?? []).map(person => person.open));
   const todayKey = brDay(clock());
   const weekKey = brDay(clock() + 7 * 86_400_000);
   const items = result?.items ?? [];
@@ -57,33 +82,49 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
     { label: "Para hoje", value: items.filter((task) => columnOf(task) === "today").length, note: "nesta página, até o fim do dia" },
     { label: "Próximos 7 dias", value: items.filter((task) => columnOf(task) === "week").length, note: "nesta página, planeje a semana" },
   ];
+  const dash = (value: number | undefined) => value === undefined ? "—" : value;
   const scopes = [{ key: "responsible", label: "Minhas" }, { key: "created", label: "Criadas por mim" }, { key: "participating", label: "Toda a participação" }];
   return <div className="ob-page queue-page">
     <div className="ob-hello"><div><p>Tarefas da equipe por prazo. Concluir não encerra o protocolo nem executa decisões, cobranças ou antecipações.</p><h1>Fila de pendências</h1></div>
       <div className="ob-acts"><nav className="ob-chips" aria-label="Participação">{scopes.map((scope) => <Link key={scope.key} className="ob-chip" href={queueHref({ ...filters, scope: scope.key })} aria-current={filters.scope === scope.key ? "page" : undefined}>{scope.label}</Link>)}</nav>
         <Link className="ob-btn" href="/operador/tarefas">Meus lembretes</Link><a className="ob-btn is-dark" href="#nova-tarefa"><span className="ob-btn-icon" aria-hidden="true">+</span>Nova tarefa</a></div></div>
     {params.salvo === "1" && <p className="info-banner" role="status">Tarefa atualizada. Ela pode ter saído do filtro atual.</p>}
-    {params.erro && <ErrorNote>{params.erro === "versao" ? "Esta tarefa foi alterada por outra ação. Confira os dados atualizados antes de tentar novamente." : params.erro === "campos" ? "Confira título, prazo, prioridade, responsável e código do protocolo." : "Não foi possível alterar esta tarefa. Somente o autor edita os campos; autor e responsável podem concluir ou reabrir. O responsável precisa estar ativo."}</ErrorNote>}
+    {params.concluidas && <p className="info-banner" role="status">{params.concluidas} tarefa(s) concluída(s){Number(params.falhas) > 0 && `; ${params.falhas} não puderam ser concluídas (alteradas por outra ação ou sem permissão)`}.</p>}
+    {params.excluida === "1" && <p className="info-banner" role="status">Tarefa excluída.</p>}
+    {params.comentado === "1" && <p className="info-banner" role="status">Comentário registrado.</p>}
+    {params.erro && <ErrorNote>{params.erro === "comentario" ? "Não foi possível registrar o comentário. Escreva de 1 a 1000 caracteres." : params.erro === "versao" ? "Esta tarefa foi alterada por outra ação. Confira os dados atualizados antes de tentar novamente." : params.erro === "campos" ? "Confira título, prazo, prioridade, responsável e código do protocolo." : "Não foi possível alterar esta tarefa. Somente o autor edita os campos; autor e responsável podem concluir ou reabrir. O responsável precisa estar ativo."}</ErrorNote>}
     {invalidProtocol && <p className="form-error" role="alert">Informe o tipo e o código completo do protocolo para filtrar.</p>}
     {protocol.id && <p className="info-banner">Pendências deste protocolo: {protocol.type} #{protocol.id.toUpperCase()}. Você vê apenas tarefas criadas por você ou atribuídas a você.</p>}
     {(error || !result) && <ErrorNote retry>{error?.code==="P0002"?"Protocolo indisponível. Confira o tipo e o código informado.":"Não foi possível carregar a fila de pendências."}</ErrorNote>}
     <div className="ob-grid queue-grid">
       {kpis.map((kpi, index) => <article key={kpi.label} className={`ob-card queue-kpi-${index}`}><span className="ob-label">{kpi.label}{index === 1 && kpi.value > 0 && <> <span className="ob-dot" role="img" aria-label="há atrasadas" /></>}</span><div className="ob-kpi"><div><span className="ob-big">{kpi.value}</span><small>{kpi.note}</small></div></div></article>)}
-      <section className="ob-card queue-board" id="tarefas-protocolo" aria-labelledby="queue-board-title"><div className="ob-head"><div><h2 id="queue-board-title">Quadro</h2><p>A coluna vem do prazo. Use “Concluir” quando a tarefa estiver feita.</p></div></div>
-        <div className={`ob-cols queue-cols${filters.status === "done" ? " has-done" : ""}`}>{columns.map((column) => { const cards = items.filter((task) => columnOf(task) === column.key); return <section key={column.key} className="ob-col" aria-labelledby={`col-${column.key}`}>
+      <article className="ob-card queue-unassigned"><span className="ob-label">Sem responsável</span><div className="ob-kpi"><div><span className="ob-big">{dash(team?.unassigned)}</span><small>tarefas abertas da equipe, sem ninguém atribuído</small></div></div></article>
+      <article className="ob-card queue-week-done"><span className="ob-label">Concluídas na semana</span><div className="ob-kpi"><div><span className="ob-big">{dash(team?.done_week)}</span><small>pela equipe, em 7 dias</small></div></div></article>
+      <section className="ob-card queue-people" aria-labelledby="queue-people-title"><div className="ob-head"><div><h2 id="queue-people-title">Por responsável</h2><p>Tarefas abertas de cada pessoa da equipe.</p></div></div>
+        {team ? team.by_person.length ? <ul className="ob-bars">{team.by_person.map(person => <li key={person.user_id}><div><span>{person.name}</span><span className="ob-track" role="img" aria-label={`${person.open} abertas, ${person.overdue} atrasadas`}><i style={{ width: `${Math.round((person.open / maxOpen) * 100)}%` }} /></span><b>{person.open}</b></div></li>)}</ul> : <p className="ob-ghost">Nenhuma tarefa aberta na equipe.</p> : <p className="ob-ghost">Contadores da equipe indisponíveis no momento (—).</p>}</section>
+      <section className="ob-card queue-board" id="tarefas-protocolo" aria-labelledby="queue-board-title"><div className="ob-head"><div><h2 id="queue-board-title">Quadro</h2><p>A coluna vem do prazo. Arraste o cartão para mudar o prazo ou use “+1 dia” e “Segunda”. Use “Concluir” quando a tarefa estiver feita.</p></div>
+          {filters.status !== "done" && items.length > 0 && <form id="queue-bulk" action={completeQueueTasks}>{hidden}<PendingSubmit className="ob-btn is-dark" pendingLabel="Concluindo…">Concluir selecionadas</PendingSubmit></form>}</div>
+        <QueueDnd fields={fields} className={`ob-cols queue-cols${filters.status === "done" ? " has-done" : ""}`}>{columns.map((column) => { const cards = items.filter((task) => columnOf(task) === column.key); return <section key={column.key} className="ob-col" data-column={column.key} aria-labelledby={`col-${column.key}`}>
           <header><h3 id={`col-${column.key}`}>{column.title}</h3><span>{cards.length}</span></header>
-          {cards.length === 0 ? <p className="ob-ghost">{column.empty}</p> : <ul className="queue-cards">{cards.map((task) => <li key={`${task.id}:${task.updated_at}`} id={`tarefa-${task.id}`} className="queue-card">
-            <div className="queue-card-top"><span>{priorities[task.priority] ?? "Normal"}</span><time dateTime={task.due_at}>{formatDateTime(task.due_at)}</time></div>
+          {cards.length === 0 ? <p className="ob-ghost">{column.empty}</p> : <ul className="queue-cards">{cards.map((task) => <li key={`${task.id}:${task.updated_at}`} id={`tarefa-${task.id}`} className="queue-card" data-task-id={task.id} data-version={task.updated_at} draggable={task.created_by === user.id && !task.done_at}>
+            <div className="queue-card-top">{!task.done_at && <label className="queue-check"><input type="checkbox" name="ids" value={`${task.id}|${task.updated_at}`} form="queue-bulk" /><span className="sr-only">Selecionar para concluir: {task.title}</span></label>}<span>{priorities[task.priority] ?? "Normal"}</span><time dateTime={task.due_at}>{formatDateTime(task.due_at)}</time></div>
             <h4>{task.title}</h4>
             <small>{task.responsible_name} · criada por {task.creator_name}</small>
             <div className="queue-card-links">{taskProtocolHref(task) && <Link href={taskProtocolHref(task)!}>Protocolo</Link>}{task.application_id && <Link href={`/operador/solicitacoes/${task.application_id}`}>Solicitação</Link>}</div>
             <div className="queue-card-actions"><form action={completeQueueTask}>{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} /><PendingSubmit className="ob-btn is-dark" pendingLabel="Atualizando…">{task.done_at ? "Reabrir" : "Concluir"}</PendingSubmit></form>
-              {task.created_by === user.id && !task.done_at && result && <ModalAction label="Editar" title="Editar pendência" triggerClassName="ob-btn"><form action={saveQueueTask} className="mt-3 grid gap-4">{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><TaskFields task={task} operators={result.operators} prefix={task.id} /><div><PendingSubmit className="ob-btn is-dark" pendingLabel="Salvando…">Salvar alterações</PendingSubmit></div></form></ModalAction>}</div>
+              {task.created_by === user.id && !task.done_at && <>
+                <form action={moveQueueTask}>{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><PendingSubmit className="ob-btn" name="to" value="1d" pendingLabel="Adiando…">+1 dia</PendingSubmit><PendingSubmit className="ob-btn" name="to" value="segunda" pendingLabel="Adiando…">Segunda</PendingSubmit></form>
+                {task.assignee_id && task.assignee_id !== user.id && <form action={claimQueueTask}>{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><PendingSubmit className="ob-btn" pendingLabel="Pegando…">Pegar para mim</PendingSubmit></form>}</>}
+              <ModalAction label={`Comentários (${commentsOf(task.id).length})`} title="Comentários da tarefa" subtitle={task.title} triggerClassName="ob-btn"><div className="mt-3 grid gap-4">
+                {commentsOf(task.id).length ? <ul className="queue-comments">{commentsOf(task.id).map(comment => <li key={comment.id}><b>{operatorName.get(comment.author_id) ?? "Operador"}</b> <time dateTime={comment.created_at}>{formatDateTime(comment.created_at)}</time><p>{comment.body}</p></li>)}</ul> : <p className="form-microcopy">Ainda não há comentários.</p>}
+                <form action={addQueueComment} className="grid gap-3">{hidden}<input type="hidden" name="id" value={task.id} /><div className="form-field"><label htmlFor={`comment-${task.id}`}>Novo comentário</label><textarea id={`comment-${task.id}`} name="body" required maxLength={1000} rows={3} /></div><div><PendingSubmit className="ob-btn is-dark" pendingLabel="Enviando…">Comentar</PendingSubmit></div></form></div></ModalAction>
+              {task.created_by === user.id && !task.done_at && result && <ModalAction label="Editar" title="Editar pendência" triggerClassName="ob-btn"><form action={saveQueueTask} className="mt-3 grid gap-4">{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><TaskFields task={task} operators={result.operators} prefix={task.id} /><div><PendingSubmit className="ob-btn is-dark" pendingLabel="Salvando…">Salvar alterações</PendingSubmit></div></form></ModalAction>}
+              {task.created_by === user.id && <ConfirmAction action={deleteQueueTask} hidden={{ ...fields, id: task.id, version: task.updated_at }} label="Excluir" warning="A tarefa e os comentários dela serão removidos para todos. Só o autor pode excluir." confirmLabel="Confirmo a exclusão desta tarefa" />}</div>
           </li>)}</ul>}
-        </section>; })}</div>
+        </section>; })}</QueueDnd>
         {result && <ListPagination page={filters.page} count={result.count} pageSize={25} href={page => queueHref(filters, page)} label="Páginas da fila de pendências" />}
       </section>
-      {result && <section className="ob-card ob-dark queue-new" id="nova-tarefa" aria-labelledby="queue-new-title"><h2 className="ob-dark-title" id="queue-new-title">Nova tarefa</h2><p className="ob-quiet">Defina o que precisa ser feito, o prazo, a prioridade e quem cuida. O responsável é avisado na caixa de entrada no horário.</p><form action={saveQueueTask} className="grid gap-3">{hidden}<TaskFields operators={result.operators} prefix="new-task" protocol={protocol} /><PendingSubmit className="ob-white-btn" pendingLabel="Salvando…">Criar tarefa</PendingSubmit></form></section>}
+      {result && <section className="ob-card ob-dark queue-new" id="nova-tarefa" aria-labelledby="queue-new-title"><h2 className="ob-dark-title" id="queue-new-title">Nova tarefa</h2><p className="ob-quiet">Defina o que precisa ser feito, o prazo, a prioridade e quem cuida. O responsável é avisado na caixa de entrada no horário.</p><nav className="queue-templates" aria-label="Modelos de tarefa">{Object.entries(templates).map(([key, model]) => <Link key={key} href={`${queueHref(filters)}&modelo=${key}#nova-tarefa`} aria-current={key === modelKey ? "true" : undefined}>{model.label}</Link>)}</nav><form key={modelKey || "blank"} action={saveQueueTask} className="grid gap-3">{hidden}<TaskFields operators={result.operators} prefix="new-task" protocol={protocol} template={template} /><PendingSubmit className="ob-white-btn" pendingLabel="Salvando…">Criar tarefa</PendingSubmit></form></section>}
       <section className="ob-card queue-filters-card" aria-labelledby="queue-filters-title"><h2 id="queue-filters-title">Filtrar</h2>
         <form method="get" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
           <div className="form-field"><label htmlFor="queue-state">Prazo e situação</label><select id="queue-state" name="filtro" defaultValue={filters.status}><option value="open">Em aberto</option><option value="overdue">Atrasadas</option><option value="today">Para hoje</option><option value="upcoming">A partir de amanhã</option><option value="done">Concluídas</option></select></div>

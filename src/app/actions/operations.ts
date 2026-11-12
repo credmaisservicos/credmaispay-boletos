@@ -8,6 +8,9 @@ import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions
 import { MESSAGE_KEYS } from "@/lib/messages/templates";
 import { supportFormValues, supportListQuery, type SupportFormState } from "@/lib/support-form-state";
 import { storeListPage } from "@/lib/store/list-filters";
+import { listReturnQuery } from "@/lib/operator/list-return";
+
+const TICKET_CATEGORIES = ["documentos", "antecipacao", "acesso", "cobranca", "contrato", "outro"] as const;
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -106,6 +109,55 @@ export async function closeSupportTicket(formData: FormData) {
   if (error) redirect(`/${area}/suporte/${id.data}?erro=fechar`);
   revalidatePath(`/${area}/suporte`);
   redirect(`/${area}/suporte/${id.data}?fechado=1`);
+}
+
+export async function reopenSupportTicket(formData: FormData) {
+  const { context, area } = await requireTicketUser();
+  const id = z.uuid().safeParse(field(formData, "ticket_id"));
+  if (!id.success) redirect(`/${area}/suporte`);
+  const { error } = await context.client.rpc("reopen_support_ticket", { p_id: id.data });
+  if (error) redirect(`/${area}/suporte/${id.data}?erro=reabrir`);
+  revalidatePath(`/${area}/suporte`);
+  redirect(`/${area}/suporte/${id.data}?reaberto=1`);
+}
+
+/** Operator assigns, categorises and prioritises a ticket ("mine" assigns to the caller); the database re-checks everything. */
+export async function updateSupportTicket(formData: FormData) {
+  const context = await requireOperatorAction(null);
+  const id = z.uuid().safeParse(field(formData, "ticket_id"));
+  const category = z.enum(TICKET_CATEGORIES).safeParse(field(formData, "category"));
+  const priority = z.enum(["normal", "alta"]).safeParse(field(formData, "priority"));
+  const assignee = formData.get("mine") ? { success: true as const, data: context.user.id } : field(formData, "assignee") ? z.uuid().safeParse(field(formData, "assignee")) : { success: true as const, data: null };
+  if (!id.success || !category.success || !priority.success || !assignee.success) redirect("/operador/suporte?erro=dados");
+  const { error } = await context.client.rpc("operator_update_support_ticket", { p_id: id.data, p_assignee: assignee.data, p_category: category.data, p_priority: priority.data });
+  if (error) redirect(`/operador/suporte/${id.data}?erro=classificar`);
+  revalidatePath("/operador/suporte");
+  redirect(`/operador/suporte/${id.data}?${new URLSearchParams({ equipe: "1", retorno: supportListQuery(field(formData, "return_query"), true) })}`);
+}
+
+/** Internal note on a customer request or support ticket: only operators can write or read it. */
+export async function addInternalNote(formData: FormData) {
+  const context = await requireOperatorAction(null);
+  const entity = z.enum(["customer_request", "support_ticket"]).safeParse(field(formData, "entity"));
+  const id = z.uuid().safeParse(field(formData, "entity_id"));
+  const body = field(formData, "body");
+  if (!entity.success || !id.success) redirect("/operador/fila");
+  const ticket = entity.data === "support_ticket";
+  const target = (flag: string) => {
+    if (ticket) return `/operador/suporte/${id.data}?${new URLSearchParams({ nota: flag, retorno: supportListQuery(field(formData, "return_query"), true) })}#notas`;
+    const back = new URLSearchParams(listReturnQuery(formData));
+    back.set("pedido", id.data);
+    back.set("nota", flag);
+    return `/operador/atendimentos?${back}#detalhe`;
+  };
+  if (!body || body.length > 2000) redirect(target("erro"));
+  // The note must point at something the operator can read.
+  const { data: found } = await context.client.from(ticket ? "support_tickets" : "customer_requests").select("id").eq("id", id.data).maybeSingle();
+  if (!found) redirect(target("erro"));
+  const { error } = await context.client.from("operator_internal_notes").insert({ entity: entity.data, entity_id: id.data, body });
+  if (error) redirect(target("erro"));
+  revalidatePath(ticket ? `/operador/suporte/${id.data}` : "/operador/atendimentos");
+  redirect(target("1"));
 }
 
 // Collection contacts ------------------------------------------------------------------------
