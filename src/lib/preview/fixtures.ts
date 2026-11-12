@@ -327,7 +327,7 @@ const customerReferences: Row[] = storeCustomers.flatMap((customer, index) => [0
 })));
 
 const saleRows = soldIndexes.map((appIndex) => ({ appIndex, sale: saleOf(appIndex), customer: customerOf(appIndex) }));
-const contractBody = (customer: Row, sale: Row) => `CONTRATO DE CREDIÁRIO (FICTÍCIO)\n\nCliente: ${customer.full_name}\nLoja: Loja Exemplo Centro\nValor da compra: R$ ${((sale.sale_amount_cents as number) / 100).toFixed(2).replace(".", ",")}\nParcelas: ${sale.installment_count} de R$ ${((sale.installment_cents as number) / 100).toFixed(2).replace(".", ",")}\n\nA CredMaisPay é a credora e emite os boletos. A loja não recebe parcelas no caixa. Texto de demonstração, sem validade.`;
+const contractBody = (customer: Row, sale: Row) => `CONTRATO DE CREDIÁRIO (FICTÍCIO)\n\nCliente: ${customer.full_name}\nLoja: Loja Demonstração\nValor da compra: R$ ${((sale.sale_amount_cents as number) / 100).toFixed(2).replace(".", ",")}\nParcelas: ${sale.installment_count} de R$ ${((sale.installment_cents as number) / 100).toFixed(2).replace(".", ",")}\n\nA CredMaisPay é a credora e emite os boletos. A loja não recebe parcelas no caixa. Texto de demonstração, sem validade.`;
 const saleContracts: Row[] = saleRows.map(({ appIndex, sale, customer }, index) => {
   const body = contractBody(customer, sale);
   const pending = appIndex === PENDING_CONTRACT_APP;
@@ -474,10 +474,10 @@ const userNotifications: Row[] = notificationSeed.map(([appIndex, event, read], 
 
 export const PREVIEW_TABLES: Record<string, Row[]> = {
   stores: [{
-    id: STORE_ID, name: "Loja Exemplo Centro", legal_name: "Loja Exemplo Comércio Ltda.", cnpj: "11.222.333/0001-81",
+    id: STORE_ID, name: "Loja Demonstração", legal_name: "Demonstração Comércio Ltda.", cnpj: "11.222.333/0001-81",
     phone: "(11) 3333-4444", email: "contato@lojaexemplo.com.br", postal_code: "01310-100", address_line: "Rua das Flores",
     address_number: "250", address_complement: "Loja 3", neighborhood: "Centro", city: "São Paulo", state: "SP", logo_path: null, active: true,
-    slug: "loja-exemplo-centro", created_at: at(-120), payout_method: "transfer", payout_destination: "@lojaexemplo", payout_pix_key_type: null,
+    slug: "demonstracao", created_at: at(-120), payout_method: "transfer", payout_destination: "@lojaexemplo", payout_pix_key_type: null,
     billing_start_on: day(-90), staff_sees_own_only: false,
   }, {
     id: OTHER_STORE_ID, name: "Ótica Visão Norte", legal_name: null, cnpj: null, phone: null, email: null, postal_code: null, address_line: null,
@@ -594,7 +594,7 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
   store_signup_requests: [
     { id: uid(40, 1), status: "pending", origin: "site", submitted_at: at(-1), reviewed_at: null, reason: null, store_id: null, parent_request_id: null, data: { name: "Casa & Conforto", slug: "casa-conforto", person_type: "pj", cnpj: "11.222.333/0001-81", legal_name: "Casa e Conforto Comércio de Móveis LTDA", segment: "moveis", state_registration: "", opening_date: "2019-03-12", monthly_revenue_cents: 8500000, responsible_name: "Renata Lima Duarte", responsible_cpf: "529.982.247-25", responsible_phone: "(11) 98765-4321", responsible_email: "renata@casaconforto.exemplo", phone: "(11) 3333-4444", whatsapp: "11987654321", email: "contato@casaconforto.exemplo", website: "@casaconforto", postal_code: "01001-000", address_line: "Praça da Sé", address_number: "100", address_complement: "Loja 2", neighborhood: "Sé", city: "São Paulo", state: "SP", cnpj_card_object_path: "preview/cartao.pdf" } },
     { id: uid(40, 2), status: "pending", origin: "link", submitted_at: at(-3), reviewed_at: null, reason: null, store_id: null, parent_request_id: null, data: { name: "Ótica do Bairro", slug: "otica-do-bairro", person_type: "pf", owner_cpf: "111.444.777-35", legal_name: "Marcos Vieira Alves", segment: "otica", responsible_name: "Marcos Vieira Alves", responsible_phone: "(21) 99876-5432", responsible_email: "marcos@oticadobairro.exemplo", phone: "(21) 2222-3333", email: "otica@oticadobairro.exemplo", postal_code: "20040-002", address_line: "Rua da Assembleia", address_number: "10", neighborhood: "Centro", city: "Rio de Janeiro", state: "RJ" } },
-    { id: uid(40, 3), status: "approved", origin: "link", submitted_at: at(-40), reviewed_at: at(-38), reason: null, store_id: STORE_ID, parent_request_id: null, data: { name: "Loja Exemplo Centro", person_type: "pj", cnpj: "45.723.174/0001-10", legal_name: "Loja Exemplo Centro LTDA", segment: "moveis", responsible_name: "Paula Ribeiro", responsible_email: "paula@lojaexemplo.com.br" } },
+    { id: uid(40, 3), status: "approved", origin: "link", submitted_at: at(-40), reviewed_at: at(-38), reason: null, store_id: STORE_ID, parent_request_id: null, data: { name: "Loja Demonstração", person_type: "pj", cnpj: "45.723.174/0001-10", legal_name: "Loja Demonstração LTDA", segment: "moveis", responsible_name: "Paula Ribeiro", responsible_email: "paula@lojaexemplo.com.br" } },
     { id: uid(40, 4), status: "needs_correction", origin: "site", submitted_at: at(-6), reviewed_at: at(-5), reason: "Cartão CNPJ ilegível; envie uma foto nítida.", store_id: null, parent_request_id: null, data: { name: "Bike Point", person_type: "pj", cnpj: "60.701.190/0001-04", legal_name: "Bike Point Bicicletas ME", segment: "outro", segment_other: "Bicicletas", responsible_name: "Caio Mendes", responsible_email: "caio@bikepoint.exemplo" } },
   ],
   store_signup_invites: [{ id: uid(41, 1), label: "Visita feira de Guarulhos", created_at: at(-2), expires_at: at(12), used_at: null, revoked_at: null }],

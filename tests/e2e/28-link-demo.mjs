@@ -18,7 +18,7 @@ try {
   const cookies = jar(valid);
   check("link válido abre o painel da loja", [302, 307, 308].includes(valid.status) && valid.headers.get("location")?.endsWith("/loja") && cookies.includes("cmp_demo_pass="), `${valid.status} ${valid.headers.get("location")}`);
   const store = (await (await fetch(`${STORE_HOST}/loja`, { headers: { cookie: cookies }, redirect: "manual" })).text()).replace(/<!-- -->/g, "");
-  check("painel mostra dados fictícios e a faixa de demonstração", store.includes("Loja Exemplo Centro") && store.includes("Sair da demonstração"), store.slice(0, 200));
+  check("painel mostra dados fictícios e a faixa de demonstração", store.includes("Loja Demonstração") && store.includes("Sair da demonstração"), store.slice(0, 200));
   const write = await fetch(`${STORE_HOST}/loja`, { method: "POST", headers: { cookie: cookies }, redirect: "manual" });
   check("demonstração não grava nada", write.status === 403, String(write.status));
   check("link expirado é recusado", (await open(token(now - 10))).status === 410);

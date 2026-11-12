@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {showDemoEntries ? <div className="auth-preview-entries">
           <p>Demonstração somente leitura, sem senha e com dados totalmente fictícios:</p>
           <Link href={storeDemoHref} prefetch={false} className="auth-preview-link auth-preview-account">
-            <span className="auth-preview-account-info"><strong>DEMO · Loja responsável</strong><small>Loja Exemplo Centro</small><small>previa@lojaexemplo.com.br</small></span>
+            <span className="auth-preview-account-info"><strong>DEMO · Loja responsável</strong><small>Loja Demonstração</small><small>previa@lojaexemplo.com.br</small></span>
             <span className="auth-preview-account-action">Abrir painel</span>
           </Link>
           <Link href={operatorDemoHref} prefetch={false} className="auth-preview-link auth-preview-account">
