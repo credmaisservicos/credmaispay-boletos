@@ -7,6 +7,8 @@ import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/pay
 import { isNicheKey, NICHE_KEYS, NICHES, PRODUCT_UNITS, UNIT_KEYS, productPhotoUrl, type AttributeValues, type NicheKey, type ProductKind } from "@/lib/store/niches";
 import { compressImage } from "@/lib/ui/image";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { parseMoneyCents } from "@/lib/ui/money";
+import "./product-form.css";
 
 export type EditableProduct = {
   id: string; kind: ProductKind; niche: string | null; category: string | null; name: string; brand: string | null; sku: string | null;
@@ -34,6 +36,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
   const [photos, setPhotos] = useState<string[]>(product?.photo_paths ?? []);
   const [uploading, setUploading] = useState(false);
   const [photoMessage, setPhotoMessage] = useState("");
+  // Controlled so the summary beside the form follows what is typed.
+  const [nameValue, setNameValue] = useState(product?.name ?? ""), [priceValue, setPriceValue] = useState(money(product?.price_cents)), [entryValue, setEntryValue] = useState(money(product?.entry_cents ?? 0)), [countValue, setCountValue] = useState(String(Math.min(product?.installment_count ?? 6, maxInstallments)));
   const folder = useRef(product?.id ?? crypto.randomUUID());
   const uploadedHere = useRef(new Set<string>());
 
@@ -94,15 +98,19 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
   }
 
   const variantPayload = axes.length ? rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), attributes: row.attributes, sku: row.sku, price: row.price, stock: row.id ? 0 : Math.max(0, Math.trunc(Number(row.stock) || 0)) })) : [];
-  return <form onSubmit={submit} className="grid gap-3">
+  const priceCents = parseMoneyCents(priceValue), entryCents = Math.max(0, parseMoneyCents(entryValue) || 0);
+  const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+  const missing = [...(nameValue.trim().length < 2 ? ["nome"] : []), ...(!(priceCents > 0) ? ["preço"] : [])];
+  return <form onSubmit={submit} className="pf-form">
     {product && <input type="hidden" name="id" value={product.id} />}
     <input type="hidden" name="attributes" value={JSON.stringify(attributes)} />
     <input type="hidden" name="variants" value={JSON.stringify(variantPayload)} />
     <input type="hidden" name="photos" value={JSON.stringify(photos)} />
     <input type="hidden" name="kind" value={kind} />
+    <div className="pf-main">
 
-    <section className="detail-card">
-      <h2>O que você vende</h2>
+    <section className="ob-card">
+      <h2>1. O que você vende</h2>
       <div className="chip-row" role="radiogroup" aria-label="Tipo">
         {(["product", "service"] as const).map((item) => <button key={item} type="button" role="radio" aria-checked={kind === item} className="filter-chip" aria-current={kind === item ? "true" : undefined} onClick={() => changeKind(item)}>{item === "product" ? "Produto" : "Serviço"}</button>)}
       </div>
@@ -112,7 +120,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
           ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>
-        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} defaultValue={product?.name} placeholder={isService ? "Ex.: limpeza e clareamento" : "Ex.: tênis de corrida"} /></div>
+        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: limpeza e clareamento" : "Ex.: tênis de corrida"} /></div>
         {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
         <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
         <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
@@ -121,19 +129,19 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       </div>
     </section>
 
-    <section className="detail-card">
-      <h2>Preço e plano no carnê</h2>
+    <section className="ob-card">
+      <h2>2. Preço e plano no carnê</h2>
       <div className="form-grid">
-        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" defaultValue={money(product?.price_cents)} /></div>
+        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} onChange={(event) => setPriceValue(event.target.value)} /></div>
         <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
-        <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" defaultValue={money(product?.entry_cents ?? 0)} /></div>
-        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" defaultValue={String(Math.min(product?.installment_count ?? 6, maxInstallments))}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} onChange={(event) => setEntryValue(event.target.value)} /></div>
+        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
         <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
       </div>
     </section>
 
-    {definition && definition.fields.length > 0 && <section className="detail-card">
-      <h2>Características ({definition.label})</h2>
+    {definition && definition.fields.length > 0 && <section className="ob-card">
+      <h2>3. Características ({definition.label})</h2>
       <div className="form-grid">{definition.fields.map((item) => {
         const id = `p-attr-${item.key}`;
         const current = attributes[item.key];
@@ -146,8 +154,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       })}</div>
     </section>}
 
-    {!isService && <section className="detail-card">
-      <h2>Estoque</h2>
+    {!isService && <section className="ob-card">
+      <h2>4. Estoque</h2>
       <label className="inline-flex items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
       {trackStock && <div className="form-grid mt-2">
         {!product && !rows.length && <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>}
@@ -170,8 +178,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       </div>}
     </section>}
 
-    <section className="detail-card">
-      <h2>Fotos ({photos.length}/6)</h2>
+    <section className="ob-card">
+      <h2>5. Fotos ({photos.length}/6)</h2>
       <p className="text-muted text-[12px]">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
       {photos.length > 0 && <ul className="product-photo-grid">{photos.map((path, index) => <li key={path}>
         {/* eslint-disable-next-line @next/next/no-img-element -- public storage URL, sizes vary per store. */}
@@ -192,7 +200,19 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}
     </section>
 
-    {state.error && <p className="form-error" role="alert">{state.error}</p>}
-    <div className="inline-actions"><button className="button-primary" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={14} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button></div>
+    </div>
+    <aside className="ob-card ob-dark pf-aside" aria-label="Resumo do cadastro">
+      <h2>Resumo</h2>
+      {photos[0]
+        // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
+        ? <img className="pf-cover" src={productPhotoUrl(photos[0])} alt="" />
+        : <span className="pf-cover pf-cover-empty" aria-hidden="true">Sem foto</span>}
+      <strong className="pf-name">{nameValue.trim() || (isService ? "Nome do serviço" : "Nome do produto")}</strong>
+      <span className="pf-price">{priceCents > 0 ? brl(priceCents) : "R$ 0,00"}</span>
+      <small>{priceCents > 0 ? `Entrada ${brl(entryCents)} + ${countValue}x no carnê` : "Informe o preço para ver o plano."}</small>
+      {missing.length > 0 && <p className="pf-missing" role="status">Falta: {missing.join(", ")}.</p>}
+      {state.error && <p className="form-error" role="alert">{state.error}</p>}
+      <button className="ob-white-btn" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={14} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button>
+    </aside>
   </form>;
 }

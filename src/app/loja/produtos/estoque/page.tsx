@@ -6,7 +6,9 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { reverseStockMovement } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
-import { AlertTriangle, Boxes } from "lucide-react";
+import { Boxes } from "lucide-react";
+import "./estoque.css";
+import { CountUp } from "@/components/operator/count-up";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -64,24 +66,35 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     ...(productFilter ? [{ label: byProduct.get(productFilter)?.name ?? "Produto selecionado", href: reasonFilter ? `/loja/produtos/estoque?motivo=${reasonFilter}` : "/loja/produtos/estoque" }] : []),
     ...(reasonFilter ? [{ label: REASONS[reasonFilter], href: href("") }] : []),
   ];
-  return <div className="page-content store-list-page store-stock">
-    <div className="page-heading"><div><p className="eyebrow">Produtos e planos</p><h1>Estoque</h1><p>Lance entradas, perdas e ajustes. Cada venda de produto com estoque tira uma unidade; a venda cancelada devolve.</p></div>
-      <Link className="button-secondary" href="/loja/produtos">Ver produtos</Link></div>
+  const out = products.filter((product) => product.active && stockOf(product) <= 0).length;
+  const quickQty = [1, 5, 10];
+  return <div className="page-content store-list-page ob-page sk-page">
+    <header className="ob-hello"><div><p>Produtos e planos</p><h1>Estoque</h1></div>
+      <div className="ob-acts"><a className="ob-btn" href="#movimentar">Lançar movimentação</a><Link className="ob-btn is-dark" href="/loja/produtos">Ver produtos</Link></div></header>
     {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
     {(error || variantError || movementError || reversalError) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
 
-    <section className="detail-card">
-      <h2><AlertTriangle size={16} /> Estoque baixo ({error || variantError ? "—" : low.length})</h2>
-      {error || variantError ? <p className="text-muted">Saldo indisponível para conferência.</p> : low.length === 0 ? <p className="text-muted">Nenhum produto abaixo do mínimo.</p>
-        : <ul className="stock-low-list">{low.map((product) => <li key={product.id} className="flex flex-wrap items-center justify-between gap-2">
-          <span className="stock-gauge-name">{product.name}<span className="stock-gauge" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, stockOf(product) / Math.max(1, product.min_stock * 2) * 100))}%` }} /><b style={{ left: "50%" }} /></span></span>
-          <span className={`status-pill ${stockOf(product) <= 0 ? "status-declined" : "status-pending"}`}>{stockOf(product) <= 0 ? "Sem estoque" : `${stockOf(product)} (mínimo ${product.min_stock})`}</span>
-          <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}#movimentar`}>Lançar entrada</Link>
-        </li>)}</ul>}
+    <div className="ob-grid sk-kpis om-stagger">
+      <section className="ob-card ob-dark"><div className="ob-head"><h2>Pedem reposição</h2></div><div className="ob-kpi"><div><strong className={`ob-big${low.length > 0 ? " sk-warn" : ""}`}>{error || variantError ? "—" : <CountUp value={low.length} />}</strong><small>abaixo do mínimo</small></div></div></section>
+      <section className="ob-card"><div className="ob-head"><h2>Sem estoque</h2></div><div className="ob-kpi"><div><strong className={`ob-big${out > 0 ? " sk-warn" : ""}`}>{error || variantError ? "—" : <CountUp value={out} />}</strong><small>não dá para vender</small></div></div></section>
+      <section className="ob-card"><div className="ob-head"><h2>Com controle</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={products.length} />}</strong><small>produtos acompanhados</small></div></div></section>
+    </div>
+
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Precisam de reposição</h2><p>Some uma entrada em um toque. Para outra quantidade, abra o lançamento.</p></div></div>
+      {error || variantError ? <p className="ob-quiet">Saldo indisponível para conferência.</p> : low.length === 0 ? <p className="ob-ghost">Nenhum produto abaixo do mínimo. Quando um item baixar, ele aparece aqui para repor.</p>
+        : <ul className="sk-list">{low.map((product) => { const empty = stockOf(product) <= 0, loose = activeVariants(product.id).length === 0; return <li key={product.id} className="sk-item">
+          <div className="sk-name"><strong>{product.name}</strong><span className="stock-gauge" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, stockOf(product) / Math.max(1, product.min_stock * 2) * 100))}%` }} /><b style={{ left: "50%" }} /></span>
+            <small className={empty ? "sk-bad" : undefined}>{empty ? "Sem estoque" : `${stockOf(product)} em estoque`} · mínimo {product.min_stock}</small></div>
+          <div className="sk-quick">
+            {loose && quickQty.map((qty) => <form key={qty} action={adjustStock}><input type="hidden" name="item" value={product.id} /><input type="hidden" name="reason" value="entrada" /><input type="hidden" name="quantity" value={qty} /><button type="submit" className="ob-chip is-on" aria-label={`Somar ${qty} ao estoque de ${product.name}`}>+{qty}</button></form>)}
+            <Link className="ob-chip" href={`/loja/produtos/estoque?produto=${product.id}#movimentar`}>{loose ? "Outra quantidade" : "Escolher variação"}</Link>
+          </div>
+        </li>; })}</ul>}
     </section>
 
-    <section id="movimentar" className="detail-card">
+    <section id="movimentar" className="ob-card">
       <h2><Boxes size={16} /> Entrada / ajuste / perda</h2>
       {!products.some((product) => product.active) ? <div className="empty-state"><p>Nenhum produto com controle de estoque. Ligue &quot;Controlar estoque&quot; ao cadastrar ou editar o produto.</p><Link className="button-secondary" href="/loja/produtos">Ver produtos</Link></div>
         : <form action={adjustStock}><fieldset disabled={Boolean(error || variantError)} className="form-grid"><legend className="screen-reader-only">Dados da movimentação</legend>
@@ -104,7 +117,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         </fieldset></form>}
     </section>
 
-    <section className="detail-card">
+    <section className="ob-card">
       <h2>Movimentações{productFilter && byProduct.get(productFilter) ? ` · ${byProduct.get(productFilter)!.name}` : ""}</h2>
       <form method="get" className="search-form"><div className="store-filter-grid w-full">
         <label className="store-filter-field" htmlFor="stock-filter-product">Produto<select id="stock-filter-product" name="produto" defaultValue={productFilter}><option value="">Todos os produtos</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.active ? "" : " (inativo)"}</option>)}</select></label>

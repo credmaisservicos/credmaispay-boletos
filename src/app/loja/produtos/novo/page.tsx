@@ -12,9 +12,9 @@ export default async function NewProductPage() {
     client.from("stores").select("segment").eq("id", storeId).maybeSingle(),
     client.rpc("my_max_installments"),
   ]);
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Produtos e planos</p><h1>Novo produto ou serviço</h1><p>Escolha o nicho: os campos mudam para o que importa no seu ramo. Quase tudo é escolhido na lista.</p></div>
-      <Link className="button-secondary" href="/loja/produtos">Voltar</Link></div>
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>Produtos e planos · escolha o nicho e os campos mudam para o seu ramo</p><h1>Novo produto ou serviço</h1></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/produtos">Voltar</Link></div></header>
     <ProductForm maxInstallments={Number(maxInstallments ?? 12) || 12} storeId={storeId} defaultNiche={isNicheKey(store?.segment) ? store.segment : null} />
   </div>;
 }

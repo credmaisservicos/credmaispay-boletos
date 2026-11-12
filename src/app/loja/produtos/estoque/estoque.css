@@ -1,0 +1,13 @@
+/* Stock: attention list first, one-tap entries, then the movement form and history. */
+.sk-page { gap: 14px; }
+.sk-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sk-page .ob-big.sk-warn, .sk-bad { color: var(--bad); }
+.sk-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sk-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
+.sk-name { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
+.sk-name strong { font-size: 14px; overflow-wrap: anywhere; }
+.sk-name small { color: var(--muted); font-size: 12px; }
+.sk-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.sk-quick form { margin: 0; }
+.sk-quick .ob-chip { min-height: 44px; min-width: 44px; justify-content: center; font-size: 13px; }
+@media (max-width: 760px) { .sk-kpis { grid-template-columns: minmax(0, 1fr); } }

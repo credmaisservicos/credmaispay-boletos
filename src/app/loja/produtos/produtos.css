@@ -1,0 +1,31 @@
+/* Catalog gallery: photo, price and the installment plan on each card. White cards, black detail only. */
+.pk-page { gap: 14px; }
+.pk-page .ob-big.pk-warn { color: var(--bad); }
+.pk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pk-filters .ob-search { flex: 1 1 280px; }
+.pk-select { display: grid; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; border-radius: 999px; background: var(--surface); }
+.pk-page .ob-chip b { font-variant-numeric: tabular-nums; }
+.pk-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.pk-card { gap: 10px; padding: 12px; }
+.pk-card.is-muted { opacity: .7; }
+.pk-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--surface-soft); }
+.pk-photo-empty { display: grid; place-items: center; color: var(--muted); }
+.pk-body { display: grid; align-content: start; gap: 4px; padding: 0 6px; }
+.pk-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-body h2 { font-size: 15px; overflow-wrap: anywhere; }
+.pk-body h2 a { color: inherit; text-decoration: none; }
+.pk-meta, .pk-plan { margin: 0; color: var(--muted); font-size: 12px; }
+.pk-price { font-size: 26px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 0 6px 4px; }
+.pk-actions .ob-btn.is-dark { flex: 1 1 100%; justify-content: center; }
+.pk-actions .icon-action { min-width: 44px; min-height: 44px; }
+.pk-stepper { display: inline-flex; align-items: center; margin-left: auto; border: 1px solid var(--line); border-radius: 999px; }
+.pk-stepper button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.pk-stepper button:disabled { color: var(--muted); cursor: not-allowed; }
+.pk-stepper button:hover:not(:disabled) { background: var(--surface-soft); }
+.pk-stepper span { min-width: 28px; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .pk-grid { grid-template-columns: minmax(0, 1fr); }
+  .pk-filters .pk-select { flex: 1 1 140px; }
+}

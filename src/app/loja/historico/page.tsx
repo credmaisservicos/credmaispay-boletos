@@ -5,6 +5,7 @@ import { requireStore } from "@/lib/store/context";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { selectByIds } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, formatDateTime } from "@/lib/ui/labels";
+import "./historico.css";
 
 const PAGE = 50;
 const SUBJECTS: Record<string, { label: string; prefixes: string[] }> = {
@@ -35,11 +36,28 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
   const emailOf = new Map(((members ?? []) as { user_id: string; email: string }[]).map(row => [row.user_id, row.email]));
   const protocol = new Map(apps.map(row => [row.id, row.protocol]));
   const href = (next: number) => `/loja/historico?${new URLSearchParams({ assunto: subject, de: from, ate: to, pagina: String(next) })}`;
-  return <div className="page-content store-list-page store-complete store-activity">
-    <div className="page-heading"><div><p className="eyebrow">Mais</p><h1>Registro de atividades</h1><p>Atividades da sua loja, com datas no horário de Brasília. A abertura de documentos não aparece nesta lista.</p></div><Link className="button-secondary" href="/loja/suporte#novo">Pedir ajuda</Link></div>
-    <section className="panel"><form method="get" className="store-filter-grid complete-filters"><label className="store-filter-field">Assunto<select name="assunto" defaultValue={subject}><option value="">Todos os assuntos</option>{Object.entries(SUBJECTS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></label><label className="store-filter-field">De<input type="date" name="de" defaultValue={from} /></label><label className="store-filter-field">Até<input type="date" name="ate" defaultValue={to} /></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(subject || from || to) && <Link className="button-secondary" href="/loja/historico">Limpar filtros</Link>}</div></form>{!invalid && !list.error && <p className="store-result-summary" role="status">{list.count ?? 0} evento(s) neste filtro · mais recentes primeiro.</p>}</section>
+  const subjectHref = (key: string) => `/loja/historico?${new URLSearchParams({ ...(key ? { assunto: key } : {}), ...(from ? { de: from } : {}), ...(to ? { ate: to } : {}) })}`;
+  const dayOf = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" }).format(new Date(iso));
+  type Ev = { id: string; application_id: string | null; actor_id: string | null; event_type: string; created_at: string };
+  const days = ((list.data ?? []) as Ev[]).reduce<{ day: string; items: Ev[] }[]>((groups, event) => {
+    const day = dayOf(event.created_at), last = groups[groups.length - 1];
+    if (last?.day === day) last.items.push(event); else groups.push({ day, items: [event] });
+    return groups;
+  }, []);
+  return <div className="page-content store-list-page store-complete store-activity ob-page hs-page">
+    <header className="ob-hello"><div><p>Mais · atividades da sua loja no horário de Brasília. A abertura de documentos não aparece aqui.</p><h1>Registro de atividades</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda</Link></div></header>
+    <section className="ob-card hs-filters">
+      <nav className="ob-chips" aria-label="Assuntos"><Link className="ob-chip" href={subjectHref("")} aria-current={subject ? undefined : "true"}>Todos</Link>{Object.entries(SUBJECTS).map(([key, item]) => <Link key={key} className="ob-chip" href={subjectHref(key)} aria-current={subject === key ? "true" : undefined}>{item.label}</Link>)}</nav>
+      <form method="get" className="hs-form">{subject && <input type="hidden" name="assunto" value={subject} />}<label className="store-filter-field">De<input type="date" name="de" defaultValue={from} /></label><label className="store-filter-field">Até<input type="date" name="ate" defaultValue={to} /></label><button className="ob-btn" type="submit">Aplicar datas</button>{(subject || from || to) && <Link className="ob-chip" href="/loja/historico">Limpar filtros</Link>}</form>
+      {!invalid && !list.error && <p className="store-result-summary" role="status">{list.count ?? 0} evento(s) neste filtro · mais recentes primeiro.</p>}
+    </section>
     {invalid && <p className="form-error" role="alert">A data inicial está depois da final. Corrija o intervalo para consultar o histórico.</p>}
     {appsError && <ErrorNote retry>Alguns protocolos não puderam ser consultados. Os eventos continuam disponíveis.</ErrorNote>}
-    <section className="panel"><div className="panel-header"><h2>Atividade</h2></div>{list.error ? <ErrorNote retry>Não foi possível carregar o histórico.</ErrorNote> : !invalid && <>{!(list.data ?? []).length && <p className="empty-state">{subject || from || to ? "Nenhum evento corresponde aos filtros." : "Nenhum evento registrado ainda."}</p>}<ol className="timeline complete-timeline">{(list.data ?? []).map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id) ?? "solicitação"}</Link>}</li>)}</ol><ListPagination page={page} count={list.count ?? 0} pageSize={PAGE} href={href} label="Páginas de atividade" /></>}</section>
+    {list.error ? <ErrorNote retry>Não foi possível carregar o histórico.</ErrorNote> : !invalid && <>
+      {!days.length && <section className="ob-card"><p className="ob-ghost">{subject || from || to ? "Nenhum evento corresponde aos filtros." : "Nenhum evento registrado ainda. Solicitações, vendas e pagamentos aparecem aqui conforme acontecem."}</p></section>}
+      {days.map(group => <section key={group.day} className="ob-card hs-day"><div className="ob-head"><h2>{group.day}</h2><span className="ob-quiet">{group.items.length} evento(s)</span></div>
+        <ol className="timeline complete-timeline">{group.items.map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id) ?? "solicitação"}</Link>}</li>)}</ol></section>)}
+      <ListPagination page={page} count={list.count ?? 0} pageSize={PAGE} href={href} label="Páginas de atividade" />
+    </>}
   </div>;
 }

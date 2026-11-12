@@ -6,7 +6,8 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Star, UserRound } from "lucide-react";
+import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound } from "lucide-react";
+import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
 import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
@@ -33,21 +34,23 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   ]);
   const phone = customer.phone.replace(/\D/g, "");
 
-  return <div className="page-content">
-    <div className="page-heading">
-      <div><p className="eyebrow">Cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
-      <div className="inline-actions">
-        {phone.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /><span className="icon-action-label">WhatsApp</span></a>}
-        {phone.length >= 10 && <a className="icon-action" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /><span className="icon-action-label">Ligar</span></a>}
-        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="icon-action" aria-label="Simular parcelas para este cliente" title="Simular parcelas"><Calculator size={17} aria-hidden /><span className="icon-action-label">Simular</span></Link>}
-        {storeCan(membership,"vender") && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
-        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>}
-      </div>
-    </div>
+  const firstName = customer.full_name.split(" ")[0];
+  const canSell = storeCan(membership, "vender");
+  const hasPhone = phone.length >= 10;
+  return <div className="page-content ob-page cf-page">
+    <header className="ob-hello"><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div>
+      <div className="ob-acts">
+        {hasPhone && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
+        {hasPhone && <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`}><Phone size={16} aria-hidden /> Ligar</a>}
+        {hasPhone && canSell && !customer.archived_at && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}. Temos novidades na loja e você pode comprar no carnê de novo. Quer ver as opções? Uma nova proposta depende de análise.`)}`} target="_blank" rel="noreferrer"><Sparkles size={16} aria-hidden /> Oferecer nova compra</a>}
+        {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn" aria-label="Simular parcelas para este cliente"><Calculator size={16} aria-hidden /> Simular</Link>}
+        {canSell && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
+        {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
+      </div></header>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     {query.cadastro && <p className="info-banner" role="status">Cadastro atualizado.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
-    <section className="detail-card mb-3">
+    <section className="ob-card mb-3">
       <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
       <div className="detail-data-grid">
         <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
@@ -62,7 +65,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Cliente atualizado.</div>}
     {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
     <div className="settings-columns mb-3">
-      <section className="detail-card">
+      <section className="ob-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
         <ModalAction label="Escrever nota ou lembrete" title="Escrever nota ou lembrete">
         <form action={addStoreCustomerNote} className="decision-form">
@@ -87,7 +90,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
             <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></ModalAction>
           </div>}</li>)}</ol>
       </section>
-      <section className="detail-card">
+      <section className="ob-card">
         <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
         {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
         <ModalAction label="Editar etiquetas" title="Editar etiquetas e contato">
@@ -99,7 +102,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         </form></ModalAction>
       </section>
     </div>
-    <section className="detail-card mb-3">
+    <section className="ob-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
         {storeCan(membership,"vender") && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></ActionMenu>}</li>)}</ul>

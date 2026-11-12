@@ -1,0 +1,14 @@
+/* Customer file: identity and the contact buttons on top, then cards that read one after another. */
+.cf-page { gap: 14px; }
+.cf-page .ob-hello h1 { display: flex; align-items: center; gap: 6px; }
+.cf-page .ob-acts > * { min-height: 44px; }
+.cf-page .settings-columns { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.cf-page .detail-data-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.cf-page .data-item { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.cf-page .data-item small { color: var(--muted); font-size: 11px; }
+.cf-page .data-item strong { font-size: 14px; overflow-wrap: anywhere; }
+.cf-page .timeline > li { padding-block: 8px; }
+@media (max-width: 860px) {
+  .cf-page .settings-columns { grid-template-columns: minmax(0, 1fr); }
+  .cf-page .ob-acts > * { flex: 1 1 auto; justify-content: center; }
+}

@@ -1,10 +1,48 @@
-import { commercialParams } from "@/lib/commercial-reporting";
+import Link from "next/link";
+import { commercialParams, conversionPercent } from "@/lib/commercial-reporting";
 import { requireStoreCan } from "@/lib/store/context";
-import { CommercialFunnelView,commercialPeriod,type CommercialFunnel } from "@/components/commercial-reporting-funnel";
-export default async function FunnelPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
- const {client,storeId}=await requireStoreCan("vender");
- const params=commercialParams(await searchParams),period=commercialPeriod(params);
- const [result,stores,members]=await Promise.all([client.rpc("commercial_funnel",{p_from:period.from,p_until:period.until,p_store:period.store,p_seller:period.seller}),Promise.resolve({data:[],error:null}),client.from("user_memberships").select("user_id,display_name,store_id").eq("store_id",storeId).eq("active",true)]);
- const sellers=(members.data??[]).filter(member=>!period.store||member.store_id===period.store).map(member=>({id:member.user_id,name:member.display_name??`Pessoa ${member.user_id.slice(0,8)}`}));
- return <CommercialFunnelView params={params} data={result.data as CommercialFunnel|null} failed={Boolean(result.error||stores.error||members.error)} operator={false} stores={stores.data??[]} sellers={sellers}/>;
+import { commercialPeriod, type CommercialFunnel } from "@/components/commercial-reporting-funnel";
+import { ModuleExportLink } from "@/components/module-export-link";
+import { CountUp } from "@/components/operator/count-up";
+import { ErrorNote } from "@/components/ui";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import "./funil.css";
+
+const STAGES = [["interests", "Interesses"], ["quotes", "Orçamentos"], ["proposals", "Propostas iniciadas"], ["approved", "Aprovadas"], ["sales", "Vendas"]] as const;
+const PRESETS = [[7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"]] as const;
+
+/** Store sales funnel as a report: fixed period filters, one large funnel, conversion by stage and export. */
+export default async function FunnelPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { client, storeId } = await requireStoreCan("vender");
+  const params = commercialParams(await searchParams), period = commercialPeriod(params);
+  const [result, members] = await Promise.all([
+    client.rpc("commercial_funnel", { p_from: period.from, p_until: period.until, p_store: period.store, p_seller: period.seller }),
+    client.from("user_memberships").select("user_id,display_name,store_id").eq("store_id", storeId).eq("active", true),
+  ]);
+  const sellers = (members.data ?? []).filter(member => !period.store || member.store_id === period.store).map(member => ({ id: member.user_id, name: member.display_name ?? `Pessoa ${member.user_id.slice(0, 8)}` }));
+  const data = result.data as CommercialFunnel | null, failed = Boolean(result.error || members.error);
+  const today = todayInBrazil();
+  const preset = (days: number) => `/loja/funil-comercial?${new URLSearchParams({ de: todayInBrazil(-days), ate: today, ...(period.seller ? { vendedor: period.seller } : {}) })}`;
+  const top = Math.max(1, data?.interests ?? 0, data?.quotes ?? 0, data?.proposals ?? 0, data?.approved ?? 0, data?.sales ?? 0);
+  return <div className="page-content ob-page lv-page fn-page">
+    <header className="ob-hello"><div><p>Comercial · datas de Brasília, de {period.from} a {period.until}, inclusive</p><h1>Funil comercial</h1></div><div className="ob-acts"><ModuleExportLink area="loja" module="funil" params={params} /></div></header>
+    <section className="ob-card fn-filters"><nav className="ob-chips" aria-label="Períodos rápidos">{PRESETS.map(([days, label]) => <Link key={days} className="ob-chip" href={preset(days)} aria-current={period.until === today && period.from === todayInBrazil(-days) ? "true" : undefined}>{label}</Link>)}</nav>
+      <form method="get" className="fn-form">
+        <label className="form-field">Desde<input type="date" name="de" required defaultValue={period.from} /></label>
+        <label className="form-field">Até<input type="date" name="ate" required defaultValue={period.until} /></label>
+        <label className="form-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map(seller => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label>
+        <button className="ob-btn is-dark" type="submit">Consultar</button>
+      </form></section>
+    {failed || !data ? <ErrorNote retry>Não foi possível calcular o funil. Confira o período e sua permissão.</ErrorNote> : <>
+      <div className="ob-grid fn-kpis om-stagger">
+        <section className="ob-card ob-dark"><div className="ob-head"><h2>Vendas efetivadas</h2></div><div className="ob-kpi"><div><strong className="ob-big"><CountUp value={Number(data.sales_cents)} format="brl" /></strong><small>{data.sales} venda(s) no período. Não representa recebimentos nem saldo de caixa.</small></div></div></section>
+        <section className="ob-card"><div className="ob-head"><h2>Conversão dos interesses</h2></div><div className="ob-kpi"><div><strong className="ob-big">{(() => { const rate = conversionPercent(data.cohort.sales, data.cohort.interests); return rate === null ? "—" : <CountUp value={rate} format="percent" />; })()}</strong><small>{data.cohort.interests} interesse(s) criados no período viraram {data.cohort.sales} venda(s)</small></div></div></section>
+      </div>
+      <section className="ob-card"><div className="ob-head"><div><h2>Atividade no período</h2><p>Entidades distintas: não são o mesmo grupo de interesses. Propostas incluem rascunhos; aprovadas usam a primeira aprovação; vendas excluem canceladas.</p></div></div>
+        <ol className="fn-funnel">{STAGES.map(([key, label]) => <li key={key}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Math.max(2, Math.round(data[key] / top * 100))}%` }} /></span><b>{data[key]}</b></li>)}</ol></section>
+      <section className="ob-card"><div className="ob-head"><div><h2>Evolução dos interesses criados no período</h2><p>Cada interesse conta uma vez por etapa, mesmo com vários orçamentos. Sem vínculo explícito, a conversão não é atribuída. A evolução é acumulada até a consulta, inclusive depois do período.</p></div></div>
+        <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Etapa alcançada</th><th>Interesses distintos</th><th>% da base</th></tr></thead><tbody>{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <tr key={key}><th scope="row">{label}</th><td>{data.cohort[key]}</td><td>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</td></tr>; })}</tbody></table></div>
+        <p className="ob-quiet">O filtro de autoria limita os interesses aos que têm orçamento daquele autor. Na loja valem a carteira CRM e a visibilidade já autorizadas. Valor total: {formatCents(Number(data.sales_cents))}.</p></section>
+    </>}
+  </div>;
 }

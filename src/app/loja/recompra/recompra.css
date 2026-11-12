@@ -1,0 +1,23 @@
+/* Repurchase: coupon cards with a perforated divider and the WhatsApp offer ready to send. */
+.rc-page { gap: 14px; }
+.rc-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rc-filters .ob-search { flex: 1 1 280px; }
+.rc-select { display: grid; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+html:root .page-content .rc-select select { min-height: 44px; min-width: 160px; border-radius: 999px; background: var(--surface); }
+.rc-grid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.rc-coupon { gap: 10px; }
+.rc-top { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.rc-top > div { display: grid; gap: 2px; min-width: 0; }
+.rc-top small, .rc-mid small { color: var(--muted); font-size: 12px; }
+/* Perforation: dashed line with notches cut into both card edges. */
+.rc-tear { position: relative; height: 0; margin: 2px -18px; border-top: 2px dashed var(--line); }
+.rc-tear::before, .rc-tear::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--canvas); }
+.rc-tear::before { left: -10px; }
+.rc-tear::after { right: -10px; }
+.rc-mid { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.rc-mid > div { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.rc-mid strong { display: grid; justify-items: end; font-size: 18px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rc-actions .ob-btn { flex: 1 1 auto; justify-content: center; }
+@media (max-width: 860px) { .rc-kpis { grid-template-columns: minmax(0, 1fr); } .rc-grid { grid-template-columns: minmax(0, 1fr); } }

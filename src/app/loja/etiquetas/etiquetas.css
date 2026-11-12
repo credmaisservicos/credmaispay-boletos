@@ -1,0 +1,11 @@
+/* Price tags: form on the left, live sheet on the right. Printing drops the layout and keeps only the sheet. */
+.tg-split { display: grid; gap: 14px; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.4fr); align-items: start; }
+.tg-split > * { min-width: 0; }
+.tg-form { position: sticky; top: 84px; }
+.tg-draft { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
+.tg-draft small { color: var(--muted); font-size: 11px; }
+.tg-draft strong { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tg-draft span { color: var(--muted); font-size: 12px; }
+.tg-sheet .price-tags { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@media (max-width: 1000px) { .tg-split { grid-template-columns: minmax(0, 1fr); } .tg-form { position: static; } }
+@media print { .tg-split { display: block; } .tg-sheet { padding: 0; background: transparent; } }

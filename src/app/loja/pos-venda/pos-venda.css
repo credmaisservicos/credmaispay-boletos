@@ -1,0 +1,7 @@
+/* After-sales board: one column per sale stage, each card opens the event form for that sale. */
+.pv-page { gap: 14px; }
+.pv-page .ob-list > li > .pv-sale { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; width: 100%; }
+.pv-sale .ob-txt { grid-column: 1 / -1; }
+.pv-sale .ob-txt small { white-space: normal; }
+.pv-sale strong { font-size: 15px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pv-sale .ob-chip { justify-self: end; min-height: 44px; }

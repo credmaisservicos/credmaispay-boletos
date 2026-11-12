@@ -10,5 +10,5 @@ export default async function EditCustomerPage({params}:{params:Promise<{id:stri
     client.rpc("customer_contact_locked",{p_customer_id:id}),
   ]);
   if(!customer) notFound();
-  return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Cliente</p><h1>Editar cadastro</h1><p>Dados em análise permanecem protegidos até a decisóo ou a venda.</p></div><Link className="button-secondary" href={`/loja/clientes/${id}`}>Voltar à ficha</Link></div><section className="detail-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false}/></section></div>;
+  return <div className="page-content ob-page lv-page"><header className="ob-hello"><div><p>Cliente · dados em análise permanecem protegidos até a decisão ou a venda</p><h1>Editar cadastro de {customer.full_name.split(" ")[0]}</h1></div><div className="ob-acts"><Link className="ob-btn" href={`/loja/clientes/${id}`}>Voltar à ficha</Link></div></header><section className="ob-card"><CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(error)||locked!==false}/></section></div>;
 }

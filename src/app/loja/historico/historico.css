@@ -1,0 +1,6 @@
+/* Activity log: one card per day, newest first. */
+.hs-page { gap: 14px; }
+.hs-filters { gap: 12px; }
+.hs-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.hs-day .ob-head h2 { text-transform: capitalize; }
+.hs-day .timeline { margin: 0; }

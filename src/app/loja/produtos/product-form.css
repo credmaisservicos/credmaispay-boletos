@@ -1,0 +1,11 @@
+/* Product form: numbered steps on the left, live summary and the save button on the right. */
+.pf-form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); align-items: start; }
+.pf-main { display: grid; gap: 12px; min-width: 0; }
+.pf-aside { position: sticky; top: 84px; min-width: 0; }
+.pf-cover { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--surface-soft); }
+.pf-cover-empty { display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+.pf-name { font-size: 18px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.pf-price { font-size: 30px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.pf-missing { margin: 0; color: var(--bad); font-size: 12px; font-weight: 600; }
+.pf-aside .ob-white-btn:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 1000px) { .pf-form { grid-template-columns: minmax(0, 1fr); } .pf-aside { position: static; } }

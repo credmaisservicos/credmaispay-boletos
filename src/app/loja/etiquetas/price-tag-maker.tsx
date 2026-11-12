@@ -23,10 +23,13 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
     if (!Object.hasOwn(UNIT, tag.frequency) || !Number.isInteger(tag.count) || tag.count < 1 || tag.count > maxInstallments || !terms(tag)) { setError(`Confira os valores e escolha de 1 a ${maxInstallments} parcelas.`); return false; }
     setTags(current => [...current, tag]); return true;
   };
-  return <>
-    <section className="detail-card complete-card no-print decision-form">
-      <h2>Nova etiqueta</h2><p className="form-microcopy">Produtos salvos: até 100 ativos, por nome. Itens fora das condições atuais precisam ser preenchidos manualmente.</p>
+  const draft: Tag = { name: name.trim(), priceCents: parseMoneyCents(price), entryCents: parseMoneyCents(entry), count: Number(count), frequency };
+  const draftTerms = draft.name && draft.priceCents > 0 && draft.entryCents >= 0 && draft.entryCents < draft.priceCents ? terms(draft) : null;
+  return <div className="tg-split">
+    <section className="ob-card no-print tg-form">
+      <div className="ob-head"><div><h2>1. Escolha o produto</h2><p>Produtos salvos: até 100 ativos, por nome. Itens fora das condições atuais precisam ser preenchidos manualmente.</p></div></div>
       {products.length > 0 && <div className="form-field"><label htmlFor="tag-product">Usar produto salvo</label><select id="tag-product" defaultValue="" disabled={tags.length >= 24} onChange={event => { if (!event.target.value) return; const product = products[Number(event.target.value)]; if (product && add({ name: product.name, priceCents: product.price_cents, entryCents: product.entry_cents, count: product.installment_count, frequency: product.payment_frequency as PaymentFrequency })) event.target.value = ""; }}><option value="">Escolha para adicionar…</option>{products.map((product, index) => <option key={product.name + index} value={index}>{product.name}</option>)}</select></div>}
+      <div className="ob-head"><h2>2. Ou preencha à mão</h2></div>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="tag-name">Produto</label><input id="tag-name" value={name} onChange={event => setName(event.target.value)} maxLength={60} placeholder="Ex.: Óculos completo" /></div>
         <div className="form-field"><label htmlFor="tag-price">Preço à vista (R$)</label><input id="tag-price" value={price} onChange={event => setPrice(event.target.value)} inputMode="decimal" /></div>
@@ -35,14 +38,18 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
         <div className="form-field"><label htmlFor="tag-frequency">Pagamento</label><select id="tag-frequency" value={frequency} onChange={event => setFrequency(event.target.value as PaymentFrequency)}><option value="monthly">Mensal</option><option value="fortnightly">Quinzenal</option><option value="weekly">Semanal</option></select></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="form-microcopy" role="status">{tags.length} de 24 etiquetas preparadas. Esta lista fica somente nesta tela; imprimir não salva no cadastro.</p>
-      <div className="inline-actions"><button className="button-primary" type="button" disabled={tags.length >= 24} onClick={() => { if (add({ name: name.trim(), priceCents: parseMoneyCents(price), entryCents: parseMoneyCents(entry), count: Number(count), frequency })) { setName(""); setPrice(""); } }}>Adicionar etiqueta</button><label className="cancel-confirm"><input type="checkbox" checked={big} onChange={event => setBig(event.target.checked)} />Cartaz grande (1 por folha)</label>{tags.length > 0 && <button className="button-secondary" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden />Imprimir {tags.length} etiqueta(s)</button>}</div>
-      {tags.length > 0 && <details><summary className="disclosure-button">Limpar todas as etiquetas</summary><div className="complete-editor mt-3"><p>Remove as etiquetas preparadas nesta tela. Os produtos cadastrados são preservados.</p><button className="button-secondary" type="button" onClick={() => { setTags([]); setError(""); }}>Confirmar: limpar lista de etiquetas</button></div></details>}
+      <div className="inline-actions"><button className="ob-btn is-dark" type="button" disabled={tags.length >= 24} onClick={() => { if (add({ ...draft, name: draft.name })) { setName(""); setPrice(""); } }}>Adicionar etiqueta</button><label className="cancel-confirm"><input type="checkbox" checked={big} onChange={event => setBig(event.target.checked)} />Cartaz grande (1 por folha)</label></div>
+      {draftTerms && <div className="tg-draft" aria-live="polite"><small>Prévia desta etiqueta</small><strong>{draft.count}x{UNIT[draft.frequency]} de {money(draftTerms.installmentCents)}</strong><span>à vista {money(draft.priceCents)}</span></div>}
     </section>
-    {!tags.length && <p className="empty-state no-print">Adicione um produto para visualizar as etiquetas antes de imprimir.</p>}
-    <div className={big ? "price-posters" : "price-tags"}>{tags.map((tag, index) => {
-      const result = terms(tag);
-      return <article key={index} className={big ? "price-poster" : "price-tag"}><span className="price-tag-store">{storeName}</span><strong className="price-tag-name">{tag.name}</strong>{result ? <><span className="price-tag-installments">{tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de</span><span className="price-tag-value">{money(result.installmentCents)}</span><span className="price-tag-cash">no carnê · à vista {money(tag.priceCents)} · total a prazo {money(result.totalCents + tag.entryCents)}</span></> : <span>Confira os valores</span>}<span className="price-tag-foot">Crediário CredMaisPay · sujeito a análise</span><button className="button-secondary no-print" type="button" aria-label={`Remover etiqueta ${index + 1}: ${tag.name}`} onClick={() => setTags(current => current.filter((_, position) => position !== index))}>Remover etiqueta</button></article>;
-    })}</div>
-  </>;
+    <section className="ob-card tg-sheet">
+      <div className="ob-head no-print"><div><h2>3. Confira e imprima</h2><p role="status">{tags.length} de 24 etiquetas preparadas. Esta lista fica somente nesta tela; imprimir não salva no cadastro.</p></div>
+        {tags.length > 0 && <button className="ob-btn is-dark" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden />Imprimir {tags.length}</button>}</div>
+      {!tags.length && <p className="ob-ghost no-print">Adicione um produto para ver as etiquetas aqui antes de imprimir.</p>}
+      <div className={big ? "price-posters" : "price-tags"}>{tags.map((tag, index) => {
+        const result = terms(tag);
+        return <article key={index} className={big ? "price-poster" : "price-tag"}><span className="price-tag-store">{storeName}</span><strong className="price-tag-name">{tag.name}</strong>{result ? <><span className="price-tag-installments">{tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de</span><span className="price-tag-value">{money(result.installmentCents)}</span><span className="price-tag-cash">no carnê · à vista {money(tag.priceCents)} · total a prazo {money(result.totalCents + tag.entryCents)}</span></> : <span>Confira os valores</span>}<span className="price-tag-foot">Crediário CredMaisPay · sujeito a análise</span><button className="button-secondary no-print" type="button" aria-label={`Remover etiqueta ${index + 1}: ${tag.name}`} onClick={() => setTags(current => current.filter((_, position) => position !== index))}>Remover etiqueta</button></article>;
+      })}</div>
+      {tags.length > 0 && <details className="no-print"><summary className="disclosure-button">Limpar todas as etiquetas</summary><div className="complete-editor mt-3"><p>Remove as etiquetas preparadas nesta tela. Os produtos cadastrados são preservados.</p><button className="button-secondary" type="button" onClick={() => { setTags([]); setError(""); }}>Confirmar: limpar lista de etiquetas</button></div></details>}
+    </section>
+  </div>;
 }
