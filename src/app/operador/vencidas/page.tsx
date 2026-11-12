@@ -1,22 +1,25 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { Search } from "lucide-react";
+import { ChevronRight, Handshake, Mail, MessageCircle, PhoneCall, Search, X } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { writeOffInstallment } from "@/app/actions/compliance";
+import { sendCollectionNow } from "@/app/actions/collection-send";
 import { CancelForm } from "@/components/cancel-form";
-import { CollectionContactForm, contactSummary, isOpenPromise, PromiseActions, type CollectionContact } from "@/components/billing/collection-contact";
+import { CollectionContactForm, CollectionHistory, contactSummary, isOpenPromise, PromiseActions, type CollectionContact } from "@/components/billing/collection-contact";
 import { reverseWriteOff } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
+import { CountUp } from "@/components/operator/count-up";
 import { operatorCan } from "@/lib/operator/permissions";
-import { RankBars } from "@/components/charts";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
+import { daysBetween } from "@/lib/operator/finance-view";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import "./vencidas.css";
 
 const BUCKETS = [
   { key: "todas", label: "Todas", min: 1, max: Infinity },
@@ -24,10 +27,10 @@ const BUCKETS = [
   { key: "8-30", label: "8 a 30 dias", min: 8, max: 30 },
   { key: "mais-30", label: "Mais de 30 dias", min: 31, max: Infinity },
 ] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
-
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string }> }) {
+/** Overdue installments of every store: aging funnel on top, dense list, and a side pane with the customer and the actions. */
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -68,8 +71,10 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
 
   const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
+  const storeFilter = UUID.test(params.loja ?? "") && storeName.has(params.loja!) ? params.loja! : "";
   const rows = overdue.map((item) => ({ item, sale: sales.get(item.sale_id), late: daysBetween(item.due_on, today) }));
-  const searched = q ? rows.filter(({ item, sale }) => [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : rows;
+  const byStore = storeFilter ? rows.filter((row) => row.item.store_id === storeFilter) : rows;
+  const searched = q ? byStore.filter(({ item, sale }) => [sale?.customerName, sale?.protocol, storeName.get(item.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q))) : byStore;
   const bucket = BUCKETS.find((item) => item.key === params.faixa) ?? BUCKETS[0];
   const visible = searched.filter((row) => row.late >= bucket.min && row.late <= bucket.max);
   const pageSize = 50;
@@ -83,10 +88,12 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     .map((contact) => ({ contact, sale: sales.get(contact.sale_id) })).sort((a, b) => a.contact.promised_on!.localeCompare(b.contact.promised_on!));
   const noContact = new Set(rows.filter((row) => !lastContact.has(row.item.sale_id)).map((row) => row.item.sale_id)).size;
   const customersLate = new Set(rows.map((row) => row.sale?.customerId).filter(Boolean)).size;
-  const hrefFor = (key: string) => {
+  const hrefFor = (key: string, extra: Record<string, string> = {}) => {
     const search = new URLSearchParams();
     if (key !== "todas") search.set("faixa", key);
     if (rawQuery) search.set("q", rawQuery);
+    if (storeFilter) search.set("loja", storeFilter);
+    for (const [name, value] of Object.entries(extra)) if (value) search.set(name, value);
     const value = search.toString();
     return value ? `/operador/vencidas?${value}` : "/operador/vencidas";
   };
@@ -96,89 +103,146 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   });
   const agingMax = Math.max(0, ...aging.map((range) => range.cents));
   const pageHref = (target: number) => { const base = hrefFor(bucket.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
+  const storeRank = [...new Set(rows.map((row) => row.item.store_id))].map((id) => ({ id, cents: rows.filter((row) => row.item.store_id === id).reduce((sum, row) => sum + row.item.amount_cents, 0) })).sort((a, b) => b.cents - a.cents).slice(0, 6);
+  const storeMax = Math.max(1, ...storeRank.map((store) => store.cents));
+  const storeOptions = [...storeName.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Parcelas vencidas</h1><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p></div>{canFinance && <a className="button-secondary" href="/operador/vencidas/exportar">Exportar CSV</a>}</div>
+  // Side pane: the installment chosen in the list (by id, always read from what the page loaded).
+  const picked = UUID.test(params.sel ?? "") ? rows.find((row) => row.item.id === params.sel) : undefined;
+  const pickedCustomer = picked ? customerById.get(picked.sale?.customerId ?? "") : undefined;
+  const pickedPhone = pickedCustomer?.phone.replace(/\D/g, "") ?? "";
+  const pickedUpdated = picked ? picked.item.amount_cents + lateChargesCents(picked.item.amount_cents, picked.item.due_on, today, policy) : 0;
+  const pickedHistory = picked ? contacts.filter((contact) => contact.sale_id === picked.item.sale_id).sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
+  const pickedSiblings = picked ? rows.filter((row) => row.item.sale_id === picked.item.sale_id).length : 0;
+  const pickedReturn = picked ? hrefFor(bucket.key, { sel: picked.item.id, pagina: page > 1 ? String(page) : "" }) : hrefFor(bucket.key);
+  const boletoHref = picked && typeof picked.item.boleto_url === "string" && picked.item.boleto_url.startsWith("https://") ? picked.item.boleto_url : null;
+
+  return <div className="page-content ob-page vc-page">
+    <header className="ob-hello">
+      <div><p>Cobrança de todas as lojas. Lembretes automáticos no vencimento e com {reminderDays.join(", ") || "—"} dia(s) de atraso; valor atualizado com multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês.</p><h1>Parcelas vencidas</h1></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/operador/cobranca-hoje">Cobrança de hoje</Link>{canFinance && <a className="ob-btn is-dark" href="/operador/vencidas/exportar">Exportar CSV</a>}</div>
+    </header>
     {params.baixa && <div className="info-banner">Pagamento registrado. A parcela saiu da lista.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
-    {params.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
+    {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</ErrorNote>}
+    {params.cobranca === "enviada" && <div className="info-banner" role="status">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</div>}
+    {params.cobranca === "falhou" && <ErrorNote>Não foi enviada: {params.motivo}.</ErrorNote>}
+    {params.cobranca === "erro" && <ErrorNote>Escolha WhatsApp ou e-mail.</ErrorNote>}
     {params.perda && <div className="info-banner" role="status">{params.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. Ela continua na cobrança; um pagamento depois conta como perda recuperada."}</div>}
-    {params.erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está vencida há 90 dias ou mais.</div>}
-    {params.erro === "desfazer-perda" && <div className="form-error mb-4" role="alert">Não foi possível desfazer a perda. Informe o motivo e confira se a parcela ainda está em aberto.</div>}
+    {params.erro === "perda" && <ErrorNote>Não foi possível baixar como perda. Informe o motivo e confira se a parcela está vencida há 90 dias ou mais.</ErrorNote>}
+    {params.erro === "desfazer-perda" && <ErrorNote>Não foi possível desfazer a perda. Informe o motivo e confira se a parcela ainda está em aberto.</ErrorNote>}
     {params.promessa && <div className="info-banner" role="status">{params.promessa === "kept" ? "Promessa marcada como cumprida." : "Promessa cancelada."}</div>}
-    {params.erro === "promessa" && <div className="form-error mb-4" role="alert">Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</div>}
-    {params.erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
-    {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <div className="form-error mb-4" role="alert">Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (entre a parcela e a parcela mais multa e juros do dia) e se a parcela ainda está em aberto.</div>}
+    {params.erro === "promessa" && <ErrorNote>Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</ErrorNote>}
+    {params.erro === "permissao" && <ErrorNote>Só o financeiro ou um administrador faz esta ação.</ErrorNote>}
+    {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (entre a parcela e a parcela mais multa e juros do dia) e se a parcela ainda está em aberto.</ErrorNote>}
 
-    <ul className="board-counts mb-4" aria-label="Resumo das vencidas"><li className={rows.length ? "is-late" : undefined}><b>{formatCents(totalCents)}</b> vencidos em {totalCount} parcela(s)</li><li><b>{customersLate}</b> cliente(s) em atraso</li><li className={promisesDue ? "is-late" : undefined}><b>{promisesDue}</b> promessa(s) até hoje</li><li><b>{noContact}</b> venda(s) sem contato</li></ul>
-    <section className="panel aging" aria-labelledby="aging-title">
-      <div className="panel-header"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · clique para filtrar</p></div></div>
-      <ol className="aging-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
-        <small>{range.label}</small><strong>{formatCents(range.cents)}</strong><span>{range.count} parcela(s)</span>
-        <i aria-hidden="true"><b style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
-      </Link></li>)}</ol>
-    </section>
-    <div className="archive-band">
-
-    <section className="panel">
-      <div className="panel-header"><div><h2>Agenda de cobrança de hoje</h2><p>Promessas de pagamento e retornos combinados até hoje</p></div><span className="count-pill">{agenda.length}</span></div>
-      <ul className="action-list">{agenda.map(({ contact, sale }) => <li key={contact.id} className={`action-item ${contact.promised_on! < today ? "is-danger" : "is-info"}`}>
-        <div className="min-w-0"><strong>{sale?.customerName ?? "Cliente"} · {contactSummary(contact)}</strong><small>{sale?.protocol}{contact.note ? ` · ${contact.note}` : ""}</small></div>
-        <div className="grid shrink-0 gap-1">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="button-secondary">Abrir venda</Link>}{canFinance && <PromiseActions contact={contact} returnTo={hrefFor(bucket.key)} />}</div>
-      </li>)}</ul>
-      {agenda.length === 0 && <p className="board-empty">Nenhuma promessa ou retorno combinado para hoje.</p>}
-    </section>
-    <section className="panel"><RankBars hatch title="Lojas com mais atraso" empty="Nenhuma loja com parcela vencida." rows={[...new Set(rows.map((row) => row.item.store_id))].map((id) => { const cents = rows.filter((row) => row.item.store_id === id).reduce((sum, row) => sum + row.item.amount_cents, 0); return { key: id, label: storeName.get(id) ?? "Loja", href: `/operador/lojas/${id}`, value: cents, display: formatCents(cents) }; }).sort((a, b) => b.value - a.value).slice(0, 6)} /></section>
+    <div className="vc-top">
+      <section className="ob-card ob-dark vc-total" aria-label="Resumo das vencidas">
+        <div className="ob-head"><div><h2>Vencido em aberto</h2><p>{totalCount} parcela(s) de {customersLate} cliente(s)</p></div></div>
+        <strong className="ob-big"><CountUp value={totalCents} format="brl" /></strong>
+        <dl className="vc-facts"><div className={promisesDue ? "is-hot" : undefined}><dt>Promessas até hoje</dt><dd>{promisesDue}</dd></div><div><dt>Vendas sem contato</dt><dd>{noContact}</dd></div><div><dt>Parcelas de acordo</dt><dd>{agreementLate.length}</dd></div></dl>
+      </section>
+      <section className="ob-card vc-funnel" aria-labelledby="aging-title">
+        <div className="ob-head"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · toque para filtrar</p></div></div>
+        <ol className="vc-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
+          <small>{range.label}</small><strong>{formatCents(range.cents)}</strong><span>{range.count} parcela(s)</span>
+          <i aria-hidden="true"><b className="om-grow-y" style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
+        </Link></li>)}</ol>
+      </section>
     </div>
 
-    <section className="panel">
-      <div className="panel-header"><div><h2>Em atraso</h2><p>Mais antigas primeiro · até 5.000 parcelas</p></div><span className="count-pill">{visible.length}</span></div>
-      <form method="get" className="search-form" role="search">
-        {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}
-        <label className="screen-reader-only" htmlFor="overdue-search">Buscar cliente, protocolo ou loja</label>
-        <input id="overdue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-      </form>
-      <FilterChips active={bucket.key} items={BUCKETS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: searched.filter((row) => row.late >= item.min && row.late <= item.max).length }))} />
-      {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
-      {!error && visible.length === 0 && <p className="empty-state">Nenhuma parcela vencida neste filtro.</p>}
-      {visible.length > 0 && <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table data-table min-w-[1020px]" role="table" aria-label={`Parcelas vencidas · ${bucket.label}`}>
-        <thead role="rowgroup"><tr role="row"><th scope="col">Cliente / loja</th><th scope="col">Parcela e vencimento</th><th scope="col">Valor / atualizado</th><th scope="col">Lembretes</th><th scope="col">Contato com o cliente</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody role="rowgroup">{pageRows.map(({ item, sale, late }) => {
-          const customer = customerById.get(sale?.customerId ?? "");
-          const phone = customer?.phone.replace(/\D/g, "") ?? "";
-          const message = encodeURIComponent(`Olá, ${sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${item.installment_number} da sua compra (protocolo ${sale?.protocol ?? ""}) venceu em ${formatDay(item.due_on)}, no valor de ${formatCents(item.amount_cents)}. Podemos ajudar com o pagamento?`);
-          return <tr key={item.id} role="row" className={late > 30 ? "is-priority" : ""}>
-            <td role="cell" className="finance-identity">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
-            <td role="cell" data-label="Parcela e vencimento"><span className="font-semibold text-[var(--bad)]">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso · {item.boleto_url ? "boleto registrado" : "sem boleto"}</small>{item.written_off_at && <span className="status-pill status-declined">baixada como perda</span>}</td>
-            <td role="cell" data-label="Valor original / hoje" className="finance-amount font-bold">{formatCents(item.amount_cents)}<small className="!font-bold !text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))} hoje</small></td>
-            <td role="cell" data-label="Lembretes">{reminderDays.map((days) => <small key={days}>{days}d: {sentLate.has(`${item.id}:overdue_${days}`) ? "enviado" : late >= days ? "pendente" : formatDay(addDays(item.due_on, days))}</small>)}</td>
-            <td role="cell" data-label="Contato com o cliente">{phone ? <a className="table-link" href={`https://wa.me/55${phone}?text=${message}`} target="_blank" rel="noreferrer">WhatsApp</a> : <span className="text-muted">Sem telefone</span>}<small>Último: {lastContact.get(item.sale_id) ? `${contactSummary(lastContact.get(item.sale_id)!)} (${formatDay(lastContact.get(item.sale_id)!.created_at.slice(0, 10))})` : "nenhum"}</small></td>
-            <td role="cell" className="finance-actions grid gap-1">{canFinance && <CollectionContactForm compact saleId={item.sale_id} installmentId={item.id} returnTo={hrefFor(bucket.key)} today={today} />}{canFinance && <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(bucket.key)} today={today} updatedCents={item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy)} title={`Parcela ${item.installment_number}${sale ? ` · ${sale.customerName}` : ""}`} />}{canFinance && !item.written_off_at && late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: hrefFor(bucket.key) }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</td>
-          </tr>;
-        })}</tbody>
-      </table></div>}
-      <ListPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas vencidas" />
-    </section>
-    {agreementLate.length > 0 && <section className="panel">
-      <div className="panel-header"><div><h2>Parcelas de acordo vencidas</h2><p>Renegociações em atraso · baixa e boleto na tela da venda</p></div><span className="count-pill">{agreementLate.length}</span></div>
-      <div className="operator-finance-scroll overflow-x-auto px-3 pb-3"><table className="operator-finance-table data-table min-w-[860px]" role="table" aria-label="Parcelas de acordo vencidas">
-        <thead role="rowgroup"><tr role="row"><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Atualizado hoje</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody role="rowgroup">{agreementLate.map((item) => {
+    <div className="vc-work">
+      <section className="ob-card vc-list" aria-labelledby="vc-list-title">
+        <div className="ob-head"><div><h2 id="vc-list-title">Em atraso</h2><p>Mais antigas primeiro · até 5.000 parcelas</p></div><span className="ob-chip is-on">{visible.length}</span></div>
+        <form method="get" className="vc-filters" role="search">
+          {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}
+          <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="overdue-search">Buscar cliente, protocolo ou loja</label><input id="overdue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
+          <label className="vc-store">Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        </form>
+        <nav className="ob-chips" aria-label="Faixas de atraso">{BUCKETS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key)} aria-current={item.key === bucket.key ? "page" : undefined}>{item.label} · {searched.filter((row) => row.late >= item.min && row.late <= item.max).length}</Link>)}</nav>
+        {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
+        {!error && visible.length === 0 && <div className="vc-empty"><strong>{rows.length === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{rows.length === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{rows.length === 0 ? <Link className="ob-btn is-dark" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="ob-btn is-dark" href="/operador/vencidas">Limpar filtros</Link>}</div>}
+        {visible.length > 0 && <div className="vc-scroll"><table className="vc-table" aria-label={`Parcelas vencidas · ${bucket.label}`}>
+          <thead><tr><th scope="col">Cliente / loja</th><th scope="col">Parcela</th><th scope="col">Valor hoje</th><th scope="col">Último contato</th><th scope="col"><span className="screen-reader-only">Abrir</span></th></tr></thead>
+          <tbody>{pageRows.map(({ item, sale, late }) => {
+            const last = lastContact.get(item.sale_id);
+            return <tr key={item.id} className={`${late > 30 ? "is-priority" : ""}${picked?.item.id === item.id ? " is-picked" : ""}`}>
+              <td><Link href={hrefFor(bucket.key, { sel: item.id, pagina: page > 1 ? String(page) : "" })} className="row-title" aria-current={picked?.item.id === item.id ? "true" : undefined}>{sale?.customerName ?? "Cliente"}</Link><small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
+              <td><span className="vc-late">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso{item.written_off_at ? " · baixada como perda" : ""}</small></td>
+              <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>original {formatCents(item.amount_cents)}</small></td>
+              <td>{last ? contactSummary(last) : "Nenhum"}{last && <small>{formatDay(last.created_at.slice(0, 10))}</small>}</td>
+              <td><Link className="vc-open" href={hrefFor(bucket.key, { sel: item.id, pagina: page > 1 ? String(page) : "" })} aria-label={`Abrir parcela ${item.installment_number} de ${sale?.customerName ?? "cliente"}`}><ChevronRight size={18} aria-hidden="true" /></Link></td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
+        <ListPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas vencidas" />
+      </section>
+
+      <aside className="vc-side" aria-label="Cliente e ações">
+        {picked ? <section className="ob-card vc-pane" aria-live="polite">
+          <div className="ob-head"><div><h2>{picked.sale?.customerName ?? "Cliente"}</h2><p>{picked.sale?.protocol} · {storeName.get(picked.item.store_id) ?? "Loja"}</p></div><Link className="ob-arrow" href={hrefFor(bucket.key)} aria-label="Fechar painel"><X size={16} aria-hidden="true" /></Link></div>
+          <div className="vc-pane-amount"><strong className="ob-big">{formatCents(pickedUpdated)}</strong><small>hoje · original {formatCents(picked.item.amount_cents)} · parcela {picked.item.installment_number}/{picked.sale?.installmentCount ?? "—"} venceu {formatDay(picked.item.due_on)} ({picked.late} dia{picked.late === 1 ? "" : "s"})</small>{pickedSiblings > 1 && <small>Esta venda tem {pickedSiblings} parcelas vencidas.</small>}</div>
+          <ul className="vc-reminders" aria-label="Lembretes de atraso">{reminderDays.map((days) => <li key={days}>{days}d: {sentLate.has(`${picked.item.id}:overdue_${days}`) ? "enviado" : picked.late >= days ? "pendente" : formatDay(addDays(picked.item.due_on, days))}</li>)}</ul>
+          <div className="vc-pane-acts">
+            {picked.sale && <Link className="ob-btn" href={`/operador/solicitacoes/${picked.sale.applicationId}`}>Abrir ficha</Link>}
+            {picked.sale && <Link className="ob-btn" href={`/operador/solicitacoes/${picked.sale.applicationId}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>}
+            {boletoHref ? <a className="ob-btn" href={boletoHref} target="_blank" rel="noreferrer">2ª via do boleto</a> : <span className="ob-quiet">Sem boleto registrado</span>}
+            {pickedPhone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${pickedPhone}?text=${encodeURIComponent(`Olá, ${picked.sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${picked.item.installment_number} da sua compra (protocolo ${picked.sale?.protocol ?? ""}) venceu em ${formatDay(picked.item.due_on)}, no valor de ${formatCents(picked.item.amount_cents)}. Podemos ajudar com o pagamento?`)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
+            {pickedPhone.length >= 10 && <a className="ob-btn" href={`tel:+55${pickedPhone}`}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
+            {pickedPhone.length < 10 && <span className="ob-quiet">Sem telefone</span>}
+          </div>
+          {canFinance && <form action={sendCollectionNow} className="vc-send">
+            <input type="hidden" name="sale_id" value={picked.item.sale_id} /><input type="hidden" name="return_to" value={pickedReturn} />
+            <button className="ob-btn is-dark" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} aria-hidden="true" /> Cobrar agora no WhatsApp</button>
+            <button className="ob-btn" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
+          </form>}
+          {canFinance && <div className="vc-forms">
+            <CollectionContactForm saleId={picked.item.sale_id} installmentId={picked.item.id} returnTo={pickedReturn} today={today} />
+            <ManualPaymentForm kind="installment" id={picked.item.id} returnTo={pickedReturn} today={today} updatedCents={pickedUpdated} title={`Parcela ${picked.item.installment_number}${picked.sale ? ` · ${picked.sale.customerName}` : ""}`} />
+            {!picked.item.written_off_at && picked.late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: picked.item.id, return_to: pickedReturn }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}
+            {picked.item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: picked.item.id, return_to: pickedReturn }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}
+          </div>}
+          <div><h3>Histórico de contatos</h3><CollectionHistory contacts={pickedHistory} canManage={canFinance} returnTo={pickedReturn} /></div>
+        </section> : <section className="ob-card vc-pane vc-pane-empty">
+          <h2>Cliente e ações</h2>
+          <p className="ob-label">Toque numa linha da lista para ver o histórico de contatos, a 2ª via do boleto e as ações: registrar contato, cobrar agora, dar baixa e fazer acordo.</p>
+        </section>}
+
+        <section className="ob-card">
+          <div className="ob-head"><div><h2>Agenda de hoje</h2><p>Promessas e retornos combinados até hoje</p></div><span className="ob-chip is-on">{agenda.length}</span></div>
+          <ul className="ob-list">{agenda.map(({ contact, sale }) => <li key={contact.id}><div className={contact.promised_on! < today ? "vc-agenda is-late" : "vc-agenda"}>
+            <span className="ob-txt"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{contactSummary(contact)}{contact.note ? ` · ${contact.note}` : ""}</small></span>
+            {sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="ob-chip">Abrir venda</Link>}
+            {canFinance && <PromiseActions contact={contact} returnTo={pickedReturn} />}
+          </div></li>)}</ul>
+          {agenda.length === 0 && <p className="ob-ghost">Nenhuma promessa ou retorno combinado para hoje. Registre um contato com data para ele aparecer aqui.</p>}
+        </section>
+
+        <section className="ob-card">
+          <div className="ob-head"><div><h2>Lojas com mais atraso</h2><p>Toque para filtrar a lista</p></div></div>
+          {storeRank.length === 0 ? <p className="ob-ghost">Nenhuma loja com parcela vencida.</p> : <ul className="ob-bars">{storeRank.map((store) => <li key={store.id}><Link href={hrefFor(bucket.key, { loja: storeFilter === store.id ? "" : store.id })} aria-current={storeFilter === store.id ? "page" : undefined}><span>{storeName.get(store.id) ?? "Loja"}</span><span className="ob-track"><i className="om-grow" style={{ width: `${store.cents / storeMax * 100}%` }} /></span><b>{formatCents(store.cents)}</b></Link></li>)}</ul>}
+        </section>
+      </aside>
+    </div>
+
+    {agreementLate.length > 0 && <section className="ob-card">
+      <div className="ob-head"><div><h2>Parcelas de acordo vencidas</h2><p>Renegociações em atraso · baixa e boleto na tela da venda</p></div><span className="ob-chip is-on">{agreementLate.length}</span></div>
+      <div className="vc-scroll"><table className="vc-table" aria-label="Parcelas de acordo vencidas">
+        <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor hoje</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
+        <tbody>{agreementLate.map((item) => {
           const sale = agreementSales.get(agreementById.get(item.agreement_id)!.sale_id);
           const lateDays = daysBetween(item.due_on, today);
-          return <tr key={item.id} role="row" className={lateDays > 30 ? "is-priority" : ""}>
-            <td role="cell" className="finance-identity">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
-            <td role="cell" data-label="Loja">{storeName.get(item.store_id) ?? "Loja"}</td>
-            <td role="cell" data-label="Parcela">{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
-            <td role="cell" data-label="Vencimento" className="font-semibold text-[var(--bad)]">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
-            <td role="cell" data-label="Valor original" className="font-bold">{formatCents(item.amount_cents)}</td>
-            <td role="cell" data-label="Atualizado hoje" className="finance-amount font-bold text-[var(--bad)]">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</td>
-            <td role="cell" className="finance-actions">{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="table-link action-control">Abrir acordo</Link>}</td>
+          return <tr key={item.id} className={lateDays > 30 ? "is-priority" : ""}>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol}</small></td>
+            <td>{storeName.get(item.store_id) ?? "Loja"}</td>
+            <td>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
+            <td className="vc-late">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
+            <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>original {formatCents(item.amount_cents)}</small></td>
+            <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}#acordo`} className="ob-chip">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
       </table></div>
     </section>}
-    <p className="page-footnote">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; a antecipação da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados. O histórico de contatos fica na tela da venda.</p>
+    <p className="ob-quiet">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; a antecipação da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados.</p>
   </div>;
 }

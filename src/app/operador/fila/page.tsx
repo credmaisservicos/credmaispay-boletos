@@ -183,12 +183,18 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <section className="ob-card ob-dark qb-gauge om-rise" aria-label="Respondidas no prazo hoje">
         <span className="ob-label">Respondidas no prazo hoje</span>
         <svg viewBox="0 0 220 130" role="img" aria-label={percent === null ? "Nenhuma ficha respondida hoje" : `${percent}% respondidas no prazo`}>
-          <path d="M20 120 A90 90 0 0 1 200 120" stroke="#2b313d" strokeWidth="16" fill="none" strokeLinecap="round" />
-          <path className="om-draw" style={{ "--om-to": 1000 - (percent ?? 0) * 10 } as CSSProperties} d="M20 120 A90 90 0 0 1 200 120" stroke="#fff" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} />
+          <path d="M20 120 A90 90 0 0 1 200 120" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" />
+          <path className="om-draw" style={{ "--om-to": 1000 - (percent ?? 0) * 10 } as CSSProperties} d="M20 120 A90 90 0 0 1 200 120" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} />
         </svg>
         <div className="qb-gauge-val">{percent === null ? "—" : <CountUp value={percent} format="percent" />}</div>
         <span className="ob-label">meta: 1ª resposta em {target} min</span>
-        <small>{percent === null ? "Nenhuma ficha respondida hoje." : `${onTime} de ${graded} dentro da meta (${answered} respondida(s)${lateCount ? `, ${lateCount} atrasada(s) ainda esperando` : ""}).`}</small>
+        <small>{percent === null ? "Nenhuma ficha respondida hoje." : `${onTime} de ${graded} dentro da meta.`}</small>
+        <dl className="qb-gauge-facts">
+          <div><dt>Respondidas hoje</dt><dd>{answered}</dd></div>
+          <div><dt>Atrasadas esperando</dt><dd className={lateCount ? "is-late" : undefined}>{lateCount}</dd></div>
+          <div><dt>Decididas pela equipe</dt><dd>{teamToday}</dd></div>
+          <div><dt>Por você</dt><dd>{mineToday}</dd></div>
+        </dl>
       </section>
 
       <section className="ob-card qb-board om-rise" aria-labelledby="board-title">

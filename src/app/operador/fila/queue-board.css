@@ -84,3 +84,9 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 700px) {
   .qb-board .qb-filters { flex: 1 0 100%; }
 }
+/* Today's counts under the gauge fill the tall card with something useful. */
+.qb-gauge-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 18px 0 0; text-align: left; }
+.qb-gauge-facts > div { padding: 12px; border-radius: 14px; background: var(--surface-soft); }
+.qb-gauge-facts dt { color: var(--muted); font-size: 12px; }
+.qb-gauge-facts dd { margin: 4px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.qb-gauge-facts dd.is-late { color: var(--bad); }

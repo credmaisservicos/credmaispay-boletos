@@ -591,7 +591,12 @@ export async function setStoreActive(formData: FormData) {
   const storeId = z.uuid().safeParse(value(formData, "store_id"));
   const active = value(formData, "active") === "true";
   if (!storeId.success) redirect("/operador/lojas?erro=loja");
-  const { error } = await context.client.rpc("set_store_active", { p_store_id: storeId.data, p_active: active });
+  // Suspending needs a reason (5 to 300 characters) that goes to the store history; reactivating may carry one.
+  const reason = value(formData, "reason").trim();
+  if (reason.length > 300 || (!active && reason.length < 5)) redirect(`/operador/lojas/${storeId.data}?erro=motivo-status`);
+  let { error } = reason ? await context.client.rpc("set_store_active_reason", { p_store_id: storeId.data, p_active: active, p_reason: reason }) : { error: null };
+  // Before the migration that adds set_store_active_reason, the status still changes (without the reason in the history).
+  if (!reason || error?.code === "PGRST202" || error?.code === "42883") ({ error } = await context.client.rpc("set_store_active", { p_store_id: storeId.data, p_active: active }));
   if (error) redirect(`/operador/lojas/${storeId.data}?erro=loja`);
   let documentCleanupFailed = false;
   if (!active) {
