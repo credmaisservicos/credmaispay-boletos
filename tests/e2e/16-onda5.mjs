@@ -34,7 +34,7 @@ const makeCpf = () => {
   return [...base, first, second].join("");
 };
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-const okPage = async (host, path, headers) => { const r = await fetch(`${host}${path}`, { headers, redirect: "manual" }); const text = r.status === 200 ? await r.text() : ""; return r.status === 200 && !text.includes("Não foi possível carregar esta tela") && !/http-equiv="refresh"/.test(text); };
+const okPage = async (host, path, headers) => { let r = await fetch(`${host}${path}`, { headers, redirect: "manual" }); const loc = r.headers.get("location") ?? ""; if (r.status === 307 && loc.includes("/operador/cpf/r/")) r = await fetch(new URL(loc, host), { headers, redirect: "manual" }); const text = r.status === 200 ? await r.text() : ""; return r.status === 200 && !text.includes("Não foi possível carregar esta tela") && !/http-equiv="refresh"/.test(text); };
 
 console.log("\n## Onda 5 de melhorias");
 const DEMO = "39053344705";
