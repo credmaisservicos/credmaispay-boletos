@@ -1,26 +1,26 @@
-/* Bento skin: light grey canvas with white rounded cards and one blue accent. Loaded after mono.css,
-   so it replaces the hairline look (black top rules, transparent areas) with floating cards.
-   Blue #1d5bf0 keeps 5.5:1 with white text; the dark theme uses #7aa2ff with black text. */
+/* Bento skin: light grey canvas with white rounded cards; black and white carry the interface and
+   blue (--accent) is a rare detail (current period, a dot), never a button or a selected state.
+   Loaded after mono.css, so it replaces the hairline look with floating cards. */
 
 html:root, html:root :is(.store-shell, .operator-shell) {
   --font-ui: var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --canvas: #f1f3f6; --surface: #ffffff; --surface-soft: #f4f6f9; --line: #e5e8ed;
   --ink: #0e1116; --muted: #5d6471;
-  --brand: #1d5bf0; --on-brand: #ffffff; --brand-soft: #e8efff; --brand-deep: #1546c2;
+  --brand: #0e1116; --on-brand: #ffffff; --brand-soft: #eceef2; --brand-deep: #0e1116; --accent: #1d5bf0;
   --radius-card: 20px; --radius-control: 12px;
-  --hatch: repeating-linear-gradient(135deg, var(--brand) 0 5px, color-mix(in srgb, var(--brand) 45%, var(--surface)) 5px 9px);
+  --hatch: repeating-linear-gradient(135deg, var(--accent) 0 5px, color-mix(in srgb, var(--accent) 45%, var(--surface)) 5px 9px);
   --c-bg: var(--canvas); --c-card: var(--surface); --c-line: var(--line); --c-ink: var(--ink); --c-muted: var(--muted); --c-brand: var(--brand); --c-brand-2: var(--brand-deep); --c-soft: var(--surface-soft);
 }
 html[data-theme="dark"]:root, html[data-theme="dark"]:root :is(.store-shell, .operator-shell) {
   --canvas: #0b0d12; --surface: #151821; --surface-soft: #1d2130; --line: #272c3a;
   --ink: #eef1f6; --muted: #a2a9b7;
-  --brand: #7aa2ff; --on-brand: #0a0a0a; --brand-soft: #1b2440; --brand-deep: #a9c2ff;
+  --brand: #eef1f6; --on-brand: #0b0d12; --brand-soft: #232838; --brand-deep: #eef1f6; --accent: #7aa2ff;
   --c-bg: var(--canvas); --c-card: var(--surface); --c-line: var(--line); --c-ink: var(--ink); --c-muted: var(--muted); --c-brand: var(--brand); --c-soft: var(--surface-soft);
 }
 html:root body, html:root .dashboard-shell, html:root .capp, html:root .store-shell { background: var(--canvas); }
 html:root .store-shell { --store-glass: color-mix(in srgb, var(--canvas) 92%, transparent); }
 html:root .capp { --c-bg: var(--canvas); --c-line: var(--line); --c-muted: var(--muted); }
-html:root button:focus-visible, html:root a:focus-visible, html:root :is(input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--brand); }
+html:root button:focus-visible, html:root a:focus-visible, html:root :is(input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--ink); }
 
 /* Shell: the sidebar is a white card floating on the canvas; the top bar sits on the canvas. */
 html:root .app-sidebar { margin: 12px 0 12px 12px; height: calc(100vh / var(--page-zoom, 1) - 24px); min-height: 0; border: 0; border-radius: var(--radius-card); background: var(--surface); }
@@ -48,5 +48,5 @@ html:root .button-secondary:hover:not(:disabled) { background: var(--brand); bor
 html:root .filter-chip { border-color: transparent; background: var(--surface); }
 html:root .panel .filter-chip { background: var(--surface-soft); }
 html:root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border-color: var(--line); border-radius: var(--radius-control); }
-html:root .info-banner { border: 0; border-radius: 14px; background: var(--brand-soft); color: var(--ink); }
+html:root .info-banner { border: 0; border-radius: 14px; background: var(--surface-soft); color: var(--ink); }
 html[data-theme="dark"]:root .info-banner { background: var(--brand-soft); color: var(--ink); }

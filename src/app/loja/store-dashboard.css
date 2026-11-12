@@ -11,7 +11,7 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 html:root .store-shell .bento-actions :is(.button-primary, .button-secondary) { min-height: 46px; padding-inline: 18px; border-radius: 999px; font-size: 14px; font-weight: 700; text-decoration: none; }
 html:root .store-shell .bento-actions .button-primary { padding-left: 8px; background: var(--ink); color: var(--surface); }
-.store-shell .bento-plus { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--on-brand); }
+.store-shell .bento-plus { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); color: var(--ink); }
 .store-shell .bento-attention { display: grid; gap: 8px; }
 .store-shell .bento-attention:empty { display: none; }
 .store-shell .bento-attention .terms-card { display: grid; gap: 10px; }
@@ -34,9 +34,9 @@ html:root .store-shell .bento-card { display: flex; flex-direction: column; gap:
 .store-shell .bento-head h2, .store-shell .bento-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
 .store-shell .bento-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .store-shell .bento-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-a.bento-chip:hover { border-color: var(--brand); color: var(--brand); }
+a.bento-chip:hover { border-color: var(--ink); color: var(--ink); }
 .store-shell .bento-arrow { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
-.store-shell .bento-arrow:hover { border-color: var(--brand); color: var(--brand); }
+.store-shell .bento-arrow:hover { border-color: var(--ink); color: var(--ink); }
 .store-shell .bento-quiet { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12px; }
 
 /* Focus card: the dark block holds the customer at the counter; the next actions follow below it. */
@@ -45,15 +45,16 @@ a.bento-chip:hover { border-color: var(--brand); color: var(--brand); }
 .store-shell .bento-dark strong { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .store-shell .bento-dark p { margin: 0; color: #d3d8e0; font-size: 13px; }
 .store-shell .bento-dark-title { display: grid; gap: 2px; color: inherit; text-decoration: none; }
-.store-shell .bento-dark-cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 4px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 800; text-decoration: none; }
+.store-shell .bento-dark-cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 4px; border-radius: 999px; background: #fff; color: #0e1116; font-weight: 800; text-decoration: none; }
 html[data-theme="dark"] .store-shell .bento-dark { background: #050608; box-shadow: none; }
 .store-shell .bento-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
 .store-shell .bento-steps li { padding-top: 7px; border-top: 3px solid #2b313d; color: #8b93a1; font-size: 11px; }
-.store-shell .bento-steps :is(.is-done, .is-current) { border-top-color: var(--brand); color: #fff; }
+.store-shell .bento-steps :is(.is-done, .is-current) { border-top-color: #fff; color: #fff; }
+.store-shell .bento-steps .is-current { border-top-color: var(--accent); }
 .store-shell .bento-next { display: grid; gap: 8px; }
 .store-shell .bento-next ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .store-shell .bento-next ol a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
-.store-shell .bento-next ol a.is-hot { background: var(--brand); color: var(--on-brand); }
+.store-shell .bento-next ol a.is-hot { background: var(--ink); color: var(--surface); }
 .store-shell .bento-next ol a > span:first-child { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 800; }
 .store-shell .bento-next ol a > span:last-child { display: grid; min-width: 0; }
 .store-shell .bento-next ol strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
@@ -68,9 +69,9 @@ html:root .store-shell .bento-chart .month-bar.is-current .month-bar-fill { back
 /* Money card: the split bar and legend use the same tones. */
 .store-shell .bento-big { display: block; font-size: clamp(26px, 2.4vw, 34px); font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .store-shell .bento-split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.store-shell :is(.bento-split i, .bento-legend dt i) { display: block; background: var(--brand); }
-.store-shell :is(.bento-split, .bento-legend) .is-soft { background: color-mix(in srgb, var(--brand) 40%, var(--surface)); }
-.store-shell :is(.bento-split, .bento-legend) .is-mid { background: var(--ink); }
+.store-shell :is(.bento-split i, .bento-legend dt i) { display: block; background: var(--ink); }
+.store-shell :is(.bento-split, .bento-legend) .is-soft { background: color-mix(in srgb, var(--ink) 25%, var(--surface)); }
+.store-shell :is(.bento-split, .bento-legend) .is-mid { background: var(--accent); }
 .store-shell :is(.bento-split, .bento-legend) .is-hatch { background: var(--hatch); }
 .store-shell .bento-legend { display: grid; gap: 8px; margin: 0; font-size: 12px; }
 .store-shell .bento-legend > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -86,7 +87,7 @@ html:root .store-shell .bento-table :is(th, td):last-child { padding-right: 0; t
 .store-shell .bento-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .store-shell .bento-table td.is-money { white-space: nowrap; }
 .store-shell .bento-who { display: flex; align-items: center; gap: 10px; }
-.store-shell .bento-who > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 800; }
+.store-shell .bento-who > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 800; }
 html:root .store-shell .bento-table a.table-link { display: inline; height: auto; min-height: 0; padding: 0; font-weight: 700; }
 
 /* Tools, lists and folded extras. */
@@ -105,7 +106,7 @@ html:root .store-shell .bento-table a.table-link { display: inline; height: auto
 .store-shell .bento-row > span:first-child { display: grid; margin-right: auto; }
 .store-shell .bento-row small { color: var(--muted); font-size: 11px; font-weight: 400; }
 .store-shell .bento-row .progress-line { display: block; width: min(160px, 30vw); height: 6px; border-radius: 99px; background: var(--surface); }
-.store-shell .bento-row .progress-line > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.store-shell .bento-row .progress-line > span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
 .store-shell .bento-fold { border-top: 1px solid var(--line); }
 .store-shell .bento-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
 .store-shell .bento-fold > summary::-webkit-details-marker { display: none; }
@@ -113,7 +114,7 @@ html:root .store-shell .bento-table a.table-link { display: inline; height: auto
 .store-shell .bento-fold[open] > summary::after { content: "−"; }
 .store-shell .bento-fold > summary > span { color: var(--muted); font-size: 11px; font-weight: 400; }
 .store-shell .bento-fold > :not(summary) { margin-bottom: 14px; }
-.store-shell .bento-fold-inner > summary { min-height: 44px; padding: 10px 0; color: var(--brand); font-size: 12px; font-weight: 700; cursor: pointer; }
+.store-shell .bento-fold-inner > summary { min-height: 44px; padding: 10px 0; color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
 .store-shell .bento-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .store-shell .bento-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); font-size: 12px; }
 .store-shell .bento-list li > span { display: grid; gap: 4px; min-width: 0; }
