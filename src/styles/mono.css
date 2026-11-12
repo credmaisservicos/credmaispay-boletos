@@ -1739,3 +1739,7 @@ html:root .portal-hero .portal-summary strong { font-size: 17px; }
 .portal-progress { height: 8px; margin-top: 14px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; }
 .portal-progress i { display: block; height: 100%; border-radius: inherit; background: #3cc7b0; }
 html:root .portal-installments > li { padding: 14px 0; }
+
+/* Text size uses CSS zoom on <html>; full-height panels divide by it so they still fill the screen. */
+@media (min-width: 851px) { .app-sidebar { height: calc(100vh / var(--page-zoom, 1)); min-height: calc(100vh / var(--page-zoom, 1)); } }
+.dashboard-frame { min-height: calc(100vh / var(--page-zoom, 1)); }

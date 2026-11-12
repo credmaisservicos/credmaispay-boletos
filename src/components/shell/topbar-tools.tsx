@@ -20,7 +20,7 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
   useEffect(() => {
     let stored = 1;
     try { stored = Number(localStorage.getItem("ui-scale") ?? "1") || 1; } catch { /* storage blocked */ }
-    if (stored !== 1) document.documentElement.style.zoom = String(stored);
+    if (stored !== 1) { document.documentElement.style.zoom = String(stored); document.documentElement.style.setProperty("--page-zoom", String(stored)); }
   }, []);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -39,6 +39,8 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
     const index = SCALES.indexOf(current);
     const next = SCALES[Math.min(SCALES.length - 1, Math.max(0, (index < 0 ? 1 : index) + direction))];
     document.documentElement.style.zoom = next === 1 ? "" : String(next);
+    // Full-height areas (sidebar) divide by the zoom so they still reach the bottom of the screen.
+    if (next === 1) document.documentElement.style.removeProperty("--page-zoom"); else document.documentElement.style.setProperty("--page-zoom", String(next));
     try { localStorage.setItem("ui-scale", String(next)); } catch { /* storage blocked */ }
   };
 
