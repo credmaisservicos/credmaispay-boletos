@@ -1,8 +1,11 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { formatCpf, freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf(), QA_CPF2 = freshCpf();
 const results = []; let failures = 0; let section = "";
 const group = (name) => { section = name; results.push(`\n## ${name}`); };
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
@@ -55,8 +58,8 @@ try {
     await rpc(S, "submit_application", { p_application_id: app.id, p_documents: docs });
     return { app, customer };
   };
-  const { app, customer } = await newApp("Joana da Silva QA", "52998224725");
-  const { app: app2 } = await newApp("Carlos Pereira QA", "11144477735");
+  const { app, customer } = await newApp("Joana da Silva QA", QA_CPF);
+  const { app: app2 } = await newApp("Carlos Pereira QA", QA_CPF2);
   check("lojas, papéis e solicitações criados", Boolean(storeId && storeB && app.id && app2.id));
 
   group("Apoio à análise");
@@ -80,14 +83,14 @@ try {
   check("loja vê o aviso do documento e o tempo de espera", stPage.text.includes("Problema apontado pela análise") && stPage.text.includes("cliente aguardando há"));
 
   group("Limite de crédito e visão do CPF");
-  check("analista define limite", (await rpc(AN, "set_cpf_credit_limit", { p_cpf: "529.982.247-25", p_limit_cents: 50000, p_reason: "QA" })).ok);
-  check("financeiro não define limite", !(await rpc(FI, "set_cpf_credit_limit", { p_cpf: "52998224725", p_limit_cents: 1, p_reason: null })).ok);
+  check("analista define limite", (await rpc(AN, "set_cpf_credit_limit", { p_cpf: formatCpf(QA_CPF), p_limit_cents: 50000, p_reason: "QA" })).ok);
+  check("financeiro não define limite", !(await rpc(FI, "set_cpf_credit_limit", { p_cpf: QA_CPF, p_limit_cents: 1, p_reason: null })).ok);
   check("loja não lê limites", empty(await get(S, "cpf_credit_limits?select=cpf")));
   const overLimit = await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, AN);
   check("análise avisa proposta acima do limite", overLimit.text.includes("Acima do limite manual do CPF"));
-  const cpfPage = await page(ADMIN_HOST, "/operador/cpf/52998224725", AN);
+  const cpfPage = await page(ADMIN_HOST, `/operador/cpf/${QA_CPF}`, AN);
   check("visão do CPF mostra solicitações e limite", cpfPage.status === 200 && cpfPage.text.includes(app.protocol) && cpfPage.text.includes("R$ 500,00"));
-  check("limite removido", (await rpc(AN, "set_cpf_credit_limit", { p_cpf: "52998224725", p_limit_cents: null, p_reason: null })).ok && empty(await service("GET", "/rest/v1/cpf_credit_limits?cpf=eq.52998224725&select=cpf")));
+  check("limite removido", (await rpc(AN, "set_cpf_credit_limit", { p_cpf: QA_CPF, p_limit_cents: null, p_reason: null })).ok && empty(await service("GET", `/rest/v1/cpf_credit_limits?cpf=eq.${QA_CPF}&select=cpf`)));
 
   group("Recusa e reabertura");
   await rpc(AN, "start_application_review", { p_application_id: app2.id });
@@ -144,7 +147,7 @@ try {
     const r = await page(host, path, session);
     check(`abre ${path}`, r.status === 200 && !r.broken && !r.redirected && r.text.includes(mustHave), `HTTP ${r.status}${r.broken ? " erro" : ""}${r.redirected ? " redirecionou" : ""}${r.text.includes(mustHave) ? "" : ` sem “${mustHave}”`}`);
   }
-  const otherCpf = await page(STORE_HOST, "/operador/cpf/52998224725", S);
+  const otherCpf = await page(STORE_HOST, `/operador/cpf/${QA_CPF}`, S);
   check("loja não abre a visão do CPF", !otherCpf.text.includes("todas as lojas"));
   const otherSearch = await page(STORE_HOST, "/loja/busca?q=Joana", SB);
   check("busca de outra loja não acha o cliente", otherSearch.status === 200 && !otherSearch.text.includes(app.protocol));

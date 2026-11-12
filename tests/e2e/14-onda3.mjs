@@ -1,9 +1,12 @@
 // Wave 3: online form visits/source/products, staff terms, training, NPS, onboarding, customer
 // attachments, purchase extras, support info, recovery/closing/risk reports, new pages and files.
 import { createHash, randomUUID, randomBytes } from "node:crypto";
+import { formatCpf, freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const FICHA_CPF = freshCpf();
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
 async function call(method, path, { token, key = ANON, body, headers = {} } = {}) {
@@ -46,7 +49,7 @@ try {
   const fichaText = await fichaPage.text();
   check("ficha pública mostra a vitrine", fichaPage.ok && fichaText.includes("Óculos QA"));
   check("visita registrada com origem", ((await get(S, "store_page_visits?select=source,visits")).data ?? []).some((row) => row.source === "vitrine" && Number(row.visits) >= 1));
-  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Ana Origem QA", cpf: "390.533.447-05", phone: "11988887777", consent: true, source: "vitrine", preferred_visit: "Amanhã" }) });
+  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Ana Origem QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: true, source: "vitrine", preferred_visit: "Amanhã" }) });
   check("ficha enviada", form.ok, `HTTP ${form.status}`);
   const pre = (await get(S, "pre_applications?select=source,preferred_visit")).data?.[0];
   check("ficha guarda origem e dia da visita", pre?.source === "vitrine" && pre?.preferred_visit === "Amanhã", JSON.stringify(pre));

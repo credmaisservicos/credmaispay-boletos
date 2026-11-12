@@ -1,8 +1,11 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { formatCpf, freshCpf, maskCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf();
 const results = []; let failures = 0; let section = "";
 const group = (name) => { section = name; results.push(`\n## ${name}`); };
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
@@ -55,7 +58,7 @@ try {
 
   group("Solicitação de crédito (loja → analista)");
   const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; const r = await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); if (!r.ok) throw new Error(`upload ${r.status}`); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
-  const customerRes = await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: stStaff.id, full_name: "Joana da Silva QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: "qa-52998224725@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } });
+  const customerRes = await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: stStaff.id, full_name: "Joana da Silva QA", cpf: QA_CPF, birth_date: "1990-05-10", phone: "11999990000", email: `qa-${QA_CPF}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } });
   const customer = customerRes.data?.[0];
   check("funcionário cadastra cliente", Boolean(customer?.id), JSON.stringify(customerRes.data).slice(0, 160));
   const app = (await call("POST", "/rest/v1/applications", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: stStaff.id, customer_id: customer.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data[0];
@@ -71,10 +74,10 @@ try {
   check("analista assume análise", (await rpc(AN, "start_application_review", { p_application_id: app.id })).ok);
 
   group("Restrição interna de CPF");
-  check("financeiro não inclui CPF", !(await rpc(FI, "add_cpf_restriction", { p_cpf: "52998224725", p_reason: "Teste QA" })).ok);
-  const restrictionRes = await rpc(AN, "add_cpf_restriction", { p_cpf: "529.982.247-25", p_reason: "Teste QA: documento divergente" });
+  check("financeiro não inclui CPF", !(await rpc(FI, "add_cpf_restriction", { p_cpf: QA_CPF, p_reason: "Teste QA" })).ok);
+  const restrictionRes = await rpc(AN, "add_cpf_restriction", { p_cpf: formatCpf(QA_CPF), p_reason: "Teste QA: documento divergente" });
   check("analista inclui CPF (com máscara)", restrictionRes.ok && typeof restrictionRes.data === "string", JSON.stringify(restrictionRes.data).slice(0, 120));
-  const dup = await rpc(AN, "add_cpf_restriction", { p_cpf: "52998224725", p_reason: "Outro motivo QA" });
+  const dup = await rpc(AN, "add_cpf_restriction", { p_cpf: QA_CPF, p_reason: "Outro motivo QA" });
   check("CPF duplicado é recusado", !dup.ok && dup.data?.code === "23505", dup.data?.code);
   check("loja não lê a lista de restrição", empty(await get(SA, "cpf_restrictions?select=id")));
   const opDetail = await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, AN);
@@ -82,7 +85,7 @@ try {
   const stDetail0 = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
   check("loja não vê o aviso de restrição", stDetail0.status === 200 && !stDetail0.text.includes("lista interna"));
   const restrPage = await page(ADMIN_HOST, "/operador/restricoes", AN);
-  check("página de restrições lista o CPF e a solicitação aberta", restrPage.text.includes("529.***.***-25") && restrPage.text.includes(app.protocol));
+  check("página de restrições lista o CPF e a solicitação aberta", restrPage.text.includes(maskCpf(QA_CPF)) && restrPage.text.includes(app.protocol));
   const approve = await rpc(AN, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: "Aprovado em teste apesar do aviso", p_approved_sale_amount_cents: 90000, p_approved_entry_cents: 0, p_approved_installment_count: 3, p_approved_addon_rate_bps: 300, p_valid_until: day(7) });
   check("decisão continua humana: analista aprova mesmo com aviso", approve.ok, JSON.stringify(approve.data).slice(0, 160));
 
@@ -96,7 +99,7 @@ try {
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id,installment_number,amount_cents,due_on,status&order=installment_number`)).data;
   check("3 parcelas criadas", inst.length === 3);
   const contract = (await get(S, `sale_contracts?sale_id=eq.${saleId}&select=status,body,body_sha256`)).data?.[0];
-  check("contrato gerado com valores em reais", contract?.status === "pending" && contract.body.includes("R$ 900,00") && contract.body.includes("529.982.247-25"));
+  check("contrato gerado com valores em reais", contract?.status === "pending" && contract.body.includes("R$ 900,00") && contract.body.includes(formatCpf(QA_CPF)));
   check("outra loja não vê o contrato", empty(await get(SB, `sale_contracts?sale_id=eq.${saleId}&select=id`)));
   const link = (await rpc(S, "create_portal_link", { p_sale_id: saleId })).data;
   const portal = await page(STORE_HOST, `/c/${link}`);

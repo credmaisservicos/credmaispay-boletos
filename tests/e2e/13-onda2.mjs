@@ -2,9 +2,12 @@
 // announcements, simulation rates, analyst stats, customer sessions/export/proposals/ratings and pages.
 // QA data only (cleanup.sql); the customer part uses a demo customer session that is logged out at the end.
 import { createHash, createHmac, randomUUID, randomBytes } from "node:crypto";
+import { freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf();
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
@@ -43,7 +46,7 @@ try {
   await rpc(A, "assign_store_membership", { p_user_id: staff.id, p_store_id: storeId, p_role: "store_staff" });
   await rpc(A, "assign_store_membership", { p_user_id: ownerB.id, p_store_id: storeB, p_role: "store_admin" });
   const S = owner.session, F = staff.session, SB = ownerB.session;
-  const customer = (await post(F, "customers", { store_id: storeId, created_by: staff.id, full_name: "Cliente Onda Dois QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: "qa-52998224725@teste.invalid" })).data?.[0];
+  const customer = (await post(F, "customers", { store_id: storeId, created_by: staff.id, full_name: "Cliente Onda Dois QA", cpf: QA_CPF, birth_date: "1990-05-10", phone: "11999990000", email: `qa-${QA_CPF}@teste.invalid` })).data?.[0];
   const app = (await post(F, "applications", { store_id: storeId, created_by: staff.id, customer_id: customer?.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() })).data?.[0];
   check("dados de teste", Boolean(app?.id));
 
@@ -57,11 +60,11 @@ try {
   check("vendedor de destino é avisado", ((await get(S, "user_notifications?select=id&event_type=eq.application.transferred")).data ?? []).length === 1);
   check("entrega de venda de outra loja recusada", !(await post(S, "sale_deliveries", { sale_id: randomUUID(), store_id: storeId, updated_by: owner.id })).ok);
 
-  check("operador anota sobre o CPF", (await post(A, "operator_customer_notes", { cpf: "52998224725", body: "Nota QA", created_by: admin.id })).ok);
+  check("operador anota sobre o CPF", (await post(A, "operator_customer_notes", { cpf: QA_CPF, body: "Nota QA", created_by: admin.id })).ok);
   check("loja não lê notas do operador", ((await get(S, "operator_customer_notes?select=id")).data ?? []).length === 0);
-  check("operador registra não perturbe", (await post(A, "contact_optouts", { cpf: "52998224725", channel: "whatsapp", created_by: admin.id })).ok);
+  check("operador registra não perturbe", (await post(A, "contact_optouts", { cpf: QA_CPF, channel: "whatsapp", created_by: admin.id })).ok);
   check("loja não lê não perturbe", ((await get(S, "contact_optouts?select=cpf")).data ?? []).length === 0);
-  await service("DELETE", "/rest/v1/contact_optouts?cpf=eq.52998224725");
+  await service("DELETE", `/rest/v1/contact_optouts?cpf=eq.${QA_CPF}`);
 
   check("operador pausa a fila", (await rpc(A, "set_queue_pause", { p_minutes: 15, p_message: "Teste QA" })).ok);
   check("loja vê a pausa", (await get(S, "platform_settings?select=queue_pause_message")).data?.[0]?.queue_pause_message === "Teste QA");
@@ -82,7 +85,7 @@ try {
 
   for (const [path, session] of [["/loja/mural", F], ["/loja/etiquetas", F], ["/loja/avaliacoes", F], ["/loja/novidades", F], [`/loja/clientes/${customer.id}`, F], [`/loja/solicitacoes/${app.id}`, S], ["/loja", F]]) check(`página ${path}`, await okPage(STORE_HOST, path, { cookie: cookie(session) }));
   check("simulador público da loja", await okPage(STORE_HOST, `/simular/${slug}`, {}));
-  for (const path of ["/operador/configuracoes/feriados", "/operador/avaliacoes", "/operador/cpf/52998224725", "/operador/fila", "/operador/comunicados", "/operador/indicadores"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
+  for (const path of ["/operador/configuracoes/feriados", "/operador/avaliacoes", `/operador/cpf/${QA_CPF}`, "/operador/fila", "/operador/comunicados", "/operador/indicadores"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
 
   const CPF = "39053344705";
   const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");

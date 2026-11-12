@@ -1,8 +1,11 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf();
 const results = []; let failures = 0; let section = "";
 const group = (name) => { section = name; results.push(`\n## ${name}`); };
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
@@ -47,7 +50,7 @@ try {
   await rpc(A, "assign_store_membership", { p_user_id: stB.id, p_store_id: storeB, p_role: "store_admin" });
   const S = st.session, SB = stB.session;
   const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
-  const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, full_name: "Joana da Silva QA", cpf: "52998224725", birth_date: "1990-05-10", phone: "11999990000", email: "qa-52998224725@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data[0];
+  const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, full_name: "Joana da Silva QA", cpf: QA_CPF, birth_date: "1990-05-10", phone: "11999990000", email: `qa-${QA_CPF}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data[0];
   const app = (await call("POST", "/rest/v1/applications", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data[0];
   await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m)))), await up(app.id, "payslip", null)] });
   await rpc(A, "start_application_review", { p_application_id: app.id });
@@ -62,7 +65,7 @@ try {
   check("outra loja não abre a ficha", (await page(STORE_HOST, `/loja/clientes/${customer.id}`, SB)).text.includes("Comportamento de pagamento") === false);
   const list = await page(ADMIN_HOST, "/operador/clientes?filtro=atraso", A);
   check("lista de clientes do operador mostra o cliente em atraso", list.status === 200 && list.text.includes("Joana da Silva QA"));
-  const opFile = await page(ADMIN_HOST, "/operador/cpf/52998224725", A);
+  const opFile = await page(ADMIN_HOST, `/operador/cpf/${QA_CPF}`, A);
   check("ficha do operador mostra financeiro, compras e limite", opFile.text.includes("Ficha do cliente") && opFile.text.includes("Compras e parcelas") && opFile.text.includes(`Loja Teste QA ${tag}`) && opFile.text.includes("Limite de crédito manual"));
   const form = await page(ADMIN_HOST, "/operador/lojas/nova", A);
   check("cadastro de loja consulta CNPJ na Receita", form.text.includes("consulta a Receita"));

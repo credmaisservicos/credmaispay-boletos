@@ -1,8 +1,11 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { formatCnpj, freshCnpj, freshCpf, wrongDigit } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf(), QA_CPF2 = freshCpf(), QA_CNPJ = freshCnpj(), QA_CNPJ_ALNUM = freshCnpj({ alphanumeric: true });
 const results = []; let failures = 0; let section = "";
 const group = (name) => { section = name; results.push(`\n## ${name}`); };
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
@@ -41,22 +44,22 @@ try {
   group("Cadastro completo de loja");
   const admin = await makeOperator("admin", "admin"), analyst = await makeOperator("analista", "analyst");
   const A = admin.session;
-  const base = { name: `Loja Teste QA ${tag}`, slug: `loja-teste-qa-${tag}`, person_type: "pj", cnpj: "11222333000181", legal_name: "Loja Teste QA Ltda", segment: "otica", responsible_name: "Maria Responsável", responsible_cpf: "52998224725", responsible_phone: "11988887777", phone: "1133334444", email: "loja@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" };
-  check("CNPJ inválido recusado", !(await rpc(A, "register_store", { p_data: { ...base, cnpj: "11222333000180" } })).ok);
+  const base = { name: `Loja Teste QA ${tag}`, slug: `loja-teste-qa-${tag}`, person_type: "pj", cnpj: QA_CNPJ, legal_name: "Loja Teste QA Ltda", segment: "otica", responsible_name: "Maria Responsável", responsible_cpf: QA_CPF, responsible_phone: "11988887777", phone: "1133334444", email: "loja@teste.invalid", postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" };
+  check("CNPJ inválido recusado", !(await rpc(A, "register_store", { p_data: { ...base, cnpj: wrongDigit(QA_CNPJ) } })).ok);
   check("campo obrigatório faltando recusado", !(await rpc(A, "register_store", { p_data: { ...base, city: "" } })).ok);
   check("analista não cadastra", !(await rpc(analyst.session, "register_store", { p_data: base })).ok);
   const created = await rpc(A, "register_store", { p_data: base });
   check("administrador cadastra loja PJ completa", created.ok && typeof created.data === "string", JSON.stringify(created.data).slice(0, 120));
   check("CNPJ duplicado recusado", !(await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-d-${tag}` } })).ok);
   // Alphanumeric CNPJ (Receita example), typed with punctuation and lower case.
-  const alnum = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa-${tag}`, cnpj: "12.abc.345/01de-35" } });
+  const alnum = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa-${tag}`, cnpj: formatCnpj(QA_CNPJ_ALNUM).toLowerCase() } });
   const alnumRow = alnum.ok ? (await get(A, `stores?id=eq.${alnum.data}&select=cnpj`)).data?.[0] : null;
-  check("CNPJ com letras aceito e guardado em maiúsculas", alnumRow?.cnpj === "12ABC34501DE35", JSON.stringify(alnum.data));
-  check("CNPJ com letras e dígito errado recusado", !(await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa2-${tag}`, cnpj: "12ABC34501DE36" } })).ok);
-  const pf = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-pf-${tag}`, person_type: "pf", cnpj: "", owner_cpf: "11144477735", legal_name: "Ana Titular QA", responsible_cpf: "" } });
+  check("CNPJ com letras aceito e guardado em maiúsculas", alnumRow?.cnpj === QA_CNPJ_ALNUM, JSON.stringify(alnum.data));
+  check("CNPJ com letras e dígito errado recusado", !(await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-alfa2-${tag}`, cnpj: wrongDigit(QA_CNPJ_ALNUM) } })).ok);
+  const pf = await rpc(A, "register_store", { p_data: { ...base, slug: `loja-teste-qa-pf-${tag}`, person_type: "pf", cnpj: "", owner_cpf: QA_CPF2, legal_name: "Ana Titular QA", responsible_cpf: "" } });
   check("cadastra autônomo com CPF", pf.ok, JSON.stringify(pf.data).slice(0, 120));
   const row = (await get(A, `stores?id=eq.${pf.data}&select=person_type,owner_cpf,responsible_cpf,cnpj`)).data?.[0];
-  check("PF guarda CPF e usa como responsável", row?.person_type === "pf" && row.owner_cpf === "11144477735" && row.responsible_cpf === "11144477735" && row.cnpj === null);
+  check("PF guarda CPF e usa como responsável", row?.person_type === "pf" && row.owner_cpf === QA_CPF2 && row.responsible_cpf === QA_CPF2 && row.cnpj === null);
   check("edição do cadastro", (await rpc(A, "update_store_registration", { p_store_id: created.data, p_data: { ...base, whatsapp: "11977776666", segment: "outro", segment_other: "Papelaria" } })).ok);
   for (const [path, must] of [["/operador/lojas", "Cadastrar loja"], ["/operador/lojas/nova", "Dono ou representante legal"], [`/operador/lojas/${created.data}?aba=config`, "Dados cadastrais"], [`/operador/lojas/${created.data}/cadastro`, "Salvar cadastro"]]) {
     const r = await page(ADMIN_HOST, path, A);

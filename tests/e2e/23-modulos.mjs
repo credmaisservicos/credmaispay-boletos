@@ -19,8 +19,14 @@ async function makeUser(label, membership) {
   return (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-// Suspense markers (<!--$-->) sit between a label and its count badge; drop them before matching markup.
-const page = async (host, path, s) => (await (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!--\/?\$\??-->/g, "");
+// Count badges sit in Suspense boundaries. A late one streams as <template id="B:n"> plus a hidden <div id="S:m">
+// that $RC("B:n","S:m") moves in the browser; put it in place, then drop the markers (<!--$-->) between label and badge.
+const inlineStreamed = (html) => {
+  const segments = new Map([...html.matchAll(/<div hidden id="(S:[^"]+)">([\s\S]*?)<\/div>/g)].map((match) => [match[1], match[2]]));
+  const pairs = new Map([...html.matchAll(/\$RC\("(B:[^"]+)","(S:[^"]+)"\)/g)].map((match) => [match[1], match[2]]));
+  return html.replace(/<template id="(B:[^"]+)"><\/template>/g, (all, id) => segments.get(pairs.get(id)) ?? all).replace(/<!--\/?\$\??-->/g, "");
+};
+const page = async (host, path, s) => inlineStreamed(await (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) } })).text());
 const tabBar = (html) => html.match(/<nav class="module-tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
 const sidebar = (html) => html.match(/<nav class="sidebar-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
 

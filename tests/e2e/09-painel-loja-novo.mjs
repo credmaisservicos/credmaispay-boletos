@@ -2,9 +2,12 @@
 // team performance, receivables, portfolio health, repurchase list, counter acceptance and cancellation
 // guards, and every new page. QA data only (loja-teste-qa-*, qa-*@example.com), removed by cleanup.sql.
 import { randomUUID, randomBytes } from "node:crypto";
+import { formatCpf, freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
+// Fresh documents per run (tests/e2e/_ids.mjs): fixed numbers collide with earlier runs and real stores.
+const QA_CPF = freshCpf(), QA_CPF2 = freshCpf(), FICHA_CPF = freshCpf();
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
@@ -50,8 +53,8 @@ try {
     const app = (await call("POST", "/rest/v1/applications", { token: session.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: userId, customer_id: customer?.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data?.[0];
     return { customer, app };
   };
-  const mine = await newApp(SA, owner.id, "Cliente do Dono QA", "52998224725");
-  const theirs = await newApp(S, staff.id, "Cliente do Funcionario QA", "11144477735");
+  const mine = await newApp(SA, owner.id, "Cliente do Dono QA", QA_CPF);
+  const theirs = await newApp(S, staff.id, "Cliente do Funcionario QA", QA_CPF2);
   check("loja cria clientes e solicitações", Boolean(mine.app?.id && theirs.app?.id));
 
   // 6. Staff visibility
@@ -74,17 +77,17 @@ try {
   check("entrada maior que o preço recusada", !(await call("POST", "/rest/v1/store_products", { token: SA.access_token, body: { store_id: storeId, created_by: owner.id, name: "Y", price_cents: 100, entry_cents: 200 } })).ok);
 
   // 1. CPF lookup
-  const lookup = (await rpc(S, "store_cpf_lookup", { p_cpf: "52998224725" })).data;
+  const lookup = (await rpc(S, "store_cpf_lookup", { p_cpf: QA_CPF })).data;
   check("consulta de CPF reconhece o cliente", lookup?.known === true && lookup?.customer_id === mine.customer.id);
   check("consulta recusa CPF inválido", (await rpc(S, "store_cpf_lookup", { p_cpf: "12345678900" })).data?.error === "invalid_cpf");
-  check("consulta exige login de loja", !(await call("POST", "/rest/v1/rpc/store_cpf_lookup", { body: { p_cpf: "52998224725" } })).ok);
+  check("consulta exige login de loja", !(await call("POST", "/rest/v1/rpc/store_cpf_lookup", { body: { p_cpf: QA_CPF } })).ok);
 
   // 2 / 10. Public page and self-service form
   check("página pública da loja", (await call("POST", "/rest/v1/rpc/public_store_page", { body: { p_slug: slug } })).data?.name === `Loja Teste QA ${tag}`);
-  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: "390.533.447-05", phone: "(11) 98888-7777", product: "Lente", amount: "500,00", consent: true }) });
+  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "(11) 98888-7777", product: "Lente", amount: "500,00", consent: true }) });
   const formBody = await form.json().catch(() => ({}));
   check("cliente envia a ficha online", form.ok && /\/enviar\/[A-Za-z0-9_-]{43}$/.test(formBody.upload_url ?? ""), `HTTP ${form.status}`);
-  check("ficha sem autorização recusada", !(await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: "390.533.447-05", phone: "11988887777", consent: false }) })).ok);
+  check("ficha sem autorização recusada", !(await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: false }) })).ok);
   const anonForms = await call("GET", "/rest/v1/pre_applications?select=id");
   check("anônimo não lê as fichas", !anonForms.ok || empty(anonForms), `HTTP ${anonForms.status}`);
   const forms = (await get(S, "pre_applications?select=id,amount_cents,status")).data ?? [];
@@ -117,7 +120,7 @@ try {
   check("loja não decide cancelamento", !(await rpc(S, "decide_sale_cancellation", { p_id: randomUUID(), p_approve: true, p_note: "" })).ok);
 
   // Pages
-  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/repasses", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, "/loja/solicitacoes/nova?cpf=52998224725"]) {
+  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/repasses", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, `/loja/solicitacoes/nova?cpf=${QA_CPF}`]) {
     const r = await page(STORE_HOST, path, path === "/loja/desempenho" || path === "/loja/equipe" ? SA : S);
     check(`página ${path}`, r.status === 200 && !r.broken && !r.redirected, `HTTP ${r.status}${r.broken ? " quebrada" : ""}${r.redirected ? " redirecionou" : ""}`);
   }
