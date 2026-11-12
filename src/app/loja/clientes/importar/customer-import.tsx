@@ -46,7 +46,7 @@ export function CustomerImport() {
     {rows.length > 0 && <section className="ob-card">
       <div className="ob-head"><div><h2>3. Confira antes de importar</h2><p>{rows.length - bad} pronto(s){bad ? ` · ${bad} com problema (serão recusados)` : ""}.</p></div>
         {!result && <button className="ob-btn is-dark" type="button" disabled={pending} onClick={() => start(async () => setResult(await importCustomers(rows)))}>{pending ? "Importando…" : `Importar ${rows.length} cliente(s)`}</button>}</div>
-      <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Linha</th><th>Nome</th><th>CPF</th><th>Telefone</th><th>Situação</th></tr></thead><tbody>{rows.slice(0, 20).map((row) => { const issue = problem(row); return <tr key={row.line}><td>{row.line}</td><td>{row.full_name}</td><td>{row.cpf}</td><td>{row.phone}</td><td className={issue ? "ci-bad" : undefined}>{issue ? `Confira ${issue}` : "Ok"}</td></tr>; })}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="data-table store-cards"><thead><tr><th>Linha</th><th>Nome</th><th>CPF</th><th>Telefone</th><th>Situação</th></tr></thead><tbody>{rows.slice(0, 20).map((row) => { const issue = problem(row); return <tr key={row.line}><td data-label="Linha">{row.line}</td><td data-label="Nome">{row.full_name}</td><td data-label="CPF">{row.cpf}</td><td data-label="Telefone">{row.phone}</td><td data-label="Situação" className={issue ? "ci-bad" : undefined}>{issue ? `Confira ${issue}` : "Ok"}</td></tr>; })}</tbody></table></div>
       {rows.length > 20 && <small className="text-muted">Mostrando 20 de {rows.length}.</small>}
     </section>}
     {result && <section className="ob-card ob-dark" role="status">

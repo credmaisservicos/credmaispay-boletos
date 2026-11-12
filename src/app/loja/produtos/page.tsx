@@ -12,6 +12,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
@@ -100,8 +101,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
-    {params.salvo && <div className="info-banner" role="status">Produto salvo.</div>}
-    {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
+    <StoreToast message={params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
     {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro && params.erro !== "gestao" && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}

@@ -2,30 +2,41 @@
  * Address lookup by CEP (ViaCEP, public service; only the CEP is sent). Fills the street,
  * neighborhood, city and state fields of the same form that are still empty, so typed data is
  * never overwritten. Fails silently: the user can always type the address.
+ * Returns null when no lookup ran (incomplete or repeated CEP), otherwise whether the CEP was found.
  */
 export async function fillAddressFromCep(input: HTMLInputElement, fields: { street: string; neighborhood: string; city: string; state: string }) {
   const cep = input.value.replace(/\D/g, "");
-  if (cep.length !== 8 || input.dataset.cepLookup === cep) return;
+  if (cep.length !== 8 || input.dataset.cepLookup === cep) return null;
   input.dataset.cepLookup = cep;
   const address = await lookupCep(cep);
   const form = input.form;
-  if (!address || !form) return;
+  if (!address || !form) return false;
   const set = (name: string, value: string | undefined) => {
     const field = form.elements.namedItem(name);
-    if (field instanceof HTMLInputElement && !field.value.trim() && value) field.value = value;
+    // The state is a select in most forms: an unknown UF leaves it empty.
+    if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && !field.value.trim() && value) field.value = value;
   };
   set(fields.street, address.street);
   set(fields.neighborhood, address.neighborhood);
   set(fields.city, address.city);
   set(fields.state, address.state);
+  return true;
+}
+
+/** ViaCEP answer as address fields; null for an unknown CEP (`{ "erro": true }`) or an unexpected body. */
+export function viaCepAddress(data: unknown) {
+  if (!data || typeof data !== "object" || "erro" in data) return null;
+  const { logradouro, bairro, localidade, uf } = data as Record<string, unknown>;
+  const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : undefined;
+  return { street: text(logradouro), neighborhood: text(bairro), city: text(localidade), state: text(uf)?.toUpperCase() };
 }
 
 /** CEP lookup: ViaCEP first, BrasilAPI as fallback (both public; only the CEP is sent). */
 export async function lookupCep(cep: string) {
   try {
     const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(4000) });
-    const data = response.ok ? await response.json() as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string } : null;
-    if (data && !data.erro) return { street: data.logradouro, neighborhood: data.bairro, city: data.localidade, state: data.uf?.toUpperCase() };
+    const address = viaCepAddress(response.ok ? await response.json() : null);
+    if (address) return address;
   } catch { /* try the fallback */ }
   try {
     const response = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, { signal: AbortSignal.timeout(5000) });

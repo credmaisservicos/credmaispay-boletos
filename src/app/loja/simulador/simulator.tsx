@@ -35,6 +35,11 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const storeReceives = valid ? saleCents - Math.round(saleCents * commissionRateBps / 10000) : 0;
   const prefill = (count: number) => `/loja/solicitacoes/nova?valor=${(saleCents / 100).toFixed(2)}&entrada=${(entryCents / 100).toFixed(2)}&parcelas=${count}&frequencia=${frequency}${customerId ? `&cliente=${customerId}` : ""}${product ? `&produto=${product}` : ""}`;
   const unit = frequency === "monthly" ? "por mês" : frequency === "weekly" ? "por semana" : "a cada 15 dias";
+  // Sliders in whole reais (R$ 10 steps), synced with the typed fields; the entry stays below the sale.
+  const saleOk = Number.isSafeInteger(saleCents) && saleCents > 0;
+  const saleMax = Math.max(20_000, Math.ceil((saleOk ? saleCents / 100 : 0) / 1000) * 1000);
+  const entryMax = saleOk ? Math.max(0, Math.floor((saleCents / 100 - 1) / 10) * 10) : 0;
+  const reais = (cents: number) => Number.isSafeInteger(cents) ? Math.round(cents / 100) : 0;
   const whatsapp = valid ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:\nValor: ${money.format(saleCents / 100)}${entryCents ? ` (entrada de ${money.format(entryCents / 100)})` : ""}\n${table.map((row) => `${row.count}x de ${money.format(row.installmentCents / 100)} ${unit}`).join("\n")}\nÉ só uma simulação: as condições finais saem depois da análise de crédito.` : "";
 
   function pickProduct(id: string) {
@@ -60,8 +65,12 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       <div className="ob-head"><div><h2>Condições</h2><p>Sem CPF e sem documentos. Mostre ao cliente e, se ele gostar, abra a solicitação já preenchida.</p></div></div>
       <div className="form-grid">
         {products.length > 0 && <div className="form-field"><label htmlFor="sim-product">Produto (opcional)</label><select id="sim-product" value={product} onChange={(event) => pickProduct(event.target.value)}><option value="">Digitar o valor</option>{products.map((item) => <option key={item.id} value={item.id}>{item.name} · {money.format(Number(item.price_cents) / 100)}</option>)}</select></div>}
-        <div className="form-field"><label htmlFor="sim-amount">Valor da venda (R$)</label><input id="sim-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-        <div className="form-field"><label htmlFor="sim-entry">Entrada (R$)</label><input id="sim-entry" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} /></div>
+        <div className="form-field"><label htmlFor="sim-amount">Valor da venda (R$)</label><input id="sim-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input className="lv-range" type="range" min={50} max={saleMax} step={10} value={Math.min(saleMax, Math.max(50, reais(saleCents)))} aria-label="Ajustar o valor da venda" aria-valuetext={saleOk ? money.format(saleCents / 100) : "Valor não informado"} onChange={(event) => setAmount(typed(Number(event.target.value) * 100))} />
+          <span className="lv-range-scale" aria-hidden="true"><span>{money.format(50)}</span><span>{money.format(saleMax)}</span></span></div>
+        <div className="form-field"><label htmlFor="sim-entry">Entrada (R$)</label><input id="sim-entry" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} />
+          <input className="lv-range" type="range" min={0} max={entryMax} step={10} value={Math.min(entryMax, Math.max(0, reais(entryCents)))} disabled={!saleOk || entryMax === 0} aria-label="Ajustar a entrada" aria-valuetext={Number.isSafeInteger(entryCents) ? money.format(entryCents / 100) : "Entrada inválida"} onChange={(event) => setEntry(typed(Number(event.target.value) * 100))} />
+          <span className="lv-range-scale" aria-hidden="true"><span>Sem entrada</span><span>{money.format(entryMax)}</span></span></div>
         <div className="form-field"><label htmlFor="sim-frequency">Frequência</label><select id="sim-frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as PaymentFrequency)}>{PAYMENT_FREQUENCIES.map((item) => <option key={item} value={item}>{PAYMENT_FREQUENCY_LABELS[item]}</option>)}</select></div>
       </div>
       {!valid && <p className="form-error" role="alert">Informe o valor da venda (ex.: 1.500,00) e uma entrada menor que ela.</p>}

@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
 import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
+import { customerFieldError, type CheckedField } from "@/lib/ui/field-checks";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
 
@@ -233,6 +234,9 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     }, 0);
     return () => window.clearTimeout(timer);
   }, [autosave, initial, DRAFT_KEY]);
+  // "Rascunho salvo há Xs": the existing on-device draft (there is no partial draft on the server before sending).
+  const [localSavedAt, setLocalSavedAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(0);
   function saveDraft() {
     if (!autosave || !formRef.current) return;
     const values: Record<string, string> = {};
@@ -241,8 +245,27 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       if (element instanceof HTMLInputElement && element.type === "checkbox") values[element.name] = element.checked ? "1" : "";
       else values[element.name] = element.value;
     }
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), values })); } catch { /* storage full or blocked */ }
+    const at = Date.now();
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at, values })); setLocalSavedAt(at); setClock(at); } catch { /* storage full or blocked */ }
   }
+  useEffect(() => {
+    if (localSavedAt === null) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [localSavedAt]);
+  const savedSeconds = localSavedAt === null ? null : Math.max(0, Math.round((clock - localSavedAt) / 1000));
+  // Inline checks of CPF, phone and CEP: shown after the first blur, then updated while typing.
+  const [checks, setChecks] = useState<Partial<Record<CheckedField, string>>>({});
+  const [cepLookup, setCepLookup] = useState<"" | "loading" | "found" | "missing">("");
+  function checkField(field: HTMLInputElement, blurred: boolean) {
+    const name = field.name as CheckedField;
+    if (!blurred && checks[name] === undefined) return;
+    const error = customerFieldError(name, field.value);
+    field.setCustomValidity(error);
+    setChecks((current) => current[name] === error ? current : { ...current, [name]: error });
+  }
+  const describedBy = (name: CheckedField, extra?: string) => [extra, `${name}-check`].filter(Boolean).join(" ");
+  const ariaInvalid = (name: CheckedField) => checks[name] ? true : undefined;
   function markChanged() {
     dirty.current = true;
     setReviewReady(false);
@@ -275,7 +298,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
-  function discardDraft() { if (!window.confirm("Descartar a ficha salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); }
+  function discardDraft() { if (!window.confirm("Descartar a ficha salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); setLocalSavedAt(null); }
 
   useEffect(() => {
     if (!busy) return;
@@ -486,7 +509,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     <div className="lv-wizard-main">
     <fieldset disabled={busy} className="application-fieldset">
       <nav className="application-journey" aria-label="Etapas da solicitação">
-        <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span></p>
+        <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span>{savedSeconds !== null && <span className="lv-draft-saved"><CheckCircle2 size={13} aria-hidden /> Rascunho salvo neste aparelho {savedSeconds < 5 ? "agora" : savedSeconds < 60 ? `há ${savedSeconds}s` : `há ${Math.floor(savedSeconds / 60)} min`}</span>}</p>
         <progress max={4} value={completedCount} aria-label={`${completedCount} de 4 etapas completas`} />
         <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" className={completedSteps[index] ? "is-done" : undefined} aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
       </nav>
@@ -496,9 +519,9 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
           <div className="form-field form-field-wide"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
-          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} onBlur={(event) => { const field = event.currentTarget; const digits = field.value.replace(/\D/g, ""); field.setCustomValidity(digits.length === 11 && !validCpf(digits) ? "CPF inválido: confira os dígitos." : ""); if (digits.length === 11) field.reportValidity(); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
+          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} aria-invalid={ariaInvalid("cpf")} aria-describedby={describedBy("cpf")} /><FieldCheck id="cpf-check" error={checks.cpf} ok="CPF válido" /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
-          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
+          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} aria-invalid={ariaInvalid("phone")} aria-describedby={describedBy("phone", "phone-hint")} /><FieldCheck id="phone-check" error={checks.phone} ok="Celular válido" /><small id="phone-hint">Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); markChanged(); }}>{emailHint}</button>?</small>}</div>
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
@@ -508,7 +531,21 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço</h2><p>Informe o endereço atual do cliente.</p></div></div>
         <div className="form-grid form-grid-address">
-          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => { masked(maskCep)(event); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }).then(() => { refreshForm(); saveDraft(); }); }} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} /></div>
+          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => {
+            masked(maskCep)(event);
+            const field = event.currentTarget, cep = field.value.replace(/\D/g, "");
+            checkField(field, false);
+            if (cep.length !== 8) { setCepLookup(""); return; }
+            if (field.dataset.cepLookup !== cep) setCepLookup("loading");
+            void fillAddressFromCep(field, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }).then((found) => {
+              // A newer CEP typed meanwhile owns the hint.
+              if (found !== null && field.value.replace(/\D/g, "") === cep) setCepLookup(found ? "found" : "missing");
+              refreshForm(); saveDraft();
+            });
+          }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} aria-invalid={ariaInvalid("postal_code")} aria-describedby={describedBy("postal_code")} aria-busy={cepLookup === "loading" || undefined} />
+            {cepLookup === "loading" && !checks.postal_code
+              ? <small id="postal_code-check" className="field-check" aria-live="polite"><LoaderCircle size={13} className="spin" aria-hidden /> Buscando o endereço…</small>
+              : <FieldCheck id="postal_code-check" error={checks.postal_code ?? (cepLookup ? "" : undefined)} ok={cepLookup === "found" ? "CEP encontrado. Confira o endereço." : "CEP válido"} hint={cepLookup === "missing" ? "Não achamos este CEP na consulta. Preencha o endereço." : undefined} />}</div>
           <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
           <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
           <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
@@ -701,6 +738,13 @@ function DocumentChecklist({ items }: { items: { label: string; done: boolean; k
       <span>{item.label}{item.progress ? ` · ${item.progress}` : ""}<small>{item.kept ? "Já enviado" : item.done ? "Anexado" : "Falta anexar"}</small>{item.warning && <small className="field-warning">{item.warning}</small>}</span>
     </li>)}
   </ul>;
+}
+
+/** Inline result of a field check (always rendered, so aria-describedby points to it): nothing before the first blur. */
+function FieldCheck({ id, error, ok, hint }: { id: string; error?: string; ok: string; hint?: string }) {
+  return <small id={id} className={`field-check${error ? " field-error" : hint ? " field-warning" : error === "" ? " is-ok" : ""}`} aria-live="polite">
+    {error === undefined ? null : error ? <><AlertCircle size={13} aria-hidden /> {error}</> : hint ? hint : <><CheckCircle2 size={13} aria-hidden /> {ok}</>}
+  </small>;
 }
 
 /** "outubro de 2026" for a YYYY-MM month (UTC, so server and browser render the same text). */

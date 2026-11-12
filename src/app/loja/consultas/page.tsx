@@ -8,6 +8,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { PendingSubmit } from "@/components/pending-submit";
 
 const BUREAU_ERRORS: Record<string, string> = {
@@ -42,7 +43,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
     <p className="ob-quiet">Consulte os itens disponíveis para CPF ou CNPJ, com os preços e a estimativa de consumo do saldo antes do envio.</p>
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
-    {params.alerta && <div className="info-banner" role="status">Alerta de saldo baixo salvo.</div>}
+    <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
     {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") && storeCan(membership, "consultas") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
     <section className={`ob-card ob-dark balance-card${lowBalance ? " is-low" : ""}`}><div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="ob-label"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className={`lv-balance${lowBalance ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>

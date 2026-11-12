@@ -8,6 +8,7 @@ import { setStaffVisibility } from "@/app/actions/store-tools";
 import { endMemberSessions, inviteStaffMember, resendStaffInvite, resetStaffPermissions, setMemberName, setStaffActive, setStaffPermissions, setStaffProfile } from "@/app/actions/team";
 import { STAFF_PROFILES, STORE_CAPABILITIES, profileDefault, storeCan, type StaffPermissions } from "@/lib/store/permissions";
 import { ConfirmAction } from "@/components/confirm-action";
+import { StoreToast } from "@/components/store/store-toast";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -66,10 +67,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-list-page store-team ob-page lm-page">
     <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
-    {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
-    {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
-    {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
-    {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo.</div>}
+    <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha." : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
     {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">

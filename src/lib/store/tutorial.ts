@@ -508,7 +508,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "vender",
         keywords: "consulta crédito bureau serasa cpf cnpj saldo lgpd pacote",
         steps: [
-          "Abra Consultas de crédito › Consultar.",
+          "Abra Consultas › Consultar.",
           "Informe o CPF ou CNPJ (e o CEP, quando o item pedir).",
           "Escolha os itens ou um dos Pacotes prontos e confira Total estimado, Saldo agora e Saldo depois.",
           "Marque a confirmação de autorização ou finalidade legítima (LGPD) e toque em Consultar.",
@@ -529,7 +529,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "recarga saldo pix consultas alerta",
         steps: [
-          "Abra Consultas de crédito › Recarregar saldo.",
+          "Abra Consultas › Recarregar saldo.",
           "Em Nova recarga, informe o valor e toque em Gerar Pix da recarga.",
           "Pague pelo QR ou por Copiar código Pix e toque em Atualizar situação.",
           "Em Consultar, ajuste o Alerta de saldo baixo e toque em Salvar alerta (0 desliga).",
@@ -548,7 +548,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "histórico extrato preços tabela consultas estorno",
         steps: [
-          "Abra Consultas de crédito › Consultas feitas.",
+          "Abra Consultas › Consultas feitas.",
           "Filtre por situação, documento, tipo de movimento e datas e toque em Aplicar filtros.",
           "Veja Consultas e Extrato do saldo (recargas, consultas, estornos e ajustes).",
           "Em Preços, consulte o valor de cada item. Ver a tabela não consome saldo.",
@@ -571,7 +571,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "responsavel",
         keywords: "produto serviço catálogo preço plano sku código de barras variação",
         steps: [
-          "Abra Produtos e planos e toque em Novo produto ou serviço.",
+          "Abra Produtos e toque em Novo produto ou serviço.",
           "Preencha O que você vende (nicho e categoria), Preço e plano no carnê, Características, Estoque e Fotos.",
           "Confira o Resumo e toque em Cadastrar.",
           "Para mudar depois, use Editar, Duplicar produto, Desativar produto ou Reativar produto no menu.",
@@ -591,7 +591,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "vender",
         keywords: "estoque reposição entrada perda ajuste estornar",
         steps: [
-          "Abra Produtos e planos › Estoque.",
+          "Abra Produtos › Estoque.",
           "Em Precisam de reposição, use +1, +5, +10 ou Outra quantidade.",
           "Ou toque em Lançar movimentação, escolha Produto, Motivo e Quantidade e toque em Registrar movimentação.",
           "Errou? No histórico, use Estornar movimentação e informe o motivo.",
@@ -797,7 +797,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "histórico auditoria atividades log quem fez",
         steps: [
-          "Abra Mais › Registro de atividades.",
+          "Abra Mais › Atividades da loja.",
           "Filtre por Todos, Solicitações, Vendas e contratos, Pagamentos e repasses ou Loja e equipe.",
           "Use De e Até e toque em Aplicar datas.",
           "Toque em Abrir com o protocolo para ir à solicitação.",

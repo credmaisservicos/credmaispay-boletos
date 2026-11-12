@@ -12,6 +12,7 @@ import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wav
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
 import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
 import { CustomerFile } from "@/components/customer-file";
+import { StoreToast } from "@/components/store/store-toast";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -49,7 +50,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
       </div></header>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
-    {query.cadastro && <p className="info-banner" role="status">Cadastro atualizado.</p>}
+    <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <section className="ob-card mb-3">
       <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
@@ -63,7 +64,6 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       </div>
     </section>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" />
-    {(query.nota || query.etiquetas || query.referencia) && <div className="info-banner" role="status">Cliente atualizado.</div>}
     {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
     <div className="settings-columns mb-3">
       <section className="ob-card">

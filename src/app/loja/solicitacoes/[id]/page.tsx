@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
+import { CheckCircle2, FilePlus2, FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
@@ -199,8 +199,24 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ];
   const HERO_TITLE: Record<string, string> = { draft: "Termine a ficha", submitted: "Na fila da análise", in_review: "Em análise agora", needs_information: "A análise pediu informações", approved: approvalValid ? "Aprovada: conclua a venda" : "Aprovação expirada", sale_completed: "Venda concluída", rejected: "Recusada pela análise", cancelled: "Solicitação cancelada" };
 
+  // Landing state right after sending (?enviada=1): protocol, what happens next and the two follow-ups.
+  const justSent = Boolean(enviada) && ["submitted", "in_review"].includes(application.status);
+
   return <div className="page-content ob-page lv-page">
     {awaitingAccept && <AutoRefresh seconds={8} />}
+    {justSent && <section className="ob-card ob-dark lv-sent om-rise" role="status" aria-labelledby="sent-title">
+      <div className="ob-head"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2><span className="om-live" aria-hidden="true" /></div>
+      <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyButton value={application.protocol} label="Copiar protocolo" className="ob-btn" /></div>
+      <ol className="lv-sent-steps">
+        <li><strong>Análise humana</strong><span>A equipe da CredMaisPay confere os dados, os documentos e a proposta{application.customer_waiting ? ". O cliente aguardando na loja tem prioridade na fila" : ""}.</span></li>
+        <li><strong>Se faltar algo</strong><span>A solicitação volta para a sua vez com o pedido da análise. Você responde e envia por esta ficha.</span></li>
+        <li><strong>Como a loja fica sabendo</strong><span>A decisão aparece nesta ficha, em Notificações e num aviso no painel aberto. Aprovada, conclua a venda com o cliente dentro da validade.</span></li>
+      </ol>
+      <div className="lv-sent-acts no-print">
+        <Link className="ob-btn is-dark" href={`/loja/solicitacoes/${application.id}`}><FileText size={15} aria-hidden /> Abrir ficha</Link>
+        {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova"><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}
+      </div>
+    </section>}
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
@@ -236,7 +252,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
-    {enviada && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
+    {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
     {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">envie o Pix da entrada</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}

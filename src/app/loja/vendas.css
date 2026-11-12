@@ -212,3 +212,49 @@ html:root body .store-shell .application-form .consent-check { border-color: var
 .lv-next-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lv-next-row .ob-quiet { flex: 1 1 200px; }
 @media (max-width: 640px) { .lv-compare { grid-template-columns: minmax(0, 1fr); } }
+
+/* Request list preview: side drawer on desktop, bottom sheet on phones (rendered from ?ver=<id>). */
+.lv-preview-table tbody tr[data-preview] { cursor: pointer; }
+.lv-preview-table tbody tr.is-active > td { background: var(--surface-soft); }
+.lv-drawer-backdrop { position: fixed; inset: 0; z-index: 55; background: rgb(0 0 0 / 18%); }
+.lv-drawer { position: fixed; top: 0; right: 0; z-index: 56; display: grid; align-content: start; gap: 10px; width: min(420px, 92vw); height: 100dvh; padding: 20px; overflow: auto; background: var(--surface); box-shadow: -20px 0 40px rgb(0 0 0 / 12%); animation: lv-drawer-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+.lv-drawer-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.lv-drawer-head h2 { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.lv-drawer .ob-chip, .lv-drawer .ob-btn { min-height: 44px; }
+.lv-drawer-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lv-drawer-facts { display: grid; gap: 8px; margin: 4px 0; padding: 0; list-style: none; font-size: 13px; }
+.lv-drawer-facts li { padding-left: 12px; border-left: 2px solid var(--ink); }
+.lv-drawer-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+@keyframes lv-drawer-in { from { transform: translateX(100%); } }
+@keyframes lv-sheet-in { from { transform: translateY(100%); } }
+@media (max-width: 760px) {
+  .lv-drawer { inset: auto 0 0 0; width: auto; height: auto; max-height: 85dvh; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: 0 -20px 40px rgb(0 0 0 / 14%); animation-name: lv-sheet-in; }
+  .lv-drawer-acts > * { flex: 1 1 140px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .lv-drawer { animation: none; } }
+
+/* New application: inline field checks and the on-device draft note. */
+.field-check { display: flex; align-items: center; gap: 4px; min-height: 0; margin-top: 4px; font-size: 12px; }
+.field-check:empty { display: none; }
+.field-check.is-ok { color: var(--good, var(--ink)); font-weight: 600; }
+.field-check svg { flex: none; }
+.lv-draft-saved { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+
+/* Landing state after sending a request: big protocol, next steps, two follow-ups. */
+.lv-sent { gap: 14px; }
+.lv-sent h2 { display: flex; align-items: center; gap: 8px; }
+.lv-sent-protocol { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.lv-sent-protocol .ob-label { flex-basis: 100%; }
+.lv-sent-protocol strong { font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lv-sent-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: lv-sent; }
+.lv-sent-steps li { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); font-size: 13px; counter-increment: lv-sent; }
+.lv-sent-steps li strong::before { content: counter(lv-sent) ". "; }
+.lv-sent-steps span { color: var(--muted); line-height: 1.45; }
+.lv-sent-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-sent-acts .ob-btn { min-height: 44px; }
+@media (max-width: 760px) { .lv-sent-steps { grid-template-columns: minmax(0, 1fr); } }
+
+/* Simulator sliders under the typed values. */
+.lv-range { width: 100%; min-height: 44px; margin: 4px 0 0; accent-color: var(--ink); cursor: pointer; }
+.lv-range:disabled { cursor: not-allowed; opacity: .5; }
+.lv-range-scale { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

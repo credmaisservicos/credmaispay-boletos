@@ -42,8 +42,27 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-steps :is(.is-done, .is-current) { border-top-color: var(--ink); color: var(--ink); }
 .store-shell .bento-steps .is-current { border-top-color: var(--accent); font-weight: 700; animation: om-breathe 1.4s ease-in-out infinite; }
 .store-shell .bento-next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.store-shell .bento-next .ob-list > li > a.is-hot { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.store-shell .bento-next .ob-list > li > a.is-hot .ob-ico { background: var(--ink); color: var(--surface); }
+.store-shell .bento-next .ob-list > li > .is-hot { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.store-shell .bento-next .ob-list > li > .is-hot .ob-ico { background: var(--ink); color: var(--surface); }
+/* Each next action carries its own button (Concluir venda, Responder...); the row itself is not a link. */
+.store-shell .bento-next .bento-next-action { min-height: 44px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 12px; }
+.store-shell .bento-next .ob-list > li > .is-hot .bento-next-action { background: var(--ink); color: var(--surface); box-shadow: none; }
+.store-shell .bento-next .bento-next-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Compact attention strips (overdue fee, online forms waiting): icon or avatars, one line of text, one button. */
+.store-shell .store-strip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.store-shell .store-strip.is-bad { box-shadow: inset 4px 0 0 var(--bad); }
+.store-shell .store-strip-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-soft); color: var(--bad); }
+.store-shell .store-strip-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.store-shell .store-strip-text strong { font-size: 14px; font-weight: 700; }
+.store-shell .store-strip-text small { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.store-shell .store-strip-avatars { display: flex; flex: none; }
+.store-shell .store-strip-avatars > i { display: grid; place-items: center; width: 36px; height: 36px; margin-left: -8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-style: normal; font-weight: 800; }
+.store-shell .store-strip-avatars > i:first-child { margin-left: 0; }
+@media (max-width: 520px) {
+  .store-shell .store-strip { flex-wrap: wrap; }
+  .store-shell .store-strip > .ob-btn { flex: 1 1 100%; justify-content: center; }
+}
 .store-shell .bento-next .ob-list > li > a > svg { flex: none; color: var(--muted); }
 
 /* Chart: month bars in ink; the current month is solid, the others soft. */

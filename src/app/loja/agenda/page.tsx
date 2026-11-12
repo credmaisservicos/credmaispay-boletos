@@ -6,6 +6,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { requireStoreCan } from "@/lib/store/context";
 import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { AFTERSALE_KINDS, INTEREST_STAGES, QUOTATION_STAGES } from "@/lib/store-modules";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { AGENDA_KINDS, AGENDA_PERIODS, agendaFilters, agendaHref, agendaSourceHref, agendaPeriodLabel } from "@/lib/store/agenda.mjs";
@@ -34,7 +35,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
   return <div className="page-content store-list-page ob-page lv-page">
     <div className="ob-hello"><div><p>{error ? "Agenda indisponível" : `${countIn("Atrasado")} atrasado(s) · ${countIn("Hoje")} para hoje · ${countIn("Próximo")} nos próximos dias`}</p><h1>Agenda da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div></div>
     <p className="ob-quiet">Retornos, validades, interesses e acompanhamentos de pós-venda em aberto.</p>
-    {params.salvo && <p className="info-banner" role="status">Contato e data atualizados.</p>}
+    <StoreToast message={params.salvo ? "Contato e data atualizados." : null} />
     {params.erro && <ErrorNote>{params.erro==="versao" ? "Este registro mudou. Confira a agenda atualizada antes de tentar novamente." : "Não foi possível salvar. Confira o resultado, a data e seu acesso ao registro."}</ErrorNote>}
     <section className="panel">
       <div className="panel-header"><div><h2>Próximos atendimentos</h2><p>{error ? "Consulta indisponível." : `${result?.count ?? 0} registros no filtro.`} Datas no horário de Brasília.</p></div></div>

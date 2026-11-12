@@ -7,6 +7,7 @@ import Link from "next/link";
 import { CountUp } from "@/components/operator/count-up";
 import { requireStoreCan } from "@/lib/store/context";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreQuotationForm } from "@/components/store-draft-forms";
 import { closeStoreQuotation, convertStoreQuotation, updateStoreInterest } from "@/app/actions/store-modules";
@@ -53,7 +54,7 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
         <a href="#interesses" className="ob-card"><div className="ob-head"><h2>Interessados</h2><span className="ob-arrow" aria-hidden>→</span></div><strong className="lv-num"><CountUp value={leadPage?.total ?? 0} /></strong><p className="ob-quiet">Ver interesses</p></a>
       </div>;
     })()}
-    {params.salvo && <p className="info-banner" role="status">Registro salvo.</p>}
+    <StoreToast message={params.salvo ? "Registro salvo." : null} />
     {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
     {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
     {(params.editar && !editing || params.interesse && !lead) && <ErrorNote>O registro escolhido não está disponível para edição. Volte à lista e confira sua situação.</ErrorNote>}

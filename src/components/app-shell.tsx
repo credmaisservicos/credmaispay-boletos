@@ -152,13 +152,13 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/agenda", label: "Agenda da loja" }, { href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }, { href: "/loja/funil-comercial", label: "Funil comercial" }] : [])),
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
-        ...mod("Consultas de crédito", SearchCheck,
+        ...mod("Consultas", SearchCheck,
           ...(canSell && can("consultas") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
           ...(canSeeMoney && can("consultas") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
           { href: "/loja/consultas/historico", label: "Consultas feitas" }, { href: "/loja/consultas/precos", label: "Preços" }),
         // Quick quote for the customer at the counter: no CPF or documents.
         ...page("/loja/simulador", "Simular parcelas", Calculator),
-        ...mod("Produtos e planos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell && can("produtos") ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
+        ...mod("Produtos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell && can("produtos") ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
       ] },
       ...(!canSeeMoney ? [] : [{ label: "Financeiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/repasses", label: "Recebimentos" }, { href: "/loja/caixa", label: "Movimento do dia" }),
@@ -176,7 +176,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, ...(can("produtos") ? [{ href: "/loja/etiquetas", label: "Etiquetas e cartazes" }] : [])),
         ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
         ...page("/loja/avaliacoes", "Avaliações", Star),
-        ...page("/loja/historico", "Registro de atividades", History),
+        ...page("/loja/historico", "Atividades da loja", History),
       ] },
     ];
 
@@ -187,10 +187,10 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
   const tabs: Item[] = blocked ? (area === "store" ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] : []) : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
-    // Destinations stay in the same place across pages; the primary action lives in the page and menu.
-    : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Pedidos", full: "Solicitações", icon: FileText },
-      { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Receber", full: "Recebimentos", icon: Banknote }] : [])];
+    // Phones: four fixed places (the fourth, "Mais", opens the menu); "Vender" is the primary action for who sells.
+    : [{ href: "/loja", label: "Início", icon: Home },
+      canSell ? { href: "/loja/solicitacoes/nova", label: "Vender", full: "Vender: nova solicitação", icon: FilePlus2 } : { href: "/loja/solicitacoes", label: "Pedidos", full: "Solicitações", icon: FileText },
+      { href: "/loja/clientes", label: "Clientes", icon: UserRound }];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
   const barTitle = pathname === "/loja/solicitacoes/nova" || Boolean(current && pathname === current.tab.href);

@@ -4,7 +4,8 @@ import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { Download, FilePlus2, Search } from "lucide-react";
+import { Download, Eye, FilePlus2, Search } from "lucide-react";
+import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 import { selectByIds } from "@/lib/queries/batch";
 import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -31,10 +32,15 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "arquivadas", label: "Arquivadas", statuses: null },
   { key: "descartados", label: "Rascunhos descartados", statuses: ["draft"] },
 ];
+/** "12 min", "3 h", "2 dia(s)" since an instant (preview of an open request). */
+function waitedFor(iso: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+  return minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 1440)} dia(s)`;
+}
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
@@ -138,6 +144,26 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
 
   const countOf = (key: string) => filtered.filter((row) => inGroup(GROUPS.find((entry) => entry.key === key)!, row)).length;
   const yourTurn = countOf("acao");
+  /** Next step for the store on a row (also the main button of the preview). */
+  const actionFor = (row: (typeof allRows)[number]) => {
+    const status = statusOf(row);
+    return !canSell ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver solicitação" } : status === "expired"
+      ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
+      : row.status === "rejected" || row.status === "cancelled"
+      ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}`, label: "Refazer com ajustes" }
+      : row.status === "needs_information"
+      ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
+      : row.status === "draft"
+        ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
+        : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
+  };
+  const statusBadge = (row: (typeof allRows)[number]) => statusOf(row) === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />;
+  // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
+  const listHref = page > 1 ? `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page}` : hrefFor(group.key);
+  const previewHref = (id: string) => `${listHref}${listHref.includes("?") ? "&" : "?"}ver=${id}`;
+  const preview = typeof params.ver === "string" ? allRows.find((row) => row.id === params.ver) ?? null : null;
+  const previewAction = preview ? actionFor(preview) : null;
+  const previewNext = preview && previewAction && !preview.discarded_at && !["Abrir", "Ver solicitação"].includes(previewAction.label) ? previewAction : null;
   return <div className="page-content store-list-page is-list-first ob-page lv-page">
     <div className="ob-hello">
       <div><p>{yourTurn ? `${yourTurn} na sua vez` : "Nada na sua vez"} · {waitingCount ? `${waitingCount} cliente(s) esperando na loja` : "ninguém esperando na loja"}</p><h1>Solicitações</h1></div>
@@ -181,33 +207,43 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       {!result.error && rows.length === 0 && <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>}
       {!result.error && <StoreResultSummary page={page} count={rows.length} total={allRows.length} />}
       {!result.error && result.rows.length >= 5000 && <p className="page-footnote">Mostrando as 5.000 solicitações mais recentes. Use a busca ou o período para encontrar as mais antigas.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards min-w-[760px]">
+      {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
         <thead><tr><th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => {
           const cpf = result.customerCpfs.get(row.customer_id);
           const status = statusOf(row);
-          const action = !canSell ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver solicitação" } : status === "expired"
-            ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
-            : row.status === "rejected" || row.status === "cancelled"
-            ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}`, label: "Refazer com ajustes" }
-            : row.status === "needs_information"
-            ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
-            : row.status === "draft"
-              ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
-              : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
-          return <tr key={row.id}>
+          const action = actionFor(row);
+          return <tr key={row.id} data-preview={previewHref(row.id)} className={preview?.id === row.id ? "is-active" : undefined}>
             <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}</td>
             <td data-label="Proposta"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td data-label="Situação">{status === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />}
+            <td data-label="Situação">{statusBadge(row)}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>entrada {entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}</small>}
               {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><div className="inline-actions">{(row.discarded_at || !["Abrir", "Ver solicitação"].includes(action.label)) && <IntentLink href={row.discarded_at ? `/loja/solicitacoes/${row.id}` : action.href} className={action.label === "Concluir venda" && !row.discarded_at ? "button-primary" : "button-secondary"}>{row.discarded_at ? "Ver rascunho" : action.label}</IntentLink>}{canSell && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
+            <td className="text-right"><div className="inline-actions"><Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${result.customers.get(row.customer_id) ?? "cliente"}, ${row.protocol}`}><Eye size={15} aria-hidden /> Prévia</Link>{(row.discarded_at || !["Abrir", "Ver solicitação"].includes(action.label)) && <IntentLink href={row.discarded_at ? `/loja/solicitacoes/${row.id}` : action.href} className={action.label === "Concluir venda" && !row.discarded_at ? "button-primary" : "button-secondary"}>{row.discarded_at ? "Ver rascunho" : action.label}</IntentLink>}{canSell && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></div></PreviewRows>}
       <ListPagination page={page} count={allRows.length} pageSize={PAGE} href={(n) => `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${n}`} label="Páginas" />
     </section>
+    {preview && <PreviewDrawer id={preview.id} title={result.customers.get(preview.customer_id) ?? "Cliente"} closeHref={listHref}>
+      <p className="ob-label">{preview.protocol}{result.customerCpfs.get(preview.customer_id) ? ` · CPF ${hideCpf(result.customerCpfs.get(preview.customer_id)!)}` : ""}</p>
+      <div className="lv-drawer-status">{statusBadge(preview)}{isWaiting(preview) && <WaitTimer since={preview.submitted_at ?? preview.created_at} />}</div>
+      <strong className="ob-big">{formatCents(preview.proposed_sale_amount_cents)}</strong>
+      <p className="ob-quiet">{preview.proposed_installment_count} × {formatCents(preview.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[preview.proposed_payment_frequency]}{preview.sale_description ? ` · ${preview.sale_description}` : ""}</p>
+      <ul className="lv-drawer-facts">
+        <li>Criada em {formatDateTime(preview.created_at)}</li>
+        {preview.submitted_at && <li>Enviada à análise em {formatDateTime(preview.submitted_at)}{["submitted", "in_review"].includes(preview.status) ? ` · esperando ${waitedFor(preview.submitted_at)}` : ""}</li>}
+        {statusOf(preview) === "approved" && daysLeft(preview.id) !== null && <li>{daysLeft(preview.id) === 0 ? "Aprovação vence hoje" : `Aprovação vence em ${daysLeft(preview.id)} dia(s)`}</li>}
+        {preview.status === "sale_completed" && Number(entryByApp.get(preview.id)?.entry_cents ?? 0) > 0 && <li>Entrada {entryByApp.get(preview.id)?.entry_status === "paid" ? "paga" : "pendente"}</li>}
+        {preview.status === "sale_completed" && contractOf(preview.id) && contractOf(preview.id) !== "cancelled" && <li>Contrato {contractOf(preview.id) === "accepted" ? "aceito" : "aguardando aceite"}</li>}
+      </ul>
+      <div className="lv-drawer-acts">
+        {previewNext && <Link className="ob-btn is-dark" href={previewNext.href}>{previewNext.label}</Link>}
+        <Link className={previewNext ? "ob-btn" : "ob-btn is-dark"} href={`/loja/solicitacoes/${preview.id}`}>Abrir ficha</Link>
+        <Link className="ob-btn" href={`/loja/clientes/${preview.customer_id}`}>Ver cliente</Link>
+      </div>
+    </PreviewDrawer>}
   </div>;
 }

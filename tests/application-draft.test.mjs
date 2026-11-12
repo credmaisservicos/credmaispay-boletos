@@ -31,7 +31,7 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
     "@/lib/ui/dates": { addDays: value => value, monthBefore: () => "2026-10" },
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
-    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": {}, "@/lib/ui/image": {},
+    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": {}, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
     "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
   };
   const module = { exports: {} };

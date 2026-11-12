@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Cake, Download, FilePlus2, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import "./clientes.css";
+import { LiveSearchInput } from "./live-search";
 import { CountUp } from "@/components/operator/count-up";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -82,7 +83,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
       <form method="get" className="cl-search" role="search">
         {filter && <input type="hidden" name="filtro" value={filter} />}
-        <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><input id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" /><button className="ob-chip is-on" type="submit">Buscar</button></label>
+        <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" aria-describedby="customer-search-hint" /><span id="customer-search-hint" className="screen-reader-only">A lista atualiza enquanto você digita.</span><button className="ob-chip is-on" type="submit">Buscar</button></label>
         <details className="cl-more" open={Boolean(bairro || minSpentCents !== null)}><summary className="ob-chip">Bairro e valor das compras</summary><div className="store-filter-grid">
           <label className="store-filter-field" htmlFor="customer-neighborhood">Bairro<select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
           <label className="store-filter-field" htmlFor="customer-spent">Comprou a partir de (R$)<input id="customer-spent" name="valor" inputMode="decimal" autoComplete="off" defaultValue={params.valor ?? ""} placeholder="Ex.: 500,00" /></label>

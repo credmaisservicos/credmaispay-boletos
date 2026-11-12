@@ -11,6 +11,7 @@ import "./estoque.css";
 import { CountUp } from "@/components/operator/count-up";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
@@ -72,7 +73,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   return <div className="page-content store-list-page ob-page sk-page">
     <header className="ob-hello om-rise"><div><p>Produtos e planos · Estoque</p><h1>Estoque</h1><p>Reponha o que está acabando, lance entradas e perdas e confira cada movimentação.</p></div>
       <div className="ob-acts"><a className="ob-btn" href="#movimentar">Lançar movimentação</a><Link className="ob-btn is-dark" href="/loja/produtos">Ver produtos</Link></div></header>
-    {params.movimentado && <div className="info-banner" role="status">Estoque atualizado.</div>}
+    <StoreToast message={params.movimentado ? "Estoque atualizado." : null} />
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
     {(error || variantError || movementError || reversalError) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
 

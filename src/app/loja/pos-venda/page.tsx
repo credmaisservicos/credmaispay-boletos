@@ -7,6 +7,7 @@ import { requireStoreCan } from "@/lib/store/context";
 import { AFTERSALE_KINDS } from "@/lib/store-modules";
 import { StoreAftersaleForm } from "@/components/store-draft-forms";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import "./pos-venda.css";
@@ -38,7 +39,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   return <div className="page-content store-list-page ob-page pv-page">
     <header className="ob-hello om-rise"><div><p>Vendas · Entregas, trocas e atendimentos</p><h1>Pós-venda</h1><p>Os registros não mudam dívida, estoque nem dinheiro: para cancelar ou devolver valores, abra a compra e peça à CredMaisPay.</p></div>
       <div className="ob-acts">{!error && !!choices.length && <a className="ob-btn is-dark" href="#registrar">Registrar evento</a>}<ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
-    {params.salvo && <p className="info-banner" role="status">Evento registrado no histórico.</p>}
+    <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
     {params.venda && !selected && <ErrorNote>A venda escolhida não está disponível nesta lista.</ErrorNote>}

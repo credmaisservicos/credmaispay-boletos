@@ -126,6 +126,20 @@ test("expiry, owner, waiting, period, amount, sorting and phone filters preserve
   assert.deepEqual(new Set(rowIds(await phone.render({ q: "99998888" }))), new Set(["application-0", "special-0"]));
 });
 
+test("the request preview opens only for a row of the current list and keeps the filters in its links", async () => {
+  const { render } = applicationPage();
+  const tree = await render({ filtro: "vendidas", pagina: "2", ver: "application-60" });
+  const [drawer] = nodes(tree, (node) => node.type === "PreviewDrawer");
+  assert.equal(drawer.props.id, "application-60");
+  assert.equal(drawer.props.closeHref, "/loja/solicitacoes?filtro=vendidas&pagina=2");
+  assert.ok(nodes(drawer, (node) => node.type === "Link" && node.props.href === "/loja/solicitacoes/application-60").length);
+  const row = renderedRows(tree).find((item) => item.key === "application-60");
+  assert.equal(row.props["data-preview"], "/loja/solicitacoes?filtro=vendidas&pagina=2&ver=application-60");
+  for (const ver of ["outra-loja", ["application-60", "x"]]) assert.equal(nodes(await render({ filtro: "vendidas", ver }), (node) => node.type === "PreviewDrawer").length, 0);
+  // A request outside the current filter is not previewed (approved row while viewing only sold ones).
+  assert.equal(nodes(await render({ filtro: "vendidas", ver: "special-0" }), (node) => node.type === "PreviewDrawer").length, 0);
+});
+
 test("independent member and phone reads start before applications finish; validity does not wait for members", async () => {
   const events = [];
   const { render } = applicationPage(applications(), {

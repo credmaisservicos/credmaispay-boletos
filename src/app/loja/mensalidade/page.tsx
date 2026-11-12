@@ -99,17 +99,17 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     <section className="ob-card om-rise">
       <div className="ob-head"><div><h2>Histórico</h2><p>Últimos 36 meses</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
       {(fees ?? []).length === 0 && !error && <p className="ob-ghost">Nenhuma cobrança ainda. Taxa de adesão e mensalidade começam no fim do período grátis e aparecem aqui, mês a mês.</p>}
-      {(fees ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[560px]">
+      {(fees ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards min-w-[560px]">
         <thead><tr><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pago em</th></tr></thead>
         <tbody className="om-stagger">{fees!.map((fee) => {
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
           const overdue = fee.status === "open" && fee.due_on < today;
           return <tr key={fee.id}>
-            <td>{feeTitle(fee.kind, fee.reference_month)}</td>
-            <td className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
-            <td>{formatDay(fee.due_on)}</td>
-            <td><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span></td>
-            <td className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}</td>
+            <td><strong>{feeTitle(fee.kind, fee.reference_month)}</strong></td>
+            <td data-label="Valor" className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
+            <td data-label="Vencimento">{formatDay(fee.due_on)}</td>
+            <td data-label="Situação"><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span></td>
+            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}</td>
           </tr>;
         })}</tbody>
       </table></div>}

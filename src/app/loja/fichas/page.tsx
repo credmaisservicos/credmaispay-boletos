@@ -9,6 +9,7 @@ import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
 import { setPreApplicationStatus } from "@/app/actions/store-tools";
 import { ErrorNote } from "@/components/ui";
+import { StoreToast } from "@/components/store/store-toast";
 import { RankBars } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
@@ -121,7 +122,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       <Link href="/loja/divulgacao" className="ob-card"><div className="ob-head"><h2>Divulgar mais</h2><span className="ob-arrow"><Megaphone size={15} aria-hidden /></span></div><p className="ob-quiet">Cartaz com QR code, link para WhatsApp e redes.</p></Link>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
-    {params.restaurada && <div className="info-banner" role="status">Ficha restaurada. Ela voltou para “Para atender”.</div>}
+    <StoreToast message={params.restaurada ? "Ficha restaurada. Ela voltou para “Para atender”." : null} />
     <div className="lv-duo">
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>

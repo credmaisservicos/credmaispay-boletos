@@ -2,6 +2,7 @@ import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
+import { StoreToast } from "@/components/store/store-toast";
 import { saveStoreWhatsapp } from "@/app/actions/store-edits";
 import { requireStore } from "@/lib/store/context";
 import { StoreProfileForm } from "./profile-form";
@@ -17,6 +18,7 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
   if (error || !store) return <div className="page-content store-list-page store-profile ob-page"><header className="ob-hello om-rise"><div><p>Loja · Cadastro</p><h1>Dados da loja</h1><p>Não foi possível carregar o cadastro. A edição fica indisponível até os dados serem consultados.</p></div></header><section className="detail-card" role="alert"><h2>Cadastro indisponível</h2><p>Tente novamente. Se o problema continuar, fale com o suporte.</p><div className="inline-actions"><RetryButton /><Link className="button-secondary" href="/loja/suporte#novo">Falar com o suporte</Link></div></section></div>;
 
   return <div className="page-content store-list-page store-profile ob-page pf-page">
+      <StoreToast message={query.salvo ? "Dados da loja salvos." : query.whatsapp ? "WhatsApp da loja salvo." : null} />
       <header className="ob-hello om-rise"><div><p>Loja · Cadastro</p><h1>Dados da loja</h1><p>Usados no contrato, na ficha online e no contato com o cliente. A prévia ao lado mostra como fica.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/divulgacao">Ver link e QR da ficha</Link></div></header>
       <div className="pr-layout">
       <aside className="pr-side">
@@ -27,8 +29,6 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
       </aside>
       <div className="pr-main">
       {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja pode alterar estes dados.</div>}
-      {query.salvo && <div className="info-banner" role="status">Dados da loja salvos.</div>}
-      {query.whatsapp && <div className="info-banner" role="status">WhatsApp da loja salvo.</div>}
       {query.erro === "whatsapp" && <div className="form-error mb-3" role="alert">Confira o WhatsApp: DDD e número, como (11) 99999-9999.</div>}
       <section className="detail-card om-rise" id="whatsapp">
         <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>WhatsApp da loja</h2><p>Aparece no botão “Falar com a loja” da ficha online e do simulador público. Sem ele, o botão usa o telefone.</p></div></div>
