@@ -30,17 +30,17 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
   const { data: customer } = row.document_type === "cpf" ? await client.from("customers").select("id").eq("store_id", storeId).eq("cpf", row.document).maybeSingle() : { data: null };
   const preview = await isPreviewMode();
 
-  return <div className="page-content store-list-page store-bureau">
+  return <div className="page-content store-list-page store-bureau ob-page lv-page">
     {!preview && row.status === "processando" && <BureauPoller ids={[row.id]} />}
-    <div className="page-heading"><div><p className="eyebrow">Consulta de crédito</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
-      <p>{formatDateTime(row.created_at)} · {row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
+    <div className="ob-hello om-rise"><div><p>Consulta de crédito · {formatDateTime(row.created_at)}</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
+      <p>{row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
+      <div className="inline-actions ob-acts"><Link className="button-secondary" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="button-secondary" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && <Link className="button-secondary" href="/loja/consultas">Nova consulta</Link>}
         {row.status === "concluido" && row.provider_id && <a className="button-primary" href={`/api/consultas/${row.id}/pdf`}><Download size={14} /> Baixar PDF</a>}</div>
     </div>
     {namesError && <ErrorNote retry>Os nomes dos itens não puderam ser carregados. Os códigos originais estão sendo exibidos.</ErrorNote>}
     {query.erro === "limite" && <div className="form-error mb-4" role="alert">O birô está ocupado. Confira o custo e os estornos registrados no resumo antes de tentar uma nova consulta.</div>}
     {query.erro === "provedor" && <div className="form-error mb-4" role="alert">O birô não respondeu. A situação da consulta e os valores registrados aparecem no resumo abaixo.</div>}
-    <section className="detail-card mb-3"><div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="ob-card ob-dark"><div className="flex flex-wrap items-center justify-between gap-2">
       <span className={`status-pill ${tone}`}>{row.status === "processando" && <Loader2 size={12} className="mr-1 inline animate-spin" />}{label}</span>
       <span className="text-[12px]">Cobrado {formatCents(Number(row.charged_cents))} · estornado {formatCents(Number(row.refunded_cents))} · custo líquido {formatCents(Number(row.charged_cents) - Number(row.refunded_cents))}{row.sandbox ? " · teste (sandbox)" : ""}</span>
     </div>

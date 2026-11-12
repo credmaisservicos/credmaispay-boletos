@@ -205,11 +205,12 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   const draftStorageKey = `credmaispay-ficha-rascunho:v2:${storeId}:${user.id}:${draftOrigin}`;
   const complementing = resumeStatus === "needs_information";
   const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
-  return <div className="page-content">
-      <div className="page-heading">
-        <div><p className="eyebrow">{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1><p>{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha os dados do cliente e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p></div>
-        <Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="button-secondary">Cancelar</Link>
+  return <div className="page-content ob-page lv-page">
+      <div className="ob-hello om-rise">
+        <div><p>{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1></div>
+        <div className="ob-acts"><Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="ob-btn">Cancelar</Link></div>
       </div>
+      <p className="ob-quiet">{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha os dados do cliente e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p>
       {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
       <Suspense fallback={null}><QueuePauseNotice client={client} /><AnalysisTimeNote client={client} /></Suspense>
       {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}

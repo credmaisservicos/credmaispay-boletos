@@ -27,6 +27,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const [entry, setEntry] = useState(initial.entry || "0");
   const [frequency, setFrequency] = useState<PaymentFrequency>(startFrequency);
   const [product, setProduct] = useState("");
+  const [pick, setPick] = useState<number | null>(null);
   const saleCents = parseMoneyCents(amount), entryCents = entry.trim() ? parseMoneyCents(entry) : 0;
   const valid = Number.isSafeInteger(saleCents) && saleCents > 0 && Number.isSafeInteger(entryCents) && entryCents >= 0 && entryCents < saleCents;
   const table = useMemo(() => valid ? COUNTS[frequency].filter((count) => count <= maxInstallments).map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
@@ -45,9 +46,10 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
     if (PAYMENT_FREQUENCIES.includes(item.payment_frequency as PaymentFrequency)) setFrequency(item.payment_frequency as PaymentFrequency);
   }
 
-  return <div className="detail-main">
-    <section className="detail-card">
-      <h2>Condições</h2><p>Sem CPF e sem documentos. Mostre ao cliente e, se ele gostar, abra a solicitação já preenchida.</p>
+  const shown = table.find((row) => row.count === pick) ?? table[Math.min(table.length - 1, 2)];
+  return <div className="lv-split">
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Condições</h2><p>Sem CPF e sem documentos. Mostre ao cliente e, se ele gostar, abra a solicitação já preenchida.</p></div></div>
       <div className="form-grid">
         {products.length > 0 && <div className="form-field"><label htmlFor="sim-product">Produto (opcional)</label><select id="sim-product" value={product} onChange={(event) => pickProduct(event.target.value)}><option value="">Digitar o valor</option>{products.map((item) => <option key={item.id} value={item.id}>{item.name} · {money.format(Number(item.price_cents) / 100)}</option>)}</select></div>}
         <div className="form-field"><label htmlFor="sim-amount">Valor da venda (R$)</label><input id="sim-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
@@ -59,14 +61,14 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Como o valor é calculado</summary>
         <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredMaisPay: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
     </section>
-    <section className="panel">
-      <div className="panel-header"><div><h2>Parcelas possíveis</h2><p>Estimativa. A CredMaisPay pode aprovar condições diferentes.</p></div>
-        {valid && <a className="button-secondary" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Mandar ao cliente</a>}</div>
-      {valid && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[420px]" aria-live="polite">
-        <thead><tr><th>Parcelas</th><th>Valor da parcela</th><th>Total a prazo</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
-        <tbody>{table.map((row) => <tr key={row.count}><td>{row.count}x</td><td className="font-bold">{money.format(row.installmentCents / 100)} <small className="text-muted">{unit}</small></td><td>{money.format((row.totalCents + entryCents) / 100)}</td>
-          <td className="text-right"><Link className="row-subtle-link" href={prefill(row.count)} aria-label={`Abrir solicitação em ${row.count} parcelas`}>Usar</Link></td></tr>)}</tbody>
-      </table></div>}
+    <section className="ob-card ob-dark lv-sticky" aria-live="polite">
+      <div className="ob-head"><div><h2>Parcelas possíveis</h2><p>Estimativa. A CredMaisPay pode aprovar condições diferentes.</p></div></div>
+      {shown ? <div className="lv-result"><span className="ob-label">{shown.count}x de</span><strong className="lv-big">{money.format(shown.installmentCents / 100)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small></div>
+        : <p className="ob-quiet">Informe o valor da venda para ver as parcelas.</p>}
+      {valid && <ul className="lv-options" aria-label="Opções de parcelamento">{table.map((row) => <li key={row.count}><b>{row.count}x</b><span>{money.format(row.installmentCents / 100)}<small>{unit}</small></span>
+        <button type="button" className="ob-chip" aria-pressed={shown?.count === row.count} onClick={() => setPick(row.count)}>{shown?.count === row.count ? "Mostrando" : "Ver"}</button>
+        <Link href={prefill(row.count)} aria-label={`Abrir solicitação em ${row.count} parcelas`}>Usar</Link></li>)}</ul>}
+      {valid && <a className="ob-white-btn" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Mandar ao cliente</a>}
     </section>
   </div>;
 }

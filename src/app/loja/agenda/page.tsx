@@ -28,8 +28,10 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
   });
   const result = data as AgendaPage | null;
   const today = result?.today ?? todayInBrazil();
-  return <div className="page-content store-list-page">
-    <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Agenda da loja</h1><p>Retornos, validades, interesses e acompanhamentos de pós-venda em aberto.</p></div><Link className="button-secondary" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div>
+  const PERIODS = ["Atrasado", "Hoje", "Próximo", "Sem data"] as const;
+  return <div className="page-content store-list-page ob-page lv-page">
+    <div className="ob-hello om-rise"><div><p>Vendas</p><h1>Agenda da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div></div>
+    <p className="ob-quiet">Retornos, validades, interesses e acompanhamentos de pós-venda em aberto.</p>
     {params.salvo && <p className="info-banner" role="status">Contato e data atualizados.</p>}
     {params.erro && <ErrorNote>{params.erro==="versao" ? "Este registro mudou. Confira a agenda atualizada antes de tentar novamente." : "Não foi possível salvar. Confira o resultado, a data e seu acesso ao registro."}</ErrorNote>}
     <section className="panel">
@@ -42,9 +44,9 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
       </form>
       <p className="form-microcopy p-4 pt-0">Sem data reúne registros sem agendamento. Retorno e validade do mesmo orçamento são compromissos separados. Registre o contato ou reagende por aqui; as demais alterações continuam no módulo de origem.</p>
       {error ? <div className="p-4 pt-0"><ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote></div> : <>
-        <ul className="agenda-periods p-4 pt-0">{["Atrasado", "Hoje", "Próximo", "Sem data"].map((label) => <li key={label} className={`is-${label === "Atrasado" ? "late" : label === "Hoje" ? "today" : label === "Próximo" ? "next" : "none"}`}><strong>{(result?.items ?? []).filter((item) => agendaPeriodLabel(item.due_on, today) === label).length}</strong><span>{label}</span></li>)}</ul>
+        <ul className="ob-week p-4 pt-0" aria-label="Compromissos por prazo">{PERIODS.map((label) => <li key={label} className={label === "Hoje" ? "is-today" : ""}><b className={label === "Atrasado" ? "text-[var(--bad)]" : ""}>{(result?.items ?? []).filter((item) => agendaPeriodLabel(item.due_on, today) === label).length}</b>{label}</li>)}</ul>
         {!result?.items.length && <div className="empty-state"><p>Nenhum atendimento em aberto neste filtro. Os compromissos aparecem aqui quando você marca um retorno num orçamento ou acompanha uma entrega no pós-venda.</p><div className="inline-actions mt-3"><Link className="button-secondary" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="button-secondary" href="/loja/pos-venda">Abrir pós-venda</Link></div></div>}
-        <div className="complete-card-list p-4 pt-0">{result?.items.map(item => {
+        <div className="p-4 pt-0 grid gap-4">{PERIODS.map((group) => { const items = (result?.items ?? []).filter((item) => agendaPeriodLabel(item.due_on, today) === group); return items.length > 0 && <div key={group} className="lv-agenda-group"><h2>{group} <small className="text-muted">({items.length})</small></h2><div className="lv-cards">{items.map(item => {
           const href = agendaSourceHref(item);
           const statuses: Record<string, string> = item.kind === "aftersale" ? AFTERSALE_KINDS : item.kind === "interest" ? INTEREST_STAGES : QUOTATION_STAGES;
           const period = agendaPeriodLabel(item.due_on, today);
@@ -57,7 +59,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
             <Link className="table-link block mt-3" href={`${agendaHref(filters,filters.page)}&historico=${item.source_id}&historico_tipo=${item.kind}#contatos`}>Histórico de contatos</Link>
             {href && <div className="inline-actions"><Link className="button-secondary" href={href}>{href === "/loja/clientes/novo" ? "Conferir e cadastrar cliente" : `Abrir ${item.kind === "aftersale" ? "pós-venda" : item.kind === "interest" ? "interesse" : "orçamento"}`}</Link></div>}
           </article>;
-        })}</div>
+        })}</div></div>; })}</div>
         <ListPagination page={filters.page} count={result?.count ?? 0} pageSize={25} href={page => agendaHref(filters, page)} label="Páginas da agenda" />
       </>}
     </section>

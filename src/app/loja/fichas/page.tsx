@@ -13,6 +13,7 @@ import { RankBars } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { CountUp } from "@/components/operator/count-up";
 
 type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null };
 
@@ -53,8 +54,10 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     if (to) query = query.lt("created_at", new Date(Date.parse(`${to}T00:00:00-03:00`) + 86_400_000).toISOString());
     return query;
   };
-  const [initial, { data: visitRows, error: visitsError }] = await Promise.all([
+  const waiting = (status: string) => client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", status);
+  const [initial, { data: visitRows, error: visitsError }, { count: newCount }, { count: openedCount }] = await Promise.all([
     buildQuery(page), client.from("store_page_visits").select("source, visits").eq("store_id", storeId).gte("day", daysAgo(30)),
+    waiting("new"), waiting("opened"),
   ]);
   let { data, error, count } = initial;
   let pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
@@ -105,10 +108,17 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
   const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
 
-  return <div className="page-content store-list-page">
-    <div className="page-heading">
-      <div><p className="eyebrow">Vendas</p><h1>Fichas online</h1><p>Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/loja/divulgacao"><Megaphone size={14} /> Link e cartaz da loja</Link></div>
+  return <div className="page-content store-list-page ob-page lv-page">
+    <div className="ob-hello om-rise">
+      <div><p>Vendas</p><h1>Fichas online</h1></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/divulgacao"><Megaphone size={15} aria-hidden /> Link e cartaz da loja</Link></div>
+    </div>
+    <p className="ob-quiet">Clientes que preencheram a ficha pelo link da loja. Abra, confira e envie para análise.</p>
+    <div className="lv-funnel">
+      <Link href={link({ filtro: "novas", pagina: "" })} className="ob-card ob-dark"><div className="ob-head"><h2>Novas</h2>{(newCount ?? 0) > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={newCount ?? 0} /></strong><p className="ob-quiet">{newCount ? "Esperando o primeiro atendimento" : "Nenhuma ficha nova agora"}</p></Link>
+      <Link href={link({ filtro: "atendimento", pagina: "" })} className="ob-card"><div className="ob-head"><h2>Em atendimento</h2></div><strong className="lv-num">{openedCount ?? 0}</strong></Link>
+      <div className="ob-card"><div className="ob-head"><h2>Visitas ao link</h2></div><strong className="lv-num">{visitsError ? "—" : totalVisits}</strong><p className="ob-quiet">últimos 30 dias</p></div>
+      <Link href="/loja/divulgacao" className="ob-card"><div className="ob-head"><h2>Divulgar mais</h2></div><p className="ob-quiet">Cartaz com QR code, link para WhatsApp e redes.</p></Link>
     </div>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha.</ErrorNote>}
     {params.restaurada && <div className="info-banner" role="status">Ficha restaurada. Ela voltou para “Para atender”.</div>}
@@ -126,14 +136,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           <button className="button-secondary" type="submit">Aplicar filtros</button>
         </div></details>
       </form>
+      <nav className="ob-chips" aria-label="Situação das fichas">{filters.map((item) => <Link key={item.key} className="ob-chip" href={link({ filtro: item.key, pagina: "" })} aria-current={filter === item.key ? "true" : undefined}>{item.label}</Link>)}</nav>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/fichas" />
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={count ?? 0} />}
     </section>
-    <div className="forms-band">
-      <section className="forms-hero"><small>Link da loja · 30 dias</small><strong>{visitsError ? "—" : totalVisits}</strong><span>visita(s) ao link</span><b>{count ?? 0} ficha(s) neste filtro</b><Link className="button-secondary" href="/loja/divulgacao">Divulgar mais</Link></section>
-      <section className="panel p-4">{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="De onde vêm as visitas" empty="Nenhuma visita nos últimos 30 dias. Compartilhe o link da loja." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</section>
-    </div>
+    <section className="ob-card"><div className="ob-head"><h2>De onde vêm as visitas</h2></div>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="Origem das visitas" empty="Nenhuma visita nos últimos 30 dias. Compartilhe o link da loja." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</section>
     {error && <ErrorNote retry>Não foi possível carregar as fichas.</ErrorNote>}
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <div className="empty-state"><ClipboardList size={24} aria-hidden /><p>Nenhuma ficha corresponde aos filtros atuais.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/fichas">Limpar filtros</Link><Link className="button-primary" href="/loja/divulgacao">Divulgar link da loja</Link></div></div>}

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
@@ -21,9 +21,12 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
   if (!customer || !sale) notFound();
   const { data: installments } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
 
-  return <div className="page-content">
-    <div className="page-heading no-print"><div><p className="eyebrow">Venda {application.protocol}</p><h1>Resumo e recibo</h1><p>Imprima ou salve em PDF para entregar ao cliente.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={14} /> Voltar</Link><PrintCarnetButton label="Imprimir" /></div></div>
+  const phone = customer.phone.replace(/\D/g, "");
+  const share = phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Os boletos ficam no app do cliente. Pague somente pelos boletos da CredMaisPay.`)}` : null;
+
+  return <div className="page-content ob-page lv-page">
+    <div className="ob-hello om-rise no-print"><div><p>Venda {application.protocol}</p><h1>Resumo e recibo</h1></div>
+      <div className="ob-acts"><Link className="ob-btn" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={15} aria-hidden /> Voltar</Link>{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={15} aria-hidden /> Enviar no WhatsApp</a>}<PrintCarnetButton label="Imprimir ou salvar em PDF" /></div></div>
     <article className="sale-summary">
       <header><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
       <dl className="sale-summary-grid">

@@ -46,8 +46,9 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
   const hasFilters = Boolean(filters.status || filters.document || filters.kind || filters.from || filters.to);
   const summary = (at: number, count: number) => count ? `${(at - 1) * pageSize + 1}–${Math.min(at * pageSize, count)} de ${count} registro(s) neste filtro` : "Nenhum registro neste filtro.";
 
-  return <div className="page-content store-list-page store-bureau store-bureau-history">
-    <div className="page-heading"><div><p className="eyebrow">Consultas de crédito</p><h1>Histórico e extrato</h1><p>Consultas da loja e movimentações do saldo, com filtros e páginas independentes. As datas seguem o horário de Brasília.</p></div><div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/consultas">Nova consulta</Link>}{storeCan(membership, "financeiro") && <Link className="button-secondary" href="/loja/consultas/recarga">Recarregar saldo</Link>}<Link className="button-secondary" href="/loja/consultas/precos">Ver preços</Link></div></div>
+  return <div className="page-content store-list-page store-bureau store-bureau-history ob-page lv-page">
+    <div className="ob-hello om-rise"><div><p>Consultas de crédito</p><h1>Histórico e extrato</h1></div><div className="ob-acts">{storeCan(membership, "vender") && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}{storeCan(membership, "financeiro") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}<Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link></div></div>
+    <p className="ob-quiet">Consultas da loja e movimentações do saldo, com filtros e páginas independentes. As datas seguem o horário de Brasília.</p>
     <section className="panel"><div className="panel-header"><div><h2>Filtros</h2><p>Datas valem para as duas listas. Situação e documento filtram consultas; movimento filtra o extrato.</p></div></div>
       <form method="get" className="store-filter-grid bureau-history-filters">
         <label className="store-filter-field" htmlFor="bureau-status">Situação da consulta<select id="bureau-status" name="filtro" defaultValue={filters.status}><option value="">Todas</option>{Object.entries(BUREAU_STATUS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -59,7 +60,7 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
       </form>
     </section>
     {filters.invalidRange && <p className="form-error" role="alert">A data inicial está depois da final. Corrija o intervalo para consultar o histórico e o extrato.</p>}
-    <nav className="inline-actions" aria-label="Seções do histórico"><Link className="button-secondary" href="#consultas">Consultas</Link><Link className="button-secondary" href="#extrato">Extrato do saldo</Link></nav>
+    <nav className="ob-chips" aria-label="Seções do histórico"><Link className="ob-chip" href="#consultas">Consultas</Link><Link className="ob-chip" href="#extrato">Extrato do saldo</Link></nav>
     <section className="panel" id="consultas"><div className="panel-header"><div><h2>Consultas</h2><p>{filters.invalidRange ? "Corrija o intervalo acima." : consultations.error ? "Histórico indisponível" : summary(page, consultations.count ?? 0)}</p></div></div>
       {consultations.error ? <ErrorNote retry>Não foi possível carregar as consultas.</ErrorNote> : !filters.invalidRange && <>{(consultations.data ?? []).length ? <BureauHistory rows={consultations.data ?? []} /> : <p className="empty-state">{hasFilters ? "Nenhuma consulta corresponde aos filtros escolhidos." : "Nenhuma consulta feita pela loja até agora."}</p>}<ListPagination page={page} count={consultations.count ?? 0} pageSize={pageSize} href={next => `${bureauHistoryHref({ ...current, page: next })}#consultas`} label="Páginas das consultas" /></>}
     </section>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, FileSignature, Printer, QrCode, WalletCards } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, FileSignature, MessageCircle, Printer, QrCode, ReceiptText, WalletCards } from "lucide-react";
 import { completeSale } from "@/app/actions/applications";
 import { createSaleEntryPix } from "@/app/actions/ux-wave";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -27,7 +27,7 @@ const ENTRY_ERRORS: Record<string, string> = {
 export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client } = await requireStoreCan("vender");
+  const { client, storeName } = await requireStoreCan("vender");
   const query = await searchParams;
   const [{ data: application }, { data: decision }, { data: sale }] = await Promise.all([
     client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on").eq("id", id).maybeSingle(),
@@ -40,10 +40,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const today = todayInBrazil();
   const approvalValid = application.status === "approved" && decision?.action === "approved" && decision.valid_until >= today;
   if (!sale && !approvalValid) redirect(`/loja/solicitacoes/${id}`);
-  const [{ data: customer }, { data: contract }, { data: holidays }] = await Promise.all([
+  const [{ data: customer }, { data: contract }, { data: holidays }, { data: firstInstallment }] = await Promise.all([
     client.from("customers").select("full_name, phone").eq("id", application.customer_id).maybeSingle(),
     sale ? client.from("sale_contracts").select("status, accepted_at, accepted_name").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
     client.from("holidays").select("day, name").gte("day", today).lte("day", addDays(today, 120)),
+    sale ? client.from("installments").select("due_on").eq("sale_id", sale.id).order("installment_number").limit(1).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (!customer) notFound();
   const { data: automatic } = sale
@@ -54,19 +55,29 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const entryPaid = sale?.entry_status === "paid";
   const accepted = contract?.status === "accepted";
   const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || (contract && contract.status === "pending")));
+  const customerPhone = customer.phone.replace(/\D/g, "");
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
 
-  return <div className="page-content">
+  const entryDone = !entryNeeded || entryPaid;
+  const steps = [
+    { label: "Confirmar a venda", done: Boolean(sale) },
+    { label: "Receber a entrada", done: Boolean(sale) && entryDone },
+    { label: "Aceite do contrato", done: accepted },
+    { label: "Entregar o carnê", done: false },
+  ];
+  const currentStep = steps.findIndex((step) => !step.done);
+  return <div className="page-content ob-page lv-page">
     {waiting && <AutoRefresh seconds={5} />}
-    <div className="page-heading">
-      <div><p className="eyebrow">Venda em uma tela · {application.protocol}</p><h1>{customer.full_name}</h1>
-        <p>{sale ? "Mostre os QR codes ao cliente. O status atualiza sozinho." : "Confirme a venda com o cliente na loja."}</p></div>
-      <Link href={`/loja/solicitacoes/${id}`} className="button-secondary"><ArrowLeft size={14} /> Ficha da solicitação</Link>
+    <div className="ob-hello om-rise">
+      <div><p>Venda em uma tela · {application.protocol}</p><h1>{customer.full_name}</h1></div>
+      <div className="ob-acts"><Link href={`/loja/solicitacoes/${id}`} className="ob-btn"><ArrowLeft size={15} aria-hidden /> Ficha da solicitação</Link></div>
     </div>
+    <ol className="lv-steps ob-card" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}>{step.label}</li>)}</ol>
+    <p className="ob-quiet">{sale ? "Mostre os QR codes ao cliente. O status atualiza sozinho." : "Confirme a venda com o cliente na loja."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
     {query.venda && sale && <div className="info-banner" role="status">Venda concluída. Agora o cliente paga a entrada e aceita o contrato no celular.</div>}
     {query.erro && ENTRY_ERRORS[query.erro] && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
 
-    {!sale && decision && <section className="detail-card action-card">
+    {!sale && decision && <section className="ob-card ob-dark">
       <h2>Confirmar a venda</h2>
       <p>Aprovação válida até {formatDay(decision.valid_until)}. {decision.approved_installment_count} × até {formatCents(decision.approved_installment_cents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")} · entrada {formatCents(decision.approved_entry_cents)} · total parcelado {formatCents(decision.approved_total_installments_cents)}.</p>
       <form action={completeSale} className="sale-completion">
@@ -82,26 +93,31 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <span className={`status-pill ${accepted ? "status-approved" : "status-pending"}`}>{accepted ? <CheckCircle2 size={12} /> : <Clock3 size={12} />} Contrato {accepted ? "aceito" : contract ? (contract.status === "cancelled" ? "cancelado" : "aguardando aceite") : "não gerado"}</span>
         {sale.status === "cancelled" && <span className="status-pill status-declined">Venda cancelada</span>}
       </div>
-      <div className="sale-screen-grid">
-        <section className="detail-card">
-          <h2><QrCode size={15} className="mr-1 inline" />Entrada{entryNeeded ? ` · ${formatCents(sale.entry_cents)}` : ""}</h2>
-          {!entryNeeded ? <p className="status-explainer">Venda sem entrada.</p>
-            : entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
-            : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
-            : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />}
-        </section>
-        <section className="detail-card">
-          <h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2>
-          {accepted ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
-            : !contract ? <p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda.</p>
-            : contract.status === "cancelled" ? <p className="status-explainer">Contrato cancelado junto com a venda.</p>
-            : sale.status === "active" && <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} />}
-        </section>
-      </div>
-      {accepted && sale.status === "active" && (!entryNeeded || entryPaid) && <section className="detail-card">
-        <h2><Printer size={15} className="mr-1 inline" />Carnê</h2>
-        <p className="status-explainer">{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : "Os boletos de todas as parcelas são emitidos em até 1 minuto e aparecem no app do cliente. Imprima o carnê para entregar ao cliente."}</p>
-        <Link className="button-primary" href={`/crediario/carnes/${sale.id}`}><Printer size={14} /> Abrir carnê para imprimir</Link>
+      {sale.status === "cancelled" && <section className="ob-card"><h2>Venda cancelada</h2><p className="status-explainer">Esta venda foi cancelada. Veja os detalhes na ficha da solicitação.</p></section>}
+      {sale.status === "active" && !contract && <section className="ob-card"><h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p></section>}
+      {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2><p className="status-explainer">Contrato cancelado. Fale com a CredMaisPay para regularizar.</p></section>}
+      {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="await-accept">
+        <div className="ob-head"><h2 id="await-accept">Aguardando aceite do cliente</h2><span className="om-live" aria-hidden="true" /></div>
+        <p>O cliente aponta a câmera para o QR, lê e aceita o contrato no celular dele. Esta tela atualiza sozinha assim que ele aceitar.</p>
+        <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} />
+        <p className="ob-quiet">Prefere fazer no seu aparelho? Abra o <Link className="table-link" href={`/loja/solicitacoes/${id}#aceite`}>aceite no balcão</Link>, depois de confirmar o código do cliente.</p>
+      </section>}
+      {accepted && sale.status === "active" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="accepted-title">
+        <div className="ob-head"><h2 id="accepted-title"><CheckCircle2 size={18} className="mr-1 inline" aria-hidden />Contrato aceito</h2></div>
+        <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
+        {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
+          ? <div className="lv-next"><h3>Próximo passo: cobrar a entrada de {formatCents(sale.entry_cents)}</h3>
+            <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /></div>
+          : <div className="lv-next"><h3>Próximo passo: entregar o carnê ao cliente</h3>
+            {entryNeeded && entryPaid && <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>}
+            <p>{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : "Os boletos de todas as parcelas são emitidos em até 1 minuto e aparecem no app do cliente. Imprima o carnê ou mande o resumo."}</p>
+            <div className="lv-quick"><Link className="ob-white-btn" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê para imprimir</Link><Link className="ob-btn" href={`/loja/solicitacoes/${id}/resumo`}><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>{customerPhone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Os boletos ficam no seu app do cliente.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
+      </section>}
+      {sale.status === "active" && !accepted && entryNeeded && <section className="ob-card">
+        <h2><QrCode size={15} className="mr-1 inline" />Entrada · {formatCents(sale.entry_cents)}</h2>
+        {entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
+          : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
+          : <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} />}
       </section>}
       <p className="status-explainer">{sale.installment_count} × {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency)}. Código do cliente, aceite no balcão e entrega continuam na <Link className="table-link" href={`/loja/solicitacoes/${id}`}>ficha da solicitação</Link>.</p>
     </>}

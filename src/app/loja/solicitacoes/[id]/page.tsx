@@ -36,6 +36,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { addDays } from "@/lib/ui/dates";
 import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -73,7 +74,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, membership, storeId } = await requireStore();
+  const { client, membership, storeId, storeName } = await requireStore();
   const [{ data: application }, query] = await Promise.all([
     // (query keeps every flag; the old names below come from it)
     client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
@@ -179,18 +180,36 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
   </>;
 
-  return <div className="page-content">
+  // Reminders the seller sends from the counter: WhatsApp text only, nothing is sent by the system.
+  const firstName = customer.full_name.split(/\s+/)[0];
+  const wa = (text: string) => phoneDigits.length >= 10 ? `https://wa.me/55${phoneDigits}?text=${encodeURIComponent(text)}` : null;
+  const entryPending = Boolean(sale && sale.status === "active" && sale.entry_cents > 0 && !["paid", "not_required", "cancelled"].includes(sale.entry_status));
+  const redoHref = `/loja/solicitacoes/nova?cliente=${application.customer_id}&valor=${(application.proposed_sale_amount_cents / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}`;
+  const awaitingAccept = Boolean(sale && sale.status === "active" && contractRow?.status === "pending");
+  const reminders: { label: string; href: string | null; external: boolean }[] = [
+    ...(application.status === "needs_information" ? [{ label: "Pedir pelo WhatsApp", href: wa(`Olá, ${firstName}! Aqui é da ${storeName}. Para continuar a análise do seu crediário, precisamos de mais informações${decision?.reason ? `: ${decision.reason}` : ""}. Pode enviar por aqui ou trazer na loja?`), external: true }] : []),
+    ...(application.status === "approved" && approvalValid ? [{ label: "Avisar da aprovação", href: wa(`Boa notícia, ${firstName}! Seu crediário foi aprovado na ${storeName}. A aprovação vale até ${formatDay(decision!.valid_until)}. Venha à loja para concluir a compra.`), external: true }] : []),
+    ...(canSell && awaitingAccept ? [{ label: "Mostrar QR do contrato", href: `/loja/solicitacoes/${application.id}/venda`, external: false }] : []),
+    ...(sale && sale.status === "active" && contractRow?.status === "pending" ? [{ label: "Lembrar do aceite do contrato", href: wa(`Olá, ${firstName}! Falta só aceitar o contrato da sua compra na ${storeName}. Leva um minuto, pelo celular ou aqui na loja.`), external: true }] : []),
+    ...(entryPending && sale ? [{ label: "Lembrar da entrada", href: wa(`Olá, ${firstName}! A entrada de ${formatCents(sale.entry_cents)} da sua compra na ${storeName} ainda está pendente. Posso mandar o Pix?`), external: true }] : []),
+    ...(sale && sale.status === "active" ? [{ label: "Enviar resumo", href: wa(`Resumo da sua compra na ${storeName}: ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), total das parcelas ${formatCents(sale.total_installments_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}. Protocolo ${application.protocol}.`), external: true }] : []),
+    ...(canSell && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || (application.status === "approved" && !approvalValid)) ? [{ label: "Refazer com ajustes", href: redoHref, external: false }] : []),
+  ];
+  const HERO_TITLE: Record<string, string> = { draft: "Termine a ficha", submitted: "Na fila da análise", in_review: "Em análise agora", needs_information: "A análise pediu informações", approved: approvalValid ? "Aprovada: conclua a venda" : "Aprovação expirada", sale_completed: "Venda concluída", rejected: "Recusada pela análise", cancelled: "Solicitação cancelada" };
+
+  return <div className="page-content ob-page lv-page">
+    {awaitingAccept && <AutoRefresh seconds={8} />}
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
-    <div className="page-heading">
+    <div className="ob-hello om-rise">
       <div>
-        <p className="eyebrow flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="row-subtle-link no-print" /></p>
+        <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="row-subtle-link no-print" /></p>
         <h1>{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} store /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
-      <div className="inline-actions no-print">
+      <div className="inline-actions ob-acts no-print">
         {primaryAction}
         {phoneDigits.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
         {canSell
@@ -200,7 +219,17 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     </div>
 
     <StatusSteps status={application.status} store />
-    {STATUS_HELP[application.status] && <p className="status-explainer mb-3">{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>}
+    {STATUS_HELP[application.status] && <section className="ob-card ob-dark lv-next" aria-labelledby="next-action">
+      <div className="ob-head"><h2 id="next-action">{HERO_TITLE[application.status] ?? "Situação da solicitação"}</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
+      <p>{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>
+      <dl className="lv-facts">
+        <div><dt>Valor da venda</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
+        <div><dt>Entrada</dt><dd>{formatCents(application.proposed_entry_cents)}</dd></div>
+        <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd></div>
+        <div><dt>1º vencimento</dt><dd>{formatDay(application.proposed_first_due_on)}</dd></div>
+      </dl>
+      {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? (item.external ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden /> {item.label}</a> : <Link key={item.label} className="ob-chip" href={item.href}>{item.label}</Link>) : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Sem telefone válido para o WhatsApp. Atualize o cadastro do cliente.</small>}</div>}
+    </section>}
     {["submitted", "in_review"].includes(application.status) && <Suspense fallback={null}><AnalysisTimeNote client={client} /></Suspense>}
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}

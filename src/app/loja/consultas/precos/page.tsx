@@ -22,8 +22,9 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
     .sort((a, b) => (order === "preco" ? a.store_cents - b.store_cents : 0) || a.name.localeCompare(b.name, "pt-BR"));
   const filtered = Boolean(term || document || group || order !== "preco");
 
-  return <div className="page-content store-list-page store-bureau store-bureau-prices">
-    <div className="page-heading"><div><p className="eyebrow">Consultas de crédito</p><h1>Tabela de preços</h1><p>Preço por item, já com a taxa da CredMaisPay. Ver a tabela não consome saldo{catalog.updatedAt ? `. Cadastro atualizado em ${formatDateTime(catalog.updatedAt)}` : ""}.</p></div><div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/consultas">Nova consulta</Link>}<Link className="button-secondary" href="/loja/consultas/historico">Histórico e extrato</Link>{storeCan(membership, "financeiro") && <Link className="button-secondary" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div></div>
+  return <div className="page-content store-list-page store-bureau store-bureau-prices ob-page lv-page">
+    <div className="ob-hello om-rise"><div><p>Consultas de crédito</p><h1>Tabela de preços</h1></div><div className="ob-acts">{storeCan(membership, "vender") && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}<Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link>{storeCan(membership, "financeiro") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div></div>
+    <p className="ob-quiet">Preço por item, já com a taxa da CredMaisPay. Ver a tabela não consome saldo{catalog.updatedAt ? `. Cadastro atualizado em ${formatDateTime(catalog.updatedAt)}` : ""}.</p>
     {catalog.loadError && <ErrorNote retry>Não foi possível consultar os itens ou as configurações de preço. Nenhum preço foi presumido.</ErrorNote>}
     {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredMaisPay.</div>}
     {!catalog.loadError && !catalog.storeEnabled && <div className="info-banner">Novas consultas estão desativadas para as lojas. O histórico continua disponível.</div>}

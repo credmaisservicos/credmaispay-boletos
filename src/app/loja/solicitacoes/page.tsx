@@ -16,6 +16,7 @@ import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil }
 import { hideCpf } from "@/lib/ui/masks";
 import { addDays } from "@/lib/ui/dates";
 import { WaitTimer } from "@/components/wait-timer";
+import { CountUp } from "@/components/operator/count-up";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -135,15 +136,18 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   ];
   const invalidRange = Boolean(from && to && from > to) || (minCents !== null && maxCents !== null && minCents > maxCents);
 
-  return <div className="page-content store-list-page is-list-first">
-    <div className="page-heading">
-      <div><p className="eyebrow">Vendas</p><h1>Solicitações</h1><p>Pesquise por nome, CPF ou protocolo. Os dados são limitados à sua loja.</p></div>
-      <div className="inline-actions">{storeCan(membership, "vender") && <a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}</div>
+  const countOf = (key: string) => filtered.filter((row) => inGroup(GROUPS.find((entry) => entry.key === key)!, row)).length;
+  const yourTurn = countOf("acao");
+  return <div className="page-content store-list-page is-list-first ob-page lv-page">
+    <div className="ob-hello om-rise">
+      <div><p>Vendas</p><h1>Solicitações</h1></div>
+      <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={15} aria-hidden /></span> Nova solicitação</Link>}</div>
     </div>
-    <nav className="pipeline-strip" aria-label="Etapas das solicitações">
-      {(["rascunhos", "andamento", "acao", "vendidas"] as const).map((key, index) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className={`pipeline-step${key === "acao" ? " is-hot" : ""}`} aria-current={group.key === key ? "true" : undefined}><small>{index + 1}</small><strong>{filtered.filter((row) => inGroup(item, row)).length}</strong><span>{item.label}</span></IntentLink>; })}
-      <div className="pipeline-side">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{filtered.filter((row) => inGroup(item, row)).length}</b></IntentLink>; })}</div>
+    <nav className="lv-funnel" aria-label="Etapas das solicitações">
+      <IntentLink href={hrefFor("acao")} className="ob-card ob-dark" aria-current={group.key === "acao" ? "true" : undefined}><div className="ob-head"><h2>Sua vez</h2>{yourTurn > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={yourTurn} /></strong><p className="ob-quiet">{yourTurn ? "Aprovadas para vender ou com pedido de informação" : "Nada esperando por você agora"}</p></IntentLink>
+      {(["andamento", "vendidas", "rascunhos"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-card" aria-current={group.key === key ? "true" : undefined}><div className="ob-head"><h2>{item.label}</h2></div><strong className="lv-num">{countOf(key)}</strong></IntentLink>; })}
     </nav>
+    <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>
     <section className="panel">
       <form method="get" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="store-search">Buscar solicitação<input id="store-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
@@ -185,7 +189,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
           const action = !canSell ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver solicitação" } : status === "expired"
             ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
             : row.status === "rejected" || row.status === "cancelled"
-            ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova proposta" }
+            ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}`, label: "Refazer com ajustes" }
             : row.status === "needs_information"
             ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
             : row.status === "draft"
