@@ -7,6 +7,8 @@ import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
 import { findGuide, START_HERE } from "@/lib/store/tutorial";
 import { EmptyGuide } from "@/components/store/empty-guide";
+import { RestartTourButton } from "@/components/store/store-tour";
+import { InstallApp } from "@/app/cliente/install-app";
 
 export default async function StoreHelpPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const term = String((await searchParams).q ?? "").trim().slice(0, 80);
@@ -57,7 +59,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
   ].filter(item => !item.need || storeCan(membership, item.need));
   return <div className="page-content ob-page ls-help">
-    <header className="ob-hello om-rise"><div><p>Ajuda · Loja</p><h1>Central de ajuda</h1><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Ajuda · Loja</p><h1>Central de ajuda</h1><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link></div></header>
     <div className="ls-help-top">
       <section className="ob-card ob-dark ls-help-hero om-rise" aria-label="Buscar na ajuda">
         <h2>Qual é a sua dúvida?</h2>
@@ -75,6 +77,8 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
         <Link className="ob-chip" href="/loja/tutorial">Ver todos os guias</Link>
       </section>
     </div>
+    {/* Shows only when the browser offers installation (or on iPhone, with the steps); hidden once installed. */}
+    <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador, como um aplicativo." />
     {term && found.length === 0 && <section className="ob-card"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay." guide="central-de-ajuda"><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
     <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Loja" title="Como funciona" intro="Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />
   </div>;

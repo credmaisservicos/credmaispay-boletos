@@ -310,3 +310,11 @@
   .store-shell .data-table.store-cards td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
   .store-shell .data-table.store-cards td[data-label]:last-child { display: block; }
 }
+
+/* Bureau consultation (store mode): numbered steps over the one form; the current step carries the ink. */
+.store-shell .bureau-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.store-shell .bureau-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 13px; font-weight: 650; }
+.store-shell .bureau-steps li > span[aria-hidden] { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; }
+.store-shell .bureau-steps li.is-done { color: var(--ink); }
+.store-shell .bureau-steps li.is-done > span[aria-hidden] { background: var(--ink); color: var(--surface); }
+.store-shell .bureau-steps li[aria-current="step"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }

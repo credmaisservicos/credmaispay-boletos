@@ -10,7 +10,7 @@ import { maskPhone } from "@/lib/ui/masks";
 type Pending = { factorId: string; challengeId: string; channel: MessageChannel };
 
 /** Two-step code by message: a phone factor whose code arrives by WhatsApp or e-mail, chosen at each sign-in. */
-export function MessageFactorSettings({ initialFactor }: { initialFactor: { id: string; createdAt: string; phone?: string } | null }) {
+export function MessageFactorSettings({ initialFactor, guided = false }: { initialFactor: { id: string; createdAt: string; phone?: string } | null; guided?: boolean }) {
   const router = useRouter();
   const [verified, setVerified] = useState(initialFactor);
   const [open, setOpen] = useState(false);
@@ -73,9 +73,19 @@ export function MessageFactorSettings({ initialFactor }: { initialFactor: { id: 
     {(["whatsapp", "email"] as const).map((value) => <button key={value} type="button" className="filter-chip" aria-pressed={channel === value} onClick={() => setChannel(value)}>{value === "whatsapp" ? "WhatsApp" : "E-mail"}</button>)}
   </div>;
 
-  return <section className="detail-card">
+  const channelField = <div className="form-field"><span className="form-microcopy">Receber o primeiro código por</span>{channelPicker}</div>;
+  // Guided setup (store account page): 1 choose WhatsApp or e-mail, 2 receive the code, 3 confirm. Same flow, only the steps are shown.
+  const step = pending ? 3 : open ? 1 : 0;
+  const steps = ["Escolha WhatsApp ou e-mail e informe o celular", "Receba o código de 6 dígitos", "Digite o código para confirmar"];
+
+  return <section className="detail-card" id="codigo-mensagem">
     <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>Código por WhatsApp ou e-mail</h2><p>Outra forma de verificação em duas etapas: na entrada, você escolhe receber o código de 6 dígitos no WhatsApp ou no e-mail da conta.</p></div></div>
-    {message && <p className={message.tone === "error" ? "form-error" : "info-banner"} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
+    {guided && !verified && <ol className="mf-steps" aria-label="Passos para ativar">{steps.map((label, index) => {
+      const number = index + 1;
+      const state = step > number ? "done" : step === number ? "current" : "todo";
+      return <li key={label} className={`is-${state}`} aria-current={state === "current" ? "step" : undefined}><b aria-hidden>{state === "done" ? "✓" : number}</b>{label}<span className="screen-reader-only">{state === "done" ? " (feito)" : state === "current" ? " (passo atual)" : ""}</span></li>;
+    })}</ol>}
+    {message &&<p className={message.tone === "error" ? "form-error" : "info-banner"} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
     {verified ? <div className="decision-form">
         <p className="sale-complete-note !m-0"><MessageCircle size={16} /> Ativo desde {new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(verified.createdAt))}{verified.phone ? ` · celular final ${verified.phone.slice(-4)}` : ""}.</p>
         <button className="button-secondary button-danger" type="button" onClick={remove} disabled={busy}>Desativar</button>
@@ -86,8 +96,9 @@ export function MessageFactorSettings({ initialFactor }: { initialFactor: { id: 
         <div className="inline-actions"><button className="button-primary" type="submit" disabled={busy}>{busy ? "Confirmando…" : "Confirmar e ativar"}</button><button className="button-secondary" type="button" onClick={() => setPending(null)} disabled={busy}>Cancelar</button></div>
       </form>
       : open ? <form className="decision-form" onSubmit={start}>
+        {guided && channelField}
         <div className="form-field"><label htmlFor="message-phone">Celular com DDD</label><input id="message-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="(11) 90000-0000" onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} /></div>
-        <div className="form-field"><span className="form-microcopy">Receber o primeiro código por</span>{channelPicker}</div>
+        {!guided && channelField}
         <div className="inline-actions"><button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar código"}</button><button className="button-secondary" type="button" onClick={() => setOpen(false)} disabled={busy}>Cancelar</button></div>
       </form>
       : <div className="decision-form"><p className="status-explainer !m-0">Desativado.</p><button className="button-primary" type="button" onClick={() => setOpen(true)}>Ativar código por mensagem</button></div>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
+import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { ArrowLeft, Camera, ImagePlus, LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
 import { saveCatalogProduct, type ProductFormState } from "@/app/actions/products";
 import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -124,7 +125,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
         <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
         <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
-        {!isService && <div className="form-field"><label htmlFor="p-barcode">Código de barras</label><input id="p-barcode" name="barcode" inputMode="numeric" maxLength={40} pattern="[0-9A-Za-z\-]{4,40}" defaultValue={product?.barcode ?? ""} /></div>}
+        {!isService && <div className="form-field"><label htmlFor="p-barcode">Código de barras</label><input id="p-barcode" name="barcode" inputMode="numeric" maxLength={40} pattern="[0-9A-Za-z\-]{4,40}" defaultValue={product?.barcode ?? ""} /><BarcodeScanButton target="p-barcode" className="ob-btn pf-scan" /></div>}
         <div className="form-field form-field-wide"><label htmlFor="p-description">Descrição (opcional)</label><textarea id="p-description" name="description" rows={3} maxLength={2000} defaultValue={product?.description ?? ""} /></div>
       </div>
     </section>

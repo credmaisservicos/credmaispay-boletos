@@ -25,9 +25,18 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const total = selected.reduce((sum, item) => sum + item.store_cents, 0);
   const short = !operator && total > balanceCents;
   const needsCep = selected.some((item) => item.requires_cep);
+  // Store only: visual steps over the same single form (nothing changes in what is sent).
+  const documentReady = (type === "cpf" ? raw.length === 11 : raw.length === 14) && (!needsCep || cep.replace(/\D/g, "").length === 8);
+  const steps = [
+    { label: "Documento e finalidade", done: documentReady },
+    { label: "Itens", done: selected.length > 0 },
+    { label: "Confirmação (LGPD)", done: consent },
+  ];
+  const currentStep = steps.findIndex((step) => !step.done);
 
   return <form action={operator ? runOperatorFreeConsultation : runStoreConsultation} className="bureau-consult-form">
     {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
+    {!operator && <ol className="bureau-steps" aria-label="Etapas da consulta">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : undefined} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden>{index + 1}</span>{step.label}{step.done && <span className="screen-reader-only"> (concluída)</span>}</li>)}</ol>}
     <div className="bureau-main">
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="form-field"><label htmlFor="bureau-document">CPF ou CNPJ</label>

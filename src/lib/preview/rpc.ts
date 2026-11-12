@@ -121,7 +121,8 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       return (filter === "arquivados" ? Boolean(row.archived_at) : !row.archived_at || row.open) && matchesSegment
         && (!query || String(row.full_name).toLocaleLowerCase("pt-BR").includes(query) || (digits.length >= 3 && [row.cpf, row.phone].some((value) => String(value).replace(/\D/g, "").includes(digits))))
         && (!hood || String(row.neighborhood ?? "").trim().toLocaleLowerCase("pt-BR") === hood)
-        && (args.p_min_spent_cents == null || row.spent_cents >= Number(args.p_min_spent_cents));
+        && (args.p_min_spent_cents == null || row.spent_cents >= Number(args.p_min_spent_cents))
+        && (!args.p_tag || mine("store_customer_tags").some((item) => item.customer_id === row.id && (item.tags as string[]).some((name) => name.toLowerCase() === args.p_tag)));
     }).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR"));
     return { data: rows.slice((page - 1) * size, page * size).map((row) => ({ ...row, total_count: rows.length })) };
   }

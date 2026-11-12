@@ -142,7 +142,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Abra Simular parcelas no menu Vendas.",
           "Escolha o Produto (opcional) ou informe o Valor da venda, a Entrada e a Frequência.",
           "Veja Condições e Parcelas possíveis.",
-          "Toque em Usar para abrir uma solicitação já preenchida, ou em Mandar ao cliente para enviar pelo WhatsApp.",
+          "Toque em Usar para abrir uma solicitação já preenchida, ou em Enviar ao cliente pelo WhatsApp para mandar a opção escolhida.",
         ],
         notes: [
           "É uma estimativa com as condições atuais da loja. A CredMaisPay pode aprovar condições diferentes.",

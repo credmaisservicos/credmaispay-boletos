@@ -15,3 +15,5 @@
 @media (max-width: 1000px) { .pf-form { grid-template-columns: minmax(0, 1fr); } .pf-aside { position: static; } }
 .pf-mobile-save { display: none; }
 @media (max-width: 850px) { .pf-mobile-save { display: flex; } .pf-aside .pf-save { display: none; } }
+/* "Ler código" sits under its field. */
+.pf-scan { justify-self: start; align-self: flex-start; width: auto; min-height: 44px; margin-top: 6px; }

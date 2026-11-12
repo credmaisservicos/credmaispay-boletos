@@ -3,6 +3,7 @@ import { csvDateTime, csvResponse } from "@/lib/csv";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCpf } from "@/lib/ui/labels";
 import { storeCan } from "@/lib/store/permissions";
+import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 
 /** The store's customers as CSV (session + RLS). Full CPF and contacts: owner or manager only (sells and sees finance). */
 export async function GET(request: Request) {
@@ -19,10 +20,11 @@ export async function GET(request: Request) {
   const neighborhood = (search.get("bairro") ?? "").trim().toLocaleLowerCase("pt-BR").slice(0, 100);
   const valor = search.get("valor") ?? "";
   const minSpentCents = /^\d{1,9}([.,]\d{1,2})?$/.test(valor) ? Math.round(Number(valor.replace(",", ".")) * 100) : null;
+  const tag = normalizeCustomerTag(search.get("etiqueta") ?? "") ?? "";
   {
     const ids: string[] = [];
     for (let page = 1; page <= 100; page += 1) {
-      const { data: list, error: listError } = await context.client.rpc("store_customer_list", { p_store_id: storeId, p_query: rawQuery, p_filter: filter, p_neighborhood: neighborhood, p_min_spent_cents: minSpentCents, p_page: page, p_page_size: 200 });
+      const { data: list, error: listError } = await context.client.rpc("store_customer_list", { p_store_id: storeId, p_query: rawQuery, p_filter: filter, p_neighborhood: neighborhood, p_min_spent_cents: minSpentCents, p_page: page, p_page_size: 200, p_tag: tag });
       if (listError) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
       ids.push(...((list ?? []) as { id: string }[]).map((row) => row.id));
       if ((list ?? []).length < 200) break;

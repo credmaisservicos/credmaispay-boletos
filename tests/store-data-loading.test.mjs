@@ -65,7 +65,9 @@ function applicationPage(result = applications(), { onLoad, onMembers, onPhone, 
   const page = loadPage("../src/app/loja/solicitacoes/page.tsx", {
     "@/lib/store/context": { requireStore: async () => ({ client: {
       rpc: async () => { await onMembers?.(); return { data: [{ user_id: "other-user", email: "outro@example.test" }] }; },
-      from: () => ({ select() { return this; }, like() { return this; }, async limit() { await onPhone?.(); return { data: [{ id: "customer-0" }] }; } }),
+      from: (table) => table === "store_saved_filters"
+        ? { select() { return this; }, eq() { return this; }, order() { return this; }, async limit() { return { data: [], error: null }; } }
+        : { select() { return this; }, like() { return this; }, async limit() { await onPhone?.(); return { data: [{ id: "customer-0" }] }; } },
     }, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }) },
     "@/lib/queries/applications": {
       loadApplicationRows: async () => { await onLoad?.(); return result; },

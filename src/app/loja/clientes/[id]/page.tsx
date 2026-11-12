@@ -6,11 +6,12 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound } from "lucide-react";
+import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
 import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
-import { addStoreCustomerNote, saveStoreCustomerTags } from "@/app/actions/wave2";
+import { addStoreCustomerNote, updateStoreCustomerTag } from "@/app/actions/wave2";
+import { MAX_CUSTOMER_TAGS } from "@/lib/store/customer-tags";
 import { CustomerFile } from "@/components/customer-file";
 import { StoreToast } from "@/components/store/store-toast";
 import { requireStore } from "@/lib/store/context";
@@ -35,6 +36,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
   ]);
   const phone = customer.phone.replace(/\D/g, "");
+  const tags: string[] = tagRow?.tags ?? [];
 
   const firstName = customer.full_name.split(" ")[0];
   const canSell = storeCan(membership, "vender");
@@ -56,7 +58,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "resumo" ? `/loja/clientes/${customer.id}` : `/loja/clientes/${customer.id}?aba=${key}`} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
-    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
+    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
     {tab === "resumo" && <>
     <section className="ob-card cf-contact" aria-labelledby="customer-contact">
       <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <><strong className="cf-contact-number">{maskPhone(phone)}</strong><p className="cf-contact-message"><MessageCircle size={14} aria-hidden /> “{greeting}”</p></> : <p className="ob-quiet">Sem celular válido no cadastro. Atualize pelo menu Ações para usar o WhatsApp e a ligação.</p>}</div>
@@ -77,16 +79,19 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       </div>
     </section>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
-    <section className="ob-card">
-        <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
-        {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
-        <ModalAction label="Editar etiquetas" title="Editar etiquetas e contato">
-        <form action={saveStoreCustomerTags} className="decision-form">
-          <input type="hidden" name="customer_id" value={customer.id} />
-          <div className="form-field"><label htmlFor="store-tags">Etiquetas (separe por vírgula)</label><input id="store-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} /></div>
-          <label className="cancel-confirm"><input type="checkbox" name="favorite" value="yes" defaultChecked={Boolean(tagRow?.favorite)} /> Cliente favorito</label>
-          <button className="button-secondary" type="submit">Salvar</button>
-        </form></ModalAction>
+    <section className="ob-card" id="etiquetas">
+        <div className="ob-head"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><button className="ob-chip" type="submit" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</button></form>}</div>
+        <p>Agrupe seus clientes (ex.: vip, indicação, ótica infantil). Cada etiqueta vira um filtro na lista de clientes. Até {MAX_CUSTOMER_TAGS} por cliente.</p>
+        {tags.length > 0 ? <ul className="cf-tag-list" aria-label="Etiquetas do cliente">{tags.map((tag: string) => <li key={tag} className="cf-tag">
+          <Link href={`/loja/clientes?etiqueta=${encodeURIComponent(tag)}`} aria-label={`Ver clientes com a etiqueta ${tag}`}>{tag}</Link>
+          {canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value="remove" /><input type="hidden" name="tag" value={tag} /><button type="submit" className="cf-tag-x" aria-label={`Remover etiqueta ${tag}`} title="Remover"><X size={14} aria-hidden /></button></form>}
+        </li>)}</ul> : <p className="ob-quiet">Nenhuma etiqueta ainda.</p>}
+        {canManage && tags.length < MAX_CUSTOMER_TAGS && <form action={updateStoreCustomerTag} className="target-form mt-2">
+          <input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value="add" />
+          <label className="screen-reader-only" htmlFor="store-tag-new">Nova etiqueta</label>
+          <input id="store-tag-new" name="tag" required maxLength={24} placeholder="Nova etiqueta" autoComplete="off" />
+          <button className="button-secondary" type="submit">Adicionar</button>
+        </form>}
     </section>
     </>}
     {tab === "compras" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="compras" />}

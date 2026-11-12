@@ -12,7 +12,7 @@ const getSnapshot = () => parseTheme(document.documentElement.dataset.themePrefe
 const getServerSnapshot = () => "light" as const;
 
 /** An explicit, accessible appearance choice, shared across all app areas. */
-export function ThemeToggle({ className = "button-secondary" }: { className?: string }) {
+export function ThemeToggle({ className = "button-secondary", systemLabel }: { className?: string; /** Store panel calls the system option "Automático". */ systemLabel?: string }) {
   const preference = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const Icon = preference === "dark" ? Moon : preference === "contrast" ? Contrast : preference === "light" ? Sun : Monitor;
   return <label className={`theme-picker ${className}`}>
@@ -24,7 +24,7 @@ export function ThemeToggle({ className = "button-secondary" }: { className?: st
       try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* The choice still applies when storage is blocked. */ }
       window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
     }}>
-      {THEME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      {THEME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.value === "system" && systemLabel ? systemLabel : option.label}</option>)}
     </select>
   </label>;
 }

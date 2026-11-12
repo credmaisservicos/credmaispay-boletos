@@ -8,6 +8,7 @@ import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
 import { Boxes } from "lucide-react";
 import "./estoque.css";
+import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { CountUp } from "@/components/operator/count-up";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
@@ -40,8 +41,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     return query;
   };
   const [{ data: productRows, error }, { data: variantRows, error: variantError }, initial] = await Promise.all([
-    client.from("store_products").select("id, name, unit, stock_qty, min_stock, active").eq("track_stock", true).order("name").limit(500),
-    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, stock_qty, active").order("created_at").order("id").range(from, to)),
+    client.from("store_products").select("id, name, unit, stock_qty, min_stock, active, sku, barcode").eq("track_stock", true).order("name").limit(500),
+    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, stock_qty, active, sku").order("created_at").order("id").range(from, to)),
     buildMovements(page),
   ]);
   let { data: movements, count: movementCount, error: movementError } = initial;
@@ -115,10 +116,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             {products.filter((product) => product.active).map((product) => {
               const list = activeVariants(product.id);
               return list.length
-                ? <optgroup key={product.id} label={product.name}>{list.map((variant) => <option key={variant.id} value={`${product.id}:${variant.id}`}>{product.name} · {variantLabel(variant.attributes ?? {})} (estoque {variant.stock_qty})</option>)}</optgroup>
-                : <option key={product.id} value={product.id}>{product.name} (estoque {product.stock_qty})</option>;
+                ? <optgroup key={product.id} label={product.name}>{list.map((variant) => <option key={variant.id} value={`${product.id}:${variant.id}`} data-codes={JSON.stringify([variant.sku].filter(Boolean))}>{product.name} · {variantLabel(variant.attributes ?? {})} (estoque {variant.stock_qty})</option>)}</optgroup>
+                : <option key={product.id} value={product.id} data-codes={JSON.stringify([product.sku, product.barcode].filter(Boolean))}>{product.name} (estoque {product.stock_qty})</option>;
             })}
-          </select><small id="stock-selection-hint">Em produtos com variações, escolha o tamanho ou cor que deseja movimentar. Nenhuma variação é escolhida automaticamente.</small></div>
+          </select><BarcodeScanButton target="s-item" className="ob-btn sk-scan" /><small id="stock-selection-hint">Em produtos com variações, escolha o tamanho ou cor que deseja movimentar. Nenhuma variação é escolhida automaticamente.</small></div>
           <div className="form-field"><label htmlFor="s-reason">Motivo</label><select id="s-reason" name="reason" defaultValue="entrada">
             <option value="entrada">Entrada (compra / reposição)</option><option value="devolucao">Devolução do cliente</option>
             <option value="ajuste_mais">Ajuste: somar (contagem)</option><option value="ajuste_menos">Ajuste: tirar (contagem)</option><option value="perda">Perda / avaria / furto</option>

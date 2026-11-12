@@ -8,6 +8,7 @@ import { customerRpc, customerToken } from "@/lib/customer/session";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
+import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
@@ -43,12 +44,17 @@ export async function addStoreCustomerNote(formData: FormData) {
   redirect(flag(back, "nota=1"));
 }
 
-export async function saveStoreCustomerTags(formData: FormData) {
+/** Adds or removes one tag, or marks the favorite. The database function checks the permission, the store of the customer and the 8-tag limit. */
+export async function updateStoreCustomerTag(formData: FormData) {
   const context = await store();
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!customerId.success) redirect("/loja/clientes");
   const back = `/loja/clientes/${customerId.data}`;
-  const { error } = await context.client.from("store_customer_tags").upsert({ store_id: context.membership!.store_id, customer_id: customerId.data, tags: tagsOf(field(formData, "tags")), favorite: field(formData, "favorite") === "yes", updated_at: new Date().toISOString() });
+  if (!storeCan(context.membership!, "vender") || !storeCan(context.membership!, "clientes")) redirect(flag(back, "erro=etiquetas-permissao"));
+  const action = field(formData, "action");
+  const tag = action === "add" ? normalizeCustomerTag(field(formData, "tag")) : field(formData, "tag");
+  if (!["add", "remove", "favorite", "unfavorite"].includes(action) || (["add", "remove"].includes(action) && !tag)) redirect(flag(back, "erro=etiquetas"));
+  const { error } = await context.client.rpc("store_customer_tag", { p_customer_id: customerId.data, p_action: action, p_tag: tag || undefined });
   if (error) redirect(flag(back, "erro=etiquetas"));
   revalidatePath(back);
   redirect(flag(back, "etiquetas=1"));

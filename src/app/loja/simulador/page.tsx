@@ -18,7 +18,7 @@ export default async function StoreSimulatorPage({ searchParams }: { searchParam
   const ready = !settingsError && !feesError && !limitError && rates && Object.values(rates).every(rate => Number.isSafeInteger(rate) && rate >= 0 && rate <= 10000)
     && Number.isSafeInteger(commission) && commission >= 0 && commission <= 10000 && Number.isSafeInteger(maximum) && maximum >= 1 && maximum <= 48;
   const customerId = typeof params.cliente === "string" && /^[0-9a-f-]{36}$/i.test(params.cliente) ? params.cliente : undefined;
-  // Phone of the customer being served (RLS limits it to this store), so "Mandar ao cliente" opens their chat.
+  // Phone of the customer being served (RLS limits it to this store), so "Enviar ao cliente" opens their chat.
   const { data: customer } = customerId ? await client.from("customers").select("phone").eq("id", customerId).eq("store_id", storeId).maybeSingle() : { data: null };
   const fromUrl = (value?: string) => typeof value === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(value) ? Number(value).toFixed(2).replace(".", ",") : undefined;
   return <div className="page-content store-list-page store-complete store-simulator ob-page lv-page">

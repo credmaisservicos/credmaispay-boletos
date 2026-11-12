@@ -18,10 +18,13 @@ import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { hideCpf, hidePhone } from "@/lib/ui/masks";
+import { normalizeCustomerTag } from "@/lib/store/customer-tags";
+import { StoreSavedFilters } from "@/components/store/saved-filters";
+import { StoreToast } from "@/components/store/store-toast";
 
 
-export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string }> }) {
-  const { client, storeId, storeName, membership } = await requireStore();
+export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string }> }) {
+  const { client, storeId, storeName, membership, user } = await requireStore();
   const canSell = storeCan(membership, "vender");
   const canManage = canSell && storeCan(membership, "clientes");
   const canExport = canManage && storeCan(membership, "financeiro");
@@ -36,12 +39,16 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const birthday = filter === "aniversario" || filter === "aniversario_hoje";
   const PAGE = 50;
   type CustomerRow = { id: string; full_name: string; cpf: string; phone: string; neighborhood: string | null; city: string | null; created_at: string; birth_date: string | null; purchase_count: number; spent_cents: number; is_late: boolean; last_status: string | null; last_at: string | null; application_count: number; total_count: number };
-  const listArgs = { p_store_id: storeId, p_query: rawQuery, p_neighborhood: bairro, p_min_spent_cents: minSpentCents };
+  const tag = normalizeCustomerTag(params.etiqueta ?? "") ?? "";
+  const listArgs = { p_store_id: storeId, p_query: rawQuery, p_neighborhood: bairro, p_min_spent_cents: minSpentCents, p_tag: tag };
   const requestedPage = storeListPage(params.pagina);
-  const [initial, { data: lateList }, { data: hoods }] = await Promise.all([
+  const [initial, { data: lateList }, { data: hoods }, { data: tagRows }, { data: savedViews, error: savedViewsError }] = await Promise.all([
     client.rpc("store_customer_list", { ...listArgs, p_filter: filter, p_page: requestedPage, p_page_size: PAGE }),
     client.rpc("store_customer_list", { ...listArgs, p_filter: "atraso", p_page: 1, p_page_size: 1 }),
     client.rpc("store_customer_neighborhoods", { p_store_id: storeId }),
+    // shortcut: tag chips come from the first 2,000 tagged customers; move to a distinct-tags RPC if a store passes that.
+    client.from("store_customer_tags").select("tags").eq("store_id", storeId).limit(2000),
+    client.from("store_saved_filters").select("id, name, query").eq("user_id", user.id).eq("store_id", storeId).eq("scope", "clientes").order("created_at", { ascending: false }).limit(12),
   ]);
   let { data: list, error } = initial;
   let actualPage = requestedPage;
@@ -59,7 +66,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const neighborhoods = ((hoods ?? []) as { neighborhood: string }[]).map((row) => row.neighborhood);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const page = Math.min(pages, actualPage);
-  const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
+  const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
 
   const segments = [
     { key: "", label: "Todos os clientes" }, { key: "recorrentes", label: "Recorrentes" },
@@ -72,24 +79,30 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     ...(filter ? [{ label: segments.find((item) => item.key === filter)!.label, href: link({ filtro: "" }) }] : []),
     ...(bairro ? [{ label: `Bairro: ${bairro}`, href: link({ bairro: "" }) }] : []),
     ...(minSpentCents !== null ? [{ label: `Compras a partir de ${formatCents(minSpentCents)}`, href: link({ valor: "" }) }] : []),
+    ...(tag ? [{ label: `Etiqueta: ${tag}`, href: link({ etiqueta: "" }) }] : []),
   ];
+  const storeTags = [...new Set([...((tagRows ?? []) as { tags: string[] }[]).flatMap((row) => row.tags), ...(tag ? [tag] : [])])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const filtered = Boolean(rawQuery || filter || bairro || minSpentCents !== null || tag);
   /** Avatar tone by situation: late (red), bought before (ink), no purchase yet (grey). */
   const situation = (customer: CustomerRow) => customer.is_late ? { key: "late", label: "parcela em atraso" } : Number(customer.purchase_count) > 0 ? { key: "ok", label: "em dia" } : { key: "new", label: "sem compras" };
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
+    <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
     <header className="ob-hello om-rise"><div><p>Vendas · Carteira</p><h1>Clientes</h1><p className="cl-sub">Quem compra na {storeName}: contato, compras, atraso e o próximo pedido a um toque.</p></div>
       <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{(canExport || canManage) && <ActionMenu label="Exportar" title="Exportar clientes">{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`}><Download size={16} aria-hidden /> Planilha CSV (com a busca e os filtros aplicados)</a>}{canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Modelo vazio para importar</a>}</ActionMenu>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
     <PullRefresh />
     <div className="cl-layout">
     <aside className="cl-rail om-stagger" aria-label="Resumo e grupos">
-      <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>
+      <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null || tag ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>
       <Link className="ob-card om-lift" href={link({ filtro: "atraso", pagina: "" })}><div className="ob-head"><h2>Com parcela em atraso</h2></div><div className="ob-kpi"><div><strong className={`ob-big${lateCount > 0 ? " cl-bad" : ""}`}><CountUp value={lateCount} /></strong><small>{lateCount > 0 ? "vale um contato hoje" : "ninguém em atraso"}</small></div></div></Link>
       <Link className="ob-card om-lift" href={link({ filtro: "aniversario_hoje", pagina: "" })}><div className="ob-head"><h2>Aniversário hoje</h2><span className="ob-arrow" aria-hidden><Cake size={15} /></span></div><p className="ob-quiet">Abra a lista e mande um parabéns pelo WhatsApp, com mensagem pronta.</p></Link>
       <nav className="ob-card cl-groups" aria-label="Grupos de clientes"><h2>Grupos</h2><div className="ob-chips">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</div></nav>
+      <nav className="ob-card cl-groups" aria-label="Etiquetas de clientes"><h2>Etiquetas</h2>{storeTags.length ? <div className="ob-chips">{storeTags.map((name) => <Link key={name} href={link({ etiqueta: tag === name ? "" : name, pagina: "" })} className="ob-chip" aria-current={tag === name ? "true" : undefined}>{name}</Link>)}</div> : <p className="ob-quiet">Abra a ficha de um cliente e adicione etiquetas (ex.: vip, indicação) para montar seus grupos.</p>}</nav>
     </aside>
     <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
       <form method="get" className="cl-search" role="search">
         {filter && <input type="hidden" name="filtro" value={filter} />}
+        {tag && <input type="hidden" name="etiqueta" value={tag} />}
         <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" aria-describedby="customer-search-hint" /><span id="customer-search-hint" className="screen-reader-only">A lista atualiza enquanto você digita.</span><button className="ob-chip is-on" type="submit">Buscar</button></label>
         <details className="cl-more" open={Boolean(bairro || minSpentCents !== null)}><summary className="ob-chip">Bairro e valor das compras</summary><div className="store-filter-grid">
           <label className="store-filter-field" htmlFor="customer-neighborhood">Bairro<select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
@@ -98,12 +111,14 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         </div></details>
       </form>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/clientes" />
+      {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
+      <StoreSavedFilters scope="clientes" current={link({ pagina: "" }).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {filter === "lembretes" && <p className="status-explainer">Clientes com lembrete aberto nas notas (“Lembrar em”). Abra o cliente e marque como feito depois do contato.</p>}
       {(birthday || params.filtro === "inativos") && <p className="status-explainer">{birthday ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
       {actionStatesError && <ErrorNote retry>Não foi possível consultar as ações disponíveis para alguns cadastros.</ErrorNote>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes. Tente novamente.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={total} />}
-      {!error && rows.length === 0 && (rawQuery || filter || bairro || minSpentCents !== null
+      {!error && rows.length === 0 && (filtered
         ? <EmptyGuide title="Nenhum cliente neste filtro" text="A busca e os filtros não encontraram ninguém. Confira a grafia, use só o CPF ou volte para a lista completa." guide="lista-de-clientes"><Link href="/loja/clientes" className="ob-btn is-dark">Limpar filtros</Link></EmptyGuide>
         : <EmptyGuide title="Importe sua base de clientes" text="Traga a planilha que você já usa: cada cliente aparece nesta lista com compras, saldo, atraso e atalhos de WhatsApp e ligação." guide="cadastrar-cliente" steps={[
           { label: "Cadastre o primeiro cliente", hint: "Nome, CPF e celular bastam para começar", href: canSell ? "/loja/clientes/novo" : undefined },

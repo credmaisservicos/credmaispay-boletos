@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
+import { MAX_STORE_LOGO_BYTES, sniffStoreLogo } from "@/lib/store/store-logo";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -155,4 +156,49 @@ export async function saveStoreWhatsapp(formData: FormData) {
   if (error) redirect("/loja/perfil?erro=whatsapp");
   revalidatePath("/loja/perfil");
   redirect("/loja/perfil?whatsapp=1");
+}
+
+/**
+ * Store admin uploads the store logo (PNG, JPEG or WebP by magic bytes, up to 2 MB) with the session:
+ * the store-logos policies accept only the admin, only in the folder of the current store. Each upload
+ * gets a new name so caches never show the old logo; the previous file is removed after the switch.
+ */
+export async function saveStoreLogo(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+  const file = formData.get("logo");
+  if (!(file instanceof File) || file.size < 1) redirect("/loja/perfil?erro=logo#logo");
+  if (file.size > MAX_STORE_LOGO_BYTES) redirect("/loja/perfil?erro=logo-tamanho#logo");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffStoreLogo(bytes);
+  if (!kind) redirect("/loja/perfil?erro=logo-tipo#logo");
+
+  const path = `${context.membership.store_id}/logo-${Date.now()}.${kind.ext}`;
+  const bucket = context.client.storage.from("store-logos");
+  const { error: uploadError } = await bucket.upload(path, bytes, { contentType: kind.mime, upsert: false, cacheControl: "31536000" });
+  if (uploadError) redirect("/loja/perfil?erro=logo#logo");
+  const { data: previous, error } = await context.client.rpc("set_store_logo", { p_path: path });
+  if (error) { await bucket.remove([path]); redirect("/loja/perfil?erro=logo#logo"); }
+  if (previous && previous !== path) await bucket.remove([previous]);
+
+  revalidatePath("/loja/perfil");
+  redirect("/loja/perfil?logo=1#logo");
+}
+
+/** Ends every other session of the signed-in store member (other phones and computers); this one stays signed in. */
+export async function signOutOtherStoreDevices() {
+  const context = await store();
+  const { error } = await context.client.auth.signOut({ scope: "others" });
+  redirect(error ? "/loja/conta?sessoes=erro" : "/loja/conta?sessoes=1");
+}
+
+export async function removeStoreLogo() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+  const { data: previous, error } = await context.client.rpc("set_store_logo", { p_path: null });
+  if (error) redirect("/loja/perfil?erro=logo#logo");
+  if (previous) await context.client.storage.from("store-logos").remove([previous]);
+
+  revalidatePath("/loja/perfil");
+  redirect("/loja/perfil?logo=removido#logo");
 }

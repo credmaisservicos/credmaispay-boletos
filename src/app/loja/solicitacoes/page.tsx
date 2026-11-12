@@ -20,6 +20,8 @@ import { hideCpf } from "@/lib/ui/masks";
 import { addDays } from "@/lib/ui/dates";
 import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
+import { StoreSavedFilters } from "@/components/store/saved-filters";
+import { StoreToast } from "@/components/store/store-toast";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -42,7 +44,7 @@ function waitedFor(iso: string) {
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
@@ -53,12 +55,13 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     ?? (typeof params.filtro === "string" && Object.hasOwn(APPLICATION_STATUS_LABELS, params.filtro) ? { key: params.filtro, label: APPLICATION_STATUS_LABELS[params.filtro], statuses: [params.filtro] } : GROUPS[0]);
 
   const resultPromise = loadApplicationRows(client, { storeId, limit: 5000, managementState: group.key === "arquivadas" ? "archived" : group.key === "descartados" ? "discarded" : "active", ascending: false, search: digits.length >= 8 ? "" : rawQuery });
-  const [result, { data: phoneMatches }, { data: members }, validUntil] = await Promise.all([
+  const [result, { data: phoneMatches }, { data: members }, validUntil, { data: savedViews, error: savedViewsError }] = await Promise.all([
     resultPromise,
     // Phone search (8+ digits): customers whose phone contains the digits typed.
     digits.length >= 8 ? client.from("customers").select("id").like("phone", `%${digits.slice(-8)}%`).limit(200) : { data: [] as { id: string }[] },
     membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : { data: [] },
     resultPromise.then((result) => loadApprovalValidity(client, result.rows.filter((row) => row.status === "approved").map((row) => row.id))),
+    client.from("store_saved_filters").select("id, name, query").eq("user_id", user.id).eq("store_id", storeId).eq("scope", "solicitacoes").order("created_at", { ascending: false }).limit(12),
   ]);
   const phoneIds = new Set((phoneMatches ?? []).map((row) => row.id));
   const memberList = (members ?? []) as { user_id: string; email: string }[];
@@ -167,6 +170,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const previewAction = preview ? actionFor(preview) : null;
   const previewNext = preview && previewAction && !preview.discarded_at && !["Abrir", "Ver solicitação"].includes(previewAction.label) ? previewAction : null;
   return <div className="page-content store-list-page is-list-first ob-page lv-page">
+    <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
     <div className="ob-hello">
       <div><p>{yourTurn ? `${yourTurn} na sua vez` : "Nada na sua vez"} · {waitingCount ? `${waitingCount} cliente(s) esperando na loja` : "ninguém esperando na loja"}</p><h1>Solicitações</h1></div>
       <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link>}</div>
@@ -196,6 +200,8 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         </details>
       </form>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/solicitacoes" />
+      {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
+      <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
       <FilterChips active={group.key} items={GROUPS.filter((item) => CHIPS.includes(item.key)).map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),

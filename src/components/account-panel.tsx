@@ -9,7 +9,7 @@ import { vapidPublicKey } from "@/lib/push/send";
 const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" };
 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
-export function AccountPanel({ email, role, storeName, since, factor = null, phoneFactor = null }: { email: string; role: string; storeName?: string; since?: string; factor?: { id: string; createdAt: string } | null; phoneFactor?: { id: string; createdAt: string; phone?: string } | null }) {
+export function AccountPanel({ email, role, storeName, since, factor = null, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; factor?: { id: string; createdAt: string } | null; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
   const pushKey = vapidPublicKey();
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Minha conta</p><h1>{email}</h1><p>{ROLE_LABELS[role] ?? role}{storeName ? ` · ${storeName}` : ""}</p></div></div>
@@ -29,7 +29,7 @@ export function AccountPanel({ email, role, storeName, since, factor = null, pho
         <SetPasswordForm />
       </section>
       <TwoFactorSettings initialFactor={factor} />
-      <MessageFactorSettings initialFactor={phoneFactor} />
+      <MessageFactorSettings initialFactor={phoneFactor} guided={guidedMessageFactor} />
       {pushKey && <section className="detail-card"><PushToggle area={role === "operator" ? "operator" : "store"} publicKey={pushKey} /></section>}
     </div>
   </div>;

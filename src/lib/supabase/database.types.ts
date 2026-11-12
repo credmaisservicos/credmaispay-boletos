@@ -5529,6 +5529,36 @@ export type Database = {
           },
         ]
       }
+      store_saved_filters: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          query: string
+          scope: string
+          store_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          query: string
+          scope: string
+          store_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          query?: string
+          scope?: string
+          store_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       store_customer_tags: {
         Row: {
           customer_id: string
@@ -9215,6 +9245,7 @@ export type Database = {
         Args: { p_reason: string; p_store_id: string; p_until: string }
         Returns: undefined
       }
+      set_store_logo: { Args: { p_path: string | null }; Returns: string | null }
       set_store_whatsapp: { Args: { p_whatsapp: string }; Returns: undefined }
       stale_installment_boletos: {
         Args: { p_environment: string; p_limit?: number }
@@ -9343,6 +9374,7 @@ export type Database = {
           p_page_size?: number
           p_query?: string
           p_store_id: string
+          p_tag?: string
         }
         Returns: {
           application_count: number
@@ -9361,6 +9393,10 @@ export type Database = {
           spent_cents: number
           total_count: number
         }[]
+      }
+      store_customer_tag: {
+        Args: { p_action: string; p_customer_id: string; p_tag?: string }
+        Returns: string[]
       }
       store_customer_neighborhoods: {
         Args: { p_store_id: string }

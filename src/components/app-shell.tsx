@@ -10,8 +10,10 @@ import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { InstallApp } from "@/app/cliente/install-app";
+import { StoreTour } from "@/components/store/store-tour";
 import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
 import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
@@ -265,6 +267,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           })}
           <span className="rail-spacer" />
         </nav>
+        {area === "store" && <div className="store-sidebar-tools"><ThemeToggle systemLabel="Automático" /></div>}
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
         <form action={signOut} onSubmit={clearSettingsDrafts} className="sidebar-signout"><button type="submit" className="rail-button"><LogOut size={16} /><span>Sair</span></button></form>
       </aside>
@@ -283,6 +286,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           </nav>}
           {children}
           {area === "store" && !blocked && !pathname.startsWith("/loja/tutorial") && <Link href={`/loja/tutorial?tela=${encodeURIComponent(pathname)}`} className="store-help-fab" aria-label="Ajuda desta tela: abrir o guia do tutorial"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
+          {area === "store" && !blocked && <StoreTour canSell={canSell} />}
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>

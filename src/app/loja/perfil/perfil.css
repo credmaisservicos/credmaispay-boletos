@@ -18,3 +18,5 @@
 .pf-card > div { display: grid; gap: 2px; min-width: 0; }
 .pf-card small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .pf-logo { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 16px; font-weight: 800; }
+/* Uploaded logo in the preview: the whole image fits the circle on a light background. */
+.pf-logo.is-image { object-fit: contain; background: var(--surface); border: 1px solid var(--line); }

@@ -1,4 +1,5 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
+import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
@@ -122,6 +123,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     <form className="pk-filters" method="get" role="search" action="/loja/produtos">
       {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
       <label className="ob-search" htmlFor="busca"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar</span><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /><button className="ob-chip is-on" type="submit">Buscar</button></label>
+      <BarcodeScanButton target="busca" submit />
       {categories.length > 0 && <label className="pk-select" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
       <label className="pk-select" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option></select></label>
     </form>

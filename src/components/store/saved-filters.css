@@ -1,0 +1,9 @@
+/* Saved filters of the store lists (solicitações and clientes), scoped to .sf-*. */
+.sf-views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.sf-view { display: inline-flex; align-items: center; gap: 2px; }
+.sf-view form { display: block; }
+.sf-view-x { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.sf-view-x:hover, .sf-view-x:focus-visible { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.sf-new summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+.sf-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sf-form input { min-height: 44px; flex: 1 1 200px; }

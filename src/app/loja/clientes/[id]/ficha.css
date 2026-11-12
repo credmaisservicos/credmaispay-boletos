@@ -59,3 +59,12 @@
 /* Note actions ("Marcar como feito", "Editar", "Excluir") stay on one line on phones; beats the store's table-link wrap rule. */
 html:root .store-shell .cf-page .timeline .inline-actions :is(.table-link, button, summary) { white-space: nowrap; }
 html:root .store-shell .cf-page .timeline .inline-actions { flex-wrap: wrap; gap: 6px 12px; }
+/* Customer tags: a chip that opens the filtered list plus a 44px remove button. */
+.cf-page #etiquetas .ob-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cf-tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.cf-tag { display: inline-flex; align-items: center; border-radius: 999px; background: var(--surface-soft, rgba(0, 0, 0, .05)); }
+.cf-tag > a { padding: 0 4px 0 14px; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; line-height: 44px; }
+.cf-tag > a:only-child { padding-right: 14px; }
+.cf-tag form { display: block; }
+.cf-tag-x { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.cf-tag-x:hover, .cf-tag-x:focus-visible { box-shadow: inset 0 0 0 1.5px var(--ink); }

@@ -20,13 +20,15 @@ function runsAsInstalledApp() {
  * "Instalar app" button. Android/Chrome/Edge use the browser's install prompt; on iPhone (Safari has
  * no prompt) it shows how to add the app to the home screen. Hidden once the app is installed.
  */
-export function InstallApp({ variant = "card" }: { variant?: "card" | "compact" }) {
+export function InstallApp({ variant = "card", title = "Instale o app CredMaisPay", text = "Acesse suas parcelas e boletos direto da tela inicial do celular." }: { variant?: "card" | "compact"; title?: string; text?: string }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [mode, setMode] = useState<"hidden" | "prompt" | "ios">("hidden");
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
     if ("serviceWorker" in navigator && location.pathname.startsWith("/cliente")) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
+    // Store panel: the push-only worker (no fetch handler, nothing cached), so authenticated pages never go offline.
+    else if ("serviceWorker" in navigator && location.pathname.startsWith("/loja")) navigator.serviceWorker.register("/painel-sw.js", { scope: "/" }).catch(() => undefined);
     if (runsAsInstalledApp()) return;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const timer = ios ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode("ios"); }, 0) : undefined;
@@ -56,7 +58,7 @@ export function InstallApp({ variant = "card" }: { variant?: "card" | "compact" 
       ? <button type="button" className="capp-install-chip" onClick={install}><Download size={15} /> Instalar app</button>
       : <section className="capp-install">
         <Image src="/brand/app-icon-192.png" alt="" width={48} height={48} />
-        <div><strong>Instale o app CredMaisPay</strong><small>Acesse suas parcelas e boletos direto da tela inicial do celular.</small></div>
+        <div><strong>{title}</strong><small>{text}</small></div>
         <button type="button" onClick={install}><Download size={16} /> Instalar</button>
       </section>}
     {help && <div className="capp-sheet" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone" onClick={() => setHelp(false)}>

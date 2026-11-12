@@ -25,3 +25,9 @@
 .ls-help .detail-card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .ls-help .help-list dt { font-weight: 700; }
 .ls-help .help-list .button-secondary { min-height: 44px; display: inline-flex; align-items: center; }
+/* Install card (shared InstallApp): a white store card with an ink button, not the customer app's dark banner. */
+.ls-help .capp-install { background: var(--surface); color: var(--ink); }
+.ls-help .capp-install small { color: var(--muted); opacity: 1; font-size: 13px; }
+.ls-help .capp-install button { min-height: 44px; background: var(--ink); color: var(--surface); }
+.store-shell .capp-sheet-body { background: var(--surface); color: var(--ink); }
+.store-shell .capp-sheet-close { width: 44px; height: 44px; background: var(--surface-soft); color: var(--ink); }

@@ -42,7 +42,6 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const saleMax = Math.max(20_000, Math.ceil((saleOk ? saleCents / 100 : 0) / 1000) * 1000);
   const entryMax = saleOk ? Math.max(0, Math.floor((saleCents / 100 - 1) / 10) * 10) : 0;
   const reais = (cents: number) => Number.isSafeInteger(cents) ? Math.round(cents / 100) : 0;
-  const whatsapp = valid ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:\nValor: ${money.format(saleCents / 100)}${entryCents ? ` (entrada de ${money.format(entryCents / 100)})` : ""}\n${table.map((row) => `${row.count}x de ${money.format(row.installmentCents / 100)} ${unit}`).join("\n")}\nÉ só uma simulação: as condições finais saem depois da análise de crédito.` : "";
 
   function pickProduct(id: string) {
     setProduct(id);
@@ -54,6 +53,11 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   }
 
   const shown = table.find((row) => row.count === pick) ?? table[Math.min(table.length - 1, 2)];
+  // WhatsApp summary of the option on screen (wa.me without a number lets the store pick the contact).
+  const whatsapp = valid && shown ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:
+Valor: ${money.format(saleCents / 100)}${entryCents ? ` (entrada de ${money.format(entryCents / 100)})` : ""}
+Opção escolhida: ${shown.count}x de ${money.format(shown.installmentCents / 100)} ${unit}, total a prazo ${money.format((shown.totalCents + entryCents) / 100)}.
+É só uma simulação: as condições finais saem depois da análise de crédito.` : "";
   // Same count with the other entry choice: no entry when the customer gives one, otherwise a 20% entry as reference.
   const altEntryCents = entryCents > 0 ? 0 : Math.round(saleCents * 0.2);
   const alt = valid && shown && altEntryCents < saleCents ? calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents: altEntryCents, count: shown.count, rateBps: rates[frequency] }) : null;
@@ -119,7 +123,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       {valid && <ul className="lv-options om-stagger" key={frequency} aria-label="Opções de parcelamento">{table.map((row) => <li key={row.count} className={shown?.count === row.count ? "is-on" : undefined}><b>{row.count}x</b><span>{money.format(row.installmentCents / 100)}<small>{unit}</small><i className="lv-opt-bar om-grow" aria-hidden="true" style={{ width: `${Math.round(row.installmentCents / Math.max(1, table[0].installmentCents) * 100)}%` }} /></span>
         <button type="button" className="ob-chip" aria-pressed={shown?.count === row.count} onClick={() => setPick(row.count)}>{shown?.count === row.count ? "Mostrando" : "Ver"}</button>
         <Link href={prefill(row.count)} aria-label={`Abrir solicitação em ${row.count} parcelas`}>Usar</Link></li>)}</ul>}
-      {valid && <a className="ob-white-btn" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Mandar ao cliente</a>}
+      {valid && shown && <a className="ob-white-btn" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar ao cliente pelo WhatsApp</a>}
     </section>
   </div>;
 }

@@ -157,8 +157,9 @@
 .store-shell .application-form .form-error { font-size: 14px; }
 .store-shell :is(.doc-checklist small, .waiting-check small, .quote-card > small, .form-field small, .detail-data-grid small) { font-size: 14px; }
 .store-shell .application-stage .form-field :is(input, select, textarea) { height: auto; min-height: 48px; font-size: 16px; }
+.store-shell .store-sidebar-tools { display: flex; padding: 8px 0; }
 .store-shell .store-sidebar-tools .theme-picker { flex: 1 1 100%; }
-.store-shell .store-sidebar-tools .theme-picker select { width: 100%; min-height: 48px; font-size: 14px; }
+.store-shell .store-sidebar-tools .theme-picker select { width: 100%; max-width: none; min-height: 44px; font-size: 14px; }
 
 @media (max-width: 760px) {
   .store-shell .store-financial-table { display: none; }
@@ -291,6 +292,8 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
   .store-shell *, .store-shell *::before, .store-shell *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 @media print {
+  /* Paper is always light: dark theme prints labels, receipts and reports in black on white. */
+  html[data-theme="dark"]:root body :is(.store-shell) { --canvas: #fff; --surface: #fff; --surface-soft: #f4f6f9; --line: #e5e8ed; --ink: #0e1116; --muted: #5d6471; --brand: #0e1116; --on-brand: #fff; --bad: #b53636; color: var(--ink); }
   .store-shell .store-financial-table { display: block; }
   .store-shell .store-financial-cards { display: none; }
   .store-shell .store-home-insights { border: 0; }

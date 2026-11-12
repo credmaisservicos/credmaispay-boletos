@@ -97,7 +97,7 @@
 .loja-wave .cancel-preview ul { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
 
 .loja-wave .bureau-bundles { display: flex; flex-wrap: wrap; gap: 6px; }
-.loja-wave .bureau-bundles .filter-chip.is-active { border-color: var(--ink); background: var(--ink); color: white; }
+.loja-wave .bureau-bundles .filter-chip.is-active { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .loja-wave .bureau-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
 .loja-wave .bureau-total dt { color: var(--muted); font-size: 12px; }
 .loja-wave .bureau-total dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -298,3 +298,28 @@ html:root body .store-shell .st-hint:not([open]) > p { display: none; }
 .store-shell .document-upload:focus-within .upload-drop { border-color: var(--ink); }
 /* The camera button only helps where there is a camera to open: phones and tablets. */
 @media (hover: hover) and (pointer: fine) { .store-shell .upload-camera { display: none; } }
+
+/* Guided tour (StoreTour): full-screen top-layer dialog, ring around the highlighted control, card beside it. */
+.store-shell .st-tour { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--ink); }
+.store-shell .st-tour::backdrop { background: transparent; }
+.store-shell .st-tour.is-center::backdrop { background: rgb(0 0 0 / 45%); }
+.store-shell .st-tour-ring { position: absolute; border-radius: 14px; box-shadow: 0 0 0 3px var(--ink), 0 0 0 9999px rgb(0 0 0 / 45%); pointer-events: none; transition: top .2s ease, left .2s ease, width .2s ease, height .2s ease; }
+.store-shell .st-tour-card { position: absolute; display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); padding: 18px 20px; border-radius: var(--radius-card, 20px); background: var(--surface); color: var(--ink); box-shadow: 0 18px 40px rgb(0 0 0 / 22%); }
+.store-shell .st-tour-card h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.store-shell .st-tour-card p { margin: 0; font-size: 14px; line-height: 1.5; }
+.store-shell .st-tour-card .st-tour-count { color: var(--muted); font-size: 12px; font-weight: 600; }
+.store-shell .st-tour-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.store-shell .st-tour-actions > span { display: flex; gap: 8px; }
+.store-shell .st-tour-actions .ob-btn { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .store-shell .st-tour-ring { transition: none; } }
+
+/* Barcode reader (BarcodeScanButton): small camera dialog. */
+.store-shell .st-scan { width: min(440px, calc(100vw - 32px)); padding: 18px 20px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); color: var(--ink); }
+.store-shell .st-scan[open] { display: grid; gap: 12px; }
+.store-shell .st-scan::backdrop { background: rgb(0 0 0 / 50%); }
+.store-shell .st-scan-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.store-shell .st-scan-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.store-shell .st-scan-head .ob-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.store-shell .st-scan-video { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; background: #000; object-fit: cover; }
+.store-shell .st-scan p { margin: 0; font-size: 14px; line-height: 1.5; }
+.store-shell .st-scan > .ob-btn { min-height: 44px; justify-self: end; }
