@@ -120,7 +120,7 @@ try {
   check("loja não decide cancelamento", !(await rpc(S, "decide_sale_cancellation", { p_id: randomUUID(), p_approve: true, p_note: "" })).ok);
 
   // Pages
-  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/repasses", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, `/loja/solicitacoes/nova?cpf=${QA_CPF}`]) {
+  for (const path of ["/loja", "/loja/fichas", "/loja/consulta", "/loja/produtos", "/loja/repasses", "/loja/relatorios", "/loja/recompra", "/loja/divulgacao", "/loja/equipe", "/loja/desempenho", `/loja/solicitacoes/${theirs.app.id}`, "/loja/solicitacoes/nova"]) {
     const r = await page(STORE_HOST, path, path === "/loja/desempenho" || path === "/loja/equipe" ? SA : S);
     check(`página ${path}`, r.status === 200 && !r.broken && !r.redirected, `HTTP ${r.status}${r.broken ? " quebrada" : ""}${r.redirected ? " redirecionou" : ""}`);
   }
