@@ -140,7 +140,8 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     <div className="pa-top">
       <section className="ob-card ob-dark om-rise" aria-labelledby="pa-big"><span className="ob-label" id="pa-big">Valor liberado</span>
         <span className="pa-bignum"><CountUp value={totalCents} format="brl" /></span>
-        <p className="ob-quiet">em {activeOffers.length} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p></section>
+        <p className="ob-quiet">em {activeOffers.length} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
+        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeOffers.length ? formatCents(Math.round(totalCents / activeOffers.length)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{activeOffers.length ? formatCents(Math.max(...activeOffers.map((row) => Number(row.amount_cents)))) : "—"}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
       <section className="ob-card om-rise" aria-labelledby="pa-ring"><h2 id="pa-ring">Viraram compra (90 dias)</h2>
         <div className="pa-ring-row"><div className="ob-ring" style={{ "--v": rate } as CSSProperties} role="img" aria-label={`${rate}% de conversão`}><span>{rate}%</span></div>
           <p className="ob-label">{usedCount} de {recentRows.length} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div>
