@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { assignApplication } from "@/app/actions/improvements";
+import { assignApplications } from "@/app/actions/credit-lists";
+import { CsvButton } from "@/components/operator/csv-button";
+
+export type TableRow = {
+  id: string; protocol: string; customer: string; cpf: string; store: string; storeId: string; amount: string; terms: string;
+  status: string; statusLabel: string; statusClass: string; sentAt: string; sentLabel: string; assigned: "me" | "other" | null; open: boolean;
+};
+const COLUMNS = [["store", "Loja"], ["amount", "Valor"], ["assigned", "Analista"], ["status", "Situação"], ["sent", "Quando"]] as const;
+
+/** Dense table with a fixed header, row selection for bulk assignment, column choice and a side preview. Data comes loaded from the page. */
+export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows: TableRow[]; canCredit: boolean; userId: string; returnTo: string }) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const preview = rows.find((row) => row.id === previewId) ?? null;
+  const show = (key: string) => !hidden.includes(key);
+  const close = () => { setPreviewId(null); opener.current?.focus(); };
+  useEffect(() => {
+    if (!preview) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setPreviewId(null); opener.current?.focus(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [preview]);
+  return <>
+    <div className="sl-bar" role="toolbar" aria-label="Ações da lista">
+      {canCredit && <form action={assignApplications} id="sl-assign" className="sl-assign">
+        <input type="hidden" name="return_to" value={returnTo} />
+        {picked.map((id) => <input key={id} type="hidden" name="application_id" value={id} />)}
+        <button className="ob-btn is-dark" type="submit" disabled={!picked.length}>Assumir selecionadas ({picked.length})</button>
+      </form>}
+      <details className="sl-cols"><summary className="ob-btn">Colunas</summary>
+        <div className="sl-cols-menu" role="group" aria-label="Colunas visíveis">{COLUMNS.map(([key, label]) => <label key={key}><input type="checkbox" checked={show(key)} onChange={() => setHidden((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])} /> {label}</label>)}</div></details>
+      <CsvButton filename="solicitacoes.csv" label="Exportar esta página (CSV)" rows={[["Protocolo", "Cliente", "Loja", "Valor", "Condição", "Situação", "Enviada em"], ...rows.map((row) => [row.protocol, row.customer, row.store, row.amount, row.terms, row.statusLabel, row.sentAt])]} />
+    </div>
+    <div className="sl-scroll"><table className="sl-table">
+      <thead><tr>
+        {canCredit && <th className="sl-check"><span className="screen-reader-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todas desta página" checked={rows.length > 0 && picked.length === rows.filter((row) => row.open).length && picked.length > 0} onChange={(event) => setPicked(event.target.checked ? rows.filter((row) => row.open).map((row) => row.id) : [])} /></th>}
+        <th>Cliente</th>{show("store") && <th>Loja</th>}{show("amount") && <th>Valor</th>}{show("assigned") && <th>Analista</th>}{show("status") && <th>Situação</th>}{show("sent") && <th>Quando</th>}
+      </tr></thead>
+      <tbody>{rows.map((row) => <tr key={row.id} className={previewId === row.id ? "is-active" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a,input,label,button")) return; opener.current = event.currentTarget; setPreviewId(row.id); }}>
+        {canCredit && <td className="sl-check">{row.open ? <input type="checkbox" aria-label={`Selecionar ${row.customer}`} checked={picked.includes(row.id)} onChange={(event) => setPicked((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))} /> : null}</td>}
+        <td><button type="button" className="sl-name" onClick={(event) => { opener.current = event.currentTarget; setPreviewId(row.id); }}><b>{row.customer}</b><small>{row.protocol}</small></button></td>
+        {show("store") && <td>{row.store}</td>}{show("amount") && <td><b>{row.amount}</b><small>{row.terms}</small></td>}
+        {show("assigned") && <td>{row.assigned === "me" ? "Você" : row.assigned === "other" ? "Equipe" : "—"}</td>}
+        {show("status") && <td><span className={`status-pill ${row.statusClass}`}>{row.statusLabel}</span></td>}
+        {show("sent") && <td className="sl-when"><time dateTime={row.sentAt}>{row.sentLabel}</time></td>}
+      </tr>)}</tbody>
+    </table></div>
+    {preview && <>
+      <div className="sl-backdrop" onClick={close} />
+      <aside className="sl-drawer" role="dialog" aria-modal="false" aria-label={`Prévia de ${preview.customer}`}>
+        <div className="sl-drawer-head"><h2>{preview.customer}</h2><button ref={closeRef} type="button" className="ob-chip" onClick={close}>Fechar</button></div>
+        <p className="ob-label">{preview.protocol} · CPF {preview.cpf} · {preview.store}</p>
+        <strong className="ob-big">{preview.amount}</strong>
+        <p className="ob-label">{preview.terms}</p>
+        <ul className="sl-events"><li><span className={`status-pill ${preview.statusClass}`}>{preview.statusLabel}</span></li><li>Enviada {preview.sentLabel}</li><li>{preview.assigned === "me" ? "Assumida por você" : preview.assigned === "other" ? "Já assumida pela equipe" : "Sem analista"}</li></ul>
+        <div className="sl-drawer-acts">
+          {canCredit && preview.open && <Link className="ob-btn is-dark" href={`/operador/analise?id=${preview.id}`}>Analisar</Link>}
+          {canCredit && preview.open && preview.assigned !== "me" && <form action={assignApplication}><input type="hidden" name="application_id" value={preview.id} /><input type="hidden" name="user_id" value={userId} /><button className="ob-btn" type="submit">Assumir</button></form>}
+          {canCredit && preview.open && <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}#analise`}>Pedir documento</Link>}
+          <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}`}>Abrir completa</Link>
+          <Link className="ob-btn" href={`/operador/lojas/${preview.storeId}`}>Ver a loja</Link>
+        </div>
+      </aside>
+    </>}
+  </>;
+}

@@ -1,13 +1,17 @@
-import { RankBars, SegmentBar } from "@/components/charts";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
+import { CountUp } from "@/components/operator/count-up";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRows } from "@/lib/queries/applications";
-import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { selectByIds } from "@/lib/queries/batch";
+import { APPLICATION_STATUS_LABELS, applicationStatusClass, formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { ApplicationsTable, type TableRow } from "./applications-table";
+import "./solicitacoes.css";
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
@@ -17,15 +21,21 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "recusadas", label: "Recusadas", statuses: ["rejected", "cancelled"] },
   { key: "rascunhos", label: "Rascunhos", statuses: ["draft"] },
 ];
+const OPEN = ["submitted", "in_review", "needs_information"];
+const clock = () => Date.now();
+const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) : 0;
 
-export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string }> }) {
-  const { client } = await requireOperator();
+export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string }> }) {
+  const { client, user, membership } = await requireOperator();
+  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const params = await searchParams;
   const rawQuery = queryText(params.q);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
   const group = GROUPS.find((item) => item.key === params.filtro) ?? GROUPS[0];
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : undefined;
+  const compare = params.comparar === "1", byStore = params.taxa === "1";
 
   // The search runs in the database (customer, CPF or protocol), so older requests are found too.
   const result = await loadApplicationRows(client, { limit: 3000, ascending: false, storeId: storeFilter, search: rawQuery });
@@ -35,59 +45,106 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const filtered = group.statuses ? matches.filter((row) => group.statuses!.includes(row.status)) : matches;
   const pageSize = 50;
   const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(filtered.length / pageSize)));
-  const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const hrefFor = (key: string, pageNumber = 1) => {
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const hrefFor = (next: { key?: string; pagina?: number; comparar?: boolean; taxa?: boolean }) => {
     const search = new URLSearchParams();
+    const key = next.key ?? group.key;
     if (key !== "todas") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
-    if (pageNumber > 1) search.set("pagina", String(pageNumber));
+    if ((next.comparar ?? compare)) search.set("comparar", "1");
+    if ((next.taxa ?? byStore)) search.set("taxa", "1");
+    if (next.pagina && next.pagina > 1) search.set("pagina", String(next.pagina));
     const value = search.toString();
     return value ? `/operador/solicitacoes?${value}` : "/operador/solicitacoes";
   };
   const storeName = storeFilter ? result.stores.get(storeFilter) : undefined;
 
-  return <div className="page-content">
-    <div className="page-heading">
-      <div><p className="eyebrow">Análise de crédito</p><h1>Todas as solicitações</h1><p>{storeFilter ? `Registros da loja ${storeName ?? ""}.` : "Consulte os registros de todas as lojas."}</p></div>
-      {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
+  // Funnel (30 days) and heat map (90 days) come from the loaded requests; contracts are counted in the database.
+  const now = clock();
+  const since = new Date(now - 30 * 86_400_000).toISOString(), sincePrevious = new Date(now - 60 * 86_400_000).toISOString();
+  const cohort = (from: string, to: string) => matches.filter((row) => row.status !== "draft" && row.submitted_at && Date.parse(row.submitted_at) >= Date.parse(from) && Date.parse(row.submitted_at) < Date.parse(to));
+  const stage = (rows: typeof matches, contracts: number) => [rows.length, rows.filter((row) => ["approved", "sale_completed"].includes(row.status)).length, contracts, rows.filter((row) => row.status === "sale_completed").length];
+  const contractCount = (from: string, to: string) => client.from("sale_contracts").select("id", { count: "exact", head: true }).eq("status", "accepted").gte("accepted_at", from).lt("accepted_at", to).then(({ count }) => count ?? 0);
+  const future = new Date(now + 86_400_000).toISOString();
+  const [contracts, previousContracts, assignmentResult] = await Promise.all([
+    contractCount(since, future),
+    compare ? contractCount(sincePrevious, since) : Promise.resolve(0),
+    selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", pageRows.map((row) => row.id), "application_id"),
+  ]);
+  const current = stage(cohort(since, future), contracts);
+  const previous = compare ? stage(cohort(sincePrevious, since), previousContracts) : null;
+  const FUNNEL = ["Enviadas", "Aprovadas", "Contrato aceito", "Venda concluída"];
+
+  const today = todayInBrazil();
+  const perDay = new Map<string, number>();
+  for (const row of matches) if (row.status !== "draft" && row.submitted_at) perDay.set(dayOf(row.submitted_at), (perDay.get(dayOf(row.submitted_at)) ?? 0) + 1);
+  const days = Array.from({ length: 90 }, (_, index) => { const key = todayInBrazil(index - 89); return { key, count: perDay.get(key) ?? 0 }; });
+  const peak = Math.max(1, ...days.map((item) => item.count));
+  const heatLevel = (count: number) => count === 0 ? 0 : count / peak > 0.66 ? 3 : count / peak > 0.33 ? 2 : 1;
+
+  const sentThirty = cohort(since, future);
+  const rateByStore = [...new Set(sentThirty.map((row) => row.store_id))].map((id) => {
+    const rows = sentThirty.filter((row) => row.store_id === id);
+    const approved = rows.filter((row) => ["approved", "sale_completed"].includes(row.status)).length;
+    return { id, name: result.stores.get(id) ?? "Loja", sent: rows.length, approved, rate: percent(approved, rows.length) };
+  }).sort((a, b) => b.sent - a.sent).slice(0, 10);
+
+  const assigned = new Map(assignmentResult.data.map((row) => [row.application_id, row.user_id]));
+  const tableRows: TableRow[] = pageRows.map((row) => {
+    const cpf = result.customerCpfs.get(row.customer_id);
+    const sent = row.submitted_at ?? row.created_at;
+    const owner = assigned.get(row.id);
+    return {
+      id: row.id, protocol: row.protocol, customer: result.customers.get(row.customer_id) ?? "Cliente", cpf: cpf ? formatCpf(cpf) : "—",
+      store: result.stores.get(row.store_id) ?? "Loja", storeId: row.store_id, amount: formatCents(row.proposed_sale_amount_cents),
+      terms: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
+      status: row.status, statusLabel: APPLICATION_STATUS_LABELS[row.status] ?? row.status, statusClass: applicationStatusClass(row.status),
+      sentAt: sent, sentLabel: formatDateTime(sent), assigned: owner ? (owner === user.id ? "me" : "other") : null, open: OPEN.includes(row.status),
+    };
+  });
+  const firstOpen = filtered.find((row) => OPEN.includes(row.status));
+
+  return <div className="ob-page sl-page">
+    <header className="ob-hello">
+      <div><p>{storeFilter ? `Registros da loja ${storeName ?? ""}` : "Todas as fichas de todas as lojas"}</p><h1>Todas as solicitações</h1></div>
+      <div className="ob-acts">
+        {storeFilter && <Link href="/operador/solicitacoes" className="ob-btn">Ver todas as lojas</Link>}
+        {canCredit && firstOpen && <Link className="ob-btn is-dark" href={`/operador/analise?id=${firstOpen.id}`} title="A análise segue a fila do analista; o filtro escolhe só a primeira ficha">Abrir em sequência</Link>}
+        <Link className="ob-btn" href={hrefFor({ comparar: !compare })}>{compare ? "Ocultar comparação" : "Comparar períodos"}</Link>
+        <Link className="ob-btn" href={hrefFor({ taxa: !byStore })}>{byStore ? "Ocultar taxa por loja" : "Taxa por loja"}</Link>
+      </div>
+    </header>
+    {params.atribuidas && <div className="info-banner" role="status">{params.atribuidas} solicitação(ões) assumida(s) por você.</div>}
+    {params.erro && <div className="form-error" role="alert">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : "Não foi possível atribuir. Atualize a página e tente de novo."}</div>}
+    <div className="sl-top">
+      <section className="ob-card om-rise" aria-labelledby="sl-funnel"><div className="ob-head"><div><h2 id="sl-funnel">Funil de 30 dias</h2><p>Fichas enviadas até a venda concluída</p></div><span className="ob-chip">30 dias</span></div>
+        <ol className="sl-funnel">{FUNNEL.map((label, index) => <li key={label} style={{ width: `${Math.max(46, current[0] ? Math.min(100, percent(current[index], current[0])) : 100 - index * 14)}%` }} className="om-grow"><span>{label}</span><b><CountUp value={current[index]} /></b>{previous && <small>antes: {previous[index]}</small>}</li>)}</ol>
+        <p className="ob-quiet">{current[0] ? `${percent(current[3], current[0])}% das fichas enviadas viraram venda.` : "Sem fichas enviadas nos últimos 30 dias. Quando as lojas enviarem, o funil se enche aqui."}</p></section>
+      <section className="ob-card om-rise" aria-labelledby="sl-heat"><div className="ob-head"><div><h2 id="sl-heat">Envios por dia</h2><p>Últimos 90 dias · cada quadrado é um dia</p></div><span className="ob-chip">pico {Math.max(0, ...days.map((item) => item.count))}</span></div>
+        <ol className="sl-heat" aria-label="Fichas enviadas por dia, últimos 90 dias">{days.map((item, index) => <li key={item.key} className={`l${heatLevel(item.count)}${item.key === today ? " is-today" : ""}`} style={{ animationDelay: `${index * 6}ms` }} title={`${item.key.split("-").reverse().join("/")}: ${item.count} ficha(s)`}><span className="screen-reader-only">{item.key.split("-").reverse().join("/")}: {item.count}</span></li>)}</ol>
+        <p className="ob-quiet">Mais escuro, mais fichas. O contorno azul é hoje.</p></section>
     </div>
-    <div className="archive-band">
-      <section className="panel"><SegmentBar title="Panorama" caption={`${matches.length} solicitação(ões) · ${formatCents(matches.reduce((sum, row) => sum + Number(row.proposed_sale_amount_cents), 0))} propostos`} parts={GROUPS.filter((item) => item.statuses).map((item, index) => {
-        const rowsOf = matches.filter((row) => item.statuses!.includes(row.status));
-        return { label: item.label, value: rowsOf.length, display: String(rowsOf.length), detail: formatCents(rowsOf.reduce((sum, row) => sum + Number(row.proposed_sale_amount_cents), 0)), color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--muted)"][index] };
-      })} /></section>
-      <section className="panel"><RankBars title="Lojas que mais enviam" empty="Nenhuma ficha enviada ainda." rows={[...new Set(matches.map((row) => row.store_id))].map((id) => ({ key: id, label: result.stores.get(id) ?? "Loja", href: `/operador/solicitacoes?loja=${id}`, value: matches.filter((row) => row.store_id === id).length, display: `${matches.filter((row) => row.store_id === id).length} ficha(s)` })).sort((a, b) => b.value - a.value).slice(0, 6)} /></section>
-    </div>
-    <section className="panel">
-      <div className="panel-header"><div><h2>Todas as solicitações</h2><p>Até 3.000 solicitações mais recentes</p></div><span className="count-pill">{filtered.length}</span></div>
-      <form method="get" className="search-form" role="search">
-        {group.key !== "todas" && <input type="hidden" name="filtro" value={group.key} />}
-        {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
-        <label className="screen-reader-only" htmlFor="operator-search">Buscar cliente, CPF, protocolo ou loja</label>
-        <input id="operator-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, CPF, protocolo ou loja" />
-        <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-      </form>
-      <FilterChips active={group.key} items={GROUPS.map((item) => ({
-        key: item.key, label: item.label, href: hrefFor(item.key),
-        count: item.statuses ? matches.filter((row) => item.statuses!.includes(row.status)).length : matches.length,
-      }))} />
+    {byStore && <section className="ob-card" aria-labelledby="sl-rate"><div className="ob-head"><div><h2 id="sl-rate">Taxa de aprovação por loja</h2><p>Aprovadas ou vendidas sobre enviadas, 30 dias</p></div></div>
+      {rateByStore.length === 0 ? <div className="ob-ghost">Nenhuma loja enviou ficha em 30 dias. As taxas aparecem aqui.</div>
+        : <ul className="ob-bars">{rateByStore.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes?loja=${row.id}`}><span>{row.name}</span><span className="ob-track"><i className="om-grow" style={{ width: `${row.rate}%` }} /></span><b>{row.rate}%</b></Link></li>)}</ul>}</section>}
+    <section className="ob-card sl-list" aria-labelledby="sl-title">
+      <div className="ob-head"><div><h2 id="sl-title">Lista</h2><p>Até 3.000 mais recentes · clique numa linha para a prévia</p></div><span className="ob-chip">{filtered.length}</span></div>
+      <div className="sl-filters">
+        <form method="get" className="ob-search" role="search">
+          {group.key !== "todas" && <input type="hidden" name="filtro" value={group.key} />}
+          {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
+          {compare && <input type="hidden" name="comparar" value="1" />}{byStore && <input type="hidden" name="taxa" value="1" />}
+          <Search size={15} aria-hidden="true" /><label className="screen-reader-only" htmlFor="operator-search">Buscar cliente, CPF, protocolo ou loja</label>
+          <input id="operator-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, CPF, protocolo ou loja" />
+          <button className="ob-btn is-dark" type="submit">Buscar</button>
+        </form>
+        <nav className="ob-chips" aria-label="Filtros">{GROUPS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "true" : undefined}>{item.label} · {item.statuses ? matches.filter((row) => item.statuses!.includes(row.status)).length : matches.length}</Link>)}</nav>
+      </div>
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
-      {!result.error && rows.length === 0 && <p className="empty-state">Nenhuma solicitação encontrada.</p>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
-        <thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Proposta</th><th>Status</th><th>Recebida</th></tr></thead>
-        <tbody>{rows.map((row) => {
-          const cpf = result.customerCpfs.get(row.customer_id);
-          return <tr key={row.id}>
-            <td><Link href={`/operador/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}{cpf ? ` · CPF ${formatCpf(cpf)}` : ""}</small><small className="md:!hidden">{result.stores.get(row.store_id) ?? "Loja"} · <strong>{formatCents(row.proposed_sale_amount_cents)}</strong></small><span className="md:!hidden"><ApplicationStatus status={row.status} /></span></td>
-            <td><Link href={`/operador/lojas/${row.store_id}`} className="text-muted underline-offset-2 hover:underline">{result.stores.get(row.store_id) ?? "Loja"}</Link></td>
-            <td><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></td>
-            <td><ApplicationStatus status={row.status} /></td>
-            <td className="text-muted">{formatDateTime(row.submitted_at ?? row.created_at)}</td>
-          </tr>;
-        })}</tbody>
-      </table></div>}
-      <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={(next) => hrefFor(group.key, next)} label="Páginas de solicitações" />
+      {!result.error && tableRows.length === 0 ? <div className="ob-ghost">Nenhuma solicitação encontrada{rawQuery || group.key !== "todas" ? " neste filtro" : ""}. Quando uma loja enviar uma ficha, ela aparece nesta lista.</div>
+        : <ApplicationsTable rows={tableRows} canCredit={canCredit} userId={user.id} returnTo={hrefFor({ pagina: page })} />}
+      <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={(next) => hrefFor({ pagina: next })} label="Páginas de solicitações" />
     </section>
   </div>;
 }

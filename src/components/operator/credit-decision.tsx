@@ -1,0 +1,147 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { reviewApplication } from "@/app/actions/applications";
+import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { addDays } from "@/lib/ui/dates";
+import { REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
+
+type Action = "approved" | "needs_information" | "rejected";
+const SEGMENTS: { value: Action; label: string }[] = [
+  { value: "approved", label: "Aprovar" },
+  { value: "needs_information", label: "Ajuste" },
+  { value: "rejected", label: "Recusar" },
+];
+const DOC_GROUPS = [["identity", "Identidade"], ["address", "Endereço"], ["bank_statement", "Extratos"], ["income", "Renda"], ["other", "Outro"]] as const;
+/** Ready-made messages (editable after choosing). They only fill the field: the analyst still reads and sends. */
+const TEMPLATES: Record<Exclude<Action, "approved">, { label: string; text: string; docs?: string[] }[]> = {
+  needs_information: [
+    { label: "Falta comprovante", text: "Envie um comprovante de renda (holerite ou extrato de benefício).", docs: ["income"] },
+    { label: "Foto ilegível", text: "A foto do documento ficou ilegível. Envie de novo, sem cortes e com boa luz.", docs: ["identity"] },
+    { label: "Endereço", text: "Envie um comprovante de endereço em nome do cliente, emitido nos últimos 90 dias.", docs: ["address"] },
+    { label: "Extrato", text: "Envie o extrato bancário do mês mais recente, legível e completo.", docs: ["bank_statement"] },
+  ],
+  rejected: [
+    { label: "Renda incompatível", text: "Renda comprovada incompatível com o valor das parcelas." },
+    { label: "Documentos divergentes", text: "Documentos com divergência de dados do cliente." },
+    { label: "Comprometimento alto", text: "Extratos indicam comprometimento de renda elevado." },
+    { label: "Parcelas em atraso", text: "Cliente com parcelas em atraso em outra compra." },
+  ],
+};
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (cents: number) => currency.format(cents / 100);
+/** Time the analyst has to undo before the decision is really sent. */
+const UNDO_MS = 8000;
+
+export type CreditDecisionProps = {
+  applicationId: string;
+  customerName: string;
+  proposedAmount: number;
+  proposedEntry: number;
+  proposedInstallmentCount: number;
+  proposedInstallmentCents: number;
+  paymentFrequency: PaymentFrequency;
+  defaultAddonRateBps: number;
+  maxInstallments: number;
+  today: string;
+  validDays: number;
+  incomeCents: number | null;
+  queueReturn: string;
+  aiRequest: { text: string; documents: string[] } | null;
+};
+
+/**
+ * Decision panel of the sequence screen. Choosing Aprovar/Ajuste/Recusar (button or key A/J/R) never sends anything:
+ * "Registrar" starts an 8 s countdown with "Desfazer" and only then submits the form. The AI is not consulted here.
+ */
+export function CreditDecision({ applicationId, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
+  const [state, formAction, pending] = useActionState(reviewApplication, {});
+  const [action, setAction] = useState<Action>("approved");
+  const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
+  const [entry, setEntry] = useState((proposedEntry / 100).toFixed(2));
+  const [count, setCount] = useState(String(proposedInstallmentCount));
+  const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2));
+  const [reason, setReason] = useState("");
+  const [docs, setDocs] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confirmed = useRef(false);
+  const saleCents = Math.round(Number(saleAmount) * 100), entryCents = Math.round(Number(entry) * 100), rateBps = Math.round(Number(rate) * 100);
+  let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
+  try { quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps }); } catch { /* The analyst is still editing incomplete terms. */ }
+  const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
+  const commitment = quote && incomeCents && paymentFrequency === "monthly" ? Math.round(quote.installmentCents / incomeCents * 100) : null;
+  const invalid = (action === "approved" && (!quote || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (action !== "approved" && reason.trim().length < 3);
+
+  // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ group: string; label: string }>).detail;
+      setAction("needs_information");
+      setDocs([detail.group]);
+      setReason(`Envie novamente o documento: ${detail.label}. Ele precisa estar legível e completo.`);
+    };
+    window.addEventListener(REQUEST_DOCUMENT_EVENT, onRequest);
+    return () => { window.removeEventListener(REQUEST_DOCUMENT_EVENT, onRequest); if (timer.current) clearTimeout(timer.current); };
+  }, []);
+
+  const start = () => {
+    if (invalid || waiting || pending) return;
+    setWaiting(true);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setWaiting(false);
+      confirmed.current = true;
+      form.current?.requestSubmit();
+    }, UNDO_MS);
+  };
+  const undo = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setWaiting(false); };
+  // React runs the server action unless the submit event is cancelled: only the delayed call goes through.
+  const onSubmitCapture = (event: FormEvent<HTMLFormElement>) => {
+    if (confirmed.current) { confirmed.current = false; return; }
+    event.preventDefault();
+    start();
+  };
+
+  return <div className="cd" id="analysis-decision">
+    <form ref={form} action={formAction} className="cd-form" onSubmitCapture={onSubmitCapture} inert={waiting}>
+      <input type="hidden" name="mode" value="analise" /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="queue_return" value={queueReturn} />
+      <span className="cd-kicker">Decisão humana · a IA só sugere</span>
+      <fieldset className="cd-seg">
+        <legend className="screen-reader-only">Resultado da análise</legend>
+        {SEGMENTS.map(({ value, label }) => <label key={value} className={action === value ? "is-on" : undefined}>
+          <input type="radio" name="action" value={value} checked={action === value} onChange={() => setAction(value)} />{label}</label>)}
+      </fieldset>
+
+      {action === "approved" && <>
+        <div className="cd-grid">
+          <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="number" min="0.01" max={(proposedAmount / 100).toFixed(2)} step="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
+          <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="number" min="0" step="0.01" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>
+          <div><label htmlFor="approved_installment_count">Parcelas (máx. {maxInstallments})</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /></div>
+          <div><label htmlFor="approved_addon_percent">Acréscimo (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /></div>
+        </div>
+        {entryTooHigh && <p className="cd-error" role="alert">A entrada precisa ser menor que o valor aprovado.</p>}
+        <div className="cd-sim" aria-live="polite">
+          <span>Simulador · a loja propôs {proposedInstallmentCount}× {brl(proposedInstallmentCents)} ({PAYMENT_FREQUENCY_LABELS[paymentFrequency].toLowerCase()})</span>
+          <strong>{quote ? `${count}× ${brl(quote.installmentCents)}` : "Confira os valores"}</strong>
+          {quote && <small>Total parcelado {brl(quote.totalCents)}{commitment !== null ? ` · comprometimento ${commitment}% da renda` : ""}</small>}
+          <div className="cd-counts" role="group" aria-label="Simular outra quantidade de parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
+        </div>
+        <div><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /></div>
+      </>}
+
+      <div><label htmlFor="decision-reason">{action === "approved" ? "Observação para a loja (opcional)" : action === "rejected" ? "Motivo da recusa" : "Mensagem para a loja"}</label>
+        <textarea id="decision-reason" name="reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required={action !== "approved"} placeholder={action === "needs_information" ? "Ex.: extrato do mês mais recente legível." : action === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      {action !== "approved" && <div className="cd-chips" aria-label="Mensagens prontas">{TEMPLATES[action].map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
+      {action === "needs_information" && <fieldset className="cd-docs"><legend>Documentos que a loja deve reenviar</legend>
+        {DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}</fieldset>}
+      {action === "needs_information" && docs.length === 0 && <p className="cd-hint" role="status">Marque ao menos um documento.</p>}
+      {aiRequest && <button type="button" className="cd-ghost" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Pedir o que a IA apontou</button>}
+      {state.message && <p className="cd-error" role="alert">{state.message}</p>}
+      <button className="cd-send" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Enviando em instantes…" : "Registrar e ir para a próxima"}</button>
+      <p className="cd-hint">Depois de registrar, você tem 8 segundos para desfazer. Atalhos A, J e R só escolhem a opção.</p>
+    </form>
+    {waiting && <div className="cd-toast" role="status"><span>Registrando {action === "approved" ? "aprovação" : action === "rejected" ? "recusa" : "pedido de ajuste"} de {customerName}…</span><i aria-hidden="true" /><button type="button" onClick={undo}>Desfazer</button></div>}
+  </div>;
+}

@@ -140,6 +140,10 @@ test("preapproval filters reject inherited keys before querying", async () => {
     "@/lib/operator/context": { requireOperator: async () => ({ client: { rpc: async (_name, args) => { selected = args.p_filter; return { data: [], error: null }; }, from: () => { const query = { select: () => query, is: () => query, gte: () => query, limit: async () => ({ data: [], error: null }) }; return query; } }, membership: { operator_role: "admin" } }) },
     "@/lib/operator/permissions": { operatorCan: () => true },
     "@/app/actions/preapprovals": {},
+    "@/app/actions/credit-lists": {},
+    "@/lib/queries/batch": { selectAllPages: async () => ({ data: [], error: null }), selectByIds: async () => ({ data: [], error: null }) },
+    "./copy-message": {},
+    "./pre-aprovados.css": {},
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-06", formatCents: String, formatCpf: String, formatDateTime: String, formatDay: String },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).default;

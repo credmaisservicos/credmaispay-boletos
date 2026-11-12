@@ -1,22 +1,32 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { ChevronDown, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { RingChart } from "@/components/charts";
+import type { CSSProperties } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ChevronDown, Eye, Play, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
+import { ListPagination } from "@/components/list-pagination";
+import { ModalAction } from "@/components/modal-action";
+import { CountUp } from "@/components/operator/count-up";
+import { QueueLive } from "@/components/operator/queue-live";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
+import { assignFromQueue, claimNextApplication, setApplicationPriority, setAutoAssign } from "@/app/actions/credit-queue";
 import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import type { ApplicationListRow } from "@/lib/queries/applications";
-import { formatCents, waitLabel } from "@/lib/ui/labels";
+import { selectByIds } from "@/lib/queries/batch";
+import { APPLICATION_STATUS_LABELS, formatCents, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
-import { QueueResults } from "@/components/operator/queue-results";
+import "./queue-board.css";
 
 const clock = () => Date.now();
 const isFuture = (iso: string) => Date.parse(iso) > clock();
+const QUEUE_PAGE_SIZE = 40;
+/** Someone who pinged the request in the last 3 minutes is "looking at it". */
+const VIEWER_WINDOW_MS = 3 * 60_000;
 
 type QueuePage = {items:(ApplicationListRow & {customer_name:string;store_name:string;assigned_to:string|null;recommendation:string|null;late:boolean})[];count:number;page:number;page_count:number;total_open:number;late_count:number;late_waiting_count:number;waiting_count:number;counts:Record<string,number>;open_counts:Record<string,number>};
 /** Sort choices. The default keeps the queue order: customer waiting in the store first, then the oldest. */
@@ -28,10 +38,16 @@ const FILTERS = [
   { key: "em-analise", label: "Em análise", test: (row: { status: string }) => row.status === "in_review" },
   { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
 ];
+// The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
+const AI_TAG: Record<string, string> = { approve: "IA sugere aprovar", reject: "IA sugere recusar", request_info: "IA sugere pedir informação" };
+const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string; atribuida?: string; vazia?: string }> }) {
   const { client, user, membership } = await requireOperator();
+  const raw = client as unknown as SupabaseClient;
   const role = membership.operator_role ?? "admin";
+  const canCredit = operatorCan(role, "credit");
+  const isAdmin = operatorCan(role, "admin");
   const params = await searchParams;
   const toCents = (value: string | undefined) => { const cents=value?parseMoneyCents(value):Number.NaN;return Number.isFinite(cents)?cents:null; };
   const minCents=toCents(params.min),maxCents=toCents(params.max);
@@ -40,23 +56,43 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const filter=FILTERS.find(item=>item.key===params.filtro)??FILTERS[0];
   const order=params.ordem&&ORDER[params.ordem]?params.ordem:"espera";
   const requestedPage=Number(params.pagina??"1");
-  const [queueResult,{data:settings},{data:storeList},{data:savedFilters,error:savedFiltersError},{data:stats}]=await Promise.all([
+  const dayStart = `${todayInBrazil()}T00:00:00-03:00`;
+  const [queueResult,{data:settings},{data:storeList},{data:savedFilters,error:savedFiltersError},{data:stats},{data:autoRow},{data:team},{data:decidedToday},{data:waitingApps}]=await Promise.all([
     client.rpc("operator_analysis_queue",{p_page:Number.isInteger(requestedPage)?Math.max(1,Math.min(1000000,requestedPage)):1,p_filter:filter.key,p_query:rawQuery,p_store:storeFilter||null,p_min:minCents,p_max:maxCents,p_mine:Boolean(params.minhas),p_order:order}),
     client.from("platform_settings").select("hours_start,hours_end,hours_days,response_target_minutes,queue_paused_until,queue_pause_message").eq("singleton",true).maybeSingle(),
-    client.from("stores").select("id,name").order("name").limit(500),
+    client.from("stores").select("id,name,phone,whatsapp").order("name").limit(500),
     client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).order("created_at",{ascending:false}).limit(10),
     client.rpc("analyst_stats"),
+    raw.from("platform_settings").select("auto_assign_enabled").eq("singleton",true).maybeSingle(),
+    client.from("user_memberships").select("user_id,display_name,operator_role").eq("role","operator").eq("active",true).limit(100),
+    client.from("application_decisions").select("application_id,operator_id,action,created_at").gte("created_at",dayStart).limit(1000),
+    client.from("applications").select("id,protocol,customer_id,store_id").eq("status","needs_information").order("submitted_at",{ascending:true}).limit(8),
   ]);
   const result=queueResult.data as QueuePage|null,error=queueResult.error;
   const pageRows=result?.items??[],page=result?.page??1;
   const counts=result?.counts??{},openCounts=result?.open_counts??{};
-  const waitingInStore=result?.waiting_count??0;
-  // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
-  const AI_TAG: Record<string, { label: string; className: string }> = {
-    approve: { label: "IA: aprovar", className: "!bg-[var(--good-soft)] !text-[var(--good)]" },
-    reject: { label: "IA: recusar", className: "!bg-[var(--bad-soft)] !text-[var(--bad)]" },
-    request_info: { label: "IA: pedir informação", className: "!bg-[var(--warn-soft)] !text-[var(--warn)]" },
-  };
+  const autoAssign=Boolean((autoRow as {auto_assign_enabled?:boolean}|null)?.auto_assign_enabled);
+  const operatorName=new Map((team??[]).map(member=>[member.user_id,member.display_name??`Operador ${member.user_id.slice(0,4)}`]));
+  const creditTeam=(team??[]).filter(member=>operatorCan(member.operator_role??"admin","credit"));
+  const storeById=new Map((storeList??[]).map(store=>[store.id,store]));
+
+  // Second round: details of the rows on screen and of the "waiting for the store" lane.
+  const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
+  const pageIds=pageRows.map(row=>row.id);
+  const [{data:customerRows},{data:priorityRows},{data:viewerRows},{data:requestRows},{data:firstSeen}]=await Promise.all([
+    selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
+    selectByIds<{id:string;operator_priority:boolean}>(raw,"applications","id, operator_priority",pageIds),
+    pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
+    selectByIds<{application_id:string;reason:string|null;created_at:string}>(client,"application_decisions","application_id, reason, created_at",lane.map(row=>row.id),"application_id",{action:"needs_information"}),
+    selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",(decidedToday??[]).map(row=>row.application_id)),
+  ]);
+  const customerOf=new Map(customerRows.map(row=>[row.id,row]));
+  const priorityOf=new Map(priorityRows.map(row=>[row.id,row.operator_priority]));
+  const viewerOf=new Map<string,string>();
+  for (const view of (viewerRows ?? []) as {application_id:string;user_id:string}[]) if (!viewerOf.has(view.application_id)) viewerOf.set(view.application_id, operatorName.get(view.user_id) ?? "Alguém da equipe");
+  const requestOf=new Map<string,{reason:string|null;created_at:string}>();
+  for (const row of requestRows.sort((a,b)=>a.created_at.localeCompare(b.created_at))) requestOf.set(row.application_id,row);
+
   // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const openNow = Boolean(settings) && (settings!.hours_days as number[]).includes(now.getDay()) && now.getHours() >= settings!.hours_start && now.getHours() < settings!.hours_end;
@@ -78,38 +114,92 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const currentHref = hrefFor(filter.key);
   const currentQuery = normalizeSavedQueueFilter(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
   const queueReturn = hrefFor(filter.key, page);
-
   const totalOpen = result?.total_open ?? 0, lateCount = result?.late_count ?? 0;
-  const flow = [
-    { key: "na-loja", label: "Cliente na loja", value: waitingInStore, note: "atenda primeiro", hot: waitingInStore > 0 },
-    { key: "aguardando", label: "Aguardando análise", value: openCounts.aguardando ?? 0, note: "ninguém assumiu" },
-    { key: "em-analise", label: "Em análise", value: openCounts["em-analise"] ?? 0, note: "com um analista" },
-    { key: "informacao", label: "Aguardando a loja", value: openCounts.informacao ?? 0, note: "documento pedido" },
-  ];
-  return <div className="page-content queue-page">
-    <div className="page-heading">
-      <div><p className="eyebrow">Análise de crédito</p><h1>Fila de análise</h1><p>Cliente esperando na loja aparece primeiro; depois, as fichas mais antigas. A decisão é sempre de uma pessoa.</p></div>
-      <div className="inline-actions">{(openCounts.aguardando??0)>0 && <Link className="button-primary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>Analisar em sequência ({openCounts.aguardando??0})</Link>}<span className="preview-badge"><ShieldCheck size={13} /> Decisão manual</span></div>
+
+  // Deadline gauge: first answer of each request decided today against the response target. An analyst answer
+  // only counts once per request; late requests still waiting count as missed. Only today's decisions are read,
+  // so a request first answered on another day and decided again today is counted as answered today.
+  const submittedAt = new Map(firstSeen.map(row => [row.id, row.submitted_at]));
+  const firstAnswer = new Map<string, number>();
+  for (const decision of decidedToday ?? []) { const at = Date.parse(decision.created_at); if (!firstAnswer.has(decision.application_id) || at < firstAnswer.get(decision.application_id)!) firstAnswer.set(decision.application_id, at); }
+  let onTime = 0;
+  for (const [id, at] of firstAnswer) { const sent = submittedAt.get(id); if (sent && at - Date.parse(sent) <= target * 60_000) onTime += 1; }
+  const answered = firstAnswer.size, graded = answered + lateCount;
+  const percent = graded ? Math.round(onTime / graded * 100) : null;
+  const mine = (decidedToday ?? []).filter(row => row.operator_id === user.id);
+  const byAction = (action: string) => mine.filter(row => row.action === action).length;
+  const teamToday = new Set((decidedToday ?? []).map(row => row.application_id)).size;
+  const mineToday = new Set(mine.map(row => row.application_id)).size;
+
+  const rows = [...pageRows].sort((a, b) => Number(priorityOf.get(b.id) ?? false) - Number(priorityOf.get(a.id) ?? false));
+  const detailHref = (id: string) => `/operador/solicitacoes/${id}?queue_return=${encodeURIComponent(queueReturn)}`;
+  const sequenceHref = (id: string) => `/operador/analise?id=${id}&queue_return=${encodeURIComponent(queueReturn)}`;
+  const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
+  const assignOptions = <>{creditTeam.map(member => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}{member.user_id === user.id ? " (você)" : ""}</option>)}</>;
+
+  return <div className="ob-page">
+    <div className="ob-hello">
+      <div><p>Fichas aguardando decisão humana</p><h1>Fila de análise</h1></div>
+      <div className="ob-acts">{(openCounts.aguardando??0)>0 && <Link className="ob-btn is-dark" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>Analisar em sequência ({openCounts.aguardando??0})</Link>}<span className="ob-chip"><ShieldCheck size={13} aria-hidden="true" /> Decisão manual</span></div>
     </div>
-    {params["sem-permissao"] && <div className="form-error mb-4" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
+    {params["sem-permissao"] && <div className="form-error" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
     {params.salvo === "1" && <div className="info-banner" role="status">Filtro salvo.</div>}
     {params.removido === "1" && <div className="info-banner" role="status">Filtro removido.</div>}
-    {params.erro === "filtro" && <div className="form-error mb-4" role="alert">Não foi possível salvar ou remover. Confira o nome, o limite de 10 filtros e a conexão.</div>}
-    {params.erro === "meta" && <div className="form-error mb-4" role="alert">Não foi possível salvar a meta (use de 5 a 1440 minutos; só administradores).</div>}
-    {params.erro === "pausa" && <div className="form-error mb-4" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}
-    {lateCount > 0 && <div className="form-error mb-4" role="alert">{lateCount} ficha(s) passaram da meta de {target} min sem resposta{(result?.late_waiting_count??0)>0 ? ", com cliente esperando na loja" : ""}.</div>}
-    <nav className="queue-flow" aria-label="Etapas da fila">{flow.map((step, index) => <Link key={step.key} href={hrefFor(step.key)} aria-current={filter.key === step.key ? "page" : undefined} className={step.hot ? "is-hot" : undefined}>
-      <small>{index + 1}. {step.label}</small><strong>{step.value}</strong><span>{step.note}</span></Link>)}</nav>
-    <div className="work-layout">
-      <section className="panel">
-        <div className="panel-header"><div><h2>Fichas abertas</h2><p>Atualiza sozinha quando uma loja envia ou complementa uma ficha</p></div><span className="count-pill">{(result?.count??0)}</span></div>
-        <form method="get" className="search-form" role="search">
+    {params.atribuida && <div className="info-banner" role="status">Atribuição registrada ({Number(params.atribuida) || 1} ficha(s)).</div>}
+    {params.vazia && <div className="info-banner" role="status">Nenhuma ficha livre para pegar agora.</div>}
+    {params.erro === "filtro" && <div className="form-error" role="alert">Não foi possível salvar ou remover. Confira o nome, o limite de 10 filtros e a conexão.</div>}
+    {params.erro === "meta" && <div className="form-error" role="alert">Não foi possível salvar a meta (use de 5 a 1440 minutos; só administradores).</div>}
+    {params.erro === "pausa" && <div className="form-error" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}
+    {params.erro === "selecao" && <div className="form-error" role="alert">Marque ao menos uma ficha para atribuir.</div>}
+    {params.erro === "atribuir" && <div className="form-error" role="alert">Não foi possível atribuir (só analistas e administradores, e a pessoa precisa ser analista ativa).</div>}
+    {params.erro === "prioridade" && <div className="form-error" role="alert">Não foi possível mudar a prioridade da ficha.</div>}
+    {params.erro === "distribuicao" && <div className="form-error" role="alert">Não foi possível mudar a distribuição automática (só administradores).</div>}
+    {lateCount > 0 && <div className="form-error" role="alert">{lateCount} ficha(s) passaram da meta de {target} min sem resposta{(result?.late_waiting_count??0)>0 ? ", com cliente esperando na loja" : ""}.</div>}
+
+    <div className="qb-bar" role="toolbar" aria-label="Ações da fila">
+      {canCredit && <form action={claimNextApplication}>{returnField}<button className="qb-btn is-dark" type="submit">Pegar a próxima</button></form>}
+      {canCredit && <form id="queue-bulk" action={assignFromQueue}>{returnField}
+        <label className="screen-reader-only" htmlFor="bulk-user">Atribuir fichas marcadas a</label>
+        <select id="bulk-user" name="user_id" defaultValue="me"><option value="me">A mim</option>{assignOptions}<option value="">Remover atribuição</option></select>
+        <button className="qb-btn" type="submit">Atribuir selecionadas</button></form>}
+      <span className="qb-sep" aria-hidden="true" />
+      {canCredit && <ModalAction label="Avisar lojas (pausa)" title="Pausar a fila" triggerClassName="qb-btn"><form action={setQueuePause} className="target-form">
+        <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
+        <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
+        <input name="message" maxLength={200} placeholder="Motivo (ex.: almoço)" aria-label="Motivo da pausa" />
+        <button className="button-primary" type="submit">Aplicar</button></form></ModalAction>}
+      {isAdmin && <ModalAction label={`Meta de resposta: ${target} min`} title="Meta de resposta" triggerClassName="qb-btn"><form action={saveResponseTarget} className="target-form">
+        <label htmlFor="response-target">Meta de resposta (minutos)</label>
+        <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />
+        <button className="button-primary" type="submit">Salvar meta</button></form></ModalAction>}
+      <span className="qb-sep" aria-hidden="true" />
+      {isAdmin && <form action={setAutoAssign}>{returnField}<input type="hidden" name="enabled" value={autoAssign ? "0" : "1"} />
+        <button type="submit" role="switch" aria-checked={autoAssign} className={`qb-toggle${autoAssign ? " is-on" : ""}`}><i aria-hidden="true" />Distribuição automática</button></form>}
+      <QueueLive count={totalOpen} />
+    </div>
+
+    <div className="qb-hero">
+      <section className="ob-card ob-dark qb-gauge om-rise" aria-label="Respondidas no prazo hoje">
+        <span className="ob-label">Respondidas no prazo hoje</span>
+        <svg viewBox="0 0 220 130" role="img" aria-label={percent === null ? "Nenhuma ficha respondida hoje" : `${percent}% respondidas no prazo`}>
+          <path d="M20 120 A90 90 0 0 1 200 120" stroke="#2b313d" strokeWidth="16" fill="none" strokeLinecap="round" />
+          <path className="om-draw" style={{ "--om-to": 1000 - (percent ?? 0) * 10 } as CSSProperties} d="M20 120 A90 90 0 0 1 200 120" stroke="#fff" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} />
+        </svg>
+        <div className="qb-gauge-val">{percent === null ? "—" : <CountUp value={percent} format="percent" />}</div>
+        <span className="ob-label">meta: 1ª resposta em {target} min</span>
+        <small>{percent === null ? "Nenhuma ficha respondida hoje." : `${onTime} de ${graded} dentro da meta (${answered} respondida(s)${lateCount ? `, ${lateCount} atrasada(s) ainda esperando` : ""}).`}</small>
+      </section>
+
+      <section className="ob-card qb-board om-rise" aria-labelledby="board-title">
+        <div className="ob-head"><div><h2 id="board-title">Painel de embarque</h2><p>{result?.count ?? 0} ficha(s) neste filtro · atualiza sozinho a cada 30 s</p></div><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span></div>
+        <form method="get" className="ob-search" role="search">
           {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
           <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
+          <Search size={16} aria-hidden="true" />
           <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-          <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
-          <details className="w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary className="table-link cursor-pointer disclosure-button">Mais filtros</summary><div className="filter-drawer">
+          <button className="qb-btn" type="submit">Buscar</button>
+          <details className="qb-filters w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary>Ordenar e filtrar (loja, valor)</summary><div className="filter-drawer">
           <label className="filter-drawer-field" htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
           <label className="filter-drawer-field is-amount" htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>
           <label className="filter-drawer-field is-amount" htmlFor="queue-max">Valor máximo<input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="R$ 0,00" /></label>
@@ -119,89 +209,94 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </form>
         <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: counts[item.key]??0 }))} />
         {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
-        {!error && (result?.count??0) === 0 && <div className="queue-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "Quando uma loja enviar uma ficha, ela aparece aqui e a loja é avisada da decisão." : "Volte para todas as abertas ou ajuste a busca."}</span>{totalOpen > 0 && <Link className="button-secondary" href={hrefFor("todos")}>Todas as abertas</Link>}</div>}
-        {(result?.count??0) > 0 && <QueueResults
-          returnTo={queueReturn}
-          totalCount={(result?.count??0)}
-          page={page}
-          pageHref={(n) => hrefFor(filter.key, n)}
-          items={pageRows.map((row) => ({
-          id: row.id,
-          protocol: row.protocol,
-          customerName: row.customer_name,
-          storeName: row.store_name,
-          amount: formatCents(row.proposed_sale_amount_cents),
-          description: row.sale_description || "Venda parcelada",
-          installments: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
-          status: row.status,
-          waiting: waitLabel(row.submitted_at ?? row.created_at),
-          inStore: row.customer_waiting && row.status === "submitted",
-          late: row.late,
-          sla: row.status === "submitted" ? (clock() - Date.parse(row.submitted_at ?? row.created_at)) / 60_000 / target : undefined,
-          assigned: row.assigned_to === user.id ? "mine" : row.assigned_to ? "other" : null,
-          aiLabel: AI_TAG[row.recommendation ?? ""]?.label ?? null,
-          aiClassName: AI_TAG[row.recommendation ?? ""]?.className ?? null,
-        }))}
-        />}
+        {!error && (result?.count??0) === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "Quando uma loja enviar uma ficha, ela entra aqui com o tempo de espera correndo e a loja é avisada da decisão." : "Volte para todas as abertas ou ajuste a busca."}</span>{totalOpen > 0 && <Link className="qb-btn" href={hrefFor("todos")}>Todas as abertas</Link>}</div>}
+        {rows.length > 0 && <>
+          <ListPagination page={page} count={result?.count ?? 0} pageSize={QUEUE_PAGE_SIZE} href={(n) => hrefFor(filter.key, n)} label="Paginação da fila" />
+          <div className="qb-head-row" aria-hidden="true"><span>Cliente · loja</span><span>Valor</span><span>Espera</span><span>Etapa</span><span /></div>
+          <ul className="qb-flights om-stagger">{rows.map((row) => {
+            const customer = customerOf.get(row.customer_id), store = storeById.get(row.store_id);
+            const sentAt = row.submitted_at ?? row.created_at;
+            const waited = (clock() - Date.parse(sentAt)) / 60_000;
+            const left = target - waited;
+            const inStore = row.customer_waiting && row.status === "submitted";
+            const sla = row.status !== "submitted" ? null : left <= 0 ? { tone: "is-late", text: `Atrasada há ${Math.max(1, Math.round(-left))} min` } : left <= target * .3 ? { tone: "is-near", text: `${Math.ceil(left)} min para estourar` } : { tone: "is-ok", text: `${Math.ceil(left)} min de folga` };
+            const priority = priorityOf.get(row.id) ?? false, viewer = viewerOf.get(row.id);
+            const phone = digits(store?.phone) || digits(store?.whatsapp);
+            const analyzable = row.status === "submitted" || row.status === "in_review";
+            return <li key={row.id} className={`qb-flight${inStore ? " is-hot" : ""}`}>
+              <div className="qb-who">
+                {canCredit && <label className="qb-pick"><input type="checkbox" form="queue-bulk" name="application_id" value={row.id} /><span className="screen-reader-only">Selecionar {row.customer_name}</span></label>}
+                <div className="min-w-0"><Link href={detailHref(row.id)} className="qb-name">{row.customer_name}</Link>
+                  <small>{row.store_name} · {row.protocol}{inStore ? " · na loja agora" : ""}</small>
+                  <span className="qb-tags">
+                    {sla && <span className={`qb-tag ${sla.tone}${sla.tone === "is-late" ? " om-breathe" : ""}`}>{sla.text}</span>}
+                    {viewer && <span className="qb-tag is-lock"><Eye size={12} aria-hidden="true" /> {viewer} está vendo</span>}
+                    {priority && <span className="qb-tag">Prioridade</span>}
+                    {row.assigned_to && <span className="qb-tag">{row.assigned_to === user.id ? "Com você" : `Com ${operatorName.get(row.assigned_to) ?? "outra pessoa"}`}</span>}
+                    {AI_TAG[row.recommendation ?? ""] && <span className="qb-tag">{AI_TAG[row.recommendation ?? ""]}</span>}
+                  </span></div>
+              </div>
+              <div><b>{formatCents(row.proposed_sale_amount_cents)}</b><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></div>
+              <div><div className={`qb-track${sla?.tone === "is-late" ? " is-late" : ""}`} role="img" aria-label={`${Math.round(waited / target * 100)}% da meta de resposta`}><i className="om-grow" style={{ width: `${Math.min(100, Math.round(waited / target * 100))}%` }} /></div><small>{waitLabel(sentAt)}</small></div>
+              <div><small>{APPLICATION_STATUS_LABELS[row.status] ?? row.status}</small></div>
+              <Link href={analyzable ? sequenceHref(row.id) : detailHref(row.id)} className="qb-open">{row.status === "submitted" ? "Analisar" : "Abrir"}</Link>
+              <div className="qb-acts">
+                {canCredit && row.assigned_to !== user.id && <form action={assignFromQueue}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="qb-act" type="submit" name="user_id" value="me">Assumir</button></form>}
+                {canCredit && <details className="qb-menu"><summary className="qb-act">Atribuir a…</summary><form action={assignFromQueue}>{returnField}<input type="hidden" name="application_id" value={row.id} />
+                  <label className="screen-reader-only" htmlFor={`assign-${row.id}`}>Atribuir {row.customer_name} a</label>
+                  <select id={`assign-${row.id}`} name="user_id" defaultValue={row.assigned_to ?? "me"}>{assignOptions}<option value="">Ninguém</option></select><button className="qb-act" type="submit">Atribuir</button></form></details>}
+                <Link className="qb-act" href={`${detailHref(row.id)}#analise`}>Pedir documento</Link>
+                {canCredit && <form action={setApplicationPriority}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="qb-act" type="submit" name="priority" value={priority ? "0" : "1"}>{priority ? "Tirar prioridade" : "Prioridade"}</button></form>}
+                {phone.length >= 10 ? <a className="qb-act" href={`tel:+55${phone.replace(/^55(?=\d{10,11}$)/, "")}`}>Ligar para a loja</a> : <span className="qb-act" aria-disabled="true">Loja sem telefone</span>}
+                {customer && <Link className="qb-act" href={`/operador/cpf/${customer.cpf}`}>Histórico do CPF</Link>}
+              </div>
+            </li>;
+          })}</ul>
+        </>}
       </section>
-      <aside className="work-rail" aria-label="Prazo, produção e configuração">
-        <section className="panel"><RingChart title="Dentro da meta" caption={`Meta: responder em ${target} min`} share={totalOpen ? (totalOpen - lateCount) / totalOpen : 1} center={totalOpen ? `${Math.round((totalOpen - lateCount) / totalOpen * 100)}%` : "100%"} centerLabel="no prazo" rows={[
-          { label: "No prazo", display: String(totalOpen - lateCount), tone: "solid" },
-          { label: "Fora da meta", display: String(lateCount), tone: lateCount ? "bad" : "hollow" },
-        ]} /></section>
-        <section className="panel"><h2>Sua produção</h2><dl className="inbox-facts">
-          <div><dt>Decididas hoje</dt><dd>{stats ? Number(stats.today) : 0}</dd></div>
-          <div><dt>Em 7 dias</dt><dd>{stats ? Number(stats.week) : 0}</dd></div>
-          <div><dt>Tempo médio</dt><dd>{stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"}</dd></div>
-          <div><dt>Abertas agora</dt><dd>{totalOpen}</dd></div>
-        </dl></section>
-        <section className="panel"><h2>Atendimento</h2>
-          <ul className="channel-list">
-            <li className={pausedUntil || !openNow ? "is-off" : undefined}><span>{pausedUntil ? "Fila pausada" : openNow ? "Fila aberta" : "Fora do horário"}</span><small>{pausedUntil ? `até ${pausedUntil}` : settings ? `${settings.hours_start}h às ${settings.hours_end}h` : "—"}</small></li>
-          </ul>
-          {pausedUntil && settings?.queue_pause_message && <p className="form-microcopy">As lojas veem: “{settings.queue_pause_message}”.</p>}
-          {!openNow && !pausedUntil && <p className="form-microcopy">As lojas veem que a análise pode levar mais tempo.</p>}
-          {operatorCan(role, "credit") && <form action={setQueuePause} className="target-form mt-3">
-            <label htmlFor="pause-minutes">Pausar a fila (avisa as lojas)</label>
-            <select id="pause-minutes" name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
-            <input name="message" maxLength={200} placeholder="Motivo (ex.: almoço)" />
-            <button className="button-secondary" type="submit">Aplicar</button>
-          </form>}
-          {operatorCan(role, "admin") && <form action={saveResponseTarget} className="target-form mt-3">
-            <label htmlFor="response-target">Meta de resposta (minutos)</label>
-            <input id="response-target" name="minutes" type="number" min={5} max={1440} defaultValue={target} />
-            <button className="button-secondary" type="submit">Salvar meta</button>
-          </form>}
-        </section>
-        <details className="queue-admin panel" open={Boolean(params.salvo || params.removido || params.erro === "filtro" || savedFiltersError)}>
-          <summary className="button-secondary saved-filters-trigger"><span>Filtros salvos</span><span className="count-pill">{savedFilters?.length ?? 0}/10</span><ChevronDown className="saved-filters-chevron" size={18} aria-hidden="true" /></summary>
+    </div>
+
+    <div className="qb-lanes om-stagger">
+      <section className="qb-lane" aria-labelledby="lane-store"><header><span id="lane-store">Aguardando a loja</span><span>{openCounts.informacao ?? 0}</span></header>
+        {lane.length > 0 ? lane.map((item) => { const ask = requestOf.get(item.id); return <Link key={item.id} className="qb-ticket" href={detailHref(item.id)}><b>{customerOf.get(item.customer_id)?.full_name ?? "Cliente"}</b><small>{storeById.get(item.store_id)?.name} · pediu: {ask?.reason ? ask.reason.slice(0, 60) : "informação"}{ask ? ` · ${waitLabel(ask.created_at)}` : ""}</small></Link>; })
+          : <div className="qb-empty">Pedidos de documento aparecem aqui até a loja responder.</div>}
+        {(openCounts.informacao ?? 0) > lane.length && <Link className="qb-btn" href={hrefFor("informacao")}>Ver todas ({openCounts.informacao})</Link>}
+      </section>
+      <section className="qb-lane" aria-labelledby="lane-prod"><header><span id="lane-prod">Sua produção hoje</span></header>
+        <div className="qb-prod"><div className="ob-ring" style={{ "--v": teamToday ? Math.round(mineToday / teamToday * 100) : 0 } as CSSProperties}><span><CountUp value={stats ? Number(stats.today) : mineToday} /><small>decididas</small></span></div>
+          <div className="ob-label"><b>{byAction("approved")}</b> aprovadas · <b>{byAction("needs_information")}</b> ajustes · <b>{byAction("rejected")}</b> recusadas<br />tempo médio {stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"} (7 dias)<br />{stats ? Number(stats.week) : 0} em 7 dias · {totalOpen} abertas agora<br />Anel: sua parte das {teamToday} fichas decididas pela equipe hoje.</div></div>
+      </section>
+      <section className="qb-lane" aria-labelledby="lane-filters"><header><span id="lane-filters">Filtros salvos</span><span>{savedFilters?.length ?? 0}/10</span></header>
+        <div className="ob-quiet">{pausedUntil ? `Fila pausada até ${pausedUntil}${settings?.queue_pause_message ? `: “${settings.queue_pause_message}”` : ""}.` : openNow ? `Fila aberta (${settings?.hours_start}h às ${settings?.hours_end}h).` : "Fora do horário: as lojas veem que a análise pode levar mais tempo."}</div>
+        <details className="queue-admin" open={Boolean(params.salvo || params.removido || params.erro === "filtro" || savedFiltersError)}>
+          <summary className="qb-btn"><span>Gerenciar filtros</span><ChevronDown size={16} aria-hidden="true" /></summary>
           {savedFiltersError ? <p className="form-error mt-3" role="alert">Não foi possível carregar os filtros salvos.</p> : <>
-            {savedFilters?.length ? <ul className="action-list mt-3">{savedFilters.map((saved) => {
+            {savedFilters?.length ? <ul className="qb-saved mt-3">{savedFilters.map((saved) => {
               const query = normalizeSavedQueueFilter(saved.query);
-              return <li key={saved.id} className="action-item">
+              return <li key={saved.id}>
                 {query === null
                   ? <span className="text-muted">{saved.name} (filtro inválido)</span>
-                  : <Link className="table-link min-w-0" href={query ? "/operador/fila?" + query : "/operador/fila"}>{saved.name}</Link>}
+                  : <Link className="ob-chip" href={query ? "/operador/fila?" + query : "/operador/fila"}>{saved.name}</Link>}
                 <form action={deleteQueueFilter}>
                   <input type="hidden" name="id" value={saved.id} />
                   <input type="hidden" name="query" value={currentQuery ?? ""} />
-                  <button className="button-secondary" type="submit" aria-label={"Remover filtro " + saved.name}><Trash2 size={14} /><span className="screen-reader-only">Remover</span></button>
+                  <button className="qb-act" type="submit" aria-label={"Remover filtro " + saved.name}><Trash2 size={14} /><span className="screen-reader-only">Remover</span></button>
                 </form>
               </li>;
-            })}</ul> : <p className="empty-state mt-3">Nenhum filtro salvo.</p>}
+            })}</ul> : <p className="ob-quiet mt-3">Nenhum filtro salvo.</p>}
             {savedFilters && savedFilters.length >= 10
-              ? <p className="text-muted mt-3">Limite de 10 filtros por operador.</p>
+              ? <p className="ob-quiet mt-3">Limite de 10 filtros por operador.</p>
               : currentQuery === null
-                ? <p className="text-muted mt-3">Este conjunto de filtros excede o limite salvo de 300 caracteres.</p>
+                ? <p className="ob-quiet mt-3">Este conjunto de filtros excede o limite salvo de 300 caracteres.</p>
                 : <form action={saveQueueFilter} className="target-form mt-3">
                   <label className="screen-reader-only" htmlFor="saved-queue-filter-name">Nome do filtro</label>
                   <input id="saved-queue-filter-name" name="name" required maxLength={40} aria-label="Nome do filtro" placeholder="Ex.: minhas acima de R$ 2 mil" />
                   <input type="hidden" name="query" value={currentQuery} />
-                  <button className="button-secondary" type="submit">Salvar filtros atuais</button>
+                  <button className="qb-btn" type="submit">+ Salvar filtros atuais</button>
                 </form>}
           </>}
         </details>
-      </aside>
+      </section>
     </div>
   </div>;
 }

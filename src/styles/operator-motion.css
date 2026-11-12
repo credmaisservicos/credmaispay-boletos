@@ -1,0 +1,43 @@
+/* Operator motion kit: small, purposeful animations. Everything stops under prefers-reduced-motion. */
+.om-rise { animation: om-rise .55s cubic-bezier(.2, .8, .2, 1) both; }
+.om-stagger > * { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.om-stagger > :nth-child(2) { animation-delay: .05s; } .om-stagger > :nth-child(3) { animation-delay: .1s; } .om-stagger > :nth-child(4) { animation-delay: .15s; }
+.om-stagger > :nth-child(5) { animation-delay: .2s; } .om-stagger > :nth-child(6) { animation-delay: .25s; } .om-stagger > :nth-child(n + 7) { animation-delay: .3s; }
+@keyframes om-rise { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+
+/* Bars that grow from the left or the bottom. */
+.om-grow { transform-origin: left; animation: om-grow .9s cubic-bezier(.2, .8, .2, 1) both; }
+.om-grow-y { transform-origin: bottom; animation: om-grow-y .9s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes om-grow { from { transform: scaleX(0); } }
+@keyframes om-grow-y { from { transform: scaleY(0); } }
+
+/* SVG strokes that draw themselves: give the path pathLength="1000" and --om-to (0–1000, default 0 = full). */
+.om-draw { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: om-draw 1.4s cubic-bezier(.2, .8, .2, 1) .15s forwards; }
+@keyframes om-draw { to { stroke-dashoffset: var(--om-to, 0); } }
+
+/* Live dot with a ping ring (blue is allowed here: it is the rare accent). */
+.om-live { position: relative; display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.om-live::after { content: ""; position: absolute; inset: -5px; border: 2px solid var(--accent); border-radius: 50%; animation: om-ping 1.6s ease-out infinite; }
+@keyframes om-ping { from { opacity: .8; transform: scale(.5); } to { opacity: 0; transform: scale(1.6); } }
+
+/* Something that needs attention now (deadline about to pass, current step). */
+.om-breathe { animation: om-breathe 1.4s ease-in-out infinite; }
+@keyframes om-breathe { 50% { opacity: .45; } }
+
+/* Loading placeholder and a scrolling alert strip. */
+.om-shimmer { background: linear-gradient(90deg, var(--surface-soft) 25%, color-mix(in srgb, var(--ink) 6%, var(--surface)) 50%, var(--surface-soft) 75%); background-size: 200% 100%; animation: om-shim 1.4s linear infinite; }
+@keyframes om-shim { to { background-position: -200% 0; } }
+.om-ticker { overflow: hidden; }
+.om-ticker > div { display: inline-flex; gap: 40px; white-space: nowrap; animation: om-tick 24s linear infinite; }
+.om-ticker:hover > div { animation-play-state: paused; }
+@keyframes om-tick { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+
+/* Hover lift for cards that open something. */
+.om-lift { transition: transform .2s ease, box-shadow .2s ease; }
+.om-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgb(0 0 0 / 8%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .om-rise, .om-stagger > *, .om-grow, .om-grow-y, .om-live::after, .om-breathe, .om-shimmer, .om-ticker > div { animation: none !important; }
+  .om-draw { animation: none; stroke-dashoffset: var(--om-to, 0); }
+  .om-lift, .om-lift:hover { transition: none; transform: none; }
+}
