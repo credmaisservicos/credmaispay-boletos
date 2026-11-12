@@ -59,11 +59,13 @@ try {
   check("loja vê as próprias condições", fees?.commission_rate_bps === 500 && Number(fees?.monthly_fee_cents) === 0, JSON.stringify(fees));
 
   // Sale through the real flow
-  const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
+  const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; const r = await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); if (!r.ok) throw new Error(`upload ${r.status} ${JSON.stringify(r.data)}`); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
+  // One upload at a time: the retention guard refuses concurrent uploads for the same CPF (40001); the app uploads in sequence too.
+  const upStatements = async (appId) => { const list = []; for (const month of months) list.push(await up(appId, "bank_statement", month)); return list; };
   const cpf = makeCpf();
   const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: owner.id, full_name: "Cliente Onda8 QA", cpf, birth_date: "1990-05-10", phone: "11999990000", email: `c-${tag}@teste.invalid` } })).data[0];
   const app = (await call("POST", "/rest/v1/applications", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: owner.id, customer_id: customer.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data[0];
-  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m)))), await up(app.id, "payslip", null)] });
+  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await upStatements(app.id)), await up(app.id, "payslip", null)] });
   await rpc(A, "start_application_review", { p_application_id: app.id });
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 90000, p_approved_entry_cents: 0, p_approved_installment_count: 3, p_approved_addon_rate_bps: 300, p_valid_until: day(7) });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) })).data;

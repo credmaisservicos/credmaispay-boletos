@@ -73,14 +73,19 @@ try {
   check("QR expirado não aceita fotos", (await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", body: form })).status === 410);
 
   group("Solicitação, documentos pedidos e validade");
-  const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
+  const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; const r = await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); if (!r.ok) throw new Error(`upload ${r.status} ${JSON.stringify(r.data)}`); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };
+  // One upload at a time: the retention guard refuses concurrent uploads for the same CPF (40001); the app uploads in sequence too.
+  const upStatements = async (appId) => { const list = []; for (const month of months) list.push(await up(appId, "bank_statement", month)); return list; };
   const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, full_name: "Joana da Silva QA", cpf: QA_CPF, birth_date: "1990-05-10", phone: "11999990000", email: `qa-${QA_CPF}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data[0];
   const app = (await call("POST", "/rest/v1/applications", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 32700, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString() } })).data[0];
-  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m)))), await up(app.id, "payslip", null)] });
+  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [await up(app.id, "identity", null), await up(app.id, "address", null), ...(await upStatements(app.id)), await up(app.id, "payslip", null)] });
   await rpc(AN, "start_application_review", { p_application_id: app.id });
-  await rpc(AN, "review_application", { p_application_id: app.id, p_action: "needs_information", p_reason: "Envie o extrato legível QA", p_approved_sale_amount_cents: null, p_approved_entry_cents: null, p_approved_installment_count: null, p_approved_addon_rate_bps: null, p_valid_until: null, p_requested_documents: ["bank_statement"] });
-  check("analista indica documentos pedidos", (await rpc(AN, "set_requested_documents", { p_application_id: app.id, p_types: ["bank_statement", "income"] })).ok);
-  check("tipo de documento inválido recusado", !(await rpc(AN, "set_requested_documents", { p_application_id: app.id, p_types: ["senha"] })).ok);
+  // Requested documents are written only inside the decision (migration 202611050109); set_requested_documents is internal.
+  check("tipo de documento inválido recusado", !(await rpc(AN, "review_application", { p_application_id: app.id, p_action: "needs_information", p_reason: "Envie o extrato legível QA", p_approved_sale_amount_cents: null, p_approved_entry_cents: null, p_approved_installment_count: null, p_approved_addon_rate_bps: null, p_valid_until: null, p_requested_documents: ["senha"] })).ok);
+  const asked = await rpc(AN, "review_application", { p_application_id: app.id, p_action: "needs_information", p_reason: "Envie o extrato legível QA", p_approved_sale_amount_cents: null, p_approved_entry_cents: null, p_approved_installment_count: null, p_approved_addon_rate_bps: null, p_valid_until: null, p_requested_documents: ["bank_statement", "income"] });
+  const askedDocs = (await service("GET", `/rest/v1/application_decisions?application_id=eq.${app.id}&action=eq.needs_information&select=requested_documents&order=created_at.desc&limit=1`)).data?.[0]?.requested_documents ?? [];
+  check("analista indica documentos pedidos", asked.ok && askedDocs.length === 2 && askedDocs.includes("bank_statement") && askedDocs.includes("income"), JSON.stringify(asked.data ?? askedDocs));
+  check("analista não grava documentos pedidos fora da decisão", !(await rpc(AN, "set_requested_documents", { p_application_id: app.id, p_types: ["identity"] })).ok);
   check("loja não altera os documentos pedidos", !(await rpc(S, "set_requested_documents", { p_application_id: app.id, p_types: [] })).ok);
   const complement = await page(STORE_HOST, `/loja/solicitacoes/nova?retomar=${app.id}`, S);
   check("ficha de complemento destaca o que foi pedido", complement.text.includes("A análise pediu") && complement.text.includes("os três extratos") && complement.text.includes("Pedido pela análise"));
@@ -88,7 +93,7 @@ try {
   const detailStore = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
   check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("A análise pediu informações") && detailStore.text.includes("Enviar os três extratos"));
   check("administrador define validade padrão", (await rpc(A, "set_approval_validity", { p_days: 10 })).ok && !(await rpc(AN, "set_approval_validity", { p_days: 3 })).ok);
-  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [...(await Promise.all(months.map((m) => up(app.id, "bank_statement", m))))] });
+  await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [...(await upStatements(app.id))] });
   await rpc(AN, "start_application_review", { p_application_id: app.id });
   const decisionPage = await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, AN);
   check("decisão usa a validade padrão (10 dias)", decisionPage.text.includes(`value="${day(10)}"`) && decisionPage.text.includes("Reenviado em"));

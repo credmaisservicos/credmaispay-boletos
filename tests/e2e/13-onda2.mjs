@@ -51,7 +51,13 @@ try {
   check("dados de teste", Boolean(app?.id));
 
   check("loja anota sobre o cliente", (await post(F, "store_customer_notes", { store_id: storeId, customer_id: customer.id, kind: "ligacao", body: "Ligar à tarde", created_by: staff.id })).ok);
-  check("loja salva etiquetas e favorito", (await call("POST", "/rest/v1/store_customer_tags", { token: S.access_token, body: { store_id: storeId, customer_id: customer.id, tags: ["vip"], favorite: true }, headers: { Prefer: "resolution=merge-duplicates" } })).ok);
+  // Tags go through store_customer_tag (migration 202611120177); the table only accepts reads.
+  const tagged = await rpc(S, "store_customer_tag", { p_customer_id: customer.id, p_action: "add", p_tag: " VIP " });
+  const favorite = await rpc(S, "store_customer_tag", { p_customer_id: customer.id, p_action: "favorite", p_tag: null });
+  const tagRow = (await get(S, `store_customer_tags?customer_id=eq.${customer.id}&select=tags,favorite`)).data?.[0];
+  check("loja salva etiquetas e favorito", tagged.ok && favorite.ok && tagRow?.favorite === true && JSON.stringify(tagRow?.tags) === JSON.stringify(["vip"]), JSON.stringify(tagged.data ?? tagRow));
+  check("loja não grava etiqueta direto na tabela", !(await call("POST", "/rest/v1/store_customer_tags", { token: S.access_token, body: { store_id: storeId, customer_id: customer.id, tags: ["x"], favorite: false }, headers: { Prefer: "resolution=merge-duplicates" } })).ok);
+  check("outra loja não marca cliente alheio", !(await rpc(SB, "store_customer_tag", { p_customer_id: customer.id, p_action: "add", p_tag: "x" })).ok);
   check("outra loja não lê as notas", ((await get(SB, "store_customer_notes?select=id")).data ?? []).length === 0);
   check("mural: funcionário publica", (await post(F, "store_board_posts", { store_id: storeId, body: "Meta do dia: 5 fichas", created_by: staff.id })).ok);
   check("mural: outra loja não vê", ((await get(SB, "store_board_posts?select=id")).data ?? []).length === 0);
