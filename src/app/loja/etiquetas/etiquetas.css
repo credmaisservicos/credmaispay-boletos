@@ -2,10 +2,12 @@
 .tg-split { display: grid; gap: 14px; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.4fr); align-items: start; }
 .tg-split > * { min-width: 0; }
 .tg-form { position: sticky; top: 84px; }
-.tg-draft { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
-.tg-draft small { color: var(--muted); font-size: 11px; }
-.tg-draft strong { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.tg-draft span { color: var(--muted); font-size: 12px; }
+/* Live preview of the label being filled: the small tag at its printed size (two per A4 row), the poster reduced. */
+.tg-preview { display: grid; gap: 8px; }
+.tg-preview > small { color: var(--muted); font-size: 12px; }
+.tg-preview-frame { display: grid; justify-items: center; padding: 14px; overflow: hidden; border-radius: 14px; background: var(--surface-soft); }
+.tg-preview-frame .price-tag { width: 92mm; max-width: 100%; padding: 6mm; }
+.tg-preview-frame.is-poster .price-poster { width: 210mm; min-height: 297mm; zoom: .38; }
 .tg-step { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 800; vertical-align: 1px; }
 /* Empty sheet: dashed tag outlines so the owner sees what the printout will look like. */
 .tg-empty { display: grid; gap: 12px; justify-items: start; }

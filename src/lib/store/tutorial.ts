@@ -1070,6 +1070,24 @@ export function sectionOf(slug: string) {
   return TUTORIAL_SECTIONS.find(section => section.guides.some(guide => guide.slug === slug));
 }
 
+const pathOf = (href: string) => href.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
+
+/**
+ * Guide for the store screen at `path` (the floating help button): first a guide whose main link opens that screen,
+ * then any guide linking to it, then the same for each parent screen (/loja/clientes/123 uses /loja/clientes).
+ * Undefined when nothing matches: the caller opens the tutorial index. Only the home matches /loja itself.
+ */
+export function guideForPath(path: string) {
+  const match = (at: string) => TUTORIAL_GUIDES.find(guide => pathOf(guide.links[0].href) === at) ?? TUTORIAL_GUIDES.find(guide => guide.links.some(link => pathOf(link.href) === at));
+  const clean = pathOf(path);
+  if (clean === "/loja") return match(clean);
+  for (let at = clean; at.startsWith("/loja/"); at = at.slice(0, at.lastIndexOf("/"))) {
+    const guide = match(at);
+    if (guide) return guide;
+  }
+  return undefined;
+}
+
 const fold = (text: string) => text.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Every word of the search must appear in the guide (title, summary, steps, notes, keywords), ignoring accents. */

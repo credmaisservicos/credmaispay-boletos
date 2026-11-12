@@ -51,6 +51,25 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   // Phones: the module tab bar scrolls sideways; keep the open tab in view.
   const tabBarRef = useRef<HTMLElement>(null);
   useEffect(() => { tabBarRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pathname]);
+  // Store tabs: the open tab's place and width feed the sliding indicator (the motion itself is CSS).
+  useEffect(() => {
+    const bar = tabBarRef.current;
+    if (area !== "store" || !bar) return;
+    const place = () => {
+      const tab = bar.querySelector<HTMLElement>("[aria-current=page]");
+      if (!tab) { delete bar.dataset.slide; return; }
+      bar.style.setProperty("--tab-x", `${tab.offsetLeft}px`);
+      bar.style.setProperty("--tab-y", `${tab.offsetTop}px`);
+      bar.style.setProperty("--tab-w", `${tab.offsetWidth}px`);
+      bar.style.setProperty("--tab-h", `${tab.offsetHeight}px`);
+      bar.dataset.slide = "";
+    };
+    place();
+    // The bar and each tab: fonts and late count badges change the widths after the first paint.
+    const observer = new ResizeObserver(place);
+    [bar, ...bar.querySelectorAll("a")].forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [area, pathname]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 850px)");
     const update = () => setMobileViewport(query.matches);
@@ -147,20 +166,25 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ] },
     ]
     : [
-      { label: "Vendas", items: [
+      // Four fixed blocks; the one with the open page starts expanded (see openGroup below).
+      { label: "Vender", items: [
         ...page("/loja", "Início", Home),
         ...mod("Solicitações", FileText, { href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/fichas", label: "Fichas online" }, ...(canSell ? [{ href: "/loja/agenda", label: "Agenda da loja" }, { href: "/loja/orcamentos", label: "Orçamentos e oportunidades" }, { href: "/loja/pos-venda", label: "Pós-venda" }, { href: "/loja/funil-comercial", label: "Funil comercial" }] : [])),
+        // Quick quote for the customer at the counter: no CPF or documents.
+        ...page("/loja/simulador", "Simular parcelas", Calculator),
+        ...mod("Produtos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell && can("produtos") ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
+        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, ...(can("produtos") ? [{ href: "/loja/etiquetas", label: "Etiquetas e cartazes" }] : [])),
+      ] },
+      { label: "Clientes", items: [
         ...mod("Clientes", UserRound, { href: "/loja/clientes", label: "Clientes" }, { href: "/loja/recompra", label: "Prontos para nova compra" }),
         // Paid bureau consultations: run needs "vender", top-up needs "financeiro" (pages and database re-check).
         ...mod("Consultas", SearchCheck,
           ...(canSell && can("consultas") ? [{ href: "/loja/consultas", label: "Consultar" }] : []),
           ...(canSeeMoney && can("consultas") ? [{ href: "/loja/consultas/recarga", label: "Recarregar saldo" }] : []),
           { href: "/loja/consultas/historico", label: "Consultas feitas" }, { href: "/loja/consultas/precos", label: "Preços" }),
-        // Quick quote for the customer at the counter: no CPF or documents.
-        ...page("/loja/simulador", "Simular parcelas", Calculator),
-        ...mod("Produtos", Package, { href: "/loja/produtos", label: "Produtos" }, ...(canSell && can("produtos") ? [{ href: "/loja/produtos/estoque", label: "Estoque" }] : [])),
+        ...page("/loja/avaliacoes", "Avaliações", Star),
       ] },
-      ...(!canSeeMoney ? [] : [{ label: "Financeiro", items: [
+      ...(!canSeeMoney ? [] : [{ label: "Dinheiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/repasses", label: "Recebimentos" }, { href: "/loja/caixa", label: "Movimento do dia" }),
         ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
         ...page("/loja/mensalidade", "Mensalidade", Receipt),
@@ -170,13 +194,9 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         ...page("/loja/notificacoes", "Notificações", Bell),
         // Team management is for the store admin only; the page re-checks the role.
         ...page("/loja/equipe", "Equipe", Users, true),
-        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }, { href: "/loja/tutorial", label: "Tutorial" }),
-      ] },
-      { label: "Mais", items: [
-        ...mod("Divulgação", Megaphone, { href: "/loja/divulgacao", label: "Link e cartaz" }, { href: "/loja/materiais", label: "Materiais" }, ...(can("produtos") ? [{ href: "/loja/etiquetas", label: "Etiquetas e cartazes" }] : [])),
         ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
-        ...page("/loja/avaliacoes", "Avaliações", Star),
         ...page("/loja/historico", "Atividades da loja", History),
+        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }, { href: "/loja/tutorial", label: "Tutorial" }),
       ] },
     ];
 
@@ -185,6 +205,8 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
+  // Store menu: the block holding the open page starts expanded; pages outside the menu open the first block.
+  const openGroup = (groups.find((group) => current && group.items.includes(current.item)) ?? groups[0])?.label;
   const tabs: Item[] = blocked ? (area === "store" ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] : []) : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
     // Phones: four fixed places (the fourth, "Mais", opens the menu); "Vender" is the primary action for who sells.
@@ -217,9 +239,8 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         </div>
         <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
-          {groups.map((group) => <div key={group.label} className="grid gap-px">
-            <span className="sidebar-group-label">{group.label}</span>
-            {group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
+          {groups.map((group) => {
+            const items = group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
               const active = itemTabs.some((tab) => tab.href === current?.tab.href);
               const countPaths = itemTabs[0]?.href === "/operador/caixa" ? ["/operador/caixa"] : itemTabs.map((tab) => tab.href);
               if (area === "store" && itemTabs.length > 1) return <details key={href} className="store-nav-module" open={active}>
@@ -227,8 +248,14 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
                 <div className="store-nav-pages">{itemTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current?.tab.href ? "page" : undefined}><span>{tab.label}</span>{badge(tab.href)}</Link>)}</div>
               </details>;
               return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(...countPaths)}</Link>;
-            })}
-          </div>)}
+            });
+            // Store blocks fold; the group total shows on the closed heading only (CSS hides it when open).
+            if (area === "store" && !blocked) return <details key={group.label} className="store-nav-group" open={group.label === openGroup}>
+              <summary className="store-nav-group-label"><span>{group.label}</span>{badge(...group.items.flatMap((item) => item.tabs.map((tab) => tab.href)))}<ChevronDown size={14} className="store-nav-chevron" aria-hidden /></summary>
+              <div className="grid gap-px">{items}</div>
+            </details>;
+            return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
+          })}
           <span className="rail-spacer" />
         </nav>
         <Link href={area === "operator" ? "/operador/conta" : "/loja/conta"} className="sidebar-account" aria-current={pathname.endsWith("/conta") ? "page" : undefined}><span className="sidebar-account-avatar">{roleLabel.slice(0, 1)}</span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link>
@@ -248,6 +275,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
             {current.item.tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab.href === current.tab.href ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
           </nav>}
           {children}
+          {area === "store" && !blocked && !pathname.startsWith("/loja/tutorial") && <Link href={`/loja/tutorial?tela=${encodeURIComponent(pathname)}`} className="store-help-fab" aria-label="Ajuda desta tela: abrir o guia do tutorial"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>

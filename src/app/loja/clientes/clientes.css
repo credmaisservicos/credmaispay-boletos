@@ -33,3 +33,12 @@
   .cl-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .cl-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+/* Avatar tone by situation: bought and up to date (ink), late (red edge and text), no purchase yet (grey). */
+.cl-avatar.is-ok { background: var(--ink); color: var(--surface); }
+.cl-avatar.is-new { background: var(--surface-soft); color: var(--muted); }
+.cl-avatar.is-late { background: var(--bad-soft); color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
+/* Birthdays: a subtle festive card (sparse ink dots) above the list and a labeled message button on each row. */
+.cl-party { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: radial-gradient(circle, color-mix(in srgb, var(--ink) 12%, transparent) 1.5px, transparent 2.5px) 0 0 / 26px 22px, var(--surface-soft); }
+.cl-party h2 { margin: 0 0 2px; font-size: 15px; }
+.cl-party-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--surface); }
+.cl-actions .cl-party-btn { white-space: nowrap; }

@@ -5,9 +5,8 @@
 
 /* Focus always visible on every control of the store pages (keyboard and screen reader users). */
 .loja-wave :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 8px;
 }
 
 /* Receivables: the current month stands out in the month-by-month list. */
@@ -70,20 +69,20 @@
 .doc-checklist li > svg { flex: none; margin-top: 2px; }
 .doc-checklist li.is-done > svg { color: var(--good); }
 .doc-checklist span { display: grid; gap: 1px; font-weight: 650; }
-.doc-checklist small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.doc-checklist small { font-weight: 500; font-size: 12px; color: var(--muted); }
 .doc-checklist small.field-warning { color: #a86c08; font-weight: 600; }
 
-.loja-wave .precheck-note { display: flex; align-items: flex-start; gap: 5px; padding: 5px 8px; border-radius: 8px; font-size: 11px; line-height: 1.45; }
+.loja-wave .precheck-note { display: flex; align-items: flex-start; gap: 5px; padding: 5px 8px; border-radius: 8px; font-size: 12px; line-height: 1.45; }
 .loja-wave .precheck-note > svg { flex: none; margin-top: 2px; }
 .loja-wave .precheck-note.is-ok { background: var(--good-soft); color: var(--ink); }
 .loja-wave .precheck-note.is-ok > svg { color: var(--good); }
 .loja-wave .precheck-note.is-attention { background: var(--warn-soft); color: var(--ink); }
 .loja-wave .precheck-note.is-attention > svg { color: var(--warn); }
 .loja-wave .precheck-note.is-pending, .loja-wave .precheck-note.is-unavailable { background: var(--surface-soft); color: var(--muted); }
-.loja-wave .precheck-runner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 10px; color: var(--muted); font-size: 11.5px; }
+.loja-wave .precheck-runner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 10px; color: var(--muted); font-size: 12px; }
 
-.loja-wave .analysis-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0 0 12px; color: var(--ink); font-size: 12.5px; }
-.loja-wave .analysis-time small { color: var(--muted); font-size: 11px; }
+.loja-wave .analysis-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0 0 12px; color: var(--ink); font-size: 14px; }
+.loja-wave .analysis-time small { color: var(--muted); font-size: 12px; }
 
 .loja-wave .sale-status-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .loja-wave .sale-status-row .status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
@@ -94,15 +93,15 @@
   .loja-wave .sale-screen-grid { grid-template-columns: 1fr; }
 }
 
-.loja-wave .cancel-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 11.5px; }
+.loja-wave .cancel-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 12px; }
 .loja-wave .cancel-preview ul { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
 
 .loja-wave .bureau-bundles { display: flex; flex-wrap: wrap; gap: 6px; }
 .loja-wave .bureau-bundles .filter-chip.is-active { border-color: var(--ink); background: var(--ink); color: white; }
 .loja-wave .bureau-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
-.loja-wave .bureau-total dt { color: var(--muted); font-size: 11px; }
+.loja-wave .bureau-total dt { color: var(--muted); font-size: 12px; }
 .loja-wave .bureau-total dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
-.loja-wave .low-balance-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.loja-wave .low-balance-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 14px; font-weight: 600; }
 /* Setup fee close to the block date: banner on every store page. */
 .fee-block-banner { display: grid; gap: 8px; margin-bottom: 12px; }
 .fee-block-banner p { margin: 0; }
@@ -131,11 +130,11 @@ html:root body .store-shell .cx-line-area { opacity: .06; }
 html:root body .store-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
 html:root body .store-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border-radius: 0; }
 html:root body .store-shell .page-content .panel-header { padding: 4px 0 12px; }
-html:root body .store-shell .page-content .panel-header h2 { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+html:root body .store-shell .page-content .panel-header h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 
 /* Old page headings read like .ob-hello: short context line, then the title. */
 html:root body .store-shell .page-content .page-heading { align-items: end; gap: 12px; margin: 0; padding: 4px 2px 0; }
-html:root body .store-shell .page-content .page-heading .eyebrow { margin: 0 0 2px; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html:root body .store-shell .page-content .page-heading .eyebrow { margin: 0 0 2px; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 
 /* Tables: muted small headers, hairline rows, soft hover (as the operator lists). */
 html:root body .store-shell .page-content .data-table th { padding: 10px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
@@ -165,3 +164,98 @@ html:root body .store-shell .page-content .action-item { padding: 10px 14px; bor
   .loja-wave :is(a.ob-card, .ob-list > li > a, .lv-quicklinks a, .lv-cards > a), html:root body .store-shell .page-content .data-table tbody tr { transition: none; }
   .loja-wave :is(a.ob-card, .lv-cards > a, .ob-list > li > a, .lv-quicklinks a):hover { transform: none; }
 }
+
+/* ---------- Store panel batch 2A: menu, counts, breadcrumb, tabs, demo chip, focus, touch, hints, help ---------- */
+
+/* Menu: four fixed blocks that fold; the block of the open page starts expanded. */
+.store-shell .store-nav-group { min-width: 0; }
+.store-shell .store-nav-group > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 8px 12px; border-radius: 12px; color: var(--muted); font-size: 12px; font-weight: 700; list-style: none; cursor: pointer; }
+.store-shell .store-nav-group > summary::-webkit-details-marker { display: none; }
+.store-shell .store-nav-group > summary::after { content: none; display: none; }
+.store-shell .store-nav-group > summary > span:first-child { flex: 1; min-width: 0; }
+.store-shell .store-nav-group > summary > :is(.nav-count, .store-nav-chevron) { margin-left: 0; }
+.store-shell .store-nav-group > summary:hover { background: var(--brand-soft); color: var(--ink); }
+.store-shell .store-nav-group[open] > summary > .store-nav-chevron { transform: rotate(180deg); }
+/* The block total only while closed: open, each page shows its own count. */
+.store-shell .store-nav-group[open] > summary > .nav-count { display: none; }
+
+/* One count badge everywhere (menu, sub-pages, tabs and the phone bar): ink pill, inverted on the selected item. */
+html:root body .store-shell .nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root body .store-shell :is([aria-current="page"], .sidebar-cta) > .nav-count { background: var(--surface); color: var(--ink); }
+html:root body .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px var(--surface); }
+
+/* Breadcrumb above the title: the parent screen is a link. */
+.store-shell .st-crumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; color: var(--muted); font-size: 14px; list-style: none; }
+.store-shell .st-crumb li + li::before { content: "›"; margin-right: 6px; color: var(--muted); }
+.store-shell .st-crumb a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.store-shell .st-crumb a:hover { text-decoration-color: var(--ink); }
+
+/* Module tabs: one ink pill slides to the open tab (place and size come from app-shell.tsx). */
+.store-shell .module-tabs[data-slide]::before { content: ""; position: absolute; top: 0; left: 0; width: var(--tab-w); height: var(--tab-h); border-radius: 999px; background: var(--ink); transform: translate(var(--tab-x), var(--tab-y)); transition: transform .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.store-shell .module-tabs[data-slide] a { position: relative; z-index: 1; }
+html:root body .store-shell .module-tabs[data-slide] a[aria-current="page"] { background: transparent; }
+@media (max-width: 850px) { .store-shell .module-tabs { position: relative; } }
+
+/* Demo and test environment: a small chip that opens the details (replaces the wide yellow band). */
+.store-shell .preview-chip { position: relative; z-index: 25; width: max-content; max-width: calc(100% - 32px); margin: 10px 24px 0 auto; }
+.store-shell .preview-chip > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; list-style: none; cursor: pointer; }
+.store-shell .preview-chip > summary::-webkit-details-marker { display: none; }
+.store-shell .preview-chip > summary::after { content: none; display: none; }
+.store-shell .preview-chip > summary::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn, #a86c08); }
+.store-shell .preview-chip[open] > summary { border-color: var(--ink); }
+.store-shell .preview-chip-panel { position: absolute; top: calc(100% + 6px); right: 0; display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 12%); font-size: 12px; }
+.store-shell .preview-chip-panel p { margin: 0; color: var(--muted); line-height: 1.45; }
+.store-shell .preview-chip-panel nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.store-shell .preview-chip-panel nav span { color: var(--muted); }
+.store-shell .preview-chip-panel nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.store-shell .preview-chip-panel nav a[aria-current="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.store-shell .preview-chip-exit { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 700; text-decoration: none; }
+@media (max-width: 850px) { .store-shell .preview-chip { margin: 10px 16px 0 auto; } }
+
+/* Same focus ring on every store button and link: 2px ink, 2px away. Inputs keep their field ring. */
+html:root body .store-shell :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: none; }
+html:root body .store-shell .store-toast > button:focus-visible { outline-color: var(--surface); outline-offset: -4px; }
+
+/* "O que é isto?" next to the main money numbers. */
+.store-shell .st-hint-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.store-shell .st-hint { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+html:root body .store-shell .st-hint > summary { position: relative; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1; list-style: none; cursor: pointer; }
+.store-shell .st-hint > summary::-webkit-details-marker { display: none; }
+.store-shell .st-hint > summary::after { content: none; display: none; }
+/* 44px touch area around the small circle. */
+.store-shell .st-hint > summary::before { content: ""; position: absolute; inset: -11px; }
+.store-shell .st-hint > summary:hover, .store-shell .st-hint[open] > summary { border-color: var(--ink); color: var(--ink); }
+html:root body .store-shell .st-hint > p { position: absolute; z-index: 30; top: calc(100% + 8px); left: -10px; width: min(280px, calc(100vw - 48px)); margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 1.45; text-transform: none; white-space: normal; box-shadow: 0 10px 24px rgb(0 0 0 / 18%); }
+
+/* Month change on the home "Vendas no mês". */
+.store-shell .st-change { color: var(--ink); font-weight: 700; }
+.store-shell .st-change.is-down { color: var(--bad); }
+
+/* Chart values on tap too (focus without keyboard); keyboard focus already shows them. */
+.store-shell [data-tip]:focus::after { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.store-shell :is(.bento-hist, .rp-hist) li[data-tip] { border-radius: 8px; }
+
+/* Help button: opens the tutorial guide of the current screen. */
+.store-shell .store-help-fab { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / 12%); font-size: 14px; font-weight: 700; text-decoration: none; }
+.store-shell .store-help-fab:hover { border-color: var(--ink); }
+
+@media (max-width: 850px) {
+  .store-shell .store-help-fab { bottom: calc(96px + env(safe-area-inset-bottom)); width: 44px; padding: 0; justify-content: center; }
+  .store-shell .store-help-fab span { display: none; }
+  /* Form screens keep the bottom for the save button. */
+  .store-shell:has(.st-sticky-submit, .ls-account) .store-help-fab { display: none; }
+
+  /* Main form button stays reachable above the bottom bar. */
+  .store-shell :is(.st-sticky-submit, .ls-account form button[type="submit"].button-primary) { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 6; }
+  .store-shell .st-sticky-submit { display: flex; margin-inline: -8px; padding: 8px; border-radius: 18px; background: var(--surface); box-shadow: 0 -6px 20px rgb(0 0 0 / 8%); }
+  .store-shell .st-sticky-submit > .button-primary { flex: 1; justify-content: center; }
+  .store-shell .ls-account form button[type="submit"].button-primary { box-shadow: 0 6px 18px rgb(0 0 0 / 14%); }
+
+  /* Touch targets: at least 44px on every store button and button-like link. */
+  .store-shell :is(button, summary, .button-primary, .button-secondary, a.ob-btn, a.ob-chip, button.ob-chip, .filter-chip, .table-link, .disclosure-button, .icon-action, .panel-more, .st-crumb a) { min-height: 44px; }
+  .store-shell .icon-action { min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-shell .module-tabs[data-slide]::before, .store-shell .store-nav-group > summary > .store-nav-chevron { transition: none; }
+}
+@media print { .store-shell :is(.store-help-fab, .preview-chip) { display: none; } }

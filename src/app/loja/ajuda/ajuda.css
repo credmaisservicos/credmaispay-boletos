@@ -7,13 +7,13 @@
 /* Help desk: search hero with shortcuts on the left, "start here" guides on the right, the answers below. */
 .ls-help-top { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 12px; align-items: stretch; }
 .ls-help-top > * { min-width: 0; }
-.ls-help-hero h2 { font-size: 22px; }
+.ls-help-hero h2 { font-size: 20px; }
 .ls-help-hero h3 { margin-top: 6px; color: var(--muted); font-weight: 600; }
 .ls-help-start .ob-txt small { white-space: normal; }
 .ls-help .detail-card { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) .1s both; }
 @media (max-width: 1000px) { .ls-help-top { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .ls-help .detail-card { animation: none !important; } }
-.ls-help-search label { font-size: 13px; font-weight: 700; }
+.ls-help-search label { font-size: 14px; font-weight: 700; }
 .ls-help-search input { flex: 1 1 240px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); }
 .ls-help-search .ob-btn { min-height: 44px; }
 .ls-help-empty { font-size: 14px; }
@@ -22,6 +22,6 @@
 .ls-help > .page-content > .page-heading { display: none; }
 .ls-help .settings-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
 .ls-help .detail-card { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
-.ls-help .detail-card h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.ls-help .detail-card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .ls-help .help-list dt { font-weight: 700; }
 .ls-help .help-list .button-secondary { min-height: 44px; display: inline-flex; align-items: center; }

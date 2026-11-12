@@ -1,5 +1,5 @@
 /* Ratings: score with partial stars and clickable distribution bars, then the reviews as quote cards. */
-.av-score-stars { position: relative; display: inline-block; margin: 6px 0 0; color: var(--line); font-size: 18px; letter-spacing: 2px; line-height: 1; }
+.av-score-stars { position: relative; display: inline-block; margin: 6px 0 0; color: var(--line); font-size: 20px; letter-spacing: 2px; line-height: 1; }
 .av-score-stars span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--ink); white-space: nowrap; transform-origin: left; animation: om-grow .9s cubic-bezier(.2, .8, .2, 1) .1s both; }
 .av-dist li { display: block; }
 .av-dist a { display: grid; grid-template-columns: 90px minmax(0, 1fr) 36px; align-items: center; gap: 10px; min-height: 32px; border-radius: 8px; color: var(--ink); font-size: 12px; text-decoration: none; }

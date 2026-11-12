@@ -5,21 +5,27 @@ import Link from "next/link";
 import "./repasses.css";
 import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { MoneyHint } from "@/components/store/money-hint";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
-import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, payoutSourceLabel } from "@/lib/ui/labels";
+import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
 
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string }> }) {
   const { client, storeId } = await requireStoreCan("financeiro");
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = queryText(params.q);
-  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage] = await Promise.all([
+  // Quick periods for the most common questions ("quanto recebi este mês?") and the last-7-days chart.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const weekDays = Array.from({ length: 7 }, (_, index) => new Date(Date.parse(`${today}T12:00:00Z`) - (6 - index) * 86_400_000).toISOString().slice(0, 10));
+  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: weekRows, error: weekError }] = await Promise.all([
     client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
     client.rpc("payout_summary", { p_store_id: storeId }),
     loadStorePayoutPage(client, filters, storeListPage(params.pagina), rawQuery),
+    // shortcut: a week of payouts comes as rows (capped at 1000); move to an RPC if a store generates more per week.
+    client.from("store_payouts").select("amount_cents, created_at").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", new Date(`${weekDays[0]}T00:00:00-03:00`).toISOString()).limit(1000),
   ]);
   const { rows: payouts, count: resultCount, page } = payoutPage;
   const error = Boolean(payoutPage.error), customerError = error;
@@ -42,8 +48,6 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     ...(filters.to ? [{ label: `Até ${filters.to}`, href: link({ ate: "" }) }] : []),
   ];
   const filtering = exportSearch.size > 0 || Boolean(rawQuery);
-  // Quick periods for the most common questions ("quanto recebi este mês?").
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const monthStart = `${today.slice(0, 7)}-01`;
   const lastMonthEnd = new Date(Date.parse(`${monthStart}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const lastMonthStart = `${lastMonthEnd.slice(0, 7)}-01`;
@@ -55,23 +59,26 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const byCustomer = payoutPage.by_customer;
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
-  const recent = payouts.slice(0, 12).reverse();
-  const peak = Math.max(1, ...recent.map((payout) => payout.amount_cents));
+  const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const week = weekDays.map((day) => ({ day, cents: (weekRows ?? []).filter((row) => localDay(row.created_at) === day).reduce((sum, row) => sum + Number(row.amount_cents), 0) }));
+  const weekPeak = Math.max(1, ...week.map((row) => row.cents));
+  const weekday = (day: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
   const topCustomer = Math.max(1, ...perCustomer.map((row) => row.cents));
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
     <header className="ob-hello om-rise"><div><p>Financeiro · Antecipações</p><h1>Recebimentos</h1><p>Quanto a loja vai receber de cada venda, o que já caiu na conta e o extrato para a contabilidade.</p></div>
       <div className="ob-acts"><a className="ob-btn" href="/loja/repasses/ofx"><Download size={15} aria-hidden /> Extrato OFX</a><a className="ob-btn is-dark" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><span className="ob-btn-icon"><Download size={14} aria-hidden /></span> Exportar CSV</a></div></header>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
     <section className="rp-hero ob-card om-rise" aria-label="Resumo de todas as antecipações">
-      <div className="rp-money"><h2>{count(["pending", "processing"]) > 0 ? <span className="om-live" aria-hidden /> : <Clock3 size={14} aria-hidden />} Quanto vou receber</h2><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
+      <div className="rp-money"><div className="st-hint-row"><h2>{count(["pending", "processing"]) > 0 ? <span className="om-live" aria-hidden /> : <Clock3 size={14} aria-hidden />} Quanto vou receber</h2><MoneyHint term="Quanto vou receber">Antecipações em aprovação, liberadas ou sendo enviadas para a conta da loja. O valor já vem sem a comissão da CredMaisPay. As que estão em revisão ficam fora até a conferência.</MoneyHint></div><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
       <ol className="rp-flow" aria-label="Por onde passa cada antecipação">{[
         { label: "Aguardando aprovação", statuses: ["awaiting_approval"], hint: "A CredMaisPay confere a venda" },
         { label: "Liberado", statuses: ["pending", "processing"], hint: "Pix em até 24 horas" },
         { label: "Na conta da loja", statuses: ["completed"], hint: "Já recebido" },
       ].map((stage) => <li key={stage.label} className={!summaryError && count(stage.statuses) > 0 ? "is-on" : undefined}><i aria-hidden /><span><small>{stage.label}</small><strong>{summaryError ? "—" : formatCents(total(stage.statuses))}</strong><small>{summaryError ? stage.hint : `${count(stage.statuses)} · ${stage.hint}`}</small></span></li>)}</ol>
       <dl className="rp-facts">
-        <div><dt><CheckCircle2 size={14} aria-hidden /> Já antecipado</dt><dd>{summaryError ? "—" : formatCents(total(["completed"]))}</dd><small>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</small></div>
-        {!error && recent.length > 1 && <div className="rp-spark"><dt>Últimas {recent.length} no filtro</dt><dd><ol className="ob-hist rp-hist" aria-label="Valor das últimas antecipações, da mais antiga para a mais recente">{recent.map((payout, index) => <li key={payout.id} className={index === recent.length - 1 ? "is-current" : "is-on"} title={formatCents(payout.amount_cents)}><i className="om-grow-y" style={{ height: `${Math.max(6, Math.round(payout.amount_cents / peak * 100))}%`, animationDelay: `${index * 40}ms` }} /></li>)}</ol></dd></div>}
+        <div><dt><CheckCircle2 size={14} aria-hidden /> Já antecipado <MoneyHint term="Já antecipado">Soma das antecipações que já caíram na conta da loja, desde o início.</MoneyHint></dt><dd>{summaryError ? "—" : formatCents(total(["completed"]))}</dd><small>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</small></div>
+        <div className="rp-spark"><dt>Últimos 7 dias</dt><dd>{weekError ? "—" : formatCents(week.reduce((sum, row) => sum + row.cents, 0))}</dd>{weekError ? <small>Gráfico indisponível</small> : <ol className="ob-hist rp-hist" aria-label="Antecipações geradas por dia nos últimos 7 dias">{week.map((row, index) => <li key={row.day} className={index === week.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${formatDay(row.day)}: ${formatCents(row.cents)}`} data-tip={`${formatDay(row.day)}
+${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3, Math.round(row.cents / weekPeak * 36)), animationDelay: `${index * 40}ms` }} />{weekday(row.day)}</li>)}</ol>}</div>
         <div><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></div>
       </dl>
       {!error && payouts.length > 0 && <ol className="rp-timeline om-stagger" aria-label="Últimas antecipações">{payouts.slice(0, 5).map((payout) => {

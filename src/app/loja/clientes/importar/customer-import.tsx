@@ -5,13 +5,13 @@ import { useState, useTransition } from "react";
 import { Download, FileUp } from "lucide-react";
 import { importCustomers, type ImportResult } from "@/app/actions/wave3";
 import { validCpf } from "@/lib/validation/cpf";
+import { CUSTOMER_TEMPLATE as TEMPLATE } from "./template";
 
 type Row = { line: number; full_name: string; cpf: string; phone: string; email?: string; birth_date?: string };
 const normalize = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 const KEYS: Record<string, keyof Row> = { nome: "full_name", nomecompleto: "full_name", cliente: "full_name", cpf: "cpf", telefone: "phone", celular: "phone", whatsapp: "phone", email: "email", nascimento: "birth_date", datadenascimento: "birth_date" };
 // Same rule the server applies, so the preview shows what will be refused before sending.
 const problem = (row: Row) => (row.full_name ?? "").trim().length < 5 ? "nome" : !validCpf((row.cpf ?? "").replace(/\D/g, "")) ? "CPF" : (row.phone ?? "").replace(/\D/g, "").length < 10 ? "telefone" : "";
-const TEMPLATE = `data:text/csv;charset=utf-8,${encodeURIComponent("﻿nome;cpf;telefone;email;nascimento\nMaria da Silva;000.000.000-00;(11) 90000-0000;maria@email.com;01/02/1990\n")}`;
 
 function parse(text: string): Row[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter((line) => line.trim());

@@ -8,7 +8,8 @@ import * as listFilters from "../src/lib/store/list-filters.ts";
 
 const require = createRequire(import.meta.url);
 const today = "2026-11-06";
-const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+// Components render as their names; `applicationTone` (store status helper) is the one plain function the pages call.
+const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : name === "applicationTone" ? () => "neutral" : String(name) });
 
 // Execute the actual server page with deterministic data at its imported I/O boundaries.
 function loadPage(path, overrides) {
@@ -168,7 +169,7 @@ test("home omits financial reads for sellers and keeps them for financial profil
     };
     const empty = { rows: [], customers: new Map(), error: null };
     const page = loadPage("../src/app/loja/page.tsx", {
-      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: staffProfile } }) },
+      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: staffProfile } }), loadStoreFirstName: async () => "" },
       "@/lib/queries/applications": { loadApplicationRows: async () => empty, loadApprovalValidity: async () => new Map() },
       "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
     });
@@ -189,7 +190,7 @@ test("home highlights only an open counter request and keeps monthly sales befor
   };
   const rows = applications().rows.slice(0, 3).map((row, index) => ({ ...row, customer_waiting: true, status: index === 1 ? "submitted" : "sale_completed" }));
   const page = loadPage("../src/app/loja/page.tsx", {
-    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: "vendedor" } }) },
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: "vendedor" } }), loadStoreFirstName: async () => "" },
     "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...applications(), rows }), loadApprovalValidity: async () => new Map() },
     "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
   });

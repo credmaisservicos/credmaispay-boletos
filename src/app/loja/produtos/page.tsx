@@ -144,14 +144,17 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       const share = `https://wa.me/?text=${encodeURIComponent(`${product.name} na ${storeName}: ${formatCents(Number(product.price_cents))} à vista${installment !== null ? `, ou ${plan} no crediário` : ""}. Sujeito a análise de crédito.`)}`;
       const quick = canStock && product.track_stock && !variantStock.has(product.id) && product.active;
       return <article key={product.id} className={`ob-card pk-card om-lift${product.active ? "" : " is-muted"}`}>
-        <div className="pk-frame">{photo
+        <div className={`pk-frame${photo ? " has-photo" : ""}`}>{photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
           ? <img className="pk-photo" src={productPhotoUrl(photo)} alt="" loading="lazy" width={320} height={240} />
-          : <span className="pk-photo pk-photo-empty" aria-hidden="true">{product.kind === "service" ? <Wrench size={28} /> : <Package size={28} />}</span>}</div>
+          : <span className="pk-photo pk-photo-empty" aria-hidden="true"><span className="pk-photo-icon">{product.kind === "service" ? <Wrench size={26} /> : <Package size={26} />}</span><small>Sem foto</small></span>}
+          {product.track_stock && !variantError && product.active && product.stock <= product.min_stock && <span className="pk-low"><i aria-hidden="true" />{product.stock <= 0 ? "Sem estoque" : `Estoque baixo · ${product.stock} ${unitShort(product.unit)}`}</span>}</div>
         <div className="pk-body">
           <div className="pk-tags">
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
-            {product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span> : product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
+            {/* Low and empty stock of an active product show as the badge on the photo. */}
+            {product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span> : product.active && product.stock <= product.min_stock ? null
+              : product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
               : product.stock <= product.min_stock ? <span className="status-pill status-pending">Baixo · {product.stock} {unitShort(product.unit)}</span>
               : <span className="status-pill status-info">{product.stock} {unitShort(product.unit)}</span>)}
             {!product.active && <span className="status-pill status-cancelled">Inativo</span>}

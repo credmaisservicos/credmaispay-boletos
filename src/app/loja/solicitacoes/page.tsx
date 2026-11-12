@@ -4,10 +4,12 @@ import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { Download, Eye, FilePlus2, Search } from "lucide-react";
+import { Calculator, Download, Eye, FilePlus2, Search } from "lucide-react";
 import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 import { selectByIds } from "@/lib/queries/batch";
-import { ApplicationStatus, ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote, FilterChips } from "@/components/ui";
+import { applicationTone, StoreApplicationStatus } from "@/components/store/store-status";
+import { CopyProtocol } from "@/components/store/copy-protocol";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
@@ -157,7 +159,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
         : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
   };
-  const statusBadge = (row: (typeof allRows)[number]) => statusOf(row) === "expired" ? <span className="status-pill status-review">Aprovação expirada</span> : <ApplicationStatus status={row.status} store />;
+  const statusBadge = (row: (typeof allRows)[number]) => <StoreApplicationStatus status={statusOf(row)} />;
   // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
   const listHref = page > 1 ? `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page}` : hrefFor(group.key);
   const previewHref = (id: string) => `${listHref}${listHref.includes("?") ? "&" : "?"}ver=${id}`;
@@ -204,7 +206,10 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
       </nav>
       {result.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
-      {!result.error && rows.length === 0 && <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>}
+      {!result.error && rows.length === 0 && (activeFilters.length === 0 && result.rows.length === 0
+        ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">Cada proposta enviada à análise aparece aqui, com a situação e o próximo passo. Comece simulando as parcelas com o cliente ou abra a primeira solicitação.</p></div>
+          {canSell && <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador"><Calculator size={15} aria-hidden /> Simular parcelas</Link><Link className="ob-btn is-dark" href="/loja/solicitacoes/nova"><span className="ob-btn-icon"><FilePlus2 size={15} aria-hidden /></span> Nova solicitação</Link></div>}</div>
+        : <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>)}
       {!result.error && <StoreResultSummary page={page} count={rows.length} total={allRows.length} />}
       {!result.error && result.rows.length >= 5000 && <p className="page-footnote">Mostrando as 5.000 solicitações mais recentes. Use a busca ou o período para encontrar as mais antigas.</p>}
       {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
@@ -213,8 +218,8 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
           const cpf = result.customerCpfs.get(row.customer_id);
           const status = statusOf(row);
           const action = actionFor(row);
-          return <tr key={row.id} data-preview={previewHref(row.id)} className={preview?.id === row.id ? "is-active" : undefined}>
-            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <WaitTimer since={row.submitted_at ?? row.created_at} />}</td>
+          return <tr key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
+            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
             <td data-label="Proposta"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td data-label="Situação">{statusBadge(row)}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
@@ -228,7 +233,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <ListPagination page={page} count={allRows.length} pageSize={PAGE} href={(n) => `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${n}`} label="Páginas" />
     </section>
     {preview && <PreviewDrawer id={preview.id} title={result.customers.get(preview.customer_id) ?? "Cliente"} closeHref={listHref}>
-      <p className="ob-label">{preview.protocol}{result.customerCpfs.get(preview.customer_id) ? ` · CPF ${hideCpf(result.customerCpfs.get(preview.customer_id)!)}` : ""}</p>
+      <p className="ob-label lv-drawer-protocol">{preview.protocol}{result.customerCpfs.get(preview.customer_id) ? ` · CPF ${hideCpf(result.customerCpfs.get(preview.customer_id)!)}` : ""}<CopyProtocol value={preview.protocol} /></p>
       <div className="lv-drawer-status">{statusBadge(preview)}{isWaiting(preview) && <WaitTimer since={preview.submitted_at ?? preview.created_at} />}</div>
       <strong className="ob-big">{formatCents(preview.proposed_sale_amount_cents)}</strong>
       <p className="ob-quiet">{preview.proposed_installment_count} × {formatCents(preview.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[preview.proposed_payment_frequency]}{preview.sale_description ? ` · ${preview.sale_description}` : ""}</p>

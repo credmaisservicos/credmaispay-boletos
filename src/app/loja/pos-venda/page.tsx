@@ -11,6 +11,7 @@ import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import "./pos-venda.css";
+import { StoreCrumb } from "@/components/store/store-crumb";
 
 type Event = { id: string; sale_id: string; kind: string; scheduled_on: string | null; notes: string; created_at: string };
 export default async function StoreAftersalesPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
@@ -37,7 +38,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const error = pageError || !result || eventsResult.error;
   const stages = [{ key: "active", label: "Ativas", note: "Acompanhe a entrega" }, { key: "paid", label: "Quitadas", note: "Boa hora para nova compra" }, { key: "cancelled", label: "Canceladas", note: "Só consulta" }] as const;
   return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello om-rise"><div><p>Vendas · Entregas, trocas e atendimentos</p><h1>Pós-venda</h1><p>Os registros não mudam dívida, estoque nem dinheiro: para cancelar ou devolver valores, abra a compra e peça à CredMaisPay.</p></div>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Entregas, trocas e atendimentos</StoreCrumb><h1>Pós-venda</h1><p>Os registros não mudam dívida, estoque nem dinheiro: para cancelar ou devolver valores, abra a compra e peça à CredMaisPay.</p></div>
       <div className="ob-acts">{!error && !!choices.length && <a className="ob-btn is-dark" href="#registrar">Registrar evento</a>}<ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}

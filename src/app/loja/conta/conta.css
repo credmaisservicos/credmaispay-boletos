@@ -2,10 +2,10 @@
 .ls-account { display: grid; gap: 14px; }
 .ls-account-2fa { border-top: 4px solid var(--line); }
 .ls-account-2fa.is-on { border-top-color: var(--ink); }
-.ls-account-2fa p { margin: 0; color: var(--muted); font-size: 13px; }
-.ls-account-steps { margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; list-style: none; }
+.ls-account-2fa p { margin: 0; color: var(--muted); font-size: 14px; }
+.ls-account-steps { margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; list-style: none; }
 .ls-account-steps li { display: flex; align-items: flex-start; gap: 10px; }
-.ls-account-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; }
+.ls-account-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; }
 /* Shield: a drawn check when protected, a hollow ring with "!" when not. */
 .ls-shield { display: flex; align-items: center; gap: 20px; }
 .ls-shield-art { flex: none; width: 84px; height: 84px; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -20,5 +20,5 @@
 .ls-account > .page-content:not(.ob-page):not(.pt-0) > .page-heading { display: none; }
 .ls-account .detail-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: start; }
 .ls-account .detail-card { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
-.ls-account .detail-card h2 { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.ls-account .detail-card h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .ls-account :is(button, input, select) { min-height: 44px; }

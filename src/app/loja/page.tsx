@@ -14,7 +14,8 @@ import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
-import { requireStore } from "@/lib/store/context";
+import { loadStoreFirstName, requireStore } from "@/lib/store/context";
+import { MoneyHint } from "@/components/store/money-hint";
 import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
 import "./store-dashboard.css";
@@ -44,6 +45,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     [{ data: reminders, error: remindersError }, { data: entryPending, error: entryPendingError }, { data: contractPending, error: contractPendingError }, { data: birthdays }],
     { data: repurchase },
     setup,
+    firstName,
   ] = await Promise.all([
    Promise.all([
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
@@ -91,6 +93,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
    ]) : Promise.resolve(null),
+   loadStoreFirstName(),
   ]);
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
@@ -173,9 +176,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const showSetup = setupSteps.some((step) => ["dados", "solicitacao", "venda"].includes(step.key) && !step.done);
   const consultedAt = new Date().toISOString();
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date(consultedAt)));
-  const firstName = String(user.user_metadata?.full_name ?? "").trim().split(/\s+/)[0];
   const greeting = `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${firstName ? `, ${firstName}` : ""}`;
   const monthSoldCents = soldByMonth[soldByMonth.length - 1].value;
+  // Month so far vs. the same days of last month (same rule as the sales-drop notice); hidden without last month's sales.
+  const lastSameDays = Number(bench?.last_month_same_day_cents ?? 0);
+  const monthChange = lastSameDays > 0 ? Math.round((Number(bench!.month_to_date_cents) - lastSameDays) / lastSameDays * 100) : null;
   const payoutParts = [
     { label: "Aguardando aprovação", cents: payoutTotal(["awaiting_approval"]), tone: " is-soft" },
     { label: "Aguardando envio", cents: payoutTotal(["pending"]), tone: "" },
@@ -230,8 +235,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
       <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
-        <div className="ob-head"><h2 id="store-month-title">Vendas no mês</h2>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
-        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong><small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
+        <div className="ob-head"><div className="st-hint-row"><h2 id="store-month-title">Vendas no mês</h2><MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint></div>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
+        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong>{!summaryUnavailable && monthChange !== null && <small className={`st-change${monthChange < 0 ? " is-down" : ""}`}>{monthChange > 0 ? "+" : monthChange < 0 ? "−" : ""}{Math.abs(monthChange)}% vs. os mesmos dias do mês passado</small>}<small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
       </section>
       <Link className="ob-card om-lift bento-m2" href="/loja/solicitacoes?filtro=andamento">
         <div className="ob-head"><h2>Em análise</h2><span className="ob-arrow"><Clock3 size={15} aria-hidden /></span></div>
@@ -265,13 +270,14 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
       <section id="resultados" className="ob-card bento-chart" aria-labelledby="store-evolution">
         <div className="ob-head"><div><h2 id="store-evolution">Vendas por mês</h2><p>{summaryUnavailable ? "Histórico indisponível" : `${formatCents(monthSoldCents)} neste mês`}</p></div><span className="ob-chip">{chartPeriod}</span></div>
-        {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} title={`${row.label}: ${formatCents(row.value)}`}>
-          <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}<span className="screen-reader-only">: {formatCents(row.value)}</span></li>)}</ol>}
+        {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
+${formatCents(row.value)}`}>
+          <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
         {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
       </section>
 
       {seesMoney ? <section className="ob-card bento-money" aria-labelledby="store-payout-overview-title">
-        <div className="ob-head"><h2 id="store-payout-overview-title">A receber</h2><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
+        <div className="ob-head"><div className="st-hint-row"><h2 id="store-payout-overview-title">A receber</h2><MoneyHint term="A receber">Antecipações que a CredMaisPay ainda vai enviar para a conta da loja: em aprovação, aguardando envio, em processamento e em revisão. O valor já vem sem a comissão.</MoneyHint></div><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
         {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo das antecipações.</ErrorNote> : <>
           <strong className="ob-big">{formatCents(toReceive)}</strong>
           <div className="bento-split om-grow" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>

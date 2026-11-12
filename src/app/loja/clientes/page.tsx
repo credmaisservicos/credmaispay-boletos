@@ -3,12 +3,14 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Cake, Download, FilePlus2, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
+import { Cake, Download, FilePlus2, FileUp, Gift, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import "./clientes.css";
 import { LiveSearchInput } from "./live-search";
 import { CountUp } from "@/components/operator/count-up";
-import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
+import { StoreApplicationStatus } from "@/components/store/store-status";
+import { CUSTOMER_TEMPLATE } from "./importar/template";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
@@ -69,6 +71,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     ...(bairro ? [{ label: `Bairro: ${bairro}`, href: link({ bairro: "" }) }] : []),
     ...(minSpentCents !== null ? [{ label: `Compras a partir de ${formatCents(minSpentCents)}`, href: link({ valor: "" }) }] : []),
   ];
+  /** Avatar tone by situation: late (red), bought before (ink), no purchase yet (grey). */
+  const situation = (customer: CustomerRow) => customer.is_late ? { key: "late", label: "parcela em atraso" } : Number(customer.purchase_count) > 0 ? { key: "ok", label: "em dia" } : { key: "new", label: "sem compras" };
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
     <header className="ob-hello om-rise"><div><p>Vendas · Carteira</p><h1>Clientes</h1><p className="cl-sub">Quem compra na {storeName}: contato, compras, atraso e o próximo pedido a um toque.</p></div>
@@ -98,31 +102,36 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {!error && <StoreResultSummary page={page} count={rows.length} total={total} />}
       {!error && rows.length === 0 && (rawQuery || filter || bairro || minSpentCents !== null
         ? <EmptyGuide title="Nenhum cliente neste filtro" text="A busca e os filtros não encontraram ninguém. Confira a grafia, use só o CPF ou volte para a lista completa." guide="lista-de-clientes"><Link href="/loja/clientes" className="ob-btn is-dark">Limpar filtros</Link></EmptyGuide>
-        : <EmptyGuide title="Sua carteira começa aqui" text="Cada cliente aparece nesta lista com compras, saldo, atraso e atalhos de WhatsApp e ligação." guide="cadastrar-cliente" steps={[
+        : <EmptyGuide title="Importe sua base de clientes" text="Traga a planilha que você já usa: cada cliente aparece nesta lista com compras, saldo, atraso e atalhos de WhatsApp e ligação." guide="cadastrar-cliente" steps={[
           { label: "Cadastre o primeiro cliente", hint: "Nome, CPF e celular bastam para começar", href: canSell ? "/loja/clientes/novo" : undefined },
           { label: "Traga a planilha que você já usa", hint: "Importe vários clientes de uma vez", href: canManage ? "/loja/clientes/importar" : undefined },
           { label: "Faça a primeira solicitação de crédito", hint: "A proposta e o carnê ficam ligados à ficha", href: canSell ? "/loja/solicitacoes/nova" : undefined },
-        ]} />)}
+        ]}>{canManage && <><Link className="ob-btn is-dark" href="/loja/clientes/importar"><span className="ob-btn-icon"><FileUp size={14} aria-hidden /></span> Importar planilha</Link><a className="ob-btn" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={15} aria-hidden /> Baixar modelo</a></>}</EmptyGuide>)}
+      {birthday && rows.length > 0 && <section className="cl-party" aria-label="Aniversariantes">
+        <span className="cl-party-icon" aria-hidden="true"><Gift size={20} /></span>
+        <div><h2>{filter === "aniversario_hoje" ? "Aniversário hoje" : "Aniversariantes do mês"}: {total} cliente(s)</h2><p className="ob-quiet">Um parabéns com uma condição especial traz o cliente de volta. Cada linha tem a mensagem pronta no botão “Mandar mensagem”.</p></div>
+      </section>}
       {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
         const canRequest = canSell && !actionStatesError && archivedById.get(customer.id) === false;
         const customerActions = canRequest && <Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>;
-        return <li key={customer.id} className="cl-row">
-          <span className="cl-avatar" aria-hidden>{initials(customer.full_name)}</span>
+        const state = situation(customer);
+        return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`}>
+          <span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
           <div className="cl-main">
             <Link href={`/loja/clientes/${customer.id}`} className="row-title">{customer.full_name}</Link>
             <small>CPF {hideCpf(customer.cpf)} · {hidePhone(customer.phone)}{[customer.neighborhood, customer.city].filter(Boolean).length ? ` · ${[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}` : ""}</small>
             <span className="cl-tags">
               {customer.purchase_count >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {customer.purchase_count} compras</span>}
               {customer.is_late && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}
-              {info ? <><ApplicationStatus status={info.status} store /><small>{formatDateTime(info.created_at)} · {info.count} proposta(s)</small></> : <small>Sem proposta ainda</small>}
+              {info ? <><StoreApplicationStatus status={info.status} /><small>{formatDateTime(info.created_at)} · {info.count} proposta(s)</small></> : <small>Sem proposta ainda</small>}
             </span>
           </div>
           <strong className="cl-spent">{Number(customer.spent_cents) ? formatCents(Number(customer.spent_cents)) : "—"}<small>comprou</small></strong>
           <div className="cl-actions">
-            {wa && <><a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a><a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
+            {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="ob-chip cl-party-btn" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
             {canRequest && <Link className="ob-chip is-on" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
             {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
           </div>

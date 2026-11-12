@@ -9,6 +9,7 @@ import { PreapprovalBadge, type Preapproval } from "@/components/store/preapprov
 import { requireStoreCan } from "@/lib/store/context";
 import { storeContactPhone, storeListPage, storeQueryText } from "@/lib/store/list-filters";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { StoreCrumb } from "@/components/store/store-crumb";
 
 type Candidate = { customer_id: string; full_name: string; phone: string; purchases: number; paid: number; total: number; open_cents: number; last_sale_at: string };
 type Params = { q?: string; filtro?: string; ordem?: string; pagina?: string };
@@ -31,7 +32,7 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, filtro: status, ordem: order, pagina: String(next) })}`;
   const paidOff = all.filter((row) => row.paid >= row.total).length;
   return <div className="page-content store-list-page ob-page rc-page">
-    <header className="ob-hello om-rise"><div><p>Vendas · Nova compra</p><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com metade das parcelas paga, com a oferta pronta para mandar no WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Prontos para nova compra</StoreCrumb><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com metade das parcelas paga, com a oferta pronta para mandar no WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link></div></header>
     <div className="ob-grid rc-kpis om-stagger">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>Oportunidades</h2><span className="ob-quiet"><span className="om-live" aria-hidden /> hoje</span></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={all.length} />}</strong><small>cliente(s) prontos para voltar</small></div></div></section>
       <section className="ob-card"><div className="ob-head"><h2>Quitaram tudo</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={paidOff} />}</strong><small>os que mais aceitam uma nova compra</small></div></div></section>

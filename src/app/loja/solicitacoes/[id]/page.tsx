@@ -6,8 +6,9 @@ import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, FilePlus2, FileText, LifeBuoy, MessageCircle, Phone, ReceiptText, WalletCards } from "lucide-react";
-import { CopyButton } from "@/components/copy-button";
+import { Banknote, Check, CheckCircle2, FilePlus2, FileText, Glasses, Hourglass, House, IdCard, Landmark, LifeBuoy, MessageCircle, Phone, ReceiptText, RotateCcw, WalletCards, type LucideIcon } from "lucide-react";
+import { CopyProtocol } from "@/components/store/copy-protocol";
+import { StoreApplicationStatus, StoreStatusPill } from "@/components/store/store-status";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
 import { completeSale } from "@/app/actions/applications";
@@ -20,7 +21,6 @@ import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-char
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
-import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { CounterAccept } from "@/components/store/counter-accept";
 import { DeliveryCard, type Delivery } from "@/components/store/delivery-card";
@@ -61,6 +61,9 @@ const STATUS_HELP: Record<string, string> = {
   rejected: "Recusada pela análise da CredMaisPay. Você pode enviar uma nova proposta com outras condições.",
   cancelled: "Cancelada: a análise foi encerrada e a solicitação fica no histórico.",
 };
+
+/** Icon shown as the document thumbnail, by document type. */
+const DOCUMENT_ICONS: Record<string, LucideIcon> = { identity: IdCard, address: House, bank_statement: Landmark, payslip: Banknote, other_income: Banknote, prescription: Glasses };
 
 /** "há 12 min", "há 3 h", "há 2 dia(s)" since an instant. */
 function elapsed(iso: string) {
@@ -199,6 +202,23 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ];
   const HERO_TITLE: Record<string, string> = { draft: "Termine a ficha", submitted: "Na fila da análise", in_review: "Em análise agora", needs_information: "A análise pediu informações", approved: approvalValid ? "Aprovada: conclua a venda" : "Aprovação expirada", sale_completed: "Venda concluída", rejected: "Recusada pela análise", cancelled: "Solicitação cancelada" };
 
+  // Vertical timeline (sent, review, decision, sale): same progress rule as the status steps, times from the records.
+  const eventAt = (type: string) => (events ?? []).find((event) => event.event_type === type)?.created_at ?? null;
+  const closed = application.status === "rejected" || application.status === "cancelled";
+  const reached = application.status === "sale_completed" ? 4 : application.status === "approved" ? 3 : closed ? 2
+    : ["submitted", "in_review", "needs_information"].includes(application.status) ? 1 : 0;
+  const finalDecision = (decisions ?? []).find((item) => item.action === "approved" || item.action === "rejected");
+  const askedAt = application.status === "needs_information" ? (decisions ?? []).find((item) => item.action === "needs_information")?.created_at ?? null : null;
+  const timeline = [
+    { label: "Enviada para análise", at: application.submitted_at ?? eventAt("application.submitted"), wait: "Ainda não enviada" },
+    { label: application.status === "needs_information" ? "Falta informação: sua vez" : "Em análise", at: askedAt ?? eventAt("application.review_started"), wait: "Na fila da análise" },
+    { label: application.status === "rejected" ? "Recusada" : application.status === "cancelled" ? "Cancelada" : application.status === "approved" && !approvalValid ? "Aprovação expirada" : finalDecision?.action === "approved" ? "Aprovada" : "Decisão", at: application.status === "cancelled" ? null : finalDecision?.created_at ?? null, wait: "Aguardando a decisão" },
+    { label: application.status === "approved" && approvalValid ? "Concluir venda: sua vez" : "Venda concluída", at: eventAt("sale.completed"), wait: application.status === "approved" && approvalValid ? `Aprovação vale até ${formatDay(decision!.valid_until)}` : "Depois da aprovação" },
+  ].map((step, index) => ({ ...step, state: closed && index === 2 ? "failed" : index < reached ? "done" : index === reached && !closed ? (application.status === "needs_information" && index === 1 ? "turn" : "current") : "todo" }));
+  const documentState = (id: string) => flagByDocument.has(id) ? <StoreStatusPill tone="bad" icon={RotateCcw}>Reenviar</StoreStatusPill>
+    : ["approved", "sale_completed"].includes(application.status) ? <StoreStatusPill tone="good" icon={Check}>Aceito</StoreStatusPill>
+    : closed ? null : <StoreStatusPill tone="warn" icon={Hourglass}>Pendente</StoreStatusPill>;
+
   // Landing state right after sending (?enviada=1): protocol, what happens next and the two follow-ups.
   const justSent = Boolean(enviada) && ["submitted", "in_review"].includes(application.status);
 
@@ -206,7 +226,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {awaitingAccept && <AutoRefresh seconds={8} />}
     {justSent && <section className="ob-card ob-dark lv-sent om-rise" role="status" aria-labelledby="sent-title">
       <div className="ob-head"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2><span className="om-live" aria-hidden="true" /></div>
-      <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyButton value={application.protocol} label="Copiar protocolo" className="ob-btn" /></div>
+      <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyProtocol value={application.protocol} className="ob-btn" /></div>
       <ol className="lv-sent-steps">
         <li><strong>Análise humana</strong><span>A equipe da CredMaisPay confere os dados, os documentos e a proposta{application.customer_waiting ? ". O cliente aguardando na loja tem prioridade na fila" : ""}.</span></li>
         <li><strong>Se faltar algo</strong><span>A solicitação volta para a sua vez com o pedido da análise. Você responde e envia por esta ficha.</span></li>
@@ -223,9 +243,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     <div className="ob-hello">
       <div>
-        <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyButton value={application.protocol} label="Copiar protocolo" className="row-subtle-link no-print" /></p>
+        <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyProtocol value={application.protocol} className="ob-chip no-print" /></p>
         <h1>{customer.full_name}</h1>
-        <p className="flex flex-wrap items-center gap-2"><ApplicationStatus status={application.status} store /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
+        <p className="flex flex-wrap items-center gap-2"><StoreApplicationStatus status={application.status === "approved" && !approvalValid ? "expired" : application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions ob-acts no-print">
         {primaryAction}
@@ -236,7 +256,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </div>
     </div>
 
-    <StatusSteps status={application.status} store />
+    <div className="lv-split lv-ficha-top">
     {STATUS_HELP[application.status] && <section className="ob-card ob-dark lv-next" aria-labelledby="next-action">
       <div className="ob-head"><h2 id="next-action">{HERO_TITLE[application.status] ?? "Situação da solicitação"}</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
       <p>{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>
@@ -248,6 +268,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </dl>
       {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? (item.external ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden /> {item.label}</a> : <Link key={item.label} className="ob-chip" href={item.href}>{item.label}</Link>) : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Sem telefone válido para o WhatsApp. Atualize o cadastro do cliente.</small>}</div>}
     </section>}
+    <section className="ob-card" aria-labelledby="timeline-title">
+      <div className="ob-head"><h2 id="timeline-title">Andamento</h2></div>
+      <ol className="lv-vtimeline">{timeline.map((step, index) => <li key={index} className={`is-${step.state}`} aria-current={step.state === "current" || step.state === "turn" ? "step" : undefined}>
+        <span className="lv-vt-dot" aria-hidden="true">{step.state === "done" ? <Check size={12} /> : index + 1}</span>
+        <div><strong>{step.label}</strong><small>{step.at ? formatDateTime(step.at) : step.state === "done" ? "Concluída" : step.wait}</small></div>
+      </li>)}</ol>
+    </section>
+    </div>
     {["submitted", "in_review"].includes(application.status) && <Suspense fallback={null}><AnalysisTimeNote client={client} /></Suspense>}
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
@@ -389,10 +417,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.{precheckOpen ? " A IA confere cada documento em segundos (só uma ajuda: não impede o envio nem decide a análise)." : ""}</p>
           {(precheckPending.length > 0 || precheckRetry.length > 0) && <PrecheckRunner pending={precheckPending} retry={precheckRetry} />}
           <div className="documents-list-light">
-            {activeDocuments.map((document) => <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link action-control" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
-              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}</span></span>
-              <small>Abrir</small>
-            </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>)}
+            {activeDocuments.map((document) => { const Icon = DOCUMENT_ICONS[document.document_type] ?? FileText; const extension = /\.([a-z0-9]{2,4})$/i.exec(document.file_name ?? "")?.[1]?.toUpperCase(); return <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link action-control lv-doc" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
+              <span className="lv-doc-thumb" aria-hidden="true"><Icon size={18} />{extension && <b>{extension}</b>}</span>
+              <span className="lv-doc-name">{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}<small>Enviado em {formatDateTime(document.created_at)}</small></span>
+              {documentState(document.id)}<small>Abrir</small>
+            </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>; })}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>

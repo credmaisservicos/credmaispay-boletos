@@ -81,12 +81,15 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
           <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
         </div>
         <div className="fee-pay">
-          {pixActive ? <div className="pix-box">
-            {qrs.get(fee.id) && <div className="mn-qr" role="img" aria-label="QR code do Pix da mensalidade" dangerouslySetInnerHTML={{ __html: qrs.get(fee.id)! }} />}
-            <label htmlFor={`fee-pix-${fee.id}`}>Pix copia e cola</label>
-            <textarea id={`fee-pix-${fee.id}`} readOnly value={fee.pix_copy_paste!} rows={3} />
-            <div className="inline-actions"><CopyButton value={fee.pix_copy_paste!} label="Copiar código Pix" /><small className="text-muted mn-wait"><span className="om-live" aria-hidden /> Aguardando pagamento · válido até {formatDateTime(fee.charge_expires_at!)}</small></div>
-            <small className="text-muted">Aponte a câmera do app do banco para o QR code, ou entre em Pix › Pix copia e cola e cole o código. A baixa é automática.</small>
+          {pixActive ? <div className="pix-box mn-pix">
+            {qrs.get(fee.id) && <figure className="mn-qr-wrap"><div className="mn-qr" role="img" aria-label="QR code do Pix da mensalidade" dangerouslySetInnerHTML={{ __html: qrs.get(fee.id)! }} /><figcaption>Aponte a câmera do app do banco</figcaption></figure>}
+            <div className="mn-code">
+              <label htmlFor={`fee-pix-${fee.id}`}>Pix copia e cola · {formatCents(Number(fee.amount_cents))}</label>
+              <textarea id={`fee-pix-${fee.id}`} readOnly value={fee.pix_copy_paste!} rows={4} />
+              <CopyButton value={fee.pix_copy_paste!} label="Copiar código Pix" className="button-primary mn-copy" />
+              <small className="text-muted mn-wait"><span className="om-live" aria-hidden /> Aguardando pagamento · válido até {formatDateTime(fee.charge_expires_at!)}</small>
+              <small className="text-muted">No app do banco, entre em Pix › Pix copia e cola e cole o código. A baixa é automática.</small>
+            </div>
           </div> : <form action={createStoreFeeCharge}>
             <input type="hidden" name="fee_id" value={fee.id} />
             <button className="button-primary" type="submit"><QrCode size={14} /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</button>

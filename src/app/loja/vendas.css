@@ -258,3 +258,84 @@ html:root body .store-shell .application-form .consent-check { border-color: var
 .lv-range { width: 100%; min-height: 44px; margin: 4px 0 0; accent-color: var(--ink); cursor: pointer; }
 .lv-range:disabled { cursor: not-allowed; opacity: .5; }
 .lv-range-scale { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Store status pill (StoreStatusPill): the icon never shrinks the label. */
+.store-status svg { flex: none; }
+
+/* Request list: waiting customer highlighted with the live wait; on phones each card carries its status color. */
+.lv-waiting { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+.lv-preview-table tbody tr.is-waiting > td { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
+.lv-preview-table tbody tr.is-waiting > td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+@media (max-width: 640px) {
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone] { border-left-width: 4px; }
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone="good"] { border-left-color: var(--good); }
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone="warn"] { border-left-color: var(--warn); }
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone="info"] { border-left-color: var(--ink); }
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone="bad"] { border-left-color: var(--bad); }
+  .loja-wave .lv-preview-table.store-cards tbody tr[data-tone="neutral"] { border-left-color: color-mix(in srgb, var(--ink) 22%, var(--surface)); }
+  .loja-wave .lv-preview-table.store-cards tbody tr.is-waiting { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
+  .loja-wave .lv-preview-table.store-cards tbody tr.is-waiting > td { background: transparent; box-shadow: none; }
+}
+.lv-empty-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 0 16px 16px; padding: 18px; border-radius: 16px; background: var(--surface-soft); }
+.lv-empty-start > div:first-child { flex: 1 1 320px; }
+.lv-empty-start h2 { margin: 0 0 4px; font-size: 15px; }
+.lv-drawer-protocol { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Copy protocol: the check and "Copiado" pop in once. */
+.lv-copy { display: inline-flex; align-items: center; gap: 6px; }
+.lv-copy.is-copied { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.lv-copy.is-copied svg, .lv-copy .lv-copied { display: inline-block; animation: lv-pop .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes lv-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* Request file: next action beside a single vertical timeline (sent, review, decision, sale). */
+.lv-ficha-top { align-items: stretch; }
+.lv-vtimeline { display: grid; margin: 0; padding: 0; list-style: none; }
+.lv-vtimeline li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+.lv-vtimeline li:last-child { padding-bottom: 0; }
+.lv-vtimeline li:not(:last-child)::after { content: ""; position: absolute; top: 32px; bottom: 4px; left: 13px; width: 2px; border-radius: 2px; background: var(--line); }
+.lv-vtimeline li.is-done:not(:last-child)::after { background: var(--ink); }
+.lv-vtimeline strong { display: block; font-size: 14px; }
+.lv-vtimeline small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lv-vt-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-soft); color: var(--muted); font-size: 12px; font-weight: 800; }
+.lv-vtimeline .is-done .lv-vt-dot { background: var(--ink); color: var(--surface); }
+.lv-vtimeline .is-current .lv-vt-dot { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.lv-vtimeline :is(.is-turn, .is-failed) .lv-vt-dot { background: var(--bad-soft); color: var(--bad); }
+.lv-vtimeline :is(.is-turn, .is-failed) strong { color: var(--bad); }
+.lv-vtimeline .is-todo strong { color: var(--muted); font-weight: 600; }
+
+/* Documents on the request file: type icon as the thumbnail, file kind, status chip. */
+.document-link.lv-doc { justify-content: flex-start; gap: 10px; }
+.lv-doc-thumb { position: relative; display: grid; flex: none; place-items: center; width: 40px; height: 46px; border-radius: 10px; background: var(--surface-soft); color: var(--ink); }
+.lv-doc-thumb b { position: absolute; right: -6px; bottom: -4px; padding: 1px 4px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 9px; font-weight: 800; letter-spacing: .02em; }
+.lv-doc-name { display: grid; flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.lv-doc-name small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.lv-doc > :is(.status-pill, small) { flex: none; }
+
+/* New request, review step as a receipt: dashed paper, dotted rows and the estimated installment at the bottom. */
+html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-width: 680px; margin: 0 auto 18px; padding: 22px 22px 18px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--surface)); border-radius: 16px; }
+.lv-receipt-head { display: grid; justify-items: center; gap: 4px; padding-bottom: 14px; border-bottom: 1.5px dashed var(--line); text-align: center; }
+.lv-receipt-head h2 { margin: 0; }
+.lv-receipt-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.store-shell .lv-receipt dl > div { padding-bottom: 10px; border-bottom: 1px dotted var(--line); }
+.store-shell .lv-receipt dl > div:last-child { border-bottom: 0; }
+.store-shell .lv-receipt .application-review-heading { padding-top: 14px; border-top: 1.5px dashed var(--line); }
+.lv-receipt-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 4px 0 16px; padding: 14px 0; border-block: 2px solid var(--ink); }
+.lv-receipt-total span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.lv-receipt-total strong { font-size: clamp(24px, 3vw, 32px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { html:root body .store-shell .application-stage > .form-panel.lv-receipt { padding: 18px 14px 14px; } }
+
+/* Simulator: two installment options side by side. */
+.lv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lv-pair-col { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
+.lv-pair-col strong { margin-top: 6px; font-size: 24px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.lv-pair-col small { color: var(--muted); font-size: 12px; }
+@media (max-width: 480px) { .lv-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Consultation result: one card per subject, facts as tiles (same data as the shared view). */
+.lc-report > .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.lc-report .detail-card { display: grid; gap: 12px; margin: 0; padding: 18px; border-radius: 20px; background: var(--surface); }
+.lc-report .detail-card h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.lc-report .cpf-result-grid div { padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.lc-report .cpf-result-grid dd { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { .lv-copy.is-copied svg, .lv-copy .lv-copied { animation: none; } }

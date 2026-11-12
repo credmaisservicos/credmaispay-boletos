@@ -10,15 +10,28 @@ const STORE_OPTIONS = [
 export async function PreviewStrip({ area }: { area: "store" | "operator" }) {
   if (!await isPreviewMode()) {
     if (getBankConfig()?.environment !== "sandbox") return null;
-    return <div className="preview-strip" role="status"><span><strong>AMBIENTE DE TESTE</strong> — boletos, Pix e antecipações usam o sandbox do Asaas: nenhuma cobrança ou transferência é real.</span></div>;
+    const sandbox = "Boletos, Pix e antecipações usam o sandbox do Asaas: nenhuma cobrança ou transferência é real.";
+    // Store: a compact chip that opens the explanation (the wide band stays in the operator panel).
+    if (area === "store") return <details className="preview-chip"><summary>Ambiente de teste</summary><div className="preview-chip-panel"><p>{sandbox}</p></div></details>;
+    return <div className="preview-strip" role="status"><span><strong>AMBIENTE DE TESTE</strong> — {sandbox.charAt(0).toLowerCase() + sandbox.slice(1)}</span></div>;
   }
   const current = await getPreviewRole();
+  if (area === "store") {
+    const profile = STORE_OPTIONS.find((option) => option.role === current)?.label;
+    return <details className="preview-chip">
+      <summary>Demonstração{profile ? ` · ${profile}` : ""}</summary>
+      <div className="preview-chip-panel">
+        <p>Dados fictícios; gravações e operações financeiras desativadas.</p>
+        <nav aria-label="Perfil da loja na pré-visualização">
+          <span>Ver como:</span>
+          {STORE_OPTIONS.map((option) => <a key={option.key} href={`/previa?papel=${option.key}`} aria-current={option.role === current ? "true" : undefined}>{option.label}</a>)}
+        </nav>
+        <a className="preview-chip-exit" href="/previa?sair=1">Sair da demonstração</a>
+      </div>
+    </details>;
+  }
   return <div className="preview-strip">
     <span><strong>DEMONSTRAÇÃO</strong> — dados fictícios; gravações e operações financeiras desativadas.</span>
-    {area === "store" && <nav aria-label="Perfil da loja na pré-visualização">
-      <span>Perfil:</span>
-      {STORE_OPTIONS.map((option) => <a key={option.key} href={`/previa?papel=${option.key}`} aria-current={option.role === current ? "true" : undefined}>{option.label}</a>)}
-    </nav>}
     <a href="/previa?sair=1">Sair da demonstração</a>
   </div>;
 }

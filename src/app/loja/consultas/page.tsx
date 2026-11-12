@@ -36,6 +36,10 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   // Default alert R$ 30,00 (also the database default); 0 turns it off.
   const thresholdCents = Number(balance?.low_balance_cents ?? 3000);
   const lowBalance = !balanceError && thresholdCents > 0 && balanceCents < thresholdCents;
+  // The balance does not pay even the cheapest item of the catalog: no consultation can be sent.
+  const cheapestCents = !catalog.loadError && catalog.items.length ? Math.min(...catalog.items.map((item) => item.store_cents)) : null;
+  const cannotAfford = !balanceError && cheapestCents !== null && balanceCents < cheapestCents;
+  const topUp = storeCan(membership, "financeiro") && storeCan(membership, "consultas");
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(params.documento ?? "") ? params.documento! : "";
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
@@ -44,9 +48,10 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
     {params.erro === "alerta" ? <div className="form-error mb-4" role="alert">Informe um valor de alerta entre R$ 0,00 e R$ 10.000,00.</div>
       : params.erro && <div className="form-error mb-4" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</div>}
     <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
-    {lowBalance && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") && storeCan(membership, "consultas") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
-    <section className={`ob-card ob-dark balance-card${lowBalance ? " is-low" : ""}`}><div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="ob-label"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className={`lv-balance${lowBalance ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
+    {cannotAfford && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> O saldo de {formatCents(balanceCents)} não cobre nem a consulta mais barata ({formatCents(cheapestCents!)}).{topUp ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
+    {lowBalance && !cannotAfford && <div className="low-balance-banner" role="alert"><BellRing size={15} aria-hidden /> Saldo baixo: {formatCents(balanceCents)}, abaixo do alerta de {formatCents(thresholdCents)}.{storeCan(membership, "financeiro") && storeCan(membership, "consultas") ? <> <Link className="table-link action-control" href="/loja/consultas/recarga">Recarregar agora</Link></> : " Peça a recarga ao responsável pelo financeiro."}</div>}
+    <section className={`ob-card ob-dark balance-card${lowBalance || cannotAfford ? " is-low" : ""}`}><div className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="ob-label"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</p><strong className={`lv-balance${lowBalance || cannotAfford ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
       {storeCan(membership, "financeiro") && storeCan(membership, "consultas") && <Link className="ob-btn is-dark" href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
       {!balanceError && thresholdCents > 0 && <div className="balance-meter" role="img" aria-label={`Saldo de ${formatCents(balanceCents)}; alerta em ${formatCents(thresholdCents)}`}><i className="om-grow" style={{ width: `${Math.min(100, balanceCents / (thresholdCents * 4) * 100)}%` }} /><b style={{ left: "25%" }} /><small style={{ left: "25%" }}>alerta {formatCents(thresholdCents)}</small></div>}

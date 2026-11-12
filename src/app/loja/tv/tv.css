@@ -2,7 +2,7 @@
 .ls-tv { display: grid; gap: 20px; min-height: calc(100vh - 120px); padding: 8px 2px 24px; background: var(--canvas); color: var(--ink); align-content: start; }
 .ls-tv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .ls-tv-head h1 { margin: 0; font-size: clamp(28px, 3vw, 44px); font-weight: 700; letter-spacing: -.03em; }
-.ls-tv-head p { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--muted); font-size: 18px; }
+.ls-tv-head p { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--muted); font-size: 20px; }
 .ls-tv-live { width: 12px; height: 12px; margin-right: 4px; }
 .ls-tv-ticker { padding: 14px 20px; border-radius: 999px; background: var(--surface); font-size: clamp(16px, 1.4vw, 22px); font-weight: 600; }
 .ls-tv-clock { font-size: clamp(40px, 5vw, 72px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }

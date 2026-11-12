@@ -8,6 +8,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { hideCpf, hidePhone } from "@/lib/ui/masks";
+import { StoreCrumb } from "@/components/store/store-crumb";
 
 type LateRow = { id: string; full_name: string; cpf: string; phone: string; neighborhood: string | null; last_at: string | null; total_count: number };
 const PAGE = 20;
@@ -22,7 +23,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
   const total = Number(rows[0]?.total_count ?? 0);
   const page = Math.min(requested, Math.max(1, Math.ceil(total / PAGE)));
   return <div className="page-content store-list-page ob-page cb-page">
-    <header className="ob-hello om-rise"><div><p>Acompanhamento · Carteira</p><h1>Clientes em atraso</h1><p>Quem tem parcela vencida, com a mensagem pronta para orientar o pagamento pelo WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Abrir em Clientes</Link></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Em atraso</StoreCrumb><h1>Clientes em atraso</h1><p>Quem tem parcela vencida, com a mensagem pronta para orientar o pagamento pelo WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Abrir em Clientes</Link></div></header>
     <div className="cb-layout">
     <aside className="cb-rail">
     <section className="ob-card cb-hero om-rise"><div className="ob-head"><h2>{total > 0 && <span className="cb-dot om-breathe" aria-hidden />} Precisam de atenção</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{total ? "cliente(s) com parcela vencida" : "ninguém em atraso agora"}</small></div></div>

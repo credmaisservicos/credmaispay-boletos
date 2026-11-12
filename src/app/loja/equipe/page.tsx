@@ -3,7 +3,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BarChart3, EyeOff, UserPlus } from "lucide-react";
+import { BarChart3, EyeOff, Send, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
 import { endMemberSessions, inviteStaffMember, resendStaffInvite, resetStaffPermissions, setMemberName, setStaffActive, setStaffPermissions, setStaffProfile } from "@/app/actions/team";
 import { STAFF_PROFILES, STORE_CAPABILITIES, profileDefault, storeCan, type StaffPermissions } from "@/lib/store/permissions";
@@ -67,7 +67,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-list-page store-team ob-page lm-page">
     <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
-    <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha." : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
+    <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
     {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
@@ -122,7 +122,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                   </form>
                   {adjusted > 0 && <form action={resetStaffPermissions} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Voltando…">Voltar ao padrão do perfil</PendingSubmit></form>}
                 </ModalAction>}
-                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…">Reenviar convite</PendingSubmit></form>}</div>
+                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam e a aba Promoções do e-mail.</small></form>}</div>
               {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label={pending ? "Cancelar convite" : "Desativar"} warning={pending ? "Desativa o acesso deste convite. O link de e-mail não concede acesso à loja." : "O acesso desta pessoa é bloqueado na hora."} confirmLabel={pending ? "Confirmo cancelar o convite" : "Confirmo a desativação"} />
@@ -138,9 +138,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Cada e-mail pode pertencer a uma única loja.</p></div></div>
         <form action={inviteStaffMember} className="decision-form">
           <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
-          <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
+          <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" inputMode="email" spellCheck={false} required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
           <div className="form-field"><label htmlFor="staff-profile">O que a pessoa pode fazer</label><select id="staff-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-          <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
+          <div className="st-sticky-submit"><PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit></div>
         </form>
         <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê antecipações nem recebíveis; o caixa não abre novas solicitações. Depois do convite, use Permissões em cada pessoa para ligar ou desligar ações. A regra vale no banco de dados.</p>
         <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>

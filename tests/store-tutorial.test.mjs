@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { START_HERE, TUTORIAL_GUIDES, TUTORIAL_SECTIONS, guideMatches } from "../src/lib/store/tutorial.ts";
+import { START_HERE, TUTORIAL_GUIDES, TUTORIAL_SECTIONS, guideForPath, guideMatches } from "../src/lib/store/tutorial.ts";
 
 const app = new URL("../src/app/", import.meta.url);
 const isRoute = path => ["page.tsx", "route.ts"].some(file => existsSync(new URL(`.${path}/${file}`, app)));
@@ -42,4 +42,16 @@ test("search ignores accents and needs every word", () => {
   assert.ok(guideMatches(guide, "ANTECIPACAO pix"));
   assert.ok(!guideMatches(guide, "antecipação palavra-que-nao-existe"));
   assert.ok(guideMatches(guide, "  "));
+});
+
+test("help button opens the guide of the current screen", () => {
+  assert.equal(guideForPath("/loja")?.slug, "tela-inicial");
+  assert.equal(guideForPath("/loja/repasses")?.slug, "recebimentos");
+  assert.equal(guideForPath("/loja/caixa/")?.slug, "movimento-do-dia");
+  assert.equal(guideForPath("/loja/clientes/0b8f6c1e-0000-4000-8000-000000000000")?.slug, "lista-de-clientes");
+  assert.equal(guideForPath("/loja/solicitacoes/abc/venda?x=1")?.slug, "acompanhar-solicitacao");
+  // No guide for the screen or a parent: the caller falls back to the index (never the home guide).
+  assert.equal(guideForPath("/loja/tela-que-nao-existe"), undefined);
+  assert.equal(guideForPath("/operador/fila"), undefined);
+  assert.equal(guideForPath("https://exemplo.com/loja"), undefined);
 });

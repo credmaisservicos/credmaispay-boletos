@@ -6,13 +6,13 @@
 .tu-index-mobile { border-radius: var(--radius-card, 20px); background: var(--surface); }
 .tu-index-mobile > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 0 18px; font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
 .tu-index-mobile > summary::-webkit-details-marker { display: none; }
-.tu-index-mobile > summary::after { content: "+"; color: var(--muted); font-size: 18px; }
+.tu-index-mobile > summary::after { content: "+"; color: var(--muted); font-size: 20px; }
 .tu-index-mobile[open] > summary::after { content: "−"; }
 .tu-index-mobile .tu-index { padding: 0 12px 14px; }
 .tu-index { display: grid; gap: 12px; }
 .tu-index h2 { margin: 0 6px 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .tu-index ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.tu-index a { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 12px; color: var(--ink); font-size: 13px; text-decoration: none; }
+.tu-index a { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 12px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .tu-index a:hover { background: var(--surface-soft); }
 .tu-index a[aria-current] { background: var(--surface-soft); font-weight: 700; }
 .tu-index a[aria-current="page"]::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
@@ -23,7 +23,7 @@
 .tu-search { width: 100%; }
 .tu-start { border-top: 4px solid var(--ink); }
 .tu-path { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: tu-path; }
-.tu-path a { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 56px; height: 100%; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; counter-increment: tu-path; }
+.tu-path a { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 56px; height: 100%; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; counter-increment: tu-path; }
 .tu-path a::before { content: counter(tu-path); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
 .tu-path a:hover, .tu-guides a:hover, .tu-pager a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
@@ -31,9 +31,9 @@
 .tu-section { scroll-margin-top: 80px; }
 .tu-guides { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tu-guides a { display: grid; gap: 2px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
-.tu-guides strong { font-size: 13px; }
+.tu-guides strong { font-size: 14px; }
 .tu-guides small { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.tu-empty p { margin: 0; color: var(--muted); font-size: 13px; }
+.tu-empty p { margin: 0; color: var(--muted); font-size: 14px; }
 
 .tu-crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; color: var(--muted); font-size: 12px; list-style: none; }
 .tu-crumbs li + li::before { content: "›"; margin-right: 6px; }
@@ -42,7 +42,7 @@
 .tu-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: tu-step; }
 .tu-steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); font-size: 14px; line-height: 1.5; counter-increment: tu-step; }
 .tu-steps li::before { content: counter(tu-step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 800; }
-.tu-notes { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.5; }
+.tu-notes { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; }
 .tu-guide-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .tu-open { display: flex; flex-wrap: wrap; gap: 8px; }
 .tu-open .ob-btn { white-space: nowrap; }

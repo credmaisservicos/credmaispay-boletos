@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatDateTime } from "@/lib/ui/labels";
+import { StoreCrumb } from "@/components/store/store-crumb";
 
 const MODULES = [
   { id: "ficha", title: "Como montar uma boa ficha", lessons: ["Use os dados exatamente como estão no documento.", "Fotos nítidas, com boa luz e sem cortes: a análise fica mais rápida.", "Extratos dos últimos 3 meses e um comprovante de renda.", "Marque “cliente aguardando” quando ele estiver na loja."] },
@@ -21,7 +22,7 @@ export default async function TrainingPage() {
   const done = new Map((data ?? []).map((row) => [row.module, row]));
   const completed = MODULES.filter(module => done.has(module.id)).length;
   return <div className="page-content store-list-page store-complete store-training ob-page tr-page">
-    <header className="ob-hello om-rise"><div><p>Equipe · Trilha da loja</p><h1>Treinamento</h1><p>Três módulos rápidos sobre a ficha, a venda e a cobrança, cada um com um quiz curto.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial">Tutorial</Link><Link className="ob-btn" href="/loja/ajuda">Como funciona</Link></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Ajuda" href="/loja/ajuda">Trilha da loja</StoreCrumb><h1>Treinamento</h1><p>Três módulos rápidos sobre a ficha, a venda e a cobrança, cada um com um quiz curto.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial">Tutorial</Link><Link className="ob-btn" href="/loja/ajuda">Como funciona</Link></div></header>
     <div className="tr-layout">
     {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="ob-card tr-track om-rise" aria-label="Seu progresso">
       <div className="ob-ring tr-ring" style={{ "--tr-goal": Math.round(completed / MODULES.length * 100), "--tr-v": Math.round(completed / MODULES.length * 100) } as CSSProperties} aria-hidden><span>{completed}/{MODULES.length}<small>módulos</small></span></div>

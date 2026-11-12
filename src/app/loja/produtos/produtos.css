@@ -37,3 +37,13 @@ html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; 
   .pk-grid { grid-template-columns: minmax(0, 1fr); }
   .pk-filters .pk-select { flex: 1 1 140px; }
 }
+/* Photo first: real photos get depth; without one, an ink icon on soft grey. Low stock badge sits on the photo. */
+.pk-frame { position: relative; }
+.pk-frame.has-photo { box-shadow: 0 10px 24px rgb(0 0 0 / 10%); }
+.pk-photo.pk-photo-empty { align-content: center; gap: 6px; }
+.pk-photo-icon { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--surface); color: var(--ink); }
+.pk-photo-empty small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.pk-low { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 999px; background: var(--surface); color: var(--bad); font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
+.pk-low i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pk-pulse 1.6s ease-in-out infinite; }
+@keyframes pk-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+@media (prefers-reduced-motion: reduce) { .pk-low i { animation: none; } }

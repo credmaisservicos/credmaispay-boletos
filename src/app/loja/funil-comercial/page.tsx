@@ -7,6 +7,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import "./funil.css";
+import { StoreCrumb } from "@/components/store/store-crumb";
 
 const STAGES = [["interests", "Interesses"], ["quotes", "Orçamentos"], ["proposals", "Propostas iniciadas"], ["approved", "Aprovadas"], ["sales", "Vendas"]] as const;
 const PRESETS = [[7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"]] as const;
@@ -25,7 +26,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
   const preset = (days: number) => `/loja/funil-comercial?${new URLSearchParams({ de: todayInBrazil(-days), ate: today, ...(period.seller ? { vendedor: period.seller } : {}) })}`;
   const top = Math.max(1, data?.interests ?? 0, data?.quotes ?? 0, data?.proposals ?? 0, data?.approved ?? 0, data?.sales ?? 0);
   return <div className="page-content ob-page lv-page fn-page">
-    <header className="ob-hello om-rise"><div><p>Comercial · Relatório</p><h1>Funil comercial</h1><p>Do interesse à venda, de {period.from.split("-").reverse().join("/")} a {period.until.split("-").reverse().join("/")} (datas de Brasília, inclusive).</p></div><div className="ob-acts"><ModuleExportLink area="loja" module="funil" params={params} /></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Funil comercial</StoreCrumb><h1>Funil comercial</h1><p>Do interesse à venda, de {period.from.split("-").reverse().join("/")} a {period.until.split("-").reverse().join("/")} (datas de Brasília, inclusive).</p></div><div className="ob-acts"><ModuleExportLink area="loja" module="funil" params={params} /></div></header>
     <section className="ob-card fn-filters om-rise"><nav className="ob-chips" aria-label="Períodos rápidos">{PRESETS.map(([days, label]) => <Link key={days} className="ob-chip" href={preset(days)} aria-current={period.until === today && period.from === todayInBrazil(-days) ? "true" : undefined}>{label}</Link>)}</nav>
       <form method="get" className="fn-form">
         <label className="form-field">Desde<input type="date" name="de" required defaultValue={period.from} /></label>

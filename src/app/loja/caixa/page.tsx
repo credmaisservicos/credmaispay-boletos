@@ -7,6 +7,8 @@ import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { ActionMenu } from "@/components/action-menu";
 import "./caixa.css";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { MoneyHint } from "@/components/store/money-hint";
 
 /** Daily close: sales, money received by method, cancellations and payouts of one day, to check against the cash and the bank. */
 export default async function StoreDailyCashPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
@@ -30,7 +32,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   const maxRow = Math.max(1, ...rows.map((row) => Number(row.amount_cents)));
   const maxSeller = Math.max(1, ...sellers.map((row) => Number(row.amount_cents)));
   return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
-    <header className="ob-hello om-rise"><div><p>Financeiro · {formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}</p><h1>{isToday && <span className="om-live cx-live" aria-hidden />}Movimento do dia</h1><p>Vendas, pagamentos, cancelamentos e antecipações de um dia, para conferir com o caixa e o banco.</p></div>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Recebimentos" href="/loja/repasses">Movimento de {formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}</StoreCrumb><h1>{isToday && <span className="om-live cx-live" aria-hidden />}Movimento do dia</h1><p>Vendas, pagamentos, cancelamentos e antecipações de um dia, para conferir com o caixa e o banco.</p></div>
       <div className="ob-acts no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}</div></header>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
     <section className="ob-card cx-picker no-print om-rise" aria-label="Escolher dia do caixa">
@@ -50,7 +52,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       <nav className="ob-chips no-print" aria-label="Seções do caixa"><Link className="ob-chip" href="#recebimentos">Recebimentos</Link><Link className="ob-chip" href="#repasses">Antecipações</Link><Link className="ob-chip" href="#vendedores">Vendedores</Link></nav>
       <div className="cx-desk">
       <div className="cx-main">
-      <section className="ob-card cx-total om-rise" aria-label="Total recebido no dia"><h2>Pago pelos clientes à CredMaisPay</h2><strong className="cx-big">{formatCents(received.amount_cents)}</strong><p>{received.count} pagamento(s) em {formatDay(day)}. Extrato abaixo, em ordem de leitura do caixa.</p></section>
+      <section className="ob-card cx-total om-rise" aria-label="Total recebido no dia"><div className="st-hint-row"><h2>Pago pelos clientes à CredMaisPay</h2><MoneyHint term="Pago pelos clientes à CredMaisPay">Entradas e parcelas que os clientes pagaram neste dia, em qualquer forma de pagamento. Esse dinheiro vai para a CredMaisPay, não para o caixa da loja; a parte da loja chega como antecipação.</MoneyHint></div><strong className="cx-big">{formatCents(received.amount_cents)}</strong><p>{received.count} pagamento(s) em {formatDay(day)}. Extrato abaixo, em ordem de leitura do caixa.</p></section>
       <section className="cash-slip cx-slip om-rise" aria-label="Resumo do dia">
         <header><strong>Caixa do crediário</strong><span>{formatDay(day)}{isToday ? " · parcial" : ""}</span></header>
         <dl className="om-stagger">

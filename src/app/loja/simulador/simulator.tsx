@@ -28,6 +28,8 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const [frequency, setFrequency] = useState<PaymentFrequency>(startFrequency);
   const [product, setProduct] = useState("");
   const [pick, setPick] = useState<number | null>(null);
+  const [pairA, setPairA] = useState<number | null>(null);
+  const [pairB, setPairB] = useState<number | null>(null);
   const saleCents = parseMoneyCents(amount), entryCents = entry.trim() ? parseMoneyCents(entry) : 0;
   const valid = Number.isSafeInteger(saleCents) && saleCents > 0 && Number.isSafeInteger(entryCents) && entryCents >= 0 && entryCents < saleCents;
   const table = useMemo(() => valid ? COUNTS[frequency].filter((count) => count <= maxInstallments).map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
@@ -59,6 +61,15 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
     { label: entryCents > 0 ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada", installment: shown.installmentCents, total: shown.totalCents + entryCents, current: true },
     { label: altEntryCents > 0 ? `Entrada de ${money.format(altEntryCents / 100)} (20%)` : "Sem entrada", installment: alt.installmentCents, total: alt.totalCents + altEntryCents, current: false },
   ] : [];
+  // Two installment options side by side: the one on screen and the longest one, until the seller picks others.
+  const optionA = table.find((row) => row.count === pairA) ?? shown;
+  const optionB = table.find((row) => row.count === pairB) ?? table[table.length - 1];
+  const pairColumn = (id: string, label: string, row: (typeof table)[number], choose: (count: number) => void) => <div className="lv-pair-col">
+    <div className="form-field !m-0"><label htmlFor={id}>{label}</label><select id={id} value={row.count} onChange={(event) => choose(Number(event.target.value))}>{table.map((item) => <option key={item.count} value={item.count}>{item.count}x de {money.format(item.installmentCents / 100)}</option>)}</select></div>
+    <strong>{money.format(row.installmentCents / 100)}</strong>
+    <small>{row.count}x {unit}</small>
+    <small>Total a prazo {money.format((row.totalCents + entryCents) / 100)}</small>
+  </div>;
   return <div className="lv-split">
     <div className="lv-stack">
     <section className="ob-card">
@@ -81,6 +92,11 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
     {compare.length > 0 && <section className="ob-card" aria-live="polite">
       <div className="ob-head"><div><h2>Com entrada ou sem entrada</h2><p>Em {shown!.count}x, {unit}. A entrada baixa a parcela e o total.</p></div></div>
       <ul className="lv-compare">{compare.map((row) => <li key={row.label} className={row.current ? "is-on" : undefined}><span className="ob-label">{row.label}{row.current ? " · simulado" : ""}</span><strong>{money.format(row.installment / 100)}</strong><small>Total a prazo {money.format(row.total / 100)}</small><i className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${Math.round(row.installment / Math.max(compare[0].installment, compare[1].installment) * 100)}%` }} /></i></li>)}</ul>
+    </section>}
+    {valid && table.length > 1 && optionA && optionB && <section className="ob-card" aria-labelledby="sim-pair-title">
+      <div className="ob-head"><div><h2 id="sim-pair-title">Comparar duas opções</h2><p>Escolha dois parcelamentos e mostre ao cliente lado a lado.</p></div></div>
+      <div className="lv-pair">{pairColumn("sim-pair-a", "Opção 1", optionA, setPairA)}{pairColumn("sim-pair-b", "Opção 2", optionB, setPairB)}</div>
+      <p className="ob-quiet" aria-live="polite">{optionA.count === optionB.count ? "Escolha parcelamentos diferentes para comparar." : `A diferença é de ${money.format(Math.abs(optionA.installmentCents - optionB.installmentCents) / 100)} por parcela e de ${money.format(Math.abs(optionA.totalCents - optionB.totalCents) / 100)} no total a prazo.`}</p>
     </section>}
     <section className="ob-card">
       <h2>Como explicar ao cliente</h2>

@@ -39,11 +39,11 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const canSell = storeCan(membership, "vender");
   const canManage = canSell && storeCan(membership, "clientes");
   const hasPhone = phone.length >= 10;
+  // Ready message for the counter: opens the customer's chat with the text filled in; nothing is sent by the system.
+  const greeting = `Olá, ${firstName}! Aqui é da ${storeName}. Tudo bem? Estou à disposição para o que precisar.`;
   return <div className="page-content ob-page cf-page">
     <header className="ob-hello om-rise"><div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div></div>
       <div className="ob-acts">
-        {hasPhone && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
-        {hasPhone && <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`}><Phone size={16} aria-hidden /> Ligar</a>}
         {hasPhone && canSell && !customer.archived_at && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}. Temos novidades na loja e você pode comprar no carnê de novo. Quer ver as opções? Uma nova proposta depende de análise.`)}`} target="_blank" rel="noreferrer"><Sparkles size={16} aria-hidden /> Oferecer nova compra</a>}
         {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn" aria-label="Simular parcelas para este cliente"><Calculator size={16} aria-hidden /> Simular</Link>}
         {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
@@ -52,6 +52,13 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
+    <section className="ob-card cf-contact" aria-labelledby="customer-contact">
+      <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <><strong className="cf-contact-number">{maskPhone(phone)}</strong><p className="cf-contact-message"><MessageCircle size={14} aria-hidden /> “{greeting}”</p></> : <p className="ob-quiet">Sem celular válido no cadastro. Atualize pelo menu Ações para usar o WhatsApp e a ligação.</p>}</div>
+      {hasPhone && <div className="cf-contact-acts">
+        <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
+        <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
+      </div>}
+    </section>
     <section className="ob-card mb-3">
       <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
       <div className="detail-data-grid">

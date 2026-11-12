@@ -5,15 +5,15 @@
 .fn-form .form-field { flex: 1 1 180px; min-width: 0; }
 .fn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fn-funnel { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.fn-funnel li { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 56px; align-items: center; gap: 12px; font-size: 13px; }
+.fn-funnel li { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 56px; align-items: center; gap: 12px; font-size: 14px; }
 .fn-funnel .ob-track { height: 22px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
 .fn-funnel .ob-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
 /* Funnel shape: each bar is centred, so the stages narrow like a funnel. */
 .fn-shape { display: flex; justify-content: center; }
 .fn-shape i { transform-origin: center !important; }
 .fn-funnel li > span:first-child { display: grid; gap: 2px; }
-.fn-step { color: var(--muted); font-size: 11px; }
-.fn-funnel b { text-align: right; font-size: 18px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fn-step { color: var(--muted); font-size: 12px; }
+.fn-funnel b { text-align: right; font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   .fn-kpis { grid-template-columns: minmax(0, 1fr); }
   .fn-funnel li { grid-template-columns: minmax(0, 1fr) 48px; }

@@ -43,8 +43,8 @@ export function StoreProfileForm({ store, canEdit }: { store: StoreProfile; canE
             set("address_line", info.street); set("address_number", info.number); set("address_complement", info.complement); set("neighborhood", info.neighborhood); set("city", info.city); set("state", info.state);
           });
         }} />
-        <Field {...field("phone")} id="store-phone" label="Telefone" type="tel" autoComplete="tel" maxLength={30} placeholder="(00) 00000-0000" />
-        <Field {...field("email")} id="store-email" label="E-mail" type="email" autoComplete="email" spellCheck={false} maxLength={254} placeholder="contato@sualoja.com.br" />
+        <Field {...field("phone")} id="store-phone" label="Telefone" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="(00) 00000-0000" />
+        <Field {...field("email")} id="store-email" label="E-mail" type="email" inputMode="email" autoComplete="email" spellCheck={false} maxLength={254} placeholder="contato@sualoja.com.br" />
       </div>
     </section>
 
@@ -60,6 +60,6 @@ export function StoreProfileForm({ store, canEdit }: { store: StoreProfile; canE
         <Field {...field("state")} id="store-state" label="UF" autoComplete="address-level1" maxLength={2} autoCapitalize="characters" placeholder="SP" />
       </div>
     </section>
-    {canEdit && <div className="form-submit-row"><button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar dados da loja"}</button></div>}
+    {canEdit && <div className="form-submit-row st-sticky-submit"><button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar dados da loja"}</button></div>}
   </form>;
 }

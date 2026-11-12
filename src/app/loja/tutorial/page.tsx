@@ -1,14 +1,21 @@
 import "./tutorial.css";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
-import { START_HERE, TUTORIAL_SECTIONS, findGuide, guideMatches } from "@/lib/store/tutorial";
+import { START_HERE, TUTORIAL_SECTIONS, findGuide, guideForPath, guideMatches } from "@/lib/store/tutorial";
 import { TutorialIndex } from "./tutorial-index";
 
 /** Store tutorial: documentation of every store screen, static content from src/lib/store/tutorial.ts. */
-export default async function StoreTutorialPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function StoreTutorialPage({ searchParams }: { searchParams: Promise<{ q?: string; tela?: string }> }) {
   await requireStore();
-  const term = String((await searchParams).q ?? "").trim().slice(0, 80);
+  const params = await searchParams;
+  // Floating help button: ?tela=/loja/... opens the guide of that screen (only store paths match; the slug comes from our data).
+  if (params.tela) {
+    const guide = guideForPath(String(params.tela).slice(0, 200));
+    redirect(guide ? `/loja/tutorial/${guide.slug}` : "/loja/tutorial");
+  }
+  const term = String(params.q ?? "").trim().slice(0, 80);
   const sections = TUTORIAL_SECTIONS.map(section => ({ ...section, guides: section.guides.filter(guide => guideMatches(guide, term)) })).filter(section => section.guides.length > 0);
   const found = sections.reduce((total, section) => total + section.guides.length, 0);
   const start = START_HERE.map(findGuide).filter(guide => guide !== undefined);

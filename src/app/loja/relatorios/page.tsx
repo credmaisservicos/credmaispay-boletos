@@ -10,6 +10,7 @@ type Period = { offset: number; submitted: number; approved: number; rejected: n
 type Insights = { forms: number; forms_converted: number; submitted: number; sales: number; avg_ticket_cents: number; avg_installments: number; top_products: { product: string; count: number; cents: number }[]; by_hour: Record<string, number>; by_weekday: Record<string, number> };
 type Health = { days: number; open_cents: number; overdue_cents: number; late_customers: number; periods: Period[] };
 type Benchmarks = { segment: string | null; store_ticket_cents: number; segment_ticket_cents: number; store_approval: number | null; segment_approval: number | null; refusal_reasons: { reason: string; count: number }[] };
+const PERIODS = [["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["180", "180 dias"], ["365", "12 meses"]] as const;
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const numbers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const pct = (value: number) => new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 }).format(value);
@@ -25,10 +26,14 @@ function Delta({ now, before, better = "up", format = (value: number) => numbers
 }
 
 /** Independent sections keep available results visible when one aggregate cannot be read. */
-export default async function StoreReportsPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
+export default async function StoreReportsPage({ searchParams }: { searchParams: Promise<{ dias?: string; desde?: string }> }) {
   const { client, storeId } = await requireStoreCan("financeiro");
-  const requested = (await searchParams).dias;
-  const days = ["30", "90", "180"].includes(requested ?? "") ? Number(requested) : 30;
+  const { dias: requested, desde } = await searchParams;
+  // The reports are rolling windows ending today (7 to 365 days in the database): a start date becomes the day count.
+  const today = todayInBrazil();
+  const sinceDays = /^\d{4}-\d{2}-\d{2}$/.test(desde ?? "") && !Number.isNaN(Date.parse(`${desde}T12:00:00Z`)) ? Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86_400_000) + 1 : null;
+  const days = sinceDays !== null ? Math.min(365, Math.max(7, sinceDays)) : PERIODS.some(([key]) => key === requested) ? Number(requested) : 30;
+  const sinceDay = new Date(Date.parse(`${today}T12:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const [healthResponse, insightResponse, benchResponse, fillResponse] = await Promise.all([
     client.rpc("store_portfolio_health", { p_days: days }),
     client.rpc("store_insights", { p_days: days }),
@@ -49,9 +54,14 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const reasons = [...(bench?.refusal_reasons ?? [])].sort((a, b) => Number(b.count) - Number(a.count));
 
   return <div className="page-content store-list-page store-reports ob-page rl-page">
-    <header className="ob-hello om-rise"><div><p>Financeiro · últimos {days} dias</p><h1>Saúde da carteira</h1><p>Vendas, aprovação, atraso e conversão da loja, com o período anterior ao lado para comparar.</p></div><div className="ob-acts no-print"><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Financeiro · de {formatDay(sinceDay)} até hoje ({days} dias){sinceDays !== null && sinceDays !== days ? " · o relatório cobre de 7 dias a 12 meses" : ""}</p><h1>Saúde da carteira</h1><p>Vendas, aprovação, atraso e conversão da loja, com o período anterior ao lado para comparar.</p></div><div className="ob-acts no-print"><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
     <div className="rl-bar no-print">
-    <nav className="ob-chips" aria-label="Período dos resultados">{[["30", "30 dias", "/loja/relatorios"], ["90", "90 dias", "/loja/relatorios?dias=90"], ["180", "180 dias", "/loja/relatorios?dias=180"]].map(([key, label, href]) => <Link key={key} className="ob-chip" href={href} aria-current={String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
+    <form method="get" action="/loja/relatorios" className="rl-period" role="group" aria-label="Período dos resultados">
+      <nav className="ob-chips" aria-label="Períodos prontos">{PERIODS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "30" ? "/loja/relatorios" : `/loja/relatorios?dias=${key}`} aria-current={sinceDays === null && String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
+      <label className="rl-since" htmlFor="rl-since">Desde<input id="rl-since" name="desde" type="date" min={new Date(Date.parse(`${today}T12:00:00Z`) - 364 * 86_400_000).toISOString().slice(0, 10)} max={new Date(Date.parse(`${today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)} defaultValue={sinceDays !== null ? sinceDay : ""} required /></label>
+      <span className="rl-until">até hoje</span>
+      <button className="ob-chip" type="submit">Aplicar</button>
+    </form>
     <nav className="ob-chips" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="ob-chip" href={`#${id}`}>{label}</Link>)}</nav>
     </div>
     <nav className="ob-grid rl-map om-stagger no-print" aria-label="Mapa do relatório">

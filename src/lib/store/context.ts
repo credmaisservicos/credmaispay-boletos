@@ -38,3 +38,17 @@ export async function requireStoreCan(capability: StoreCapability | StoreCapabil
   if (![capability].flat().every((item) => storeCan(context.membership, item))) redirect("/loja?permissao=1");
   return context;
 }
+
+/** First name for the greeting: the account name, else the name the store admin gave the member (empty when neither exists). */
+export const loadStoreFirstName = cache(async () => {
+  const { client, user } = await loadStore();
+  const first = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0];
+  const fromAccount = first(user.user_metadata?.full_name);
+  if (fromAccount) return fromAccount;
+  try {
+    const { data } = await client.from("user_memberships").select("display_name").eq("user_id", user.id).maybeSingle();
+    return first(data?.display_name);
+  } catch {
+    return "";
+  }
+});

@@ -7,7 +7,7 @@
 /* Goal gauge: a half ring that draws itself to the month's progress. */
 .dp-goal-body { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); align-items: center; gap: 12px 24px; }
 .dp-gauge { width: 100%; height: auto; }
-.dp-gauge text { fill: var(--ink); font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.dp-gauge text { fill: var(--ink); font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
 .dp-goal-text { display: grid; gap: 6px; min-width: 0; }
 .dp-goal-money { margin: 0; font-size: clamp(24px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .dp-goal-money span { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0; }
