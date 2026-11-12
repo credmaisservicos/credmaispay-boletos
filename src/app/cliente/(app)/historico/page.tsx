@@ -20,8 +20,7 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
   const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
   const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
-    <BackToAccount /><h1 className="capp-title">Meu histórico</h1>
-    <p className="capp-muted">Seus interesses de compra, pedidos e atendimentos, do mais recente ao mais antigo.</p>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Seus interesses de compra, pedidos e atendimentos, do mais recente ao mais antigo.</p></div>
     {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}
     <form method="get" className="capp-card capp-form">
@@ -30,9 +29,9 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
       <label className="capp-check"><input type="checkbox" name="novidades" value="1" defaultChecked={unread}/> Somente não lidos</label>
       <button className="capp-button is-secondary" type="submit">Filtrar histórico</button>
     </form>
-    {!token ? <p className="capp-empty">Entre com sua conta para consultar seu histórico real.</p> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
+    {!token ? <div className="capp-empty"><strong>Entre para ver seu histórico</strong><small>Entre com sua conta para consultar seu histórico real.</small><Link href="/cliente" className="capp-button">Entrar na minha conta</Link></div> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
       <p className="capp-muted">{result.count} registro(s) neste filtro · {result.unread_count} não lido(s) em todo o histórico.</p>
-      {result.items.length === 0 ? <p className="capp-empty">Nenhum registro nesta página. Experimente outro filtro ou volte à primeira página.</p> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
+      {result.items.length === 0 ? <div className="capp-empty"><strong>Nenhum registro aqui</strong><small>Experimente outro filtro ou volte à primeira página. Para abrir algo novo, fale com o atendimento.</small><Link href="/cliente/historico" className="capp-button is-secondary">Ver todos os registros</Link><Link href="/cliente/atendimento" className="capp-button is-secondary">Abrir um atendimento</Link></div> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
         <ol className="capp-timeline">{result.items.map(item => {
           const destination = customerTimelineHref(item);
           return <li key={item.id}>

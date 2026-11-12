@@ -1,0 +1,131 @@
+/* Painel da rua (celular): kits operator-bento/motion + estas pecas. Branco e preto; azul so como detalhe; preto so em pecas pequenas. */
+html:root .rua .capp-main { display: grid; align-content: start; gap: 14px; max-width: 760px; margin-inline: auto; padding: 16px 16px calc(108px + env(safe-area-inset-bottom)); }
+html:root .rua .capp-main > * { min-width: 0; }
+.rua .ob-card > h2 { font-size: 16px; }
+.rua .ob-hello h1 { font-size: clamp(24px, 6vw, 30px); }
+.rua .ob-page { gap: 14px; }
+.rua :is(a, button, summary, input, select, textarea):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.rua :is(.ob-btn, .ob-chip):active { transform: scale(.97); }
+.rua .ob-btn { min-height: 48px; }
+.rua .ob-chip { min-height: 44px; }
+.rua .ob-big { white-space: normal; }
+
+/* Tab bar: five sections, always visible, labelled, current one filled black. */
+.rua-tabs { position: fixed; z-index: 30; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; max-width: 560px; margin: 0 auto; padding: 6px; border-radius: 26px; background: var(--surface); box-shadow: 0 6px 30px rgb(0 0 0 / .14); }
+.rua-tabs a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; border-radius: 20px; color: var(--muted); font-size: 11px; font-weight: 700; text-decoration: none; transition: transform .12s; }
+.rua-tabs a:active { transform: scale(.96); }
+.rua-tabs a[aria-current="page"] { background: var(--ink); color: var(--surface); }
+@supports (backdrop-filter: blur(20px)) { .rua-tabs { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(20px) saturate(1.3); } }
+@media (prefers-reduced-transparency: reduce) { .rua-tabs { background: var(--surface); backdrop-filter: none; } }
+
+/* Inicio: monthly goal ring + next visits. */
+.rua-goal { gap: 14px; }
+.rua-goal-main { display: flex; align-items: center; gap: 18px; }
+.rua-goal-main .ob-ring { flex: none; margin: 0; }
+.rua-goal-main small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.rua-meter { display: grid; gap: 6px; }
+.rua-meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; }
+.rua-meter-top strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.rua-meter .ob-track { height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.rua-meter .ob-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.rua-meter small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.rua-skeleton { min-height: 220px; }
+.rua-visit { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); }
+.rua-visit > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rua-visit strong { font-size: 15px; overflow-wrap: anywhere; }
+.rua-visit small { color: var(--muted); font-size: 13px; }
+.rua-visit small.is-late { color: var(--bad); font-weight: 700; }
+.rua-icon-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--ink); }
+.rua-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rua-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.rua-row > .rua-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rua-row strong { font-size: 15px; overflow-wrap: anywhere; }
+.rua-row small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.rua-pill { display: inline-flex; align-items: center; justify-self: start; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; }
+.rua-pill.is-bad { color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
+.rua-pill.is-good { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rua-empty { display: grid; justify-items: start; gap: 8px; padding: 6px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.rua-empty strong { color: var(--ink); font-size: 15px; }
+.rua-money { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.rua-money > div { display: grid; gap: 2px; }
+.rua-money small { color: var(--muted); font-size: 13px; }
+.rua-money b { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+/* Agenda: week strip + groups by urgency. */
+.rua-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.rua-week > div { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 12px; }
+.rua-week b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.rua-week .is-today { background: var(--ink); color: var(--surface); }
+.rua-week small { font-size: 11px; font-weight: 700; }
+.rua-week i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.rua-week i.is-empty { background: transparent; }
+.rua-group-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rua-item { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--surface-soft); }
+.rua-item h3 { margin: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.rua-item p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.rua-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rua-actions :is(a, button) { min-height: 44px; }
+.rua-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Comissoes: a pagar x pago. */
+.rua-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rua-pay .ob-big { font-size: clamp(22px, 6vw, 30px); }
+.rua-ledger { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rua-ledger > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
+.rua-ledger strong { font-size: 15px; overflow-wrap: anywhere; }
+.rua-ledger small { color: var(--muted); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.rua-ledger .rua-amount { grid-row: 1 / span 2; grid-column: 2; display: grid; justify-items: end; align-content: start; gap: 6px; font-variant-numeric: tabular-nums; }
+.rua-ledger .rua-amount b { font-size: 16px; }
+.rua-ledger .is-cancelled { opacity: .75; }
+
+/* Metas: one card per seller with a meter per target. */
+.rua-goals { display: grid; gap: 12px; }
+.rua-goal-card { gap: 14px; }
+.rua-goal-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rua-goal-card h2 { margin: 0; }
+.rua-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.rua-facts > div { display: grid; gap: 2px; padding: 10px; border-radius: 14px; background: var(--surface-soft); }
+.rua-facts dt { color: var(--muted); font-size: 12px; }
+.rua-facts dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Oportunidades: board in columns (stacked on the phone, side by side on wide screens). */
+.rua-board { display: grid; gap: 12px; }
+.rua-col { display: grid; align-content: start; gap: 8px; padding: 12px; border-radius: 18px; background: var(--surface); }
+.rua-col > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
+.rua-col > header span { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; text-align: center; }
+@media (min-width: 720px) { .rua-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { html:root .rua .capp-main { max-width: 1100px; } .rua-board { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Ficha: identity header, facts, timeline and fixed actions. */
+.rua-id { display: flex; align-items: center; gap: 14px; }
+.rua-avatar { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 20px; font-weight: 700; }
+.rua-id h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.rua-id p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.rua-timeline { display: grid; gap: 12px; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--line); list-style: none; }
+.rua-timeline li { position: relative; display: grid; gap: 2px; font-size: 14px; }
+.rua-timeline li::before { content: ""; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.rua-timeline small { color: var(--muted); font-size: 13px; }
+.rua-sticky { position: sticky; z-index: 5; bottom: calc(86px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; border-radius: 20px; background: var(--surface); box-shadow: 0 6px 24px rgb(0 0 0 / .12); }
+.rua-sticky > * { flex: 1; justify-content: center; }
+
+/* Nova ficha: numbered steps with a summary before sending. */
+.rua-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rua-steps li { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 700; text-align: center; }
+.rua-steps li b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 13px; }
+.rua-steps li[aria-current="step"] { color: var(--ink); }
+.rua-steps li[aria-current="step"] b, .rua-steps li.is-done b { background: var(--ink); color: var(--surface); box-shadow: none; }
+.rua-wizard { display: grid; gap: 14px; }
+.rua-wizard fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rua-wizard fieldset[hidden] { display: none; }
+.rua-wizard legend { padding: 0; margin-bottom: 6px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.rua-wizard label { font-size: 14px; font-weight: 600; }
+.rua-wizard :is(input:not([type="checkbox"]), select) { min-height: 48px; font-size: 16px; }
+.rua-wizard .capp-check { min-height: 44px; }
+.rua-nav { display: flex; gap: 8px; }
+.rua-nav > * { flex: 1; min-height: 48px; justify-content: center; }
+.rua-summary { display: grid; gap: 6px; margin: 0; }
+.rua-summary > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 14px; }
+.rua-summary dt { color: var(--muted); }
+.rua-summary dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+@media (max-width: 380px) { .rua-pay, .rua-facts { grid-template-columns: 1fr; } .rua-goal-main { flex-wrap: wrap; } }

@@ -27,7 +27,7 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
   const [overview, params, details] = await Promise.all([requireCustomerOverview(), searchParams, customerRequestDetails(token)]);
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
   return <>
-    <BackToAccount /><h1 className="capp-title">Atendimento</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1><p>Peça uma segunda via, renegocie ou tire dúvidas. A resposta chega por aqui.</p></div>
     <Link href="/cliente/pos-venda" className="capp-back-link action-control">Acompanhar entregas, trocas e devoluções</Link>
     <CaseCustomerDecisions token={token} page={positivePage(params.reneg_pagina)} />
     {params.atualizado && <p className="capp-toast is-good" role="status">Pedido atualizado. O histórico foi preservado.</p>}
@@ -55,7 +55,7 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
     {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" /> Também pelo {overview.support.phone && <a className="capp-back-link action-control" href={`tel:+55${overview.support.phone.replace(/\D/g, "")}`}>{overview.support.phone}</a>}{overview.support.phone && overview.support.email && " · "}{overview.support.email && <a className="capp-back-link action-control" href={`mailto:${overview.support.email}`}>{overview.support.email}</a>}</p>}
     <section className="capp-section" id="pedidos">
       <div className="capp-section-head"><h2>Meus pedidos</h2></div>
-      {overview.requests.length === 0 && <div className="capp-empty"><span><MessageCircle size={30} aria-hidden /></span><strong>Nenhum pedido ainda</strong><small>Quando você pedir algo, a resposta aparece aqui.</small></div>}
+      {overview.requests.length === 0 && <div className="capp-empty"><span><MessageCircle size={30} aria-hidden /></span><strong>Nenhum pedido ainda</strong><small>Quando você pedir algo, a resposta aparece aqui.</small><a href="#novo" className="capp-button is-secondary">Fazer um pedido</a></div>}
       {overview.requests.map((request) => <article key={request.id} className="capp-card">
         <div className="capp-installment-head"><strong>{KIND_LABELS[request.kind] ?? request.kind}</strong><span className={`capp-pill ${request.status === "open" ? "is-info" : "is-good"}`}>{request.status === "open" ? "Aguardando" : request.status === "answered" ? "Respondido" : request.status === "cancelled" ? "Cancelado" : "Encerrado"}</span></div>
         <p className="capp-muted">Protocolo #{request.id.slice(0, 8).toUpperCase()} · {dayLong(localDay(request.created_at))}{request.protocol ? ` · compra ${request.protocol}` : ""}</p>

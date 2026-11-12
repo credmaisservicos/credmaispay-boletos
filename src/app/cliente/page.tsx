@@ -7,6 +7,8 @@ import { ShieldCheck } from "lucide-react";
 import { loadCustomerOverviewResult } from "@/lib/customer/session";
 import { customerDemoEnabled } from "@/lib/customer/demo";
 import { LoginFlow } from "./login-flow";
+import "@/styles/operator-motion.css";
+import "./login.css";
 
 export const metadata: Metadata = {
   title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },

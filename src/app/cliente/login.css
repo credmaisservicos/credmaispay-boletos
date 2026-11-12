@@ -1,0 +1,17 @@
+/* Sign-in screens (login, WhatsApp link, contact confirmation): touch-size controls and a clear primary action. */
+.capp-login-card { box-shadow: none; border-radius: 20px; }
+.capp-login-card h1 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.capp-login-card > p { font-size: 16px; }
+.capp-login :is(input:not([type="checkbox"]), select) { min-height: 52px; font-size: 16px; }
+.capp-login .capp-code { font-size: 28px; font-weight: 700; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.capp-login .capp-button { min-height: 52px; border-radius: 14px; }
+.capp-login .capp-button:active { transform: scale(.98); }
+.capp-login .capp-hint { font-size: 14px; line-height: 1.5; color: var(--c-muted); }
+.capp-login .capp-check-line { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.capp-login .capp-check-line input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--c-brand); }
+.capp-login .table-link { min-height: 44px; display: inline-flex; align-items: center; }
+.capp-login .form-error { padding: 12px 14px; border-radius: 14px; background: #fff0ef; color: #a52b2b; font-size: 14px; font-weight: 600; }
+.capp-login :is(a, button, input):focus-visible { outline: 3px solid var(--c-ink); outline-offset: 3px; }
+.capp-login-card { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .capp-login-card { animation: none; } }
+html[data-theme="dark"] .capp-login .form-error { background: #482b2c; color: #ffb2aa; }

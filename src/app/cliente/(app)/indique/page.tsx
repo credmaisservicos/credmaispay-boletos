@@ -51,7 +51,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
     </section>}
     <section className="capp-section">
       <div className="capp-section-head"><h2>Minhas indicações</h2></div>
-      {referrals.length === 0 && <p className="capp-muted">Nenhuma indicação ainda.</p>}
+      {referrals.length === 0 && <div className="capp-empty"><strong>Nenhuma indicação ainda</strong><small>Envie o link acima a um amigo. Quando ele fizer a ficha, o andamento aparece aqui.</small></div>}
       {referrals.map((item, index) => {
         const status = STATUS[item.status] ?? { label: item.status, tone: "" };
         return <article key={`${item.created_at}-${index}`} className="capp-card">

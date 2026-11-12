@@ -22,7 +22,8 @@ export default async function CustomerFinancePage() {
   const totals = months.map((month, index) => [month, items.filter((item) => index === 0 ? item.due_on.slice(0, 7) <= month : item.due_on.slice(0, 7) === month).reduce((sum, item) => sum + Number(item.amount_cents), 0)] as const);
   const max = Math.max(1, ...totals.map(([, cents]) => cents));
   return <>
-    <BackToAccount /><h1 className="capp-title">Organize suas finanças</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Organize suas finanças</h1><p>Veja quanto das suas parcelas cai em cada mês e planeje o orçamento.</p></div>
+    <section className="capp-card capp-money-summary" aria-label="Parcelas deste mês"><span>Parcelas que vencem este mês</span><strong className="sensitive-value">{formatCents(monthly)}</strong>{monthly === 0 && <span>Nada vence neste mês. Veja a próxima compra em Simular.</span>}</section>
     <section className="capp-card">
       <h2 className="capp-form-title">Parcelas dos próximos 6 meses</h2>
       <p className="capp-muted">Quanto do seu orçamento já está comprometido em cada mês.</p>

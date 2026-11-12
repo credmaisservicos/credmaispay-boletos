@@ -38,7 +38,7 @@ export default async function CustomerHelpPage() {
     ...(purchase.agreement?.installments ?? []).flatMap((item) => item.digitable_line ? [{ line: item.digitable_line, label: `Acordo ${item.number} · ${purchase.product}`, status: item.status }] : []),
   ]);
   return <>
-    <BackToAccount /><h1 className="capp-title">Ajuda e segurança</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Ajuda e segurança</h1><p>Confira boletos, evite golpes e tire dúvidas comuns.</p></div>
     <section className="capp-card">
       <div className="capp-card-head"><ShieldAlert size={18} /><h2>Conferir se um boleto é seu</h2></div>
       <p className="capp-muted">Recebeu um boleto por mensagem? Cole o código (linha digitável) para ver se ele é de uma parcela sua.</p>

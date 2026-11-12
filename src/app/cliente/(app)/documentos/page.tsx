@@ -24,7 +24,7 @@ export default async function CustomerDocumentsPage() {
     };
   });
   return <>
-    <BackToAccount /><h1 className="capp-title">Meus documentos</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meus documentos</h1><p>Contratos, recibos, quitação e extratos em um só lugar.</p></div>
     <section className="capp-card">
       <div className="capp-card-head"><CalendarPlus size={18} /><h2>Vencimentos na agenda</h2></div>
       <p className="capp-muted">Baixe e abra no celular para adicionar todos os vencimentos à sua agenda, com lembrete na véspera.</p>

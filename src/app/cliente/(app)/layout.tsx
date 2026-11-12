@@ -17,6 +17,7 @@ import { ConnectionNotice } from "@/components/store/connection-notice";
 import { NoticeIndicator } from "./notice-indicator";
 import { ReloadButton } from "./reload-button";
 import { CustomerServiceWorker } from "../service-worker";
+import "@/styles/operator-motion.css";
 import "@/styles/cliente-home.css";
 
 export const metadata: Metadata = {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { RecoveryContactConfirmation } from "./recovery-confirmation";
+import "@/styles/operator-motion.css";
+import "../login.css";
 
 export const metadata: Metadata = { title: "Confirmar contato · CredMaisPay", robots: { index: false, follow: false }, referrer: "no-referrer" };
 

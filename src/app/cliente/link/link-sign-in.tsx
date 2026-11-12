@@ -48,7 +48,7 @@ export function LinkSignIn() {
   </div>;
   return <div className="capp-form">
     <p>Toque em Entrar para abrir o app do cliente. O link funciona uma vez só.</p>
-    <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
+    <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
     <button className="capp-button" type="button" onClick={signIn} disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : <LogIn size={16} />} Entrar</button>
     <p className="capp-hint">Não pediu este link? Não toque em Entrar e feche esta página.</p>
     {message && <p className="form-error" role="alert">{message}</p>}

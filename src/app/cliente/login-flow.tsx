@@ -115,9 +115,9 @@ export function LoginFlow() {
         : <>
           <label htmlFor="cliente-cpf">Seu CPF</label>
           <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
-          <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
+          <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
         </>}
-      <label className="capp-hint"><input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
+      <label className="capp-hint capp-check-line"><input type="checkbox" checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
       <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} /> Receber link no WhatsApp</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>

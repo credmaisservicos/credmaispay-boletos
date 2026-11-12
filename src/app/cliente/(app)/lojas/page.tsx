@@ -14,8 +14,7 @@ export default async function PartnerStoresPage() {
   const groups = new Map<string, Partner[]>();
   for (const store of stores) { const key = store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : "Outras cidades"; groups.set(key, [...(groups.get(key) ?? []), store]); }
   return <>
-    <BackToAccount /><h1 className="capp-title">Lojas parceiras</h1>
-    <p className="capp-muted">Compre no crediário CredMaisPay nestas lojas. Indique um amigo: ele faz a ficha pelo celular.</p>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Lojas parceiras</h1><p>Compre no crediário CredMaisPay nestas lojas. Indique um amigo: ele faz a ficha pelo celular.</p></div>
     {[...groups.entries()].map(([city, list]) => <section key={city} className="capp-section">
       <div className="capp-section-head"><h2><MapPin size={16} className="inline" /> {city}</h2></div>
       {list.map((store) => {
@@ -33,6 +32,6 @@ export default async function PartnerStoresPage() {
         </article>;
       })}
     </section>)}
-    {!stores.length && <p className="capp-muted">Nenhuma loja disponível agora.</p>}
+    {!stores.length && <div className="capp-empty"><strong>Nenhuma loja disponível agora</strong><small>As lojas parceiras aparecem aqui assim que estiverem ativas. Enquanto isso, simule uma compra.</small><a href="/cliente/simular" className="capp-button is-secondary">Simular uma compra</a></div>}
   </>;
 }

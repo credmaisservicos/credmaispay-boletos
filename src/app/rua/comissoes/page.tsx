@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/access";
 import { fieldGoalMonth } from "@/lib/field-goal-results.mjs";
@@ -16,8 +17,8 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
   const {data,error}=await client.rpc("field_commission_statement",{p_month:`${month}-01`,p_page:page,p_status:status,p_agent:agent||null});
   const result=!error&&data ? data as Statement : null;
   const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,filtro:status,pessoa:agent,pagina:String(next)})}`;
-  return <><h1 className="capp-title">Extrato de comissões</h1>
-    <p className="capp-muted">Competência pela data de geração da comissão, no horário de Brasília. Taxa e base são as gravadas na venda. A situação paga é o registro interno; esta tela não confirma uma transferência bancária nem realiza pagamentos.</p>
+  return <div className="ob-page"><div className="ob-hello om-rise"><div><p>{month.split("-").reverse().join("/")}</p><h1>Extrato de comissões</h1></div></div>
+    <p className="rua-empty">Competência pela data de geração da comissão, no horário de Brasília. Taxa e base são as gravadas na venda. A situação paga é o registro interno; esta tela não confirma uma transferência bancária nem realiza pagamentos.</p>
     <details className="capp-card" open={Boolean(params.mes||status||agent)}><summary className="disclosure-button">Filtrar extrato · {month.split("-").reverse().join("/")}</summary>
     <form method="get" className="capp-form">
       <label htmlFor="commission-month">Mês de geração</label><input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required/>
@@ -26,15 +27,18 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
       <button className="capp-button is-secondary">Consultar extrato</button>
     </form></details>
     {!result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar o extrato. Confira os filtros e seu acesso à equipe.</p> : <>
-      <section className="capp-card"><h2>Totais no filtro · {result.count} lançamento(s)</h2><p className="capp-muted">Pendentes <strong>{formatCents(result.pending_cents)}</strong> · Registradas como pagas <strong>{formatCents(result.paid_cents)}</strong> · Canceladas <strong>{formatCents(result.cancelled_cents)}</strong></p></section>
-      {!result.items.length && <p className="capp-empty">Nenhuma comissão nesta página ou período.</p>}
-      <div className="capp-list">{result.items.map(item=><article className="capp-row field-commission-row" key={item.id}>
-        <span className="capp-row-main"><strong>{item.agent_name} · {item.kind==="override"?"Comissão de coordenação":"Comissão de venda"}</strong>
-          <small title={`Venda #${item.sale_id.toUpperCase()}`}>Venda #{item.sale_id.slice(0,8).toUpperCase()} · base {formatCents(item.base_cents)} · taxa {(item.rate_bps/100).toLocaleString("pt-BR")}%</small>
-          <small>Gerada em {formatDateTime(item.created_at)}{item.paid_at ? ` · pagamento registrado em ${formatDateTime(item.paid_at)}` : ""}</small></span>
-        <span className="capp-payment-row-end"><strong>{formatCents(item.amount_cents)}</strong><span className={`capp-pill${item.status==="cancelled"?" is-bad":""}`}>{statuses[item.status]??item.status}</span></span>
-      </article>)}</div>
+      <section aria-label={`Totais no filtro, ${result.count} lançamento(s)`} className="rua-pay">
+        <div className="ob-card ob-dark"><h2>A pagar</h2><strong className="ob-big">{formatCents(result.pending_cents)}</strong><small className="rua-empty">Pendentes no filtro</small></div>
+        <div className="ob-card"><h2>Pago</h2><strong className="ob-big">{formatCents(result.paid_cents)}</strong><small className="rua-empty">Registradas como pagas</small></div>
+      </section>
+      <p className="rua-empty">{result.count} lançamento(s) no filtro · Canceladas {formatCents(result.cancelled_cents)}</p>
+      {!result.items.length ? <section className="ob-card"><div className="rua-empty"><strong>Nenhuma comissão nesta página ou período</strong>As comissões aparecem aqui quando uma venda sua é feita. Troque o mês ou limpe o filtro para ver outros lançamentos.<Link href="/rua/comissoes" className="ob-btn">Ver o mês atual</Link></div></section>
+      : <section className="ob-card" aria-label="Lançamentos"><ul className="rua-ledger">{result.items.map(item=><li className={item.status==="cancelled"?"is-cancelled":undefined} key={item.id}>
+        <strong>{item.agent_name} · {item.kind==="override"?"Comissão de coordenação":"Comissão de venda"}</strong>
+        <small title={`Venda #${item.sale_id.toUpperCase()}`}>Venda #{item.sale_id.slice(0,8).toUpperCase()} · base {formatCents(item.base_cents)} · taxa {(item.rate_bps/100).toLocaleString("pt-BR")}%<br/>Gerada em {formatDateTime(item.created_at)}{item.paid_at ? ` · pagamento registrado em ${formatDateTime(item.paid_at)}` : ""}</small>
+        <span className="rua-amount"><b>{formatCents(item.amount_cents)}</b><span className={`rua-pill${item.status==="cancelled"?" is-bad":item.status==="paid"?" is-good":""}`}>{statuses[item.status]??item.status}</span></span>
+      </li>)}</ul></section>}
       <ListPagination page={page} count={result.count} pageSize={25} href={href} label="Páginas do extrato de comissões"/>
     </>}
-  </>;
+  </div>;
 }

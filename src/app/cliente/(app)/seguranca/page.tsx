@@ -47,7 +47,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     : !pushKey ? "Os avisos push estão indisponíveis no momento."
     : !pushPrefs ? "Não foi possível carregar esta preferência. Tente novamente em instantes." : null;
   return <>
-    <BackToAccount /><h1 className="capp-title">Segurança e privacidade</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Segurança e privacidade</h1><p>Seus contatos, aparelhos conectados e lembretes.</p></div>
     {signedOut && <p className="capp-toast is-good" role="status">Aparelho desconectado.</p>}
     <section className="capp-card" id="contatos">
       <div className="capp-card-head"><Smartphone size={18} /><h2>Meus contatos de acesso</h2></div>

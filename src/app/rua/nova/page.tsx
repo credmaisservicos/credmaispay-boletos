@@ -50,8 +50,8 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
     <p className="capp-empty">Nenhuma loja parceira está disponível para receber fichas. Consulte seu coordenador ou o suporte.</p>
     <Link className="capp-button is-secondary" href="/rua">Voltar ao painel</Link>
   </section>;
-  return <>
-    <h1 className="capp-title">Nova ficha de cliente</h1>
+  return <div className="ob-page">
+    <div className="ob-hello om-rise"><div><p>Assistente rápido</p><h1>Nova ficha de cliente</h1></div></div>
     <FieldForm stores={stores} />
-  </>;
+  </div>;
 }

@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { LinkSignIn } from "./link-sign-in";
+import "@/styles/operator-motion.css";
+import "../login.css";
 
 export const metadata: Metadata = {
   title: "Entrar · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false }, referrer: "no-referrer",

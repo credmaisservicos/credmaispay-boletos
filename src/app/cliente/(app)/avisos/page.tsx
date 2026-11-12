@@ -51,7 +51,7 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
   ].sort((a, b) => b.at.localeCompare(a.at)).filter((event) => visible(event.key, event.at)).slice(0, 200);
 
   return <>
-    <BackToAccount /><h1 className="capp-title">Avisos</h1>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Avisos</h1><p>Respostas, pagamentos e novidades das suas compras.</p></div>
     {params.atualizado && <p className="capp-toast is-good" role="status">Aviso atualizado. O registro original permanece no histórico.</p>}
     {(params.erro || (token && preferences === null)) && <p className="capp-toast is-bad" role="alert">Não foi possível carregar ou atualizar a organização dos avisos. Tente novamente.</p>}
     <nav className="chip-row" aria-label="Organização dos avisos"><Link className="capp-chip" href="/cliente/avisos" aria-current={!filter ? "page" : undefined}>Ativos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=nao-lidas" aria-current={filter === "nao-lidas" ? "page" : undefined}>Não lidos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=arquivadas" aria-current={filter === "arquivadas" ? "page" : undefined}>Arquivados</Link></nav>
@@ -65,7 +65,7 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
     </section>}
     <section className="capp-section">
       <div className="capp-section-head"><h2>Suas atividades</h2></div>
-      {events.length === 0 && <div className="capp-empty"><span><Bell size={30} aria-hidden /></span><strong>Nada por aqui ainda</strong><small>Pagamentos, contratos, respostas, pré-aprovados e indicações aparecem aqui.</small></div>}
+      {events.length === 0 && <div className="capp-empty"><span><Bell size={30} aria-hidden /></span><strong>{filter === "arquivadas" ? "Nenhum aviso arquivado" : filter === "nao-lidas" ? "Você leu tudo" : "Nada por aqui ainda"}</strong><small>{filter ? "Os avisos que combinam com este filtro aparecem aqui." : "Pagamentos, contratos, respostas, pré-aprovados e indicações aparecem aqui."}</small>{filter ? <Link href="/cliente/avisos" className="capp-button is-secondary">Ver avisos ativos</Link> : <Link href="/cliente/pagamentos" className="capp-button is-secondary">Ver minhas parcelas</Link>}</div>}
       <div className="capp-list">{events.map(({ key, at, icon: Icon, title, text, href }) => <div key={key} className="capp-row">
         <span className="capp-row-icon"><Icon size={18} /></span>
         <Link href={href} className="capp-row-main"><strong><SensitiveText>{title}</SensitiveText></strong><small>{dayLong(localDay(at))}{!preferenceFor(key, at)?.read_at && " · Não lido"}{text && <> · <SensitiveText>{text}</SensitiveText></>}</small></Link>

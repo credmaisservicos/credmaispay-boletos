@@ -40,7 +40,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     </Link>;
   };
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Cada conquista, todos os detalhes.</p></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Parcelas, contratos e recibos de cada compra.</p></div>
     <Form action="/cliente/compras" className="capp-search-form">
       <label className="sr-only" htmlFor="purchase-search">Buscar por produto ou loja</label><Search size={20} aria-hidden />
       <input id="purchase-search" name="q" type="search" defaultValue={q} placeholder="Buscar produto ou loja…" maxLength={120} autoComplete="off" />
