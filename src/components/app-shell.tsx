@@ -94,7 +94,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   const canSell = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "vender");
   const canSeeMoney = area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile }, "financeiro");
-  type Item = { href: string; label: string; icon: typeof Home };
+  type Item = { href: string; label: string; full?: string; icon: typeof Home };
   type Tab = { href: string; label: string; admin?: boolean };
   /** A menu entry; with several tabs it is a module whose pages share a tab bar (each page keeps its URL and role checks). */
   type Module = Item & { tabs: Tab[] };
@@ -185,9 +185,9 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
   const tabs: Item[] = blocked ? (area === "store" ? [{ href: "/loja/mensalidade", label: "Mensalidade", icon: Receipt }, { href: "/loja/suporte", label: "Suporte", icon: LifeBuoy }] : []) : area === "operator"
     ? [{ href: "/operador/caixa", label: "Caixa", icon: Inbox }, { href: "/operador/fila", label: "Fila", icon: Home }, { href: "/operador/cobranca-hoje", label: "Cobrar", icon: PhoneCall }, { href: "/operador/tarefas", label: "Lembretes", icon: AlarmClock }]
     // Destinations stay in the same place across pages; the primary action lives in the page and menu.
-    : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Solicitações", icon: FileText },
+    : [{ href: "/loja", label: "Início", icon: Home }, { href: "/loja/solicitacoes", label: "Pedidos", full: "Solicitações", icon: FileText },
       { href: "/loja/clientes", label: "Clientes", icon: UserRound },
-      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Antecipações", icon: Banknote }] : [])];
+      ...(canSeeMoney ? [{ href: "/loja/repasses", label: "Receber", full: "Antecipações", icon: Banknote }] : [])];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
   const barTitle = pathname === "/loja/solicitacoes/nova" || Boolean(current && pathname === current.tab.href);
@@ -248,7 +248,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>
-        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><i className="tab-icon" aria-hidden="true"><Icon size={20} /></i><span>{label}</span>{area === "store" && badge(href)}</Link>)}
+        {tabs.map(({ href, label, full, icon: Icon }) => <Link key={href} href={href} aria-label={full} aria-current={isActive(href) ? "page" : undefined}><i className="tab-icon" aria-hidden="true"><Icon size={20} /></i><span>{label}</span>{area === "store" && badge(href)}</Link>)}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><i className="tab-icon" aria-hidden="true"><Menu size={20} /></i><span>Mais</span></button>
       </nav>}
     </div>
