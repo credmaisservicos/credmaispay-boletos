@@ -63,3 +63,5 @@
   .ch-money { grid-column: 1 / -1; justify-items: start; text-align: left; }
   .ch-acts .ob-btn, .ch-send .ob-btn { flex: 1 1 100%; justify-content: center; }
 }
+/* The main card spreads its blocks over the height of the stacked side cards. */
+.ch-top > .ob-card:first-child { justify-content: space-between; }
