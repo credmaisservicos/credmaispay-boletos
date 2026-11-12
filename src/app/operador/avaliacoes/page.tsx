@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { ModalAction } from "@/components/modal-action";
+import { replyCustomerRating } from "@/app/actions/growth";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -11,13 +13,13 @@ const stars = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Customer satisfaction: purchase ratings (store and CredMaisPay) and feedback on answered requests. Low scores and comments come first. */
-export default async function OperatorRatingsPage({ searchParams }: { searchParams: Promise<{ loja?: string; nota?: string; comentario?: string }> }) {
+export default async function OperatorRatingsPage({ searchParams }: { searchParams: Promise<{ loja?: string; nota?: string; comentario?: string; respondida?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const storeFilter = UUID.test(params.loja ?? "") ? params.loja! : "";
   const scoreFilter = /^[1-5]$/.test(params.nota ?? "") ? params.nota! : "";
   const onlyComments = params.comentario === "1";
-  let ratingsQuery = client.from("customer_ratings").select("id, store_id, sale_id, store_stars, service_stars, comment, created_at").order("created_at", { ascending: false }).limit(300);
+  let ratingsQuery = client.from("customer_ratings").select("id, store_id, sale_id, store_stars, service_stars, comment, created_at, reply, replied_at").order("created_at", { ascending: false }).limit(300);
   if (storeFilter) ratingsQuery = ratingsQuery.eq("store_id", storeFilter);
   // The score filter matches the store rating or the CredMaisPay rating.
   if (scoreFilter) ratingsQuery = ratingsQuery.or(`store_stars.eq.${scoreFilter},service_stars.eq.${scoreFilter}`);
@@ -44,6 +46,8 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
       <div><p>O que os clientes acham das lojas e do atendimento da CredMaisPay.</p><h1>Avaliações</h1></div>
       <div className="ob-acts"><CsvButton filename="avaliacoes.csv" label="Exportar CSV" rows={[["Data", "Loja", "Nota da loja", "Nota CredMaisPay", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])]} /></div>
     </header>
+    {params.respondida && <p className="info-banner" role="status">Resposta enviada. O cliente vê no app, na compra avaliada.</p>}
+    {params.erro === "resposta" && <p className="form-error" role="alert">Não foi possível enviar a resposta. Escreva de 2 a 1.000 caracteres e tente de novo.</p>}
     <form method="get" className="ob-search av-filter" role="search">
       <Search size={16} aria-hidden="true" />
       <label className="screen-reader-only" htmlFor="ratings-store">Loja</label>
@@ -69,7 +73,13 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
         <div className="av-meta"><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDateTime(row.created_at)}</small></div>
         <p className="av-stars">Loja {stars(row.store_stars)} · CredMaisPay {stars(row.service_stars)}</p>
         {row.comment && <blockquote>{row.comment}</blockquote>}
-        <div className="av-acts">{applicationBySale.get(row.sale_id) && <Link className="ob-chip" href={`/operador/solicitacoes/${applicationBySale.get(row.sale_id)}`}>Ver solicitação da compra</Link>}<Link className="ob-chip" href={`/operador/lojas/${row.store_id}`}>Abrir loja</Link></div>
+        {row.reply && <p className="av-reply"><strong>Resposta da CredMaisPay</strong>{row.reply}{row.replied_at ? <small>{formatDateTime(row.replied_at)}</small> : null}</p>}
+        <div className="av-acts">{applicationBySale.get(row.sale_id) && <Link className="ob-chip" href={`/operador/solicitacoes/${applicationBySale.get(row.sale_id)}`}>Ver solicitação da compra</Link>}<Link className="ob-chip" href={`/operador/lojas/${row.store_id}`}>Abrir loja</Link>
+          <ModalAction label={row.reply ? "Editar resposta" : "Responder"} title="Responder à avaliação" subtitle={storeName.get(row.store_id) ?? "Loja"} triggerClassName="ob-chip">
+            <form action={replyCustomerRating} className="decision-form"><input type="hidden" name="id" value={row.id} />
+              <label htmlFor={`reply-${row.id}`}>Resposta para o cliente</label><textarea id={`reply-${row.id}`} name="reply" required minLength={2} maxLength={1000} rows={4} defaultValue={row.reply ?? ""} />
+              <button className="ob-btn is-dark" type="submit">Enviar resposta</button></form>
+          </ModalAction></div>
       </li>)}</ul>}
     </section>}
   </div>;

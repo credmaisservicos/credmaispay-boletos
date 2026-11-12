@@ -15,3 +15,5 @@
 .av-list blockquote { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; line-height: 1.5; }
 .av-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 1100px) { .av-top { grid-template-columns: minmax(0, 1fr); } }
+.av-reply { display: grid; gap: 4px; margin: 0; padding: 10px 12px; border-left: 3px solid var(--ink); border-radius: 0 12px 12px 0; background: var(--surface-soft); font-size: 13px; }
+.av-reply small { color: var(--muted); font-size: 11px; }

@@ -1,4 +1,3 @@
-import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { Search, UserPlus } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
@@ -10,10 +9,13 @@ import { payFieldCommissions, saveFieldAgent } from "@/app/actions/field";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import { ModalAction } from "@/components/modal-action";
+import { setFieldGoal } from "@/app/actions/growth";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./rua.css";
 
 const MESSAGES: Record<string, string> = {
+  meta: "Não foi possível salvar a meta. Confira os números (0 a 100.000) e se o vendedor é da equipe.",
   dados: "Confira nome, e-mail, comissão (até 30%) e coordenador.",
   configuracao: "Convites não estão disponíveis no momento.",
   envio: "Não foi possível enviar o convite por e-mail. Tente novamente.",
@@ -30,11 +32,15 @@ type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordin
 const pct = (bps: number) => (bps / 100).toLocaleString("pt-BR");
 
 /** Street team: coordinators and their sellers, month numbers and commissions. Admin edits, finance pays. */
-export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string; pagina?: string; q?: string }> }) {
+export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string; meta?: string; pagina?: string; q?: string }> }) {
   const { client, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const canAdmin = operatorCan(role, "admin"), canPay = operatorCan(role, "finance");
-  const [{ data, error }, params] = await Promise.all([client.rpc("operator_field_summary"), searchParams]);
+  const monthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
+  const [{ data, error }, params, { data: goalRows }] = await Promise.all([client.rpc("operator_field_summary"), searchParams,
+    client.from("field_monthly_goals").select("seller_id, visits, opportunities, conversions").eq("month", `${monthKey}-01`)]);
+  // Monthly goals of each seller (empty until migration 173 lets operators read them).
+  const goals = new Map(((goalRows ?? []) as { seller_id: string; visits: number; opportunities: number; conversions: number }[]).map((row) => [row.seller_id, row]));
   const agents = (data ?? []) as Agent[];
   const coordinators = agents.filter((agent) => agent.kind === "coordinator");
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.pagina ?? "1", 10) || 1));
@@ -60,7 +66,17 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
       <small>{agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe · vendedores que ele adicionar: ${pct(agent.seller_rate_bps)}%` : ""}</small>
       <small>{Number(agent.pending_cents) > 0 ? <>A pagar: <b>{formatCents(Number(agent.pending_cents))}</b></> : "Nada a pagar"}{Number(agent.late_customers) > 0 ? <span className="rt-late"> · {agent.late_customers} cliente(s) em atraso</span> : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
     </div>
+    {agent.kind === "seller" && (() => { const goal = goals.get(agent.id); return goal
+      ? <small className="rt-goal">Meta do mês: {agent.sales_month} de {goal.conversions} venda(s) · {goal.visits} visitas · {goal.opportunities} oportunidades<span className="rt-goal-bar"><i className="om-grow" style={{ width: `${Math.min(100, goal.conversions ? Math.round(Number(agent.sales_month) / goal.conversions * 100) : 0)}%` }} /></span></small>
+      : <small className="rt-goal">Sem meta neste mês.</small>; })()}
     <div className="rt-acts">
+      {canAdmin && agent.kind === "seller" && agent.coordinator_id && <ModalAction label={goals.has(agent.id) ? "Editar meta" : "Definir meta"} title={`Meta do mês · ${agent.name}`} triggerClassName="ob-chip">
+        <form action={setFieldGoal} className="decision-form"><input type="hidden" name="team_id" value={agent.coordinator_id} /><input type="hidden" name="seller_id" value={agent.id} /><input type="hidden" name="month" value={monthKey} />
+          <label>Vendas (conversões)<input name="conversions" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.conversions ?? 0} /></label>
+          <label>Oportunidades<input name="opportunities" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.opportunities ?? 0} /></label>
+          <label>Visitas<input name="visits" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.visits ?? 0} /></label>
+          <button className="ob-btn is-dark" type="submit">Salvar meta</button></form>
+      </ModalAction>}
       {canPay && Number(agent.pending_cents) > 0 && <form action={payFieldCommissions} className="rt-pay">
         <input type="hidden" name="agent_id" value={agent.id} />
         <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Paguei {formatCents(Number(agent.pending_cents))}</label>
@@ -100,6 +116,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     </header>
     {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
+    {params.meta && <div className="info-banner" role="status">Meta do mês salva.</div>}
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
 
