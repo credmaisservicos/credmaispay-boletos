@@ -1,5 +1,6 @@
 "use server";
 
+import { manualPaymentNote } from "@/lib/billing/manual-payment-methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -108,8 +109,9 @@ export async function markInstallmentPaid(formData: FormData) {
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "installment_id"));
-  const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: field(formData, "note") });
-  if (!id.success || !parsed.success) redirect(back("erro=baixa").href);
+  const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
+  const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
+  if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
   const receivedRaw = field(formData, "received").replace(",", ".");
   const received = receivedRaw ? (/^\d{1,9}(\.\d{1,2})?$/.test(receivedRaw) ? Math.round(Number(receivedRaw) * 100) : Number.NaN) : null;
   if (received !== null && (!Number.isSafeInteger(received) || received <= 0)) redirect(back("erro=baixa").href);
@@ -128,8 +130,9 @@ export async function markEntryPaid(formData: FormData) {
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "sale_id"));
-  const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: field(formData, "note") });
-  if (!id.success || !parsed.success) redirect(back("erro=baixa").href);
+  const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
+  const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
+  if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
   const { error } = await context.client.rpc("mark_entry_paid", { p_sale_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null });
   if (error) redirect(back("erro=baixa").href);
   revalidatePath(back("baixa=1").path);
