@@ -7,14 +7,15 @@ import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
 
 export type ContractFacts = {
-  saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number;
+  saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
   firstDue: string | null; lastDue: string | null; frequency: string | null; feeBps?: number; interestBps?: number;
 };
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 /** Plain-language summary of what the customer is accepting: amount, installments, due dates, late charges. */
 export function ContractBrief({ facts }: { facts: ContractFacts }) {
-  const each = Math.round(facts.totalInstallmentsCents / Math.max(1, facts.count));
+  // Same rounding as calculatePaymentTerms when the real installments are not given.
+  const each = facts.installmentCents || Math.ceil(facts.totalInstallmentsCents / Math.max(1, facts.count));
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
     <h3 id="acc-brief-title">O que você está aceitando</h3>

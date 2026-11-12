@@ -15,5 +15,5 @@ export async function uploadAttachment(admin: SupabaseClient, bucket: string, fo
 }
 
 export async function removeUpload(admin: SupabaseClient, bucket: string, path: string) {
-  try { await admin.storage.from(bucket).remove([path]); } catch { /* The cleanup cron removes unregistered objects. */ }
+  try { await admin.storage.from(bucket).remove([path]); } catch { /* Best effort: only customer-attachments has an orphan reaper (orphan_customer_attachment_objects); other buckets may keep the object. */ }
 }

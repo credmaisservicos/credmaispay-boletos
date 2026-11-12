@@ -126,6 +126,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         : <p>Confira o resumo, leia o contrato se quiser e confirme o aceite. Ele formaliza a compra no crediário.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),
+        installmentCents: Math.max(0, ...data.installments.map((item) => item.amount_cents)),
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
         feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
       }} />}

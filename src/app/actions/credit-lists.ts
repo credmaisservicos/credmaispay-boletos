@@ -167,11 +167,18 @@ export async function remindStoreAboutOffers(formData: FormData) {
   const to = back(formData, "/operador/pre-aprovados");
   const store = z.uuid().safeParse(field(formData, "store_id"));
   if (!store.success) redirect(withParam(to, "erro=aviso"));
-  const { data: rows } = await context.client.from("cpf_preapprovals").select("amount_cents, valid_until, cpf").is("revoked_at", null).gte("valid_until", todayInBrazil()).order("valid_until").limit(200);
-  // Offers are per CPF, not per store: the store is told about the offers of its customers.
-  const { data: customers } = await context.client.from("customers").select("cpf, full_name").eq("store_id", store.data).in("cpf", (rows ?? []).map((row) => row.cpf)).limit(200);
+  // Offers are per CPF, not per store: start from the store's customers, then their active offers.
+  // shortcut: reads up to 2000 customers of the store; move to an RPC if stores grow past that.
+  const { data: customers } = await context.client.from("customers").select("cpf, full_name").eq("store_id", store.data).limit(2000);
   const names = new Map((customers ?? []).map((row) => [row.cpf as string, row.full_name as string]));
-  const mine = (rows ?? []).filter((row) => names.has(row.cpf));
+  const cpfs = [...names.keys()];
+  const mine: { amount_cents: number; valid_until: string; cpf: string }[] = [];
+  // Chunks keep the PostgREST URL short.
+  for (let start = 0; start < cpfs.length; start += 150) {
+    const { data: rows } = await context.client.from("cpf_preapprovals").select("amount_cents, valid_until, cpf").is("revoked_at", null).gte("valid_until", todayInBrazil()).in("cpf", cpfs.slice(start, start + 150)).limit(200);
+    mine.push(...(rows ?? []));
+  }
+  mine.sort((a, b) => a.valid_until.localeCompare(b.valid_until));
   if (!mine.length) redirect(withParam(to, "erro=aviso"));
   const lines = mine.slice(0, 20).map((row) => `- ${names.get(row.cpf)}: ${formatCents(Number(row.amount_cents))} até ${formatDay(row.valid_until)}`);
   const body = `Olá! Estes clientes da sua loja têm crédito pré-aprovado em vigor na CredMaisPay:\n${lines.join("\n")}\n\nVale chamar para a próxima compra antes do vencimento. Cada compra continua passando pela análise normal.`;
