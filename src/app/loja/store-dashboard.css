@@ -1,175 +1,166 @@
-/* Route styles stay scoped when Next.js retains a stylesheet after navigation. */
-html:root .store-shell .store-dashboard { display: grid; gap: 0; min-width: 0; }
-.store-shell .store-dashboard > * { min-width: 0; margin: 0; }
-html:root .store-shell .store-dashboard .store-home-heading { align-items: center; gap: 16px; padding-bottom: 18px; }
-.store-shell .store-dashboard-updated { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: var(--muted); }
-.store-shell .store-dashboard .store-home-heading h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 25px; }
-.store-shell .store-dashboard .store-home-heading h1 small { color: var(--muted); font-size: 14px; font-weight: 400; letter-spacing: 0; }
-.store-shell .store-dashboard .store-home-heading p { font-size: 12px; }
-.store-shell .store-dashboard .store-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.store-shell .store-dashboard :is(.button-primary, .button-secondary) { min-height: 38px; height: auto; text-decoration: none; line-height: 1.4; }
-.store-shell .store-dashboard > [id] { scroll-margin-top: 96px; }
-.store-shell .store-dashboard .store-dashboard-section { display: grid; gap: 0; min-width: 0; }
-html:root .store-shell .store-dashboard .store-dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
-html:root .store-shell .store-dashboard .metric-card { min-width: 0; padding: 14px 18px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-html:root .store-shell .store-dashboard .metric-card:first-child { border-left: 0; }
-.store-shell .store-dashboard .metric-label { gap: 8px; font-size: 12px; }
-.store-shell .store-dashboard .metric-value { margin-top: 9px; font-size: clamp(22px, 1.9vw, 30px); white-space: nowrap; }
-.store-shell .store-dashboard .metric-caption { justify-self: start; margin-top: 6px; padding: 1px 8px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); white-space: normal; overflow: visible; font-size: 11px; font-weight: 600; line-height: 1.5; }
-html:root .store-shell .store-dashboard-metrics > :first-child:not(.metric-accent) .metric-caption { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-brand) 30%, transparent); }
-.store-shell .store-dashboard-attention { display: grid; gap: 8px; padding: 0 0 12px; }
-.store-shell .store-dashboard-attention:empty { display: none; }
-.store-shell .store-dashboard-attention > :is(.info-banner, .form-error, .detail-card), .store-shell .store-dashboard-notices > :is(.info-banner, .form-error) { margin: 0; }
-.store-shell .store-dashboard-attention .terms-card { display: grid; gap: 10px; padding: 14px 0; }
-.store-shell .store-dashboard-attention .terms-card .button-primary { justify-self: start; }
-.store-shell .store-dashboard-workspace { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); min-width: 0; }
-.store-shell .store-counter-panel { grid-column: span 12; }
-.store-shell .has-money > .store-counter-panel { grid-column: span 7; }
-.store-shell .store-payout-overview { grid-column: span 5; border-left: 1px solid var(--line); }
-html:root .store-shell .store-dashboard-workspace > :is(section, details), html:root .store-shell .store-dashboard-recent > :is(section, details) { min-width: 0; margin: 0; padding: 18px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
-html:root .store-shell .store-dashboard #resultados { grid-column: span 4; border-right: 1px solid var(--line); }
-.store-shell .store-dashboard-recent { display: contents; }
-.store-shell .store-dashboard-recent > section { grid-column: span 8; }
-.store-shell .store-dashboard-recent-payouts { grid-column: 1 / -1; }
-html:root .store-shell .store-dashboard .panel-header { align-items: flex-start; gap: 12px; padding: 0 0 16px; }
-html:root .store-shell .store-dashboard .panel-header h2 { font-size: 15px; }
-html:root .store-shell .store-dashboard .panel-header p { margin: 5px 0 0; font-size: 11px; }
-.store-shell .store-dashboard .panel-header .button-secondary { flex: none; }
-.store-shell .store-counter-focus { display: grid; gap: 16px; }
-html:root .store-shell .store-dashboard .store-counter-customer { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.store-shell .store-counter-customer .wait-timer { margin: 0; }
-.store-shell .store-counter-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.store-shell .store-payout-stack { display: flex; gap: 2px; height: 34px; margin: 14px 0 0; overflow: hidden; border-radius: 8px; }
-.store-shell .store-payout-stack i { min-width: 6px; background: var(--ink); }
-.store-shell .store-payout-stack .is-mid, .store-shell .store-payout-breakdown .cx-tag.is-mid::before { background: var(--muted); }
-.store-shell .store-payout-stack .is-hatch { background: var(--hatch); box-shadow: inset 0 0 0 1px var(--ink); }
-.store-shell .store-payout-breakdown dt.cx-tag { white-space: normal; }
-.store-shell .store-dashboard-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
-html:root .store-shell .store-dashboard .store-dashboard-table td a.table-link { display: inline; height: auto; min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 650; white-space: normal; }
-.store-shell .store-dashboard-table :is(td, th):is(:first-child, :nth-child(2)) { min-width: 130px; }
-.store-shell .store-dashboard-table td:nth-child(4) { white-space: nowrap; }
-html:root .store-shell .store-dashboard #resultados { align-content: start; }
-.store-shell .store-dashboard-chart .month-bars figcaption strong { display: none; }
-.store-shell .store-dashboard-table td .wait-timer { margin: 4px 0 0; }
-.store-shell .store-dashboard-table td:last-child { text-align: right; white-space: nowrap; }
-/* "Mais da loja": every secondary item is one row, collapsed or a link, after the mockup's four blocks. */
-html:root .store-shell .store-dashboard .store-dashboard-extras { display: grid; gap: 0; padding: 22px 0 8px; }
-html:root .store-shell .store-dashboard .store-dashboard-extras > h2 { margin: 0 0 6px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
-html:root .store-shell .store-dashboard .store-dashboard-extras > :is(details, a) { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
-html:root .store-shell .store-dashboard .store-dashboard-extras > details > section { margin: 0; padding: 0 0 12px; border: 0; background: transparent; box-shadow: none; }
-html:root .store-shell .store-dashboard .store-dashboard-extras > details > section > .panel-header { display: none; }
-.store-shell .store-dashboard-row { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 12px 0; color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; }
-.store-shell .store-dashboard-row > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-right: auto; }
-.store-shell .store-dashboard-row small { color: var(--muted); font-size: 11px; font-weight: 400; }
-.store-shell .store-dashboard-row .progress-line { display: block; width: min(180px, 30vw); height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.store-shell .store-dashboard-row:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
-html:root .store-shell .store-dashboard .store-dashboard-chart .month-bars-plot { height: 180px; gap: 10px; }
-.store-shell .store-counter-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.store-shell .store-counter-steps li { padding-top: 8px; border-top: 4px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.4; }
-.store-shell .store-counter-steps :is(.is-done, .is-current) { color: var(--ink); border-top-color: var(--ink); }
-.store-shell .store-counter-steps .is-current { border-image: linear-gradient(90deg, var(--ink) 50%, var(--line) 50%) 1; font-weight: 650; }
-.store-shell .store-counter-steps small { display: block; margin-top: 4px; font-size: 10px; font-weight: 400; }
-.store-shell :is(.store-counter-facts, .store-payout-breakdown) { display: grid; gap: 12px; margin: 0; }
-.store-shell .store-counter-facts { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
-.store-shell :is(.store-counter-facts, .store-payout-breakdown) dt { color: var(--muted); font-size: 11px; }
-.store-shell :is(.store-counter-facts, .store-payout-breakdown) dd { margin: 5px 0 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.store-shell .store-counter-facts dd small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
-.store-shell .store-dashboard .table-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 12px; }
-.store-shell .store-payout-overview-value { display: block; font-size: clamp(28px, 3vw, 40px); letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.store-shell .store-payout-breakdown { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 18px 0 8px; }
-.store-shell .store-dashboard-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
-.store-shell .store-dashboard-section-heading .eyebrow { display: none; }
-html:root .store-shell .store-dashboard-section-heading h2 { font-size: 15px; }
-.store-shell .store-dashboard-period { color: var(--muted); font-size: 11px; }
-html:root .store-shell .store-dashboard .store-dashboard-chart { min-width: 0; margin: 0; padding: 16px 0 0; border: 0; }
-.store-shell .store-dashboard .cx-line { height: 180px; }
-.store-shell .store-dashboard .store-dashboard-analysis { margin: 12px 0 0; font-size: 11px; line-height: 1.5; }
-.store-shell .store-dashboard :is(.store-dashboard-requests, .store-dashboard-payouts) { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.store-shell .store-dashboard-payouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; }
-.store-shell .store-dashboard-payouts > li { display: grid; gap: 6px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); }
-.store-shell .store-dashboard-payouts > li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.store-shell .store-dashboard-payouts strong { font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.store-shell .store-dashboard-payouts :is(small, time) { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.store-shell .store-dashboard-priority { display: grid; grid-template-columns: minmax(0, 1fr); }
-.store-shell .store-dashboard-priority.has-tools { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-html:root .store-shell .store-dashboard-priority > :is(section, aside) { min-width: 0; padding: 18px; border: 0; border-bottom: 1px solid var(--line); }
-.store-shell .store-dashboard-tools { border-left: 1px solid var(--line) !important; }
-.store-shell .store-priority-filter { display: grid; gap: 6px; padding-bottom: 12px; }
-.store-shell .store-priority-filter label { font-size: 11px; font-weight: 600; }
-.store-shell .store-priority-filter select { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; font-size: 13px; }
-.store-shell .store-priority-filter p { margin: 0; color: var(--muted); font-size: 11px; }
-.store-shell .store-dashboard .action-list { padding: 0; }
-.store-shell .store-dashboard .action-item { gap: 12px; padding: 12px 0; }
-.store-shell .store-dashboard .action-item strong { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
-.store-shell .store-dashboard .action-item small { overflow-wrap: anywhere; font-size: 11px; }
-.store-shell .store-dashboard .panel-more { min-height: 40px; gap: 8px; padding: 12px 0 0; font-size: 12px; }
-.store-shell .store-priority-more { padding-top: 12px; }
-.store-shell .store-dashboard-tools .cpf-lookup { margin: 0; padding: 0; border: 0; }
-.store-shell .store-dashboard-tools .cpf-lookup h2 { font-size: 15px; }
-.store-shell .store-dashboard-tools .cpf-lookup p { font-size: 12px; }
-.store-shell .store-dashboard-tools .cpf-lookup-form { display: flex; flex-wrap: wrap; gap: 8px; }
-.store-shell .store-dashboard-tools .cpf-lookup-form input { min-width: 0; flex: 1 1 150px; }
-.store-shell .store-dashboard-more > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; padding: 12px 0; color: var(--ink); font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
-.store-shell .store-dashboard-more > summary::-webkit-details-marker { display: none; }
-.store-shell .store-dashboard-more > summary::after { content: "+"; width: auto; height: auto; margin-left: auto; border: 0; transform: none; font-size: 20px; line-height: 1; }
-.store-shell .store-dashboard-more[open] > summary::after { content: "−"; }
-.store-shell .store-dashboard-more > summary > span { color: var(--muted); font-size: 11px; font-weight: 400; }
-html:root .store-shell .store-dashboard .store-dashboard-recent-payouts { padding-block: 0; }
-html:root .store-shell .store-dashboard .store-dashboard-recent-payouts > section { border: 0; }
-.store-shell .store-dashboard .store-dashboard-secondary { padding: 0 18px; }
-.store-shell .store-dashboard-secondary > *, .store-shell .store-dashboard-news, .store-shell .store-dashboard-relationship { border-top: 0; border-bottom: 1px solid var(--line); }
-.store-shell .store-dashboard .store-dashboard-news, .store-shell .store-dashboard .store-dashboard-relationship { padding-inline: 18px; }
-.store-shell .store-dashboard-notices { display: grid; gap: 8px; padding-bottom: 16px; }
-.store-shell .store-dashboard-result-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding: 0 0 16px; }
-.store-shell .store-dashboard-result-list > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
-.store-shell .store-dashboard-result-list dt { color: var(--muted); }
-.store-shell .store-dashboard-result-list dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
-.store-shell .store-dashboard .goal-banner { display: grid; gap: 8px; margin: 0; padding: 14px 0; font-size: 12px; }
-.store-shell .store-dashboard .goal-banner > span:first-child { display: flex; justify-content: space-between; font-weight: 650; }
-.store-shell .store-dashboard .goal-banner .progress-line > span { background: var(--ink); }
-.store-shell .store-dashboard-setup .next-step-card { margin: 0; padding: 0; border: 0; box-shadow: none; }
-.store-shell .store-dashboard-relationship .info-banner { margin-block: 12px; }
-.store-shell .store-dashboard-relationship .nps-card { gap: 12px; margin: 0; padding: 0 0 16px; border: 0; box-shadow: none; }
-.store-shell .store-dashboard-relationship .nps-scale { flex-wrap: wrap; gap: 8px; }
-.store-shell .store-dashboard-relationship .nps-scale span { min-width: 44px; min-height: 44px; }
-.store-shell .store-dashboard-relationship .nps-scale input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px; }
-.store-shell .store-dashboard-relationship .nps-card > input { min-height: 44px; width: 100%; font-size: 16px; }
-.store-shell .store-dashboard .empty-state { display: grid; justify-items: center; gap: 12px; padding: 20px 0; }
-.store-shell .store-dashboard .empty-state p { margin: 0; }
-.store-shell .store-dashboard button { min-height: 40px; }
-.store-shell .store-dashboard .retry-button { border-radius: 999px; }
-@media (max-width: 1100px) {
-  html:root .store-shell .store-dashboard .store-home-heading { align-items: flex-start; }
-  .store-shell .store-dashboard .store-dashboard-actions { justify-content: flex-start; }
-  .store-shell .store-dashboard-payouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Store home as a bento grid: white cards on the grey canvas, each in a named area per breakpoint,
+   so every row closes without gaps. Route styles stay scoped to .store-bento. */
+html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
+.store-shell .store-bento > * { min-width: 0; margin: 0; }
+.store-shell .store-bento [id] { scroll-margin-top: 96px; }
+
+.store-shell .bento-hello { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; padding: 6px 2px 4px; }
+.store-shell .bento-hello p { margin: 0; color: var(--muted); font-size: 13px; }
+.store-shell .bento-hello h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 0; font-size: clamp(24px, 2.4vw, 32px); font-weight: 700; letter-spacing: -.035em; }
+.store-shell .bento-hello h1 small { color: var(--muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.store-shell .bento-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root .store-shell .bento-actions :is(.button-primary, .button-secondary) { min-height: 46px; padding-inline: 18px; border-radius: 999px; font-size: 14px; font-weight: 700; text-decoration: none; }
+html:root .store-shell .bento-actions .button-primary { padding-left: 8px; background: var(--ink); color: var(--surface); }
+.store-shell .bento-plus { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--on-brand); }
+.store-shell .bento-attention { display: grid; gap: 8px; }
+.store-shell .bento-attention:empty { display: none; }
+.store-shell .bento-attention .terms-card { display: grid; gap: 10px; }
+.store-shell .bento-attention .terms-card .button-primary { justify-self: start; }
+
+.store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas:
+  "m1 m2 m3 focus"
+  "chart chart money focus"
+  "recent recent recent tools"
+  "todos todos extras extras"; }
+.store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
+.store-shell .bento-focus { grid-area: focus; } .store-shell .bento-chart { grid-area: chart; } .store-shell .bento-money { grid-area: money; }
+.store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
+.store-shell .bento-todos { grid-area: todos; } .store-shell .bento-extras { grid-area: extras; }
+.store-shell .bento-grid > * { min-width: 0; }
+.store-shell .bento-grid > div > .metric-card { height: 100%; }
+
+html:root .store-shell .bento-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); }
+.store-shell .bento-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.store-shell .bento-head h2, .store-shell .bento-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.store-shell .bento-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.store-shell .bento-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.bento-chip:hover { border-color: var(--brand); color: var(--brand); }
+.store-shell .bento-arrow { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
+.store-shell .bento-arrow:hover { border-color: var(--brand); color: var(--brand); }
+.store-shell .bento-quiet { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12px; }
+
+/* Focus card: the dark block holds the customer at the counter; the next actions follow below it. */
+.store-shell .bento-dark { display: grid; gap: 10px; padding: 18px; border-radius: 18px; background: #0e1116; color: #fff; box-shadow: 12px 12px 0 -4px color-mix(in srgb, var(--ink) 7%, transparent), 22px 22px 0 -8px color-mix(in srgb, var(--ink) 4%, transparent); }
+.store-shell .bento-dark small { color: #a9b0bd; font-size: 12px; }
+.store-shell .bento-dark strong { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.store-shell .bento-dark p { margin: 0; color: #d3d8e0; font-size: 13px; }
+.store-shell .bento-dark-title { display: grid; gap: 2px; color: inherit; text-decoration: none; }
+.store-shell .bento-dark-cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 4px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 800; text-decoration: none; }
+html[data-theme="dark"] .store-shell .bento-dark { background: #050608; box-shadow: none; }
+.store-shell .bento-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
+.store-shell .bento-steps li { padding-top: 7px; border-top: 3px solid #2b313d; color: #8b93a1; font-size: 11px; }
+.store-shell .bento-steps :is(.is-done, .is-current) { border-top-color: var(--brand); color: #fff; }
+.store-shell .bento-next { display: grid; gap: 8px; }
+.store-shell .bento-next ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.store-shell .bento-next ol a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
+.store-shell .bento-next ol a.is-hot { background: var(--brand); color: var(--on-brand); }
+.store-shell .bento-next ol a > span:first-child { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 800; }
+.store-shell .bento-next ol a > span:last-child { display: grid; min-width: 0; }
+.store-shell .bento-next ol strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.store-shell .bento-next ol small { overflow: hidden; opacity: .75; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Chart: the current month bar is hatched in blue, the others are soft grey. */
+.store-shell .bento-chart .month-bars figcaption { display: none; }
+html:root .store-shell .bento-chart .month-bars-plot { height: 200px; gap: 14px; }
+html:root .store-shell .bento-chart .month-bar-fill { border-radius: 10px; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+html:root .store-shell .bento-chart .month-bar.is-current .month-bar-fill { background: var(--hatch); }
+
+/* Money card: the split bar and legend use the same tones. */
+.store-shell .bento-big { display: block; font-size: clamp(26px, 2.4vw, 34px); font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.store-shell .bento-split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.store-shell :is(.bento-split i, .bento-legend dt i) { display: block; background: var(--brand); }
+.store-shell :is(.bento-split, .bento-legend) .is-soft { background: color-mix(in srgb, var(--brand) 40%, var(--surface)); }
+.store-shell :is(.bento-split, .bento-legend) .is-mid { background: var(--ink); }
+.store-shell :is(.bento-split, .bento-legend) .is-hatch { background: var(--hatch); }
+.store-shell .bento-legend { display: grid; gap: 8px; margin: 0; font-size: 12px; }
+.store-shell .bento-legend > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.store-shell .bento-legend dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.store-shell .bento-legend dt i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.store-shell .bento-legend dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Recent requests. */
+html:root .store-shell .bento-table th { padding: 8px 8px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
+html:root .store-shell .bento-table td { padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+html:root .store-shell .bento-table :is(th, td):first-child { padding-left: 0; }
+html:root .store-shell .bento-table :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
+.store-shell .bento-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.store-shell .bento-table td.is-money { white-space: nowrap; }
+.store-shell .bento-who { display: flex; align-items: center; gap: 10px; }
+.store-shell .bento-who > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 800; }
+html:root .store-shell .bento-table a.table-link { display: inline; height: auto; min-height: 0; padding: 0; font-weight: 700; }
+
+/* Tools, lists and folded extras. */
+.store-shell .bento-tools .cpf-lookup { margin: 0; padding: 0; border: 0; background: transparent; }
+.store-shell .bento-tools .cpf-lookup h2 { font-size: 15px; }
+.store-shell .bento-tools .cpf-lookup-form { display: grid; gap: 8px; }
+.store-shell .bento-tools .cpf-lookup-form input { min-height: 46px; font-size: 16px; }
+.store-shell .bento-todos .action-list { padding: 0; }
+.store-shell .bento-todos .action-item { gap: 12px; padding: 12px 0; }
+.store-shell .bento-todos .action-item strong { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+.store-shell .bento-todos .store-priority-filter { display: grid; gap: 6px; padding-bottom: 12px; }
+.store-shell .bento-todos .store-priority-filter label { font-size: 11px; font-weight: 600; }
+.store-shell .bento-todos .store-priority-filter select { width: 100%; min-height: 44px; font-size: 14px; }
+.store-shell .bento-todos .next-step-card { margin: 0; padding: 0; border: 0; box-shadow: none; }
+.store-shell .bento-row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; }
+.store-shell .bento-row > span:first-child { display: grid; margin-right: auto; }
+.store-shell .bento-row small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.store-shell .bento-row .progress-line { display: block; width: min(160px, 30vw); height: 6px; border-radius: 99px; background: var(--surface); }
+.store-shell .bento-row .progress-line > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.store-shell .bento-fold { border-top: 1px solid var(--line); }
+.store-shell .bento-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.store-shell .bento-fold > summary::-webkit-details-marker { display: none; }
+.store-shell .bento-fold > summary::after { content: "+"; margin-left: auto; color: var(--muted); font-size: 20px; line-height: 1; }
+.store-shell .bento-fold[open] > summary::after { content: "−"; }
+.store-shell .bento-fold > summary > span { color: var(--muted); font-size: 11px; font-weight: 400; }
+.store-shell .bento-fold > :not(summary) { margin-bottom: 14px; }
+.store-shell .bento-fold-inner > summary { min-height: 44px; padding: 10px 0; color: var(--brand); font-size: 12px; font-weight: 700; cursor: pointer; }
+.store-shell .bento-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.store-shell .bento-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); font-size: 12px; }
+.store-shell .bento-list li > span { display: grid; gap: 4px; min-width: 0; }
+.store-shell .bento-list li > span:last-child { justify-items: end; text-align: right; }
+.store-shell .bento-list small { color: var(--muted); font-size: 11px; }
+.store-shell .bento-notices { display: grid; gap: 8px; }
+.store-shell .bento-extras .nps-card { display: grid; gap: 12px; }
+.store-shell .bento-extras .nps-scale { display: flex; flex-wrap: wrap; gap: 8px; }
+.store-shell .bento-extras .nps-scale span { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.store-shell .bento-extras .nps-card > input { min-height: 44px; width: 100%; font-size: 16px; }
+.store-shell .store-bento .empty-state { display: grid; justify-items: center; gap: 12px; padding: 20px 0; }
+.store-shell .store-bento .empty-state p { margin: 0; }
+
+@media (max-width: 1179px) {
+  .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas:
+    "m1 m2"
+    "m3 money"
+    "focus focus"
+    "chart chart"
+    "recent recent"
+    "todos tools"
+    "extras extras"; }
 }
-@media (max-width: 850px) {
-  html:root .store-shell .store-dashboard .store-dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:root .store-shell .store-dashboard .metric-card:nth-child(odd) { border-left: 0; }
-  html:root .store-shell .store-dashboard-workspace > section, html:root .store-shell .store-dashboard-recent > :is(section, details), html:root .store-shell .store-dashboard #resultados { grid-column: 1 / -1; padding: 16px 0; border-right: 0; border-left: 0; }
-  .store-shell .store-dashboard-table thead { display: none; }
-  .store-shell .store-dashboard-table :is(tbody, tr, td) { display: block; }
-  .store-shell .store-dashboard-table tr { padding: 12px 0; border-top: 1px solid var(--line); }
-  html:root .store-shell .store-dashboard-table td { min-width: 0; padding: 2px 0; border: 0; text-align: left; }
-  .store-shell .store-dashboard-table td:last-child:empty { display: none; }
-  html:root .store-shell .store-dashboard-table td:last-child { padding-top: 8px; text-align: left; }
-  .store-shell .store-dashboard-priority.has-tools { grid-template-columns: minmax(0, 1fr); }
-  html:root .store-shell .store-dashboard-priority > :is(section, aside) { padding: 16px 0; border-left: 0 !important; }
-  .store-shell .store-dashboard .store-dashboard-secondary, .store-shell .store-dashboard .store-dashboard-news, .store-shell .store-dashboard .store-dashboard-relationship { padding-inline: 0; }
-  .store-shell .store-dashboard .store-dashboard-actions > a { min-height: 44px; }
-  .store-shell .store-dashboard :is(button, .button-primary, .button-secondary) { min-height: 44px; }
-  .store-shell .store-priority-filter select { min-height: 44px; font-size: 16px; }
-}
-@media (max-width: 480px) {
-  html:root .store-shell .store-dashboard .store-home-heading { flex-direction: column; }
-  .store-shell .store-dashboard .store-dashboard-actions { width: 100%; }
-  .store-shell .store-dashboard .store-dashboard-actions > a { flex: 1; }
-  html:root .store-shell .store-dashboard .metric-card { padding: 12px; }
-  .store-shell .store-dashboard .metric-value { font-size: 26px; }
-  .store-shell .store-counter-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .store-shell .store-counter-facts > div:first-child { grid-column: 1 / -1; }
-  .store-shell .store-payout-breakdown { gap: 8px; }
-  .store-shell .store-counter-steps li { font-size: 11px; }
-  .store-shell .store-dashboard-result-list, .store-shell .store-dashboard-payouts { grid-template-columns: minmax(0, 1fr); }
-  .store-shell .store-dashboard .action-item { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .store-shell .bento-hello { flex-direction: column; align-items: stretch; }
+  .store-shell .bento-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  html:root .store-shell .bento-actions .button-primary { grid-column: 1 / -1; justify-content: center; min-height: 54px; }
+  html:root .store-shell .bento-actions .button-secondary { justify-content: center; }
+  .store-shell .bento-grid { gap: 10px; grid-template-areas:
+    "m1 m2"
+    "m3 m3"
+    "focus focus"
+    "money money"
+    "chart chart"
+    "recent recent"
+    "todos todos"
+    "tools tools"
+    "extras extras"; }
+  html:root .store-shell .bento-card { padding: 16px; }
+  html:root .store-shell .bento-chart .month-bars-plot { height: 160px; gap: 8px; }
+  .store-shell .bento-table thead { display: none; }
+  .store-shell .bento-table :is(tbody, tr, td) { display: block; }
+  .store-shell .bento-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  html:root .store-shell .bento-table td { padding: 0; border: 0; text-align: left; }
+  .store-shell .bento-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .store-shell .bento-table td:nth-child(3) { grid-column: 2; grid-row: 1; justify-self: end; }
+  .store-shell .bento-table td:nth-child(4) { grid-column: 1; grid-row: 3; font-weight: 700; }
+  html:root .store-shell .bento-table td:last-child { grid-column: 2; grid-row: 3; text-align: right; }
+  .store-shell .bento-table td:last-child:empty { display: none; }
 }

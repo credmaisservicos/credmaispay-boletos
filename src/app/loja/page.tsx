@@ -1,7 +1,7 @@
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, Banknote, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Search, ShoppingBag } from "lucide-react";
+import { ArrowRight, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Search, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote, Metric } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
@@ -199,124 +199,126 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
   ].filter(Boolean);
 
-  return <div className="page-content store-home store-dashboard">
-    <header className="page-heading store-home-heading">
-      <div><h1>{greeting}<small>{storeName}</small></h1><p className="store-dashboard-updated"><Clock3 size={14} aria-hidden /> Dados consultados em <time dateTime={consultedAt}>{formatDateTime(consultedAt)}</time></p></div>
-      <div className="inline-actions store-dashboard-actions">{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><FilePlus2 size={18} aria-hidden /> Nova solicitação</Link>}<Link className="button-secondary" href="/loja/simulador"><Calculator size={18} aria-hidden /> Simular parcelas</Link>{canSell && <Link className="button-secondary store-dashboard-cpf" href="/loja/consulta"><Search size={18} aria-hidden /> Consultar CPF</Link>}</div>
+  const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
+  const nextTodos = todos.slice(0, 3);
+  const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
+
+  // Bento grid: every card has a fixed area per breakpoint (store-dashboard.css), so rows close without gaps.
+  return <div className="page-content store-home store-bento">
+    <header className="bento-hello">
+      <div><p>Dados consultados em <time dateTime={consultedAt}>{formatDateTime(consultedAt)}</time></p><h1>{greeting}<small>{storeName}</small></h1></div>
+      <div className="bento-actions">{canSell && <Link className="button-primary" href="/loja/solicitacoes/nova"><span className="bento-plus"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link>}<Link className="button-secondary" href="/loja/simulador"><Calculator size={18} aria-hidden /> Simular parcelas</Link>{canSell && <Link className="button-secondary" href="/loja/consulta"><Search size={18} aria-hidden /> Consultar CPF</Link>}</div>
     </header>
 
-    <section id="resumo" className="store-dashboard-section" aria-labelledby="store-today">
-      <h2 id="store-today" className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
+    <div className="bento-attention">
       {(summaryUnavailable || inReview.error || (seesMoney && payoutSummary.error) || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
-      <div className="metric-grid store-dashboard-metrics">
-        <Metric label="Vendas no mês" value={summaryUnavailable ? "—" : formatCents(monthSoldCents)} note={summaryUnavailable ? "Valor indisponível" : `Hoje: ${todaySalesCount} venda(s), ${formatCents(todaySoldCents)}`} icon={<ShoppingBag size={18} />} trend={summaryUnavailable ? undefined : soldByMonth.map((row) => row.value)} />
-        <Metric label="Em análise" value={inReview.error ? "—" : inReview.count ?? 0} note="Na fila da CredMaisPay" icon={<Clock3 size={18} />} href="/loja/solicitacoes?filtro=andamento" />
-        <Metric label="Esperando na loja" value={summaryUnavailable ? "—" : waitingNow} note="Aguardando a análise agora" icon={<Hourglass size={18} />} accent={!summaryUnavailable && waitingNow > 0} href="/loja/solicitacoes?filtro=andamento&loja=1" />
-        {seesMoney
-          ? <Metric label="A receber de antecipação" value={payoutSummary.error ? "—" : formatCents(toReceive)} note="Ainda não concluído" icon={<Banknote size={18} />} href="/loja/repasses" trend={summaryUnavailable ? undefined : paidByMonth.map((row) => row.value)} />
-          : <Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} />}
-      </div>
-    </section>
-
-    <div className="store-dashboard-attention">
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
       <QueuePauseNotice client={client} />
       {notices.filter((notice) => notice && ["setup", "fees", "forms"].includes(String(notice.key)))}
       {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     </div>
 
-    <div className={`store-dashboard-workspace${seesMoney ? " has-money" : ""}`}>
-    <section className="store-counter-panel" aria-labelledby="store-counter-title">
-      <div className="panel-header store-counter-customer"><h2 id="store-counter-title">{counterRequest && !recent.error ? `${recent.customers.get(counterRequest.customer_id) ?? "Cliente"} está no balcão` : "Atendimento no balcão"}</h2>{counterRequest && !recent.error && <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} />}</div>
-      {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
-        <ol className="store-counter-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada<small>{formatDateTime(counterRequest.submitted_at ?? counterRequest.created_at)}</small></li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise<small>{counterRequest.status === "in_review" ? "Em andamento" : "Aguardando operador"}</small></li><li>Resposta</li><li>Concluir venda</li></ol>
-        <dl className="store-counter-facts"><div><dt>Produto</dt><dd>{counterRequest.sale_description ?? "Veja os detalhes da solicitação"}</dd></div><div><dt>Valor proposto</dt><dd>{formatCents(counterRequest.proposed_sale_amount_cents)}</dd></div><div><dt>Parcelas propostas</dt><dd>{counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)}<small>{PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency]}</small></dd></div></dl>
-        <div className="store-counter-links"><Link className="table-link" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {counterRequest.protocol} <ArrowRight size={14} aria-hidden /></Link><Link className="table-link" href="/loja/solicitacoes?filtro=andamento&loja=1">Ver atendimentos <ArrowRight size={14} aria-hidden /></Link></div>
-      </div> : <><p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhum cliente aguardando nas solicitações recentes.</p><Link className="table-link" href="/loja/solicitacoes?filtro=andamento&loja=1">Ver atendimentos <ArrowRight size={14} aria-hidden /></Link></>}
-    </section>
-    {seesMoney && <section className="store-payout-overview" aria-labelledby="store-payout-overview-title"><div className="panel-header"><h2 id="store-payout-overview-title">Antecipações a receber</h2><span className="store-dashboard-period">Gerados, ainda não concluídos</span></div>
-      {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo das antecipações.</ErrorNote> : <><strong className="store-payout-overview-value">{formatCents(toReceive)}</strong>
-        {toReceive > 0 && <div className="store-payout-stack" aria-hidden="true">{payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} data-tip={`${part.label}\n${formatCents(part.cents)}`} />)}</div>}
-        <dl className="store-payout-breakdown">{payoutParts.map((part) => <div key={part.label}><dt className={`cx-tag${part.tone}`}>{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl></>}
-      <Link href="/loja/repasses" className="table-link">Conferir antecipações <ArrowRight size={14} aria-hidden /></Link>
-    </section>}
-    <section id="resultados" className="store-dashboard-section" aria-labelledby="store-evolution">
-      <div className="store-dashboard-section-heading"><h2 id="store-evolution">Vendas por mês</h2><span className="store-dashboard-period">{summaryUnavailable ? chartPeriod : `${formatCents(monthSoldCents)} neste mês`}</span></div>
-      {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <div className="store-dashboard-charts">
-        <div className="panel store-dashboard-chart"><MonthBars title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div>
-        {seesMoney && <details className="store-dashboard-more store-dashboard-payout-history"><summary>Evolução das antecipações <span>Valores gerados em 6 meses</span></summary><div className="store-dashboard-chart"><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></div></details>}
-      </div>}
-      {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="page-footnote store-dashboard-analysis">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-    </section>
+    <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
+      <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
+      <div className="bento-m1"><Metric label="Vendas no mês" value={summaryUnavailable ? "—" : formatCents(monthSoldCents)} note={summaryUnavailable ? "Valor indisponível" : `Hoje: ${todaySalesCount} venda(s), ${formatCents(todaySoldCents)}`} icon={<ShoppingBag size={18} />} trend={summaryUnavailable ? undefined : soldByMonth.map((row) => row.value)} /></div>
+      <div className="bento-m2"><Metric label="Em análise" value={inReview.error ? "—" : inReview.count ?? 0} note="Na fila da CredMaisPay" icon={<Clock3 size={18} />} href="/loja/solicitacoes?filtro=andamento" /></div>
+      <div className="bento-m3"><Metric label="Esperando na loja" value={summaryUnavailable ? "—" : waitingNow} note="Aguardando a análise agora" icon={<Hourglass size={18} />} accent={!summaryUnavailable && waitingNow > 0} href="/loja/solicitacoes?filtro=andamento&loja=1" /></div>
 
-    <div id="atividade" className={`store-dashboard-recent${seesMoney ? " has-payouts" : ""}`}>
-      <section className="panel" aria-labelledby="store-recent-applications">
-        <div className="panel-header"><h2 id="store-recent-applications">Solicitações recentes</h2><Link href="/loja/solicitacoes" className="button-secondary">Ver todas <ArrowRight size={15} aria-hidden /></Link></div>
+      <section className="bento-card bento-focus" aria-labelledby="store-counter-title">
+        <div className="bento-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error && <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} />}</div>
+        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus bento-dark">
+          <Link className="bento-dark-title" href={`/loja/solicitacoes/${counterRequest.id}`}><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong>{counterName}</strong></Link>
+          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
+          <ol className="bento-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada</li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise</li><li>Resposta</li><li>Venda</li></ol>
+          <Link className="bento-dark-cta" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {formatCents(counterRequest.proposed_sale_amount_cents)} <ArrowRight size={16} aria-hidden /></Link>
+        </div> : <div className="bento-dark is-empty">
+          <small>Ninguém esperando agora</small><strong>Balcão livre</strong>
+          <p>Quando um cliente aguardar a análise na loja, ele aparece aqui com o tempo de espera.</p>
+          {canSell && <Link className="bento-dark-cta" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>}
+        </div>}
+        <div className="bento-next">
+          <div className="bento-head"><h3>Próximas ações</h3><span className="count-pill">{todos.length}</span></div>
+          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
+          {nextTodos.length === 0 && !todosUnavailable && <p className="bento-quiet"><CheckCircle2 size={16} aria-hidden /> Nada pendente agora.</p>}
+          <ol>{nextTodos.map((todo, index) => <li key={todo.key}><Link href={todo.href} className={index === 0 ? "is-hot" : undefined}><span>{index + 1}</span><span><strong>{todo.title}</strong><small>{todo.name}</small></span></Link></li>)}</ol>
+          {todos.length > 3 && <Link href="#pendencias" className="table-link">Ver todas as {todos.length} ações <ArrowRight size={14} aria-hidden /></Link>}
+        </div>
+      </section>
+
+      <section id="resultados" className="bento-card bento-chart" aria-labelledby="store-evolution">
+        <div className="bento-head"><h2 id="store-evolution">Vendas por mês</h2><span className="bento-chip">{chartPeriod}</span></div>
+        {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <MonthBars title="Vendas no crediário" caption={`Valor vendido · ${chartPeriod}`} points={soldByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} />}
+        {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="bento-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
+      </section>
+
+      {seesMoney ? <section className="bento-card bento-money" aria-labelledby="store-payout-overview-title">
+        <div className="bento-head"><h2 id="store-payout-overview-title">A receber</h2><Link href="/loja/repasses" className="bento-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
+        {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo das antecipações.</ErrorNote> : <>
+          <strong className="bento-big">{formatCents(toReceive)}</strong>
+          <div className="bento-split" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>
+          <dl className="bento-legend">{payoutParts.map((part) => <div key={part.label}><dt><i className={part.tone} aria-hidden />{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl>
+        </>}
+      </section> : <div className="bento-money"><Metric label="Aprovadas hoje" value={todayApprovals.error ? "—" : todayApprovals.count ?? 0} note="Consulte a validade para concluir a venda" icon={<CheckCircle2 size={18} />} href="/loja/solicitacoes?filtro=acao" /></div>}
+
+      <section className="bento-card bento-recent" aria-labelledby="store-recent-applications">
+        <div className="bento-head"><h2 id="store-recent-applications">Solicitações recentes</h2><Link href="/loja/solicitacoes" className="bento-chip">Ver todas <ArrowRight size={14} aria-hidden /></Link></div>
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
         {!recent.error && recent.rows.length === 0 && <div className="empty-state"><p>Nenhuma solicitação enviada ainda.</p>{canSell && <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={16} aria-hidden /> Criar primeira solicitação</Link>}</div>}
-        {recent.rows.length > 0 && <div className="overflow-x-auto"><table className="data-table store-dashboard-table">
+        {recent.rows.length > 0 && <table className="data-table bento-table">
           <caption className="screen-reader-only">Até 8 solicitações mais recentes, conforme seu perfil</caption>
           <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
           <tbody>{recent.rows.map((row) => {
             const canComplete = canSell && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
+            const name = recent.customers.get(row.customer_id) ?? "Cliente";
             return <tr key={row.id}>
-              <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${recent.customers.get(row.customer_id) ?? "Cliente"}`}>{recent.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}</small></td>
+              <td><span className="bento-who"><span aria-hidden>{name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
               <td>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
               <td><ApplicationStatus status={row.status} store /></td>
               <td className="is-money">{formatCents(row.proposed_sale_amount_cents)}</td>
               <td>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
             </tr>;
           })}</tbody>
-        </table></div>}
+        </table>}
       </section>
 
-    </div>
+      <aside className="bento-card bento-tools" aria-label="Ferramentas de atendimento">
+        {canSell ? <CpfLookup compact /> : <><div className="bento-head"><h2>Hoje na loja</h2></div><dl className="bento-legend">
+          <div><dt>Solicitações enviadas</dt><dd>{todayApps.error ? "—" : todayApps.count ?? 0}</dd></div>
+          <div><dt>Vendas concluídas · total</dt><dd>{completed.error ? "—" : completed.count ?? 0}</dd></div>
+        </dl></>}
+      </aside>
 
-    </div>
-
-    <div id="pendencias" className={`store-dashboard-priority${canSell || showSetup ? " has-tools" : ""}`}>
-      <section className="panel store-home-pending" aria-labelledby="store-next-actions">
-        <div className="panel-header"><div><p className="eyebrow">Prioridade agora</p><h2 id="store-next-actions">Próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
-        {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações. Atualize a página para consultar as pendências.</ErrorNote>}
-        {todos.length === 0 && !todosUnavailable && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
+      <section id="pendencias" className="bento-card bento-todos" aria-labelledby="store-next-actions">
+        <div className="bento-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
+        {todos.length === 0 && !todosUnavailable && <p className="bento-quiet"><CheckCircle2 size={16} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
         {todos.length > 0 && <StorePriorityList items={todos} />}
-        <Link href="/loja/solicitacoes?filtro=acao" className="panel-more">Acompanhar solicitações <ArrowRight size={15} aria-hidden /></Link>
+        {showSetup && <details className="bento-fold"><summary>Primeiros passos da loja <span>{setupSteps.filter((step) => step.done).length}/{setupSteps.length}</span></summary><NextStepCard steps={setupSteps} /></details>}
       </section>
-      {(canSell || showSetup) && <aside className="store-dashboard-tools" aria-label="Ferramentas de atendimento">
-        {canSell && <CpfLookup compact />}
-        {showSetup && <details className="panel store-dashboard-more store-dashboard-setup"><summary>Primeiros passos da loja <span>{setupSteps.filter((step) => step.done).length}/{setupSteps.length}</span></summary><NextStepCard steps={setupSteps} /></details>}
-      </aside>}
+
+      <section className="bento-card bento-extras" aria-labelledby="store-extras-title">
+        <div className="bento-head"><h2 id="store-extras-title">Mais da loja</h2></div>
+        {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="bento-row"><span>Meta do mês <small>{formatCents(Number(storeGoal.done_cents))} de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</small></span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span></Link>}
+        {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
+        <details className="bento-fold"><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
+          <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
+          {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
+          <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
+          {seesMoney && <><div><dt>Antecipações geradas hoje</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount}`}</dd></div><div><dt>Antecipações concluídas · total</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
+        </dl></details>
+        {seesMoney && <details className="bento-fold" open={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros</span></summary><section aria-labelledby="store-recent-payouts"><h3 id="store-recent-payouts" className="screen-reader-only">Antecipações recentes</h3>
+          {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
+          {!recentPayouts.error && payouts.length === 0 && <p className="bento-quiet">Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga).</p>}
+          {payouts.length > 0 && <ul className="bento-list">{payouts.map((payout) => {
+            const sale = saleContexts.get(payout.sale_id);
+            const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+            return <li key={payout.id}><span><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payoutSourceLabel(payout.source)}{sale?.protocol ? ` · ${sale.protocol}` : ""} · {formatDateTime(payout.created_at)}</small></span><span><strong>{formatCents(payout.amount_cents)}</strong><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span></span></li>;
+          })}</ul>}
+          </section><details className="bento-fold-inner"><summary>Evolução das antecipações</summary><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></details>
+        </details>}
+        {canSell && <details className="bento-fold"><summary>Contatos para acompanhar <span>Orçamentos, retornos e interesses</span></summary><StoreCommercialAlerts /></details>}
+        {extraNotices.length > 0 && <details className="bento-fold"><summary>Novidades e oportunidades <span>Comunicados, aniversários e mural</span></summary><div className="bento-notices">{extraNotices}</div></details>}
+        {askNps && terms && <details className="bento-fold"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
+      </section>
     </div>
-
-
-    <section className="store-dashboard-extras" aria-labelledby="store-extras-title">
-      <h2 id="store-extras-title">Mais da loja</h2>
-      {seesMoney && <details className="store-dashboard-more store-dashboard-recent-payouts" open={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros da loja</span></summary><section className="panel" aria-labelledby="store-recent-payouts">
-        <div className="panel-header"><div><h2 id="store-recent-payouts">Antecipações recentes</h2><p>Entrada e principal das parcelas pagas à CredMaisPay. Confira a situação de cada envio.</p></div><Banknote size={20} aria-hidden className="text-muted" /></div>
-        {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
-        {!recentPayouts.error && payouts.length === 0 && <p className="side-empty"><CheckCircle2 size={18} aria-hidden /> Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga).</p>}
-        {payouts.length > 0 && <ul className="store-dashboard-payouts">{payouts.map((payout) => {
-          const sale = saleContexts.get(payout.sale_id);
-          const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-          return <li key={payout.id}>
-            <div><strong>{sale?.customerName ?? "Cliente"}</strong><strong className="store-dashboard-payout-value">{formatCents(payout.amount_cents)}</strong></div>
-            <small>{payoutSourceLabel(payout.source)}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
-            <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
-          </li>;
-        })}</ul>}
-        <Link href="/loja/repasses" className="panel-more">Ver todas as antecipações <ArrowRight size={15} aria-hidden /></Link>
-      </section></details>}
-      <details className="store-dashboard-more store-dashboard-results"><summary>Mais resultados <span>Atividade do dia e totais</span></summary><dl className="store-dashboard-result-list">
-        <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
-        {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
-        <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
-        {seesMoney && <><div><dt>Antecipações geradas hoje · exceto canceladas</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount} antecipação(ões)`}</dd></div><div><dt>Antecipações concluídas · todo o histórico</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
-      </dl></details>
-      {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="store-dashboard-row"><span>Meta do mês <small>{formatCents(Number(storeGoal.done_cents))} de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</small></span><span className="progress-line"><span style={{ width: `${goalProgress}%` }} /></span><ArrowRight size={15} aria-hidden /></Link>}
-      {canSell && <details className="store-dashboard-more store-dashboard-commercial"><summary>Contatos para acompanhar <span>Orçamentos, retornos e novos interesses</span></summary><StoreCommercialAlerts /></details>}
-      {notices.some((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key))) && <details className="store-dashboard-more store-dashboard-news"><summary>Novidades e oportunidades <span>Comunicados, aniversários e mural</span></summary><div className="store-dashboard-notices">{notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)))}</div></details>}
-      {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="store-dashboard-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
-      {askNps && terms && <details className="store-dashboard-more"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="detail-card nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
-    </section>
   </div>;
 }

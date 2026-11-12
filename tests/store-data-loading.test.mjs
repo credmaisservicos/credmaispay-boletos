@@ -180,7 +180,7 @@ test("home highlights only an open counter request and keeps monthly sales befor
     "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
-  const counter = nodes(tree, node => node.props?.className === "store-counter-focus")[0];
+  const counter = nodes(tree, node => String(node.props?.className ?? "").split(" ").includes("store-counter-focus"))[0];
   assert.ok(counter);
   assert.equal(nodes(counter, node => node.type === "Link")[0].props.href, `/loja/solicitacoes/${rows[1].id}`);
   const sections = nodes(tree, node => node.type === "section");
