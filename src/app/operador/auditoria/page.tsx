@@ -15,10 +15,18 @@ const DETAIL_LABELS: Record<string, string> = {
   previous_status: "Status anterior", by: "Por", registered_by: "Registrado por", cancelled_installments: "Parcelas canceladas",
 };
 
+/** Filter options grouped by area (prefix before the dot), labels in Portuguese. */
+const TYPE_OPTIONS = Object.entries(Object.entries(AUDIT_EVENT_LABELS).reduce<Record<string, [string, string][]>>((groups, [key, label]) => {
+  const area = key.split(".")[0].replace(/_/g, " ");
+  (groups[area] ??= []).push([key, label]);
+  return groups;
+}, {})).sort(([a], [b]) => a.localeCompare(b, "pt-BR")).map(([area, options]) => [area.charAt(0).toUpperCase() + area.slice(1), options.sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))] as const);
+
 function detailText(details: unknown) {
   if (!details || typeof details !== "object") return "";
   return Object.entries(details as Record<string, unknown>)
-    .filter(([key, value]) => DETAIL_LABELS[key] && value !== null && value !== "")
+    // Advance model: one advance per sale, so an installment write-off carries no payout of its own.
+    .filter(([key, value]) => DETAIL_LABELS[key] && value !== null && value !== "" && !(key === "payout_cents" && "installment_number" in (details as object)))
     .map(([key, value]) => `${DETAIL_LABELS[key]}: ${key.endsWith("_cents") ? formatCents(Number(value)) : typeof value === "boolean" ? (value ? "sim" : "não") : String(value)}`)
     .join(" · ");
 }
@@ -85,7 +93,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
       <form method="get" className="audit-filters">
         {group && <input type="hidden" name="grupo" value={group} />}
         <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{Object.entries(AUDIT_EVENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{TYPE_OPTIONS.map(([area, options]) => <optgroup key={area} label={area}>{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>)}</select></label>
         <label>De<input type="date" name="de" defaultValue={from} /></label>
         <label>Até<input type="date" name="ate" defaultValue={to} /></label>
         <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>

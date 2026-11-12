@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 /**
@@ -9,15 +9,20 @@ import { Eye, EyeOff } from "lucide-react";
  */
 export function DocumentPreview({ id, mime }: { id: string; mime: string }) {
   const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const src = `/api/documentos/${id}`;
+  // Native modal dialog: large preview, Esc closes, focus returns to the button.
+  const toggle = (value: boolean) => { setOpen(value); if (value) dialog.current?.showModal(); else dialog.current?.close(); };
   return <>
-    <button type="button" className="table-link !text-[11px]" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-      {open ? <><EyeOff size={12} className="mr-1 inline" />Fechar</> : <><Eye size={12} className="mr-1 inline" />Ver aqui</>}
+    <button type="button" className="table-link !text-[11px]" onClick={() => toggle(true)} aria-haspopup="dialog">
+      <Eye size={12} className="mr-1 inline" />Ver aqui
     </button>
-    {open && <div className="document-preview">
-      {mime.startsWith("image/")
+    <dialog ref={dialog} className="document-preview-dialog" aria-label="Pré-visualização do documento" onClose={() => setOpen(false)}>
+      <button type="button" className="table-link !text-[12px]" onClick={() => toggle(false)}><EyeOff size={12} className="mr-1 inline" />Fechar</button>
+      {open && (mime.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
-        ? <img src={`/api/documentos/${id}`} alt="Pré-visualização do documento" />
-        : <object data={`/api/documentos/${id}`} type="application/pdf" aria-label="Pré-visualização do PDF"><a className="table-link action-control" href={`/api/documentos/${id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
-    </div>}
+        ? <img src={src} alt="Pré-visualização do documento" />
+        : <object data={src} type="application/pdf" aria-label="Pré-visualização do PDF"><a className="table-link action-control" href={src} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>)}
+    </dialog>
   </>;
 }

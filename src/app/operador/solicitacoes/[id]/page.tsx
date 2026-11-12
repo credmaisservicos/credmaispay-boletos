@@ -86,6 +86,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
+  // Warning only (the decision stays human): has any document of this application been opened yet?
+  const { count: openedDocuments } = await client.from("audit_events").select("id", { count: "exact", head: true }).eq("application_id", id).eq("event_type", "document.accessed");
   const { data: installments } = sale
     ? await client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true })
     : { data: [] };
@@ -340,6 +342,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
           {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
         </section>}
+        {["submitted", "in_review"].includes(application.status) && canCredit && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer" role="status">Nenhum documento desta solicitação foi aberto ainda.</p>}
         {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
         {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
           <h2>Análise encerrada</h2>

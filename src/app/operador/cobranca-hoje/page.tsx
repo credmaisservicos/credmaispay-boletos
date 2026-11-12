@@ -81,7 +81,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.erro === "retirar" && <ErrorNote>Informe o motivo (3 a 300 caracteres) para recusar o pedido.</ErrorNote>}
     <div className="money-hero">
       <div><small>A recuperar na lista de hoje</small><strong>{formatCents(total)}</strong></div>
-      <dl className="money-hero-facts"><div><dt>Clientes para contatar</dt><dd>{rows.length}</dd></div><div className={broken ? "is-hot" : undefined}><dt>Promessas quebradas</dt><dd>{broken}</dd></div><div><dt>Já contatados hoje</dt><dd>{contactedToday}</dd></div><div><dt>Pedidos de acordo</dt><dd>{offers.length}</dd></div></dl>
+      <dl className="money-hero-facts"><div><dt>Clientes para contatar</dt><dd>{rows.length}</dd></div><div className={broken ? "is-hot" : undefined}><dt>Promessas quebradas</dt><dd>{broken}</dd></div><div><dt>Pedidos de acordo</dt><dd>{offers.length}</dd></div></dl>
     </div>
     <div className="work-layout"><div className="collect-col">
     {offers.length > 0 && <section className="detail-card collect-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
