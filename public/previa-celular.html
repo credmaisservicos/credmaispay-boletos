@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prévia no celular · CredMaisPay</title>
+<style>
+  :root { color-scheme: light; --ink: #0a0a0a; --muted: #6b6b6b; --line: #d9d9d9; --bg: #ececec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fff; }
+  header strong { font-size: 15px; }
+  header small { color: var(--muted); }
+  select, button, input { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover, select:hover { border-color: var(--ink); }
+  .stage { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; padding: 20px 12px 40px; }
+  .phone { display: grid; gap: 8px; justify-items: center; }
+  .phone-bar { display: flex; gap: 6px; width: 100%; }
+  .phone-bar input { flex: 1; min-width: 0; border-radius: 10px; }
+  .frame { position: relative; padding: 14px 10px; border-radius: 44px; background: #111; box-shadow: 0 18px 40px -20px rgb(0 0 0 / 55%); }
+  .frame::before { content: ""; position: absolute; top: 18px; left: 50%; z-index: 1; width: 90px; height: 22px; border-radius: 999px; background: #111; transform: translateX(-50%); }
+  iframe { display: block; border: 0; border-radius: 32px; background: #fff; }
+  .label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .blocked { max-width: 520px; margin: 40px auto; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Prévia no celular</strong>
+  <small id="where"></small>
+  <label>Aparelho
+    <select id="device">
+      <option value="390x844">iPhone 12–15 (390 × 844)</option>
+      <option value="375x667">iPhone SE (375 × 667)</option>
+      <option value="360x800">Android pequeno (360 × 800)</option>
+      <option value="412x915">Android grande (412 × 915)</option>
+    </select>
+  </label>
+  <button type="button" id="reload">Recarregar</button>
+</header>
+<main class="stage" id="stage"></main>
+<script>
+  // Staging only: production refuses to be framed (X-Frame-Options DENY), so the phones stay blank there.
+  const PHONES = [
+    { label: "App do cliente", start: "/cliente/inicio", pages: ["/cliente/inicio", "/cliente/pagamentos", "/cliente/compras", "/cliente/financas", "/cliente/mais", "/cliente/atendimento"] },
+    { label: "Loja", start: "/loja", pages: ["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova", "/loja/clientes", "/loja/repasses", "/loja/caixa", "/loja/relatorios"] },
+  ];
+  const params = new URLSearchParams(location.search);
+  const stage = document.getElementById("stage");
+  const device = document.getElementById("device");
+  document.getElementById("where").textContent = location.host;
+  if (params.get("aparelho")) device.value = params.get("aparelho");
+  const frames = [];
+  for (const phone of PHONES) {
+    const box = document.createElement("section");
+    box.className = "phone";
+    box.innerHTML = `<span class="label">${phone.label}</span><div class="phone-bar"><select aria-label="Página">${phone.pages.map((page) => `<option>${page}</option>`).join("")}</select><button type="button">Abrir</button></div><div class="frame"><iframe title="${phone.label}" src="${phone.start}"></iframe></div>`;
+    const frame = box.querySelector("iframe");
+    const pick = box.querySelector("select");
+    box.querySelector("button").addEventListener("click", () => { frame.src = pick.value; });
+    pick.addEventListener("change", () => { frame.src = pick.value; });
+    frames.push(frame);
+    stage.append(box);
+  }
+  function size() {
+    const [width, height] = device.value.split("x").map(Number);
+    for (const frame of frames) { frame.width = width; frame.height = height; }
+  }
+  device.addEventListener("change", size);
+  document.getElementById("reload").addEventListener("click", () => frames.forEach((frame) => frame.contentWindow?.location.reload()));
+  size();
+</script>
+</body>
+</html>
