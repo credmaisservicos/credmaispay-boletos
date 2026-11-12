@@ -226,6 +226,8 @@ html:root body .store-shell .st-hint > summary { position: relative; display: gr
 .store-shell .st-hint > summary::before { content: ""; position: absolute; inset: -11px; }
 .store-shell .st-hint > summary:hover, .store-shell .st-hint[open] > summary { border-color: var(--ink); color: var(--ink); }
 html:root body .store-shell .st-hint > p { position: absolute; z-index: 30; top: calc(100% + 8px); left: -10px; width: min(280px, calc(100vw - 48px)); margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 1.45; text-transform: none; white-space: normal; box-shadow: 0 10px 24px rgb(0 0 0 / 18%); }
+/* Chrome keeps a layout box for closed <details> content (::details-content): hide the tip for real while closed. */
+html:root body .store-shell .st-hint:not([open]) > p { display: none; }
 
 /* Month change on the home "Vendas no mês". */
 .store-shell .st-change { color: var(--ink); font-weight: 700; }
@@ -259,3 +261,40 @@ html:root body .store-shell .st-hint > p { position: absolute; z-index: 30; top:
   .store-shell .module-tabs[data-slide]::before, .store-shell .store-nav-group > summary > .store-nav-chevron { transition: none; }
 }
 @media print { .store-shell :is(.store-help-fab, .preview-chip) { display: none; } }
+
+/* Command palette (Ctrl/Cmd+K): topbar trigger and the modal list of store screens. */
+.store-shell .palette-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 38px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--muted); cursor: pointer; }
+.store-shell .palette-trigger:hover { color: var(--ink); }
+.store-shell .palette-trigger kbd, .command-palette kbd { font: inherit; font-size: 11px; font-weight: 700; }
+.command-palette { width: min(100vw - 32px, 560px); max-height: min(100dvh - 64px, 520px); margin: 10vh auto auto; padding: 0; border: 0; border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / 22%); }
+.command-palette::backdrop { background: rgb(0 0 0 / 35%); }
+.command-palette-box { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: inherit; }
+.command-palette-field { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.command-palette-field input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 16px; outline: none; }
+.command-palette-field kbd { padding: 2px 6px; border-radius: 6px; background: var(--surface-soft); }
+.command-palette-list { margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+.command-palette-list li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+.command-palette-list li > span { display: grid; flex: 1; min-width: 0; }
+.command-palette-list li strong { overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.command-palette-list li small { color: var(--muted); font-size: 12px; }
+.command-palette-list li > svg { flex: none; color: var(--muted); opacity: 0; }
+.command-palette-list li[aria-selected="true"] { background: var(--surface-soft); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.command-palette-list li[aria-selected="true"] > svg { opacity: 1; }
+.command-palette-empty { margin: 0; padding: 16px; color: var(--muted); font-size: 13px; }
+@media (max-width: 850px) {
+  .command-palette { margin-top: 16px; }
+  .store-shell .palette-trigger kbd { display: none; }
+}
+@media print { .store-shell .palette-trigger { display: none; } }
+
+/* New application: each document slot is a drop zone, with a camera button for phones and per-file send state. */
+.store-shell .upload-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); }
+.store-shell .upload-drop > svg { flex: none; }
+.store-shell .upload-drop-text { flex: 1 1 160px; font-size: 12px; }
+.store-shell .upload-drop input[type="file"] { flex: 1 1 100%; padding: 0; border: 0; background: transparent; }
+.store-shell .upload-drop input[type="file"]::file-selector-button { min-height: 44px; margin-right: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+.store-shell .upload-camera { min-height: 44px; cursor: pointer; }
+.store-shell .document-upload.is-dragging .upload-drop { border-color: var(--ink); background: var(--surface-soft); color: var(--ink); }
+.store-shell .document-upload:focus-within .upload-drop { border-color: var(--ink); }
+/* The camera button only helps where there is a camera to open: phones and tablets. */
+@media (hover: hover) and (pointer: fine) { .store-shell .upload-camera { display: none; } }

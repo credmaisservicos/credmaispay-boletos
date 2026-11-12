@@ -172,3 +172,49 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
   html:root body .store-shell .page-content .data-table.bento-table td:last-child { grid-column: 2; grid-row: 3; text-align: right; }
   .store-shell .bento-table td:last-child:empty { display: none; }
 }
+
+/* Attention strips: .ob-card stacks in a column, so the strip sets the row back (icon, text, button on one line). */
+.store-shell .bento-attention .store-strip { flex-direction: row; justify-content: flex-start; min-height: 64px; text-align: left; }
+.store-shell .bento-attention .store-strip > .ob-btn { flex: none; margin-left: auto; }
+.store-shell .bento-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px; }
+
+/* Month goal: half gauge that fills once on load, money beside it. */
+.store-shell .bento-goal { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding-block: 12px; }
+.store-shell .bento-gauge { width: 100%; height: auto; }
+.store-shell .bento-gauge text { fill: var(--ink); font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.store-shell .bento-goal > div { display: grid; gap: 2px; }
+.store-shell .bento-goal-money { margin: 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.store-shell .bento-goal-money span, .store-shell .bento-goal small { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.store-shell .bento-goal > .ob-chip { min-height: 44px; }
+
+/* First steps of a new store: progress bar and one row per step with its guide. */
+.store-shell .bento-start { border-top: 4px solid var(--ink); }
+.store-shell .bento-start .ob-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.store-shell .bento-start-bar { display: block; height: 6px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; }
+.store-shell .bento-start-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.store-shell .bento-start-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.store-shell .bento-start-list li { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 12px; border-radius: 14px; background: var(--surface-soft); font-size: 13px; font-weight: 650; }
+.store-shell .bento-start-list li > span { flex: 1; min-width: 0; }
+.store-shell .bento-start-list li a:not(.ob-chip) { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+.store-shell .bento-start-list li.is-done { color: var(--muted); }
+.store-shell .bento-start-list li.is-next { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.store-shell .bento-start-list li.is-next > svg { color: var(--accent); }
+.store-shell .bento-start-list .ob-chip { min-height: 44px; }
+
+/* Header shortcuts: the gear opens the choice list under it. */
+.store-shell .home-shortcuts-edit { position: relative; }
+.store-shell .home-shortcuts-edit > summary { list-style: none; min-width: 44px; min-height: 44px; justify-content: center; cursor: pointer; }
+.store-shell .home-shortcuts-edit > summary::-webkit-details-marker { display: none; }
+.store-shell .home-shortcuts-edit fieldset { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; gap: 2px; width: 250px; margin: 0; padding: 12px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 14px 40px rgb(0 0 0 / 14%); }
+.store-shell .home-shortcuts-edit legend { float: left; width: 100%; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.store-shell .home-shortcuts-edit label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.store-shell .home-shortcuts-edit small { color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) {
+  .store-shell .store-bento .ob-hello .home-shortcuts-edit > summary { flex: none; }
+  .store-shell .bento-goal { grid-template-columns: 110px minmax(0, 1fr); }
+  .store-shell .bento-goal > .ob-chip { grid-column: 1 / -1; justify-content: center; }
+}
+@media (max-width: 520px) {
+  .store-shell .bento-attention .store-strip { flex-wrap: wrap; }
+  .store-shell .bento-attention .store-strip > .ob-btn { flex: 1 1 100%; margin-left: 0; }
+}

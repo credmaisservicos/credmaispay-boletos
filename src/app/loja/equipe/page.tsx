@@ -56,6 +56,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   const unavailablePending = filter === "pendentes" && Boolean(accessError);
   const rows = (members ?? []).filter(member => (!term || `${member.display_name ?? ""} ${accessById.get(member.user_id)?.email ?? ""}`.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"))) && (filter === "todos" || (filter === "ativos" && member.active) || (filter === "inativos" && !member.active) || (filter === "pendentes" && member.active && pendingInvite(member.user_id))));
   const pageSize = 20, page = Math.min(storeListPage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
+  const matrixRows = (members ?? []).filter((member) => member.role === "store_staff" && member.active && member.user_id !== user.id);
   const href = (nextPage = 1, nextFilter = filter, query = term) => {
     const search = new URLSearchParams();
     if (query) search.set("q", query);
@@ -66,7 +67,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
   return <div className="page-content store-list-page store-team ob-page lm-page">
     <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link>{!error && matrixRows.length > 0 && <Link className="ob-btn" href="#matriz">Quadro de permissões</Link>}<Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
@@ -101,7 +102,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const label = member.display_name ?? access?.email ?? "Usuário";
             return <li key={member.user_id} className={`action-item tm-person ${member.active ? "is-approved" : "is-expired"}`}>
               <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
-              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{!accessError && access && member.role === "store_staff" && <span className={`tm-invite${!member.active ? " is-off" : pending ? " is-wait" : " is-ok"}`}>{!member.active ? (pending ? "Convite cancelado" : "Acesso desativado") : pending ? `Convite enviado em ${formatDateTime(member.created_at)} · aguardando o primeiro acesso` : "Convite aceito"}</span>}{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
                 <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -157,5 +158,25 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
       </section>
       </aside>
     </div>
+
+    {!error && matrixRows.length > 0 && <section className="ob-card tm-matrix om-rise" id="matriz" aria-labelledby="tm-matrix-title">
+      <div className="ob-head"><div><h2 id="tm-matrix-title">Quadro de permissões</h2><p>Cada linha é um funcionário ativo. Marque o que a pessoa pode fazer e salve a linha. Responsáveis podem tudo e não aparecem aqui.</p></div></div>
+      <div className="overflow-x-auto"><table className="tm-matrix-table">
+        <caption className="screen-reader-only">Permissões por pessoa. Cada linha tem o próprio botão Salvar.</caption>
+        <thead><tr><th scope="col">Pessoa</th>{STORE_CAPABILITIES.map(({ key, label, hint }) => <th key={key} scope="col" title={hint}>{label}</th>)}<th scope="col"><span className="screen-reader-only">Salvar</span></th></tr></thead>
+        <tbody>{matrixRows.map((member) => {
+          const profile = member.staff_profile ?? "gerente", adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
+          const name = member.display_name ?? accessById.get(member.user_id)?.email ?? "Funcionário", formId = `matrix-${member.user_id}`;
+          return <tr key={member.user_id}>
+            <th scope="row"><strong>{name}</strong><small>{STAFF_PROFILES[profile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}</small></th>
+            {STORE_CAPABILITIES.map(({ key, label }) => { const isAdjusted = typeof adjustments[key] === "boolean" && adjustments[key] !== profileDefault(profile, key); return <td key={key} className={isAdjusted ? "is-adjusted" : undefined}>
+              <input form={formId} type="checkbox" name="capability" value={key} aria-label={`${label}: ${name}`} defaultChecked={storeCan({ role: "store_staff", staff_profile: profile, staff_permissions: adjustments }, key)} />{isAdjusted && <span className="screen-reader-only"> (ajuste)</span>}
+            </td>; })}
+            <td><form id={formId} action={setStaffPermissions}><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar</PendingSubmit></form></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <p className="status-explainer">Contorno na célula: diferente do padrão do perfil. Algumas ações exigem duas permissões (por exemplo, Clientes também exige Vender). A regra vale no banco de dados.</p>
+    </section>}
   </div>;
 }

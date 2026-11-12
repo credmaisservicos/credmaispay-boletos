@@ -3,6 +3,9 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp, Users } from "lucide-react";
 import "./relatorios.css";
 import { ErrorNote } from "@/components/ui";
+import { ActionMenu } from "@/components/action-menu";
+import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import "@/components/store/store-extras.css";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -54,7 +57,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const reasons = [...(bench?.refusal_reasons ?? [])].sort((a, b) => Number(b.count) - Number(a.count));
 
   return <div className="page-content store-list-page store-reports ob-page rl-page">
-    <header className="ob-hello om-rise"><div><p>Financeiro · de {formatDay(sinceDay)} até hoje ({days} dias){sinceDays !== null && sinceDays !== days ? " · o relatório cobre de 7 dias a 12 meses" : ""}</p><h1>Saúde da carteira</h1><p>Vendas, aprovação, atraso e conversão da loja, com o período anterior ao lado para comparar.</p></div><div className="ob-acts no-print"><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Financeiro · de {formatDay(sinceDay)} até hoje ({days} dias){sinceDays !== null && sinceDays !== days ? " · o relatório cobre de 7 dias a 12 meses" : ""}</p><h1>Saúde da carteira</h1><p>Vendas, aprovação, atraso e conversão da loja, com o período anterior ao lado para comparar.</p></div><div className="ob-acts no-print"><ActionMenu label="Exportar" title={`Exportar o relatório de ${days} dias`}><a className="button-secondary" href={`/loja/repasses/exportar?de=${sinceDay}&ate=${today}`}>Antecipações do período (CSV)</a><a className="button-secondary" href={`/loja/caixa/exportar?dia=${today}`}>Caixa de hoje (CSV)</a><PrintCarnetButton label="Imprimir relatório ou salvar PDF" /></ActionMenu><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
     <div className="rl-bar no-print">
     <form method="get" action="/loja/relatorios" className="rl-period" role="group" aria-label="Período dos resultados">
       <nav className="ob-chips" aria-label="Períodos prontos">{PERIODS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "30" ? "/loja/relatorios" : `/loja/relatorios?dias=${key}`} aria-current={sinceDays === null && String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
@@ -65,7 +68,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
     <nav className="ob-chips" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="ob-chip" href={`#${id}`}>{label}</Link>)}</nav>
     </div>
     <nav className="ob-grid rl-map om-stagger no-print" aria-label="Mapa do relatório">
-      <Link className="ob-card om-lift" href="#resultados"><h2>Vendas</h2><strong className="rl-num">{now ? formatCents(Number(now.sales_cents)) : "—"}</strong><small>{now ? `${now.sales} venda(s) no período` : "indisponível"}</small></Link>
+      <Link className="ob-card om-lift" href="#resultados"><h2>Vendas</h2><strong key={days} className="rl-num sv-swap">{now ? formatCents(Number(now.sales_cents)) : "—"}</strong><small>{now ? `${now.sales} venda(s) no período` : "indisponível"}</small></Link>
       <Link className="ob-card om-lift" href="#resultados"><h2>Aprovação</h2><strong className="rl-num">{now && decided(now) ? pct(rate(now)) : "—"}</strong><small>das solicitações decididas</small></Link>
       <Link className="ob-card om-lift" href="#carteira"><h2>Inadimplência</h2><strong className={`rl-num${delinquency > 0.1 ? " is-bad" : ""}`}>{health && Number(health.open_cents) > 0 ? pct(delinquency) : "—"}</strong><small>{health ? `${health.late_customers} cliente(s) com atraso` : "indisponível"}</small></Link>
       <Link className="ob-card om-lift" href="#conversao"><h2>Fichas → venda</h2><strong className="rl-num">{insights && Number(insights.submitted) ? pct(Number(insights.sales) / Number(insights.submitted)) : "—"}</strong><small>conversão do período</small></Link>
@@ -86,7 +89,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
 
     <section className="store-report-section om-rise" id="resultados"><div><h2>Resultado do período</h2><p>Últimos {days} dias comparados aos {days} dias anteriores.</p></div>
       {!health || !now || !before ? <ErrorNote retry>Não foi possível calcular os resultados do período.</ErrorNote> : <div className="health-grid om-stagger">
-        <article className="health-card"><span><ShoppingBag size={16} aria-hidden="true" /> Vendas no período</span><strong>{formatCents(Number(now.sales_cents))}</strong><small>{now.sales} venda(s)</small><Delta now={Number(now.sales_cents)} before={Number(before.sales_cents)} format={formatCents} /></article>
+        <article className="health-card"><span><ShoppingBag size={16} aria-hidden="true" /> Vendas no período</span><strong key={days} className="sv-swap">{formatCents(Number(now.sales_cents))}</strong><small>{now.sales} venda(s)</small><Delta now={Number(now.sales_cents)} before={Number(before.sales_cents)} format={formatCents} /></article>
         <article className="health-card"><span><CheckCircle2 size={16} aria-hidden="true" /> Taxa de aprovação</span><strong>{decided(now) ? pct(rate(now)) : "—"}</strong><small>{now.approved} aprovada(s) · {now.rejected} recusada(s) de {now.submitted} enviada(s)</small>{decided(now) && decided(before) ? <Delta now={Math.round(rate(now) * 100)} before={Math.round(rate(before) * 100)} format={value => `${numbers.format(value)} ponto(s)`} /> : <small className="health-delta">Sem decisões suficientes nos dois períodos para comparar.</small>}</article>
         <article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de análise</span><strong>{duration(now.avg_minutes === null ? null : Number(now.avg_minutes))}</strong><small>Do envio até a primeira resposta.</small>{now.avg_minutes !== null && before.avg_minutes !== null ? <Delta now={Number(now.avg_minutes)} before={Number(before.avg_minutes)} better="down" format={duration} /> : <small className="health-delta">Sem tempo de análise nos dois períodos para comparar.</small>}</article>
       </div>}

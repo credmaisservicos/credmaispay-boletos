@@ -172,9 +172,9 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
           {trackStock && (row.id
             ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
             : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}
-          <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Remover variação"><Trash2 size={14} /></button>
+          <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Remover variação"><Trash2 size={16} /></button>
         </div>)}
-        <button type="button" className="button-secondary mt-2" onClick={() => setRows((current) => [...current, { key: crypto.randomUUID(), attributes: {}, sku: "", price: "", stock: "0" }])}><Plus size={14} /> Adicionar variação</button>
+        <button type="button" className="button-secondary mt-2" onClick={() => setRows((current) => [...current, { key: crypto.randomUUID(), attributes: {}, sku: "", price: "", stock: "0" }])}><Plus size={16} /> Adicionar variação</button>
       </div>}
     </section>}
 
@@ -193,8 +193,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         </div>
       </li>)}</ul>}
       {photos.length < 6 && <div className="inline-actions mt-2">
-        <label className="button-secondary"><Camera size={14} /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
-        <label className="button-secondary"><ImagePlus size={14} /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        <label className="button-secondary"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        <label className="button-secondary"><ImagePlus size={16} aria-hidden /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
         {uploading && <span className="text-muted text-[12px]"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
       </div>}
       {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}
@@ -212,7 +212,9 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       <small>{priceCents > 0 ? `Entrada ${brl(entryCents)} + ${countValue}x no carnê` : "Informe o preço para ver o plano."}</small>
       {missing.length > 0 && <p className="pf-missing" role="status">Falta: {missing.join(", ")}.</p>}
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      <button className="ob-white-btn" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={14} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button>
+      <button className="ob-white-btn pf-save" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={16} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button>
     </aside>
+    {/* Phones: the summary sits at the end, so the same submit stays pinned above the bottom bar. */}
+    <div className="st-sticky-submit pf-mobile-save"><button className="button-primary" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={16} className="spin" aria-hidden /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button></div>
   </form>;
 }

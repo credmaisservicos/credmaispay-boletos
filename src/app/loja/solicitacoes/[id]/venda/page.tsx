@@ -7,6 +7,8 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { EntryPaymentOptions } from "@/components/billing/entry-payment-options";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
+import { CarnetPreview } from "@/components/billing/carnet-preview";
+import { Suspense } from "react";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
@@ -72,7 +74,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {waiting && <AutoRefresh seconds={5} />}
     <div className="ob-hello om-rise">
       <div><p>Venda em uma tela · {application.protocol}</p><h1>{customer.full_name}</h1></div>
-      <div className="ob-acts"><Link href={`/loja/solicitacoes/${id}`} className="ob-btn"><ArrowLeft size={15} aria-hidden /> Ficha da solicitação</Link></div>
+      <div className="ob-acts"><Link href={`/loja/solicitacoes/${id}`} className="ob-btn"><ArrowLeft size={16} aria-hidden /> Ficha da solicitação</Link></div>
     </div>
     <ol className="lv-stepcards" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
     <div className="lv-split">
@@ -88,7 +90,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <form action={completeSale} className="sale-completion">
         <input type="hidden" name="application_id" value={application.id} />
         <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
-        <button className="button-primary" type="submit"><WalletCards size={14} /> Confirmar venda</button>
+        <button className="button-primary" type="submit"><WalletCards size={16} aria-hidden /> Confirmar venda</button>
       </form>
     </section>}
 
@@ -99,8 +101,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         {sale.status === "cancelled" && <span className="status-pill status-declined">Venda cancelada</span>}
       </div>
       {sale.status === "cancelled" && <section className="ob-card"><h2>Venda cancelada</h2><p className="status-explainer">Esta venda foi cancelada. Veja os detalhes na ficha da solicitação.</p></section>}
-      {sale.status === "active" && !contract && <section className="ob-card"><h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p></section>}
-      {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={15} className="mr-1 inline" />Contrato</h2><p className="status-explainer">Contrato cancelado. Fale com a CredMaisPay para regularizar.</p></section>}
+      {sale.status === "active" && !contract && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p></section>}
+      {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato</h2><p className="status-explainer">Contrato cancelado. Fale com a CredMaisPay para regularizar.</p></section>}
       {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="await-accept">
         <div className="ob-head"><h2 id="await-accept">Aguardando aceite do cliente</h2><span className="om-live" aria-hidden="true" /></div>
         <p>O cliente aponta a câmera para o QR, lê e aceita o contrato no celular dele. Esta tela atualiza sozinha assim que ele aceitar.</p>
@@ -108,7 +110,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <p className="ob-quiet">Prefere fazer no seu aparelho? Abra o <Link className="table-link" href={`/loja/solicitacoes/${id}#aceite`}>aceite no balcão</Link>, depois de confirmar o código do cliente.</p>
       </section>}
       {accepted && sale.status === "active" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="accepted-title">
-        <div className="ob-head"><h2 id="accepted-title"><CheckCircle2 size={18} className="mr-1 inline" aria-hidden />Contrato aceito</h2></div>
+        <div className="ob-head"><h2 id="accepted-title"><svg className="lv-check-anim" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle className="om-draw" pathLength={1000} cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path className="om-draw lv-check-tick" pathLength={1000} d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Contrato aceito</h2></div>
         <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
           ? <div className="lv-next"><h3>Próximo passo: cobrar a entrada de {formatCents(sale.entry_cents)}</h3>
@@ -119,7 +121,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
             <div className="lv-quick"><Link className="ob-white-btn" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê para imprimir</Link><Link className="ob-btn" href={`/loja/solicitacoes/${id}/resumo`}><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>{customerPhone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Os boletos ficam no seu app do cliente.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
       </section>}
       {sale.status === "active" && !accepted && entryNeeded && <section className="ob-card">
-        <h2><QrCode size={15} className="mr-1 inline" />Entrada · {formatCents(sale.entry_cents)}</h2>
+        <h2><QrCode size={18} className="mr-1 inline" aria-hidden />Entrada · {formatCents(sale.entry_cents)}</h2>
         {entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
           : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada junto com a venda.</p>
           : canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}
@@ -155,6 +157,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         </ul>
         <div className="lv-side-links"><Link className="ob-chip" href="/loja/tutorial/concluir-venda" target="_blank" rel="noreferrer">Guia: concluir a venda</Link><Link className="ob-chip" href="/loja/tutorial/aceite-do-contrato" target="_blank" rel="noreferrer">Guia: aceite</Link></div>
       </section>
+      {/* After the acceptance the next step is the carnet: a picture of its first page before printing. */}
+      {sale && accepted && sale.status === "active" && <Suspense fallback={null}><CarnetPreview client={client} saleId={sale.id} /></Suspense>}
     </aside>
     </div>
   </div>;

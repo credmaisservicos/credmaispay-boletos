@@ -12,6 +12,8 @@ import { ErrorNote } from "@/components/ui";
 import { StoreApplicationStatus } from "@/components/store/store-status";
 import { CUSTOMER_TEMPLATE } from "./importar/template";
 import { ListPagination } from "@/components/list-pagination";
+import { ActionMenu } from "@/components/action-menu";
+import { PullRefresh } from "@/components/store/pull-refresh";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -76,7 +78,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
     <header className="ob-hello om-rise"><div><p>Vendas · Carteira</p><h1>Clientes</h1><p className="cl-sub">Quem compra na {storeName}: contato, compras, atraso e o próximo pedido a um toque.</p></div>
-      <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="ob-btn" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={15} aria-hidden /> Exportar CSV</a>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
+      <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{(canExport || canManage) && <ActionMenu label="Exportar" title="Exportar clientes">{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`}><Download size={16} aria-hidden /> Planilha CSV (com a busca e os filtros aplicados)</a>}{canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Modelo vazio para importar</a>}</ActionMenu>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
+    <PullRefresh />
     <div className="cl-layout">
     <aside className="cl-rail om-stagger" aria-label="Resumo e grupos">
       <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>

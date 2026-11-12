@@ -174,15 +174,15 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
   // Header keeps one primary action (next step for the status) and two secondary buttons; the rest lives in "Ações".
   const primaryAction = canSell && !application.discarded_at
-    ? application.status === "approved" && approvalValid ? (canSensitive ? <a className="button-primary" href="#concluir"><WalletCards size={14} /> Concluir venda</a> : null)
+    ? application.status === "approved" && approvalValid ? (canSensitive ? <a className="button-primary" href="#concluir"><WalletCards size={16} aria-hidden /> Concluir venda</a> : null)
     : application.status === "needs_information" || application.status === "draft" ? <Link className="button-primary" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Enviar documentos"}</Link>
-    : sale && sale.status === "active" ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={14} /> Venda em uma tela</Link>
+    : sale && sale.status === "active" ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={16} aria-hidden /> Venda em uma tela</Link>
     : null : null;
   const moreActions = <>
-    {phoneDigits.length >= 10 && <a className="button-secondary" href={`tel:+55${phoneDigits}`}><Phone size={14} /> Ligar</a>}
+    {phoneDigits.length >= 10 && <a className="button-secondary" href={`tel:+55${phoneDigits}`}><Phone size={16} aria-hidden /> Ligar</a>}
     <PrintCarnetButton label="Imprimir" />
-    {sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={14} /> Resumo e recibo</Link>}
-    <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Falar com a CredMaisPay</Link>
+    {sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>}
+    <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={16} aria-hidden /> Falar com a CredMaisPay</Link>
   </>;
 
   // Reminders the seller sends from the counter: WhatsApp text only, nothing is sent by the system.
@@ -219,6 +219,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     : ["approved", "sale_completed"].includes(application.status) ? <StoreStatusPill tone="good" icon={Check}>Aceito</StoreStatusPill>
     : closed ? null : <StoreStatusPill tone="warn" icon={Hourglass}>Pendente</StoreStatusPill>;
 
+  // What the analyst asked for: requested document groups plus documents marked with a problem.
+  const missing = application.status === "needs_information" ? [
+    ...((decision?.requested_documents as string[] | undefined) ?? []).map((group) => `Enviar ${({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group}`),
+    ...activeDocuments.filter((document) => flagByDocument.has(document.id)).map((document) => `Reenviar ${(DOCUMENT_LABELS[document.document_type] ?? "documento").toLowerCase()}: ${flagByDocument.get(document.id)}`),
+  ] : [];
+
   // Landing state right after sending (?enviada=1): protocol, what happens next and the two follow-ups.
   const justSent = Boolean(enviada) && ["submitted", "in_review"].includes(application.status);
 
@@ -233,8 +239,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <li><strong>Como a loja fica sabendo</strong><span>A decisão aparece nesta ficha, em Notificações e num aviso no painel aberto. Aprovada, conclua a venda com o cliente dentro da validade.</span></li>
       </ol>
       <div className="lv-sent-acts no-print">
-        <Link className="ob-btn is-dark" href={`/loja/solicitacoes/${application.id}`}><FileText size={15} aria-hidden /> Abrir ficha</Link>
-        {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova"><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}
+        <Link className="ob-btn is-dark" href={`/loja/solicitacoes/${application.id}`}><FileText size={16} aria-hidden /> Abrir ficha</Link>
+        {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
       </div>
     </section>}
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
@@ -266,7 +272,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd></div>
         <div><dt>1º vencimento</dt><dd>{formatDay(application.proposed_first_due_on)}</dd></div>
       </dl>
-      {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? (item.external ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden /> {item.label}</a> : <Link key={item.label} className="ob-chip" href={item.href}>{item.label}</Link>) : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Sem telefone válido para o WhatsApp. Atualize o cadastro do cliente.</small>}</div>}
+      {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? (item.external ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> {item.label}</a> : <Link key={item.label} className="ob-chip" href={item.href}>{item.label}</Link>) : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Sem telefone válido para o WhatsApp. Atualize o cadastro do cliente.</small>}</div>}
     </section>}
     <section className="ob-card" aria-labelledby="timeline-title">
       <div className="ob-head"><h2 id="timeline-title">Andamento</h2></div>
@@ -293,9 +299,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
     {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
-    {(flags ?? []).length > 0 && ["needs_information", "submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
-    {application.status === "needs_information" && ((decision?.requested_documents as string[] | undefined) ?? []).length > 0 && <div className="form-error" role="alert">Documentos pedidos: {((decision?.requested_documents as string[]) ?? []).map((group) => ({ identity: "identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento" } as Record<string, string>)[group] ?? group).join(", ")}.</div>}
-    {application.status === "needs_information" && <div className="info-banner" role="status">O operador pediu informações adicionais{decision?.reason ? `: ${decision.reason}` : "."} Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</div>}
+    {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
+    {application.status === "needs_information" && <section className="ob-card lv-asked" role="alert" aria-labelledby="asked-title">
+      <div className="ob-head"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
+      {decision?.reason && <blockquote>{decision.reason}</blockquote>}
+      {missing.length > 0 ? <ul className="lv-asked-list">{missing.map((item) => <li key={item}>{item}</li>)}</ul> : !decision?.reason && <p>Veja o pedido na conversa com o analista abaixo.</p>}
+      <p className="ob-quiet">Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</p>
+      {primaryAction}
+    </section>}
 
     {((application.status === "approved" && approvalValid) || (sale && sale.status === "active")) && <NextStepCard steps={[
       { key: "venda", label: "Concluir a venda", done: Boolean(sale), href: "#concluir", hint: "Confira as condições aprovadas e confirme a venda com o cliente na loja." },
@@ -303,6 +314,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       { key: "aceite", label: "Aceite do contrato", done: contractRow?.status === "accepted", href: contractRow?.status === "pending" ? "#aceite" : "#contrato-status", hint: !contractRow ? "O contrato ainda não foi gerado. Fale com a CredMaisPay para disponibilizá-lo antes do aceite." : contractRow.status === "cancelled" ? "O contrato está cancelado. Fale com a CredMaisPay para regularizar a situação." : "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
       ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
+    {/* Phones: the next action stays pinned above the bottom bar while the ficha scrolls. */}
+    {primaryAction && <div className="st-sticky-submit lv-mobile-next no-print">{primaryAction}</div>}
     <div className="lv-stack">
         {canSell && !canSensitive && application.status === "approved" && approvalValid && <p className="status-explainer">Aprovada. Seu acesso não permite concluir a venda: peça ao responsável da loja ou a quem tem essa permissão.</p>}
         {canSensitive && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
@@ -311,7 +324,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />
             <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
-            <button className="button-primary" type="submit"><WalletCards size={14} /> Concluir venda</button>
+            <button className="button-primary" type="submit"><WalletCards size={16} aria-hidden /> Concluir venda</button>
           </form>
         </section>}
         {!application.discarded_at && (application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
@@ -355,7 +368,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && <section className="detail-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-[11px] text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-[11px] text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}. A loja recebe {formatCents(Number(sale.sale_amount_cents) - Number(sale.commission_cents))} como antecipação, em até 24 horas após a venda concluída, em <a className="underline" href="/loja/repasses">Repasses</a>.</p>}</div>
-            <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={14} /> Abrir carnê</Link>
+            <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={16} /> Abrir carnê</Link>
           </div>
           {(() => {
             const open = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.agreement_id);

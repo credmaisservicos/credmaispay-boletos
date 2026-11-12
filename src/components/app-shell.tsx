@@ -10,6 +10,7 @@ import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { TopbarTools } from "@/components/shell/topbar-tools";
+import { CommandPalette } from "@/components/shell/command-palette";
 import { InstallApp } from "@/app/cliente/install-app";
 import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
@@ -200,6 +201,12 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ] },
     ];
 
+  // Ctrl/Cmd+K palette: the same store screens the menu shows (so profile and admin filters carry over).
+  const paletteEntries = area === "store" && !blocked
+    ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Vender" }] : []),
+      ...groups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label === item.label ? tab.label : `${item.label}: ${tab.label}`, group: group.label })))),
+      { href: "/loja/conta", label: "Minha conta", group: "Loja" }]
+    : [];
   const badge = (...paths: string[]) => counts ? <NavigationCount counts={counts} paths={paths} /> : null;
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`) && pathname !== "/loja/solicitacoes/nova") || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
@@ -267,7 +274,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
           <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools />}</>}
-            {area === "store" && !blocked && <Form role="search" action="/loja/busca" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></Form>}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && pathname !== "/loja/solicitacoes/nova" && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+            {area === "store" && !blocked && <Form role="search" action="/loja/busca" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></Form>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} />}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && pathname !== "/loja/solicitacoes/nova" && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

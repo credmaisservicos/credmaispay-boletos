@@ -24,3 +24,19 @@
 html:root .store-shell .dp-page .field-facts, html:root .store-shell .field-facts { background: var(--surface); color: var(--ink); border-top: 4px solid var(--ink); }
 html:root .store-shell .field-facts dt { color: var(--muted); }
 html:root .store-shell .field-facts .is-hot dd { color: var(--bad); }
+
+/* Ranking as cards: initials avatar, position and name, money with a share bar, then four small facts. */
+.dp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dp-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.dp-card.is-top { border-top: 4px solid var(--ink); }
+.dp-card-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 800; }
+.dp-card.is-top .dp-card-avatar { background: var(--ink); color: var(--surface); }
+.dp-card-who { display: grid; gap: 2px; min-width: 0; }
+.dp-card-who strong { display: flex; align-items: center; gap: 6px; font-size: 15px; overflow-wrap: anywhere; }
+.dp-card-who small, .dp-card-money small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.dp-card-money { grid-column: 1 / -1; display: grid; gap: 2px; }
+.dp-card-money strong { font-size: 24px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dp-card-facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.dp-card-facts > div { display: grid; gap: 1px; padding: 6px 8px; border-radius: 10px; background: var(--surface-soft); }
+.dp-card-facts dt { color: var(--muted); font-size: 11px; }
+.dp-card-facts dd { margin: 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }

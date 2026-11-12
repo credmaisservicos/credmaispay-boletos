@@ -50,3 +50,12 @@
 .cf-contact-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .cf-contact-acts .ob-btn { min-height: 44px; }
 @media (max-width: 860px) { .cf-contact-acts { flex: 1 1 100%; } .cf-contact-acts .ob-btn { flex: 1 1 auto; justify-content: center; } }
+/* Tabs (Resumo, Compras, Contatos, Histórico): links in the URL, the current one in ink. */
+.cf-tabs { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--canvas); }
+.cf-tabs .ob-chip { min-height: 44px; padding: 0 16px; font-size: 13px; }
+.cf-tab-stack { display: grid; gap: 14px; min-width: 0; }
+.cf-tab-stack > .detail-card { margin: 0; }
+@media (max-width: 520px) { .cf-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
+/* Note actions ("Marcar como feito", "Editar", "Excluir") stay on one line on phones; beats the store's table-link wrap rule. */
+html:root .store-shell .cf-page .timeline .inline-actions :is(.table-link, button, summary) { white-space: nowrap; }
+html:root .store-shell .cf-page .timeline .inline-actions { flex-wrap: wrap; gap: 6px 12px; }

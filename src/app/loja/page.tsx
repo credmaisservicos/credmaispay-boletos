@@ -1,13 +1,13 @@
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, Cake, Calculator, CheckCircle2, Clock3, FilePlus2, Hourglass, Receipt, Search, ShoppingBag } from "lucide-react";
+import { ArrowRight, BookOpen, Cake, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
 import { CpfLookup } from "@/components/store/cpf-lookup";
-import { NextStepCard } from "@/components/store/next-step-card";
+import { HomeShortcuts } from "@/components/store/home-shortcuts";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
@@ -18,6 +18,7 @@ import { loadStoreFirstName, requireStore } from "@/lib/store/context";
 import { MoneyHint } from "@/components/store/money-hint";
 import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
+import type { CSSProperties } from "react";
 import "./store-dashboard.css";
 
 /** True when the instant is older than `days` days. */
@@ -90,7 +91,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
    membership.role === "store_admin" ? Promise.all([
     client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
     client.from("user_memberships").select("user_id", { count: "exact", head: true }).eq("store_id", storeId),
-    client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
+    client.from("store_products").select("id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
    ]) : Promise.resolve(null),
    loadStoreFirstName(),
@@ -165,15 +166,19 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       return { key: note.id, kind: "lembretes" as const, name: customer?.full_name ?? "Cliente", tone: "info" as const, title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
     }),
   ];
+  const sentRequests = (setup?.[3].count ?? 0) > 0;
   const setupSteps = setup ? [
-    { key: "dados", label: "Completar os dados da loja", done: Boolean(setup[0].data?.address_line && (setup[0].data?.whatsapp || setup[0].data?.phone)), href: "/loja/perfil", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
-    { key: "equipe", label: "Convidar a equipe (opcional)", done: (setup[1].count ?? 0) > 1, href: "/loja/equipe", hint: "Cada vendedor com o próprio acesso: as vendas ficam registradas por pessoa." },
-    { key: "link", label: "Divulgar o link da ficha online", done: (setup[2].count ?? 0) > 0, href: "/loja/divulgacao", hint: "O cliente preenche a ficha pelo celular e a loja só confere e envia." },
-    { key: "solicitacao", label: "Enviar a primeira solicitação", done: (setup[3].count ?? 0) > 0, href: "/loja/solicitacoes/nova", hint: "Preencha a ficha com o cliente e anexe os documentos." },
-    { key: "venda", label: "Concluir a primeira venda", done: (completed.count ?? 0) > 0, href: "/loja/solicitacoes?filtro=acao", hint: "Depois da aprovação, conclua a venda com o cliente na loja." },
+    { key: "dados", label: "Completar os dados da loja", done: Boolean(setup[0].data?.address_line && (setup[0].data?.whatsapp || setup[0].data?.phone)), href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
+    { key: "equipe", label: "Convidar a equipe", done: (setup[1].count ?? 0) > 1, href: "/loja/equipe", guide: "convidar-funcionario", hint: "Cada vendedor com o próprio acesso: as vendas ficam registradas por pessoa." },
+    { key: "produto", label: "Cadastrar um produto", done: (setup[2].count ?? 0) > 0, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
+    // shortcut: simulations are not stored, so a sent request (which always shows the plan) counts as the first one; store a flag if this must be exact.
+    { key: "simulacao", label: "Fazer a primeira simulação", done: sentRequests, href: "/loja/simulador", guide: "simular-parcelas", hint: "Mostre ao cliente a entrada e as parcelas antes de pedir os documentos." },
+    { key: "solicitacao", label: "Enviar a primeira solicitação", done: sentRequests, href: "/loja/solicitacoes/nova", guide: "nova-solicitacao", hint: "Preencha a ficha com o cliente e anexe os documentos." },
   ] : [];
-  // The card leaves once the essentials are done (the team and the link are optional).
-  const showSetup = setupSteps.some((step) => ["dados", "solicitacao", "venda"].includes(step.key) && !step.done);
+  // New store (no sale yet): the checklist leads the page until every step is done.
+  const setupDone = setupSteps.filter((step) => step.done).length;
+  const showSetup = !completed.error && (completed.count ?? 0) === 0 && setupDone < setupSteps.length;
+  const nextSetup = setupSteps.find((step) => !step.done);
   const consultedAt = new Date().toISOString();
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date(consultedAt)));
   const greeting = `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${firstName ? `, ${firstName}` : ""}`;
@@ -190,7 +195,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const summaryUnavailable = Boolean(summaryError || !summary);
   const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError);
   const goalTarget = Number(storeGoal?.target_cents ?? 0);
-  const goalProgress = goalTarget > 0 ? Math.max(0, Math.min(100, Math.round(Number(storeGoal?.done_cents ?? 0) / goalTarget * 100))) : 0;
+  const goalDone = Math.max(0, Number(storeGoal?.done_cents ?? 0));
+  const goalProgress = goalTarget > 0 ? Math.min(100, Math.round(goalDone / goalTarget * 100)) : 0;
+  // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
+  const shortcutKeys = [...(canSell ? ["nova"] : []), "simulador", ...(canSell ? ["consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -221,14 +229,32 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-home store-bento ob-page">
     <header className="ob-hello">
       <div><p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p><h1>{greeting}</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link>{canSell && <Link className="ob-btn" href="/loja/consulta"><Search size={16} aria-hidden /> Consultar CPF</Link>}</div>
+      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.filter((key) => key !== "nova").slice(0, 4)} />
     </header>
+
+    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
+      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
+      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
+      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
+    </section>}
+
+    {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
+      <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>
+      <span className="bento-start-bar" role="progressbar" aria-valuemin={0} aria-valuemax={setupSteps.length} aria-valuenow={setupDone} aria-label="Primeiros passos concluídos"><span className="om-grow" style={{ width: `${setupDone / setupSteps.length * 100}%` }} /></span>
+      <ol className="bento-start-list">{setupSteps.map((step) => <li key={step.key} className={step.done ? "is-done" : step === nextSetup ? "is-next" : undefined}>
+        {step.done ? <CheckCircle2 size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
+        <span>{step.done ? step.label : <Link href={step.href}>{step.label}</Link>}<span className="screen-reader-only">{step.done ? ", feito" : ", pendente"}</span></span>
+        <Link className="ob-chip" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={16} aria-hidden /> Guia</Link>
+      </li>)}</ol>
+    </section>}
 
     <div className="bento-attention">
       {(summaryUnavailable || inReview.error || (seesMoney && payoutSummary.error) || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
       <QueuePauseNotice client={client} />
-      {notices.filter((notice) => notice && ["setup", "fees", "forms"].includes(String(notice.key)))}
+      {notices.filter((notice) => notice && notice.key === "setup")}
+      {/* Fee and online-form strips share one row on desktop and stack on phones. */}
+      {notices.some((notice) => notice && ["fees", "forms"].includes(String(notice.key))) && <div className="bento-strips">{notices.filter((notice) => notice && ["fees", "forms"].includes(String(notice.key)))}</div>}
       {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     </div>
 
@@ -289,9 +315,9 @@ ${formatCents(row.value)}`}>
       </Link>}
 
       <section className="ob-card bento-recent" aria-labelledby="store-recent-applications">
-        <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={14} aria-hidden /></Link></div>
+        <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
-        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={15} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
+        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
         {recent.rows.length > 0 && <table className="data-table bento-table">
           <caption className="screen-reader-only">Até 8 solicitações mais recentes, conforme seu perfil</caption>
           <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
@@ -320,12 +346,10 @@ ${formatCents(row.value)}`}>
         <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
         {todos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
         {todos.length > 0 && <StorePriorityList items={todos} />}
-        {showSetup && <details className="bento-fold"><summary>Primeiros passos da loja <span>{setupSteps.filter((step) => step.done).length}/{setupSteps.length}</span></summary><NextStepCard steps={setupSteps} /></details>}
       </section>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
         <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2></div>
-        {storeGoal && membership.role === "store_admin" && <Link href="/loja/desempenho" className="bento-row"><span>Meta do mês <small>{formatCents(Number(storeGoal.done_cents))} de {formatCents(goalTarget)}{goalTarget > 0 ? ` · ${goalProgress}%` : " · meta sem valor definido"}</small></span><span className="progress-line"><span className="om-grow" style={{ width: `${goalProgress}%` }} /></span></Link>}
         {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
         <details className="bento-fold"><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>

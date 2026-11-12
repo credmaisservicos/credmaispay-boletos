@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ReceiptText, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Camera, CheckCircle2, Clock3, FileText, LoaderCircle, ReceiptText, ShieldCheck, UploadCloud } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays, monthBefore } from "@/lib/ui/dates";
@@ -104,6 +104,8 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
   const leaving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
+  // Per-file state while sending (the storage client gives no byte progress): queued, sending, sent.
+  const [sendState, setSendState] = useState<Record<string, SendState>>({});
   const [message, setMessage] = useState("");
   const [activeStep, setActiveStep] = useState(initialRequestKey && requestedDocuments.length ? 2 : 0);
   const [reviewReady, setReviewReady] = useState(false);
@@ -448,6 +450,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
 
     const uploadedPaths: string[] = [];
     const documents: ManifestDocument[] = [];
+    setSendState(Object.fromEntries(files.filter((entry) => entry.file).map((entry) => [entry.key, "fila" as const])));
     try {
       for (const [index, entry] of files.entries()) {
         if (!entry.file && entry.phone) {
@@ -459,6 +462,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         entry.file = await compressImage(entry.file);
         const path = `${draft.storeId}/${draft.applicationId}/${crypto.randomUUID()}.${fileExtension(entry.file.type)}`;
         setProgress(`Enviando documento ${index + 1} de ${files.length}…`);
+        setSendState((current) => ({ ...current, [entry.key]: "enviando" }));
         const { error } = await client.storage.from(bucket).upload(path, entry.file, {
           cacheControl: "0",
           contentType: entry.file.type,
@@ -466,6 +470,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         });
         if (error) throw new Error("Não foi possível enviar um dos documentos. Confira a conexão e tente novamente.");
         uploadedPaths.push(path);
+        setSendState((current) => ({ ...current, [entry.key]: "enviado" }));
         documents.push({
           document_type: entry.type,
           file_name: entry.file.name,
@@ -490,6 +495,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         return;
       }
       if (uploadedPaths.length) await client.storage.from(bucket).remove(uploadedPaths);
+      setSendState({});
       fail(error instanceof Error ? error.message : "Falha ao enviar os documentos. Tente novamente.");
     } finally {
       setProgress("");
@@ -643,19 +649,19 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
         <DocumentChecklist items={documentItems} />
-        {prescription && <div className="documents-form-grid"><FileField name="prescription" label="Receita dos óculos (se for de grau)" hint="Opcional. PDF ou foto da receita, para a ótica e a CredMaisPay conferirem o pedido." phone={false} highlight={false} onPick={onPick} /></div>}
+        {prescription && <div className="documents-form-grid"><FileField name="prescription" label="Receita dos óculos (se for de grau)" hint="Opcional. PDF ou foto da receita, para a ótica e a CredMaisPay conferirem o pedido." phone={false} highlight={false} onPick={onPick} sending={sendState} /></div>}
         <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
-          {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} />}
-          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} />}
+          {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} sending={sendState} />}
+          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} sending={sendState} />}
           {showDoc("bank_statement") && <div className="form-microcopy" style={{ gridColumn: "1 / -1" }}>
             <p>Extratos dos últimos 3 meses ({[1, 2, 3].map((number) => monthLabel(monthBefore(today, number))).join(", ")}). Se um único PDF tiver os 3 meses, anexe o mesmo arquivo nos três campos.</p>
             <details><summary className="cursor-pointer font-semibold disclosure-button">Mudar os meses</summary><div className="inline-actions mt-2">
               {[1, 2, 3].map((number) => <label key={number}>Extrato {number} <input className="month-input" aria-label={`Mês do extrato bancário ${number}`} type="month" name={`bank_month_${number}`} defaultValue={monthBefore(today, number)} max={monthBefore(today, 0)} required /></label>)}
             </div></details>
           </div>}
-          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} onPick={onPick} />)}
-          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} onPick={onPick} />}
-          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} />}
+          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} onPick={onPick} sending={sendState} />)}
+          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} onPick={onPick} sending={sendState} />}
+          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} sending={sendState} />}
         </div></details>
       </section>
       <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => reviewReady ? openStep(3) : formRef.current?.requestSubmit()}>Revisar solicitação <ArrowRight size={16} /></button></div>
@@ -679,8 +685,8 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     {message && <div className="form-error" role="alert" ref={errorRef}>{message}</div>}
     <div className="form-submit-row">
       {busy
-        ? <button type="button" className="button-secondary" disabled><ArrowLeft size={15} /> Sair</button>
-        : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={15} /> Sair</Link>}
+        ? <button type="button" className="button-secondary" disabled><ArrowLeft size={16} /> Sair</button>
+        : <Link href="/loja/solicitacoes" className="button-secondary"><ArrowLeft size={16} /> Sair</Link>}
       <div className="submit-action">
         {progress && <span className="upload-progress" role="status"><LoaderCircle size={14} className="spin" />{progress}</span>}
         {/* One primary action on screen: each step has its own "Continuar"; sending appears on the review step. */}
@@ -711,7 +717,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
           <li><CheckCircle2 size={15} aria-hidden /> Celular com DDD e e-mail do cliente</li>
         </ul>
         <p className="ob-quiet">Fotos nítidas, sem reflexo e com as quatro bordas aparecendo evitam pedido de documento. Pelo QR, o cliente fotografa tudo no celular dele.</p>
-        <Link className="ob-btn lv-wizard-guide" href="/loja/tutorial/nova-solicitacao" target="_blank" rel="noreferrer"><FileText size={15} aria-hidden /> Guia passo a passo <span className="screen-reader-only">(abre em nova aba)</span></Link>
+        <Link className="ob-btn lv-wizard-guide" href="/loja/tutorial/nova-solicitacao" target="_blank" rel="noreferrer"><FileText size={16} aria-hidden /> Guia passo a passo <span className="screen-reader-only">(abre em nova aba)</span></Link>
       </section>
     </aside>
     </div>
@@ -757,7 +763,10 @@ function FieldCheck({ id, error, ok, hint }: { id: string; error?: string; ok: s
 /** "outubro de 2026" for a YYYY-MM month (UTC, so server and browser render the same text). */
 const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
-function FileField({ name, label, required = false, hint, phone = false, highlight = false, onPick }: {
+type SendState = "fila" | "enviando" | "enviado";
+const SEND_LABELS: Record<SendState, string> = { fila: "Na fila para envio", enviando: "Enviando…", enviado: "Enviado" };
+
+function FileField({ name, label, required = false, hint, phone = false, highlight = false, onPick, sending = {} }: {
   name: string;
   label: string;
   required?: boolean;
@@ -768,17 +777,21 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
   highlight?: boolean;
   /** Tells the checklist whether this slot has a valid file and any photo warning. */
   onPick?: (name: string, has: boolean, warning: string, invalid?: boolean) => void;
+  /** Send state of every slot during submission, by field name. */
+  sending?: Record<string, SendState>;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
   const [quality, setQuality] = useState("");
 
   function onChange(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const selected = input.files?.[0];
-    if (!selected) { setFile(null); setError(""); input.setCustomValidity(""); onPick?.(name, false, ""); return; }
+    const field = event.currentTarget;
+    const selected = field.files?.[0];
+    if (!selected) { setFile(null); setError(""); field.setCustomValidity(""); onPick?.(name, false, ""); return; }
     const problem = !allowedTypes.includes(selected.type) ? "Use PDF, JPG ou PNG." : selected.size > maxFileSize ? "O arquivo passa de 20 MB." : "";
-    input.setCustomValidity(problem);
+    field.setCustomValidity(problem);
     setError(problem);
     setFile(problem ? null : { name: selected.name, size: selected.size });
     setQuality("");
@@ -786,12 +799,31 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
     if (!problem && selected.type.startsWith("image/")) void photoQualityWarning(selected).then((warning) => { setQuality(warning); onPick?.(name, true, warning); });
   }
 
-  return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""}`}>
+  // Dropped file or camera photo: put it in the named input and let its change handler validate it, as a picked file.
+  function takeFile(files: FileList | null | undefined) {
+    const picked = files?.[0];
+    if (!picked || !input.current) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(picked);
+    input.current.files = transfer.files;
+    input.current.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  const onDrop = (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); setDragging(false); takeFile(event.dataTransfer.files); };
+  const state = file ? sending[name] : undefined;
+
+  return <div className={`document-upload ${file || phone ? "has-file" : ""} ${error ? "has-error" : ""} ${highlight ? "is-requested" : ""} ${dragging ? "is-dragging" : ""}`}
+    onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
     <label className="upload-label" htmlFor={name}>{label}<span>{highlight ? "Pedido pela análise. " : ""}{phone && !file ? "Recebido pelo celular (pode trocar aqui)." : required ? "Obrigatório." : hint ?? "Opcional."}</span></label>
-    <input id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
+    <div className="upload-drop">
+      <UploadCloud size={18} aria-hidden />
+      <span className="upload-drop-text">Arraste o arquivo aqui ou escolha</span>
+      <input ref={input} id={name} name={name} type="file" accept="application/pdf,image/jpeg,image/png" required={required} onChange={onChange} aria-describedby={`${name}-status`} />
+      {/* Phones: opens the rear camera straight away; the photo goes into the field above. */}
+      <label className="button-secondary upload-camera"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/jpeg,image/png" capture="environment" className="sr-only" onChange={(event) => { takeFile(event.currentTarget.files); event.currentTarget.value = ""; }} /></label>
+    </div>
     <span id={`${name}-status`} className="upload-status" aria-live="polite">
       {quality && <small className="field-warning">{quality}</small>}
-      {error ? error : file ? <><CheckCircle2 size={13} /> <FileText size={13} /> {file.name} · {formatBytes(file.size)}</> : null}
+      {error ? error : file ? <>{state === "enviando" ? <LoaderCircle size={13} className="spin" aria-hidden /> : state === "fila" ? <Clock3 size={13} aria-hidden /> : <CheckCircle2 size={13} aria-hidden />} <FileText size={13} aria-hidden /> {file.name} · {formatBytes(file.size)}{state ? ` · ${SEND_LABELS[state]}` : ""}</> : null}
     </span>
   </div>;
 }

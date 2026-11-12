@@ -47,3 +47,7 @@ html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; 
 .pk-low i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pk-pulse 1.6s ease-in-out infinite; }
 @keyframes pk-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 @media (prefers-reduced-motion: reduce) { .pk-low i { animation: none; } }
+/* Quick stock edit: quantity field between minus and plus, current stock beside. */
+.pk-stepper .pk-qty { width: 52px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pk-stepper .pk-qty:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
+.pk-stock-now { padding-right: 12px; color: var(--muted); font-size: 12px; white-space: nowrap; }

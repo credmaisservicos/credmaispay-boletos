@@ -18,7 +18,7 @@ const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "
  * customer; an operator passes every customer record of the same CPF). Collection contacts are
  * read only for operators (RLS hides them from stores anyway).
  */
-export async function CustomerFile({ client, customerIds, area, storeNames }: { client: SupabaseClient; customerIds: string[]; area: "store" | "operator"; storeNames?: Map<string, string> }) {
+export async function CustomerFile({ client, customerIds, area, storeNames, section }: { client: SupabaseClient; customerIds: string[]; area: "store" | "operator"; storeNames?: Map<string, string>; /** Store file tabs: only that part, in one column. Omitted renders the whole file (operator). */ section?: "resumo" | "compras" | "historico" }) {
   const today = todayInBrazil();
   const prefix = area === "operator" ? "/operador" : "/loja";
   const { data: apps } = await selectByIds<App>(client, "applications", "id, store_id, protocol, status, proposed_sale_amount_cents, sale_description, created_at", customerIds, "customer_id");
@@ -61,8 +61,7 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
   // Store file: one money strip with a proportional bar (paid, still to fall due, overdue).
   const upcomingCents = openCents - overdueCents, barBase = Math.max(1, paidCents + openCents);
   const share = (cents: number) => `${Math.round(cents / barBase * 1000) / 10}%`;
-  return <>
-    {area === "store" ? <section className="ob-card cf-money" aria-label="Financeiro do cliente">
+  const moneyPart = area === "store" ? <section className="ob-card cf-money" aria-label="Financeiro do cliente">
       <dl className="cf-money-row">
         <div><dt>Comprado</dt><dd>{formatCents(boughtCents)}</dd><small>{activeSales.length} compra(s) ativa(s) · {apps.length} solicitação(ões)</small></div>
         <div><dt><i className="is-paid" aria-hidden /> Pago</dt><dd>{formatCents(paidCents)}</dd><small>{paid.length} parcela(s) + entradas</small></div>
@@ -78,11 +77,8 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
       <Metric label="Pago" value={formatCents(paidCents)} note={`${paid.length} parcela(s) + entradas`} icon={<CheckCircle2 size={16} />} />
       <Metric label="Em aberto" value={formatCents(openCents)} note={next ? `próxima: ${formatDay(next.due_on)} · ${formatCents(Number(next.amount_cents))}` : "nenhuma a vencer"} icon={<CalendarClock size={16} />} />
       <Metric label="Vencido" value={formatCents(overdueCents)} note={overdue.length ? `${overdue.length} parcela(s) · maior atraso ${worstLate} dia(s)` : "nada vencido"} icon={<AlertTriangle size={16} />} accent={overdue.length > 0} />
-    </section>}
-
-    <div className="detail-main">
-      <div className="min-w-0">
-        <section className="detail-card">
+    </section>;
+  const behaviourPart = <section className="detail-card">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2><Wallet size={15} className="mr-1 inline" />Comportamento de pagamento</h2><span className={`status-pill ${situation.tone}`}>{situation.label}</span></div>
           <div className="detail-data-grid mt-3">
             <Data label="Pontualidade" value={punctuality === null ? "Sem pagamentos ainda" : `${punctuality}% pagas em dia (${onTime} de ${paid.length})`} />
@@ -90,8 +86,8 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
             <Data label="Aprovações" value={decided.length ? `${decided.filter((row) => row.action === "approved").length} de ${decided.length} decisões` : "—"} />
             <Data label="Cliente desde" value={apps.length ? formatDay(localDay([...apps].sort((a, b) => a.created_at.localeCompare(b.created_at))[0].created_at)) : "—"} />
           </div>
-        </section>
-
+        </section>;
+  const purchasesPart = <>
         <section className="detail-card">
           <h2><ReceiptText size={15} className="mr-1 inline" />Compras e parcelas</h2><p>{sales.length ? "Cada compra com a situação das parcelas hoje." : "Nenhuma compra concluída."}</p>
           {sales.length > 0 && <div className="overflow-x-auto"><table className="data-table customer-sales-table md:min-w-[720px]">
@@ -127,14 +123,29 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
             <small>{formatDateTime(app.created_at)}</small><span><ApplicationStatus status={saleByApp.has(app.id) && app.status === "sale_completed" ? "sale_completed" : app.status} /></span>
           </li>)}</ol>
         </section>
-      </div>
-
-      <aside className="side-stack">
-        <section className="detail-card">
+  </>;
+  const historyPart = <section className="detail-card">
           <h2>Histórico</h2><p>Solicitações, decisões, pagamentos{area === "operator" ? " e contatos de cobrança" : ""}, do mais recente ao mais antigo.</p>
           {timeline.length === 0 ? <p className="text-xs text-muted">Nenhum evento ainda.</p>
             : <ol className="timeline">{timeline.map((item, index) => <li key={`${item.at}-${index}`}><strong>{item.title}</strong><small>{formatDateTime(item.at)}</small>{item.detail && <span><Link className="table-link" href={item.href}>{item.detail}</Link></span>}</li>)}</ol>}
-        </section>
+        </section>;
+  if (section) return <div className="cf-tab-stack">
+    {section === "resumo" && <>{moneyPart}{behaviourPart}</>}
+    {section === "compras" && purchasesPart}
+    {section === "historico" && historyPart}
+  </div>;
+  return <>
+    {moneyPart}
+
+    <div className="detail-main">
+      <div className="min-w-0">
+        {behaviourPart}
+
+        {purchasesPart}
+      </div>
+
+      <aside className="side-stack">
+        {historyPart}
       </aside>
     </div>
   </>;

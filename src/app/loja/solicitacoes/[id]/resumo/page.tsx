@@ -2,7 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CheckCircle2, MessageCircle, Printer } from "lucide-react";
+import { Suspense } from "react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
+import { CarnetPreview } from "@/components/billing/carnet-preview";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
@@ -37,7 +39,7 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
 
   return <div className="page-content ob-page lv-page">
     <div className="ob-hello om-rise no-print"><div><p>Venda {application.protocol}</p><h1>Resumo e recibo</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={15} aria-hidden /> Voltar</Link>{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={15} aria-hidden /> Enviar no WhatsApp</a>}<PrintCarnetButton label="Imprimir ou salvar em PDF" /></div></div>
+      <div className="ob-acts"><Link className="ob-btn" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={16} aria-hidden /> Voltar</Link>{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}<PrintCarnetButton label="Imprimir ou salvar em PDF" /></div></div>
     <ol className="lv-stepcards no-print" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
     <div className="lv-split lv-print-block">
     <article className="sale-summary">
@@ -78,8 +80,9 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
           <li><CheckCircle2 size={15} aria-hidden /> O carnê com os vencimentos</li>
           <li><CheckCircle2 size={15} aria-hidden /> O aviso: pagar só pelos boletos da CredMaisPay</li>
         </ul>
-        <div className="lv-side-links"><Link className="ob-chip" href={`/crediario/carnes/${sale.id}`}><Printer size={14} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
+        <div className="lv-side-links"><Link className="ob-chip" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
       </section>
+      {sale.status === "active" && <Suspense fallback={null}><CarnetPreview client={client} saleId={sale.id} /></Suspense>}
     </aside>
     </div>
   </div>;

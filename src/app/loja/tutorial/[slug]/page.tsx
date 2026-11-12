@@ -6,6 +6,7 @@ import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { TUTORIAL_ACCESS, TUTORIAL_GUIDES, findGuide, sectionOf, type TutorialAccess } from "@/lib/store/tutorial";
 import { TutorialIndex } from "../tutorial-index";
+import { GuideReadButton } from "../guide-progress";
 
 /** One tutorial guide: numbered steps, attention notes, buttons to the real screens, previous/next and related guides. */
 export default async function StoreTutorialGuidePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -29,7 +30,7 @@ export default async function StoreTutorialGuidePage({ params }: { params: Promi
           <ol className="tu-crumbs" aria-label="Você está em"><li><Link href="/loja/tutorial">Tutorial</Link></li>{section && <li><Link href={`/loja/tutorial#${section.id}`}>{section.title}</Link></li>}</ol>
           <h1 id="tu-guia-titulo" className="ob-dark-title">{guide.title}</h1>
           <p className="tu-lead">{guide.summary}</p>
-          <div className="ob-chips"><span className="ob-chip">Quem pode: {TUTORIAL_ACCESS[guide.access]}</span>{!can(guide.access) && <span className="ob-chip">Seu acesso não inclui esta tarefa</span>}</div>
+          <div className="ob-chips"><span className="ob-chip">Quem pode: {TUTORIAL_ACCESS[guide.access]}</span>{!can(guide.access) && <span className="ob-chip">Seu acesso não inclui esta tarefa</span>}<GuideReadButton slug={guide.slug} /></div>
         </header>
         <div className="tu-guide-grid">
           <section className="ob-card" aria-labelledby="tu-passos"><h2 id="tu-passos">Passo a passo</h2>

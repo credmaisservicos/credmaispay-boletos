@@ -107,7 +107,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       </ol>
       <div className="lv-next-row">
         <span className="ob-quiet">Gostou? Abra a solicitação já preenchida com estes valores.</span>
-        {shown ? <Link className="ob-btn is-dark" href={prefill(shown.count)}><span className="ob-btn-icon"><ArrowRight size={14} aria-hidden /></span> Nova solicitação em {shown.count}x</Link> : <Link className="ob-btn" href="/loja/solicitacoes/nova">Nova solicitação</Link>}
+        {shown ? <Link className="ob-btn is-dark" href={prefill(shown.count)}><span className="ob-btn-icon"><ArrowRight size={16} aria-hidden /></span> Nova solicitação em {shown.count}x</Link> : <Link className="ob-btn" href="/loja/solicitacoes/nova">Nova solicitação</Link>}
         <Link className="ob-chip" href="/loja/tutorial/simular-parcelas">Guia: simular parcelas</Link>
       </div>
     </section>

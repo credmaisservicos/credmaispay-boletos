@@ -15,6 +15,7 @@ import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
+import { PullRefresh } from "@/components/store/pull-refresh";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { isNicheKey, NICHES, productPhotoUrl } from "@/lib/store/niches";
@@ -101,6 +102,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
+    <PullRefresh />
     <StoreToast message={params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
     {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
@@ -172,10 +174,12 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
             <a className="icon-action" href={share} target="_blank" rel="noreferrer" aria-label={`Enviar ${product.name} com a parcela no WhatsApp`} title="Enviar no WhatsApp"><MessageCircle size={17} aria-hidden /></a>
           </>}
           {quick && <form action={adjustStock} className="pk-stepper" aria-label={`Estoque de ${product.name}`}>
-            <input type="hidden" name="item" value={product.id} /><input type="hidden" name="back" value="lista" /><input type="hidden" name="quantity" value="1" />
-            <button type="submit" name="reason" value="ajuste_menos" aria-label={`Tirar 1 do estoque de ${product.name}`} title="Tirar 1 do estoque" disabled={product.stock <= 0}><Minus size={16} aria-hidden /></button>
-            <span aria-hidden>{product.stock}</span>
-            <button type="submit" name="reason" value="entrada" aria-label={`Somar 1 ao estoque de ${product.name}`} title="Somar 1 ao estoque"><Plus size={16} aria-hidden /></button>
+            <input type="hidden" name="item" value={product.id} /><input type="hidden" name="back" value="lista" />
+            {/* Quick edit on the card: type how many and tap minus (adjustment) or plus (entry); the stock page keeps loss, return and notes. */}
+            <button type="submit" name="reason" value="ajuste_menos" aria-label={`Tirar a quantidade do estoque de ${product.name} (hoje ${product.stock})`} title="Tirar do estoque" disabled={product.stock <= 0}><Minus size={16} aria-hidden /></button>
+            <input className="pk-qty" name="quantity" type="number" inputMode="numeric" min={1} max={100000} step={1} defaultValue={1} required aria-label={`Quantidade a mover no estoque de ${product.name}`} />
+            <button type="submit" name="reason" value="entrada" aria-label={`Somar a quantidade ao estoque de ${product.name} (hoje ${product.stock})`} title="Somar ao estoque"><Plus size={16} aria-hidden /></button>
+            <small className="pk-stock-now" aria-hidden>{product.stock} {unitShort(product.unit)}</small>
           </form>}
           {(canEdit || (canStock && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
             {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}

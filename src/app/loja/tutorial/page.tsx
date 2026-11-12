@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
 import { START_HERE, TUTORIAL_SECTIONS, findGuide, guideForPath, guideMatches } from "@/lib/store/tutorial";
 import { TutorialIndex } from "./tutorial-index";
+import { GuideReadMark, SectionProgress } from "./guide-progress";
 
 /** Store tutorial: documentation of every store screen, static content from src/lib/store/tutorial.ts. */
 export default async function StoreTutorialPage({ searchParams }: { searchParams: Promise<{ q?: string; tela?: string }> }) {
@@ -40,7 +41,8 @@ export default async function StoreTutorialPage({ searchParams }: { searchParams
         {term && found === 0 && <section className="ob-card tu-empty" aria-label="Sem resultados"><p>Tente outra palavra, veja as seções ao lado ou <Link href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p></section>}
         <div className="tu-sections">{sections.map(section => <section key={section.id} id={section.id} className="ob-card tu-section" aria-labelledby={`${section.id}-titulo`}>
           <div className="ob-head"><div><h2 id={`${section.id}-titulo`}>{section.title}</h2><p>{section.summary}</p></div></div>
-          <ul className="tu-guides">{section.guides.map(guide => <li key={guide.slug}><Link href={`/loja/tutorial/${guide.slug}`}><strong>{guide.title}</strong><small>{guide.summary}</small></Link></li>)}</ul>
+          {!term && <SectionProgress slugs={section.guides.map(guide => guide.slug)} />}
+          <ul className="tu-guides">{section.guides.map(guide => <li key={guide.slug}><Link href={`/loja/tutorial/${guide.slug}`}><strong>{guide.title}<GuideReadMark slug={guide.slug} /></strong><small>{guide.summary}</small></Link></li>)}</ul>
         </section>)}</div>
       </div>
     </div>

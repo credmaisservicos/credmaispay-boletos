@@ -20,3 +20,14 @@
 .cx-page .store-result-summary { margin: 0; }
 @media (max-width: 1000px) { .cx-desk { grid-template-columns: minmax(0, 1fr); } }
 @media print { .cx-desk { display: block; } .cx-track { display: none; } }
+/* "Fechar o dia": the slip prints alone, with lines to sign. */
+.cx-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.cx-close button { min-height: 44px; }
+.cx-close small { flex: 1 1 200px; color: var(--muted); font-size: 12px; }
+.cx-sign { display: none; }
+@media print {
+  .cx-page :is(.cx-total, .cx-side, .page-footnote, .cx-picker, .info-banner) { display: none !important; }
+  .cx-slip { max-width: none; border-color: #000; }
+  .cx-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px; }
+  .cx-sign span { padding-top: 6px; border-top: 1px solid #000; font-size: 12px; }
+}

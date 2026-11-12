@@ -3,7 +3,11 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
 import "./repasses.css";
-import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, Landmark, Search } from "lucide-react";
+import { ActionMenu } from "@/components/action-menu";
+import { PayoutSteps } from "@/components/store/payout-steps";
+import { PullRefresh } from "@/components/store/pull-refresh";
+import "@/components/store/store-extras.css";
 import { ErrorNote } from "@/components/ui";
 import { MoneyHint } from "@/components/store/money-hint";
 import { EmptyGuide } from "@/components/store/empty-guide";
@@ -12,22 +16,32 @@ import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilt
 import { requireStoreCan } from "@/lib/store/context";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
 
-export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string }> }) {
+export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string; mes?: string }> }) {
   const { client, storeId } = await requireStoreCan("financeiro");
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = queryText(params.q);
   // Quick periods for the most common questions ("quanto recebi este mês?") and the last-7-days chart.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  // Calendar month (?mes=AAAA-MM, current month by default): received on the day it landed, expected on approval + 24 h.
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.mes ?? "") && params.mes! <= today.slice(0, 7) ? params.mes! : today.slice(0, 7);
+  const shiftMonth = (value: string, step: number) => { const [year, monthIndex] = value.split("-").map(Number); return new Date(Date.UTC(year, monthIndex - 1 + step, 1)).toISOString().slice(0, 7); };
+  const monthFrom = new Date(`${month}-01T00:00:00-03:00`).toISOString(), monthTo = new Date(`${shiftMonth(month, 1)}-01T00:00:00-03:00`).toISOString();
   const weekDays = Array.from({ length: 7 }, (_, index) => new Date(Date.parse(`${today}T12:00:00Z`) - (6 - index) * 86_400_000).toISOString().slice(0, 10));
-  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: weekRows, error: weekError }] = await Promise.all([
+  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: weekRows, error: weekError }, { data: landedRows, error: landedError }, { data: openRows, error: openError }] = await Promise.all([
     client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
     client.rpc("payout_summary", { p_store_id: storeId }),
     loadStorePayoutPage(client, filters, storeListPage(params.pagina), rawQuery),
     // shortcut: a week of payouts comes as rows (capped at 1000); move to an RPC if a store generates more per week.
     client.from("store_payouts").select("amount_cents, created_at").eq("store_id", storeId).neq("status", "cancelled").gte("created_at", new Date(`${weekDays[0]}T00:00:00-03:00`).toISOString()).limit(1000),
+    // shortcut: a month of completed payouts and the open ones come as rows (capped at 1000); move to an RPC if a store passes that.
+    client.from("store_payouts").select("amount_cents, completed_at").eq("store_id", storeId).eq("status", "completed").gte("completed_at", monthFrom).lt("completed_at", monthTo).limit(1000),
+    client.from("store_payouts").select("amount_cents, created_at, approved_at").eq("store_id", storeId).in("status", ["pending", "processing"]).limit(1000),
   ]);
   const { rows: payouts, count: resultCount, page } = payoutPage;
+  // The page RPC does not return the approval time; read it for the rows on screen (same RLS).
+  const { data: approvals } = payouts.length ? await client.from("store_payouts").select("id, approved_at").in("id", payouts.map((row) => row.id)) : { data: [] };
+  const approvedAt = new Map((approvals ?? []).map((row) => [String(row.id), row.approved_at as string | null]));
   const error = Boolean(payoutPage.error), customerError = error;
   const exportSearch = new URLSearchParams();
   if (filters.status.key !== "todos") exportSearch.set("filtro", filters.status.key);
@@ -64,9 +78,22 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const weekPeak = Math.max(1, ...week.map((row) => row.cents));
   const weekday = (day: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
   const topCustomer = Math.max(1, ...perCustomer.map((row) => row.cents));
+  const calendarError = Boolean(landedError || openError);
+  const landed = new Map<string, number>(), expected = new Map<string, number>();
+  for (const row of landedRows ?? []) if (row.completed_at) landed.set(localDay(row.completed_at), (landed.get(localDay(row.completed_at)) ?? 0) + Number(row.amount_cents));
+  // Expected day: approval (or creation) + 24 h; an overdue estimate shows on today.
+  for (const row of openRows ?? []) { const day = localDay(new Date(Date.parse(row.approved_at ?? row.created_at) + 86_400_000).toISOString()); const shown = day < today ? today : day; if (shown.startsWith(month)) expected.set(shown, (expected.get(shown) ?? 0) + Number(row.amount_cents)); }
+  const firstWeekday = new Date(`${month}-01T12:00:00Z`).getUTCDay();
+  const monthDays = Array.from({ length: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate() }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
+  const calendarWeeks = Array.from({ length: Math.ceil((firstWeekday + monthDays.length) / 7) }, (_, week) => Array.from({ length: 7 }, (_, weekdayIndex) => monthDays[week * 7 + weekdayIndex - firstWeekday] ?? null));
+  const compact = (cents: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(cents / 100);
+  const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
+  const landedTotal = [...landed.values()].reduce((sum, cents) => sum + cents, 0), expectedTotal = [...expected.values()].reduce((sum, cents) => sum + cents, 0);
+  const calendarDays = monthDays.filter((day) => landed.has(day) || expected.has(day));
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
     <header className="ob-hello om-rise"><div><p>Financeiro · Antecipações</p><h1>Recebimentos</h1><p>Quanto a loja vai receber de cada venda, o que já caiu na conta e o extrato para a contabilidade.</p></div>
-      <div className="ob-acts"><a className="ob-btn" href="/loja/repasses/ofx"><Download size={15} aria-hidden /> Extrato OFX</a><a className="ob-btn is-dark" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><span className="ob-btn-icon"><Download size={14} aria-hidden /></span> Exportar CSV</a></div></header>
+      <div className="ob-acts"><ActionMenu label="Exportar" title="Exportar antecipações"><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> Planilha CSV (com os filtros aplicados)</a><a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> Extrato OFX (banco ou contabilidade)</a></ActionMenu></div></header>
+    <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
     <section className="rp-hero ob-card om-rise" aria-label="Resumo de todas as antecipações">
       <div className="rp-money"><div className="st-hint-row"><h2>{count(["pending", "processing"]) > 0 ? <span className="om-live" aria-hidden /> : <Clock3 size={14} aria-hidden />} Quanto vou receber</h2><MoneyHint term="Quanto vou receber">Antecipações em aprovação, liberadas ou sendo enviadas para a conta da loja. O valor já vem sem a comissão da CredMaisPay. As que estão em revisão ficam fora até a conferência.</MoneyHint></div><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
@@ -87,9 +114,23 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
       })}</ol>}
     </section>
 
+    <section className="ob-card rp-cal om-rise" aria-labelledby="rp-cal-title">
+      <div className="ob-head"><div><h2 id="rp-cal-title">Calendário de recebimentos</h2><p>{calendarError ? "Calendário indisponível. Tente novamente." : `${monthLabel}: ${formatCents(landedTotal)} na conta${expectedTotal ? ` · ${formatCents(expectedTotal)} previsto` : ""}. O previsto é a aprovação mais 24 horas; o que aguarda aprovação ainda não tem data.`}</p></div>
+        <nav className="rp-cal-nav" aria-label="Mês do calendário"><Link className="icon-action" href={link({ mes: shiftMonth(month, -1), pagina: "" })} aria-label="Mês anterior" scroll={false}><ChevronLeft size={17} aria-hidden /></Link>{month < today.slice(0, 7) && <Link className="icon-action" href={link({ mes: shiftMonth(month, 1), pagina: "" })} aria-label="Próximo mês" scroll={false}><ChevronRight size={17} aria-hidden /></Link>}</nav></div>
+      {!calendarError && <><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
+        <thead><tr>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <tbody>{calendarWeeks.map((week, index) => <tr key={index}>{week.map((day, cell) => day ? <td key={day} className={`${day === today ? "is-today" : ""}${landed.has(day) ? " has-landed" : ""}${expected.has(day) ? " has-expected" : ""}`}>
+          <span className="rp-cal-day">{Number(day.slice(8))}</span>
+          {landed.has(day) && <strong><span className="screen-reader-only">Na conta: </span>{compact(landed.get(day)!)}</strong>}
+          {expected.has(day) && <small><span className="screen-reader-only">Previsto: </span>{compact(expected.get(day)!)}</small>}
+        </td> : <td key={`empty-${cell}`} />)}</tr>)}</tbody></table>
+      <p className="rp-cal-key"><span><i className="is-landed" aria-hidden /> Na conta (R$)</span><span><i className="is-expected" aria-hidden /> Previsto (R$)</span></p>
+      {calendarDays.length > 0 ? <ul className="rp-cal-list">{calendarDays.map((day) => <li key={day}><span>{formatDay(day)}</span>{landed.has(day) && <strong>{formatCents(landed.get(day)!)} na conta</strong>}{expected.has(day) && <small>{formatCents(expected.get(day)!)} previsto</small>}</li>)}</ul> : <p className="ob-quiet">Nenhum valor caiu nem está previsto em {monthLabel}. Cada antecipação concluída aparece no dia em que chegou.</p>}</>}
+    </section>
+
     <div className="rp-body">
     <section className="ob-card rp-history om-rise">
-      <div className="ob-head"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : `${filterCount} antecipação(ões) no filtro · ${formatCents(filterCents)}`} · 50 por página</p></div></div>
+      <div className="ob-head"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} antecipação(ões) no filtro · <strong key={`${exportSearch}`} className="sv-swap">{formatCents(filterCents)}</strong></>} · 50 por página</p></div></div>
       <nav className="ob-chips" aria-label="Períodos">
         <Link className="ob-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="ob-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
@@ -124,7 +165,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
-          <p>Gerado em {formatDateTime(payout.created_at)}</p>
+          <PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />
           <details><summary className="disclosure-button">Detalhes da antecipação</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
@@ -146,7 +187,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}</td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} /></td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}</td>
           </tr>;

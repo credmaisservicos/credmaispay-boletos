@@ -17,10 +17,11 @@ import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
 const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Cônjuge", amigo: "Amigo(a)", trabalho: "Trabalho", vizinho: "Vizinho(a)", outro: "Outro" };
+const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contatos"], ["historico", "Histórico"]] as const;
 const NOTE_KINDS: Record<string, string> = { nota: "Nota", ligacao: "Ligação", whatsapp: "WhatsApp", visita: "Visita à loja", retorno: "Retornar contato" };
 
 /** Customer file for the store: registration, financial summary, purchases and history (this store only). */
-export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string }> }) {
+export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -41,6 +42,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const hasPhone = phone.length >= 10;
   // Ready message for the counter: opens the customer's chat with the text filled in; nothing is sent by the system.
   const greeting = `Olá, ${firstName}! Aqui é da ${storeName}. Tudo bem? Estou à disposição para o que precisar.`;
+  // Tabs live in the URL (?aba=) so they render on the server and survive reloads; after saving a note or reference the file reopens on Contatos.
+  const tab = TABS.some(([key]) => key === query.aba) ? query.aba! : query.nota || query.referencia || ["referencia", "nota", "nota-permissao"].includes(query.erro ?? "") ? "contatos" : "resumo";
   return <div className="page-content ob-page cf-page">
     <header className="ob-hello om-rise"><div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div></div>
       <div className="ob-acts">
@@ -52,6 +55,9 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
+    <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "resumo" ? `/loja/clientes/${customer.id}` : `/loja/clientes/${customer.id}?aba=${key}`} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
+    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
+    {tab === "resumo" && <>
     <section className="ob-card cf-contact" aria-labelledby="customer-contact">
       <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <><strong className="cf-contact-number">{maskPhone(phone)}</strong><p className="cf-contact-message"><MessageCircle size={14} aria-hidden /> “{greeting}”</p></> : <p className="ob-quiet">Sem celular válido no cadastro. Atualize pelo menu Ações para usar o WhatsApp e a ligação.</p>}</div>
       {hasPhone && <div className="cf-contact-acts">
@@ -70,9 +76,22 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Data label="CEP" value={customer.postal_code ? customer.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
       </div>
     </section>
-    <CustomerFile client={client} customerIds={[customer.id]} area="store" />
-    {query.erro && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : "Não foi possível salvar. Confira o texto."}</div>}
-    <div className="settings-columns mb-3">
+    <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
+    <section className="ob-card">
+        <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
+        {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
+        <ModalAction label="Editar etiquetas" title="Editar etiquetas e contato">
+        <form action={saveStoreCustomerTags} className="decision-form">
+          <input type="hidden" name="customer_id" value={customer.id} />
+          <div className="form-field"><label htmlFor="store-tags">Etiquetas (separe por vírgula)</label><input id="store-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} /></div>
+          <label className="cancel-confirm"><input type="checkbox" name="favorite" value="yes" defaultChecked={Boolean(tagRow?.favorite)} /> Cliente favorito</label>
+          <button className="button-secondary" type="submit">Salvar</button>
+        </form></ModalAction>
+    </section>
+    </>}
+    {tab === "compras" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="compras" />}
+    {tab === "historico" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="historico" />}
+    {tab === "contatos" && <>
       <section className="ob-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
         <ModalAction label="Escrever nota ou lembrete" title="Escrever nota ou lembrete">
@@ -98,18 +117,6 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
             <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></ModalAction>
           </div>}</li>)}</ol>
       </section>
-      <section className="ob-card">
-        <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
-        {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
-        <ModalAction label="Editar etiquetas" title="Editar etiquetas e contato">
-        <form action={saveStoreCustomerTags} className="decision-form">
-          <input type="hidden" name="customer_id" value={customer.id} />
-          <div className="form-field"><label htmlFor="store-tags">Etiquetas (separe por vírgula)</label><input id="store-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} /></div>
-          <label className="cancel-confirm"><input type="checkbox" name="favorite" value="yes" defaultChecked={Boolean(tagRow?.favorite)} /> Cliente favorito</label>
-          <button className="button-secondary" type="submit">Salvar</button>
-        </form></ModalAction>
-      </section>
-    </div>
     <section className="ob-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
@@ -122,6 +129,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <button className="button-secondary" type="submit">Adicionar</button>
       </form>}
     </section>
+    </>}
   </div>;
 }
 

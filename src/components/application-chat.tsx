@@ -14,8 +14,15 @@ export function ApplicationChat({ applicationId, messages, side, back, error, re
     <div className="form-panel-heading"><span className="form-step"><MessagesSquare size={15} /></span><div><h2>Conversa {side === "store" ? "com o analista" : "com a loja"}</h2><p>{side === "store" ? "Tire dúvidas sobre esta solicitação. O analista recebe na hora." : "A loja recebe na hora, com aviso no painel."}</p></div></div>
     {messages.length === 0 ? <p className="text-[12px] text-muted">Nenhuma mensagem ainda.</p> : <ol className="chat-list">
       {messages.map((message) => <li key={message.id} className={message.author_side === side ? "is-mine" : "is-theirs"}>
-        <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"} · {formatDateTime(message.created_at)}</span>
-        <p>{message.body}</p>
+        {/* Store panel: bubble with the sent time at its foot (the operator keeps author and time on top). */}
+        {side === "store" ? <>
+          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"}</span>
+          <p>{message.body}</p>
+          <time className="chat-time" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
+        </> : <>
+          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"} · {formatDateTime(message.created_at)}</span>
+          <p>{message.body}</p>
+        </>}
       </li>)}
     </ol>}
     {error && <p className="form-error" role="alert">Não foi possível enviar a mensagem.</p>}

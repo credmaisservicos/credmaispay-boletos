@@ -7,3 +7,7 @@
 .ci-result > div { display: grid; gap: 4px; }
 .ci-result small { color: var(--muted); font-size: 12px; }
 .ci-errors { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+/* Preview: a row with a problem gets a red edge and the wrong field underlined in red. */
+.ci-row-bad > td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+.ci-cell-bad { color: var(--bad); font-weight: 700; text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
+.ci-wrap .ob-head .ob-chip { min-height: 44px; }

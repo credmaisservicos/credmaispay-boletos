@@ -21,3 +21,13 @@
 .tg-sheet .price-tags { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 @media (max-width: 1000px) { .tg-split { grid-template-columns: minmax(0, 1fr); } .tg-form { position: static; } }
 @media print { .tg-split { display: block; } .tg-sheet { padding: 0; background: transparent; } }
+/* Label models: "Preço grande" puts the cash price on top; "Promoção" adds an ink ribbon. Kept on print. */
+.tg-layouts { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; border: 0; }
+.tg-layouts legend { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.tg-layouts .ob-chip { min-height: 44px; cursor: pointer; }
+.tg-layouts .ob-chip:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tg-layouts small { color: var(--muted); font-size: 12px; }
+.price-tag-badge { justify-self: start; padding: 2px 10px; border-radius: 999px; background: #000; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .04em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.price-poster .price-tag-badge { font-size: 28px; padding: 6px 22px; }
+.is-promo { border-top: 4px solid #000; }
+.is-avista .price-tag-value { color: #000; }

@@ -61,3 +61,11 @@
   .tu-index-mobile { display: none; }
   .tu-guide-grid { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); }
 }
+/* Read marks (this device only): chip on the guide, progress per section, check beside read guides. */
+.tu-read { min-height: 44px; }
+.tu-progress { display: flex; align-items: center; gap: 10px; }
+.tu-progress-track { flex: 1; height: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.tu-progress-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); transition: width .3s ease; }
+.tu-progress small { flex: none; color: var(--muted); font-size: 12px; }
+.tu-read-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%; background: var(--ink); color: var(--surface); vertical-align: -3px; }
+@media (prefers-reduced-motion: reduce) { .tu-progress-track i { transition: none; } }

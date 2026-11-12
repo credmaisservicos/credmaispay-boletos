@@ -22,7 +22,7 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
     <form action={action} className="cpf-lookup-form">
       <label className="screen-reader-only" htmlFor={compact ? "lookup-cpf-compact" : "lookup-cpf"}>CPF do cliente</label>
       <input id={compact ? "lookup-cpf-compact" : "lookup-cpf"} name="cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} readOnly={pending} onChange={(event) => setCpf(maskCpf(event.target.value))} maxLength={14} required />
-      <button className="button-primary" type="submit" disabled={pending || raw.length !== 11} aria-busy={pending}><Search size={14} aria-hidden /> {pending ? "Consultando…" : "Consultar CPF"}</button>
+      <button className="button-primary" type="submit" disabled={pending || raw.length !== 11} aria-busy={pending}><Search size={16} aria-hidden /> {pending ? "Consultando…" : "Consultar CPF"}</button>
       {cpf && <button className="button-secondary" type="button" disabled={pending} onClick={() => setCpf("")}>Limpar CPF</button>}
     </form>
     <p className="form-microcopy" aria-live="polite">{pending ? "Consultando o histórico. Aguarde…" : "Consulta ao histórico da CredMaisPay. Uma consulta paga aos birôs é uma ação separada."}</p>
@@ -46,7 +46,7 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
         {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{money(result.limit_cents)}</dd></div>}
       </dl>}
       <div className="inline-actions">
-        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={14} /> Nova solicitação</Link>
+        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?cpf=${result.cpf}`}><FilePlus2 size={16} /> Nova solicitação</Link>
         {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
         {!result.restricted && <Link className="button-secondary" href="/loja/simulador">Simular parcelas</Link>}
         <Link className="button-secondary" href={`/loja/consultas?documento=${result.cpf}`}>Consulta de crédito (SPC/Serasa)</Link>

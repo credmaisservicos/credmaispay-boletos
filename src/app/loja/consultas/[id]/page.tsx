@@ -34,7 +34,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
     <div className="ob-hello"><div><p>Consulta de crédito · {formatDateTime(row.created_at)}</p><h1>{row.document_type.toUpperCase()} {doc}</h1>
       <p>{row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/historico">Voltar ao histórico</Link>{customer && <Link className="ob-btn" href={`/loja/clientes/${customer.id}`}>Abrir cliente</Link>}{storeCan(membership, "vender") && storeCan(membership, "consultas") && <Link className="ob-btn" href="/loja/consultas">Nova consulta</Link>}
-        {row.status === "concluido" && row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={14} aria-hidden /> Baixar PDF</a>}</div>
+        {row.status === "concluido" && row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={16} aria-hidden /> Baixar PDF</a>}</div>
     </div>
     {namesError && <ErrorNote retry>Os nomes dos itens não puderam ser carregados. Os códigos originais estão sendo exibidos.</ErrorNote>}
     {query.erro === "limite" && <div className="form-error mb-4" role="alert">O birô está ocupado. Confira o custo e os estornos registrados no resumo antes de tentar uma nova consulta.</div>}
