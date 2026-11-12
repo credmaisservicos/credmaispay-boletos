@@ -1,24 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
 import { RotateCcw } from "lucide-react";
 
-export function PageSkeleton({ variant = "panel" }: { variant?: "panel" | "customer" }) {
-  if (variant === "customer") return <div className="capp-skeleton" aria-busy="true" aria-label="Carregando">
-    <span className="screen-reader-only" role="status" aria-live="polite">Carregando conteúdo</span>
-    <span className="skeleton h-40 w-full" />
-    {Array.from({ length: 3 }, (_, index) => <div key={index} className="capp-card"><span className="skeleton h-4 w-32" /><span className="skeleton h-7 w-40" /><span className="skeleton h-10 w-full" /></div>)}
-  </div>;
-  return <div className="page-content" aria-busy="true" aria-label="Carregando">
-    <span className="screen-reader-only" role="status" aria-live="polite">Carregando conteúdo</span>
-    <div className="page-heading"><div><span className="skeleton h-3 w-24" /><span className="skeleton mt-3 h-7 w-64" /></div></div>
-    <section className="metric-grid">
-      {Array.from({ length: 4 }, (_, index) => <div key={index} className="metric-card"><span className="skeleton h-3 w-28" /><span className="skeleton mt-4 h-6 w-16" /></div>)}
-    </section>
-    <section className="panel p-5">
-      {Array.from({ length: 5 }, (_, index) => <span key={index} className="skeleton mb-3 h-9 w-full" />)}
-    </section>
+/** Route loading screen: the logo mark breathing over a soft ring, shown only when loading takes a moment. */
+export function PageLoading() {
+  return <div className="brand-loading" aria-busy="true">
+    <span className="brand-loading-mark"><Image src="/brand/app-icon-192.png" alt="" width={72} height={72} priority /></span>
+    <span className="brand-loading-text" role="status" aria-live="polite">Carregando…</span>
   </div>;
 }
 

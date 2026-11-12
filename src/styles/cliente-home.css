@@ -82,8 +82,6 @@ html[data-theme="contrast"] .capp .capp-home-hero-cta { background: #ff0; color:
 
 
 /* Loading and error states. */
-.capp-skeleton { display: grid; gap: 14px; }
-.capp-skeleton > .skeleton { border-radius: 24px; }
 .capp-route-error { text-align: center; justify-items: center; }
 .capp-route-error h1 { margin: 0; font-size: var(--c-text-lg); }
 .capp-route-error .capp-button { width: 100%; }

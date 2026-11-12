@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/route-states";
+import { PageLoading } from "@/components/route-states";
 
 export default function StoreLoading() {
-  return <PageSkeleton />;
+  return <PageLoading />;
 }

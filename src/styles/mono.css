@@ -1848,3 +1848,14 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Route loading: logo mark with a breathing glow; fades in late so quick navigations never flash it. */
+.brand-loading { display: grid; min-height: 60vh; place-content: center; justify-items: center; gap: 16px; animation: brand-loading-in .3s ease .25s both; }
+.brand-loading-mark { position: relative; display: grid; place-items: center; width: 88px; height: 88px; }
+.brand-loading-mark::before { content: ""; position: absolute; inset: 0; border: 3px solid color-mix(in srgb, #1d6bff 22%, transparent); border-top-color: #1d6bff; border-radius: 50%; animation: brand-loading-spin 1s linear infinite; }
+.brand-loading-mark img { width: 64px; height: 64px; border-radius: 16px; animation: brand-loading-breathe 1.6s ease-in-out infinite; }
+.brand-loading-text { color: var(--muted, #6b6b6b); font-size: 14px; font-weight: 600; }
+@keyframes brand-loading-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes brand-loading-spin { to { transform: rotate(360deg); } }
+@keyframes brand-loading-breathe { 50% { transform: scale(.92); filter: drop-shadow(0 0 12px rgb(29 107 255 / 45%)); } }
+@media (prefers-reduced-motion: reduce) { .brand-loading, .brand-loading-mark::before, .brand-loading-mark img { animation: none; } .brand-loading-mark::before { border-color: color-mix(in srgb, #1d6bff 22%, transparent); } }
