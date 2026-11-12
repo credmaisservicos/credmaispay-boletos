@@ -13,8 +13,8 @@ export default async function OperatorHelpPage() {
     ] },
     { title: "Cobrança", items: [
       { q: "Rotina diária", a: "Comece em Cobrança > Hoje: a lista vem na ordem de prioridade (promessas quebradas, promessas para hoje, sem contato recente e maior atraso). Registre cada contato. Em Cobrança > Vencidas ficam todas as parcelas em atraso.", href: "/operador/cobranca-hoje", link: "Cobrança de hoje" },
-      { q: "Cliente quer renegociar", a: "Na tela da venda, “Renegociar parcelas (acordo)”. O repasse da loja é preservado." },
-      { q: "Pagamento fora do banco", a: "Use “Dar baixa manual” com a data e o valor recebido. O repasse da loja é gerado na hora." },
+      { q: "Cliente quer renegociar", a: "Na tela da venda, “Renegociar parcelas (acordo)”. A antecipação da loja não muda." },
+      { q: "Pagamento fora do banco", a: "Use “Dar baixa manual” com a data e o valor recebido. A antecipação da loja não muda; a baixa só quita a parcela." },
     ] },
     { title: "Lojas e repasses", items: [
       { q: "Repasse com falha", a: "Confira a conta de recebimento da loja e use “Reenviar todas as falhas”.", href: "/operador/repasses", link: "Repasses" },

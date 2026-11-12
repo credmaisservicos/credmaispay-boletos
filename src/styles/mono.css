@@ -1838,3 +1838,13 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
   html:root .store-shell .icon-action:has(.icon-action-label) { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: auto; height: auto; min-height: 56px; padding: 8px 10px; border-radius: 16px; font-size: 12px; font-weight: 600; }
   html:root .store-shell .icon-action-label { display: block; }
 }
+
+/* Apple HIG: body text near 17 pt on iPhone. The store screens were sized for desktop (12–14 px),
+   so on phones their content scales 15%; navigation and sheets keep their own sizes. */
+@media (max-width: 640px) {
+  html:root .store-shell #conteudo .page-content { zoom: 1.15; }
+}
+/* Reduce Motion: no entrance animations or transitions anywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

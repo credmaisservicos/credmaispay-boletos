@@ -56,7 +56,7 @@ const STATUS_HELP: Record<string, string> = {
   in_review: "Em análise: o operador CredMaisPay está conferindo os dados e os documentos.",
   needs_information: "Sua vez: o operador pediu um dado ou documento. Envie para a análise continuar.",
   approved: "Aprovada: conclua a venda com o cliente antes do fim da validade.",
-  sale_completed: "Venda concluída: a CredMaisPay cobra as parcelas e repassa à loja conforme o cliente paga.",
+  sale_completed: "Venda concluída: a CredMaisPay antecipa à loja o valor da venda menos a comissão e cobra as parcelas do cliente.",
   rejected: "Recusada pela análise da CredMaisPay. Você pode enviar uma nova proposta com outras condições.",
   cancelled: "Cancelada: a análise foi encerrada e a solicitação fica no histórico.",
 };

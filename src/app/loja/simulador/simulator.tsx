@@ -55,7 +55,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
         <div className="form-field"><label htmlFor="sim-frequency">Frequência</label><select id="sim-frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as PaymentFrequency)}>{PAYMENT_FREQUENCIES.map((item) => <option key={item} value={item}>{PAYMENT_FREQUENCY_LABELS[item]}</option>)}</select></div>
       </div>
       {!valid && <p className="form-error" role="alert">Informe o valor da venda (ex.: 1.500,00) e uma entrada menor que ela.</p>}
-      {valid && <p className="status-explainer">A loja recebe {money.format(storeReceives / 100)} conforme o cliente paga.</p>}
+      {valid && <p className="status-explainer">A loja recebe {money.format(storeReceives / 100)} de uma vez, por Pix, em até 24 horas após a venda concluída.</p>}
       <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Como o valor é calculado</summary>
         <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredMaisPay: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
     </section>

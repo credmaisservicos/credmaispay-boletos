@@ -581,7 +581,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
                 : entryForIncome < saleAmountCents
                   ? `Entrada sugerida para a parcela caber em 30% da renda: ${currency.format(entryForIncome / 100)} (só uma referência; a análise é do operador).`
                   : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
-              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. A loja recebe em repasses, conforme o cliente paga a entrada e as parcelas à CredMaisPay.</p>
+              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredMaisPay.</p>
             </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
           </aside>
         </div>
