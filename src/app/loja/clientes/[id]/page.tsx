@@ -1,3 +1,4 @@
+import { maskPhone } from "@/lib/ui/masks";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import { updateCustomerReference } from "@/app/actions/customer-management";
 import { ActionMenu } from "@/components/action-menu";
@@ -48,7 +49,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <section className="detail-card mb-3">
       <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
       <div className="detail-data-grid">
-        <Data label="Telefone" value={customer.phone} /><Data label="E-mail" value={customer.email} />
+        <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
         <Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} /><Data label="Profissão" value={customer.occupation ?? "—"} />
         <Data label="Renda informada" value={customer.monthly_income_cents == null ? "—" : formatCents(customer.monthly_income_cents)} />
         <Data label="Endereço" value={[customer.address_line, customer.address_number, customer.address_complement].filter(Boolean).join(", ")} />

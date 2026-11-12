@@ -186,7 +186,7 @@ function storeAddress(store?: CarnetStoreProfile) {
   const street = [store.address_line, store.address_number, store.address_complement].filter(Boolean).join(", ");
   const locality = [store.neighborhood, store.city, store.state].filter(Boolean).join(" · ");
   const cityState = [store.city, store.state].filter(Boolean).join("/");
-  const postal = store.postal_code ? `CEP ${store.postal_code}` : "";
+  const postal = store.postal_code ? `CEP ${store.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "";
   return [street, locality || cityState, postal].filter(Boolean).join(" · ");
 }
 

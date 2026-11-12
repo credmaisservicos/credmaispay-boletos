@@ -1,3 +1,4 @@
+import { maskPhone } from "@/lib/ui/masks";
 import Link from "next/link";
 import { SegmentBar } from "@/components/charts";
 import { ErrorNote } from "@/components/ui";
@@ -23,7 +24,7 @@ export default async function InvalidContactsPage() {
       <tbody>{rows.map((row) => <tr key={row.customer_id}>
         <td><Link className="row-title" href={`/operador/cpf/${row.cpf}`}>{row.full_name}</Link><small>{formatCpf(row.cpf)}</small>
           <small className="md:!hidden">{row.store_name} · {row.problems.map((problem) => PROBLEMS[problem] ?? problem).join(", ")}</small></td>
-        <td>{row.store_name}</td><td>{row.phone}</td><td>{row.email.endsWith("@cliente.invalid") ? "—" : row.email}</td>
+        <td>{row.store_name}</td><td>{row.phone ? maskPhone(row.phone) : "—"}</td><td>{row.email.endsWith("@cliente.invalid") ? "—" : row.email}</td>
         <td>{row.problems.map((problem) => <span key={problem} className="tag-pill">{PROBLEMS[problem] ?? problem}</span>)}</td>
         <td className="text-right"><span className="inline-actions !justify-end"><Link className="button-secondary !min-h-8 !px-3" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir</Link><Link className="table-link action-control" href="/operador/suporte#novo">Avisar a loja</Link></span></td>
       </tr>)}</tbody>

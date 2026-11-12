@@ -50,7 +50,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         <dl>
           <div><dt><ShoppingBag size={14} aria-hidden /> Vendas ({cash.sales.count})</dt><dd>{formatCents(Number(cash.sales.amount_cents))}</dd></div>
           <div className="is-sub"><dt>Entradas previstas</dt><dd>{formatCents(Number(cash.sales.entry_cents))}</dd></div>
-          <div><dt><Wallet size={14} aria-hidden /> Recebido dos clientes ({received.count})</dt><dd>{formatCents(received.amount_cents)}</dd></div>
+          <div><dt><Wallet size={14} aria-hidden /> Pago pelos clientes à CredMaisPay ({received.count})</dt><dd>{formatCents(received.amount_cents)}</dd></div>
           <div className={Number(cash.cancellations.count) > 0 ? "is-bad" : undefined}><dt><XCircle size={14} aria-hidden /> Cancelamentos ({cash.cancellations.count})</dt><dd>{Number(cash.cancellations.amount_cents) > 0 ? "− " : ""}{formatCents(Number(cash.cancellations.amount_cents))}</dd></div>
           <div className="is-total"><dt><Send size={14} aria-hidden /> Antecipações concluídas ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
           <div className="is-sub"><dt>Geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div>
