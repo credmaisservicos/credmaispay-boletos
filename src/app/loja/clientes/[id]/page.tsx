@@ -37,9 +37,9 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <div className="page-heading">
       <div><p className="eyebrow">Cliente</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" /> : null}{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p></div>
       <div className="inline-actions">
-        {phone.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
-        {phone.length >= 10 && <a className="icon-action" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a>}
-        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="icon-action" aria-label="Simular parcelas para este cliente" title="Simular parcelas"><Calculator size={17} aria-hidden /></Link>}
+        {phone.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /><span className="icon-action-label">WhatsApp</span></a>}
+        {phone.length >= 10 && <a className="icon-action" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /><span className="icon-action-label">Ligar</span></a>}
+        {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="icon-action" aria-label="Simular parcelas para este cliente" title="Simular parcelas"><Calculator size={17} aria-hidden /><span className="icon-action-label">Simular</span></Link>}
         {storeCan(membership,"vender") && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
         {storeCan(membership,"vender") && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="button-primary"><FilePlus2 size={14} /> Nova solicitação</Link>}
       </div>

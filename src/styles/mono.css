@@ -1831,3 +1831,10 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html:root dialog.record-actions-dialog { animation: none; } }
+
+/* Icon actions with a short label underneath (an icon alone must be obvious; these are not). */
+.icon-action-label { display: none; }
+@media (max-width: 640px) {
+  html:root .store-shell .icon-action:has(.icon-action-label) { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: auto; height: auto; min-height: 56px; padding: 8px 10px; border-radius: 16px; font-size: 12px; font-weight: 600; }
+  html:root .store-shell .icon-action-label { display: block; }
+}
