@@ -298,3 +298,14 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
   .store-shell .store-home-insights { border: 0; }
   .store-shell .store-home-insights > summary { display: none; }
 }
+
+/* Store lists on phones: search and results first. The stage cards repeat the filter chips, the
+   segment tiles become one scrolling row, and the intro text and CSV export step aside. */
+@media (max-width: 640px) {
+  .store-shell .is-list-first > .page-heading p:not(.eyebrow) { display: none; }
+  .store-shell .is-list-first > .page-heading .inline-actions > a[href*="/exportar"] { display: none; }
+  .store-shell .is-list-first > .pipeline-strip { display: none; }
+  .store-shell .is-list-first > .segment-tiles { display: flex; gap: 8px; margin-inline: -16px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  .store-shell .is-list-first > .segment-tiles .segment-tile { flex: none; min-height: 44px; padding: 8px 14px; border-radius: 999px; animation: none; }
+  .store-shell .is-list-first > .segment-tiles .segment-tile strong { font-size: 14px; }
+}

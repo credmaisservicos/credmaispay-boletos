@@ -57,6 +57,16 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
   const fee = lateCharges && lateCharges.fee_bps !== undefined ? Math.round(lateCharges.original_cents * lateCharges.fee_bps / 10_000) : null;
   const interest = lateCharges && fee !== null ? Math.max(0, amount_cents - lateCharges.original_cents - fee) : null;
   const copyItem = `${title}${subtitle ? ` · ${subtitle}` : ""} · ${money(amount_cents)}`;
+  // Pix is the main way to pay when available; the boleto stays one tap away.
+  const boletoOptions = boleto || digitable_line ? <>
+    <div className="capp-pay-actions">
+      {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" fallback remember={copyItem} />}
+      {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
+    </div>
+    {digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary className="disclosure-button">Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
+    <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />
+    <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>
+  </> : null;
   return <article className={`capp-pay is-${state}${highlight || justPaid ? " is-highlight" : ""}`}>
     <div className="capp-pay-top">
       <div className="capp-pay-title"><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</div>
@@ -74,19 +84,12 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     </p>}
     {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} aria-hidden /> {justPaid ? "Pagamento recebido" : paidText ?? "Paga"}</p>}
     {state === "paid" && receiptHref && <p className="capp-pay-hint"><a className="table-link action-control" href={receiptHref}><Receipt size={13} className="inline" aria-hidden /> Baixar recibo</a></p>}
-    {payable && !isPix && pixFor && <InstallmentPix saleId={pixFor.saleId} number={pixFor.number} agreement={pixFor.agreement} primary={!boleto && !digitable_line} item={copyItem} />}
+    {payable && !isPix && pixFor && <InstallmentPix saleId={pixFor.saleId} number={pixFor.number} agreement={pixFor.agreement} primary item={copyItem} />}
     {payable && (isPix
       ? pix ? <><PixQr value={pix} /><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={copyItem} /></div><p className="capp-pay-hint">No caixa, leia o QR code com o app do banco. No mesmo celular, copie o código e cole em Pix › Pix copia e cola.</p><PixPoll /></>
         : <p className="capp-pay-note"><Clock3 size={15} /> O Pix da entrada é gerado pela loja na hora da compra. Se precisar, peça no Atendimento.</p>
-      : boleto || digitable_line
-        ? <div className="capp-pay-actions">
-          {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" fallback remember={copyItem} />}
-          {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
-        </div>
-        : pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> O pagamento ainda não está disponível aqui. Fale com a CredMaisPay no Atendimento.</p>)}
-    {payable && !isPix && digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary className="disclosure-button">Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
-    {payable && !isPix && (boleto || digitable_line) && <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />}
-    {payable && !isPix && (boleto || digitable_line) && <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>}
+      : !boletoOptions ? pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> O pagamento ainda não está disponível aqui. Fale com a CredMaisPay no Atendimento.</p>
+        : pixFor ? <details className="capp-pay-more"><summary className="disclosure-button">Outras formas de pagar: boleto</summary>{boletoOptions}</details> : boletoOptions)}
     {payable && saleId && <p className="capp-pay-hint"><a className="table-link" href={`/cliente/atendimento?assunto=comprovante&compra=${saleId}&item=${encodeURIComponent(title)}#novo`}>Já paguei por fora? Envie o comprovante</a></p>}
   </article>;
 }

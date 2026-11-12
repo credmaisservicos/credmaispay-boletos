@@ -27,7 +27,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
 
   const sellers = [...(cash?.sellers ?? [])].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents) || sellerName(a.name).localeCompare(sellerName(b.name), "pt-BR"));
   return <div className="page-content store-list-page store-daily-cash">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Caixa do dia</h1><p>{formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}. Movimentações do crediário registradas nesta data.</p></div>
+    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Movimento do dia</h1><p>{formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}. Movimentações do crediário registradas nesta data.</p></div>
       <div className="inline-actions no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}</div></div>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
     <section className="panel no-print" aria-label="Escolher dia do caixa">

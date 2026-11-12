@@ -64,7 +64,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     ...(bairro ? [{ label: `Bairro: ${bairro}`, href: link({ bairro: "" }) }] : []),
     ...(minSpentCents !== null ? [{ label: `Compras a partir de ${formatCents(minSpentCents)}`, href: link({ valor: "" }) }] : []),
   ];
-  return <div className="page-content store-list-page">
+  return <div className="page-content store-list-page is-list-first">
     <div className="page-heading"><div><p className="eyebrow">Vendas</p><h1>Clientes</h1><p>Clientes cadastrados nesta loja, com o histórico de solicitações e compras.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <Link className="button-primary" href="/loja/clientes/novo">Cadastrar cliente</Link>}{canSell && <Link className="button-secondary" href="/loja/clientes/importar">Importar planilha</Link>}{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`} title="Exporta com a busca e os filtros aplicados"><Download size={14} /> Exportar CSV</a>}</div></div>
     <nav className="segment-tiles" aria-label="Grupos de clientes">{segments.filter((item) => item.key !== "arquivados").map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className={`segment-tile${item.key === "atraso" && lateCount > 0 ? " is-alert" : ""}`} aria-current={filter === item.key ? "true" : undefined}>

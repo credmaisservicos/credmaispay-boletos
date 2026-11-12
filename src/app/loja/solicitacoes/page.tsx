@@ -135,7 +135,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   ];
   const invalidRange = Boolean(from && to && from > to) || (minCents !== null && maxCents !== null && minCents > maxCents);
 
-  return <div className="page-content store-list-page">
+  return <div className="page-content store-list-page is-list-first">
     <div className="page-heading">
       <div><p className="eyebrow">Vendas</p><h1>Solicitações</h1><p>Pesquise por nome, CPF ou protocolo. Os dados são limitados à sua loja.</p></div>
       <div className="inline-actions">{storeCan(membership, "vender") && <a className="button-secondary" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={14} /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="button-primary"><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>}</div>

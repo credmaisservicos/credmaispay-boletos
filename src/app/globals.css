@@ -1621,7 +1621,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .sim-options small { color: var(--muted, #727272); font-size: 12px; }
 .capp-proposal { border-color: #d1d1d1; box-shadow: 0 10px 26px rgb(0 0 0 / .10); }
 .capp-stars { display: flex; flex-wrap: wrap; gap: 6px; }
-.capp-stars label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--c-line, #eaeaea); border-radius: 10px; color: #f5a700; font-weight: 800 !important; }
+.capp-stars label { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--c-line, #eaeaea); border-radius: 10px; color: #f5a700; font-weight: 800 !important; }
 .capp-stars input { width: auto !important; }
 .capp-seal { display: inline-flex; justify-self: start; padding: 4px 10px; border-radius: 999px; background: #fff7e0; color: #8a5300; font-size: 12px; font-weight: 800; }
 .capp-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

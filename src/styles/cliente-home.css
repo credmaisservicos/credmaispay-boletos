@@ -309,3 +309,5 @@ html[data-theme="contrast"] .capp .capp-home-hero-cta { color: #000; background:
 .capp[data-font="large"] .capp-section-head { flex-wrap: wrap; }
 .capp[data-font="large"] .capp-nav a { padding-inline: 2px; }
 .capp .capp-month-label::first-letter { text-transform: uppercase; }
+.capp .capp-pay-more { display: grid; gap: 10px; }
+.capp .capp-pay-more > summary { min-height: 44px; display: flex; align-items: center; }
