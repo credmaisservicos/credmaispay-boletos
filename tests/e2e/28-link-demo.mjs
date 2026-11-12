@@ -6,6 +6,9 @@ const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`, STORE_HOST = `https://${
 const tag = Date.now().toString(36);
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
+// Staging serves both panels on one host; the cross-host checks only make sense with separate hosts (production).
+const singleHost = process.env.STORE_HOST === process.env.ADMIN_HOST;
+const skip = (n) => results.push(`SKIP ${n} (single host)`);
 const key = createHmac("sha256", process.env.DEMO_LINK_SECRET || SECRET).update("credmaispay-demo-link-v1").digest();
 const token = (expires) => `${expires}.${createHmac("sha256", key).update(String(expires)).digest("base64url")}`;
 const now = Math.floor(Date.now() / 1000);
@@ -29,7 +32,8 @@ try {
   // With the public demo flag on, the fictitious operator panel is open to everyone on purpose.
   if (process.env.ENABLE_PRODUCTION_DEMO_PREVIEW !== "true") check("link não abre o painel do operador", operatorTry.status !== 200 || !(await operatorTry.text()).includes("Sair da demonstração"));
   const fromOperatorUrl = await fetch(`${ADMIN_HOST}/operador/demonstracao?link=${encodeURIComponent(token(now + 3600))}&dias=1`, { redirect: "manual" });
-  check("endereço da tela do dono sem login leva à demonstração", (fromOperatorUrl.headers.get("location") ?? "").startsWith(`${STORE_HOST}/previa?link=`), `${fromOperatorUrl.status} ${fromOperatorUrl.headers.get("location")}`);
+  if (singleHost) skip("endereço da tela do dono sem login leva à demonstração");
+  else check("endereço da tela do dono sem login leva à demonstração", (fromOperatorUrl.headers.get("location") ?? "").startsWith(`${STORE_HOST}/previa?link=`), `${fromOperatorUrl.status} ${fromOperatorUrl.headers.get("location")}`);
   const exit = await fetch(`${STORE_HOST}/previa?sair=1`, { headers: { cookie: cookies }, redirect: "manual" });
   check("sair da demonstração apaga o acesso", exit.headers.getSetCookie().some((c) => c.startsWith("cmp_demo_pass=;")));
 
@@ -44,8 +48,10 @@ try {
   const authCookie = value.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${name}=${x}` : `${name}.${i}=${x}`).join("; ");
   const t = token(now + 86400 * 3);
   const opPage = (await (await fetch(`${ADMIN_HOST}/operador/demonstracao?link=${t}&dias=3`, { headers: { cookie: authCookie } })).text()).replace(/<!-- -->/g, "");
-  check("operador gera e vê o link para enviar", opPage.includes("Válido por 3 dias") && opPage.includes(`${STORE_HOST}/previa?link=${t}`) && opPage.includes("Enviar no WhatsApp"), opPage.slice(0, 200));
+  if (singleHost) skip("operador gera e vê o link para enviar");
+  else check("operador gera e vê o link para enviar", opPage.includes("Válido por 3 dias") && opPage.includes(`${STORE_HOST}/previa?link=${t}`) && opPage.includes("Enviar no WhatsApp"), opPage.slice(0, 200));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 }
-console.log(results.join("\n")); console.log(`\n${results.length - failures}/${results.length} ok`);
+const counted = results.filter((line) => !line.startsWith("SKIP")).length;
+console.log(results.join("\n")); console.log(`\n${counted - failures}/${counted} ok`);

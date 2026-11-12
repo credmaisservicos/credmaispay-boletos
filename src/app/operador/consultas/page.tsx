@@ -10,6 +10,7 @@ import { loadBureauCatalog } from "@/lib/bureau/run";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { openDocument } from "@/lib/security/document-ref.mjs";
 import "./consultas.css";
 
 const one = <T,>(value: T | T[] | null) => Array.isArray(value) ? value[0] ?? null : value;
@@ -28,7 +29,7 @@ const clock = () => Date.now();
 const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
 /** All consultations (store-paid and CredMaisPay-paid) with provider cost vs charged; admin adjusts store balances. */
-export default async function OperatorBureauPage({ searchParams }: { searchParams: Promise<{ mes?: string; loja?: string; origem?: string; erro?: string; ajuste?: string; catalogo?: string; documento?: string }> }) {
+export default async function OperatorBureauPage({ searchParams }: { searchParams: Promise<{ mes?: string; loja?: string; origem?: string; erro?: string; ajuste?: string; catalogo?: string; documento?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const isAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const canConsult = operatorCan(membership.operator_role ?? "admin", "credit");
@@ -39,7 +40,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   const [year, monthNumber] = month.split("-").map(Number);
   const from = new Date(Date.UTC(year, monthNumber - 1, 1, 3)).toISOString();
   const to = new Date(Date.UTC(year, monthNumber, 1, 3)).toISOString();
-  const initialDocument = (params.documento ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
+  const initialDocument = (openDocument(params.ref) ?? params.documento ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
   const checkable = canConsult && (initialDocument.length === 11 || initialDocument.length === 14);
   // Totals come from the database (the list below is capped at 1000 rows; the sums must not be).
   const [{ data: rows }, { data: balances }, { data: stores }, { data: items }, { data: totals }, catalog, { data: sales }, { data: ledger }, { data: recent }] = await Promise.all([

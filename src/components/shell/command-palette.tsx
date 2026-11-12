@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, Command, Search } from "lucide-react";
+import { sealSearchTerm } from "@/app/actions/search";
 
 export type PaletteEntry = { href: string; label: string; group: string };
 
@@ -36,7 +37,9 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
   const options = [...matches.map((entry) => ({ ...entry, key: entry.href })), ...(term.length >= 2 ? [{ key: "busca", href: `/loja/busca?q=${encodeURIComponent(term)}`, label: `Buscar cliente ou protocolo: "${term}"`, group: "Busca" }] : [])];
   const current = Math.min(active, Math.max(0, options.length - 1));
 
-  const go = (href: string) => { dialog.current?.close(); router.push(href); };
+  // A typed CPF/CNPJ goes to the search page sealed; the demo refuses the action and keeps the plain term (fictitious data).
+  const go = async (href: string, search?: string) => { dialog.current?.close(); const ref = search ? await sealSearchTerm(search).catch(() => null) : null; router.push(ref ? `/loja/busca?ref=${ref}` : href); };
+  const choose = (option: (typeof options)[number]) => void go(option.href, option.key === "busca" ? term : undefined);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -46,7 +49,7 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
       setActive(event.key === "Home" ? 0 : options.length - 1);
     } else if (event.key === "Enter" && options[current]) {
       event.preventDefault();
-      go(options[current].href);
+      choose(options[current]);
     }
   };
   useEffect(() => { document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: "nearest" }); }, [current, listId]);
@@ -63,7 +66,7 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
           <kbd aria-hidden>Esc</kbd>
         </div>
         <ul id={listId} role="listbox" aria-label="Resultados" className="command-palette-list">
-          {options.map((option, index) => <li key={option.key} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseMove={() => setActive(index)} onClick={() => go(option.href)}>
+          {options.map((option, index) => <li key={option.key} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseMove={() => setActive(index)} onClick={() => choose(option)}>
             <span><strong>{option.label}</strong><small>{option.group}</small></span><ArrowRight size={16} aria-hidden />
           </li>)}
         </ul>

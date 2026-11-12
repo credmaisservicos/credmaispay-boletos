@@ -1,4 +1,4 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Eye, Store } from "lucide-react";
@@ -189,7 +189,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     <div className="aw-bar" role="toolbar" aria-label="Ações da análise">
       <AnalysisShortcuts nextHref={nextHref} canDecide={canDecide} />
       {canDecide && <span className="aw-sep" aria-hidden="true" />}
-      {customer && <Link className="aw-btn" href={`/operador/consultas?documento=${customer.cpf}`}>Consultar bureau</Link>}
+      {customer && <Link className="aw-btn" href={`/operador/consultas?ref=${sealDocument(customer.cpf) ?? ""}`}>Consultar bureau</Link>}
       {customer && canCredit && <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestrictionDetailed} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="back" value={back} />
         <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>

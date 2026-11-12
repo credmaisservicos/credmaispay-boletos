@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { MuteAlerts } from "@/components/shell/mute-alerts";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Form from "next/form";
+import { SearchForm } from "@/components/search-form";
 import { Search, SlidersHorizontal } from "lucide-react";
 
 const SCALES = [0.95, 1, 1.08, 1.16];
@@ -44,12 +44,12 @@ export function TopbarTools() {
   };
 
   return <div className="topbar-tools">
-    <Form role="search" action="/operador/busca" className="topbar-search">
+    <SearchForm to="/operador/busca" role="search" className="topbar-search">
       <Search size={14} aria-hidden />
       <label className="screen-reader-only" htmlFor="global-search">Buscar cliente, CPF ou protocolo</label>
       <input ref={input} id="global-search" name="q" type="search" placeholder="Buscar cliente, CPF, protocolo ou loja" minLength={2} maxLength={100} />
       <kbd aria-hidden>/</kbd>
-    </Form>
+    </SearchForm>
     {/* Appearance, alert sound and text size are occasional settings: one menu keeps the bar to search, alerts and actions. */}
     <details className="topbar-prefs">
       <summary aria-label="Preferências de exibição" title="Preferências de exibição"><SlidersHorizontal size={16} aria-hidden /></summary>

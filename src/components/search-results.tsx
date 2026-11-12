@@ -1,6 +1,7 @@
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
@@ -39,12 +40,12 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
 
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1><p>Cliente (nome, CPF ou telefone), protocolo{area === "operator" ? " ou loja" : ""}. Atalho: tecla /.</p></div></div>
-    <form role="search" className="search-form !px-0" action={`${prefix}/busca`}>
+    <SearchForm role="search" className="search-form !px-0" to={`${prefix}/busca`}>
       <label className="screen-reader-only" htmlFor="search-page">Buscar</label>
       <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus />
       <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
       {area === "operator" && digits.length === 11 && <Link className="button-secondary" href={cpfHref(digits)}>Visão completa do CPF</Link>}
-    </form>
+    </SearchForm>
     {lookupError && <ErrorNote retry>Alguns resultados não puderam ser carregados. Confira a conexão e tente novamente; a busca pode estar incompleta.</ErrorNote>}
     {!lookupError && q.length >= 2 && total === 0 && <p className="empty-state">Nada encontrado. Confira a grafia ou busque por parte do nome, CPF ou protocolo.</p>}
     <div className="detail-main">

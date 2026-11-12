@@ -112,8 +112,9 @@ try {
     const r = await page(ADMIN_HOST, path, A);
     check(`página ${path}`, r.status === 200 && !r.broken && !r.redirected, `HTTP ${r.status}${r.broken ? " quebrada" : ""}${r.redirected ? " redirecionou" : ""}`);
   }
-  for (const [path, expected] of [["/operador/cobrancas/lote/modelo?tipo=boletos", "id_parcela;protocolo"], ["/operador/cobrancas/lote/modelo?tipo=baixas", "data_pagamento"], [`/operador/fechamento/exportar?mes=${day().slice(0, 7)}`, "Item;Valor"], [`/operador/lgpd/exportar?cpf=${CPF}`, "\"customers\""]]) {
-    const r = await fetch(`${ADMIN_HOST}${path}`, { headers: { cookie: cookie(A) } });
+  for (const [path, expected, body] of [["/operador/cobrancas/lote/modelo?tipo=boletos", "id_parcela;protocolo"], ["/operador/cobrancas/lote/modelo?tipo=baixas", "data_pagamento"], [`/operador/fechamento/exportar?mes=${day().slice(0, 7)}`, "Item;Valor"], ["/operador/lgpd/exportar", "\"customers\"", new URLSearchParams({ cpf: CPF })]]) {
+    // The LGPD export takes the CPF in a POST body, never in the URL.
+    const r = await fetch(`${ADMIN_HOST}${path}`, body ? { method: "POST", body, headers: { cookie: cookie(A) } } : { headers: { cookie: cookie(A) } });
     check(`arquivo ${path.split("?")[0]}`, r.ok && (await r.text()).includes(expected), `HTTP ${r.status}`);
   }
   const storePage = await page(STORE_HOST, "/loja/comunicados", S);

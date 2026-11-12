@@ -1,9 +1,13 @@
 import "server-only";
+import { publicOrigin } from "@/lib/public-origin";
 
-/** Relying party of the customer app: the store host (crediário), where /cliente is served. */
+/**
+ * Relying party of the customer app: the store host (crediário), where /cliente is served.
+ * Without STORE_HOST (single-host staging) it falls back to the public origin, never request.url (container address).
+ */
 export function passkeyRp(request: Request) {
-  const host = process.env.STORE_HOST || new URL(request.url).host;
-  return { rpID: host.split(":")[0], origin: `https://${host}` };
+  const origin = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : publicOrigin(request);
+  return { rpID: new URL(origin).hostname, origin };
 }
 
 /** Challenge the browser signed, read from clientDataJSON (the signature check proves it). */

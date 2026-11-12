@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { SearchForm } from "@/components/search-form";
 import { ListPagination } from "@/components/list-pagination";
 import { InboxLive } from "@/components/operator/inbox-live";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
@@ -164,7 +165,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       <div><p>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} · tudo o que precisa de uma pessoa</p><h1>Caixa de entrada</h1></div>
       <div className="ob-acts">
         <InboxLive newest={arrivals.length ? Math.max(...arrivals) : 0} arrivals={arrivals} />
-        <form action="/operador/consultas#consultar" method="get" className="ob-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={16} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="ob-chip" type="submit">Consultar</button></form>
+        <SearchForm to="/operador/consultas" className="ob-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={16} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="ob-chip" type="submit">Consultar</button></SearchForm>
         <Link className="ob-btn is-dark" href={next?.href ?? "/operador/fila"} prefetch={false}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link>
       </div>
     </header>

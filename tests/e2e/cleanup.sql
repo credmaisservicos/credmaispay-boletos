@@ -82,6 +82,11 @@ delete from public.audit_events where store_id in (select id from qa_stores) or 
 delete from public.applications where store_id in (select id from qa_stores);
 delete from public.product_variants where store_id in (select id from qa_stores);
 delete from public.store_products where store_id in (select id from qa_stores);
+-- Customer app sessions and login codes of QA customers (fresh CPFs; kept when a real store has the same CPF).
+create temp table qa_cpfs as select cpf from public.customers where store_id in (select id from qa_stores)
+  except select cpf from public.customers where store_id not in (select id from qa_stores);
+delete from public.customer_sessions where cpf in (select cpf from qa_cpfs);
+delete from public.customer_login_codes where cpf in (select cpf from qa_cpfs);
 delete from public.customers where store_id in (select id from qa_stores);
 delete from public.store_fees where store_id in (select id from qa_stores);
 delete from public.store_branch_access where user_id in (select id from qa_users) or store_id in (select id from qa_stores);

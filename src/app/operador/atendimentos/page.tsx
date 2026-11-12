@@ -1,7 +1,7 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
-import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowUpRight, Headset } from "lucide-react";
 import { answerCustomerRequest, answerSelectedRequests, updateCustomerRequest } from "@/app/actions/customer-requests";
@@ -27,11 +27,11 @@ const clock = () => Date.now();
 const KINDS:Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro", mudar_vencimento: "Mudar vencimento", cancelamento: "Cancelamento", comprovante: "Comprovante", golpe: "Possível golpe", nao_reconheco: "Não reconhece a compra" };
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
-export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; equipe?: string; nota?: string }> }) {
+export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; equipe?: string; nota?: string; ref?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
-  const term = queryText(params.q), page = positivePage(params.pagina), pageSize = 50;
+  const { term, ref } = searchTerm(params), page = positivePage(params.pagina), pageSize = 50;
   const storeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";
   const [{ data, error }, { data: replies }, { data: storeOptions }] = await Promise.all([
     client.rpc("customer_request_inbox_page", { p_filter: filter, p_query: term, p_store_id: storeId || null, p_page: page, p_page_size: pageSize }),
@@ -47,7 +47,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const structuredIds = new Set(structuredRequests.map(row => row.request_id));
   const listHref = (nextPage: number, nextFilter = filter) => {
     const search = new URLSearchParams({ filtro: nextFilter });
-    if (term) search.set("q", term);
+    if (ref) search.set("ref", ref); else if (term) search.set("q", term);
     if (storeId) search.set("loja", storeId);
     if (requestedId) search.set("pedido",requestedId);
     if (nextPage > 1) search.set("pagina", String(nextPage));
@@ -159,12 +159,12 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
       <aside className="desk-list" aria-label="Pedidos">
         <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando", href: listHref(1, "abertos") }, { key: "respondidos", label: "Respondidos", href: listHref(1, "respondidos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "nao-reconhece", label: "Não reconhece", href: listHref(1, "nao-reconhece") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
-        <form method="get" className="desk-search" role="search">
+        <SearchForm to="/operador/atendimentos" className="desk-search" role="search">
           <input type="hidden" name="filtro" value={filter} />
           <label className="screen-reader-only" htmlFor="request-search">Buscar por nome, CPF, loja ou protocolo</label><input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
           <label className="screen-reader-only" htmlFor="request-store">Filtrar por loja</label><select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
           <button className="button-secondary" type="submit">Buscar</button>
-        </form>
+        </SearchForm>
         {rows.some((row) => row.status === "open") && (replies ?? []).length > 0 && <form id="bulk-reply" action={answerSelectedRequests} className="svc-bulk">
           <input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
           <label className="screen-reader-only" htmlFor="bulk-template">Resposta pronta para os pedidos marcados</label>

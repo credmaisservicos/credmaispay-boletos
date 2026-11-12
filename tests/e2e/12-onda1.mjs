@@ -1,7 +1,8 @@
 // Wave 1: operator/store insights, goals, partner stores, new customer pages and documents, store list
 // filters, TV panel and collection letter. QA data only (removed by cleanup.sql); the customer part uses
-// a session of the demo customer (no message is sent) and logs out at the end.
-import { createHash, createHmac, randomBytes } from "node:crypto";
+// a session of a QA customer created here (no message is sent) and logs out at the end.
+import { createHash, randomBytes } from "node:crypto";
+import { createQaCustomer } from "./_qa-customer.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -57,9 +58,8 @@ try {
   check("carta de venda inexistente recusada", letter.status === 404 || letter.status === 409, `HTTP ${letter.status}`);
   check("loja não gera carta", (await fetch(`${ADMIN_HOST}/operador/cobranca/carta?venda=00000000-0000-0000-0000-000000000000`, { headers: { cookie: cookie(S) } })).status === 403);
 
-  // Customer app (demo customer)
-  const CPF = "39053344705";
-  const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");
+  // Customer app (QA customer with a sale: first installment paid, the others open)
+  const CPF = (await createQaCustomer("12")).cpf;
   const contacts = await service("POST", "/rest/v1/rpc/customer_login_contacts", { p_cpf: CPF });
   if (Array.isArray(contacts.data) && contacts.data.length) {
     // Session created directly by the service (the code login has an hourly limit; test 08 covers it).
@@ -80,7 +80,7 @@ try {
     check("documentos exigem sessão", (await fetch(`${STORE_HOST}/api/cliente/documento?tipo=extrato&ano=${year}`)).status === 401);
     check("pedido com assunto novo inválido continua recusado", (await call("POST", "/rest/v1/rpc/customer_create_request", { body: { p_token: token, p_kind: "inexistente", p_sale_id: null, p_message: "teste" } })).data === "invalid");
     await call("POST", "/rest/v1/rpc/customer_logout", { body: { p_token: token } });
-  } else check("cliente de demonstração disponível", false);
+  } else check("cliente QA disponível", false);
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 }

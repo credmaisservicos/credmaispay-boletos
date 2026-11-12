@@ -1,5 +1,5 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import { Download, MessageCircle, Phone, Search } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
@@ -16,16 +16,18 @@ const PAGE = 50;
 const HINT: Record<string, string> = { ativos: "Têm parcela a pagar", atraso: "Cobre ou ofereça acordo", aniversariantes: "Boa hora para um contato", bons: "Candidatos a pré-aprovado" };
 
 /** All customers of every store, one line per CPF, as a dense list with a side preview of the chosen customer. */
-export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; ver?: string }> }) {
+export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; ver?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const canExport = operatorCan(membership.operator_role ?? "admin", "admin");
   const params = await searchParams;
-  const raw = queryText(params.q).replace(/[%_,()]/g, " ").slice(0, 100);
+  const { term, ref } = searchTerm(params);
+  const raw = term.replace(/[%_,()]/g, " ").slice(0, 100);
   const filter = params.filtro && params.filtro in CUSTOMER_FILTERS ? params.filtro : "";
   const page = Math.max(1, Math.floor(Number(params.pagina)) || 1);
   const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE);
-  const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
-  const chosen = rows.find((row) => row.cpf === params.ver);
+  const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
+  const chosenCpf = openDocument(params.ver) ?? params.ver;
+  const chosen = rows.find((row) => row.cpf === chosenCpf);
   const overdueRows = rows.filter((row) => row.overdue > 0).length;
 
   return <div className="page-content ob-page cl-page">
@@ -51,12 +53,12 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
     </div>
 
     <section className="ob-card" aria-label="Lista de clientes">
-      <form method="get" className="search-form" role="search">
+      <SearchForm to="/operador/clientes" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="customers-q">Nome, CPF ou telefone</label>
         <input id="customers-q" name="q" type="search" defaultValue={raw} placeholder="Nome, CPF ou telefone" />
         {filter && <input type="hidden" name="filtro" value={filter} />}
         <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Buscar</button>
-      </form>
+      </SearchForm>
       {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
       <div className="cl-split">
         <div className="cl-list">
@@ -64,7 +66,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
           {rows.length > 0 && <div className="cl-scroll"><table className="cl-table">
             <thead><tr><th>Cliente</th><th>Lojas</th><th>Compras</th><th>Em aberto</th><th>Vencido</th></tr></thead>
             <tbody>{rows.map((row) => <tr key={row.cpf} className={`${row.overdue ? "is-late" : ""}${chosen?.cpf === row.cpf ? " is-chosen" : ""}`}>
-              <td><Link className="row-title" href={link({ ver: row.cpf, pagina: page > 1 ? String(page) : "" })} aria-current={chosen?.cpf === row.cpf ? "true" : undefined}>{row.name}</Link><small>CPF {formatCpf(row.cpf)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
+              <td><Link className="row-title" href={link({ ver: sealDocument(row.cpf) ?? "", pagina: page > 1 ? String(page) : "" })} aria-current={chosen?.cpf === row.cpf ? "true" : undefined}>{row.name}</Link><small>CPF {formatCpf(row.cpf)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
               <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td>
               <td>{row.purchases}</td>
               <td className="cl-money">{formatCents(row.open)}</td>
@@ -85,7 +87,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
             <p className="ob-quiet">{[...chosen.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</p>
             <div className="ob-acts">
               <Link className="ob-btn is-dark" href={cpfHref(chosen.cpf)}>Abrir ficha</Link>
-              <Link className="ob-btn" href={`/operador/consultas?documento=${chosen.cpf}#consultar`}>Consultar CPF</Link>
+              <Link className="ob-btn" href={`/operador/consultas?ref=${sealDocument(chosen.cpf) ?? ""}#consultar`}>Consultar CPF</Link>
               {telHref(chosen.phone) && <a className="ob-btn" href={telHref(chosen.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
               {whatsappHref(chosen.phone) && <a className="ob-btn" href={whatsappHref(chosen.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
             </div>

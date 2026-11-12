@@ -1,5 +1,6 @@
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
@@ -16,7 +17,7 @@ type Application = { id: string; store_id: string; customer_id: string; protocol
 const TYPE_LABELS: Record<SearchType, string> = { clientes: "Clientes", solicitacoes: "Solicitações", lojas: "Lojas" };
 
 /** Operator global search: results grouped by type, a filter per type and keyboard walk-through. RLS still applies. */
-export async function OperatorSearchResults({ client, query, type: typeParam }: { client: SupabaseClient; query: string; type?: string }) {
+export async function OperatorSearchResults({ client, query, sealedRef = "", type: typeParam }: { client: SupabaseClient; query: string; sealedRef?: string; type?: string }) {
   const q = queryText(query);
   const only = searchType(typeParam);
   const digits = q.replace(/\D/g, "");
@@ -43,18 +44,18 @@ export async function OperatorSearchResults({ client, query, type: typeParam }: 
   const counts: Record<SearchType, number> = { clientes: customers.length, solicitacoes: all.length, lojas: stores.length };
   const total = counts.clientes + counts.solicitacoes + counts.lojas;
   const show = (kind: SearchType) => !only || only === kind;
-  const typeHref = (kind: SearchType | "") => `/operador/busca?${new URLSearchParams({ q, ...(kind ? { tipo: kind } : {}) })}`;
+  const typeHref = (kind: SearchType | "") => `/operador/busca?${new URLSearchParams({ ...(sealedRef ? { ref: sealedRef } : { q }), ...(kind ? { tipo: kind } : {}) })}`;
 
   return <div className="page-content ob-page">
     <SearchKeys />
     <header className="ob-hello"><div><p>Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1></div></header>
-    <form role="search" action="/operador/busca" className="bs-form">
+    <SearchForm to="/operador/busca" role="search" className="bs-form">
       <label className="ob-search"><Search size={16} aria-hidden="true" /><span className="screen-reader-only">Buscar</span>
         <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus placeholder="Nome, CPF, telefone, protocolo ou loja" />
         {only && <input type="hidden" name="tipo" value={only} />}
         <button className="ob-btn is-dark" type="submit">Buscar</button></label>
       {digits.length === 11 && <Link className="ob-btn" href={cpfHref(digits)}>Visão completa do CPF</Link>}
-    </form>
+    </SearchForm>
     <p className="ob-quiet"><kbd>/</kbd> busca de qualquer tela · <kbd>↓</kbd> <kbd>↑</kbd> percorrem os resultados · <kbd>Enter</kbd> abre · <kbd>Esc</kbd> sai do campo</p>
     {q.length >= 2 && <nav className="ob-chips" aria-label="Tipo de resultado">
       <Link className="ob-chip" href={typeHref("")} aria-current={!only ? "true" : undefined}>Tudo {lookupError ? "" : total}</Link>

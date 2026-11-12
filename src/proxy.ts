@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
+import { sealQuery } from "@/lib/security/document-ref.mjs";
 
 export async function proxy(request: NextRequest) {
   const config = getPublicSupabaseConfig();
@@ -55,6 +56,15 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data: claims } = await supabase.auth.getClaims();
+  // Old links and typed searches with a full CPF/CNPJ in the query: a real HTTP redirect to the sealed reference,
+  // before any page renders (a redirect from a streamed page would only be a meta refresh).
+  const sealed = claims?.claims && isSafeMethod(request.method) ? sealQuery(request.nextUrl.pathname, request.nextUrl.searchParams) : null;
+  if (sealed !== null) {
+    // Relative Location: behind the reverse proxy request.url carries the container address.
+    const moved = new NextResponse(null, { status: 307, headers: { Location: `${request.nextUrl.pathname}?${sealed}` } });
+    response.cookies.getAll().forEach((cookie) => moved.cookies.set(cookie));
+    return clearDemoCookies(moved, clearDemoSessionCookies);
+  }
   // The operator page that shows a demo link, opened without an operator session (the link was copied
   // from the address bar): send the visitor to the demo itself instead of the login.
   const demoLink = request.nextUrl.searchParams.get("link");

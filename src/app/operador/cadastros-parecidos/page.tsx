@@ -1,4 +1,4 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { dismissSimilarCustomers, linkSimilarCustomers } from "@/app/actions/sales-customers";
@@ -71,7 +71,7 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
           <small>CPF {formatCpf(row.cpf)} · {row.store_name}</small>
           <div className="cp-acts">
             <Link className="ob-btn" href={cpfHref(row.cpf)}>Abrir ficha</Link>
-            <Link className="ob-btn" href={`/operador/consultas?documento=${row.cpf}#consultar`}>Consultar</Link>
+            <Link className="ob-btn" href={`/operador/consultas?ref=${sealDocument(row.cpf) ?? ""}#consultar`}>Consultar</Link>
             {canCredit && index > 0 && first.cpf !== row.cpf && <form action={linkSimilarCustomers}><input type="hidden" name="cpf" value={first.cpf} /><input type="hidden" name="other_cpf" value={row.cpf} /><input type="hidden" name="reason" value={group.reason} /><button className="ob-btn is-dark" type="submit">Mesma pessoa que {first.full_name.split(" ")[0]}</button></form>}
           </div>
         </article>)}</div>

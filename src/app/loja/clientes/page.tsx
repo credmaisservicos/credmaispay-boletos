@@ -1,4 +1,5 @@
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
@@ -23,13 +24,13 @@ import { StoreSavedFilters } from "@/components/store/saved-filters";
 import { StoreToast } from "@/components/store/store-toast";
 
 
-export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string }> }) {
+export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string }> }) {
   const { client, storeId, storeName, membership, user } = await requireStore();
   const canSell = storeCan(membership, "vender");
   const canManage = canSell && storeCan(membership, "clientes");
   const canExport = canManage && storeCan(membership, "financeiro");
   const params = await searchParams;
-  const rawQuery = queryText(params.q);
+  const { term: rawQuery, ref } = searchTerm(params);
 
   // Filters and paging run in the database (the caller's row-level security applies), so every customer is reachable.
   const neighborhoodKey = (value: string | null) => (value ?? "").trim().toLocaleLowerCase("pt-BR");
@@ -66,7 +67,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const neighborhoods = ((hoods ?? []) as { neighborhood: string }[]).map((row) => row.neighborhood);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const page = Math.min(pages, actualPage);
-  const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
+  const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
 
   const segments = [
     { key: "", label: "Todos os clientes" }, { key: "recorrentes", label: "Recorrentes" },
@@ -75,7 +76,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     { key: "inativos", label: "Sem compra há 6 meses" }, { key: "arquivados", label: "Arquivados" },
   ];
   const activeFilters = [
-    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
+    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "", ref: "" }) }] : []),
     ...(filter ? [{ label: segments.find((item) => item.key === filter)!.label, href: link({ filtro: "" }) }] : []),
     ...(bairro ? [{ label: `Bairro: ${bairro}`, href: link({ bairro: "" }) }] : []),
     ...(minSpentCents !== null ? [{ label: `Compras a partir de ${formatCents(minSpentCents)}`, href: link({ valor: "" }) }] : []),
@@ -100,7 +101,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       <nav className="ob-card cl-groups" aria-label="Etiquetas de clientes"><h2>Etiquetas</h2>{storeTags.length ? <div className="ob-chips">{storeTags.map((name) => <Link key={name} href={link({ etiqueta: tag === name ? "" : name, pagina: "" })} className="ob-chip" aria-current={tag === name ? "true" : undefined}>{name}</Link>)}</div> : <p className="ob-quiet">Abra a ficha de um cliente e adicione etiquetas (ex.: vip, indicação) para montar seus grupos.</p>}</nav>
     </aside>
     <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
-      <form method="get" className="cl-search" role="search">
+      <SearchForm to="/loja/clientes" className="cl-search" role="search">
         {filter && <input type="hidden" name="filtro" value={filter} />}
         {tag && <input type="hidden" name="etiqueta" value={tag} />}
         <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" aria-describedby="customer-search-hint" /><span id="customer-search-hint" className="screen-reader-only">A lista atualiza enquanto você digita.</span><button className="ob-chip is-on" type="submit">Buscar</button></label>
@@ -109,10 +110,10 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           <label className="store-filter-field" htmlFor="customer-spent">Comprou a partir de (R$)<input id="customer-spent" name="valor" inputMode="decimal" autoComplete="off" defaultValue={params.valor ?? ""} placeholder="Ex.: 500,00" /></label>
           <button className="button-secondary" type="submit">Aplicar filtros</button>
         </div></details>
-      </form>
+      </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/clientes" />
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
-      <StoreSavedFilters scope="clientes" current={link({ pagina: "" }).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
+      <StoreSavedFilters scope="clientes" current={link({ pagina: "", ref: "" }).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {filter === "lembretes" && <p className="status-explainer">Clientes com lembrete aberto nas notas (“Lembrar em”). Abra o cliente e marque como feito depois do contato.</p>}
       {(birthday || params.filtro === "inativos") && <p className="status-explainer">{birthday ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
       {actionStatesError && <ErrorNote retry>Não foi possível consultar as ações disponíveis para alguns cadastros.</ErrorNote>}

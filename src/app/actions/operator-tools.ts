@@ -10,6 +10,7 @@ import { parseTaskDateTime } from "@/lib/operator/task-date";
 import { taskLinks } from "@/lib/operator/task-links";
 import { isRepeatRule, nextRepeatDue } from "@/lib/operator/task-repeat";
 import { isPreviewMode } from "@/lib/preview/client";
+import { sealDocument } from "@/lib/security/document-ref.mjs";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 
@@ -258,7 +259,7 @@ export async function createLgpdRequest(formData: FormData) {
   });
   if (error) redirect("/operador/lgpd?erro=1");
   revalidatePath("/operador/lgpd");
-  redirect(`/operador/lgpd?cpf=${cpf}&registrado=1`);
+  redirect(`/operador/lgpd?ref=${sealDocument(cpf) ?? ""}&registrado=1`);
 }
 
 export async function resolveLgpdRequest(formData: FormData) {

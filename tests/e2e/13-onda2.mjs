@@ -1,8 +1,9 @@
 // Wave 2: notes/tags isolation, team board, transfer, opt-outs, queue pause, holidays, scheduled
 // announcements, simulation rates, analyst stats, customer sessions/export/proposals/ratings and pages.
-// QA data only (cleanup.sql); the customer part uses a demo customer session that is logged out at the end.
-import { createHash, createHmac, randomUUID, randomBytes } from "node:crypto";
+// QA data only (cleanup.sql); the customer part uses a QA customer session that is logged out at the end.
+import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { freshCpf } from "./_ids.mjs";
+import { createQaCustomer } from "./_qa-customer.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -93,8 +94,7 @@ try {
   check("simulador público da loja", await okPage(STORE_HOST, `/simular/${slug}`, {}));
   for (const path of ["/operador/configuracoes/feriados", "/operador/avaliacoes", `/operador/cpf/${QA_CPF}`, "/operador/fila", "/operador/comunicados", "/operador/indicadores"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
 
-  const CPF = "39053344705";
-  const hash = (code) => createHmac("sha256", process.env.CRON_SECRET ?? SECRET ?? "").update(`cliente:${CPF}:${code}`).digest("hex");
+  const CPF = (await createQaCustomer("13")).cpf;
   const contacts = await service("POST", "/rest/v1/rpc/customer_login_contacts", { p_cpf: CPF });
   if (Array.isArray(contacts.data) && contacts.data.length) {
     // Session created directly by the service (the code login has an hourly limit; test 08 covers it).
@@ -111,7 +111,7 @@ try {
     const mine = await fetch(`${STORE_HOST}/api/cliente/meus-dados`, { headers });
     check("baixar meus dados", mine.ok && (await mine.text()).includes("\"cadastro\""));
     await anon("customer_logout", { p_token: token });
-  } else check("cliente de demonstração disponível", false);
+  } else check("cliente QA disponível", false);
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 }

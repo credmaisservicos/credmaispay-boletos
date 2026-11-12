@@ -51,3 +51,65 @@ export function openDocument(token, { now = Date.now(), secret = process.env.SUP
  * @param {string} [suffix] query string and/or #anchor
  */
 export const cpfHref = (cpf, suffix = "") => `/operador/cpf/r/${sealDocument(String(cpf ?? "").replace(/\D/g, "")) ?? "invalido"}${suffix}`;
+
+/**
+ * A search term that is a full CPF (11 digits) or CNPJ (14 digits), punctuation allowed: its digits. Anything else
+ * (names, protocols, partial numbers) is null and may travel as plain text.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function documentTerm(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!/^[\d.\-/\s]+$/.test(text)) return null;
+  const digits = text.replace(/\D/g, "");
+  return digits.length === 11 || digits.length === 14 ? digits : null;
+}
+
+/** Per page, the parameters that may carry a typed document and the parameter that receives the sealed reference. */
+export const SEALED_PARAMS = {
+  "/operador/busca": { q: "ref" },
+  "/operador/atendimentos": { q: "ref" },
+  "/operador/restricoes": { q: "ref" },
+  "/operador/clientes": { q: "ref", ver: "ver" },
+  "/operador/consultas": { documento: "ref" },
+  "/operador/lgpd": { cpf: "ref" },
+  "/loja/busca": { q: "ref" },
+  "/loja/clientes": { q: "ref" },
+  "/loja/consultas": { documento: "ref" },
+};
+
+/**
+ * Query of `pathname` with every full CPF/CNPJ moved into a sealed reference; null when nothing had to change.
+ * @param {string} pathname
+ * @param {URLSearchParams | string} search
+ * @returns {string | null}
+ */
+export function sealQuery(pathname, search) {
+  const rules = SEALED_PARAMS[/** @type {keyof typeof SEALED_PARAMS} */ (pathname)];
+  if (!rules) return null;
+  const next = new URLSearchParams(search);
+  let changed = false;
+  for (const [key, target] of Object.entries(rules)) {
+    const document = documentTerm(next.get(key));
+    if (!document) continue;
+    next.delete(key);
+    next.set(target, sealDocument(document) ?? "");
+    changed = true;
+  }
+  return changed ? next.toString() : null;
+}
+
+/**
+ * Search of a page: the document inside a valid `ref` (and the same ref for its links), else the plain `key` text.
+ * @param {Record<string, string | string[] | undefined>} params
+ * @param {string} [key]
+ * @param {number} [maxLength]
+ * @returns {{ term: string, ref: string }}
+ */
+export function searchTerm(params, key = "q", maxLength = 100) {
+  const ref = typeof params.ref === "string" ? params.ref : "";
+  const document = openDocument(ref);
+  if (document) return { term: document, ref };
+  const value = params[key];
+  return { term: typeof value === "string" ? value.trim().slice(0, maxLength) : "", ref: "" };
+}

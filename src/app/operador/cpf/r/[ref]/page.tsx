@@ -18,7 +18,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { initials, telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
-import { cpfHref, openDocument } from "@/lib/security/document-ref.mjs";
+import { cpfHref, openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 import "./ficha-cliente.css";
 
 /** Profile of one CPF across every store: identity and situation on top, sticky actions and sections, then purchases, notes, registrations, credit and links. */
@@ -82,11 +82,11 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
       <div className="fc-actions" aria-label="Ações rápidas do cliente">
         {telHref(customers?.[0]?.phone) && <a className="ob-btn" href={telHref(customers?.[0]?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
         {whatsappHref(customers?.[0]?.phone) && <a className="ob-btn" href={whatsappHref(customers?.[0]?.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
-        <Link className="ob-btn is-dark" href={`/operador/consultas?documento=${cpf}#consultar`}>Consultar CPF</Link>
+        <Link className="ob-btn is-dark" href={`/operador/consultas?ref=${sealDocument(cpf) ?? ""}#consultar`}>Consultar CPF</Link>
         <Link className="ob-btn" href="#pre-aprovado">Pré-aprovar</Link>
         <Link className="ob-btn" href="#notas">Nova nota</Link>
-        <Link className="ob-btn" href={`/operador/atendimentos?q=${cpf}&filtro=todos`}>Atendimentos</Link>
-        <Link className="ob-btn" href={`/operador/restricoes?q=${cpf}`}>Restringir CPF</Link>
+        <Link className="ob-btn" href={`/operador/atendimentos?ref=${sealDocument(cpf) ?? ""}&filtro=todos`}>Atendimentos</Link>
+        <Link className="ob-btn" href={`/operador/restricoes?ref=${sealDocument(cpf) ?? ""}`}>Restringir CPF</Link>
       </div>
     </div>
     <div id="visao" className="fc-anchor"><CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} /></div>

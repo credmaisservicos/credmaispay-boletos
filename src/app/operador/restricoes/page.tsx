@@ -1,6 +1,6 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { ModalAction } from "@/components/modal-action";
-import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { removeCpfRestriction } from "@/app/actions/operations";
@@ -32,11 +32,12 @@ const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const clock = () => Date.now();
 
 /** Internal list of restricted CPFs: only a warning in the analysis; the decision stays human. */
-export default async function CpfRestrictionsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; removido?: string; editado?: string; q?: string; f?: string; cat?: string }> }) {
+export default async function CpfRestrictionsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; removido?: string; editado?: string; q?: string; f?: string; cat?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canEdit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const q = queryText(params.q).replace(/\D/g, "").slice(0, 11);
+  const { term, ref } = searchTerm(params);
+  const q = term.replace(/\D/g, "").slice(0, 11);
   const filter = typeof params.f === "string" && Object.hasOwn(FILTERS, params.f) ? params.f as FilterKey : null;
   const category = typeof params.cat === "string" && Object.hasOwn(RESTRICTION_CATEGORIES, params.cat) ? params.cat : null;
   // Active and removed are read apart, so a long removal history never pushes active CPFs out of the list.
@@ -75,7 +76,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
   if (category) shown = shown.filter((row) => row.category === category);
   const hrefFor = (next: { f?: FilterKey | null; cat?: string | null }) => {
     const search = new URLSearchParams();
-    if (q) search.set("q", q);
+    if (ref) search.set("ref", ref); else if (q) search.set("q", q);
     const f = next.f === undefined ? filter : next.f, cat = next.cat === undefined ? category : next.cat;
     if (f) search.set("f", f);
     if (cat) search.set("cat", cat);
@@ -135,12 +136,12 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
         : <p className="ob-quiet">Nenhum CPF da lista com ficha aberta agora. Se um deles enviar uma ficha, o alerta passa por aqui.</p>}
     </div>
     <div className="ob-card rs-bar">
-      <form method="get" className="ob-search" role="search">
+      <SearchForm to="/operador/restricoes" className="ob-search" role="search">
         {filter && <input type="hidden" name="f" value={filter} />}{category && <input type="hidden" name="cat" value={category} />}
         <label className="screen-reader-only" htmlFor="restriction-search">Buscar CPF</label>
         <input id="restriction-search" name="q" inputMode="numeric" defaultValue={q} placeholder="Buscar por CPF" />
         <button className="ob-btn is-dark" type="submit">Buscar</button>
-      </form>
+      </SearchForm>
       {canEdit && <CsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} />}
       {canEdit && <details className="rs-import-box"><summary className="ob-btn">Importar lista (CSV)</summary><RestrictionImport /></details>}
       <nav className="ob-chips" aria-label="Filtros">

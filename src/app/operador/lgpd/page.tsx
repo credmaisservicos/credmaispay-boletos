@@ -1,4 +1,4 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
 import { ActionMenu } from "@/components/action-menu";
 import { correctLgpdRequest } from "@/app/actions/admin-management";
@@ -26,12 +26,13 @@ const COLUMNS = [{ tone: "late", title: "Atrasados", empty: "Nenhum pedido atras
 type Row = { id: string; cpf: string; kind: string; channel: string | null; note: string | null; status: string; resolution: string | null; created_at: string; resolved_at: string | null; source: string; due_on: string };
 
 /** Data subject requests (LGPD art. 18) as an inbox by legal deadline: answer, remind, export and correct. */
-export default async function LgpdPage({ searchParams }: { searchParams: Promise<{ cpf?: string; filtro?: string; registrado?: string; resolvido?: string; erro?: string; anonimizacao?: string; reaberto?: string; corrigido?: string; lembrete?: string }> }) {
+export default async function LgpdPage({ searchParams }: { searchParams: Promise<{ cpf?: string; ref?: string; filtro?: string; registrado?: string; resolvido?: string; erro?: string; anonimizacao?: string; reaberto?: string; corrigido?: string; lembrete?: string }> }) {
   const { client, membership } = await requireOperator();
   const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
   const params = await searchParams;
-  const cpf = (params.cpf ?? "").replace(/\D/g, "");
+  const cpf = (openDocument(params.ref) ?? params.cpf ?? "").replace(/\D/g, "");
+  const ref = cpf.length === 11 ? sealDocument(cpf) ?? "" : "";
   const filter = params.filtro === "todos" ? "todos" : "abertos";
   let query = client.from("lgpd_requests").select("id, cpf, kind, channel, note, status, resolution, created_at, resolved_at, source, due_on").limit(200);
   // Open requests: closest legal deadline first.
@@ -112,7 +113,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
 
     <div className="lg-layout">
       <div className="lg-main">
-        <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: `/operador/lgpd${cpf ? `?cpf=${cpf}` : ""}` }, { key: "todos", label: "Todos", href: `/operador/lgpd?${new URLSearchParams({ filtro: "todos", ...(cpf ? { cpf } : {}) })}` }]} />
+        <FilterChips active={filter} items={[{ key: "abertos", label: "Em aberto", href: `/operador/lgpd${ref ? `?ref=${ref}` : ""}` }, { key: "todos", label: "Todos", href: `/operador/lgpd?${new URLSearchParams({ filtro: "todos", ...(ref ? { ref } : {}) })}` }]} />
         {cpf.length === 11 && <p className="ob-quiet">Lista filtrada pelo CPF {formatCpf(cpf)}. <Link className="table-link" href={`/operador/lgpd${filter === "todos" ? "?filtro=todos" : ""}`}>Ver todos os CPFs</Link></p>}
         {rows.length === 200 && <p className="ob-quiet">Mostrando os 200 {filter === "abertos" ? "pedidos com prazo mais próximo" : "pedidos mais recentes"}.</p>}
         {!error && open.length === 0 && <p className="ob-ghost">{filter === "abertos" ? "Nenhum pedido em aberto. Quando o titular pedir algo, registre no formulário ao lado." : "Nenhum pedido em aberto neste CPF."}</p>}
@@ -134,7 +135,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         </section>
         <section className="ob-card">
           <div className="ob-head"><div><h2>Exportar dados de um CPF</h2><p>Cadastro, solicitações, decisões, vendas, parcelas, contrato, contatos de cobrança e pedidos. A exportação fica na auditoria.</p></div></div>
-          <form method="get" action="/operador/lgpd/exportar" className="decision-form">
+          <form method="post" action="/operador/lgpd/exportar" className="decision-form">
             <div className="form-field"><label htmlFor="export-cpf">CPF</label><input id="export-cpf" name="cpf" inputMode="numeric" defaultValue={cpf ? formatCpf(cpf) : ""} required /></div>
             <button className="button-secondary" type="submit"><Download size={14} aria-hidden="true" /> Baixar arquivo com os dados</button>
           </form>

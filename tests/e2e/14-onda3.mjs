@@ -2,6 +2,7 @@
 // attachments, purchase extras, support info, recovery/closing/risk reports, new pages and files.
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { formatCpf, freshCpf } from "./_ids.mjs";
+import { createQaCustomer } from "./_qa-customer.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -73,8 +74,8 @@ try {
   check("lojas parceiras públicas", await okPage(STORE_HOST, "/lojas", {}));
   for (const path of ["/operador/fechamento", "/operador/indicadores", `/operador/lojas/${storeId}`, "/operador/atendimentos"]) check(`página ${path}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
 
-  // Customer: extras and an attachment on a request of the demo customer (request removed at the end).
-  const CPF = "39053344705";
+  // Customer: extras and an attachment on a request of a QA customer created here (request removed at the end).
+  const CPF = (await createQaCustomer("14")).cpf;
   const token = randomBytes(32).toString("base64url");
   await service("POST", "/rest/v1/customer_sessions", { cpf: CPF, token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
   const overview = (await call("POST", "/rest/v1/rpc/customer_overview", { body: { p_token: token } })).data;
@@ -94,7 +95,7 @@ try {
     await service("DELETE", `/rest/v1/customer_requests?id=eq.${request.id}`);
     const headers = { cookie: `cmp_cliente=${token}` };
     for (const path of [`/cliente/compras/${overview.purchases[0].sale_id}`, "/cliente/ajuda", "/cliente/atendimento", "/cliente/pagamentos"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, headers));
-  } else check("cliente de demonstração com compra", false);
+  } else check("cliente QA com compra", false);
   await call("POST", "/rest/v1/rpc/customer_logout", { body: { p_token: token } });
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

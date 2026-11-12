@@ -81,6 +81,9 @@ try {
   check("lista de clientes do banco acha o cliente", list.ok && list.data?.total === 1 && list.data?.rows?.[0]?.cpf === customer.cpf, JSON.stringify(list.data).slice(0, 200));
   check("filtro em atraso no banco", (await rpc(an1.session, "operator_customer_list", { p_search: name, p_filter: "atraso", p_limit: 50, p_offset: 0 })).data?.total === 0);
   check("loja não usa a lista de clientes da rede", !(await rpc(st.session, "operator_customer_list", { p_search: null, p_filter: null, p_limit: 5, p_offset: 0 })).ok);
+  // The old ?ver=<CPF> answers a real 307 to the sealed reference (fetch follows it below).
+  const legacy = await fetch(`${ADMIN_HOST}/operador/clientes?q=${encodeURIComponent(name)}&ver=${customer.cpf}`, { headers: { cookie: cookie(an1.session) }, redirect: "manual" });
+  check("CPF na URL vira referência selada", legacy.status === 307 && /[?&]ver=[A-Za-z0-9_-]{50,}/.test(legacy.headers.get("location") ?? "") && !(legacy.headers.get("location") ?? "").includes(customer.cpf));
   const customersPage = await page(`/operador/clientes?q=${encodeURIComponent(name)}&ver=${customer.cpf}`, an1.session);
   check("tela de clientes lista pelo banco", customersPage.includes(name) && customersPage.includes("Abrir ficha"), customersPage.includes("Não foi possível carregar") ? "tela com erro" : "");
 
