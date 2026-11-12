@@ -17,3 +17,26 @@
   .cf-page .settings-columns { grid-template-columns: minmax(0, 1fr); }
   .cf-page .ob-acts > * { flex: 1 1 auto; justify-content: center; }
 }
+/* Identity: initials avatar beside the name, as the operator customer file. */
+.cf-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cf-avatar { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 18px; font-weight: 800; }
+/* Money strip: four figures in a row and one proportional bar in ink tones (paid, to fall due, overdue). */
+.cf-money { gap: 14px; }
+.cf-money-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; }
+.cf-money-row > div { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 0 16px; border-left: 1px solid var(--line); }
+.cf-money-row > div:first-child { padding-left: 0; border-left: 0; }
+.cf-money-row dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.cf-money-row dt i { width: 10px; height: 10px; border-radius: 3px; }
+.cf-money-row dd { margin: 0; font-size: clamp(20px, 2vw, 26px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cf-money-row small { color: var(--muted); font-size: 12px; }
+.cf-money-row > .is-bad dd { color: var(--bad); }
+.cf-money-bar { display: flex; gap: 2px; height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.cf-money-bar i { display: block; height: 100%; }
+.cf-money :is(.cf-money-bar, .cf-money-row) .is-paid { background: var(--ink); }
+.cf-money :is(.cf-money-bar, .cf-money-row) .is-open { background: color-mix(in srgb, var(--ink) 35%, var(--surface)); }
+.cf-money :is(.cf-money-bar, .cf-money-row) .is-late { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 30%, var(--surface)) 3px 6px); box-shadow: inset 0 0 0 1px var(--bad); }
+.cf-money-bar .is-empty { flex: 1; background: transparent; }
+@media (max-width: 860px) {
+  .cf-money-row { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .cf-money-row > div:nth-child(3) { padding-left: 0; border-left: 0; }
+}

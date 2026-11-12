@@ -73,10 +73,10 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
 
     {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
-      <li><strong className="ob-big"><CountUp value={(members ?? []).filter(m => m.active).length} /></strong><span>ativas</span></li>
-      <li><strong className="ob-big">{accessError ? "—" : <CountUp value={(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} />}</strong><span>convites pendentes</span></li>
-      <li><strong className="ob-big"><CountUp value={(members ?? []).filter(m => !m.active).length} /></strong><span>inativas</span></li>
-      <li><strong className="ob-big tm-mode">{visibilityUnavailable ? "—" : ownOnly ? "Próprios" : "Todos"}</strong><span>cadastros que o funcionário vê</span></li>
+      <li className="ob-card ob-dark"><span className="ob-label">Pessoas com acesso</span><strong className="ob-big"><CountUp value={(members ?? []).length} /></strong><small>{visibilityUnavailable ? "Visibilidade indisponível" : ownOnly ? "Funcionários veem só os próprios cadastros" : "Funcionários veem todos os cadastros"}</small></li>
+      <li className="ob-card"><span className="ob-label">Ativas</span><strong className="ob-big"><CountUp value={(members ?? []).filter(m => m.active).length} /></strong><small>Entram e trabalham hoje</small></li>
+      <li className="ob-card"><span className="ob-label">Convites pendentes</span><strong className="ob-big">{accessError ? "—" : <CountUp value={(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} />}</strong><small>Ainda não entraram</small></li>
+      <li className="ob-card"><span className="ob-label">Inativas</span><strong className="ob-big"><CountUp value={(members ?? []).filter(m => !m.active).length} /></strong><small>Acesso bloqueado</small></li>
     </ul>}
 
     <div className="tm-layout">

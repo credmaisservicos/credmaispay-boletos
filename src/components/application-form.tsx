@@ -482,18 +482,20 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
   return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
     {draftSavedAt && <div className="info-banner" role="status">Há uma ficha não enviada salva neste aparelho ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {currency.format(saleAmountCents / 100)} · entrada de {currency.format(entryAmountCents / 100)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
+    <div className="lv-wizard">
+    <div className="lv-wizard-main">
     <fieldset disabled={busy} className="application-fieldset">
       <nav className="application-journey" aria-label="Etapas da solicitação">
         <p>{completedCount} de 4 etapas completas <span>Os dados ficam preservados ao mudar de etapa.</span></p>
         <progress max={4} value={completedCount} aria-label={`${completedCount} de 4 etapas completas`} />
-        <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
+        <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" className={completedSteps[index] ? "is-done" : undefined} aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
       </nav>
       <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage">
       <summary onClick={(event) => { event.preventDefault(); openStep(0); }}><span>1. Cliente</span><small>{completedSteps[0] ? "Dados preenchidos · editar" : "Dados pessoais e endereço"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
-          <div className="form-field"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
+          <div className="form-field form-field-wide"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
           <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); }} onBlur={(event) => { const field = event.currentTarget; const digits = field.value.replace(/\D/g, ""); field.setCustomValidity(digits.length === 11 && !validCpf(digits) ? "CPF inválido: confira os dígitos." : ""); if (digits.length === 11) field.reportValidity(); }} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
           <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); }} onBlur={(event) => { const field = event.currentTarget; if (!field.value) return; field.setCustomValidity(validPhone(field.value) ? "" : "Telefone inválido: use DDD + número (celular começa com 9)."); field.reportValidity(); }} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} /><small>Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
@@ -642,6 +644,33 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       </div>
     </div>
     <p className="privacy-note"><ShieldCheck size={14} /> Os documentos ficam em armazenamento privado e só podem ser acessados pela loja responsável e pela equipe autorizada.</p>
+    </div>
+    <aside className="lv-wizard-side" aria-label="Resumo e o que você vai precisar">
+      <section className="ob-card ob-dark">
+        <div className="ob-head"><h2>Resumo ao vivo</h2><span className="ob-label">{completedCount} de 4</span></div>
+        <span className="lv-meter" aria-hidden="true"><i style={{ width: `${completedCount * 25}%` }} /></span>
+        <dl className="lv-wizard-sum">
+          <div><dt>Cliente</dt><dd>{formValues.full_name || "A preencher"}{formValues.cpf ? <small>{formValues.cpf}</small> : null}</dd></div>
+          <div><dt>Venda</dt><dd>{saleAmountCents > 0 ? currency.format(saleAmountCents / 100) : "—"}<small>{entryAmountCents > 0 ? `Entrada de ${currency.format(entryAmountCents / 100)}` : "Sem entrada"}</small></dd></div>
+          <div><dt>Parcelas estimadas</dt><dd>{quote ? `${count} × ${currency.format(quote.installmentCents / 100)}` : "—"}<small>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></dd></div>
+          <div><dt>Documentos</dt><dd>{documentItems.filter((item) => item.done).length} de {documentItems.length} grupos<small>{documentsComplete ? "Prontos para revisar" : "Anexe aqui ou pelo celular"}</small></dd></div>
+        </dl>
+      </section>
+      <section className="ob-card">
+        <h2>O que você vai precisar</h2>
+        <ul className="lv-need">
+          <li><CheckCircle2 size={15} aria-hidden /> Cliente presente com documento original com foto</li>
+          <li><CheckCircle2 size={15} aria-hidden /> RG ou CNH e comprovante de endereço</li>
+          <li><CheckCircle2 size={15} aria-hidden /> Extratos de {[1, 2, 3].map((number) => monthLabel(monthBefore(today, number)).split(" ")[0]).join(", ")}</li>
+          <li><CheckCircle2 size={15} aria-hidden /> Holerite ou outro comprovante de renda</li>
+          {prescription && <li><CheckCircle2 size={15} aria-hidden /> Receita dos óculos, se for de grau (opcional)</li>}
+          <li><CheckCircle2 size={15} aria-hidden /> Celular com DDD e e-mail do cliente</li>
+        </ul>
+        <p className="ob-quiet">Fotos nítidas, sem reflexo e com as quatro bordas aparecendo evitam pedido de documento. Pelo QR, o cliente fotografa tudo no celular dele.</p>
+        <Link className="ob-btn lv-wizard-guide" href="/loja/tutorial/nova-solicitacao" target="_blank" rel="noreferrer"><FileText size={15} aria-hidden /> Guia passo a passo <span className="screen-reader-only">(abre em nova aba)</span></Link>
+      </section>
+    </aside>
+    </div>
   </form>;
 }
 

@@ -39,7 +39,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const canManage = canSell && storeCan(membership, "clientes");
   const hasPhone = phone.length >= 10;
   return <div className="page-content ob-page cf-page">
-    <header className="ob-hello om-rise"><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div>
+    <header className="ob-hello om-rise"><div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div></div>
       <div className="ob-acts">
         {hasPhone && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}.`)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
         {hasPhone && <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}`}><Phone size={16} aria-hidden /> Ligar</a>}

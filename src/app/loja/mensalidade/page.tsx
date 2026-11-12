@@ -24,7 +24,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   if (!storeCan(membership, "financeiro")) {
     // A blocked store sends every page here; staff without the finance profile get a message instead of a redirect loop.
     if (!blocked) redirect("/loja?permissao=1");
-    return <div className="page-content"><div className="page-heading"><div><p className="eyebrow">Mensalidade</p><h1>Loja com acesso limitado</h1><p>A taxa de adesão da loja está em atraso. Peça ao responsável da loja para pagar a mensalidade; o painel volta a funcionar assim que o pagamento for confirmado.</p></div></div><p><Link className="button-secondary" href="/loja/suporte">Falar com a CredMaisPay</Link></p></div>;
+    return <div className="page-content ob-page"><header className="ob-hello om-rise"><div><p>Financeiro · Mensalidade</p><h1>Loja com acesso limitado</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte">Falar com a CredMaisPay</Link></div></header><section className="ob-card ob-dark"><h2>A taxa de adesão está em atraso</h2><p>Peça ao responsável da loja para pagar a mensalidade. O painel volta a funcionar assim que o pagamento for confirmado.</p></section></div>;
   }
   const params = await searchParams;
   const today = todayInBrazil();

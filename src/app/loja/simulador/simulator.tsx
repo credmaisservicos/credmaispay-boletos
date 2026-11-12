@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -47,7 +47,15 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   }
 
   const shown = table.find((row) => row.count === pick) ?? table[Math.min(table.length - 1, 2)];
+  // Same count with the other entry choice: no entry when the customer gives one, otherwise a 20% entry as reference.
+  const altEntryCents = entryCents > 0 ? 0 : Math.round(saleCents * 0.2);
+  const alt = valid && shown && altEntryCents < saleCents ? calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents: altEntryCents, count: shown.count, rateBps: rates[frequency] }) : null;
+  const compare = shown && alt ? [
+    { label: entryCents > 0 ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada", installment: shown.installmentCents, total: shown.totalCents + entryCents, current: true },
+    { label: altEntryCents > 0 ? `Entrada de ${money.format(altEntryCents / 100)} (20%)` : "Sem entrada", installment: alt.installmentCents, total: alt.totalCents + altEntryCents, current: false },
+  ] : [];
   return <div className="lv-split">
+    <div className="lv-stack">
     <section className="ob-card">
       <div className="ob-head"><div><h2>Condições</h2><p>Sem CPF e sem documentos. Mostre ao cliente e, se ele gostar, abra a solicitação já preenchida.</p></div></div>
       <div className="form-grid">
@@ -61,6 +69,24 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
       <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Como o valor é calculado</summary>
         <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredMaisPay: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
     </section>
+    {compare.length > 0 && <section className="ob-card" aria-live="polite">
+      <div className="ob-head"><div><h2>Com entrada ou sem entrada</h2><p>Em {shown!.count}x, {unit}. A entrada baixa a parcela e o total.</p></div></div>
+      <ul className="lv-compare">{compare.map((row) => <li key={row.label} className={row.current ? "is-on" : undefined}><span className="ob-label">{row.label}{row.current ? " · simulado" : ""}</span><strong>{money.format(row.installment / 100)}</strong><small>Total a prazo {money.format(row.total / 100)}</small><i className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${Math.round(row.installment / Math.max(compare[0].installment, compare[1].installment) * 100)}%` }} /></i></li>)}</ul>
+    </section>}
+    <section className="ob-card">
+      <h2>Como explicar ao cliente</h2>
+      <ol className="lv-script">
+        <li>{shown ? `“Fica em ${shown.count}x de ${money.format(shown.installmentCents / 100)} ${unit}, pelo crediário da loja.”` : "“Me diga o valor e eu mostro as parcelas.”"}</li>
+        <li>“Os boletos ficam no app do cliente, e dá para pagar adiantado.”</li>
+        <li>“É uma simulação: com seus documentos, a análise de crédito confirma as condições finais.”</li>
+      </ol>
+      <div className="lv-next-row">
+        <span className="ob-quiet">Gostou? Abra a solicitação já preenchida com estes valores.</span>
+        {shown ? <Link className="ob-btn is-dark" href={prefill(shown.count)}><span className="ob-btn-icon"><ArrowRight size={14} aria-hidden /></span> Nova solicitação em {shown.count}x</Link> : <Link className="ob-btn" href="/loja/solicitacoes/nova">Nova solicitação</Link>}
+        <Link className="ob-chip" href="/loja/tutorial/simular-parcelas">Guia: simular parcelas</Link>
+      </div>
+    </section>
+    </div>
     <section className="ob-card ob-dark lv-sticky" aria-live="polite">
       <div className="ob-head"><div><h2>Parcelas possíveis</h2><p>Estimativa. A CredMaisPay pode aprovar condições diferentes.</p></div></div>
       {shown ? <div className="lv-result"><span className="ob-label">{shown.count}x de</span><strong className="lv-big om-rise" key={`${shown.count}-${shown.installmentCents}`}>{money.format(shown.installmentCents / 100)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small></div>

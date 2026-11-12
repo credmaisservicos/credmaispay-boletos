@@ -74,7 +74,9 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <div><p>Venda em uma tela · {application.protocol}</p><h1>{customer.full_name}</h1></div>
       <div className="ob-acts"><Link href={`/loja/solicitacoes/${id}`} className="ob-btn"><ArrowLeft size={15} aria-hidden /> Ficha da solicitação</Link></div>
     </div>
-    <ol className="lv-steps ob-card" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}>{step.label}</li>)}</ol>
+    <ol className="lv-stepcards" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
+    <div className="lv-split">
+    <div className="lv-stack">
     <p className="ob-quiet">{sale ? "Mostre os QR codes ao cliente. O status atualiza sozinho." : "Confirme a venda com o cliente na loja."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
     {query.venda && sale && <div className="info-banner" role="status">Venda concluída. Agora o cliente paga a entrada e aceita o contrato no celular.</div>}
     {query.erro && ENTRY_ERRORS[query.erro] && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
@@ -124,5 +126,36 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       </section>}
       <p className="status-explainer">{sale.installment_count} × {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency)}. Código do cliente, aceite no balcão e entrega continuam na <Link className="table-link" href={`/loja/solicitacoes/${id}`}>ficha da solicitação</Link>.</p>
     </>}
+    </div>
+    <aside className="lv-sticky lv-stack" aria-label="Resumo da venda">
+      <section className="ob-card ob-dark">
+        <div className="ob-head"><h2>Resumo da venda</h2><span className="ob-label">{steps.filter((step) => step.done).length} de {steps.length}</span></div>
+        <dl className="lv-facts lv-facts-col">
+          <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
+          {sale ? <>
+            <div><dt>Parcelas</dt><dd>{sale.installment_count} × {formatCents(sale.installment_cents)}</dd></div>
+            <div><dt>Frequência</dt><dd>{frequencyLabel(sale.payment_frequency)}</dd></div>
+            <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryPaid ? "paga" : sale.entry_status === "cancelled" ? "cancelada" : "pendente"}` : "Sem entrada"}</dd></div>
+            <div><dt>Contrato</dt><dd>{accepted ? "Aceito" : contract ? (contract.status === "cancelled" ? "Cancelado" : "Aguardando aceite") : "Não gerado"}</dd></div>
+          </> : decision ? <>
+            <div><dt>Aprovado</dt><dd>{decision.approved_installment_count} × até {formatCents(decision.approved_installment_cents)}</dd></div>
+            <div><dt>Entrada</dt><dd>{decision.approved_entry_cents > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"}</dd></div>
+            <div><dt>Total parcelado</dt><dd>{formatCents(decision.approved_total_installments_cents)}</dd></div>
+            <div><dt>Válida até</dt><dd>{formatDay(decision.valid_until)}</dd></div>
+          </> : null}
+        </dl>
+        <p>{currentStep === -1 ? "Venda concluída." : `Agora: ${steps[currentStep].label.toLowerCase()}.`}</p>
+      </section>
+      <section className="ob-card">
+        <h2>Na hora da venda</h2>
+        <ul className="lv-need">
+          <li><CheckCircle2 size={15} aria-hidden /> Confira o documento com foto do cliente</li>
+          <li><CheckCircle2 size={15} aria-hidden /> O cliente aceita o contrato pelo QR ou no balcão</li>
+          <li><CheckCircle2 size={15} aria-hidden /> Entregue o carnê só depois do aceite</li>
+        </ul>
+        <div className="lv-side-links"><Link className="ob-chip" href="/loja/tutorial/concluir-venda" target="_blank" rel="noreferrer">Guia: concluir a venda</Link><Link className="ob-chip" href="/loja/tutorial/aceite-do-contrato" target="_blank" rel="noreferrer">Guia: aceite</Link></div>
+      </section>
+    </aside>
+    </div>
   </div>;
 }

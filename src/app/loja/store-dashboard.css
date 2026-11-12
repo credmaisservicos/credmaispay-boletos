@@ -51,7 +51,9 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-hist li { font-size: 11px; }
 .store-shell .bento-hist li b { color: var(--muted); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .store-shell .bento-hist li.is-on b { color: var(--ink); }
-.store-shell .bento-hist li i { border-radius: 10px; }
+.store-shell .bento-hist li i { width: min(26px, 70%); border-radius: 8px 8px 4px 4px; background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
+.store-shell .bento-hist li.is-on i { background: var(--ink); }
+.store-shell .bento-hist li b { font-size: 10px; font-weight: 600; }
 
 /* Money card: the split bar and legend use ink shades only. */
 .store-shell .bento-split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }

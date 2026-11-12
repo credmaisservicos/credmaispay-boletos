@@ -57,13 +57,28 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
     ...contacts.map((row) => ({ at: row.created_at, title: `Contato de cobrança (${row.channel})`, detail: `${row.outcome}${row.promised_on ? ` · prometeu para ${formatDay(row.promised_on)}` : ""}${row.note ? ` · ${row.note}` : ""}`, href: `${prefix}/solicitacoes/${saleApp.get(row.sale_id)?.id ?? ""}` })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
 
+  const boughtCents = activeSales.reduce((sum, sale) => sum + Number(sale.sale_amount_cents), 0);
+  // Store file: one money strip with a proportional bar (paid, still to fall due, overdue).
+  const upcomingCents = openCents - overdueCents, barBase = Math.max(1, paidCents + openCents);
+  const share = (cents: number) => `${Math.round(cents / barBase * 1000) / 10}%`;
   return <>
-    <section className="metric-grid" aria-label="Financeiro do cliente">
-      <Metric label="Comprado" value={formatCents(activeSales.reduce((sum, sale) => sum + Number(sale.sale_amount_cents), 0))} note={`${activeSales.length} compra(s) ativa(s) · ${apps.length} solicitação(ões)`} icon={<ShoppingBag size={16} />} />
+    {area === "store" ? <section className="ob-card cf-money" aria-label="Financeiro do cliente">
+      <dl className="cf-money-row">
+        <div><dt>Comprado</dt><dd>{formatCents(boughtCents)}</dd><small>{activeSales.length} compra(s) ativa(s) · {apps.length} solicitação(ões)</small></div>
+        <div><dt><i className="is-paid" aria-hidden /> Pago</dt><dd>{formatCents(paidCents)}</dd><small>{paid.length} parcela(s) + entradas</small></div>
+        <div><dt><i className="is-open" aria-hidden /> Em aberto</dt><dd>{formatCents(openCents)}</dd><small>{next ? `próxima: ${formatDay(next.due_on)} · ${formatCents(Number(next.amount_cents))}` : "nenhuma a vencer"}</small></div>
+        <div className={overdue.length ? "is-bad" : undefined}><dt><i className="is-late" aria-hidden /> Vencido</dt><dd>{formatCents(overdueCents)}</dd><small>{overdue.length ? `${overdue.length} parcela(s) · maior atraso ${worstLate} dia(s)` : "nada vencido"}</small></div>
+      </dl>
+      <div className="cf-money-bar" role="img" aria-label={`Pago ${formatCents(paidCents)}, a vencer ${formatCents(upcomingCents)}, vencido ${formatCents(overdueCents)}`}>
+        {paidCents + openCents === 0 ? <i className="is-empty" /> : <><i className="is-paid om-grow" style={{ width: share(paidCents) }} /><i className="is-open om-grow" style={{ width: share(upcomingCents) }} /><i className="is-late om-grow" style={{ width: share(overdueCents) }} /></>}
+      </div>
+      <p className="ob-quiet">{paidCents + openCents === 0 ? "A barra mostra o pago, o que vai vencer e o vencido assim que houver parcelas." : `Pago ${share(paidCents)} · a vencer ${share(upcomingCents)} · vencido ${share(overdueCents)} do total das parcelas e entradas.`}</p>
+    </section> : <section className="metric-grid" aria-label="Financeiro do cliente">
+      <Metric label="Comprado" value={formatCents(boughtCents)} note={`${activeSales.length} compra(s) ativa(s) · ${apps.length} solicitação(ões)`} icon={<ShoppingBag size={16} />} />
       <Metric label="Pago" value={formatCents(paidCents)} note={`${paid.length} parcela(s) + entradas`} icon={<CheckCircle2 size={16} />} />
       <Metric label="Em aberto" value={formatCents(openCents)} note={next ? `próxima: ${formatDay(next.due_on)} · ${formatCents(Number(next.amount_cents))}` : "nenhuma a vencer"} icon={<CalendarClock size={16} />} />
       <Metric label="Vencido" value={formatCents(overdueCents)} note={overdue.length ? `${overdue.length} parcela(s) · maior atraso ${worstLate} dia(s)` : "nada vencido"} icon={<AlertTriangle size={16} />} accent={overdue.length > 0} />
-    </section>
+    </section>}
 
     <div className="detail-main">
       <div className="min-w-0">
