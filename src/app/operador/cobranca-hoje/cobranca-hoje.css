@@ -8,6 +8,11 @@
 .ch-facts dt { color: var(--muted); font-size: 12px; }
 .ch-facts dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ch-facts .is-hot dd { color: var(--bad); }
+/* Amount per lateness range: fills the highlight card next to the stacked bar cards. */
+.ch-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 0; }
+.ch-split > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 12px; }
+.ch-split dt { color: var(--muted); }
+.ch-split dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ch-ring { flex: none; }
 .ch-ring .ob-ring { margin: 0; }
 .ch-channels { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-weight: 600; }

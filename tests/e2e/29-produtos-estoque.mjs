@@ -114,7 +114,7 @@ try {
   const list = await page("/loja/produtos", S);
   check("página /loja/produtos", list.status === 200 && list.text.includes(`Tênis QA ${tag}`) && list.text.includes("Novo produto ou serviço") && list.text.includes("Movimentar estoque"), String(list.status));
   const form = await page("/loja/produtos/novo", S);
-  check("página /loja/produtos/novo", form.status === 200 && form.text.includes("Novo produto ou serviço") && form.text.includes("Tirar foto") && form.text.includes("Escolher do computador/celular"), String(form.status));
+  check("página /loja/produtos/novo", form.status === 200 && form.text.includes("Novo produto ou serviço") && form.text.includes("Tirar foto") && form.text.includes("Escolher fotos"), String(form.status));
   const edit = await page(`/loja/produtos/${shoeId}`, S);
   check("página de edição mostra as variações", edit.status === 200 && edit.text.includes("Variações") && edit.text.includes("Numeração"), String(edit.status));
   const stock = await page("/loja/produtos/estoque", S);

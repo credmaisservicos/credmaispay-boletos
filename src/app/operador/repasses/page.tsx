@@ -63,7 +63,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   ]);
   // Board columns: the first rows of each status that has something in it (the same loader as the history below).
   const columns = await Promise.all(BOARD.map(async (column) => count(column.status) > 0
-    ? { ...column, rows: (await loadOperatorPayoutPage(client, { ...filters, filter: column.filter, store: "", from: "", to: "", q: "" }, 1)).rows.slice(0, 5) }
+    ? { ...column, rows: (await loadOperatorPayoutPage(client, { ...filters, filter: { statuses: [column.status] }, store: "", from: "", to: "", q: "" }, 1)).rows.slice(0, 5) }
     : { ...column, rows: [] as typeof payouts }));
   const advances = (advanceRows ?? []) as { id: string; store_id: string; sale_id: string; amount_cents: number; gross_cents: number; commission_cents: number; created_at: string }[];
   const [{ data: advanceStores }, { data: advanceSales }] = await Promise.all([
@@ -160,7 +160,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
 
     <section className="ob-card" id="historico">
       <div className="ob-head"><div><h2>Envios às lojas</h2><p>{filter.label}{!error && ` · página ${page} de ${pages}`}</p></div><span className="ob-chip is-on">{error ? "—" : total}</span></div>
-      <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: !summaryError && item.status ? count(item.status) : undefined }))} />
+      <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: !summaryError && item.statuses ? item.statuses.reduce((sum, status) => sum + count(status), 0) : undefined }))} />
       <form method="get" className="rp-filters" role="search">
         <input type="hidden" name="filtro" value={filter.key} />
         <label>Protocolo ou cliente<input id="payout-q" name="q" defaultValue={filters.q} placeholder="Protocolo ou nome do cliente" minLength={3} maxLength={40} /></label>

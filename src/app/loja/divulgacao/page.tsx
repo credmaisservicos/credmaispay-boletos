@@ -37,9 +37,9 @@ export default async function StorePromotionPage() {
           <a className="button-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}`} download={`qr-ficha-${store?.slug ?? "loja"}.svg`}><Download size={14} /> Baixar QR code</a>
         </div>
         <div className="inline-actions">
-          <CopyButton value={share} label="Copiar texto para Instagram/Status" />
+          <CopyButton value={share} label="Copiar texto para Status" />
           <a className="button-secondary" href={link} target="_blank" rel="noreferrer">Ver como o cliente vê</a>
-          <a className="button-secondary" href="/loja/materiais">Banners e promoções da CredMaisPay</a>
+          <a className="button-secondary" href="/loja/materiais">Banners e promoções</a>
         </div>
       </div>
     </section>

@@ -21,7 +21,10 @@ html:root .store-shell .bento-actions .button-primary { padding-left: 8px; backg
   "m1 m2 m3 focus"
   "chart chart money focus"
   "recent recent recent tools"
-  "todos todos extras extras"; }
+  "recent recent recent todos"
+  "extras extras extras extras";
+  /* The action list takes the height left beside the recent table, so neither card ends in an empty block. */
+  grid-template-rows: auto auto auto 1fr auto; }
 .store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
 .store-shell .bento-focus { grid-area: focus; } .store-shell .bento-chart { grid-area: chart; } .store-shell .bento-money { grid-area: money; }
 .store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
@@ -128,7 +131,7 @@ html:root .store-shell .bento-table a.table-link { display: inline; height: auto
 .store-shell .store-bento .empty-state p { margin: 0; }
 
 @media (max-width: 1179px) {
-  .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas:
+  .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas:
     "m1 m2"
     "m3 money"
     "focus focus"
@@ -139,7 +142,8 @@ html:root .store-shell .bento-table a.table-link { display: inline; height: auto
 }
 @media (max-width: 760px) {
   .store-shell .bento-hello { flex-direction: column; align-items: stretch; }
-  .store-shell .bento-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  /* Half-width cells were too narrow for "Simular parcelas" and "Consultar CPF" at the phone zoom. */
+  .store-shell .bento-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   html:root .store-shell .bento-actions .button-primary { grid-column: 1 / -1; justify-content: center; min-height: 54px; }
   html:root .store-shell .bento-actions .button-secondary { justify-content: center; }
   .store-shell .bento-grid { gap: 10px; grid-template-areas:

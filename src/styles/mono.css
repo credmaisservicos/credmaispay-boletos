@@ -285,7 +285,8 @@ html[data-theme="dark"] :is(.capp-hero, .capp .capp-home-hero) { background: var
 }
 @media (max-width: 700px) {
   .cx-ring { grid-template-columns: minmax(0, 1fr); justify-items: start; }
-  .cx-x span:nth-child(even) { visibility: hidden; }
+  /* Every other month label, counted from the end so the current (last) month always keeps its label. */
+  .cx-x span:nth-last-child(even) { visibility: hidden; }
 }
 @media print { [data-tip]::after { display: none; } }
 
@@ -1848,6 +1849,13 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
    so on phones their content scales 15%; navigation and sheets keep their own sizes. */
 @media (max-width: 640px) {
   html:root .store-shell #conteudo .page-content { zoom: 1.15; }
+}
+/* Phones: an action button that does not fit beside its title or neighbours drops to its own line at full
+   width, instead of squeezing its label onto two lines. */
+@media (max-width: 640px) {
+  html:root :is(.store-shell, .operator-shell) :is(.panel-header:has(> :is(.button-primary, .button-secondary)), .inline-actions, .task-form-actions) { flex-wrap: wrap; }
+  html:root :is(.store-shell, .operator-shell) :is(.panel-header, .inline-actions:not(.page-heading .inline-actions), .task-form-actions) > :is(.button-primary, .button-secondary) { flex: 1 1 auto; justify-content: center; }
+  html:root :is(.store-shell, .operator-shell) .decision-form > :is(.button-primary, .button-secondary) { width: 100%; justify-content: center; }
 }
 /* Reduce Motion: no entrance animations or transitions anywhere. */
 @media (prefers-reduced-motion: reduce) {

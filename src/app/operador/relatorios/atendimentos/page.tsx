@@ -73,7 +73,12 @@ export default async function ServiceReportPage() {
 
     <div className="archive-band">
       <section className="ob-card om-rise">{summary.map((row) => <SegmentBar key={row.label} title={row.label} caption={`${row.rows?.length ?? 0} no período · média ${duration(row.avg)}`} parts={Object.entries(STATUS).map(([status, label], slot) => ({ label, value: count(row.rows, status), display: String(count(row.rows, status)), color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-2)", "var(--muted)"][slot % 4] }))} />)}</section>
-      <section className="ob-card"><RankBars title="Quem mais respondeu" empty="Nenhuma resposta de operador no período." rows={[...agents.entries()].map(([id, row]) => ({ key: id, label: agentName(id), value: row.requests + row.tickets, display: `${row.requests + row.tickets} resposta(s)` })).sort((a, b) => b.value - a.value).slice(0, 8)} /></section>
+      <section className="ob-card"><RankBars title="Quem mais respondeu" empty="Nenhuma resposta de operador no período." rows={[...agents.entries()].map(([id, row]) => ({ key: id, label: agentName(id), value: row.requests + row.tickets, display: `${row.requests + row.tickets} resposta(s)` })).sort((a, b) => b.value - a.value).slice(0, 8)} />
+        <dl className="at-facts">
+          <div><dt>Respostas no período</dt><dd>{requestTimes.length + ticketTimes.length}</dd></div>
+          <div><dt>Ainda em aberto</dt><dd>{count(requests, "open") + count(tickets, "open")}</dd></div>
+          <div><dt>Operadores que responderam</dt><dd>{agents.size}</dd></div>
+        </dl></section>
     </div>
     <section className="ob-card">
       <div className="ob-head"><div><h2>Por situação</h2><p>Quantidade aberta em cada canal e tempo médio de resposta</p></div></div>

@@ -5,11 +5,12 @@ import { payoutPageResult, type PayoutRow } from "@/lib/queries/payouts";
 import { storeFilterDay } from "@/lib/store/list-filters";
 
 export const OPERATOR_PAYOUT_FILTERS = [
-  { key: "falhas", label: "Falhas", status: "failed" },
-  { key: "pendentes", label: "Pendentes", status: "pending" },
-  { key: "processando", label: "Em processamento", status: "processing" },
-  { key: "concluidos", label: "Concluídos", status: "completed" },
-  { key: "todos", label: "Todos", status: null },
+  { key: "falhas", label: "Falhas", status: "failed", statuses: ["failed"] },
+  // Advances waiting for approval are pending too: the page header counts them.
+  { key: "pendentes", label: "Pendentes", status: "pending", statuses: ["awaiting_approval", "pending"] },
+  { key: "processando", label: "Em processamento", status: "processing", statuses: ["processing"] },
+  { key: "concluidos", label: "Concluídos", status: "completed", statuses: ["completed"] },
+  { key: "todos", label: "Todos", status: null, statuses: null },
 ] as const;
 
 export type OperatorPayoutParams = { filtro?: string; loja?: string; de?: string; ate?: string; q?: string };
@@ -30,10 +31,10 @@ export type OperatorPayoutRow = PayoutRow & {
   store_name: string | null; payout_method: string | null;
 };
 
-export async function loadOperatorPayoutPage(client: SupabaseClient, filters: ReturnType<typeof readOperatorPayoutFilters>, page: number, exportMode = false) {
+export async function loadOperatorPayoutPage(client: SupabaseClient, filters: Omit<ReturnType<typeof readOperatorPayoutFilters>, "filter"> & { filter: { statuses: readonly string[] | null } }, page: number, exportMode = false) {
   const { data, error } = await client.rpc("operator_payout_page", {
     p_page: page, p_query: filters.q.length < 3 ? "" : filters.q.replace(/[%_,()]/g, ""),
-    p_statuses: filters.filter.status ? [filters.filter.status] : null, p_store_id: filters.store || null,
+    p_statuses: filters.filter.statuses ? [...filters.filter.statuses] : null, p_store_id: filters.store || null,
     p_from: filters.from || null, p_to: filters.to || null, p_export: exportMode,
   });
   return payoutPageResult<OperatorPayoutRow>(data, error, exportMode, exportMode ? 20000 : 100);

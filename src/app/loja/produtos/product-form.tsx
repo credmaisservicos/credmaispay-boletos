@@ -194,7 +194,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       </li>)}</ul>}
       {photos.length < 6 && <div className="inline-actions mt-2">
         <label className="button-secondary"><Camera size={14} /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
-        <label className="button-secondary"><ImagePlus size={14} /> Escolher do computador/celular<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        <label className="button-secondary"><ImagePlus size={14} /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
         {uploading && <span className="text-muted text-[12px]"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
       </div>}
       {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}

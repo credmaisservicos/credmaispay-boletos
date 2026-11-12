@@ -128,6 +128,11 @@ export function CollectionPreview({ initial }: { initial: { fee: string; interes
         <li className="is-due"><i /><strong>Vencimento</strong><span>{before > 0 ? "Boleto vence" : "Lembrete no dia"}</span></li>
         {after.map((day) => <li key={day} className="is-after"><i /><strong>{day} {day === 1 ? "dia" : "dias"} depois</strong><span>Lembrete de atraso</span></li>)}
       </ol>
+      <div className="portal-summary">
+        <div><small>Multa (uma vez)</small><strong>{bpsText(percentOr(v.late_fee_percent, initial.fee))}</strong></div>
+        <div><small>Juros ao mês</small><strong>{bpsText(percentOr(v.late_interest_percent, initial.interest))}</strong></div>
+        <div><small>Lembretes de atraso</small><strong>{after.length}</strong></div>
+      </div>
     </section>
     <section className="detail-card"><Waterfall title="Parcela paga com 30 dias de atraso" caption={`Parcela de ${formatCents(10_000)}`} format={formatCents} steps={[{ label: "Parcela", value: 10_000 }, { label: "Multa", value: example.feeCents }, { label: "Juros 30 dias", value: example.interestCents }, { label: "Cliente paga", value: example.totalCents, total: true }]} /></section>
   </div>;

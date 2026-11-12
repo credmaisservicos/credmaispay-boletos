@@ -84,6 +84,6 @@ export function TwoFactorSettings({ initialFactor }: { initialFactor: { id: stri
         <div className="form-field"><label htmlFor="mfa-code">Código de 6 dígitos</label><input id="mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required /></div>
         <div className="inline-actions"><button className="button-primary" type="submit" disabled={busy}>{busy ? "Confirmando…" : "Confirmar e ativar"}</button><button className="button-secondary" type="button" onClick={() => setEnrollment(null)} disabled={busy}>Cancelar</button></div>
       </form>
-      : <div className="decision-form"><p className="status-explainer !m-0">Desativada. Recomendado para todos, obrigatório na prática para quem aprova crédito e faz baixas.</p><button className="button-primary" type="button" onClick={start} disabled={busy}>{busy ? "Preparando…" : "Ativar verificação em duas etapas"}</button></div>}
+      : <div className="decision-form"><p className="status-explainer !m-0">Desativada. Recomendado para todos, obrigatório na prática para quem aprova crédito e faz baixas.</p><button className="button-primary" type="button" onClick={start} disabled={busy}>{busy ? "Preparando…" : "Ativar verificação em 2 etapas"}</button></div>}
   </section>;
 }

@@ -108,6 +108,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
             <dl className="ch-facts"><div className={broken ? "is-hot" : undefined}><dt>Promessas quebradas</dt><dd>{broken}</dd></div><div><dt>Sem contato</dt><dd>{reasonCount("nunca")}</dd></div><div><dt>Pedidos de acordo</dt><dd>{offers.length}</dd></div></dl></div>
           <div className="ch-ring"><div className="ob-ring" style={{ ["--v" as string]: pct }} role="img" aria-label={`${contactedToday} de ${rows.length} clientes contatados hoje`}><span>{contactedToday}/{rows.length}<small>contatados</small></span></div></div>
         </div>
+        <dl className="ch-split" aria-label="Valor por faixa de atraso">{ranges.map((range) => <div key={range.label}><dt>{range.label}</dt><dd>{formatCents(range.cents)}</dd></div>)}</dl>
         <ul className="ch-channels" aria-label="Canais de cobrança">
           <li className={whatsappState === "open" ? undefined : "is-off"}><i aria-hidden="true" className={whatsappState === "open" ? "om-live" : undefined} />WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</li>
           <li className={emailReady ? undefined : "is-off"}><i aria-hidden="true" className={emailReady ? "om-live" : undefined} />E-mail · {emailReady ? "pronto" : "não configurado"}</li>

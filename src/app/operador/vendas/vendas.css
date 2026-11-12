@@ -32,3 +32,8 @@
 .vd-parcels li.is-late em { color: var(--bad); font-weight: 700; }
 .vd-parcels li.is-paid em { color: var(--ink); font-weight: 700; }
 @media (max-width: 1100px) { .vd-top, .vd-split { grid-template-columns: minmax(0, 1fr); } .vd-preview { position: static; } }
+/* Phones: search and selects take the full row so "Ativas e canceladas" stays on one line; dates share a row. */
+@media (max-width: 640px) {
+  html:root .vd-page .search-form > :is(input[type="search"], select) { flex: 1 1 100%; width: 100%; white-space: nowrap; }
+  html:root .vd-page .search-form > .date-field { flex: 1 1 140px; }
+}

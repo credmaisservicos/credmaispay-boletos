@@ -58,7 +58,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string; aba?: string; mensagem?: string; prioridade?: string }>;
+  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string; aba?: string; mensagem?: string; prioridade?: string; tarefa?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -268,6 +268,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {erro === "retirar" && <div className="form-error mb-4" role="alert">Não foi possível retirar a proposta. Informe o motivo e confira se ela ainda aguarda o cliente.</div>}
     {erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
     {overLimit && <div className="form-error" role="alert">Acima do limite manual do CPF: saldo em aberto {formatCents(exposureCents)} + valor financiado proposto {formatCents(proposedFinanced)} passam de {formatCents(Number(creditLimit?.limit_cents ?? 0))}{creditLimit?.reason ? ` (${creditLimit.reason})` : ""}. É um aviso; a decisão é sua.</div>}
+    {query.tarefa && <div className="info-banner" role="status">Lembrete salvo. Ele aparece em <Link className="table-link" href="/operador/tarefas">Tarefas</Link> no horário marcado.</div>}
+    {erro === "tarefa" && <div className="form-error" role="alert">Não foi possível salvar o lembrete. Confira o título e a data e tente de novo.</div>}
     {query.atribuida && <div className="info-banner" role="status">Atribuição atualizada.</div>}
     {query.checklist && <div className="info-banner" role="status">Checklist salvo.</div>}
     {query.nota && <div className="info-banner" role="status">Nota interna adicionada.</div>}
@@ -451,7 +453,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>}
         </div>
         <aside className="sd-col">
-        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
+        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}?aba=cobranca`} />
         </aside>
       </div>
     </>}
@@ -464,7 +466,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <aside className="sd-col">
         <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
         {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
-        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
+        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}?aba=conversa`} />
       </aside>
     </div>}
 

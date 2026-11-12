@@ -115,7 +115,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{visibilityUnavailable ? "Não foi possível consultar a configuração atual. Tente novamente antes de alterar." : ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
         {visibilityUnavailable ? <RetryButton /> : <form action={setStaffVisibility} className="decision-form">
           <input type="hidden" name="own_only" value={ownOnly ? "false" : "true"} />
-          <PendingSubmit className="button-secondary">{ownOnly ? "Permitir visualizar todos os cadastros" : "Restringir aos próprios cadastros"}</PendingSubmit>
+          <PendingSubmit className="button-secondary">{ownOnly ? "Mostrar todos os cadastros" : "Limitar aos próprios cadastros"}</PendingSubmit>
         </form>}
         <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
       </section>

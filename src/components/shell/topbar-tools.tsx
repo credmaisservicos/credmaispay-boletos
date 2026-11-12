@@ -10,10 +10,10 @@ import { Search, SlidersHorizontal } from "lucide-react";
 const SCALES = [0.95, 1, 1.08, 1.16];
 
 /**
- * Global search (press "/" to focus), font size (A− / A+, remembered in this browser) and
- * "n" for a new request in the store panel. Shortcuts are ignored while typing in a field.
+ * Operator topbar: global search (press "/" to focus), font size (A− / A+, remembered in this browser) and
+ * "f" for the queue. Shortcuts are ignored while typing in a field. The store panel has its own search form.
  */
-export function TopbarTools({ area }: { area: "operator" | "store" }) {
+export function TopbarTools() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   // Text size is applied straight to the page (no React state), so it never re-renders the shell.
@@ -27,12 +27,11 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
       const target = event.target as HTMLElement | null;
       if (event.ctrlKey || event.metaKey || event.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
       if (event.key === "/") { event.preventDefault(); input.current?.focus(); }
-      if (event.key === "n" && area === "store") router.push("/loja/solicitacoes/nova");
-      if (event.key === "f" && area === "operator") router.push("/operador/fila");
+      if (event.key === "f") router.push("/operador/fila");
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [area, router]);
+  }, [router]);
 
   const step = (direction: 1 | -1) => {
     const current = Number(document.documentElement.style.zoom || "1");
@@ -45,10 +44,10 @@ export function TopbarTools({ area }: { area: "operator" | "store" }) {
   };
 
   return <div className="topbar-tools">
-    <Form role="search" action={area === "operator" ? "/operador/busca" : "/loja/busca"} className="topbar-search">
+    <Form role="search" action="/operador/busca" className="topbar-search">
       <Search size={14} aria-hidden />
       <label className="screen-reader-only" htmlFor="global-search">Buscar cliente, CPF ou protocolo</label>
-      <input ref={input} id="global-search" name="q" type="search" placeholder={area === "operator" ? "Buscar cliente, CPF, protocolo ou loja" : "Buscar cliente, CPF ou protocolo"} minLength={2} maxLength={100} />
+      <input ref={input} id="global-search" name="q" type="search" placeholder="Buscar cliente, CPF, protocolo ou loja" minLength={2} maxLength={100} />
       <kbd aria-hidden>/</kbd>
     </Form>
     {/* Appearance, alert sound and text size are occasional settings: one menu keeps the bar to search, alerts and actions. */}

@@ -254,7 +254,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
         {(files ?? []).length === 0 ? <p className="form-microcopy">Nenhum arquivo enviado.</p>
           : <ul className="svc-files">{(files ?? []).map((file) => <li key={file.id}><a className="button-secondary" href={`/api/suporte/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.file_name}</a><small>{file.from_operator ? "CredMaisPay" : store?.name ?? "Loja"} · {formatDateTime(file.created_at)}</small></li>)}</ul>}
         {ticket.status !== "closed" && <AttachmentUpload action="/api/suporte/anexo" field="ticket_id" id={ticket.id} label="Anexar arquivo à conversa" />}</div>}
-      <SupportReplyForm draftKey={`${userId}:${ticket.store_id}:${ticket.id}:${messagePage}`} ticketId={ticket.id} closed={ticket.status === "closed"} operator={area === "operator"} replies={replies ?? []} returnQuery={returnQuery} messagePage={messagePage} />
+      <SupportReplyForm draftKey={`${userId}:${ticket.store_id}:${ticket.id}:${messagePage}`} ticketId={ticket.id} closed={ticket.status === "closed"} operator={area === "operator"} replies={replies ?? []} returnQuery={returnQuery} messagePage={messagePage} replyVars={{ nome: store?.responsible_name ?? undefined, loja: store?.name, protocolo: application?.protocol ?? undefined }} />
       {ticket.status !== "closed" && <div className="px-4 pb-4 support-close-action"><ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id }} label="Encerrar chamado" warning="Encerre quando o assunto estiver resolvido. O histórico permanece disponível e uma nova mensagem reabre o chamado." confirmLabel="Confirmo que o assunto foi resolvido" /></div>}
     </section>
     {operatorSide && <div className="svc-stack">

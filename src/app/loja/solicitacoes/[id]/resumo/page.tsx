@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -18,7 +18,9 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
     client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
     client.from("sales").select("id, created_at, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
   ]);
-  if (!customer || !sale) notFound();
+  // Not sold yet: the summary only exists after the sale, so go back to the request.
+  if (!sale) redirect(`/loja/solicitacoes/${id}`);
+  if (!customer) notFound();
   const { data: installments } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
 
   const phone = customer.phone.replace(/\D/g, "");

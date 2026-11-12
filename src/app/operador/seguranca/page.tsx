@@ -96,7 +96,13 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
           return <li key={member.user_id}><div className="sec-person"><span className="ob-txt"><strong>{member.email}{member.user_id === user.id ? " (você)" : ""}</strong>
             <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.mfa_enabled ? "2FA ativa" : "sem 2FA"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{admin ? ` · ${open} sessão(ões) recente(s)` : ""}</small></span>
             {admin && member.user_id !== user.id && open > 0 && <ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/seguranca" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}</div></li>;
-        })}</ul>}</section>
+        })}</ul>}
+        <dl className="sec-facts">
+          <div><dt>Sem 2FA</dt><dd>{withoutMfa.length}</dd></div>
+          <div><dt>Convites não usados</dt><dd>{neverSignedIn.length}</dd></div>
+          <div><dt>Contas desativadas</dt><dd>{members.length - active.length}</dd></div>
+          {admin && <div><dt>Sessões recentes</dt><dd>{[...sessions.values()].reduce((total, value) => total + value, 0)}</dd></div>}
+        </dl></section>
       <section className="ob-card" aria-labelledby="sec-types"><div className="ob-head"><h2 id="sec-types">Eventos por tipo</h2>{type && <Link className="ob-chip" href={hrefFor("")}>Ver todos</Link>}</div>
         <ul className="ob-bars">{Object.entries(TYPES).map(([key, label]) => { const total = rows.filter((row) => row.event_type === key).length; return <li key={key}><Link href={hrefFor(key)} aria-current={type === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i style={{ width: `${rows.length ? Math.max(total ? 4 : 0, Math.round((total / rows.length) * 100)) : 0}%` }} /></span><b>{total}</b></Link></li>; })}</ul>
         {type && <p className="ob-quiet">As contagens consideram o filtro atual.</p>}</section>

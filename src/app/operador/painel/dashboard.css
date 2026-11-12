@@ -93,6 +93,8 @@
   .operator-dashboard .dashboard-grid > :is(.is-wide, .is-full) { grid-column: auto; }
   .operator-dashboard .dashboard-grid > .is-full .dashboard-rankings, .operator-dashboard .dashboard-more-charts { grid-template-columns: minmax(0, 1fr); }
   .operator-dashboard .dashboard-date-toggle .dashboard-date-form { position: static; flex-wrap: wrap; margin-top: 8px; box-shadow: none; }
+  /* Opened, the date form takes the whole row so "Aplicar período" stays on one line. */
+  .operator-dashboard .dashboard-actions > .dashboard-date-toggle[open] { grid-column: 1 / -1; }
   .operator-dashboard .dashboard-grid > section { padding: 14px 0 22px; }
   .operator-dashboard .dashboard-disclosure > summary { width: 100%; }
   .operator-dashboard .dashboard-date-form > *, .operator-dashboard .dashboard-store-search > * { width: 100%; }

@@ -50,7 +50,7 @@ test("operator RPC keeps native operator scope, optional store filter, pending t
   const filters = operator.readOperatorPayoutFilters({ filtro: "pendentes", loja: "11111111-1111-4111-8111-111111111111", de: "2026-11-01", q: "Maria" });
   await operator.loadOperatorPayoutPage(client, filters, 12);
   await operator.loadOperatorPayoutPage(client, filters, 1, true);
-  assert.equal(client.calls[0].name, "operator_payout_page"); assert.equal(client.calls[0].args.p_store_id, filters.store); assert.deepEqual(client.calls[0].args.p_statuses, ["pending"]);
+  assert.equal(client.calls[0].name, "operator_payout_page"); assert.equal(client.calls[0].args.p_store_id, filters.store); assert.deepEqual(client.calls[0].args.p_statuses, ["awaiting_approval", "pending"]);
   assert.deepEqual({ ...client.calls[0].args, p_page: 1, p_export: true }, client.calls[1].args);
 });
 

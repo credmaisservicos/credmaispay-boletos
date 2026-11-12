@@ -1,12 +1,13 @@
 /* WhatsApp channel panel: live status and QR first, phones and history below. */
-.ob-grid.wa-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "status status status last last last" "qr qr phones phones history history"; }
+/* The phones form is the tallest card: it spans both rows so QR and history do not stretch empty. */
+.ob-grid.wa-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "status status last last phones phones" "qr qr history history phones phones"; }
 .wa-status { grid-area: status; }
 .wa-last { grid-area: last; }
 .wa-qr { grid-area: qr; align-items: center; text-align: center; }
 .wa-qr img { width: min(240px, 100%); height: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 8px; }
 .wa-phones { grid-area: phones; }
 .wa-history { grid-area: history; }
-.ob-grid.wa-grid:not(:has(.wa-qr)) { grid-template-areas: "status status status last last last" "phones phones phones history history history"; }
+.ob-grid.wa-grid:not(:has(.wa-qr)) { grid-template-areas: "status status last last phones phones" "history history history history phones phones"; }
 .wa-state { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .wa-off { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .wa-facts { display: grid; gap: 12px; margin: auto 0 0; }

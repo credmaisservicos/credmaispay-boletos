@@ -1,5 +1,6 @@
-.reminders-grid { grid-template-areas: "wk wk wk td" "now now nxt nxt" "new new new new" "lt op rg hs"; }
-.reminders-grid.is-done { grid-template-areas: "wk wk wk td" "lst lst lst lst" "new new new new" "lt op rg hs"; }
+/* The next-days list is usually the longest: it spans the left stack (today + numbers) so neither column leaves an empty block. */
+.reminders-grid { grid-template-areas: "wk wk wk td" "now now nxt nxt" "lt op nxt nxt" "rg hs nxt nxt" "new new new new"; grid-template-rows: auto auto auto 1fr auto; }
+.reminders-grid.is-done { grid-template-areas: "wk wk wk td" "lst lst lst lst" "new new new new" "lt op rg hs"; grid-template-rows: none; }
 .rem-week { grid-area: wk; } .rem-today { grid-area: td; } .rem-new { grid-area: new; } .rem-now { grid-area: now; } .rem-next { grid-area: nxt; }
 .rem-list { grid-area: lst; } .rem-late { grid-area: lt; } .rem-open { grid-area: op; } .rem-ring { grid-area: rg; } .rem-hist { grid-area: hs; }
 .rem-week .ob-week li { padding: 0; }
@@ -18,7 +19,7 @@
 .rem-new .task-form-actions .button-secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .rem-new :is(.form-field, input, select) { min-width: 0; width: 100%; max-width: none; }
 @media (max-width: 1360px) {
-  .reminders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reminders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
   .reminders-grid { grid-template-areas: "wk wk" "td lt" "new new" "now now" "nxt nxt" "op rg" "hs hs"; }
   .reminders-grid.is-done { grid-template-areas: "wk wk" "td lt" "new new" "lst lst" "op rg" "hs hs"; }
 }
