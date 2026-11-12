@@ -200,6 +200,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         </div>
         <div className="fc-col">
           {feeCard}
+          {/* Internal notes carry agreements and alerts: shown to whoever opens the store; edited in Configurações. */}
+          {controls?.internal_notes?.trim() && <section className="ob-card" aria-labelledby="fc-notes-title">
+            <div className="ob-head"><div><h2 id="fc-notes-title">Notas internas</h2><p>Visíveis só para a CredMaisPay.{controls.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p></div><Link className="ob-chip" href={`${tabHref("config")}#notas`}>Editar</Link></div>
+            <p className="whitespace-pre-line break-words">{controls.internal_notes}</p>
+          </section>}
           <section className="ob-card" aria-labelledby="store-shortcuts-heading">
             <h2 id="store-shortcuts-heading">Ver só desta loja</h2>
             <nav aria-label="Atalhos desta loja"><ul className="ob-list">

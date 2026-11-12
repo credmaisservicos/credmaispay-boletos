@@ -63,7 +63,10 @@ try {
   await rpc(A, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   await service("PATCH", `/rest/v1/installments?id=eq.${inst[1].id}`, { due_on: day(-40) }, { Prefer: "return=minimal" });
   const storeFile = await page(STORE_HOST, `/loja/clientes/${customer.id}`, S);
-  check("ficha da loja mostra financeiro e histórico", storeFile.status === 200 && storeFile.text.includes("Comportamento de pagamento") && storeFile.text.includes("Compras e parcelas") && storeFile.text.includes("Inadimplente") && storeFile.text.includes("Parcela 1 paga"));
+  // The store file has tabs (?aba=): summary, purchases and history.
+  const storePurchases = await page(STORE_HOST, `/loja/clientes/${customer.id}?aba=compras`, S);
+  const storeHistory = await page(STORE_HOST, `/loja/clientes/${customer.id}?aba=historico`, S);
+  check("ficha da loja mostra financeiro e histórico", storeFile.status === 200 && storeFile.text.includes("Comportamento de pagamento") && storeFile.text.includes("Inadimplente") && storePurchases.text.includes("Compras e parcelas") && storeHistory.text.includes("Parcela 1 paga"));
   check("outra loja não abre a ficha", (await page(STORE_HOST, `/loja/clientes/${customer.id}`, SB)).text.includes("Comportamento de pagamento") === false);
   const list = await page(ADMIN_HOST, "/operador/clientes?filtro=atraso", A);
   check("lista de clientes do operador mostra o cliente em atraso", list.status === 200 && list.text.includes("Joana da Silva QA"));
