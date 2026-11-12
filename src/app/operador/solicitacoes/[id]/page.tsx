@@ -4,8 +4,9 @@ import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
-import { Clock3, FileText, LifeBuoy, ReceiptText, ShieldAlert } from "lucide-react";
+import { Clock3, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -34,6 +35,12 @@ import { CollectionContactForm, CollectionHistory, type CollectionContact } from
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { contactLinks } from "@/lib/operator/service-rules.mjs";
+import { CountUp } from "@/components/operator/count-up";
+import { assignApplication } from "@/app/actions/improvements";
+import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
+import { TabHashRedirect } from "./tab-hash-redirect";
+import "./ficha-solicitacao.css";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
@@ -51,7 +58,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string }>;
+  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string; aba?: string; mensagem?: string; prioridade?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -75,7 +82,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const [{ data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
-    client.from("stores").select("id, name, slug, segment").eq("id", application.store_id).maybeSingle(),
+    client.from("stores").select("id, name, slug, segment, phone, whatsapp").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
       .eq("application_id", id).order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
@@ -179,33 +186,76 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     : application.proposed_payment_frequency === "fortnightly" ? settings?.default_fortnightly_rate_bps ?? 899
       : settings?.default_addon_rate_bps ?? 1299;
 
-  return <div className="page-content">
+
+  const { data: priorityRow } = await (client as unknown as SupabaseClient).from("applications").select("operator_priority").eq("id", id).maybeSingle();
+  const prioritized = Boolean((priorityRow as { operator_priority: boolean | null } | null)?.operator_priority);
+  const storeLine = contactLinks(store?.whatsapp ?? store?.phone, "", "Olá! Aqui é a CredMaisPay, sobre uma solicitação da sua loja.");
+  // Carnê totals for the sheet (installments replaced by an agreement are counted in the agreement).
+  const liveInstallments = (installments ?? []).filter((item) => item.status !== "cancelled" && !item.agreement_id);
+  const paidCents = liveInstallments.filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  const openCents = liveInstallments.filter((item) => item.status !== "paid").reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  const lateItems = liveInstallments.filter((item) => item.status !== "paid" && item.due_on < today);
+  const lateCents = lateItems.reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  // The tab comes from the link; the result of an action (?baixa, ?contato...) reopens the tab where it happened.
+  const inReview = ["submitted", "in_review"].includes(application.status);
+  const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
+  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "baixa", "boleto", "cancelamento"].includes(erro ?? "");
+  const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
+  const tabs: [string, string][] = [["analise", "Análise"], ...(sale ? [["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]] as [string, string][] : []), ["conversa", "Conversa"], ["historico", "Linha do tempo"]];
+  const wanted = query.aba ?? (query.mensagem || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
+  const tab = tabs.some(([name]) => name === wanted) ? wanted : "analise";
+  const tabHref = (name: string) => `/operador/solicitacoes/${application.id}?aba=${name}`;
+  const sequenceHref = `/operador/analise?id=${application.id}&queue_return=${encodeURIComponent(queueReturn)}`;
+  const ledger = <ul className="sd-ledger" aria-label="Situação do carnê">
+    <li><small>Pago</small><b>{formatCents(paidCents)}</b></li>
+    <li><small>Em aberto</small><b>{formatCents(openCents)}</b></li>
+    <li className={lateCents > 0 ? "is-bad" : ""}><small>Em atraso</small><b>{formatCents(lateCents)}</b><em>{lateItems.length} parcela(s)</em></li>
+  </ul>;
+
+  return <div className="page-content ob-page sd-page">
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
-    <div className="page-heading">
-      <div>
-        <p className="eyebrow">{store?.name ?? "Loja"} · {application.protocol}</p>
-        <h1>{customer.full_name}</h1>
-        <p className="flex flex-wrap items-center gap-2">
-          <ApplicationStatus status={application.status} />
-          {application.customer_waiting && application.status === "submitted" && <span className="status-pill status-pending">Cliente aguardando na loja</span>}
-          <span className="inline-flex items-center gap-1"><Clock3 size={12} /> Recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</span>
-        </p>
-      </div>
-      <div className="inline-actions">{nextId && <Link href={analysisHref} className="button-secondary">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="button-secondary">Visão do CPF</Link></div>
-    </div>
 
-    <nav className="chip-row" aria-label="Seções da solicitação">
-      {(!["submitted", "in_review"].includes(application.status) || canCredit) && <a className="filter-chip" href="#analise">Análise e decisão</a>}
-      <a className="filter-chip" href="#documentos">Documentos</a>
-      {sale && <a className="filter-chip" href="#venda">Venda</a>}
-      {sale && <a className="filter-chip" href="#cobranca">Cobrança</a>}
-      <a className="filter-chip" href="#historico">Histórico</a>
-    </nav>
+    <TabHashRedirect current={tab} available={tabs.map(([name]) => name)} targets={{ venda: "venda", acordo: "venda", cobranca: "cobranca", conversa: "conversa", analise: "analise", documentos: "analise", bureau: "analise", checklist: "analise", notas: "analise", historico: "historico" }} />
+    <header className="ob-card ob-dark sd-head om-rise">
+      <div className="sd-id">
+        <p className="ob-label"><Link href="/operador/solicitacoes">Solicitações</Link> · {application.protocol}</p>
+        <h1>{customer.full_name}</h1>
+        <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · CPF {formatCpf(customer.cpf)} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
+        <div className="ob-chips">
+          <ApplicationStatus status={application.status} />
+          {application.customer_waiting && application.status === "submitted" && <span className="ob-chip">Cliente aguardando na loja</span>}
+          {prioritized && <span className="ob-chip is-on">Prioridade</span>}
+          {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
+        </div>
+        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}<Link href={`/operador/cpf/${customer.cpf}`} className="ob-btn">Visão do CPF</Link></div>
+      </div>
+      <dl className="sd-facts">
+        <div><dt>Valor da venda</dt><dd className="ob-big"><CountUp value={Number(application.proposed_sale_amount_cents)} format="brl" /></dd></div>
+        <div><dt>Entrada</dt><dd>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</dd></div>
+        <div><dt>Prazo</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd><small>{frequencyLabel(application.proposed_payment_frequency)} · 1ª em {formatDay(application.proposed_first_due_on)}</small></div>
+      </dl>
+    </header>
+    <div className="sd-bar">
+      <nav className="ob-chips" aria-label="Seções da solicitação">
+        {tabs.map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
+      </nav>
+      <div className="ob-acts">
+        {canCredit && inReview && <Link className="ob-btn is-dark" href={sequenceHref}>Analisar em sequência</Link>}
+        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir</button></form>}
+        {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
+        {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Prioridade"}</button></form>}
+        {canCredit && ["submitted", "in_review", "needs_information"].includes(application.status) && <Link className="ob-btn" href={`${tabHref("analise")}#documentos`}>Pedir documento</Link>}
+        {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
+        {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
+      </div>
+    </div>
     <StatusSteps status={application.status} />
+    {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
+    {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`/operador/cpf/${customer.cpf}#mesma-pessoa`}>Ver vínculos</Link></div>}
     {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
@@ -241,127 +291,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
     {erro === "analise" && <div className="form-error mb-4">Não foi possível assumir a análise. Atualize a página e confira o status atual.</div>}
 
-    <div className="detail-main">
-      <div>
-        <section className="detail-card">
-          <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
-          <div className="detail-data-grid">
-            <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
-            <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
-            <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
-            <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
-            <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />
-          </div>
-        </section>
-
-        <section className="detail-card">
-          <h2>Ficha do cliente</h2><p>Dados enviados pela loja {store?.name ?? ""}. A decisão é sempre manual.</p>
-          <div className="detail-data-grid">
-            <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
-            <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
-            <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
-            <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
-            <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
-          </div>
-        </section>
-
-        {decision && <section className="detail-card">
-          <h2>Última decisão</h2><p>{DECISION_LABELS[decision.action] ?? decision.action} em {formatDateTime(decision.created_at)}.</p>
-          {decision.action === "approved" && <div className="detail-data-grid mb-4">
-            <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
-            <Data label="Entrada aprovada" value={Number(decision.approved_entry_cents) > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"} />
-            <Data label="Frequência" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
-            <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
-            <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
-            <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
-            <Data label="Validade" value={formatDay(decision.valid_until)} />
-          </div>}
-          {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}
-          <div className="decision-reason">{decision.reason || (decision.action === "approved" ? "Proposta aprovada." : "Sem observação adicional.")}</div>
-          {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
-        </section>}
-
-        {sale && <section className="detail-card" id="venda">
-          <h2>Parcelas e boletos</h2><p>Os boletos são emitidos em nome da CredMaisPay e o carnê sai automaticamente depois do aceite do contrato. Registre aqui o link e a linha digitável só se a emissão estiver pendente ou tiver falhado.</p>
-          <div className="overflow-x-auto"><table className="installment-table min-w-[760px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
-            {(installments ?? []).map((item) => {
-              const display = installmentDisplay(item.status, item.due_on, today);
-              const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}>
-                <td>{item.installment_number}/{sale.installment_count}</td>
-                <td>{formatDay(item.due_on)}</td>
-                <td className="font-bold">{formatCents(item.amount_cents)}</td>
-                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
-                <td>{href ? <><a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a>{canFinance && !["paid", "cancelled"].includes(item.status) && <AsaasBoletoForm kind="installment" id={item.id} reissue />}</> : item.status === "scheduled" ? <>{canFinance && <AsaasBoletoForm kind="installment" id={item.id} />}<ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction></> : <span className="text-muted">—</span>}</td>
-                <td>{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && sale.status !== "cancelled" && <ReversePaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} title={`Parcela ${item.installment_number}/${sale.installment_count} · ${formatCents(Number(item.amount_cents))}`} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados e o boleto aberto no Asaas é cancelado automaticamente." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
-              </tr>;
-            })}
-          </tbody></table></div>
-          {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3" id="acordo"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
-          {sale.status === "active" && cancelBlocker && <p className="status-explainer mt-4">{CANCEL_BLOCKED[String(cancelBlocker)] ?? "Esta venda não pode mais ser cancelada."}</p>}{sale.status === "active" && !cancelBlocker && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas são mantidas. Boletos e cobranças abertas no Asaas são cancelados automaticamente." button="Cancelar venda" reasons={SALE_CANCEL_REASONS} preview={<SaleCancellationEffect preview={cancellationPreview as SaleCancellationPreview | null} />} /></div>}
-          {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
-        </section>}
-        {sale && <section className="detail-card" id="cobranca">
-          <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
-          {query.cobranca === "enviada" && <p className="info-banner" role="status">Cobrança enviada por {query.via}.</p>}
-          {query.cobranca === "falhou" && <p className="form-error" role="alert">Não foi enviada: {query.motivo}.</p>}
-          {query.proposta === "retirada" && <p className="info-banner" role="status">Proposta retirada. O cliente não pode mais aceitá-la.</p>}
-          {query.proposta && query.proposta !== "retirada" && <p className="info-banner" role="status">Proposta enviada ao cliente (app, WhatsApp e e-mail). Quando ele aceitar, você recebe um aviso e confirma aqui.</p>}
-          {query.erro === "proposta" && <p className="form-error" role="alert">Não foi possível criar o acordo da proposta (confira se as parcelas ainda estão em aberto e se não há outro acordo ativo).</p>}
-          {(proposals ?? []).filter((row) => ["pending", "accepted"].includes(row.status)).map((row) => <div key={row.id} className="status-explainer">
-            Proposta {row.status === "accepted" ? <strong>aceita pelo cliente</strong> : "aguardando o cliente"}: {row.entry_cents > 0 ? `entrada ${formatCents(Number(row.entry_cents))} + ` : ""}{row.installment_count}x {formatCents(Number(row.part_cents))} · total {formatCents(Number(row.total_cents))} · 1ª em {formatDay(row.first_due_on)}
-            {row.status === "pending" && canFinance && <div className="mt-1"><ConfirmAction action={withdrawAgreementProposal} hidden={{ id: row.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Retirar proposta" warning="O cliente não consegue mais aceitar esta proposta. Fica registrado na auditoria." confirmLabel="Confirmo a retirada da proposta"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction></div>}
-            {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="button-primary" type="submit">Criar o acordo aceito</button></form>}
-          </div>)}
-          {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
-            <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
-            <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
-            <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
-            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
-            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
-          </form>}
-          {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
-          {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
-          <CollectionHistory contacts={contacts} canManage={canFinance} returnTo={`/operador/solicitacoes/${application.id}`} />
-        </section>}
-        {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
-        <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
-        <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
-        {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} canManage={canFinance} payoutModel={sale.payout_model} />}
-        {sale && (payoffs ?? []).length > 0 && <section className="detail-card">
-          <h2>Quitação antecipada (Pix do cliente)</h2>
-          <p className="status-explainer">O cliente gera no app. As parcelas futuras saem sem o acréscimo; a antecipação da loja não muda.</p>
-          <ul className="mt-2 space-y-1 text-sm">{(payoffs ?? []).map((payoff) => <li key={payoff.id}>
-            {formatDateTime(payoff.created_at)} · {formatCents(Number(payoff.amount_cents))} (desconto {formatCents(Number(payoff.discount_cents))} sobre {formatCents(Number(payoff.original_cents))}) · {payoff.installment_ids.length} parcela(s) · {payoff.status === "paid" ? `paga em ${formatDateTime(payoff.paid_at!)} (${formatCents(Number(payoff.paid_amount_cents))})` : payoff.status === "replaced" ? "substituída" : `aberta, vale até ${formatDateTime(payoff.charge_expires_at)}`}
-          </li>)}</ul>
-        </section>}
-      </div>
-
-      <aside className="side-stack">
-        {application.status === "submitted" && <section className="detail-card action-card">
-          <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
-          {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
-        </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer" role="status">Nenhum documento desta solicitação foi aberto ainda.</p>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
-        {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
-          <h2>Análise encerrada</h2>
-          <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
-        </section>}
-        {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
-        <FieldAgentNote client={client} applicationId={application.id} />
-        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
-        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
-        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
-        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
-        {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
-        {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
-
-        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} />}
-        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
-        {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
-        {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}
-
+    {tab === "analise" && <div className="sd-grid">
+      <div className="sd-col">
         <section className="detail-card" id="documentos">
           <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>
           <div className="documents-list-light">
@@ -387,13 +318,158 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             </a>)}</div>
           </details>}
         </section>
-
+        <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
+        <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         <section className="detail-card">
-          <h2>Acessos aos documentos</h2><p>Quem abriu cada documento desta solicitação (últimos 200).</p>
-          {((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).length === 0 ? <p className="text-xs text-muted">Nenhum acesso registrado.</p>
-            : <ol className="timeline">{((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).map((row, index) => <li key={`${row.accessed_at}-${index}`}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}</ol>}
+          <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
+          <div className="detail-data-grid">
+            <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
+            <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
+            <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
+            <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
+            <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />
+          </div>
         </section>
+        <section className="detail-card">
+          <h2>Ficha do cliente</h2><p>Dados enviados pela loja {store?.name ?? ""}. A decisão é sempre manual.</p>
+          <div className="detail-data-grid">
+            <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
+            <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
+            <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
+            <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
+            <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
+          </div>
+        </section>
+        {decision && <section className="detail-card">
+          <h2>Última decisão</h2><p>{DECISION_LABELS[decision.action] ?? decision.action} em {formatDateTime(decision.created_at)}.</p>
+          {decision.action === "approved" && <div className="detail-data-grid mb-4">
+            <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
+            <Data label="Entrada aprovada" value={Number(decision.approved_entry_cents) > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"} />
+            <Data label="Frequência" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
+            <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
+            <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
+            <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
+            <Data label="Validade" value={formatDay(decision.valid_until)} />
+          </div>}
+          {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}
+          <div className="decision-reason">{decision.reason || (decision.action === "approved" ? "Proposta aprovada." : "Sem observação adicional.")}</div>
+          {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
+        </section>}
+      </div>
+      <aside className="sd-col sd-sticky">
+        {application.status === "submitted" && <section className="detail-card action-card">
+          <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
+          {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
+        </section>}
+        {["submitted", "in_review"].includes(application.status) && canCredit && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer" role="status">Nenhum documento desta solicitação foi aberto ainda.</p>}
+        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
+        {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
+          <h2>Análise encerrada</h2>
+          <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
+        </section>}
+        {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
+        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
+        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
+        <FieldAgentNote client={client} applicationId={application.id} />
+        {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
+        {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}
+        {application.status === "rejected" && canCredit && <ReopenCard applicationId={application.id} />}
+        {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Loja pediu o cancelamento", "Solicitação duplicada", "Dados enviados com erro", "Outro motivo"]} />
+        </section>}
+      </aside>
+    </div>}
 
+    {tab === "venda" && sale && <>
+      {ledger}
+      <div className="sd-grid">
+        <div className="sd-col">
+        {sale && <section className="detail-card" id="venda">
+          <h2>Parcelas e boletos</h2><p>Os boletos são emitidos em nome da CredMaisPay e o carnê sai automaticamente depois do aceite do contrato. Registre aqui o link e a linha digitável só se a emissão estiver pendente ou tiver falhado.</p>
+          <div className="overflow-x-auto"><table className="installment-table min-w-[760px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
+            {(installments ?? []).map((item) => {
+              const display = installmentDisplay(item.status, item.due_on, today);
+              const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
+              return <tr key={item.id}>
+                <td>{item.installment_number}/{sale.installment_count}</td>
+                <td>{formatDay(item.due_on)}</td>
+                <td className="font-bold">{formatCents(item.amount_cents)}</td>
+                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
+                <td>{href ? <><a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a>{canFinance && !["paid", "cancelled"].includes(item.status) && <AsaasBoletoForm kind="installment" id={item.id} reissue />}</> : item.status === "scheduled" ? <>{canFinance && <AsaasBoletoForm kind="installment" id={item.id} />}<ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction></> : <span className="text-muted">—</span>}</td>
+                <td>{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && sale.status !== "cancelled" && <ReversePaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} title={`Parcela ${item.installment_number}/${sale.installment_count} · ${formatCents(Number(item.amount_cents))}`} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados e o boleto aberto no Asaas é cancelado automaticamente." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
+              </tr>;
+            })}
+          </tbody></table></div>
+          {sale.status === "active" && canFinance && !agreement && openInstallments.length > 0 && <div className="mt-4 border-t border-line pt-3" id="acordo"><AgreementForm saleId={sale.id} applicationId={application.id} installments={openInstallments} policy={policy} today={today} maxFirstDue={addDays(today, 90)} /></div>}
+          {sale.status === "active" && cancelBlocker && <p className="status-explainer mt-4">{CANCEL_BLOCKED[String(cancelBlocker)] ?? "Esta venda não pode mais ser cancelada."}</p>}{sale.status === "active" && !cancelBlocker && <div className="mt-4 border-t border-line pt-3"><CancelForm action={cancelSale} hidden={{ sale_id: sale.id, application_id: application.id }} summary="Cancelar venda" warning="Cancela as parcelas em aberto, os lembretes e a entrada pendente. Parcelas já pagas são mantidas. Boletos e cobranças abertas no Asaas são cancelados automaticamente." button="Cancelar venda" reasons={SALE_CANCEL_REASONS} preview={<SaleCancellationEffect preview={cancellationPreview as SaleCancellationPreview | null} />} /></div>}
+          {sale.status === "cancelled" && <p className="decision-reason mt-3">Venda cancelada.</p>}
+        </section>}
+        {sale && agreement && <AgreementCard agreement={agreement} area="operator" applicationId={application.id} today={today} policy={policy} canManage={canFinance} payoutModel={sale.payout_model} />}
+        {sale && (payoffs ?? []).length > 0 && <section className="detail-card">
+          <h2>Quitação antecipada (Pix do cliente)</h2>
+          <p className="status-explainer">O cliente gera no app. As parcelas futuras saem sem o acréscimo; a antecipação da loja não muda.</p>
+          <ul className="mt-2 space-y-1 text-sm">{(payoffs ?? []).map((payoff) => <li key={payoff.id}>
+            {formatDateTime(payoff.created_at)} · {formatCents(Number(payoff.amount_cents))} (desconto {formatCents(Number(payoff.discount_cents))} sobre {formatCents(Number(payoff.original_cents))}) · {payoff.installment_ids.length} parcela(s) · {payoff.status === "paid" ? `paga em ${formatDateTime(payoff.paid_at!)} (${formatCents(Number(payoff.paid_amount_cents))})` : payoff.status === "replaced" ? "substituída" : `aberta, vale até ${formatDateTime(payoff.charge_expires_at)}`}
+          </li>)}</ul>
+        </section>}
+        </div>
+        <aside className="sd-col">
+        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} />}
+        {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
+        {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
+        {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}
+        </aside>
+      </div>
+    </>}
+
+    {tab === "cobranca" && sale && <>
+      {ledger}
+      <div className="sd-grid">
+        <div className="sd-col">
+        {sale && <section className="detail-card" id="cobranca">
+          <h2>Cobrança: histórico de contatos</h2><p>Ligações, mensagens e promessas de pagamento registradas pela equipe. A loja não vê este histórico.</p>
+          {query.cobranca === "enviada" && <p className="info-banner" role="status">Cobrança enviada por {query.via}.</p>}
+          {query.cobranca === "falhou" && <p className="form-error" role="alert">Não foi enviada: {query.motivo}.</p>}
+          {query.proposta === "retirada" && <p className="info-banner" role="status">Proposta retirada. O cliente não pode mais aceitá-la.</p>}
+          {query.proposta && query.proposta !== "retirada" && <p className="info-banner" role="status">Proposta enviada ao cliente (app, WhatsApp e e-mail). Quando ele aceitar, você recebe um aviso e confirma aqui.</p>}
+          {query.erro === "proposta" && <p className="form-error" role="alert">Não foi possível criar o acordo da proposta (confira se as parcelas ainda estão em aberto e se não há outro acordo ativo).</p>}
+          {(proposals ?? []).filter((row) => ["pending", "accepted"].includes(row.status)).map((row) => <div key={row.id} className="status-explainer">
+            Proposta {row.status === "accepted" ? <strong>aceita pelo cliente</strong> : "aguardando o cliente"}: {row.entry_cents > 0 ? `entrada ${formatCents(Number(row.entry_cents))} + ` : ""}{row.installment_count}x {formatCents(Number(row.part_cents))} · total {formatCents(Number(row.total_cents))} · 1ª em {formatDay(row.first_due_on)}
+            {row.status === "pending" && canFinance && <div className="mt-1"><ConfirmAction action={withdrawAgreementProposal} hidden={{ id: row.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Retirar proposta" warning="O cliente não consegue mais aceitar esta proposta. Fica registrado na auditoria." confirmLabel="Confirmo a retirada da proposta"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction></div>}
+            {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="button-primary" type="submit">Criar o acordo aceito</button></form>}
+          </div>)}
+          {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
+            <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
+            <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
+            <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
+            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
+          </form>}
+          {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
+          {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}
+          <CollectionHistory contacts={contacts} canManage={canFinance} returnTo={`/operador/solicitacoes/${application.id}`} />
+        </section>}
+        </div>
+        <aside className="sd-col">
+        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
+        </aside>
+      </div>
+    </>}
+
+    {tab === "conversa" && <div className="sd-grid">
+      <div className="sd-col">
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
+        {application.status === "draft" && <section className="detail-card" id="conversa"><h2>Conversa com a loja</h2><p className="status-explainer">A conversa abre quando a loja envia a solicitação.</p></section>}
+      </div>
+      <aside className="sd-col">
+        <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
+        {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
+        <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}`} />
+      </aside>
+    </div>}
+
+    {tab === "historico" && <div className="sd-grid is-even">
+      <div className="sd-col">
         <section className="detail-card" id="historico">
           <h2>Histórico de atividade</h2><p>Eventos da solicitação para auditoria.</p>
           {(audit ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado.</p>}
@@ -402,13 +478,15 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
         </section>
-        <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
-        {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
-        {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
-          <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Loja pediu o cancelamento", "Solicitação duplicada", "Dados enviados com erro", "Outro motivo"]} />
-        </section>}
+      </div>
+      <aside className="sd-col">
+        <section className="detail-card">
+          <h2>Acessos aos documentos</h2><p>Quem abriu cada documento desta solicitação (últimos 200).</p>
+          {((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).length === 0 ? <p className="text-xs text-muted">Nenhum acesso registrado.</p>
+            : <ol className="timeline">{((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).map((row, index) => <li key={`${row.accessed_at}-${index}`}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}</ol>}
+        </section>
       </aside>
-    </div>
+    </div>}
   </div>;
 }
 
