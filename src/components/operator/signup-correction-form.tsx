@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { ModalAction } from "@/components/modal-action";
 import { useRouter } from "next/navigation";
 import { returnStoreSignupForCorrection } from "@/app/actions/admin-management";
 
 export function SignupCorrectionForm({ id }: { id: string }) {
   const [state, action, pending] = useActionState(returnStoreSignupForCorrection, {});
   const router = useRouter();
-  return <details className="boleto-details"><summary className="disclosure-button">Devolver para correção</summary>
+  return <ModalAction label="Devolver para correção" title="Devolver para correção">
     <form action={action} className="boleto-form">
       <input type="hidden" name="id" value={id} />
       <label>O que a loja precisa corrigir<textarea name="reason" required minLength={3} maxLength={500} rows={3} /></label>
@@ -18,5 +19,5 @@ export function SignupCorrectionForm({ id }: { id: string }) {
       {state.link && <button className="button-secondary" type="button" onClick={() => router.refresh()}>Pronto: atualizar</button>}
       <button type="submit" className="button-secondary" disabled={pending}>{pending ? "Gerando…" : "Gerar link de correção"}</button>
     </form>
-  </details>;
+  </ModalAction>;
 }

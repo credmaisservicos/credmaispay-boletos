@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { UserPlus } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
@@ -47,7 +48,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
         {agent.kind === "seller" && agent.coordinator_id && <FinancialForm action={reassignFieldSeller} hidden={{ id: agent.id, previous_coordinator: agent.coordinator_id }} label="Transferir vendedor" warning="Muda o coordenador para as próximas vendas. As comissões já geradas mantêm seu responsável e taxa. A comissão atual do vendedor é preservada." confirmLabel="Confirmo a transferência deste vendedor">
           <label>Novo coordenador<select name="coordinator_id" required defaultValue=""><option value="">Selecione</option>{coordinators.filter((coordinator) => coordinator.active && coordinator.id !== agent.coordinator_id).map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.name}</option>)}</select></label>
         </FinancialForm>}
-        <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand disclosure-button">Alterar cadastro</summary>
+        <ModalAction label="Alterar cadastro" title="Alterar cadastro">
         <form action={saveFieldAgent} className="inline-actions mt-1 flex-wrap">
           <input type="hidden" name="user_id" value={agent.id} /><input type="hidden" name="kind" value={agent.kind} /><input type="hidden" name="coordinator_id" value={agent.coordinator_id ?? ""} />
           <input name="full_name" defaultValue={agent.name} required aria-label="Nome" />
@@ -57,7 +58,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
           {agent.kind === "coordinator" && <input name="seller_rate" defaultValue={pct(agent.seller_rate_bps)} aria-label="Comissão dos vendedores que ele adicionar (%)" className="w-20" />}
           <select name="active" defaultValue={String(agent.active)} aria-label="Situação"><option value="true">Ativo</option><option value="false">Desativado</option></select>
           <button className="button-secondary" type="submit">Salvar</button>
-        </form></details></ActionMenu>}
+        </form></ModalAction></ActionMenu>}
     </div>
     {canPay && Number(agent.pending_cents) > 0 && <form action={payFieldCommissions} className="inline-actions shrink-0">
       <input type="hidden" name="agent_id" value={agent.id} />

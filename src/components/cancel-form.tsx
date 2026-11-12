@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import type { ReactNode } from "react";
 import { XCircle } from "lucide-react";
 
@@ -26,8 +27,7 @@ export function CancelForm({ action, hidden, summary, warning, button, confirm =
   reasons?: string[];
   preview?: ReactNode;
 }) {
-  return <details className="cancel-details">
-    <summary className="disclosure-button">{summary}</summary>
+  return <ModalAction label={summary} tone="danger">
     <form action={action} className="boleto-form">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <p className="form-microcopy !m-0">{warning}</p>
@@ -39,7 +39,7 @@ export function CancelForm({ action, hidden, summary, warning, button, confirm =
       {confirm && <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Confirmo o cancelamento</label>}
       <button className="button-secondary button-danger !min-h-9" type="submit"><XCircle size={13} /> {button}</button>
     </form>
-  </details>;
+  </ModalAction>;
 }
 
 export type SaleCancellationPreview = {

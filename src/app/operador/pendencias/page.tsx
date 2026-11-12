@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { requireOperator } from "@/lib/operator/context";
 import { queueFilters, queueHref, queueProtocol, taskProtocolHref } from "@/lib/operator/task-queue.mjs";
@@ -78,7 +79,7 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
         <div className="board-card-people"><span className="board-avatar" title={`Responsável: ${task.responsible_name}`}>{initials(task.responsible_name)}</span><small>{task.responsible_name}<br />criada por {task.creator_name}</small></div>
         <div className="board-card-links">{taskProtocolHref(task) && <Link className="row-subtle-link" href={taskProtocolHref(task)!}>Protocolo</Link>}{task.application_id && <Link className="row-subtle-link" href={`/operador/solicitacoes/${task.application_id}`}>Solicitação</Link>}</div>
         <div className="board-card-actions"><form action={completeQueueTask}>{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><input type="hidden" name="done" value={task.done_at ? "false" : "true"} /><PendingSubmit className="button-secondary" pendingLabel="Atualizando…">{task.done_at ? "Reabrir" : "Concluir"}</PendingSubmit></form>
-          {task.created_by === user.id && !task.done_at && result && <details><summary className="table-link cursor-pointer">Editar</summary><form action={saveQueueTask} className="mt-3 grid gap-4">{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><TaskFields task={task} operators={result.operators} prefix={task.id} /><div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar alterações</PendingSubmit></div></form></details>}</div>
+          {task.created_by === user.id && !task.done_at && result && <ModalAction label="Editar" title="Editar pendência"><form action={saveQueueTask} className="mt-3 grid gap-4">{hidden}<input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} /><TaskFields task={task} operators={result.operators} prefix={task.id} /><div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar alterações</PendingSubmit></div></form></ModalAction>}</div>
       </li>)}</ul>}
     </section>; })}</div>
     {result && <ListPagination page={filters.page} count={result.count} pageSize={25} href={page => queueHref(filters, page)} label="Páginas da fila de pendências" />}

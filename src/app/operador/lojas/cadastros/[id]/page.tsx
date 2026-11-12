@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
@@ -60,13 +61,13 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
       <p className="form-microcopy">Ao aprovar, a loja é criada e {data.responsible_email ? <strong>{String(data.responsible_email)}</strong> : "o responsável"} recebe o convite para criar a senha.</p>
       <div className="signup-decision-other">
         <SignupCorrectionForm id={request.id} />
-        <details className="cancel-details"><summary className="disclosure-button">Recusar</summary>
+        <ModalAction label="Recusar" title="Recusar cadastro" tone="danger">
           <form action={rejectStoreSignup} className="boleto-form">
             <input type="hidden" name="request_id" value={request.id} />
             <label>Motivo (vai no e-mail para a loja)<textarea name="reason" required minLength={3} maxLength={500} rows={3} /></label>
             <SettingsSubmitButton className="button-secondary">Recusar cadastro</SettingsSubmitButton>
           </form>
-        </details>
+        </ModalAction>
       </div>
     </section>}
 
@@ -75,7 +76,7 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
       <div className="signup-decision-other">
         {request.store_id && <Link className="button-secondary" href={`/operador/lojas/${request.store_id}`}>Abrir loja</Link>}
         {(request.status === "rejected" || request.status === "needs_correction") && <SignupCorrectionForm id={request.id} />}
-        {request.status === "rejected" && <details><summary className="disclosure-button">Reanalisar recusa</summary><form action={reanalyzeStoreSignup} className="boleto-form"><input type="hidden" name="id" value={request.id} /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Cria análise nova mantendo a recusa original. Se o cartão CNPJ já foi eliminado, devolva para novo envio.</p><SettingsSubmitButton className="button-secondary">Criar nova análise</SettingsSubmitButton></form></details>}
+        {request.status === "rejected" && <ModalAction label="Reanalisar recusa" title="Reanalisar recusa"><form action={reanalyzeStoreSignup} className="boleto-form"><input type="hidden" name="id" value={request.id} /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Cria análise nova mantendo a recusa original. Se o cartão CNPJ já foi eliminado, devolva para novo envio.</p><SettingsSubmitButton className="button-secondary">Criar nova análise</SettingsSubmitButton></form></ModalAction>}
         {canDeleteCard && <form action={retryStoreSignupDocumentCleanup}><input type="hidden" name="request_id" value={request.id} /><SettingsSubmitButton className="button-secondary">Excluir cartão CNPJ</SettingsSubmitButton></form>}
       </div>
     </section>}

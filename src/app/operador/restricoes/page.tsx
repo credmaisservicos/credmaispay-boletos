@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
@@ -50,11 +51,11 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     <div className="watch-card-top"><Link className="watch-cpf" href={`/operador/cpf/${row.cpf}`}>{formatCpf(row.cpf)}</Link><time dateTime={row.created_at}>desde {formatDateTime(row.created_at)}</time></div>
     <blockquote>{row.reason}</blockquote>
     {(openByCpf.get(row.cpf) ?? []).map((item) => <Link key={item.id} className="watch-open" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · conferir antes de decidir</Link>)}
-    {canEdit && <details className="watch-remove"><summary className="table-link cursor-pointer">Retirar da lista</summary>
+    {canEdit && <ModalAction label="Retirar da lista" title="Retirar CPF da lista" tone="danger">
       <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
         <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
         <button className="button-secondary" type="submit">Retirar da lista</button>
-      </form></details>}
+      </form></ModalAction>}
   </li>;
   return <div className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Análise de crédito</p><h1>Restrições internas de CPF</h1><p>Lista de vigilância da equipe de crédito. Na análise aparece um aviso; nada é bloqueado automaticamente e a decisão continua humana. As lojas não veem esta lista.</p></div></div>

@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { updateCustomerReference } from "@/app/actions/customer-management";
 import { ActionMenu } from "@/components/action-menu";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
@@ -72,13 +73,13 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     <div className="settings-columns mb-3 mt-3">
         <section className="detail-card" id="notas">
           <h2>Notas internas</h2><p>Só a CredMaisPay vê. Ex.: combinados, comportamento de pagamento, contexto.</p>
-          <details open={query.erro === "nota"}><summary className="row-subtle-link">Escrever nota</summary><form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form></details>
+          <ModalAction label="Escrever nota" title="Escrever nota"><form action={addOperatorCustomerNote} className="decision-form"><input type="hidden" name="cpf" value={cpf} /><textarea name="body" rows={2} required maxLength={2000} placeholder="Escreva uma nota…" /><button className="button-secondary" type="submit">Adicionar nota</button></form></ModalAction>
           {(notes ?? []).length === 0 && <p className="status-explainer">Nenhuma nota ainda.</p>}
           <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id}><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span>
             {note.created_by === user.id && <div className="inline-actions">
-              <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
+              <ModalAction label="Editar" title="Editar nota">
                 <form action={updateOperatorCustomerNote} className="boleto-form"><input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="id" value={note.id} /><textarea name="body" rows={2} required maxLength={2000} defaultValue={note.body} aria-label="Nota" /><button className="button-primary !min-h-9" type="submit">Salvar nota</button></form>
-              </details>
+              </ModalAction>
               <ConfirmAction action={deleteOperatorCustomerNote} hidden={{ cpf, id: note.id }} label="Excluir" warning="A nota é apagada da ficha." confirmLabel="Confirmo a exclusão da nota" />
             </div>}
           </li>)}</ol>
@@ -87,7 +88,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           <h2>Etiquetas e contato</h2><p>Etiquetas para organizar e pedidos de “não perturbe” (a cobrança pelo sistema respeita).</p>
           {(tagRow?.tags ?? []).length > 0 && <p className="mt-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
           {blockedChannels.size > 0 && <p className="status-explainer">Não contatar: {[...blockedChannels].map(channel => channel === "all" ? "nenhum canal" : channel === "email" ? "e-mail" : "WhatsApp").join(", ")}</p>}
-          <details open={query.erro === "etiquetas" || query.erro === "naocontatar"}><summary className="row-subtle-link">Editar etiquetas e contato</summary>
+          <ModalAction label="Editar etiquetas e contato" title="Editar etiquetas e contato">
           <form action={saveOperatorCustomerTags} className="decision-form">
             <input type="hidden" name="cpf" value={cpf} />
             <div className="form-field"><label htmlFor="op-tags">Etiquetas (separe por vírgula)</label><input id="op-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} placeholder="ex.: bom pagador, ligar à tarde" /></div>
@@ -98,7 +99,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
             </fieldset>
             <div className="form-field"><label htmlFor="op-optout-reason">Motivo do pedido (opcional)</label><input id="op-optout-reason" name="optout_reason" maxLength={300} defaultValue={optouts?.[0]?.reason ?? ""} /></div>
             <button className="button-secondary" type="submit">Salvar etiquetas e contato</button>
-          </form></details>
+          </form></ModalAction>
         </section>
     </div>
     <div className="settings-columns mb-3">
@@ -110,26 +111,26 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
         <section className="detail-card">
           <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>
           {limit && <p className="status-explainer">Atual: {formatCents(Number(limit.limit_cents))}{limit.reason ? ` · ${limit.reason}` : ""} · definido em {formatDateTime(limit.set_at)}</p>}
-          {canCredit ? <details open={query.erro === "limite"}><summary className="row-subtle-link">{limit ? "Alterar limite" : "Definir limite"}</summary><form action={setCreditLimit} className="decision-form">
+          {canCredit ? <ModalAction label={limit ? "Alterar limite" : "Definir limite"} title="Limite de crédito do CPF"><form action={setCreditLimit} className="decision-form">
             <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
             <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={limit ? (Number(limit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
             <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={limit?.reason ?? ""} /></div>
             <div className="inline-actions"><button className="button-primary" type="submit">Salvar limite</button></div>
-          </form></details> : <p className="status-explainer">Somente analistas e administradores definem limites.</p>}
+          </form></ModalAction> : <p className="status-explainer">Somente analistas e administradores definem limites.</p>}
           {canCredit && limit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}
         </section>
     </div>
     <section className="detail-card mb-3" id="pre-aprovado">
       <h2>Crédito pré-aprovado</h2><p>Oferta para o cliente comprar de novo: a loja e o app do cliente mostram o valor. Não aprova nada sozinho; cada compra passa pela análise normal.</p>
       {preapproval && <p className="status-explainer">{preapproval.valid_until < today ? "Vencida: " : "Atual: "}até {formatCents(Number(preapproval.amount_cents))}{preapproval.max_installments ? ` em até ${preapproval.max_installments}x` : ""} · válida até {formatDay(preapproval.valid_until)}{preapproval.note ? ` · ${preapproval.note}` : ""} · concedida em {formatDateTime(preapproval.created_at)}</p>}
-      {canCredit ? <details open={query.erro === "preaprovado"}><summary className="row-subtle-link">{preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"}</summary><form action={grantPreapproval} className="decision-form">
+      {canCredit ? <ModalAction label={preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"} title="Pré-aprovação" wide><form action={grantPreapproval} className="decision-form">
         <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
         <div className="form-field"><label htmlFor="pre-amount">Valor pré-aprovado (R$)</label><input id="pre-amount" name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></div>
         <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
         <div className="form-field"><label htmlFor="pre-until">Válido até</label><input id="pre-until" name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></div>
         <div className="form-field"><label htmlFor="pre-note">Observação interna (opcional)</label><input id="pre-note" name="note" maxLength={300} placeholder="Ex.: bom pagador, 2 compras quitadas" /></div>
         <div><button className="button-primary" type="submit">{preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"}</button></div>
-      </form></details> : <p className="status-explainer">Somente analistas e administradores concedem pré-aprovação.</p>}
+      </form></ModalAction> : <p className="status-explainer">Somente analistas e administradores concedem pré-aprovação.</p>}
       {canCredit && preapproval && <div className="mt-2"><ConfirmAction action={revokePreapproval} hidden={{ id: preapproval.id, return_to: back }} label="Revogar pré-aprovação" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" /></div>}
     </section>
     <section className="detail-card mb-3" id="mesma-pessoa">
@@ -141,12 +142,12 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           <small>Em aberto {formatCents(link.open)} · vencido {formatCents(link.overdue)} · {link.reason} · {formatDateTime(link.created_at)}</small></div>
         {canAdmin && <ConfirmAction action={unlinkCpf} hidden={{ id: link.id, cpf }} label="Desvincular" warning="Os dois CPFs deixam de ser tratados como a mesma pessoa." confirmLabel="Confirmo a remoção do vínculo" />}
       </li>)}</ul>}
-      {canCredit && <details className="mt-2" open={Boolean(query.erro?.startsWith("vinculo"))}><summary className="row-subtle-link">Vincular outro CPF</summary><form action={linkCpf} className="decision-form mt-2">
+      {canCredit && <ModalAction label="Vincular outro CPF" title="Vincular outro CPF"><form action={linkCpf} className="decision-form mt-2">
         <input type="hidden" name="cpf" value={cpf} />
         <div className="form-field"><label htmlFor="link-cpf">Outro CPF da mesma pessoa</label><input id="link-cpf" name="other_cpf" inputMode="numeric" required placeholder="000.000.000-00" /></div>
         <div className="form-field"><label htmlFor="link-reason">Motivo</label><input id="link-reason" name="reason" required minLength={3} maxLength={300} placeholder="Ex.: mesmo telefone e endereço, documento conferido" /></div>
         <div><button className="button-secondary" type="submit">Vincular CPF</button></div>
-      </form></details>}
+      </form></ModalAction>}
     </section>
   </div>;
 }

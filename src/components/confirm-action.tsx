@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import type { ReactNode } from "react";
 import { PendingSubmit } from "@/components/pending-submit";
 
@@ -13,8 +14,7 @@ export function ConfirmAction({ action, hidden, label, warning, confirmLabel, ch
   confirmLabel: string;
   children?: ReactNode;
 }) {
-  return <details className="cancel-details confirm-action">
-    <summary className="disclosure-button">{label}</summary>
+  return <ModalAction label={label} tone="danger">
     <form action={action} className="boleto-form">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <p className="form-microcopy !m-0">{warning}</p>
@@ -22,5 +22,5 @@ export function ConfirmAction({ action, hidden, label, warning, confirmLabel, ch
       <label className="cancel-confirm"><input type="checkbox" required /> {confirmLabel}</label>
       <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Confirmando…">{label}</PendingSubmit>
     </form>
-  </details>;
+  </ModalAction>;
 }

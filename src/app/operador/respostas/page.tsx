@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { MessageSquareText } from "lucide-react";
 import { deleteReplyTemplate, saveReplyTemplate } from "@/app/actions/operator-tools";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -27,15 +28,15 @@ export default async function ReplyTemplatesPage({ searchParams }: { searchParam
     {!error && !data?.length && <p className="empty-state mt-3">Nenhuma resposta pronta ainda. Crie a primeira acima; ela aparece para toda a equipe.</p>}
     {(data ?? []).length > 0 && <div className="reply-summary"><span><b>{data!.length}</b> resposta(s) prontas</span>{["{primeiro_nome}", "{nome}", "{loja}", "{protocolo}"].map((field) => <span key={field} className="reply-field">{field} <b>{data!.filter((reply) => reply.body.includes(field)).length}</b></span>)}</div>}
     <div className="reply-grid">{(data ?? []).map((reply) => <section key={reply.id} className="detail-card reply-card">
-      <details><summary className="cursor-pointer disclosure-button"><strong>{reply.title}</strong> <small className="text-brand">(toque para editar)</small><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p><span className="reply-meta">{reply.body.length} caracteres{["{primeiro_nome}", "{nome}", "{loja}", "{protocolo}"].filter((field) => reply.body.includes(field)).map((field) => <i key={field}>{field}</i>)}</span></summary>
-        <form action={saveReplyTemplate} className="decision-form mt-2">
+      <strong>{reply.title}</strong><p className="mt-1 text-[12px] text-muted whitespace-pre-wrap">{reply.body}</p><span className="reply-meta">{reply.body.length} caracteres{["{primeiro_nome}", "{nome}", "{loja}", "{protocolo}"].filter((field) => reply.body.includes(field)).map((field) => <i key={field}>{field}</i>)}</span>
+      <div className="inline-actions mt-2"><ModalAction label="Editar" title="Editar resposta pronta" subtitle={reply.title}>
+        <form action={saveReplyTemplate} className="decision-form">
           <input type="hidden" name="id" value={reply.id} />
           <div className="form-field"><label>Título</label><input name="title" defaultValue={reply.title} required minLength={2} maxLength={80} /></div>
-          <div className="form-field"><label>Texto</label><textarea name="body" defaultValue={reply.body} rows={3} required minLength={2} maxLength={2000} /></div>
+          <div className="form-field"><label>Texto</label><textarea name="body" defaultValue={reply.body} rows={5} required minLength={2} maxLength={2000} /></div>
           <div className="inline-actions"><button className="button-primary" type="submit">Salvar alterações</button></div>
         </form>
-        <div className="mt-2"><ConfirmAction action={deleteReplyTemplate} hidden={{ id: reply.id }} label="Excluir" warning="A resposta pronta sai do seletor de toda a equipe." confirmLabel="Confirmo a exclusão da resposta" /></div>
-      </details>
+      </ModalAction><ConfirmAction action={deleteReplyTemplate} hidden={{ id: reply.id }} label="Excluir" warning="A resposta pronta sai do seletor de toda a equipe." confirmLabel="Confirmo a exclusão da resposta" /></div>
     </section>)}</div>
   </div>;
 }

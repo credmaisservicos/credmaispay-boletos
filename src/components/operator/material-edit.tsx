@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ModalAction } from "@/components/modal-action";
 import { useRouter } from "next/navigation";
 import { editMaterial, reserveMaterialReplacement } from "@/app/actions/admin-management";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -36,7 +37,7 @@ export function MaterialEdit({ material, stores, segments }: { material: Materia
     } catch { setMessage("Não foi possível confirmar. Atualize a página antes de tentar novamente; o envio pode ter sido salvo."); }
     finally { setBusy(false); }
   }
-  return <details className="boleto-details"><summary className="disclosure-button">Editar material / substituir arquivo</summary>
+  return <ModalAction label="Editar material / substituir arquivo" title="Editar material" wide>
     <form onSubmit={submit} className="boleto-form">
       <input type="hidden" name="id" value={material.id} />
       <label>Título<input name="title" defaultValue={material.title} required minLength={3} maxLength={120} /></label>
@@ -53,5 +54,5 @@ export function MaterialEdit({ material, stores, segments }: { material: Materia
       {message && <p role="status" className="status-explainer">{message}</p>}
       <button className="button-primary" type="submit" disabled={busy}>{busy ? "Salvando…" : "Salvar alterações"}</button>
     </form>
-  </details>;
+  </ModalAction>;
 }
