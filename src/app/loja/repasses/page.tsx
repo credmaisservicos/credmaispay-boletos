@@ -2,6 +2,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
+import "./repasses.css";
 import { CheckCircle2, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -53,13 +54,20 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const byCustomer = payoutPage.by_customer;
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
-  return <div className="page-content store-list-page store-payouts">
-    <div className="page-heading"><div><p className="eyebrow">Antecipações das vendas</p><h1>Recebimentos</h1><p>A cada venda concluída (contrato aceito e entrada paga), a CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 horas. As parcelas do cliente ficam com a CredMaisPay.</p></div></div>
+  return <div className="page-content store-list-page store-payouts ob-page rp-page">
+    <header className="ob-hello"><div><p>Antecipações das vendas</p><h1>Recebimentos</h1></div>
+      <div className="ob-acts"><a className="ob-btn" href="/loja/repasses/ofx"><Download size={15} aria-hidden /> Extrato OFX</a><a className="ob-btn is-dark" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><span className="ob-btn-icon"><Download size={14} aria-hidden /></span> Exportar CSV</a></div></header>
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
-    <section className="payout-hero" aria-label="Resumo de todas as antecipações">
-      <div className="payout-hero-main"><small><Clock3 size={14} aria-hidden /> A receber</small><strong>{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><span>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), envio em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</span></div>
-      <div><small><CheckCircle2 size={14} aria-hidden /> Já antecipado</small><strong>{summaryError ? "—" : formatCents(total(["completed"]))}</strong><span>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</span></div>
-      <Link href="/loja/suporte" className="payout-account"><small><Landmark size={14} aria-hidden /> Conta de recebimento</small><strong>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</strong><span>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</span></Link>
+    <section className="rp-hero ob-card" aria-label="Resumo de todas as antecipações">
+      <div className="rp-money"><h2><Clock3 size={14} aria-hidden /> Quanto vou receber</h2><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
+      <dl className="rp-facts">
+        <div><dt><CheckCircle2 size={14} aria-hidden /> Já antecipado</dt><dd>{summaryError ? "—" : formatCents(total(["completed"]))}</dd><small>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</small></div>
+        <div><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></div>
+      </dl>
+      {!error && payouts.length > 0 && <ol className="rp-timeline om-stagger" aria-label="Últimas antecipações">{payouts.slice(0, 5).map((payout) => {
+        const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
+        return <li key={payout.id} className={payout.status === "completed" ? "is-done" : payout.status === "failed" ? "is-bad" : "is-wait"}><i aria-hidden /><span><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão" : status.label} · {formatDateTime(payout.completed_at ?? payout.created_at)}</small></span></li>;
+      })}</ol>}
     </section>
 
     <section className="panel">

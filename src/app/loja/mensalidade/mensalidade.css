@@ -1,0 +1,7 @@
+/* Monthly fee: invoice with the Pix QR on screen. */
+.mn-intro { margin: 0; color: var(--muted); font-size: 13px; }
+.mn-invoice { border-top: 4px solid var(--ink); }
+.mn-invoice.fee-overdue { border-top-color: var(--bad); }
+.mn-qr { width: 192px; max-width: 100%; margin-bottom: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.mn-qr svg { display: block; width: 100%; height: auto; }
+.mn-page .fee-months strong { font-variant-numeric: tabular-nums; }

@@ -6,6 +6,8 @@ import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { requireStore } from "@/lib/store/context";
 import { OriginLink } from "./origin-link";
 import { StoryMaker } from "./story-maker";
+import { ShareLinkButton } from "./share-button";
+import "./divulgacao.css";
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
 import { publicStoreLink } from "@/lib/store/public-link";
@@ -19,22 +21,26 @@ export default async function StorePromotionPage() {
   const qr = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const share = `Compre no crediário da ${storeName}! Preencha sua ficha pelo celular, sem sair de casa: ${link}`;
 
-  return <div className="page-content store-list-page store-complete store-promotion">
-    <div className="page-heading no-print">
-      <div><p className="eyebrow">Mais</p><h1>Link e cartaz da loja</h1><p>Divulgue o link: o cliente preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p></div>
-      <div className="inline-actions"><PrintCarnetButton label="Imprimir cartaz" /><Link className="button-secondary" href="/loja/fichas">Ver fichas recebidas</Link><Link className="button-secondary" href="/loja/etiquetas">Criar etiquetas de preço</Link></div>
-    </div>
-
-    <section className="detail-card no-print">
-      <h2>Link da sua loja</h2>
-      <div className="pix-box"><label htmlFor="store-link">Endereço da ficha online</label><textarea id="store-link" readOnly value={link} rows={2} /></div>
-      <div className="inline-actions mt-2">
-        <CopyButton value={link} label="Copiar link" />
-        <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Compartilhar no WhatsApp</a>
-        <CopyButton value={share} label="Copiar texto para Instagram/Status" />
-        <a className="button-secondary" href={link} target="_blank" rel="noreferrer">Ver como o cliente vê</a>
-        <a className="button-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}`} download={`qr-ficha-${store?.slug ?? "loja"}.svg`}><Download size={14} /> Baixar QR code</a>
-        <a className="button-secondary" href="/loja/materiais">Banners e promoções da CredMaisPay</a>
+  return <div className="page-content store-list-page store-complete store-promotion ob-page dv-page">
+    <header className="ob-hello no-print"><div><p>Divulgação</p><h1>Link e QR da ficha online</h1></div>
+      <div className="ob-acts"><PrintCarnetButton label="Imprimir cartaz" /><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link><Link className="ob-btn" href="/loja/etiquetas">Etiquetas de preço</Link></div></header>
+    <section className="ob-card dv-hero no-print om-rise">
+      <div className="dv-qr" role="img" aria-label="QR code da ficha online da loja" dangerouslySetInnerHTML={{ __html: qr }} />
+      <div className="dv-body">
+        <h2>Seu link da ficha online</h2>
+        <p className="ob-quiet">O cliente aponta a câmera, preenche a ficha e manda as fotos dos documentos pelo celular. A ficha chega em Fichas online.</p>
+        <div className="pix-box"><label htmlFor="store-link">Endereço da ficha online</label><textarea id="store-link" readOnly value={link} rows={2} /></div>
+        <div className="inline-actions">
+          <ShareLinkButton title={`Crediário da ${storeName}`} text={share} url={link} />
+          <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Compartilhar no WhatsApp</a>
+          <CopyButton value={link} label="Copiar link" />
+          <a className="button-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}`} download={`qr-ficha-${store?.slug ?? "loja"}.svg`}><Download size={14} /> Baixar QR code</a>
+        </div>
+        <div className="inline-actions">
+          <CopyButton value={share} label="Copiar texto para Instagram/Status" />
+          <a className="button-secondary" href={link} target="_blank" rel="noreferrer">Ver como o cliente vê</a>
+          <a className="button-secondary" href="/loja/materiais">Banners e promoções da CredMaisPay</a>
+        </div>
       </div>
     </section>
 

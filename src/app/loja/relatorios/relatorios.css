@@ -1,0 +1,10 @@
+/* Report: map of the key numbers on top, one main chart, details below. */
+.rl-map .ob-card { gap: 4px; color: var(--ink); text-decoration: none; }
+.rl-map .ob-card h2 { color: var(--muted); font-weight: 600; }
+.rl-map .ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rl-num { font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rl-num.is-bad { color: var(--bad); }
+.rl-map small { color: var(--muted); font-size: 12px; }
+.rl-hist { height: 140px; overflow-x: auto; }
+.rl-hist li { min-width: 22px; }
+@media (max-width: 900px) { .rl-map { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

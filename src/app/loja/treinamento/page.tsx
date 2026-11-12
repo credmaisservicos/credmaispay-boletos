@@ -1,4 +1,4 @@
-import { RingChart } from "@/components/charts";
+import "./treinamento.css";
 import { CheckCircle2, GraduationCap } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
 import { TrainingQuiz } from "./training-quiz";
@@ -19,11 +19,12 @@ export default async function TrainingPage() {
   const [preview, { data, error }] = await Promise.all([isPreviewMode(), client.from("store_training").select("module, score, completed_at").eq("user_id", user.id).eq("store_id", storeId)]);
   const done = new Map((data ?? []).map((row) => [row.module, row]));
   const completed = MODULES.filter(module => done.has(module.id)).length;
-  return <div className="page-content store-list-page store-complete store-training">
-    <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Treinamento</h1><p>Três módulos rápidos para vender melhor no crediário. Responda o quiz de cada um para concluir.</p></div></div>
-    {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="detail-card complete-card"><RingChart title="Seu progresso" caption={completed === MODULES.length ? "Treinamento concluído." : "Responda o quiz de cada módulo."} share={completed / MODULES.length} center={`${completed}/${MODULES.length}`} centerLabel="módulos" rows={MODULES.map((module) => ({ label: module.title, display: done.has(module.id) ? "Concluído" : "A fazer", tone: done.has(module.id) ? "solid" : "hollow" }))} /></section>}
+  return <div className="page-content store-list-page store-complete store-training ob-page tr-page">
+    <header className="ob-hello"><div><p>Loja · três módulos rápidos</p><h1>Treinamento</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/ajuda">Como funciona</Link></div></header>
+    {error ? <ErrorNote retry>Não foi possível conferir seu progresso. Tente novamente antes de salvar uma conclusão.</ErrorNote> : <section className="ob-card tr-track om-rise" aria-label="Seu progresso"><div className="ob-head"><div><h2>{completed === MODULES.length ? "Treinamento concluído" : "Sua trilha"}</h2><p>{completed === MODULES.length ? "Você concluiu os três módulos." : "Responda o quiz de cada módulo para concluir."}</p></div><b className="tr-count">{completed}/{MODULES.length}</b></div>
+      <div className="tr-bar" role="progressbar" aria-valuemin={0} aria-valuemax={MODULES.length} aria-valuenow={completed} aria-label="Módulos concluídos"><i className="om-grow" style={{ width: `${completed / MODULES.length * 100}%` }} /></div>
+      <ol className="tr-steps">{MODULES.map((module, index) => <li key={module.id} className={done.has(module.id) ? "is-done" : undefined}><a href={`#modulo-${module.id}`}><span aria-hidden>{done.has(module.id) ? <CheckCircle2 size={14} /> : index + 1}</span><strong>{module.title}</strong><small>{done.has(module.id) ? `Concluído · ${done.get(module.id)!.score ?? 0}%` : "A fazer"}</small></a></li>)}</ol></section>}
     {preview && <p className="info-banner">Demonstração: você pode responder, mas nenhuma conclusão será gravada.</p>}
-    <nav className="chip-row" aria-label="Módulos de treinamento">{MODULES.map(module => <Link className="filter-chip" key={module.id} href={`#modulo-${module.id}`}>{module.title}</Link>)}</nav>
     <div className="complete-card-list">{MODULES.map((module) => <section key={module.id} className="detail-card complete-card" id={`modulo-${module.id}`}>
       <div className="form-panel-heading"><span className="form-step">{done.has(module.id) ? <CheckCircle2 size={15} /> : <GraduationCap size={15} />}</span><div><h2>{module.title}</h2><p>{done.has(module.id) ? `Concluído · acertos ${done.get(module.id)!.score ?? 0}%` : "Leia e responda o quiz."}</p></div></div>
       <ul className="news-list">{module.lessons.map((lesson) => <li key={lesson}>{lesson}</li>)}</ul>

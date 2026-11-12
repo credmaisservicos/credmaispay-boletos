@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ListPagination } from "@/components/list-pagination";
 import { storeListPage } from "@/lib/store/list-filters";
+import "../loja-mais.css";
 import { RetryButton } from "@/components/retry-button";
 
 const MESSAGES: Record<string, string> = {
@@ -58,9 +59,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     return `/loja/equipe${search.size ? `?${search}` : ""}`;
   };
 
-  return <div className="page-content store-list-page store-team">
-    <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Equipe</h1><p>Convide funcionários e controle quem acessa a loja. Responsáveis são definidos pela CredMaisPay.</p></div>
-      <div className="inline-actions"><Link className="button-primary mobile-only" href="#convidar"><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</Link><Link className="button-secondary" href="/loja/desempenho"><BarChart3 size={16} aria-hidden="true" /> Desempenho</Link><Link className="button-secondary" href="#permissoes">Permissões</Link></div></div>
+  return <div className="page-content store-list-page store-team ob-page lm-page">
+    <header className="ob-hello"><div><p>Loja · responsáveis são definidos pela CredMaisPay</p><h1>Equipe</h1></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
     {params.visibilidade && <div className="info-banner" role="status">Permissão de visualização atualizada.</div>}
     {params.convite && <div className="info-banner" role="status">Convite enviado. A pessoa recebe um e-mail para definir a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
@@ -73,7 +74,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
         {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
         <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
-        <nav className="chip-row" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="filter-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
+        <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
         {!error && !unavailablePending && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
         <ul className="action-list store-team-list">
           {(!error && !unavailablePending ? rows.slice((page - 1) * pageSize, page * pageSize) : []).map((member) => {

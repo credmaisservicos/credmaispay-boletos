@@ -1,0 +1,20 @@
+/* Store and team screens (feeds, ratings, board): white cards, black detail only. Prefix lm-. */
+.lm-intro { margin: 0; color: var(--muted); font-size: 13px; }
+.lm-readbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.lm-track { flex: 1 1 120px; height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.lm-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.lm-readbar small { color: var(--muted); }
+.lm-feed { display: grid; gap: 12px; }
+.lm-post.is-unread { border-left: 4px solid var(--ink); }
+.lm-when { margin: 0; color: var(--muted); font-size: 12px; }
+.lm-body { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lm-post .ob-chip { align-self: flex-start; min-height: 44px; }
+.lm-stars { color: var(--ink); letter-spacing: 2px; }
+.lm-score { font-size: clamp(40px, 7vw, 56px); font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.lm-dist { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lm-dist li { display: grid; grid-template-columns: 90px minmax(0, 1fr) 36px; align-items: center; gap: 10px; font-size: 12px; }
+.lm-dist b { text-align: right; font-variant-numeric: tabular-nums; }
+.lm-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-roles .ob-chip { min-height: 44px; }
+.lm-rating { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); align-items: center; gap: 20px; }
+@media (max-width: 600px) { .lm-rating { grid-template-columns: minmax(0, 1fr); } }

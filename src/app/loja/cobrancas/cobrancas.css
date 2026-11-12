@@ -1,0 +1,11 @@
+/* Late customers: attention list, no billing by the store. */
+.ob-card.cb-hero { border-top: 4px solid var(--ink); }
+.cb-hero .ob-big { color: var(--bad); }
+.ob-card.cb-list { gap: 8px; margin: 0; padding: 10px; list-style: none; }
+.cb-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 60px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.cb-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.cb-main { display: grid; flex: 1 1 220px; min-width: 0; gap: 2px; }
+.cb-main small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.cb-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.cb-actions .ob-chip, .cb-actions .icon-action { min-height: 44px; }
+.cb-actions .icon-action { min-width: 44px; }

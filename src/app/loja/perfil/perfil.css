@@ -1,0 +1,6 @@
+/* Store profile: preview of what the customer sees, then the form. */
+.ob-card.pf-preview { border-top: 4px solid var(--ink); }
+.pf-card { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--surface-soft); }
+.pf-card > div { display: grid; gap: 2px; min-width: 0; }
+.pf-card small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.pf-logo { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 16px; font-weight: 800; }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Target, Trophy } from "lucide-react";
 import { deleteGoal } from "@/app/actions/store-edits";
 import { StoreGoalForm } from "./goal-form";
+import "./desempenho.css";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
@@ -69,10 +70,11 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const activePeople = new Set(activeError ? [] : (activeRows ?? []).map(row => row.user_id));
   const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...allRows.filter(row => activePeople.has(row.user_id) || goals.some(goal => goal.user_id === row.user_id)).map(row => ({ user_id: row.user_id as string | null, email: row.email }))];
 
-  return <div className="page-content store-list-page store-performance">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Desempenho por vendedor</h1><p>Solicitações, decisões e vendas atribuídas a quem cadastrou o pedido. O ranking usa o período escolhido; metas são sempre do mês atual.</p></div><div className="inline-actions"><Link className="button-primary" href="#metas">Metas do mês</Link><Link className="button-secondary" href="/loja/equipe">Gerenciar equipe</Link></div></div>
+  return <div className="page-content store-list-page store-performance ob-page dp-page">
+    <header className="ob-hello"><div><p>Equipe · {formatDay(from)} a {formatDay(to)}</p><h1>Metas e ranking</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/equipe">Gerenciar equipe</Link><Link className="ob-btn is-dark" href="#metas">Metas do mês</Link></div></header>
     {params.meta && <div className="info-banner" role="status">{params.meta === "removida" ? "Meta removida." : "Meta salva."} Referência: {formatMonth(month)}.</div>}
     {params.erro && <div className="form-error" role="alert">{ERRORS[params.erro] ?? "Não foi possível concluir a alteração. Atualize a página e tente novamente."}</div>}
+    {!goalsUnavailable && (() => { const storeGoal = goals.find(item => item.user_id === null); if (!storeGoal) return <section className="ob-card dp-goal"><h2>Meta da loja em {formatMonth(month)}</h2><p className="ob-quiet">Nenhuma meta definida. Defina uma meta mensal para acompanhar o avanço da equipe aqui.</p><Link className="ob-chip is-on" href="#metas">Definir meta</Link></section>; const done = Number(storeGoal.done_cents), target = Number(storeGoal.target_cents), percent = Math.round(done / target * 100); return <section className="ob-card dp-goal om-rise"><div className="ob-head"><h2>Meta da loja em {formatMonth(month)}</h2><b>{percent}%</b></div><div className="dp-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percent)} aria-label="Avanço da meta da loja"><i className="om-grow" style={{ width: `${Math.min(100, percent)}%` }} /></div><p className="ob-quiet">{formatCents(done)} de {formatCents(target)} · {done < target ? `faltam ${formatCents(target - done)}` : "meta atingida"}</p></section>; })()}
     <section className="panel performance-period" aria-label="Escolher período"><div className="panel-header"><div><h2>Período do ranking</h2><p>{formatDay(from)} a {formatDay(to)}. Metas mensais não mudam com este filtro.</p></div></div><FilterChips active={filters.period} items={PERFORMANCE_PERIODS.map(item => ({ key: item.key, label: item.label, href: performanceHref({ ...filters, period: item.key, page: 1 }) }))} /></section>
     {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : <div className="podium-band">
       <section className="panel podium" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do período</h2>

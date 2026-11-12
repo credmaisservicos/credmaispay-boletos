@@ -1,7 +1,8 @@
 import { RankBars, RingChart } from "@/components/charts";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp, Users } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import "./relatorios.css";
+import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -47,10 +48,18 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const products = [...(insights?.top_products ?? [])].sort((a, b) => Number(b.count) - Number(a.count) || Number(b.cents) - Number(a.cents));
   const reasons = [...(bench?.refusal_reasons ?? [])].sort((a, b) => Number(b.count) - Number(a.count));
 
-  return <div className="page-content store-list-page store-reports">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Saúde da carteira</h1><p>Vendas, aprovações e pagamentos dos clientes. Cada seção informa o período dos dados.</p></div><div className="inline-actions"><Link className="button-secondary" href="/loja/caixa">Caixa do dia</Link></div></div>
-    <section className="panel report-period no-print" aria-label="Período dos resultados"><div className="panel-header"><div><h2>Período dos resultados</h2><p>Vendas e conversões dos últimos {days} dias. Carteira atual e referências fixas são identificadas abaixo.</p></div></div><FilterChips active={String(days)} items={[{ key: "30", label: "30 dias", href: "/loja/relatorios" }, { key: "90", label: "90 dias", href: "/loja/relatorios?dias=90" }, { key: "180", label: "180 dias", href: "/loja/relatorios?dias=180" }]} /></section>
-    <nav className="chip-row no-print" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="filter-chip" href={`#${id}`}>{label}</Link>)}</nav>
+  return <div className="page-content store-list-page store-reports ob-page rl-page">
+    <header className="ob-hello"><div><p>Financeiro · últimos {days} dias</p><h1>Saúde da carteira</h1></div><div className="ob-acts no-print"><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
+    <nav className="ob-chips no-print" aria-label="Período dos resultados">{[["30", "30 dias", "/loja/relatorios"], ["90", "90 dias", "/loja/relatorios?dias=90"], ["180", "180 dias", "/loja/relatorios?dias=180"]].map(([key, label, href]) => <Link key={key} className="ob-chip" href={href} aria-current={String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
+    <nav className="ob-grid rl-map om-stagger no-print" aria-label="Mapa do relatório">
+      <Link className="ob-card" href="#resultados"><h2>Vendas</h2><strong className="rl-num">{now ? formatCents(Number(now.sales_cents)) : "—"}</strong><small>{now ? `${now.sales} venda(s) no período` : "indisponível"}</small></Link>
+      <Link className="ob-card" href="#resultados"><h2>Aprovação</h2><strong className="rl-num">{now && decided(now) ? pct(rate(now)) : "—"}</strong><small>das solicitações decididas</small></Link>
+      <Link className="ob-card" href="#carteira"><h2>Inadimplência</h2><strong className={`rl-num${delinquency > 0.1 ? " is-bad" : ""}`}>{health && Number(health.open_cents) > 0 ? pct(delinquency) : "—"}</strong><small>{health ? `${health.late_customers} cliente(s) com atraso` : "indisponível"}</small></Link>
+      <Link className="ob-card" href="#conversao"><h2>Fichas → venda</h2><strong className="rl-num">{insights && Number(insights.submitted) ? pct(Number(insights.sales) / Number(insights.submitted)) : "—"}</strong><small>conversão do período</small></Link>
+    </nav>
+    {insights && hours.length > 0 && <section className="ob-card rl-main" aria-label="Horários com mais pedidos"><div className="ob-head"><div><h2>Quando os pedidos chegam</h2><p>Pedidos por hora, horário de Brasília, últimos {days} dias.</p></div></div>
+      <ul className="ob-hist rl-hist" role="img" aria-label={hours.map(([hour, count]) => `${hour} horas: ${count} pedidos`).join("; ")}>{hours.map(([hour, count]) => <li key={hour} className={count === maxHour ? "is-on" : undefined} title={`${hour}h · ${count} pedido(s)`}><i className="om-grow-y" style={{ height: 4 + Math.round(count / maxHour * 90) }} />{hour}</li>)}</ul></section>}
+    <nav className="ob-chips no-print" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="ob-chip" href={`#${id}`}>{label}</Link>)}</nav>
 
     <section className="store-report-section" id="resultados"><div><h2>Resultado do período</h2><p>Últimos {days} dias comparados aos {days} dias anteriores.</p></div>
       {!health || !now || !before ? <ErrorNote retry>Não foi possível calcular os resultados do período.</ErrorNote> : <div className="health-grid">

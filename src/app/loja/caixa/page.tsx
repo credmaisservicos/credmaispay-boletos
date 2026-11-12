@@ -6,6 +6,7 @@ import { cashDay, PAID_METHOD_LABELS, sellerName, shiftDay, sumTotals, type Dail
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { ActionMenu } from "@/components/action-menu";
+import "./caixa.css";
 
 /** Daily close: sales, money received by method, cancellations and payouts of one day, to check against the cash and the bank. */
 export default async function StoreDailyCashPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
@@ -26,9 +27,9 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   ];
 
   const sellers = [...(cash?.sellers ?? [])].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents) || sellerName(a.name).localeCompare(sellerName(b.name), "pt-BR"));
-  return <div className="page-content store-list-page store-daily-cash">
-    <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Movimento do dia</h1><p>{formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}. Movimentações do crediário registradas nesta data.</p></div>
-      <div className="inline-actions no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}</div></div>
+  return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
+    <header className="ob-hello"><div><p>Financeiro · {formatDay(day)}{isToday ? " · hoje, ainda em andamento" : ""}</p><h1>Movimento do dia</h1></div>
+      <div className="ob-acts no-print">{!error && cash && <ActionMenu label="Exportar ou imprimir" title={`Caixa de ${formatDay(day)}`}><a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Baixar CSV deste dia</a><PrintCarnetButton label="Imprimir caixa" /></ActionMenu>}</div></header>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
     <section className="panel no-print" aria-label="Escolher dia do caixa">
       <h2 className="screen-reader-only">Dia consultado</h2>
@@ -45,6 +46,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
     {(error || !cash) && <ErrorNote retry>Não foi possível calcular o caixa deste dia. Exportação e impressão ficam disponíveis quando os valores carregarem.</ErrorNote>}
     {!error && cash && <>
       <nav className="chip-row no-print" aria-label="Seções do caixa"><Link className="filter-chip" href="#recebimentos">Recebimentos</Link><Link className="filter-chip" href="#repasses">Antecipações</Link><Link className="filter-chip" href="#vendedores">Vendedores</Link></nav>
+      <section className="ob-card cx-total om-rise" aria-label="Total recebido no dia"><h2>Pago pelos clientes à CredMaisPay</h2><strong className="cx-big">{formatCents(received.amount_cents)}</strong><p>{received.count} pagamento(s) em {formatDay(day)}. Extrato abaixo, em ordem de leitura do caixa.</p></section>
       <section className="cash-slip" aria-label="Resumo do dia">
         <header><strong>Caixa do crediário</strong><span>{formatDay(day)}{isToday ? " · parcial" : ""}</span></header>
         <dl>

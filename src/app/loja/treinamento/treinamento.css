@@ -1,0 +1,11 @@
+/* Training: a path with progress, then the lessons. */
+.ob-card.tr-track { border-top: 4px solid var(--ink); }
+.tr-count { font-size: 28px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tr-bar { height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.tr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.tr-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tr-steps a { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
+.tr-steps a > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
+.tr-steps .is-done a > span { background: var(--ink); color: var(--surface); }
+.tr-steps small { color: var(--muted); font-size: 12px; }
+@media (max-width: 600px) { .tr-steps a { grid-template-columns: 28px minmax(0, 1fr); } .tr-steps small { grid-column: 2; } }

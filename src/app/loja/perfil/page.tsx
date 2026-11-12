@@ -5,6 +5,7 @@ import { RetryButton } from "@/components/retry-button";
 import { saveStoreWhatsapp } from "@/app/actions/store-edits";
 import { requireStore } from "@/lib/store/context";
 import { StoreProfileForm } from "./profile-form";
+import "./perfil.css";
 
 export default async function StoreProfilePage({ searchParams }: { searchParams: Promise<{ salvo?: string; whatsapp?: string; erro?: string }> }) {
   const { client, membership, storeId } = await requireStore();
@@ -15,8 +16,10 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
   ]);
   if (error || !store) return <div className="page-content store-list-page store-profile"><div className="page-heading"><div><h1>Dados da loja</h1><p>Não foi possível carregar o cadastro. A edição fica indisponível até os dados serem consultados.</p></div></div><section className="detail-card" role="alert"><h2>Cadastro indisponível</h2><p>Tente novamente. Se o problema continuar, fale com o suporte.</p><div className="inline-actions"><RetryButton /><Link className="button-secondary" href="/loja/suporte#novo">Falar com o suporte</Link></div></section></div>;
 
-  return <div className="page-content store-list-page store-profile">
-      <div className="page-heading"><div><p className="eyebrow">Loja</p><h1>Dados da loja</h1><p>Dados cadastrais da loja, usados no contrato e no contato com o cliente. A cobrança, os boletos e o carnê são da CredMaisPay, com a marca dela.</p></div></div>
+  return <div className="page-content store-list-page store-profile ob-page pf-page">
+      <header className="ob-hello"><div><p>Loja · usados no contrato e no contato com o cliente</p><h1>Dados da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/divulgacao">Ver link e QR da ficha</Link></div></header>
+      <section className="ob-card pf-preview om-rise" aria-label="Prévia da ficha online"><div className="ob-head"><div><h2>Como o cliente vê sua loja</h2><p>Cabeçalho da ficha online. Boletos e carnê são da CredMaisPay, com a marca dela.</p></div></div>
+        <div className="pf-card"><span className="pf-logo" aria-hidden>{store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><div><strong>{store.name}</strong><small>{[store.neighborhood, store.city && `${store.city}${store.state ? `/${store.state}` : ""}`].filter(Boolean).join(" · ") || "Endereço ainda não informado"}</small><small>{store.whatsapp || store.phone || "Sem telefone informado"}</small></div></div></section>
       {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja pode alterar estes dados.</div>}
       {query.salvo && <div className="info-banner" role="status">Dados da loja salvos.</div>}
       {query.whatsapp && <div className="info-banner" role="status">WhatsApp da loja salvo.</div>}

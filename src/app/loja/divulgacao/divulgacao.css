@@ -1,0 +1,7 @@
+/* Promotion: the QR and the share actions come first. */
+.ob-card.dv-hero { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; border-top: 4px solid var(--ink); }
+.dv-qr { width: 220px; max-width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+.dv-qr svg { display: block; width: 100%; height: auto; }
+.dv-body { display: grid; gap: 12px; min-width: 0; }
+.dv-body .inline-actions > * { min-height: 44px; }
+@media (max-width: 700px) { .ob-card.dv-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; } .dv-body { width: 100%; } }
