@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { ErrorNote, PeriodFilter } from "@/components/ui";
+import { CountUp } from "@/components/operator/count-up";
+import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
+import "./indicadores.css";
 
 type Insights = {
   days: number;
@@ -55,49 +57,87 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const sortTh = (key: string, label: string) => <th aria-sort={order === key ? direction === "asc" ? "ascending" : "descending" : undefined}><Link className="table-link" href={`/operador/indicadores?${new URLSearchParams({ periodo: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`}>{label}{order === key ? direction === "asc" ? " ↑" : " ↓" : ""}</Link></th>;
   const maxHour = Math.max(1, ...hours.map(([, count]) => count));
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Indicadores da operação</h1><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p></div>
-      <div className="inline-actions"><Link className="button-secondary tv-link" href="/operador/tv">Painel para TV</Link></div></div>
+  const monthPct = goal ? Math.round(monthCents / goal * 100) : 0;
+  const projectedPct = goal ? Math.round(projected / goal * 100) : 0;
+  const recoveredPct = rec && Number(rec.contacted_sales) ? Math.round(Number(rec.recovered_sales) / Number(rec.contacted_sales) * 100) : 0;
+  const approvalPct = funnel && Number(funnel.submitted) ? Math.round(Number(funnel.approved) / Number(funnel.submitted) * 100) : 0;
+  const salesPct = funnel && Number(funnel.approved) ? Math.round(Number(funnel.sales) / Number(funnel.approved) * 100) : 0;
+  const failedBlocks = [[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].filter(([failed]) => failed).map(([, label]) => label);
+  const meter = (value: number, label: string) => <div className="in-meter" role="img" aria-label={`${label}: ${value}%`}><i className="om-grow" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></div>;
+
+  return <div className="page-content ob-page in-page">
+    <header className="ob-hello">
+      <div><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p><h1>Indicadores da operação</h1></div>
+      <div className="ob-acts">
+        <CsvButton filename={`indicadores-por-loja-${days}d.csv`} label="Exportar lojas (CSV)" rows={[["Loja", "Fichas", "Enviadas", "Aprovadas", "Recusadas"], ...byStore.map((row) => [row.store, String(row.forms), String(row.submitted), String(row.approved), String(row.rejected)])]} />
+        <Link className="ob-btn is-dark" href="/operador/tv">Painel para TV</Link>
+      </div>
+    </header>
     <PeriodFilter path="/operador/indicadores" params={order ? { ordem: order, direcao: direction } : {}} active={String(days)} options={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias` }))} />
-    {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].some(([failed]) => failed) && <ErrorNote retry>Não foi possível consultar: {[[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].filter(([failed]) => failed).map(([, label]) => label).join(", ")}. Esses blocos aparecem vazios até os dados carregarem.</ErrorNote>}
-    {monthError ? <ErrorNote retry>Não foi possível consultar as vendas do mês.</ErrorNote> : <section className="detail-card mb-3"><h2>Vendas do mês</h2><p>{formatCents(monthCents)} até hoje · projeção para o mês: <strong>{formatCents(projected)}</strong>{goal ? ` · meta ${formatCents(goal)} (${Math.round(monthCents / goal * 100)}% atingido, projeção ${Math.round(projected / goal * 100)}%)` : <> · <Link className="table-link action-control" href="/operador/fechamento">defina a meta no Fechamento do mês</Link></>}</p>{goal && <div className="progress-line mt-2"><span style={{ width: `${Math.min(100, Math.round(monthCents / goal * 100))}%` }} /></div>}</section>}
-    {error || !insights ? <ErrorNote>Não foi possível calcular os indicadores.</ErrorNote> : <>
-      <section className="panel"><div className="panel-header"><div><h2>Funil</h2><p>Da ficha online até a quitação, nos últimos {days} dias</p></div></div>
-        <ol className="funnel">{steps.map(([label, value], index) => <li key={label}><span className="funnel-label">{label}</span><span className="funnel-bar"><span style={{ width: `${Math.max(3, Math.round(Number(value) / maxStep * 100))}%` }} /></span><strong>{Number(value)}</strong>{index > 0 && Number(steps[index - 1][1]) > 0 ? <small>{Math.round(Number(value) / Number(steps[index - 1][1]) * 100)}%</small> : <small />}</li>)}</ol>
+    {failedBlocks.length > 0 && <ErrorNote retry>Não foi possível consultar: {failedBlocks.join(", ")}. Esses blocos aparecem vazios até os dados carregarem.</ErrorNote>}
+
+    <div className="in-goals om-stagger">
+      <section className="ob-card in-goal is-lead" aria-labelledby="in-month"><h2 id="in-month">Vendas do mês</h2>
+        {monthError ? <ErrorNote retry>Não foi possível consultar as vendas do mês.</ErrorNote> : <>
+          <span className="ob-big"><CountUp value={monthCents} format="brl" /></span>
+          {goal ? <>{meter(monthPct, "Meta do mês atingida")}<p className="ob-quiet">{monthPct}% da meta de {formatCents(goal)} · projeção {formatCents(projected)} ({projectedPct}%)</p></>
+            : <><p className="ob-quiet">Projeção para o mês: {formatCents(projected)}.</p><Link className="ob-chip" href="/operador/fechamento">Definir a meta no Fechamento do mês</Link></>}</>}
       </section>
+      <section className="ob-card in-goal" aria-labelledby="in-approval"><h2 id="in-approval">Aprovação</h2>
+        <span className="ob-big">{funnel ? `${approvalPct}%` : "—"}</span>{meter(approvalPct, "Aprovadas sobre enviadas")}<p className="ob-quiet">{funnel ? `${Number(funnel.approved)} aprovadas de ${Number(funnel.submitted)} enviadas` : "Sem dados no período."}</p>
+      </section>
+      <section className="ob-card in-goal" aria-labelledby="in-sales"><h2 id="in-sales">Aprovadas que viraram venda</h2>
+        <span className="ob-big">{funnel ? `${salesPct}%` : "—"}</span>{meter(salesPct, "Vendas sobre aprovadas")}<p className="ob-quiet">{funnel ? `${Number(funnel.sales)} venda(s) de ${Number(funnel.approved)} aprovadas` : "Sem dados no período."}</p>
+      </section>
+      <section className="ob-card in-goal" aria-labelledby="in-recovery"><h2 id="in-recovery">Recuperação pela cobrança</h2>
+        <span className="ob-big">{rec ? `${recoveredPct}%` : "—"}</span>{meter(recoveredPct, "Contatadas que pagaram em até 7 dias")}
+        <p className="ob-quiet">{rec ? `${Number(rec.recovered_sales)} de ${Number(rec.contacted_sales)} contatadas pagaram em até 7 dias · ${formatCents(Number(rec.recovered_cents))}` : "Sem contatos de cobrança no período."}</p>
+        {rec && Object.keys(rec.by_channel).length > 0 && <p className="ob-quiet">Contatos: {Object.entries(rec.by_channel).map(([channel, count]) => `${CHANNELS[channel] ?? channel} ${count}`).join(", ")}</p>}
+      </section>
+    </div>
 
-      {(insights.refusal_alerts.length > 0 || insights.inactive_stores.length > 0 || insights.contacts_to_fix > 0) && <section className="detail-card mt-3">
-        <h2><AlertTriangle size={15} className="mr-1 inline" />Alertas</h2>
-        <ul className="alert-list">
-          {insights.refusal_alerts.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: {Number(row.rejected)} de {Number(row.decided)} decisões foram recusas (mais da metade). Vale conversar sobre o perfil dos clientes enviados.</li>)}
-          {insights.inactive_stores.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: sem solicitações há mais de 30 dias{row.last ? ` (última em ${formatDateTime(row.last)})` : " (nunca enviou)"}.</li>)}
-          {insights.contacts_to_fix > 0 && <li>{insights.contacts_to_fix} cliente(s) com telefone ou e-mail inválido: os lembretes podem não chegar. <Link className="table-link action-control" href="/operador/contatos-invalidos">Ver contatos inválidos</Link></li>}
-        </ul>
-      </section>}
-
-      <div className="settings-columns mt-3">
-        <section className="panel"><div className="panel-header"><div><h2>Por loja</h2><p>Fichas, solicitações e aprovação</p></div></div>
-          <div className="overflow-x-auto px-3 pb-3"><table className="data-table"><thead><tr><th>Loja</th>{sortTh("fichas", "Fichas")}{sortTh("enviadas", "Enviadas")}{sortTh("aprovacao", "Aprovação")}</tr></thead><tbody>
-            {byStore.map((row) => <tr key={row.store_id ?? row.store}><td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link> : row.store}</td><td>{Number(row.forms)}</td><td>{Number(row.submitted)}</td><td>{Number(row.approved) + Number(row.rejected) ? `${Math.round(Number(row.approved) / (Number(row.approved) + Number(row.rejected)) * 100)}%` : "—"}</td></tr>)}
-          </tbody></table></div></section>
-        <section className="panel"><div className="panel-header"><div><h2>Horários e dias</h2><p>Quando as solicitações chegam</p></div></div>
-          <div className="px-4 pb-4">{hours.length ? <div className="hour-bars is-large">{hours.map(([hour, count]) => <div key={hour} tabIndex={0} aria-label={`${hour}h: ${count} solicitações`} data-tip={`${hour}h: ${count} solicitações`}><span style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div> : <p className="empty-state">Sem dados.</p>}
-            <p className="text-[12px] text-muted mt-2">{Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ")}</p></div></section>
-        <section className="panel"><div className="panel-header"><div><h2>Cidades com mais vendas</h2></div></div>
-          <ul className="ranking-list px-3 pb-3">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul></section>
-        <section className="panel"><div className="panel-header"><div><h2>Ticket médio por segmento</h2></div></div>
-          <ul className="ranking-list px-3 pb-3">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul></section>
-        {rec && <section className="detail-card"><h2>Recuperação pela cobrança</h2><p>{Number(rec.recovered_sales)} de {Number(rec.contacted_sales)} venda(s) contatadas pagaram em até 7 dias · {formatCents(Number(rec.recovered_cents))} recuperados{Object.keys(rec.by_channel).length ? ` · contatos: ${Object.entries(rec.by_channel).map(([channel, count]) => `${CHANNELS[channel] ?? channel} ${count}`).join(", ")}` : ""}</p></section>}
-        {risk.length > 0 && <section className="panel"><div className="panel-header"><div><h2>Concentração de risco</h2><p>Parte do saldo em aberto em cada loja</p></div></div>
-          <ul className="ranking-list px-3 pb-3">{risk.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><strong>{row.name}</strong><small>{formatCents(Number(row.open_cents))} · {String(Math.round(Number(row.share) * 1000) / 10).replace(".", ",")}%{Number(row.share) > 0.4 ? " · concentração alta" : ""}</small></li>)}</ul></section>}
-        <section className="panel"><div className="panel-header"><div><h2>Motivos de recusa mais comuns</h2><p>Últimos 90 dias</p></div></div>
-          {reasons.length ? <ul className="ranking-list px-3 pb-3">{reasons.map((row, index) => <li key={row.reason}><span>{index + 1}</span><strong>{row.reason}</strong><small>{Number(row.count)}x</small></li>)}</ul> : <p className="empty-state">Nenhuma recusa no período.</p>}</section>
-        <section className="detail-card"><h2>Acordos</h2><p>{Number(insights.agreements.count)} acordo(s) · {formatCents(Number(insights.agreements.total_cents))} renegociado · {formatCents(Number(insights.agreements.discount_cents))} em descontos</p></section>
-        <section className="detail-card"><h2>Cancelamentos e devoluções</h2><p>{Number(insights.cancellations.sales)} venda(s) cancelada(s) · {Number(insights.cancellations.requests)} pedido(s) das lojas, {Number(insights.cancellations.returns)} de devolução</p></section>
+    {error || !insights ? <ErrorNote retry>Não foi possível calcular os indicadores.</ErrorNote> : <>
+      <div className="in-row">
+        <section className="ob-card" aria-labelledby="in-funnel"><div className="ob-head"><div><h2 id="in-funnel">Funil</h2><p>Da ficha online até a quitação, nos últimos {days} dias</p></div></div>
+          <ol className="funnel">{steps.map(([label, value], index) => <li key={label}><span className="funnel-label">{label}</span><span className="funnel-bar"><span className="om-grow" style={{ width: `${Math.max(3, Math.round(Number(value) / maxStep * 100))}%` }} /></span><strong>{Number(value)}</strong>{index > 0 && Number(steps[index - 1][1]) > 0 ? <small>{Math.round(Number(value) / Number(steps[index - 1][1]) * 100)}%</small> : <small />}</li>)}</ol>
+        </section>
+        <section className="ob-card" aria-labelledby="in-alerts"><div className="ob-head"><div><h2 id="in-alerts">Alertas</h2><p>Para conversar com a loja ou corrigir o cadastro</p></div></div>
+          {(insights.refusal_alerts.length > 0 || insights.inactive_stores.length > 0 || insights.contacts_to_fix > 0) ? <ul className="alert-list">
+            {insights.refusal_alerts.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: {Number(row.rejected)} de {Number(row.decided)} decisões foram recusas (mais da metade). Vale conversar sobre o perfil dos clientes enviados.</li>)}
+            {insights.inactive_stores.map((row) => <li key={row.id}><Link className="table-link" href={`/operador/lojas/${row.id}`}>{row.name}</Link>: sem solicitações há mais de 30 dias{row.last ? ` (última em ${formatDateTime(row.last)})` : " (nunca enviou)"}.</li>)}
+            {insights.contacts_to_fix > 0 && <li>{insights.contacts_to_fix} cliente(s) com telefone ou e-mail inválido: os lembretes podem não chegar. <Link className="table-link action-control" href="/operador/contatos-invalidos">Ver contatos inválidos</Link></li>}
+          </ul> : <div className="ob-ghost">Nenhum alerta agora. Lojas com muitas recusas ou paradas aparecem aqui.</div>}
+        </section>
       </div>
 
-      <section className="panel mt-3"><div className="panel-header"><div><h2>Primeira parcela não paga</h2><p>Sinal precoce de inadimplência: contate logo</p></div><span className="count-pill">{insights.first_unpaid.length}</span></div>
-        {insights.first_unpaid.length === 0 ? <p className="empty-state">Nenhum cliente com a primeira parcela em atraso.</p> : <ul className="action-list">{insights.first_unpaid.map((row) => <li key={row.application_id} className="action-item"><div className="min-w-0"><Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.name}</Link><small>{row.store} · venceu {formatDay(row.due_on)} · {formatCents(Number(row.cents))}</small></div></li>)}</ul>}
+      <div className="in-row is-even">
+        <section className="ob-card" aria-labelledby="in-stores"><div className="ob-head"><div><h2 id="in-stores">Por loja</h2><p>Fichas, solicitações e aprovação</p></div></div>
+          {byStore.length === 0 ? <div className="ob-ghost">Nenhuma ficha ou solicitação no período.</div> : <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Loja</th>{sortTh("fichas", "Fichas")}{sortTh("enviadas", "Enviadas")}{sortTh("aprovacao", "Aprovação")}</tr></thead><tbody>
+            {byStore.map((row) => <tr key={row.store_id ?? row.store}><td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link> : row.store}</td><td>{Number(row.forms)}</td><td>{Number(row.submitted)}</td><td>{Number(row.approved) + Number(row.rejected) ? `${Math.round(Number(row.approved) / (Number(row.approved) + Number(row.rejected)) * 100)}%` : "—"}</td></tr>)}
+          </tbody></table></div>}</section>
+        <section className="ob-card" aria-labelledby="in-hours"><div className="ob-head"><div><h2 id="in-hours">Horários e dias</h2><p>Quando as solicitações chegam</p></div></div>
+          {hours.length ? <><div className="hour-bars is-large">{hours.map(([hour, count]) => <div key={hour} tabIndex={0} aria-label={`${hour}h: ${count} solicitações`} data-tip={`${hour}h: ${count} solicitações`}><span className="om-grow-y" style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div>
+            <p className="ob-quiet">{Object.entries(insights.by_weekday).sort((a, b) => Number(b[1]) - Number(a[1])).map(([day, count]) => `${WEEKDAYS[Number(day)]}: ${count}`).join(" · ")}</p></> : <div className="ob-ghost">Sem solicitações no período.</div>}</section>
+      </div>
+
+      <div className="in-row is-even is-three">
+        <section className="ob-card" aria-labelledby="in-cities"><h2 id="in-cities">Cidades com mais vendas</h2>
+          {insights.by_city.length ? <ul className="ranking-list">{insights.by_city.map((row, index) => <li key={row.city}><span>{index + 1}</span><strong>{row.city}</strong><small>{Number(row.sales)} venda(s) · {formatCents(Number(row.cents))}</small></li>)}</ul> : <div className="ob-ghost">Nenhuma venda no período.</div>}</section>
+        <section className="ob-card" aria-labelledby="in-segments"><h2 id="in-segments">Ticket médio por segmento</h2>
+          {insights.by_segment.length ? <ul className="ranking-list">{insights.by_segment.map((row, index) => <li key={row.segment}><span>{index + 1}</span><strong>{STORE_SEGMENTS[row.segment] ?? row.segment}</strong><small>{Number(row.sales)} venda(s) · média {formatCents(Number(row.avg_cents))}</small></li>)}</ul> : <div className="ob-ghost">Nenhuma venda no período.</div>}</section>
+        <section className="ob-card" aria-labelledby="in-risk"><h2 id="in-risk">Concentração de risco</h2>
+          {risk.length > 0 ? <ul className="ranking-list">{risk.map((row, index) => <li key={row.store_id}><span>{index + 1}</span><strong>{row.name}</strong><small>{formatCents(Number(row.open_cents))} · {String(Math.round(Number(row.share) * 1000) / 10).replace(".", ",")}%{Number(row.share) > 0.4 ? " · concentração alta" : ""}</small></li>)}</ul> : <div className="ob-ghost">Sem saldo em aberto nas lojas.</div>}</section>
+      </div>
+
+      <div className="in-row is-even is-three">
+        <section className="ob-card" aria-labelledby="in-reasons"><div className="ob-head"><div><h2 id="in-reasons">Motivos de recusa</h2><p>Últimos 90 dias</p></div></div>
+          {reasons.length ? <ul className="ranking-list">{reasons.map((row, index) => <li key={row.reason}><span>{index + 1}</span><strong>{row.reason}</strong><small>{Number(row.count)}x</small></li>)}</ul> : <div className="ob-ghost">Nenhuma recusa no período.</div>}</section>
+        <section className="ob-card"><h2>Acordos</h2><span className="ob-big"><CountUp value={Number(insights.agreements.count)} /></span><p className="ob-quiet">{formatCents(Number(insights.agreements.total_cents))} renegociado · {formatCents(Number(insights.agreements.discount_cents))} em descontos</p></section>
+        <section className="ob-card"><h2>Cancelamentos e devoluções</h2><span className="ob-big"><CountUp value={Number(insights.cancellations.sales)} /></span><p className="ob-quiet">venda(s) cancelada(s) · {Number(insights.cancellations.requests)} pedido(s) das lojas, {Number(insights.cancellations.returns)} de devolução</p></section>
+      </div>
+
+      <section className="ob-card" aria-labelledby="in-first"><div className="ob-head"><div><h2 id="in-first">Primeira parcela não paga</h2><p>Sinal precoce de inadimplência: contate logo</p></div><span className="ob-chip">{insights.first_unpaid.length}</span></div>
+        {insights.first_unpaid.length === 0 ? <div className="ob-ghost">Nenhum cliente com a primeira parcela em atraso.</div> : <ul className="ob-list">{insights.first_unpaid.map((row) => <li key={row.application_id}><Link href={`/operador/solicitacoes/${row.application_id}`}><span className="ob-txt"><strong>{row.name}</strong><small>{row.store} · venceu {formatDay(row.due_on)}</small></span><b>{formatCents(Number(row.cents))}</b></Link></li>)}</ul>}
       </section>
     </>}
   </div>;

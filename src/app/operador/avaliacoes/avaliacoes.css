@@ -1,0 +1,17 @@
+/* Avaliações: notas no topo, lista de comentários com as notas baixas em destaque. */
+.av-filter { flex-wrap: wrap; border-radius: 20px; padding-block: 4px; }
+.av-filter select { min-height: 36px; border: 0; background: transparent; font-size: 13px; }
+.av-check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; }
+.av-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.av-top > * { min-width: 0; }
+.av-stars { color: var(--ink); font-size: 13px; letter-spacing: 1px; }
+.av-score .ob-bars > li > div { grid-template-columns: 36px minmax(0, 1fr) 28px; }
+.av-low { background: var(--bad) !important; }
+.av-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.av-list > li { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
+.av-list > li.is-low { box-shadow: inset 3px 0 0 var(--bad); }
+.av-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.av-meta small { color: var(--muted); }
+.av-list blockquote { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; line-height: 1.5; }
+.av-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 1100px) { .av-top { grid-template-columns: minmax(0, 1fr); } }

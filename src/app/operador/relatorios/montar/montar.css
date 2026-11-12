@@ -1,0 +1,17 @@
+/* Montar relatório: assistente em quatro etapas numeradas com resumo ao lado. */
+.mr-wizard { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.mr-steps { display: grid; gap: 12px; min-width: 0; }
+.mr-step h2 { display: flex; align-items: center; gap: 10px; }
+.mr-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; }
+.mr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.mr-grid .form-field { margin: 0; }
+.mr-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; }
+.mr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mr-acts .ob-btn { background: var(--surface-soft); }
+.mr-acts .ob-btn.is-dark { background: var(--ink); }
+.mr-summary { position: sticky; top: 12px; }
+.mr-summary dl { display: grid; gap: 8px; margin: 0; }
+.mr-summary dl > div { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.mr-summary dt { color: var(--muted); }
+.mr-summary dd { margin: 0; font-weight: 700; text-align: right; }
+@media (max-width: 1100px) { .mr-wizard { grid-template-columns: minmax(0, 1fr); } .mr-summary { position: static; } }

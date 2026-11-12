@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts";
-import { ErrorNote, Metric, PeriodFilter } from "@/components/ui";
+import { ErrorNote, PeriodFilter } from "@/components/ui";
+import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { formatCents, formatDay, formatMonth } from "@/lib/ui/labels";
+import "./relatorios.css";
 
 /** Fixed standard provision rate per overdue bucket (basis points). Informative estimate, not an accounting rule. */
 const PROVISION_BUCKETS = [
@@ -15,7 +17,7 @@ const PROVISION_BUCKETS = [
   { label: "Mais de 180 dias", min: 181, max: 1_000_000, bps: 10_000 },
 ];
 
-export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
@@ -50,30 +52,62 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     return { ...bucket, count: Number(row?.item_count ?? 0), amount, provision: Math.round(amount * bucket.bps / 10_000) };
   });
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Resultados</p><h1>Relatórios financeiros</h1><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p></div>
-      <div className="inline-actions"><Link className="button-secondary" href="/operador/relatorios/atendimentos">Atendimentos</Link><a className="button-secondary" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} /> Exportar CSV</a></div></div>
-    <PeriodFilter path="/operador/relatorios" active={period.key} options={REPORT_PERIODS} />
-    {monthError ? <section className="panel mt-3 mb-3" aria-label="Resultado do período indisponível">
-      <div className="panel-header"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
+  // Compare: the previous window with the same number of months, ending the day before this one starts.
+  const compare = params.comparar === "1";
+  const previousFrom = new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1 - period.months, 1)).toISOString().slice(0, 10);
+  const previousTo = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const { data: previousData, error: previousError } = compare ? await client.rpc("financial_report", { p_from: previousFrom, p_to: previousTo }) : { data: null, error: null };
+  const previousMonths = numericRows<MonthRow>(previousData);
+  const previousSum = (key: keyof MonthRow) => previousMonths.reduce((total, row) => total + Number(row[key]), 0);
+  const previousReceived = previousSum("installments_received_cents") + previousSum("entries_received_cents");
+  const compareOn = compare && !previousError;
+  const delta = (now: number, before: number) => !compareOn ? "" : before === 0 && now === 0 ? "sem movimento nos dois períodos" : `${now >= before ? "+" : "−"}${formatCents(Math.abs(now - before))} vs. período anterior`;
+  const query = (extra: Record<string, string>) => `/operador/relatorios?${new URLSearchParams({ periodo: period.key, ...extra })}`;
+  const cashSeries = months.map((row, index) => {
+    const before = previousMonths[index];
+    return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)), ...(compareOn && before ? { compare: Number(before.credmais_revenue_cents), compareDisplay: formatCents(Number(before.credmais_revenue_cents)) } : {}) };
+  });
+  const csvMoney = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+  return <div className="page-content ob-page rp-page">
+    <header className="ob-hello">
+      <div><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p><h1>Relatórios financeiros</h1></div>
+      <div className="ob-acts">
+        <Link className="ob-btn" href="/operador/relatorios/montar">Montar relatório</Link>
+        <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
+        <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>
+      </div>
+    </header>
+    <div className="rp-filters" role="group" aria-label="Filtros do relatório">
+      <PeriodFilter path="/operador/relatorios" params={compare ? { comparar: "1" } : {}} active={period.key} options={REPORT_PERIODS} />
+      <Link className="ob-chip" href={compare ? query({}) : query({ comparar: "1" })} aria-pressed={compare} aria-current={compare ? "true" : undefined}>{compare ? "Comparando com o período anterior" : "Comparar com o período anterior"}</Link>
+    </div>
+    {compare && previousError && <ErrorNote retry>Não foi possível carregar o período anterior para comparar.</ErrorNote>}
+    {monthError ? <section className="ob-card" aria-label="Resultado do período indisponível">
+      <div className="ob-head"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
       <ErrorNote retry>Não foi possível carregar o resultado financeiro deste período.</ErrorNote>
     </section> : <>
-    <section className="metric-grid mt-3" aria-label="Resultado do período">
-      <Metric label="Recebido de clientes" value={formatCents(received)} note="entradas + parcelas (com encargos)" icon={<Wallet size={16} />} />
-      <Metric label="Resultado de caixa" value={formatCents(revenue)} note="recebido − antecipações + mensalidades" icon={<TrendingUp size={16} />} />
-      <Metric label="Comissão sobre produtos" value={formatCents(commission)} note={`multa e juros: ${formatCents(late)}`} icon={<Percent size={16} />} />
-      <Metric label="Mensalidades e setup" value={formatCents(fees)} note="pagas pelas lojas" icon={<Banknote size={16} />} />
+    <section className="ob-card rp-main om-rise" aria-labelledby="rp-main-title">
+      <div className="ob-head"><div><h2 id="rp-main-title">Resultado de caixa por mês</h2><p>{period.label} · recebido − antecipações + mensalidades{compareOn ? ` · linha tracejada: ${formatDay(previousFrom)} a ${formatDay(previousTo)}` : ""}</p></div>
+        <div className="rp-total"><span className="ob-big">{formatCents(revenue)}</span><small>{delta(revenue, previousSum("credmais_revenue_cents"))}</small></div></div>
+      <LineChart title="Resultado de caixa" points={cashSeries} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
+    </section>
+    <section className="ob-grid rp-kpis om-stagger" aria-label="Resultado do período">
+      <div className="ob-card"><span className="ob-label"><Wallet size={14} aria-hidden="true" /> Recebido de clientes</span><span className="ob-big">{formatCents(received)}</span><small className="ob-quiet">{delta(received, previousReceived) || "entradas + parcelas (com encargos)"}</small></div>
+      <div className="ob-card"><span className="ob-label"><Percent size={14} aria-hidden="true" /> Comissão sobre produtos</span><span className="ob-big">{formatCents(commission)}</span><small className="ob-quiet">{delta(commission, previousSum("commission_cents")) || `multa e juros: ${formatCents(late)}`}</small></div>
+      <div className="ob-card"><span className="ob-label"><Banknote size={14} aria-hidden="true" /> Mensalidades e setup</span><span className="ob-big">{formatCents(fees)}</span><small className="ob-quiet">{delta(fees, previousSum("fees_received_cents")) || "pagas pelas lojas"}</small></div>
+      <div className="ob-card"><span className="ob-label"><TrendingUp size={14} aria-hidden="true" /> Antecipações geradas</span><span className="ob-big">{formatCents(sum("payouts_generated_cents"))}</span><small className="ob-quiet">{delta(sum("payouts_generated_cents"), previousSum("payouts_generated_cents")) || "saem antes de o cliente pagar"}</small></div>
     </section>
 
-    <div className="settings-columns mb-3">
-      <section className="panel p-4"><LineChart title="Resultado de caixa por mês" caption="Recebido − antecipações + mensalidades" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)) }))} /></section>
-      <section className="panel p-4"><LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row) => ({ key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)) }))} /></section>
-    </div>
+    <section className="ob-card">
+      <LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row, index) => { const before = previousMonths[index]; return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)), ...(compareOn && before ? { compare: Number(before.installments_received_cents) + Number(before.entries_received_cents), compareDisplay: formatCents(Number(before.installments_received_cents) + Number(before.entries_received_cents)) } : {}) }; })} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
+    </section>
 
-    <section className="panel">
-      <div className="panel-header"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (antecipações pelo mês em que foram geradas){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div></div>
-      {activeMonths.length === 0 && <p className="empty-state">Nenhum movimento no período.</p>}
-      {activeMonths.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[980px]">
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (antecipações pelo mês em que foram geradas){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div>
+        <CsvButton filename={`resultado-mensal-${from}-a-${to}.csv`} label="Exportar tabela" className="ob-chip" rows={[["Mês", "Parcelas recebidas (R$)", "Multa e juros (R$)", "Entradas (R$)", "Antecipações geradas (R$)", "Comissão (R$)", "Mensalidades (R$)", "Resultado de caixa (R$)"], ...activeMonths.map((row) => [row.month.slice(0, 7), csvMoney(row.installments_received_cents), csvMoney(row.late_charges_cents), csvMoney(row.entries_received_cents), csvMoney(row.payouts_generated_cents), csvMoney(row.commission_cents), csvMoney(row.fees_received_cents), csvMoney(row.credmais_revenue_cents)])]} /></div>
+      {activeMonths.length === 0 && <div className="ob-ghost">Nenhum movimento no período. Os meses aparecem aqui com o primeiro pagamento recebido.</div>}
+      {activeMonths.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[980px]">
         <thead><tr><th>Mês</th><th>Parcelas recebidas</th><th>Multa e juros</th><th>Entradas</th><th>Antecipações geradas</th><th>Comissão</th><th>Mensalidades</th><th>Resultado de caixa (recebido − antecipações + mensalidades)</th></tr></thead>
         <tbody>{activeMonths.map((row) => <tr key={row.month}>
           <td className="font-semibold first-letter:uppercase">{formatMonth(row.month)}</td>
@@ -92,9 +126,9 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
     </>}
 
-    <section className="panel mb-3">
-      <div className="panel-header"><div><h2>Safras de venda</h2><p>Vendas de cada mês e como estão as parcelas hoje · inadimplência = vencido ÷ total das parcelas da safra</p></div></div>
-      {cohortError ? <ErrorNote retry>Não foi possível carregar as safras de venda.</ErrorNote> : cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[860px]">
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Safras de venda</h2><p>Vendas de cada mês e como estão as parcelas hoje · inadimplência = vencido ÷ total das parcelas da safra</p></div></div>
+      {cohortError ? <ErrorNote retry>Não foi possível carregar as safras de venda.</ErrorNote> : cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto"><table className="data-table min-w-[860px]">
         <thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Parcelas (total)</th><th>Pago</th><th>Vencido hoje</th><th>Mais de 30 dias</th><th>Inadimplência</th></tr></thead>
         <tbody>{cohorts.map((row) => <tr key={row.month}>
           <td className="font-semibold first-letter:uppercase">{formatMonth(`${row.month}-01`)}</td>
@@ -107,11 +141,11 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       </table></div>}
     </section>
 
-    <section className="panel">
-      <div className="panel-header"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
       {agingError && <ErrorNote retry>Não foi possível carregar a carteira em aberto.</ErrorNote>}
       {!agingError && aging.length === 0 && <p className="empty-state">Nenhuma parcela em aberto.</p>}
-      {!agingError && aging.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]">
+      {!agingError && aging.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[900px]">
         <thead><tr><th>Loja</th><th>A vencer</th><th>1–30 dias</th><th>31–60 dias</th><th>61–90 dias</th><th>Mais de 90</th><th>Inadimplência</th></tr></thead>
         <tbody>{aging.map((row) => {
           const overdue = row.d1_30_cents + row.d31_60_cents + row.d61_90_cents + row.d90_plus_cents;
@@ -125,9 +159,9 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       </table></div>}
     </section>
 
-    <section className="panel mt-3">
-      <div className="panel-header"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto (sem as baixadas como perda) · não é lançamento contábil</p></div></div>
-      {provisionError ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[640px]">
+    <section className="ob-card">
+      <div className="ob-head"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto (sem as baixadas como perda) · não é lançamento contábil</p></div></div>
+      {provisionError ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto"><table className="data-table min-w-[640px]">
         <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
         <tbody>{provision.map((row) => <tr key={row.label}>
           <td className="font-semibold">{row.label}</td><td>{row.count}</td><td>{formatCents(row.amount)}</td><td>{row.bps / 100}%</td><td>{formatCents(row.provision)}</td>
