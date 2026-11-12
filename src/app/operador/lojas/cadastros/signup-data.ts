@@ -12,6 +12,16 @@ export const SIGNUP_STATUS: Record<string, { label: string; tone: string }> = {
   rejected: { label: "Recusado", tone: "status-declined" },
 };
 
+/** What a complete signup has: used by the list and by the review summary. */
+export const SIGNUP_CHECKS: [string, (data: Record<string, unknown>) => boolean][] = [
+  ["Dados da loja", (data) => Boolean(data.name && data.segment)],
+  ["Documento", (data) => Boolean(data.cnpj || data.owner_cpf)],
+  ["Responsável", (data) => Boolean(data.responsible_name || data.owner_name)],
+  ["Contato", (data) => Boolean(data.phone || data.email)],
+  ["Endereço", (data) => Boolean(data.postal_code && data.city)],
+  ["Pix de recebimento", (data) => Boolean(data.payout_pix_key)],
+];
+
 export const originLabel = (request: Pick<SignupRequest, "origin" | "parent_request_id">) =>
   request.origin === "revision" || request.parent_request_id ? "Correção ou reanálise" : request.origin === "site" ? "Site (Cadastre sua loja)" : "Link de cadastro";
 

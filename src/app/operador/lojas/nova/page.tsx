@@ -2,12 +2,35 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 import { requireOperatorPermission } from "@/lib/operator/context";
+import "./nova.css";
 
+/** Assistant for a new store: the full registration form with what to have at hand and what comes next beside it. */
 export default async function NewStorePage() {
   await requireOperatorPermission("admin");
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastrar loja</h1><p>Cadastro completo: identificação, responsável, contatos e endereço. Depois você convida os usuários.</p></div>
-      <Link href="/operador/lojas" className="button-secondary"><ArrowLeft size={14} /> Voltar às lojas</Link></div>
-    <StoreRegistrationForm mode="create" />
+  return <div className="page-content ob-page nv-page">
+    <header className="ob-hello">
+      <div><p>Lojas</p><h1>Cadastrar loja</h1></div>
+      <div className="ob-acts"><Link href="/operador/lojas" className="ob-btn"><ArrowLeft size={14} aria-hidden="true" /> Voltar às lojas</Link></div>
+    </header>
+    <div className="nv-grid">
+      <div className="nv-main"><StoreRegistrationForm mode="create" /></div>
+      <aside className="nv-side" aria-label="Antes e depois do cadastro">
+        <section className="ob-card ob-dark">
+          <h2>Tenha em mãos</h2>
+          <ol className="nv-steps">
+            <li><b>1</b><span>CNPJ (ou CPF do titular) e razão social</span></li>
+            <li><b>2</b><span>Nome, CPF e celular do responsável</span></li>
+            <li><b>3</b><span>E-mail do responsável: ele recebe o convite para criar a senha</span></li>
+            <li><b>4</b><span>Endereço e contatos da loja</span></li>
+            <li><b>5</b><span>Chave Pix da loja ou do titular, para as antecipações</span></li>
+          </ol>
+        </section>
+        <section className="ob-card">
+          <h2>Depois de cadastrar</h2>
+          <p className="ob-quiet">Convide os usuários da loja e confira a conta de recebimento na ficha. Sem conta de recebimento, as antecipações da loja falham.</p>
+          <p className="ob-quiet">Prefere que a loja preencha sozinha? <Link href="/operador/lojas/cadastros?ver=links#novo-link">Gere um link de cadastro</Link> e analise o envio depois.</p>
+        </section>
+      </aside>
+    </div>
   </div>;
 }

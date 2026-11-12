@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 function load(path, imports) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", js)(name => Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);
+  new Function("require", "module", "exports", js)(name => Object.hasOwn(imports, name) ? imports[name] : name.endsWith(".css") ? {} : require(name), module, module.exports);
   return module.exports;
 }
 const formData = values => { const form = new FormData(); for (const [key, value] of Object.entries(values)) form.set(key, value); return form; };
@@ -27,7 +27,7 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
   const imports = {
     "next/navigation": { redirect: path => { throw Error(path); } }, "next/cache": { revalidatePath() {} },
     "@/lib/operator/context": { requireOperatorPermission: async permission => { if (!allowed) throw Error("/acesso-negado"); return { client }; } },
-    "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/operator-modules": modules,
+    "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-12" }, "@/lib/operator-modules": modules,
     "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: commercial.commercialHiddenParams },
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: "admin" }, client }) },
     "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/operator/task-date": { parseTaskDateTime }, "@/lib/operator/task-links": {}, "@/lib/operator/task-repeat": {},
@@ -161,6 +161,9 @@ function callerPage(route, userId, params = {}) {
     "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {} },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10", formatCents: String, formatDay: String, formatDateTime: String },
     "@/lib/store/registration": { STORE_SEGMENTS: {} },
+    "@/lib/ui/dates": { addDays: (day, offset) => new Date(Date.parse(`${day}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10) },
+    "@/lib/store/health": load("../src/lib/store/health.ts", {}),
+    "@/lib/operator/finance-view": load("../src/lib/operator/finance-view.ts", {}),
   };
   const source = readFileSync(new URL(`../src/app/operador/${route}/page.tsx`, import.meta.url), "utf8");
   for (const [, name] of source.matchAll(/from "([^"]+)"/g)) if (!Object.hasOwn(imports, name)) imports[name] = components;

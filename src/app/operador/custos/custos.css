@@ -1,0 +1,38 @@
+/* Custos: month and category menu on the left, form with its effect on the result, and the month's expenses as rows. */
+.cu-layout { display: grid; gap: 12px; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+.cu-layout > *, .cu-main > * { min-width: 0; }
+.cu-menu { position: sticky; top: 12px; }
+.cu-months { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cu-months form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.cu-months input { min-height: 44px; max-width: 150px; }
+.cu-months .ob-arrow { width: 44px; height: 44px; }
+.cu-cats > li > a, .cu-cats > li > a { grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) 28px; min-height: 36px; }
+.cu-main { display: grid; gap: 12px; }
+.cu-form-row { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+.cu-form-row > * { min-width: 0; }
+.cu-form-row .decision-form { display: grid; gap: 10px; }
+.cu-negative { color: var(--bad); }
+.cu-cut { display: block; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
+.cu-cut i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.cu-sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.cu-sums div { display: grid; gap: 2px; }
+.cu-sums dt { color: var(--muted); font-size: 12px; }
+.cu-sums dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cu-sums .is-hot dd { color: var(--bad); }
+.cu-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.cu-empty strong { color: var(--ink); font-size: 16px; }
+.cu-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cu-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
+.cu-item.is-cancelled { opacity: .6; }
+.cu-item-main { display: grid; gap: 2px; min-width: 0; }
+.cu-item-main small { color: var(--muted); font-size: 12px; }
+.cu-status { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 700; }
+.cu-item.is-paid .cu-status { border-color: var(--ink); color: var(--ink); }
+.cu-amount { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cu-acts .ob-btn { background: var(--surface); }
+.cu-edit { grid-column: 1 / -1; }
+.cu-edit summary { min-height: 44px; }
+.cu-edit[open] { padding: 10px; border-radius: 12px; background: var(--surface); }
+@media (max-width: 1200px) { .cu-form-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .cu-layout { grid-template-columns: minmax(0, 1fr); } .cu-menu { position: static; } }
+@media (max-width: 560px) { .cu-item { grid-template-columns: minmax(0, 1fr) auto; } .cu-sums { grid-template-columns: minmax(0, 1fr); } }

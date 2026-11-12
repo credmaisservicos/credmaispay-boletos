@@ -17,6 +17,8 @@ function load(path, imports) {
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
     if (name === "./goal-form") return components;
+    if (name.endsWith(".css")) return {};
+    if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts", {});
     throw Error(`Unexpected import ${name}`);
   }, module, module.exports);
   return module.exports;

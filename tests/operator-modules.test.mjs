@@ -47,3 +47,20 @@ test('balance reader authenticates before GET and never invents a zero balance',
   assert.deepEqual(await balanceModule().read(), { status: 'available', cents: 1234, environment: 'production' });
   for (const options of [{ fail: true }, { payload: {} }, { payload: { balance: 1.234 } }, { payload: { balance: -1 } }]) assert.deepEqual(await balanceModule(options).read(), { status: 'unavailable' });
 });
+
+test('prospect board moves one stage at a time and stops at the ends', () => {
+  const { prospectStep } = load();
+  assert.equal(prospectStep('new', 1), 'contacted');
+  assert.equal(prospectStep('negotiating', 1), 'forwarded');
+  assert.equal(prospectStep('forwarded', 1), null);
+  assert.equal(prospectStep('new', -1), null);
+  assert.equal(prospectStep('contacted', -1), 'new');
+  assert.equal(prospectStep('closed', 1), null);
+});
+test('prospect return is postponed only by the allowed days from a valid date', () => {
+  const { prospectSnoozeDate } = load();
+  assert.equal(prospectSnoozeDate('2026-11-12', 3), '2026-11-15');
+  assert.equal(prospectSnoozeDate('2026-12-30', 3), '2027-01-02');
+  assert.equal(prospectSnoozeDate('2026-11-12', 2), null);
+  assert.equal(prospectSnoozeDate('2026-02-30', 1), null);
+});

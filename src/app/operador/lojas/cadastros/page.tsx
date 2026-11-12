@@ -1,4 +1,5 @@
 import { Link2 } from "lucide-react";
+import { CountUp } from "@/components/operator/count-up";
 import Link from "next/link";
 import { revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { SignupInviteForm } from "@/components/operator/signup-invite-form";
@@ -6,7 +7,8 @@ import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
-import { SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
+import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
+import "./cadastros.css";
 
 type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
 
@@ -16,6 +18,9 @@ const MESSAGES: Record<string, string> = {
   exclusao: "A decisão foi salva, mas não foi possível confirmar a exclusão do cartão. Tente novamente.", "loja-ativa": "O cartão de uma loja ativa deve ser mantido.",
   identificador: "Use no identificador só letras minúsculas, números e hífen.",
 };
+
+const clock = () => Date.now();
+const DAY = 86_400_000;
 
 /** Store signups: a queue to analyze, recent decisions and the signup links. Each signup opens its own review page. */
 export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string; pagina?: string; ver?: string }> }) {
@@ -33,75 +38,79 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   ]);
   const pending = (pendingRows ?? []) as SignupRequest[];
   const decided = (decidedRows ?? []) as SignupRequest[];
-  const CHECKS: [string, (data: Record<string, unknown>) => boolean][] = [
-    ["Dados da loja", (data) => Boolean(data.name && data.segment)],
-    ["Documento", (data) => Boolean(data.cnpj || data.owner_cpf)],
-    ["Responsável", (data) => Boolean(data.responsible_name || data.owner_name)],
-    ["Contato", (data) => Boolean(data.phone || data.email)],
-    ["Endereço", (data) => Boolean(data.postal_code && data.city)],
-    ["Pix de recebimento", (data) => Boolean(data.payout_pix_key)],
-  ];
 
-  return <div className="page-content store-signup-page">
-    <div className="page-heading"><div><p className="eyebrow">Lojas</p><h1>Cadastros de lojas</h1><p>Abra cada cadastro para conferir os dados na ordem em que a loja preencheu e decidir: aprovar, pedir correção ou recusar.</p></div></div>
+  const now = clock();
+  const age = (request: SignupRequest) => Math.floor((now - Date.parse(request.submitted_at)) / DAY);
+  const waitText = (request: SignupRequest) => { const days = age(request); return days < 1 ? "chegou hoje" : days === 1 ? "espera há 1 dia" : `espera há ${days} dias`; };
+  const oldest = pending[0];
+  const lanes = [
+    { key: "hoje", title: "Chegaram hoje", hint: "Dentro do prazo", rows: pending.filter((request) => age(request) < 1) },
+    { key: "ontem", title: "Esperam há 1 dia", hint: "Decida hoje", rows: pending.filter((request) => age(request) === 1) },
+    { key: "atraso", title: "Esperam 2 dias ou mais", hint: "Passaram do prazo de 1 dia útil", rows: pending.filter((request) => age(request) >= 2) },
+  ];
+  const card = (request: SignupRequest) => { const done = CHECKS.filter(([, test]) => test(request.data)).length; return <li key={request.id}><Link href={`/operador/lojas/cadastros/${request.id}`} className="cd-card">
+    <span className="ob-txt"><strong>{String(request.data.name ?? "Loja")}</strong><small>{originLabel(request)}{request.data.city ? ` · ${String(request.data.city)}` : ""} · {formatDateTime(request.submitted_at)}</small></span>
+    <span className="cd-meter" role="img" aria-label={`${done} de ${CHECKS.length} partes preenchidas`}><i className="om-grow" style={{ width: `${done / CHECKS.length * 100}%` }} /></span>
+    <span className="cd-checks">{CHECKS.map(([label, test]) => <em key={label} className={test(request.data) ? "is-done" : undefined}>{label}</em>)}</span>
+    <span className="cd-go">Analisar cadastro</span>
+  </Link></li>; };
+
+  return <div className="page-content ob-page cd-page">
+    <header className="ob-hello">
+      <div><p>Lojas</p><h1>Cadastros de lojas</h1></div>
+      <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/cadastros?ver=links#novo-link"><span className="ob-btn-icon"><Link2 size={14} aria-hidden="true" /></span>Gerar link de cadastro</Link></div>
+    </header>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
     {params.recusado && <div className="info-banner" role="status">Cadastro recusado.</div>}
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
-    <nav className="queue-flow" aria-label="Funil de cadastro de lojas">
-      <Link href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}><small>1. Links enviados</small><strong>{(invites ?? []).length}</strong><span>esperando a loja preencher</span></Link>
-      <Link href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined} className={pendingCount ? "is-hot" : undefined}><small>2. Aguardando análise</small><strong>{error ? "—" : pendingCount ?? 0}</strong><span>decida em até 1 dia útil</span></Link>
-      <Link href="/operador/lojas/cadastros?ver=decididos"><small>3. Aprovados recentes</small><strong>{decided.filter((request) => request.status === "approved").length}</strong><span>viraram lojas</span></Link>
-      <Link href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}><small>4. Devolvidos ou recusados</small><strong>{decided.filter((request) => request.status !== "approved").length}</strong><span>com o motivo registrado</span></Link>
-    </nav>
-    <nav className="chip-row mb-3" aria-label="Cadastros de lojas">
-      <Link className="filter-chip" href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined}>Aguardando análise{!error && typeof pendingCount === "number" ? ` (${pendingCount})` : ""}</Link>
-      <Link className="filter-chip" href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}>Decididos</Link>
-      <Link className="filter-chip" href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}>Links de cadastro{(invites ?? []).length ? ` (${(invites ?? []).length})` : ""}</Link>
-    </nav>
+    <section className={`ob-card ob-dark cd-lead om-rise${pendingCount ? " is-hot" : ""}`} aria-label="Cadastro mais antigo">
+      <div className="cd-lead-count"><span className="ob-label">Aguardando análise</span><strong className="ob-big">{error ? "—" : <CountUp value={pendingCount ?? 0} />}</strong><small>Decida em até 1 dia útil</small></div>
+      {oldest ? <div className="cd-lead-next"><span className="ob-label">Mais antigo na fila</span><strong>{String(oldest.data.name ?? "Loja")}</strong><small>{originLabel(oldest)} · {waitText(oldest)}</small><Link className="ob-btn is-dark" href={`/operador/lojas/cadastros/${oldest.id}`}>Analisar agora</Link></div>
+        : <div className="cd-lead-next"><strong>{error ? "Não foi possível consultar a fila." : "Fila em dia"}</strong><small>{error ? "Atualize a página para tentar novamente." : "Quando uma loja enviar o cadastro, ele aparece aqui. Você também pode mandar um link para a loja preencher."}</small>{!error && <Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link>}</div>}
+      <nav className="cd-flow ob-chips" aria-label="Cadastro de lojas">
+        <Link className="ob-chip" href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined}>Aguardando análise{!error && typeof pendingCount === "number" ? ` (${pendingCount})` : ""}</Link>
+        <Link className="ob-chip" href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}>Links enviados ({(invites ?? []).length})</Link>
+        <Link className="ob-chip" href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}>Decididos ({decided.length})</Link>
+      </nav>
+    </section>
 
     {view === "pendentes" && <section id="pendentes" className="scroll-mt-24" aria-label="Aguardando análise">
       {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
-      {!error && pending.length === 0 && <p className="empty-state">{page > 1 ? "Nenhum cadastro nesta página." : "Nenhum cadastro aguardando."} {page > 1 ? <Link className="row-subtle-link" href="/operador/lojas/cadastros">Voltar à primeira página</Link> : <Link className="row-subtle-link" href="/operador/lojas/cadastros?ver=links">Gerar link de cadastro</Link>}</p>}
-      {pending.length > 0 && <ul className="signup-cards">{pending.map((request) => { const done = CHECKS.filter(([, test]) => test(request.data)).length; return <li key={request.id} className="signup-card">
-        <div className="advance-card-top"><Link className="row-title" href={`/operador/lojas/cadastros/${request.id}`}>{String(request.data.name ?? "Loja")}</Link><time dateTime={request.submitted_at}>{formatDateTime(request.submitted_at)}</time></div>
-        <small className="text-muted">{originLabel(request)}{request.data.city ? ` · ${String(request.data.city)}` : ""}</small>
-        <span className="offer-validity" role="img" aria-label={`${done} de ${CHECKS.length} partes preenchidas`}><i style={{ width: `${done / CHECKS.length * 100}%` }} /></span>
-        <ul className="signup-checks">{CHECKS.map(([label, test]) => <li key={label} className={test(request.data) ? "is-done" : undefined}>{label}</li>)}</ul>
-        <Link className="button-primary" href={`/operador/lojas/cadastros/${request.id}`}>Analisar cadastro</Link>
-      </li>; })}</ul>}
+      {!error && pending.length === 0 && page > 1 && <div className="ob-card"><p className="ob-quiet">Nenhum cadastro nesta página. <Link className="row-subtle-link" href="/operador/lojas/cadastros">Voltar à primeira página</Link></p></div>}
+      {!error && (pending.length > 0 || page === 1) && <div className="ob-cols cd-lanes om-stagger">{lanes.map((lane) => <div key={lane.key} className={`ob-col cd-lane is-${lane.key}`}>
+        <header><span>{lane.title}</span><b>{lane.rows.length}</b></header>
+        {lane.rows.length === 0 ? <div className="ob-ghost"><span>{lane.hint}. Nenhum cadastro aqui.</span></div> : <ul className="ob-list">{lane.rows.map(card)}</ul>}
+      </div>)}</div>}
       {!error && <ListPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
     </section>}
 
-    {view === "links" && <div id="novo-link" className="detail-main mb-3 scroll-mt-24">
-      <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><Link2 size={15} /></span><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
+    {view === "links" && <div id="novo-link" className="cd-links scroll-mt-24">
+      <section className="ob-card">
+        <div className="ob-head"><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
         <SignupInviteForm />
       </section>
-      <section className="detail-card">
-        <h2>Links abertos</h2>
-        {(invites ?? []).length === 0 ? <p className="status-explainer">Nenhum link aguardando cadastro.</p>
-          : <ul className="action-list">{(invites as Invite[]).map((invite) => <li key={invite.id} className="action-item">
-            <div className="min-w-0"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></div>
-            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="button-secondary" type="submit">Cancelar</button></form>
-          </li>)}</ul>}
+      <section className="ob-card">
+        <div className="ob-head"><h2>Links abertos</h2><span className="ob-chip is-on">{(invites ?? []).length}</span></div>
+        {(invites ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhum link aguardando cadastro. Gere um link e envie pelo WhatsApp para a loja preencher.</span></div>
+          : <ul className="ob-list">{(invites as Invite[]).map((invite) => <li key={invite.id}><div>
+            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
+            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="ob-chip" type="submit">Cancelar</button></form>
+          </div></li>)}</ul>}
       </section>
     </div>}
 
-    {view === "decididos" && <section aria-label="Decididos recentemente">
+    {view === "decididos" && <section className="ob-card" aria-label="Decididos recentemente">
+      <div className="ob-head"><h2>Decididos recentemente</h2><span className="ob-chip is-on">{decided.length}</span></div>
       {decidedError && <ErrorNote retry>Não foi possível carregar as decisões recentes. Atualize a página para tentar novamente.</ErrorNote>}
-      {!decidedError && decided.length === 0 && <p className="empty-state">Nenhuma decisão ainda.</p>}
-      {decided.length > 0 && <div className="overflow-x-auto"><table className="data-table">
-        <thead><tr><th>Loja</th><th>Situação</th><th>Decidido</th><th><span className="screen-reader-only">Ação</span></th></tr></thead>
-        <tbody>{decided.map((request) => { const status = SIGNUP_STATUS[request.status] ?? { label: request.status, tone: "status-review" }; return <tr key={request.id}>
-          <td data-label="Loja"><Link className="row-title" href={`/operador/lojas/cadastros/${request.id}`}>{String(request.data.name ?? "Loja")}</Link>{request.reason && <small className="block text-muted">{request.reason}</small>}</td>
-          <td data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span></td>
-          <td data-label="Decidido">{request.reviewed_at ? formatDateTime(request.reviewed_at) : "—"}</td>
-          <td className="text-right">{request.store_id ? <Link className="row-subtle-link" href={`/operador/lojas/${request.store_id}`}>Abrir loja</Link> : <Link className="row-subtle-link" href={`/operador/lojas/cadastros/${request.id}`}>Ver cadastro</Link>}</td>
-        </tr>; })}</tbody>
-      </table></div>}
+      {!decidedError && decided.length === 0 && <div className="ob-ghost"><span>Nenhuma decisão ainda. Aprovações, correções pedidas e recusas aparecem aqui com o motivo.</span></div>}
+      {decided.length > 0 && <ul className="ob-list cd-decided">{decided.map((request) => { const status = SIGNUP_STATUS[request.status] ?? { label: request.status, tone: "status-review" }; return <li key={request.id}><div>
+        <span className="ob-txt"><Link className="row-title" href={`/operador/lojas/cadastros/${request.id}`}>{String(request.data.name ?? "Loja")}</Link><small>{request.reason ?? (request.reviewed_at ? `Decidido ${formatDateTime(request.reviewed_at)}` : "")}</small></span>
+        <span className={`status-pill ${status.tone}`}>{status.label}</span>
+        {request.store_id ? <Link className="ob-chip" href={`/operador/lojas/${request.store_id}`}>Abrir loja</Link> : <Link className="ob-chip" href={`/operador/lojas/cadastros/${request.id}`}>Ver cadastro</Link>}
+      </div></li>; })}</ul>}
     </section>}
   </div>;
 }

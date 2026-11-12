@@ -3,17 +3,19 @@ import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/reconciliation-actions";
 import { reopenReconciliation } from "@/app/actions/financial-management";
-import { AlertTriangle, Banknote, CheckCircle2, Copy, Download, Loader2, RotateCcw, Unlink } from "lucide-react";
+import { CheckCircle2, Download, RotateCcw } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
+import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
+import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import "./conciliacao.css";
 
-const ICONS = { unknown_charge: <AlertTriangle size={16} />, duplicate_payment: <Copy size={16} />, payment_problem: <Banknote size={16} />, payout_event: <Unlink size={16} />, payout_stuck: <Loader2 size={16} /> };
-
+const clock = () => Date.now();
 const ERRORS: Record<string, string> = {
   permissao: "Só o financeiro ou um administrador marca exceções como conferidas.",
   nota: "Escreva o que foi feito (de 3 a 500 caracteres).",
@@ -21,7 +23,11 @@ const ERRORS: Record<string, string> = {
   conferir: "Não foi possível registrar a conferência. Tente de novo.",
   reconsulta: "Não foi possível reconsultar a antecipação. Tente de novo em instantes.",
 };
+// Exceptions that hold a customer's money come first in the inbox.
+const CUSTOMER_MONEY = ["duplicate_payment", "unknown_charge", "payment_problem"];
+const COLUMNS = [{ key: "recente", title: "Até 2 dias", hint: "Chegaram agora" }, { key: "semana", title: "Até 7 dias", hint: "Já esperam alguns dias" }, { key: "antigo", title: "Mais antigas", hint: "Passou de uma semana" }] as const;
 
+/** Money exceptions as an inbox: the most urgent one in highlight, the rest in columns by waiting time, and the history of reviews. */
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
@@ -47,37 +53,54 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const { data: team } = history ? await client.rpc("operator_team") : { data: null };
   const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((member) => [member.user_id, member.email]));
   const who = (id: string) => emailById.get(id) ?? id;
+  const totalCents = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.amount ?? 0), 0);
+  const kindMax = Math.max(1, ...RECONCILIATION_KIND_KEYS.map((key) => totals.get(key)?.count ?? 0));
+  const now = clock();
+  const urgent = rows.find((row) => CUSTOMER_MONEY.includes(row.kind)) ?? rows[0];
+  const others = rows.filter((row) => row !== urgent);
+  const lanes = COLUMNS.map((column) => ({ ...column, items: others.filter((row) => reconciliationAge(row.happened_at, now) === column.key) }));
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Cobrança e financeiro</p><h1>Conciliação</h1><p>Confira a origem e o extrato. Pagamentos comprovados podem ser vinculados e reprocessados pela regra da dívida. Devoluções e créditos feitos fora do sistema exigem evidência; registrá-los aqui não movimenta dinheiro.</p></div>
-      <a className="button-secondary" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} /> Exportar CSV</a></div>
+  // One item of the inbox: what it is, where it came from, how much, and the actions.
+  const card = (row: ReconciliationRow) => <>
+    <div className="cc-item-top"><strong>{RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}</strong><time>{row.happened_at ? formatDateTime(row.happened_at) : "Sem data"}</time></div>
+    <div className="cc-amount">{row.amount_cents ? formatCents(Number(row.amount_cents)) : "—"}</div>
+    <small>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code className="recon-ref">{row.charge_id ?? row.ref}</code></small>
+    <small>{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · evento anterior à conciliação (sem cobrança gravada)" : ""}</small>
+    <div className="cc-acts">{row.kind === "payout_stuck" && canFinance
+      ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><button className="ob-btn" type="submit"><RotateCcw size={13} aria-hidden="true" /> Reconsultar</button></form>
+      : canFinance
+        ? <ReconciliationActions row={row} />
+        : <small className="text-muted">Financeiro confere</small>}</div>
+  </>;
+
+  return <div className="page-content ob-page cc-page">
+    <header className="ob-hello">
+      <div><p>Confira a origem e o extrato. Pagamentos comprovados podem ser vinculados e reprocessados pela regra da dívida. Devoluções e créditos feitos fora do sistema exigem evidência; registrá-los aqui não movimenta dinheiro.</p><h1>Conciliação</h1></div>
+      <div className="ob-acts"><a className="ob-btn" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>
+        <Link className="ob-btn" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="ob-btn" href="/operador/conciliacao?historico=1" aria-current={history ? "page" : undefined}>Histórico de conferências</Link></div>
+    </header>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
     {(summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
 
-    {!summaryError && (() => {
-      const all = RECONCILIATION_KIND_KEYS.map((key) => totals.get(key) ?? { count: 0, amount: 0 });
-      const count = all.reduce((sum, item) => sum + item.count, 0), cents = all.reduce((sum, item) => sum + item.amount, 0);
-      return <div className={`reconcile-status${count ? " is-open" : ""}`} role="status"><strong>{count ? `${count} exceção(ões) para conferir` : "Tudo conciliado"}</strong><span>{count ? `${formatCents(cents)} em conferência. Comece pelas que envolvem dinheiro do cliente.` : "Todo pagamento recebido bateu com uma cobrança e toda antecipação foi confirmada pelo banco."}</span></div>;
-    })()}
-    <section className="reconcile-cards" aria-label="Exceções em aberto">
-      {RECONCILIATION_KIND_KEYS.map((key, index) => {
-        const total = totals.get(key) ?? { count: 0, amount: 0 };
-        return <Link key={key} href={`/operador/conciliacao?tipo=${key}`} aria-current={kind === key ? "true" : undefined} className={`reconcile-card${!summaryError && total.count > 0 ? " is-open" : ""}`} style={{ ["--sev" as string]: ["var(--chart-4)", "var(--chart-4)", "var(--chart-3)", "var(--chart-5)", "var(--chart-3)"][index] }}>
-          <span className="reconcile-icon">{ICONS[key]}</span>
-          <strong>{RECONCILIATION_KINDS[key].label}</strong>
-          <p>{RECONCILIATION_KINDS[key].help}</p>
-          <div className="reconcile-numbers"><b>{summaryError ? "—" : total.count}</b><span>{summaryError ? "Resumo indisponível" : total.amount ? formatCents(total.amount) : "nada em aberto"}</span></div>
-        </Link>;
-      })}
-    </section>
+    <div className="cc-top">
+      {!summaryError && <section className={`ob-card ob-dark cc-status${open ? " is-open" : ""}`} role="status">
+        <div className="ob-head"><div><h2>{open ? `${open} exceção(ões) para conferir` : "Tudo conciliado"}</h2><p>{open ? "Comece pelas que envolvem dinheiro do cliente." : "Todo pagamento recebido bateu com uma cobrança e toda antecipação foi confirmada pelo banco."}</p></div></div>
+        <strong className="ob-big"><CountUp value={totalCents} format="brl" /></strong>
+        <small className="ob-label">{open ? "em conferência" : "sem valores em aberto"}</small>
+      </section>}
+      <section className="ob-card" aria-label="Exceções em aberto por tipo">
+        <div className="ob-head"><div><h2>Por tipo</h2><p>Toque para filtrar a caixa de entrada</p></div></div>
+        <ul className="ob-bars">{RECONCILIATION_KIND_KEYS.map((key) => { const total = totals.get(key) ?? { count: 0, amount: 0 }; return <li key={key}><Link href={`/operador/conciliacao?tipo=${key}`} aria-current={kind === key ? "page" : undefined} title={RECONCILIATION_KINDS[key].help}><span>{RECONCILIATION_KINDS[key].label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${summaryError ? 0 : total.count / kindMax * 100}%` }} /></span><b>{summaryError ? "—" : total.count}</b></Link></li>; })}</ul>
+        {!summaryError && <p className="ob-quiet">{kind ? RECONCILIATION_KINDS[kind].help : "Cada tipo explica a causa e o que fazer quando você abre o filtro."}</p>}
+      </section>
+    </div>
 
-    <nav className="chip-row mb-4" aria-label="Visão da conciliação"><Link className="filter-chip" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="filter-chip" href="/operador/conciliacao?historico=1" aria-current={history ? "page" : undefined}>Histórico de conferências</Link></nav>
-    {history ? <section className="panel">
-      <div className="panel-header"><div><h2>Histórico de conferências</h2><p>Até 100 por página. Reabrir mantém a conferência anterior e volta a mostrar a exceção se ainda houver pendência na origem.</p></div></div>
+    {history ? <section className="ob-card">
+      <div className="ob-head"><div><h2>Histórico de conferências</h2><p>Até 100 por página. Reabrir mantém a conferência anterior e volta a mostrar a exceção se ainda houver pendência na origem.</p></div></div>
       {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
-      {!historyError && !reviews?.length && <p className="empty-state">Nenhuma conferência nesta página.</p>}
-      {!!reviews?.length && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[900px]"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+      {!historyError && !reviews?.length && <p className="ob-ghost">Nenhuma conferência nesta página.</p>}
+      {!!reviews?.length && <div className="cc-scroll"><table className="cc-table"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {reviews.slice(0, 100).map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>
           <td>{review.kind === "payment" ? "Pagamento" : "Antecipação"}<small><code>{review.ref}</code></small></td>
@@ -86,29 +109,21 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
         </tr>)}
       </tbody></table></div>}
-      <nav className="inline-actions p-3" aria-label="Páginas do histórico">{page > 1 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page - 1}`}>Anterior</Link>}{(reviews?.length ?? 0) > 100 && <Link className="button-secondary" href={`/operador/conciliacao?historico=1&pagina=${page + 1}`}>Próxima</Link>}</nav>
-    </section> : <section className="panel">
-      <div className="panel-header"><div><h2>{kind ? RECONCILIATION_KINDS[kind].label : "Todas as exceções"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Até 100 por página."}</p></div><span className="count-pill">{unavailable ? "—" : result?.count}</span></div>
+      <nav className="ob-acts" aria-label="Páginas do histórico">{page > 1 && <Link className="ob-btn" href={`/operador/conciliacao?historico=1&pagina=${page - 1}`}>Anterior</Link>}{(reviews?.length ?? 0) > 100 && <Link className="ob-btn" href={`/operador/conciliacao?historico=1&pagina=${page + 1}`}>Próxima</Link>}</nav>
+    </section> : <section className="ob-card" aria-labelledby="cc-inbox-title">
+      <div className="ob-head"><div><h2 id="cc-inbox-title">{kind ? RECONCILIATION_KINDS[kind].label : "Caixa de entrada"}</h2><p>{kind ? RECONCILIATION_KINDS[kind].help : "Mais recentes primeiro. Até 100 por página."}</p></div><span className="ob-chip is-on">{unavailable ? "—" : result?.count}</span></div>
       <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: summaryError ? undefined : open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: summaryError ? undefined : totals.get(key)?.count ?? 0 }))]} />
-      {!unavailable && result?.count === 0 && <div className="empty-state recon-empty"><CheckCircle2 size={18} /><p><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong> Pagamentos do banco são baixados sozinhos e antecipações são enviadas depois da aprovação do financeiro. Quando algo não fechar, aparece aqui e na <Link className="row-subtle-link" href="/operador/saude">Saúde do sistema</Link>.</p></div>}
-      {rows.length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table money-table min-w-[980px]">
-        <thead><tr><th>Tipo</th><th>Quando</th><th>Loja</th><th>Referência</th><th className="is-money">Valor</th><th>Situação</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody>{rows.map((row) => <tr key={`${row.kind}-${row.ref}`}>
-          <td><strong className="block">{RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}</strong></td>
-          <td className="text-muted">{row.happened_at ? formatDateTime(row.happened_at) : "—"}</td>
-          <td>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : <span className="text-muted">Não identificada</span>}</td>
-          <td><code className="recon-ref">{row.charge_id ?? row.ref}</code>{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" && <small>evento anterior à conciliação (sem cobrança gravada)</small>}</td>
-          <td className="is-money font-bold">{row.amount_cents ? formatCents(Number(row.amount_cents)) : "—"}</td>
-          <td className="text-muted">{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}</td>
-          <td>{row.kind === "payout_stuck" && canFinance
-            ? <form action={retryStorePayout}><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><button className="button-secondary !min-h-8 !px-3" type="submit"><RotateCcw size={13} /> Reconsultar</button></form>
-            : canFinance
-              ? <ReconciliationActions row={row} />
-              : <small className="text-muted">Financeiro confere</small>}</td>
-        </tr>)}</tbody>
-      </table></div>}
+      {!unavailable && result?.count === 0 && <div className="cc-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong><span>Pagamentos do banco são baixados sozinhos e antecipações são enviadas depois da aprovação do financeiro. Quando algo não fechar, aparece aqui e na Saúde do sistema.</span><Link className="ob-btn is-dark" href="/operador/saude">Abrir a Saúde do sistema</Link></div>}
+      {urgent && <article className="cc-urgent" aria-label="Exceção mais urgente">
+        <span className="ob-chip is-on">Mais urgente</span>
+        {card(urgent)}
+      </article>}
+      {rows.length > 0 && <div className="ob-cols cc-lanes">{lanes.map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
+        <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
+        {lane.items.length === 0 ? <p className="ob-ghost">{lane.hint}: nada aqui</p> : <ul className="cc-items">{lane.items.map((row) => <li key={`${row.kind}-${row.ref}`} className="cc-item">{card(row)}</li>)}</ul>}
+      </section>)}</div>}
       {!unavailable && result && <ListPagination page={page} count={result.count} pageSize={100} href={pageHref} label="Páginas das exceções" />}
     </section>}
-    <p className="page-footnote">Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Registrar tratamento externo só guarda autoria, motivo e evidência. Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
+    <p className="ob-quiet">Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Registrar tratamento externo só guarda autoria, motivo e evidência. Pagamentos em revisão antigos continuam na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
   </div>;
 }
