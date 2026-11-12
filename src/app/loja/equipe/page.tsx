@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
@@ -81,11 +82,11 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const pending = pendingInvite(member.user_id);
             return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
               <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : "Funcionário"} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
-                <details className="store-team-edit"><summary className="row-subtle-link">Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</summary>
+                <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                   <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
-                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></details>
+                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…">Reenviar convite</PendingSubmit></form>}</div>
               {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active

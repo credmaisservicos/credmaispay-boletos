@@ -1784,3 +1784,7 @@ html:root .store-shell .store-payout-stack i.is-hatch, html:root .store-shell .s
 .modal-action-cancel { margin-top: 12px; }
 .modal-action.is-danger .record-actions-surface > header h2 { color: var(--bad); }
 button.is-danger { color: var(--bad); }
+/* Cancel: a quiet link at the bottom right, so it never competes with the form's main button. */
+.modal-action .record-actions-surface { display: grid; }
+html:root .modal-action .modal-action-cancel { justify-self: end; min-height: 0; margin-top: 10px; padding: 4px 2px; border: 0; background: none; box-shadow: none; color: var(--muted); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }

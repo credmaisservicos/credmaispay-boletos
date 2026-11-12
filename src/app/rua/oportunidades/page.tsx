@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { ModuleExportLink } from "@/components/module-export-link";
 import Link from "next/link";
 import { loadFieldModules, FIELD_STAGES } from "@/lib/customer-field-modules-data";
@@ -18,6 +19,6 @@ export default async function Opportunities({searchParams}:{searchParams:Promise
  <a href={`tel:${item.phone}`} className="row-subtle-link">Ligar: {item.phone}</a>
  {item.sale_status?<p className={`capp-pill ${item.sale_status==="cancelled"?"is-bad":"is-good"}`}>{item.sale_status==="cancelled"?"Venda vinculada cancelada":"Venda confirmada no sistema"}</p>:item.application_id?<p className="capp-muted">Proposta vinculada; aguarda venda real.</p>:item.pre_application_id?<p className="capp-muted">Ficha enviada à loja; aguarda proposta.</p>:item.owner_id===panel.me.id?<Link href={`/rua/oportunidades/${item.id}/ficha`} className="capp-button">Preencher ficha com o cliente</Link>:<p className="capp-muted">O responsável preenche a ficha com o cliente.</p>}
  {item.notes&&<p>{item.notes}</p>}<div className="field-row-links"><Link className="row-subtle-link" href={`/rua/agenda?foco=${item.id}`}>Registrar contato</Link><Link className="row-subtle-link" href={`${fieldHref('/rua/oportunidades',{...filters,focus:item.id,historyPage:1})}#historico`}>Histórico</Link></div>
- <details><summary className="row-subtle-link">Editar ou reatribuir</summary><OpportunityForm panel={panel} stores={stores} item={item} returnTo={fieldHref("/rua/oportunidades",filters)}/></details></article>)}
+ <ModalAction label="Editar ou reatribuir" title="Editar ou reatribuir oportunidade"><OpportunityForm panel={panel} stores={stores} item={item} returnTo={fieldHref("/rua/oportunidades",filters)}/></ModalAction></article>)}
  <FieldListPagination filters={filters} panel={panel} path="/rua/oportunidades"/></section></>;
 }

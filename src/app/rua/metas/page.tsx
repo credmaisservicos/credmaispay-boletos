@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { FieldMonthComparison } from "@/components/field-month-comparison";
 import { FieldGoalForm } from "../field-forms";
 import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
@@ -34,8 +35,8 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
       <p>Vendas efetivadas: <strong>{goal.sales}</strong></p>
       <p>Valor vendido: <strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(goal.sales_cents / 100)}</strong></p>
       <p className={goal.overdue > 0 ? "capp-pill is-bad" : "capp-muted"}>{goal.overdue} retorno(s) vencido(s)</p>
-      {results.me.kind === "coordinator" && goal.seller_id !== results.me.id && results.members.some(member => member.id === goal.seller_id) && <details><summary className="disclosure-button">Definir metas deste mês</summary>
-        <FieldGoalForm goal={goal} month={month} /></details>}
+      {results.me.kind === "coordinator" && goal.seller_id !== results.me.id && results.members.some(member => member.id === goal.seller_id) && <ModalAction label="Definir metas deste mês" title="Definir metas deste mês">
+        <FieldGoalForm goal={goal} month={month} /></ModalAction>}
     </section>)}
   </>;
 }

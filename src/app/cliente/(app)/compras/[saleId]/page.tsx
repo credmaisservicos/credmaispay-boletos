@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
@@ -219,7 +220,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     <section id="nao-reconheco">
       {unrecognized === "ok"
         ? <p className="capp-toast is-good" role="status">Recebemos o seu aviso. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>
-        : <details className="capp-faq" open={Boolean(unrecognized)}><summary>Não reconheço esta compra</summary>
+        : <ModalAction label="Não reconheço esta compra" title="Não reconheço esta compra" triggerClassName="capp-button is-secondary" tone="danger" defaultOpen={Boolean(unrecognized)}>
           {unrecognized && <p className="capp-toast is-bad" role="alert">{unrecognized === "too_many" ? "Muitos pedidos hoje. Aguarde o nosso contato." : "Explique em poucas palavras (mínimo 3 letras)."}</p>}
           <form action={reportUnrecognizedPurchase} className="capp-form">
             <input type="hidden" name="sale_id" value={purchase.sale_id} />
@@ -228,7 +229,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
             <textarea id="unrecognized-message" name="message" rows={3} required minLength={3} maxLength={2000} placeholder="Ex.: não comprei nada nessa loja." />
             <button className="capp-button is-secondary" type="submit">Confirmar: não reconheço esta compra</button>
           </form>
-        </details>}
+        </ModalAction>}
     </section>
     <Link href={`/cliente/atendimento?compra=${purchase.sale_id}`} className="capp-row"><span className="capp-row-icon"><Headset size={18} /></span><span className="capp-row-main"><strong>Precisa de ajuda com esta compra?</strong><small>Renegociar, segunda via ou tirar uma dúvida</small></span><ChevronRight size={18} /></Link>
   </>;

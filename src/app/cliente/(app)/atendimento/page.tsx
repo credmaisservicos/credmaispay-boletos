@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { MessageCircle, Phone } from "lucide-react";
 import { customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { requestFeedback } from "@/app/actions/wave2";
@@ -61,14 +62,14 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         <p><SensitiveText>{request.message}</SensitiveText></p>
         {request.response && <p className="capp-answer"><strong>CredMaisPay:</strong> <SensitiveText>{request.response}</SensitiveText></p>}
         <CustomerRequestHistory events={details?.events.filter((event) => event.request_id === request.id) ?? []} customer />
-        <div className="request-attachments">{details?.attachments.filter((file) => file.request_id === request.id).map((file, index) => <article key={file.id}><p><strong>{file.mime_type === "application/pdf" ? "PDF" : "Imagem"} {index + 1}</strong> · {Math.ceil(Number(file.file_size_bytes) / 1024)} KB{file.superseded_by ? " · Versão anterior" : " · Atual"}</p>{file.storage_removed_at ? <p className="capp-muted">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}. O histórico foi preservado.</p> : <a className="capp-button is-secondary" href={`/api/cliente/anexo/${file.id}`} target="_blank" rel="noreferrer">Abrir ou baixar arquivo</a>}{!file.storage_removed_at && !file.superseded_by && request.status !== "cancelled" && <details className="capp-faq"><summary>Enviar versão corrigida</summary><form action="/api/cliente/anexo" method="post" encType="multipart/form-data" className="capp-form"><input type="hidden" name="request_id" value={request.id} /><input type="hidden" name="previous_id" value={file.id} /><label>Arquivo corrigido (foto ou PDF, até 10 MB)<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required /></label><p className="capp-muted">O arquivo anterior permanece no histórico.</p><PendingSubmit className="capp-button is-secondary" pendingLabel="Enviando…">Enviar versão corrigida</PendingSubmit></form></details>}</article>)}</div>
+        <div className="request-attachments">{details?.attachments.filter((file) => file.request_id === request.id).map((file, index) => <article key={file.id}><p><strong>{file.mime_type === "application/pdf" ? "PDF" : "Imagem"} {index + 1}</strong> · {Math.ceil(Number(file.file_size_bytes) / 1024)} KB{file.superseded_by ? " · Versão anterior" : " · Atual"}</p>{file.storage_removed_at ? <p className="capp-muted">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}. O histórico foi preservado.</p> : <a className="capp-button is-secondary" href={`/api/cliente/anexo/${file.id}`} target="_blank" rel="noreferrer">Abrir ou baixar arquivo</a>}{!file.storage_removed_at && !file.superseded_by && request.status !== "cancelled" && <ModalAction label="Enviar versão corrigida" title="Enviar versão corrigida" triggerClassName="capp-button is-secondary"><form action="/api/cliente/anexo" method="post" encType="multipart/form-data" className="capp-form"><input type="hidden" name="request_id" value={request.id} /><input type="hidden" name="previous_id" value={file.id} /><label>Arquivo corrigido (foto ou PDF, até 10 MB)<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required /></label><p className="capp-muted">O arquivo anterior permanece no histórico.</p><PendingSubmit className="capp-button is-secondary" pendingLabel="Enviando…">Enviar versão corrigida</PendingSubmit></form></ModalAction>}</article>)}</div>
         {(request.status === "open" || request.status === "answered") && <ActionMenu title="Ações do pedido"><form action={manageCustomerRequest} className="capp-form"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="operation" value="comment" /><label htmlFor={`complement-${request.id}`}>Complementar mensagem</label><textarea id={`complement-${request.id}`} name="message" rows={3} minLength={3} maxLength={2000} required /><PendingSubmit className="capp-button is-secondary">Enviar complemento</PendingSubmit></form>{request.status === "open" && !request.responded_at && <ConfirmAction action={manageCustomerRequest} hidden={{ id: request.id, operation: "cancel" }} label="Cancelar pedido" warning="O pedido sairá da fila de atendimento. As mensagens e os anexos permanecerão no histórico." confirmLabel="Confirmo o cancelamento deste pedido" />}</ActionMenu>}
         {request.status !== "cancelled" && <form action="/api/cliente/anexo" method="post" encType="multipart/form-data" className="capp-attach">
           <input type="hidden" name="request_id" value={request.id} />
           <label>Anexar comprovante ou documento (foto ou PDF)<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required /></label>
           <button className="capp-button is-secondary" type="submit">Enviar arquivo</button>
         </form>}
-        {request.status !== "open" && <details className="capp-faq"><summary>Avaliar ou reabrir</summary>
+        {request.status !== "open" && <ModalAction label="Avaliar ou reabrir" title="Avaliar ou reabrir o atendimento" triggerClassName="capp-button is-secondary">
           <form action={requestFeedback} className="capp-form">
             <input type="hidden" name="id" value={request.id} />
             <input type="hidden" name="reopen" value="false" />
@@ -82,7 +83,7 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
             <textarea id={`reopen-${request.id}`} name="message" rows={2} required minLength={3} maxLength={1000} />
             <button className="capp-button is-secondary" type="submit">Reabrir pedido</button>
           </form>
-        </details>}
+        </ModalAction>}
       </article>)}
     </section>
   </>;
