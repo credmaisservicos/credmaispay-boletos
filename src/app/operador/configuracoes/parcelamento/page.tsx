@@ -1,15 +1,16 @@
 import { Save, ListOrdered } from "lucide-react";
 import { saveInstallmentLimits } from "@/app/actions/settings-installments";
-import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { SettingsForm } from "@/components/operator/settings-form";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
-import { RankBars } from "@/components/charts";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
+import { ImpactSubmit } from "../settings-actions";
+import { InstallmentsPreview } from "../live-previews";
 
 export default async function InstallmentSettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const { client } = await requireOperatorPermission("admin");
   const { data: settings, error } = await client.from("platform_settings")
-    .select("max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle();
+    .select("max_installments, max_installments_by_segment, default_addon_rate_bps").eq("singleton", true).maybeSingle();
   const overrides: unknown = settings?.max_installments_by_segment;
   if (error || !settings || !Number.isInteger(settings.max_installments) || settings.max_installments < 1 || settings.max_installments > 48
     || !overrides || typeof overrides !== "object" || Array.isArray(overrides)
@@ -43,10 +44,10 @@ export default async function InstallmentSettingsPage({ searchParams }: { search
         </fieldset>
         {hasOtherSegments && <p className="status-explainer">Há exceções de segmentos antigos. Elas serão preservadas ao salvar.</p>}
         <p className="status-explainer">A alteração vale para novas propostas e próximas decisões de crédito. Parcelas de vendas já registradas não são recalculadas. Acordos de renegociação seguem seus próprios limites.</p>
-        <div><SettingsSubmitButton className="button-primary"><Save size={14} aria-hidden="true" /> Salvar limites</SettingsSubmitButton></div>
+        <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="O limite vale para novas propostas e próximas decisões de crédito. Vendas já registradas não são recalculadas." fields={{ max_installments: "Limite padrão", ...Object.fromEntries(Object.entries(STORE_SEGMENTS).map(([key, label]) => [`segment_${key}`, `${label} (exceção)`])) }}><Save size={14} aria-hidden="true" /> Salvar limites</ImpactSubmit></div>
       </SettingsForm>
     </section>
-    <section className="detail-card"><RankBars title="Parcelas permitidas por segmento" empty="Nenhum segmento cadastrado." rows={Object.entries(STORE_SEGMENTS).map(([key, label]) => ({ key, label: limits[key] ? `${label} · exceção` : label, value: limits[key] ?? settings.max_installments, display: `até ${limits[key] ?? settings.max_installments}x` })).sort((a, b) => b.value - a.value)} /></section>
+    <InstallmentsPreview initialMax={settings.max_installments} monthlyRateBps={settings.default_addon_rate_bps ?? 1299} segments={Object.entries(STORE_SEGMENTS).map(([key, label]) => ({ key, label, value: limits[key] ?? null }))} />
     </div>
   </>;
 }

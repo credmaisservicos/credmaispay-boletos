@@ -1,13 +1,13 @@
-import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { SettingsForm } from "@/components/operator/settings-form";
 import { Percent, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
-import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { LineChart } from "@/components/charts";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { formatDateTime } from "@/lib/ui/labels";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
+import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
+import { RatesPreview } from "../live-previews";
 
-const EXAMPLE = { saleAmountCents: 100_000, entryCents: 0, count: 10 };
 const percent = (bps: number) => (bps / 100).toFixed(2).replace(".", ",");
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -38,27 +38,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
             </div>)}
           </div>
           <p className="form-microcopy">O operador pode ajustar a taxa em cada análise. A decisão guarda uma cópia da taxa e do total aprovados.</p>
-          <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar taxas</SettingsSubmitButton></div>
+          <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="A taxa muda o valor das parcelas sugeridas nas próximas análises. Vendas já decididas guardam a taxa que tinham." fields={{ monthly_percent: "Taxa mensal (%)", weekly_percent: "Taxa semanal (%)", fortnightly_percent: "Taxa quinzenal (%)" }}><Save size={14} /> Salvar taxas</ImpactSubmit><RestoreDefaults values={{ monthly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.monthly), weekly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.weekly), fortnightly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.fortnightly) }} /></div>
         </SettingsForm>
         <p className="status-explainer">Última atualização: {settings?.updated_at ? formatDateTime(settings.updated_at) : "ainda não atualizada"}.</p>
       </section>
 
-      <section className="detail-card">
-        <h2>Simulação com as taxas salvas</h2>
-        <p className="form-microcopy">Depois de ajustar os campos acima, salve as taxas para atualizar esta simulação.</p>
-        <p>Venda de {formatCents(EXAMPLE.saleAmountCents)}, sem entrada, em {EXAMPLE.count} parcelas. A entrada reduz só o principal; o acréscimo usa o valor integral.</p>
-        <LineChart title="Parcela mensal por quantidade" caption={`Taxa mensal de ${percent(rates.monthly)}%`} legend="Parcela" points={Array.from({ length: 12 }, (_, index) => {
-          const terms = calculateInstallmentTerms({ ...EXAMPLE, count: index + 1, rateBps: rates.monthly });
-          return { key: String(index + 1), label: `${index + 1}x`, value: terms.installmentCents, display: `${formatCents(terms.installmentCents)} · total ${formatCents(terms.totalCents)}` };
-        })} />
-        <table className="installment-table">
-          <thead><tr><th>Frequência</th><th>Taxa</th><th>Parcela</th><th>Total</th></tr></thead>
-          <tbody>{PAYMENT_FREQUENCIES.map((frequency) => {
-            const terms = calculateInstallmentTerms({ ...EXAMPLE, rateBps: rates[frequency] });
-            return <tr key={frequency}><td>{PAYMENT_FREQUENCY_LABELS[frequency]}</td><td>{percent(rates[frequency])}%</td><td className="font-bold">{formatCents(terms.installmentCents)}</td><td>{formatCents(terms.totalCents)}</td></tr>;
-          })}</tbody>
-        </table>
-      </section>
+      <RatesPreview initial={{ monthly: percent(rates.monthly), weekly: percent(rates.weekly), fortnightly: percent(rates.fortnightly) }} />
     </div>
   </>;
 }

@@ -14,7 +14,7 @@ export function SettingsNavigation({ canAdmin }: { canAdmin: boolean }) {
   const sections = SETTINGS_SECTIONS.filter((section) => canAdmin || section.slug === "feriados");
   const active = sections.find((section) => settingsHref(section.slug) === pathname);
   const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const matches = sections.filter((section) => normalize(`${section.label} ${section.description} ${section.group}`).includes(normalize(query.trim())));
+  const matches = sections.filter((section) => normalize(`${section.label} ${section.description} ${section.group} ${section.keywords}`).includes(normalize(query.trim())));
   const closeMenu = () => { setExpanded(false); setQuery(""); };
 
   // Keep bookmarked anchors from the former single settings page working.

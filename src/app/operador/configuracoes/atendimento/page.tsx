@@ -3,6 +3,8 @@ import { Save, Clock3 } from "lucide-react";
 import { saveServiceHours } from "@/app/actions/improvements";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
+import { RestoreDefaults } from "../settings-actions";
+import { WeekPreview } from "../live-previews";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const { client } = await requireOperatorPermission("admin");
@@ -24,17 +26,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         </div>
         <fieldset className="weekday-picker"><legend>Dias de atendimento</legend>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((label, index) => <label key={label}><input type="checkbox" name="hours_days" value={index} defaultChecked={((settings?.hours_days ?? [1, 2, 3, 4, 5]) as number[]).includes(index)} /> {label}</label>)}</fieldset>
         <label className="checklist-item"><input type="checkbox" name="require_mfa" value="1" defaultChecked={Boolean(settings?.require_operator_mfa)} /> Exigir verificação em duas etapas de todos os operadores (quem não tiver fica bloqueado até ativar)</label>
-        <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar atendimento e segurança</SettingsSubmitButton></div>
+        <div className="settings-form-actions"><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar atendimento e segurança</SettingsSubmitButton><RestoreDefaults values={{ hours_start: "9", hours_end: "18" }} /></div>
       </SettingsForm>
     </section>
     <div className="settings-visual-grid">
-      <section className="detail-card" aria-labelledby="week-title"><h2 id="week-title">Semana de análise</h2>
-        <p className="form-microcopy">{open.length} {open.length === 1 ? "dia" : "dias"} por semana, das {start}h às {end}h ({(end - start) * open.length} horas).</p>
-        <div className="week-grid" role="img" aria-label={`Atendimento das ${start}h às ${end}h nos dias marcados`}>
-          {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((label, day) => <div key={label} className="week-row"><span>{label}</span><div>{Array.from({ length: 24 }, (_, hour) => <i key={hour} className={open.includes(day) && hour >= start && hour < end ? "is-open" : undefined} />)}</div></div>)}
-          <div className="week-row is-axis"><span /><div>{[0, 6, 12, 18, 24].map((hour) => <small key={hour} style={{ left: `${hour / 24 * 100}%` }}>{hour}h</small>)}</div></div>
-        </div>
-      </section>
+      <WeekPreview initial={{ start: String(start), end: String(end), days: open }} />
       <section className={`detail-card gate-card${settings.require_operator_mfa ? "" : " is-off"}`} aria-labelledby="mfa-title">
         <div className="gate-head"><h2 id="mfa-title">Verificação em duas etapas</h2><span className="gate-state">{settings.require_operator_mfa ? "Obrigatória" : "Opcional"}</span></div>
         <p className="form-microcopy">{settings.require_operator_mfa ? "Todo operador entra com senha e código. Quem não ativou fica bloqueado até ativar." : "Cada operador escolhe se ativa. Recomendado exigir de todos."}</p>

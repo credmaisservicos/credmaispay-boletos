@@ -36,7 +36,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
         <div className="form-field"><label htmlFor="contract-body">Texto do modelo</label><textarea id="contract-body" name="body" rows={16} defaultValue={template?.body ?? DEFAULT_CONTRACT_TEMPLATE} minLength={50} maxLength={50000} required aria-describedby="contract-body-help" /></div>
         <p className="form-microcopy" id="contract-body-help">Campos preenchidos automaticamente: {CONTRACT_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
         {!template && <p className="decision-error">O texto inicial é só um modelo. Revise com o jurídico antes de salvar e usar com clientes.</p>}
-        <ContractPreview />
+        <ContractPreview initialBody={template?.body ?? DEFAULT_CONTRACT_TEMPLATE} />
         <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar nova versão do contrato</SettingsSubmitButton></div>
       </SettingsForm>
     </section>

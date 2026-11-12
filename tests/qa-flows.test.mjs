@@ -157,6 +157,9 @@ for (const fail of ["authors", "changes"]) test(`settings history keeps a recove
     "@/lib/operator/context": { requireOperatorPermission: async () => ({ client: { from: () => query, rpc: async () => ({ data: null, error: { message: "offline" } }) } }) },
     "@/lib/operator/setting-labels": { SETTING_LABELS: {}, settingValue: String, settingsDifferences: () => [["commission", { de: 500, para: 400 }]] },
     "../settings-page-heading": { SettingsPageHeading: "SettingsPageHeading" },
+    "@/app/actions/settings-revert": { revertSettingsChange: () => {} },
+    "@/lib/operator/settings-history": { REVERTIBLE_SETTINGS: new Set() },
+    "../settings-actions": { ConfirmButton: "ConfirmButton" },
   }).default;
   const tree = await Page();
   assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length);

@@ -1,4 +1,7 @@
-import { History } from "lucide-react";
+import { History, Undo2 } from "lucide-react";
+import { revertSettingsChange } from "@/app/actions/settings-revert";
+import { REVERTIBLE_SETTINGS } from "@/lib/operator/settings-history";
+import { ConfirmButton } from "../settings-actions";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SETTING_LABELS, settingValue, settingsDifferences } from "@/lib/operator/setting-labels";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -32,6 +35,11 @@ export default async function SettingsPage() {
           <strong>{actor(change.actor_id)}</strong>
           {change.differences.map(([key, value]) => <span key={key}>{SETTING_LABELS[key] ?? key}: {settingValue(key, value.de)} → {settingValue(key, value.para)}</span>)}
           <small>{formatDateTime(change.created_at)}</small>
+          {change.differences.every(([key]) => REVERTIBLE_SETTINGS.has(key)) && <form action={revertSettingsChange} className="settings-undo-form">
+            <input type="hidden" name="event" value={change.id} />
+            {change.differences.map(([key]) => <input key={key} type="hidden" name="keys" value={key} />)}
+            <ConfirmButton className="button-secondary" message={`Voltar para o valor anterior?\n\n${change.differences.map(([key, value]) => `${SETTING_LABELS[key] ?? key}: ${settingValue(key, value.para)} → ${settingValue(key, value.de)}`).join("\n")}\n\nSe a configuração mudou de novo depois desse registro, o desfazer é recusado.`}><Undo2 size={14} aria-hidden="true" /> Desfazer</ConfirmButton>
+          </form>}
         </li>)}</ol>}
     </section>
     </div>

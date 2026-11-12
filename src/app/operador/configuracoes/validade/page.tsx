@@ -2,8 +2,10 @@ import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settin
 import { Save, Clock3 } from "lucide-react";
 import { saveApprovalValidity } from "@/app/actions/flow";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { todayInBrazil } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
+import { RestoreDefaults } from "../settings-actions";
+import { ValidityPreview } from "../live-previews";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   const { client } = await requireOperatorPermission("admin");
@@ -20,15 +22,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       <div className="form-panel-heading"><span className="form-step"><Clock3 size={15} /></span><div><h2>Validade da aprovação</h2><p>Prazo padrão para a loja concluir a venda depois de aprovada. O analista pode mudar em cada decisão.</p></div></div>
       <SettingsForm formKey="saveApprovalValidity" action={saveApprovalValidity} className="decision-form">
         <div className="form-field"><label htmlFor="approval-days">Dias</label><input id="approval-days" name="approval_valid_days" type="number" min={1} max={30} defaultValue={settings?.approval_valid_days ?? 7} required /></div>
-        <div><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar validade</SettingsSubmitButton></div>
+        <div className="settings-form-actions"><SettingsSubmitButton className="button-primary"><Save size={14} /> Salvar validade</SettingsSubmitButton><RestoreDefaults values={{ approval_valid_days: "7" }} /></div>
       </SettingsForm>
     </section>
-    <section className="detail-card" aria-labelledby="validity-title">
-      <h2 id="validity-title">Uma aprovação feita hoje</h2>
-      <ol className="validity-strip" aria-hidden="true">{Array.from({ length: 31 }, (_, index) => <li key={index} className={index === 0 ? "is-start" : index === days ? "is-end" : index < days ? "is-on" : undefined}>{index}</li>)}</ol>
-      <div className="validity-legend"><span>Aprovada em {formatDay(todayInBrazil())}</span><strong>Vale até {formatDay(todayInBrazil(days))} ({days} {days === 1 ? "dia" : "dias"})</strong></div>
-      <p className="form-microcopy">A loja tem até essa data para concluir a venda aprovada.</p>
-    </section>
+    <ValidityPreview initialDays={days} today={todayInBrazil()} />
     </div>
   </>;
 }

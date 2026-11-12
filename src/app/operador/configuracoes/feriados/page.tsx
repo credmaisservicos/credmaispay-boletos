@@ -8,6 +8,9 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { History } from "lucide-react";
+import { shortChangeDate } from "@/lib/operator/settings-history";
+import { HolidayCalendar } from "../live-previews";
 
 /** Holidays: the store is warned when the first due date falls on one (or on a weekend). */
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
@@ -17,8 +20,14 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const { data, error: loadError } = await client.from("holidays").select("day, name").gte("day", todayInBrazil(-30)).order("day").limit(200);
   const { data: history } = await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "holiday").order("created_at", { ascending: false }).limit(100);
   if (loadError) throw new Error("Não foi possível carregar os feriados.");
+  const team = canEdit ? (await client.rpc("operator_team")).data as { user_id: string; email: string }[] | null : null;
+  const lastChange = (history ?? [])[0];
+  const lastActor = team?.find((row) => row.user_id === lastChange?.actor_id)?.email;
+  // Current month and the next two, so the calendar shows what the stores will be warned about.
+  const today = todayInBrazil();
+  const calendarMonths = [0, 1, 2].map((offset) => { const date = new Date(`${today.slice(0, 7)}-01T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + offset); return date.toISOString().slice(0, 7); });
   return <div className="settings-holidays">
-    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Feriados</h1><p>Usados para avisar a loja quando o 1º vencimento cai em feriado ou fim de semana. Inclua os feriados municipais das cidades das lojas.</p></div></div>
+    <div className="page-heading settings-page-heading"><div><h1>Feriados</h1><p>Usados para avisar a loja quando o 1º vencimento cai em feriado ou fim de semana. Inclua os feriados municipais das cidades das lojas.</p></div>{lastChange && <div className="settings-last-change"><span><History size={14} aria-hidden="true" /> Última mudança{lastActor ? ` por ${lastActor}` : ""} em {shortChangeDate(lastChange.created_at)}</span></div>}</div>
     {params.salvo && <div className="info-banner" role="status">Feriados atualizados.</div>}
     {params.erro && <div className="form-error" role="alert">Não foi possível salvar. Confira a data e o nome.</div>}
     {!canEdit && <p className="status-explainer">Só administradores incluem ou removem feriados.</p>}
@@ -27,6 +36,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       <div className="form-field"><label htmlFor="holiday-name">Nome do feriado</label><input id="holiday-name" name="name" required minLength={2} maxLength={80} placeholder="Ex.: aniversário da cidade" /></div>
       <SettingsSubmitButton className="button-primary" pendingLabel="Adicionando…"><CalendarOff size={16} aria-hidden="true" />Adicionar feriado</SettingsSubmitButton>
     </SettingsForm>}
+    <HolidayCalendar months={calendarMonths} holidays={data ?? []} />
     {(() => {
       const months = (data ?? []).filter((row) => row.day >= todayInBrazil()).reduce((map, row) => map.set(row.day.slice(0, 7), [...(map.get(row.day.slice(0, 7)) ?? []), row]), new Map<string, { day: string; name: string }[]>());
       return <section className="detail-card mb-3" aria-labelledby="holiday-months-title"><h2 id="holiday-months-title">Próximos feriados</h2>
