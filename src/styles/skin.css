@@ -46,7 +46,7 @@ html:root .page-content :is(.panel, .detail-card, .form-panel),
 html:root :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 0; border-radius: var(--radius-card); background: var(--surface); box-shadow: none; }
 html:root .page-content .panel:has(> .panel-header) { padding-top: 4px; }
 html[data-theme="dark"]:root .page-content :is(.panel, .detail-card, .form-panel) { background: var(--surface); }
-html:root .page-content .decision-dark-card { padding: 18px 20px; border: 0; border-radius: var(--radius-card); background: #0e1116; color: #fff; box-shadow: 14px 14px 0 -4px color-mix(in srgb, var(--ink) 6%, transparent); }
+html:root .page-content .decision-dark-card { padding: 18px 20px; border: 0; border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: none; }
 
 /* Indicators: white cards with the number large and the label above. */
 html:root .metric-grid { gap: 12px; }

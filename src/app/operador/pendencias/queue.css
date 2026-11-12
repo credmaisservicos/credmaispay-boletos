@@ -27,8 +27,8 @@
 .queue-check { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px 0 -12px -12px; }
 .queue-check input { width: 20px; height: 20px; }
 .queue-templates { display: flex; flex-wrap: wrap; gap: 8px; }
-.queue-templates a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #2c3340; border-radius: 99px; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
-.queue-templates a:hover, .queue-templates a[aria-current] { background: #fff; color: #0e1116; }
+.queue-templates a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.queue-templates a:hover, .queue-templates a[aria-current] { background: var(--ink); color: var(--surface); }
 .queue-comments { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .queue-comments p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .queue-card-actions form { display: contents; }

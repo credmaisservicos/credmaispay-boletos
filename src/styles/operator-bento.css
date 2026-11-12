@@ -9,10 +9,13 @@
 .ob-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .ob-btn.is-dark { background: var(--ink); color: var(--surface); }
 .ob-btn.is-dark > .ob-btn-icon { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -8px; border-radius: 50%; background: var(--surface); color: var(--ink); }
-.ob-search { display: flex; align-items: center; gap: 8px; min-width: min(280px, 100%); min-height: 44px; padding: 0 6px 0 16px; border-radius: 999px; background: var(--surface); }
-.ob-search input { flex: 1; min-width: 0; min-height: 40px; padding: 0; border: 0 !important; background: transparent; font-size: 14px; }
-.ob-search input:focus-visible { outline: 0; }
-.ob-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ob-search { display: flex; align-items: center; gap: 8px; min-width: min(280px, 100%); min-height: 44px; padding: 0 4px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+/* High specificity: the global GET-form rules would otherwise give the input its own box inside the pill. */
+html:root .page-content form.ob-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]) { flex: 1; width: auto; min-width: 0; max-width: none; height: auto; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; appearance: none; }
+html:root .page-content form.ob-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):is(:focus, :focus-visible) { border: 0; background: transparent; box-shadow: none; outline: 0; }
+.ob-search:focus-within { border-color: var(--ink); }
+.ob-search > :is(button, .ob-btn, .ob-chip) { flex: none; min-height: 36px; margin-left: auto; white-space: nowrap; }
+.ob-search > svg { flex: none; color: var(--muted); }
 
 .ob-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; }
 .ob-grid > * { min-width: 0; }
@@ -38,22 +41,15 @@ a.ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ob-chip[aria-current="page"], .ob-chip[aria-current="true"], .ob-chip.is-on { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .ob-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* Dark focus card. */
-.ob-dark { background: #0e1116; color: #fff; box-shadow: 12px 12px 0 -4px color-mix(in srgb, var(--ink) 7%, transparent), 22px 22px 0 -8px color-mix(in srgb, var(--ink) 4%, transparent); }
-html[data-theme="dark"] .ob-dark { background: #050608; box-shadow: none; }
-.ob-dark :is(.ob-label, small, .ob-quiet, p) { color: #a9b0bd; }
-.ob-dark .ob-chip { border-color: #2c3340; color: #e6e9ef; }
-.ob-dark .ob-chip:hover, .ob-dark .ob-chip.is-on { border-color: #fff; background: #fff; color: #0e1116; }
-.ob-dark-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: #fff; }
-.ob-white-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #0e1116; font-weight: 800; text-decoration: none; cursor: pointer; }
-.ob-dark :is(input, select, textarea) { border: 0 !important; background: #1b2029 !important; color: #fff !important; }
-.ob-dark :is(input, textarea)::placeholder { color: #8b93a1; }
-.ob-dark label { color: #c9ced8; }
+/* Highlight card: white like the rest, marked by a 4px black bar on top. */
+.ob-dark { border-top: 4px solid var(--ink); background: var(--surface); color: var(--ink); }
+.ob-dark :is(.ob-label, small, .ob-quiet, p) { color: var(--muted); }
+.ob-dark-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.ob-white-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 800; text-decoration: none; cursor: pointer; }
 
 /* Rows, bars, columns, empty slots. */
 .ob-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ob-list > li > :is(a, div, label) { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 13px; text-decoration: none; }
-.ob-dark .ob-list > li > :is(a, div, label) { background: #fff; }
 .ob-list .ob-ico { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
 .ob-list .ob-txt { display: grid; flex: 1; min-width: 0; }
 .ob-list .ob-txt strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }

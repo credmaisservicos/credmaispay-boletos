@@ -2,10 +2,9 @@
 .sl-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .sl-top > * { min-width: 0; }
 .sl-funnel { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.sl-funnel li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; margin-inline: auto; border-radius: 10px; background: #0e1116; color: #fff; font-size: 13px; font-weight: 700; }
-.sl-funnel li small { color: #a9b0bd; font-size: 11px; font-weight: 600; }
+.sl-funnel li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; margin-inline: auto; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 700; }
+.sl-funnel li small { color: color-mix(in srgb, var(--surface) 70%, transparent); font-size: 11px; font-weight: 600; }
 .sl-funnel li b { font-variant-numeric: tabular-nums; }
-html[data-theme="dark"] .sl-funnel li { background: #1b2029; }
 .sl-heat { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .sl-heat li { aspect-ratio: 1; border-radius: 4px; background: var(--surface-soft); animation: om-rise .4s ease both; }
 .sl-heat li.l1 { background: color-mix(in srgb, var(--ink) 22%, var(--surface)); }
