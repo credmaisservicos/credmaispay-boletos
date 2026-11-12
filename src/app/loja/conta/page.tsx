@@ -1,4 +1,5 @@
-import { Store } from "lucide-react";
+import "./conta.css";
+import { ShieldCheck, Store } from "lucide-react";
 import { switchStore } from "@/app/actions/wave6";
 import { AccountPanel, verifiedFactor } from "@/components/account-panel";
 import { requireStore } from "@/lib/store/context";
@@ -9,7 +10,18 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
   const { data: branches } = await client.rpc("my_branches");
   const list = (branches ?? []) as { store_id: string; name: string; role: string; current: boolean }[];
   const failed = (await searchParams).filial === "erro";
-  return <>
+  const totp = verifiedFactor(user.factors), phone = verifiedFactor(user.factors, "phone");
+  const protectedAccount = Boolean(totp || phone);
+  return <div className="ls-account">
+    <div className="page-content ob-page pb-0">
+      <div className="ob-hello"><div><p>{storeName}</p><h1>Minha conta e segurança</h1></div></div>
+      <section className={`ob-card ls-account-2fa${protectedAccount ? " is-on" : ""}`} aria-label="Verificação em duas etapas">
+        <div className="ob-head"><h2><ShieldCheck size={16} className="mr-1 inline" aria-hidden="true" />Verificação em duas etapas</h2><span className="ob-chip is-on">{protectedAccount ? "Ativada" : "Desativada"}</span></div>
+        {protectedAccount ? <p>Seu acesso pede um segundo código. Mantenha o aplicativo ou o telefone cadastrado com você.</p> : <>
+          <p>Protege os documentos dos clientes mesmo se alguém descobrir sua senha. Leva cerca de um minuto:</p>
+          <ol className="ls-account-steps"><li>Escolha abaixo o aplicativo autenticador ou o código por mensagem.</li><li>Leia o QR code ou confirme o telefone.</li><li>Digite o código recebido para concluir.</li></ol></>}
+      </section>
+    </div>
     <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} factor={verifiedFactor(user.factors)} phoneFactor={verifiedFactor(user.factors, "phone")} />
     {list.length > 1 && <div className="page-content pt-0">
       <section className="detail-card">
@@ -21,5 +33,5 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
         </li>)}</ul>
       </section>
     </div>}
-  </>;
+  </div>;
 }

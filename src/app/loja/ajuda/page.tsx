@@ -1,9 +1,13 @@
+import "./ajuda.css";
+import Link from "next/link";
+import { Calculator, FileText, Megaphone, ScanSearch, Search } from "lucide-react";
 import { HelpPage, type HelpSection } from "@/components/help-page";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
 
-export default async function StoreHelpPage() {
+export default async function StoreHelpPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const term = String((await searchParams).q ?? "").trim().slice(0, 80);
   const { client, membership } = await requireStore(true);
   const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }] = await Promise.all([
     client.from("platform_settings").select("commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, hours_start, hours_end, support_phone, support_email").eq("singleton", true).maybeSingle(),
@@ -41,5 +45,23 @@ export default async function StoreHelpPage() {
     const forbidden = item.href && ((sellingRoutes.some(route => item.href!.startsWith(route)) && !storeCan(membership, "vender")) || (["/loja/repasses", "/loja/mensalidade"].some(route => item.href!.startsWith(route)) && !storeCan(membership, "financeiro")));
     return forbidden ? { ...item, href: undefined, link: undefined } : item;
   }) }));
-  return <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Loja" title="Como funciona" intro="Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={visible} />;
+  const needle = term.toLocaleLowerCase("pt-BR");
+  const found = needle ? visible.map(section => ({ ...section, items: section.items.filter(item => `${item.q} ${item.a}`.toLocaleLowerCase("pt-BR").includes(needle)) })).filter(section => section.items.length > 0) : visible;
+  const desk = [
+    { href: "/loja/consulta", label: "Consultar CPF", Icon: ScanSearch, need: "vender" as const },
+    { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, need: "vender" as const },
+    { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, need: "vender" as const },
+    { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
+  ].filter(item => !item.need || storeCan(membership, item.need));
+  return <div className="page-content ob-page ls-help">
+    <div className="ob-hello"><div><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja.</p><h1>Central de ajuda</h1></div></div>
+    <section className="ob-card ls-help-desk" aria-label="Atalhos do balcão"><h2>Atalhos do balcão</h2><div className="ls-help-shortcuts">{desk.map(({ href, label, Icon }) => <Link key={href} href={href} className="ls-help-shortcut"><Icon size={18} aria-hidden="true" />{label}</Link>)}</div></section>
+    <form role="search" className="ls-help-search" action="/loja/ajuda">
+      <label htmlFor="help-search">Buscar na ajuda</label>
+      <input id="help-search" name="q" type="search" defaultValue={term} maxLength={80} placeholder="Ex.: repasse, ficha, mensalidade" />
+      <button className="ob-btn is-dark" type="submit"><Search size={16} aria-hidden="true" /> Buscar</button>
+    </form>
+    {term && found.length === 0 && <p className="ob-card ls-help-empty">Nada encontrado para “{term}”. Tente outra palavra ou <Link className="button-secondary" href="/loja/suporte#novo">abra um chamado</Link>.</p>}
+    <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Loja" title="Como funciona" intro="Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />
+  </div>;
 }

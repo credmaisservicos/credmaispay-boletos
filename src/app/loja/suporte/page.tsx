@@ -1,3 +1,4 @@
+import "./suporte.css";
 import { SupportInbox } from "@/components/support";
 import { requireStore } from "@/lib/store/context";
 
@@ -6,5 +7,5 @@ export default async function StoreSupportPage({ searchParams }: { searchParams:
   const { client, user, storeId } = await requireStore(true);
   const params = await searchParams;
   const applicationId = params.solicitacao && /^[0-9a-f-]{36}$/i.test(params.solicitacao) ? params.solicitacao : undefined;
-  return <SupportInbox client={client} area="store" userId={user.id} ownerStoreId={storeId} filter={params.filtro} error={params.erro} applicationId={applicationId} search={params.q} page={params.pagina} />;
+  return <div className="ls-support"><SupportInbox client={client} area="store" userId={user.id} ownerStoreId={storeId} filter={params.filtro} error={params.erro} applicationId={applicationId} search={params.q} page={params.pagina} /></div>;
 }

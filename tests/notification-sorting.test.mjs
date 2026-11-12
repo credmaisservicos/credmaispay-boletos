@@ -74,7 +74,7 @@ test("notification pages forward their selected type to the shared list", async 
       "@/lib/operator/context": { requireOperator: async () => ({ client: {} }) },
     }).default;
     const tree = await page({ searchParams: Promise.resolve({ tipo: "financeiro" }) });
-    assert.equal(tree.props.type, "financeiro");
+    assert.equal(nodes(tree, node => node.props?.type === "financeiro").length, 1);
   }
 });
 test("notification actions preserve validated folder, type and page without changing bulk-read scope", async () => {

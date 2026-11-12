@@ -1,0 +1,12 @@
+/* Store inbox: grouped by day, scoped to .ls-notif. */
+.ls-notif .page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.03em; }
+.ls-notif .page-heading .eyebrow { display: none; }
+.ls-notif .page-heading form .button-secondary { min-height: 44px; background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.ls-notif .panel { border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+.ls-notif .filter-chip { min-height: 44px; display: inline-flex; align-items: center; }
+.ls-notif .filter-chip[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.ls-notif .notification-day { list-style: none; padding: 14px 4px 4px; background: none; border: 0; }
+.ls-notif .notification-day h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; text-transform: capitalize; }
+.ls-notif .action-item.is-info .notification-title { font-weight: 700; }
+.ls-notif .action-item.is-expired { opacity: .75; }
+.ls-notif :is(button, summary, select) { min-height: 44px; }

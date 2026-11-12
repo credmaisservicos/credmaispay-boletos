@@ -1,33 +1,42 @@
+import "./tv.css";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { loadApprovalValidity } from "@/lib/queries/applications";
+import { TvClock } from "./tv-clock";
 
-/** Store TV panel: today's sales, approvals waiting and the month goal (refreshes every minute). */
+/** Store TV panel: sales of the day and month, analysis queue, approvals waiting and the month goal (refreshes every minute). */
 export default async function StoreTvPage() {
   const { client, storeName } = await requireStore();
-  const since = new Date(`${todayInBrazil()}T00:00:00-03:00`).toISOString();
-  const [sales, waiting, approved, insights] = await Promise.all([
+  const today = todayInBrazil();
+  const since = new Date(`${today}T00:00:00-03:00`).toISOString();
+  const monthSince = new Date(`${today.slice(0, 7)}-01T00:00:00-03:00`).toISOString();
+  const [sales, monthSales, waiting, approved, insights] = await Promise.all([
     client.rpc("sales_since_summary", { p_since: since, p_store_id: null }).maybeSingle<{ sale_count: number; amount_cents: number }>(),
+    client.rpc("sales_since_summary", { p_since: monthSince, p_store_id: null }).maybeSingle<{ sale_count: number; amount_cents: number }>(),
     client.from("applications").select("id", { count: "exact", head: true }).in("status", ["submitted", "in_review"]),
     client.from("applications").select("id").eq("status", "approved").limit(500),
     client.rpc("store_insights", { p_days: 30 }),
   ]);
   // Approvals past their validity stay "approved" in the database but can no longer be completed.
   const validUntil = await loadApprovalValidity(client, (approved.data ?? []).map((row) => row.id));
-  const approvedCount = (approved.data ?? []).filter((row) => (validUntil.get(row.id) ?? todayInBrazil()) >= todayInBrazil()).length;
-  const todayCents = Number(sales.data?.amount_cents ?? 0);
+  const approvedCount = (approved.data ?? []).filter((row) => (validUntil.get(row.id) ?? today) >= today).length;
   const goal = ((insights.data as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((item) => item.user_id === null);
+  const goalPercent = goal && Number(goal.target_cents) > 0 ? Math.min(999, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : null;
   const tiles = [
-    { label: "Vendido hoje", value: formatCents(todayCents), tone: "is-good" },
-    { label: "Vendas hoje", value: String(Number(sales.data?.sale_count ?? 0)), tone: "" },
-    { label: "Em análise", value: String(waiting.count ?? 0), tone: (waiting.count ?? 0) > 0 ? "is-warn" : "" },
-    { label: "Aprovadas para concluir", value: String(approvedCount), tone: approvedCount > 0 ? "is-warn" : "" },
-    ...(goal ? [{ label: "Meta do mês", value: `${Math.min(999, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100))}%`, tone: "is-good" }] : []),
+    { label: "Vendido hoje", value: formatCents(Number(sales.data?.amount_cents ?? 0)), note: `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
+    { label: "Vendido no mês", value: formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
+    { label: "Em análise", value: String(waiting.count ?? 0), note: "solicitações na fila da CredMaisPay" },
+    { label: "Aprovadas para concluir", value: String(approvedCount), note: "o cliente pode fechar a compra" },
+    ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];
-  return <div className="tv-panel">
+  return <div className="ls-tv">
     <AutoRefresh seconds={60} />
-    <header><strong>{storeName} · agora</strong><span>atualiza a cada minuto</span></header>
-    <div className="tv-grid">{tiles.map((tile) => <article key={tile.label} className={tile.tone}><span>{tile.label}</span><strong>{tile.value}</strong></article>)}</div>
+    <header className="ls-tv-head"><div><h1>{storeName}</h1><p><span className="ls-tv-dot" aria-hidden="true" />ao vivo · atualiza a cada minuto</p></div><TvClock /></header>
+    <div className="ls-tv-grid">{tiles.map((tile) => <article key={tile.label} className={`ls-tv-tile${tile.main ? " is-main" : ""}`}>
+      <span>{tile.label}</span><strong>{tile.value}</strong>
+      {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i style={{ width: `${tile.bar}%` }} /></div>}
+      <small>{tile.note}</small>
+    </article>)}</div>
   </div>;
 }

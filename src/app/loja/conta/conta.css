@@ -1,0 +1,13 @@
+/* Store account: profile + guided 2FA, scoped to .ls-account. */
+.ls-account { display: grid; gap: 14px; }
+.ls-account-2fa { border-top: 4px solid var(--line); }
+.ls-account-2fa.is-on { border-top-color: var(--ink); }
+.ls-account-2fa p { margin: 0; color: var(--muted); font-size: 13px; }
+.ls-account-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.ls-account .ob-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* The shared panel repeats the e-mail as its title; own heading above replaces it. */
+.ls-account > .page-content:not(.ob-page):not(.pt-0) > .page-heading { display: none; }
+.ls-account .detail-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: start; }
+.ls-account .detail-card { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+.ls-account .detail-card h2 { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.ls-account :is(button, input, select) { min-height: 44px; }

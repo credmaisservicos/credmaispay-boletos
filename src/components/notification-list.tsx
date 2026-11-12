@@ -3,7 +3,7 @@ import { CheckCheck } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { markAllNotificationsRead } from "@/app/actions/notifications";
 import { ErrorNote } from "@/components/ui";
-import { formatDateTime } from "@/lib/ui/labels";
+import { formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { NOTIFICATION_TYPES, notificationTypeFilter, notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { ActionMenu } from "@/components/action-menu";
 import { NotificationSelection } from "@/components/notification-selection";
@@ -13,7 +13,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { storeListPage } from "@/lib/store/list-filters";
 
 /** Full notifications page for either panel (the caller already checked the role). */
-export async function NotificationList({ client, area, onlyUnread = false, archived = false, updated = false, failed = false, page: pageParam, type: typeParam }: { client: SupabaseClient; area: "operator" | "store"; onlyUnread?: boolean; archived?: boolean; updated?: boolean; failed?: boolean; page?: string; type?: string }) {
+export async function NotificationList({ client, area, onlyUnread = false, archived = false, updated = false, failed = false, groupByDay = false, page: pageParam, type: typeParam }: { client: SupabaseClient; area: "operator" | "store"; onlyUnread?: boolean; archived?: boolean; updated?: boolean; failed?: boolean; groupByDay?: boolean; page?: string; type?: string }) {
   const pageSize = 50;
   const type = notificationTypeFilter(typeParam);
   let page = storeListPage(pageParam);
@@ -43,6 +43,15 @@ export async function NotificationList({ client, area, onlyUnread = false, archi
     if (nextPage > 1) params.set("pagina", String(nextPage));
     return `${base}${params.size ? `?${params}` : ""}`;
   };
+  // Optional day headings (store inbox); the operator list keeps its flat layout.
+  const dayKey = (value: string) => new Date(value).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const dayLabel = (value: string) => {
+    const key = dayKey(value);
+    const today = todayInBrazil();
+    if (key === today) return "Hoje";
+    if (key === new Date(new Date(`${today}T12:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10)) return "Ontem";
+    return new Date(value).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "America/Sao_Paulo" });
+  };
   const folder = archived ? "Arquivadas" : onlyUnread ? "Não lidas" : "Ativas";
   return <div className={`page-content notifications-page ${area === "store" ? "store-list-page store-notifications" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Painel do operador" : "Área da loja"}</p><h1>Notificações</h1><p>Avisos das movimentações, com as mais recentes primeiro. Até 50 por página.</p></div>
@@ -57,11 +66,11 @@ export async function NotificationList({ client, area, onlyUnread = false, archi
       {!error && <p className="store-result-summary">{count ? `${folder}: ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, count)} de ${count}${unread ? ` · ${unread} não lida(s) nas ativas` : ""}` : archived ? "Nenhuma notificação arquivada." : onlyUnread ? "Nenhuma notificação não lida nas ativas." : "Nenhuma notificação ativa."}</p>}
       {!error && items.length === 0 && filter && <p className="empty-state"><Link className="button-secondary" href={href(1, "")}>Ver notificações ativas</Link></p>}
       {!error && items.length > 0 && <div className="notification-batch"><NotificationSelection formId={batchId} /><ActionMenu label="Organizar seleção" title="Ações das notificações selecionadas"><form id={batchId} action={manageNotifications} className="decision-form"><input type="hidden" name="filtro" value={filter} /><input type="hidden" name="tipo" value={type?.key ?? ""} /><input type="hidden" name="pagina" value={page} /><PendingSubmit className="button-secondary" name="operation" value="read">Marcar seleção como lida</PendingSubmit><PendingSubmit className="button-secondary" name="operation" value="unread">Marcar seleção como não lida</PendingSubmit><PendingSubmit className="button-secondary" name="operation" value={archived ? "restore" : "archive"}>{archived ? "Restaurar seleção" : "Arquivar seleção"}</PendingSubmit><p className="form-microcopy">A seleção vale apenas nesta página e preserva o histórico financeiro.</p></form></ActionMenu></div>}
-      <ul className="action-list">{items.map((item) => <li key={item.id} className={`action-item ${item.read_at ? "is-expired" : "is-info"}`}>
+      <ul className="action-list">{items.flatMap((item, index) => [groupByDay && (index === 0 || dayKey(items[index - 1].created_at) !== dayKey(item.created_at)) ? <li key={`day-${item.id}`} className="notification-day" role="presentation"><h2>{dayLabel(item.created_at)}</h2></li> : null, <li key={item.id} className={`action-item ${item.read_at ? "is-expired" : "is-info"}`}>
         <label className="cancel-confirm"><input type="checkbox" name="ids" value={item.id} form={batchId} /><span className="screen-reader-only">Selecionar {notificationText(item, area)}</span></label>
         <div className="min-w-0 notification-copy"><Link href={notificationHref(item, area)} className="notification-title">{notificationText(item, area)}</Link><small>{formatDateTime(item.created_at)} · {item.read_at ? "Lida" : "Não lida"}</small></div>
         <ActionMenu title="Organizar notificação"><form action={manageNotifications} className="decision-form"><input type="hidden" name="ids" value={item.id} /><input type="hidden" name="filtro" value={filter} /><input type="hidden" name="tipo" value={type?.key ?? ""} /><input type="hidden" name="pagina" value={page} /><PendingSubmit className="button-secondary" name="operation" value={item.read_at ? "unread" : "read"}>{item.read_at ? "Marcar como não lida" : "Marcar como lida"}</PendingSubmit><PendingSubmit className="button-secondary" name="operation" value={archived ? "restore" : "archive"}>{archived ? "Restaurar notificação" : "Arquivar notificação"}</PendingSubmit></form></ActionMenu>
-      </li>)}</ul>
+      </li>])}</ul>
       {!error && <ListPagination page={page} count={count ?? 0} pageSize={pageSize} href={href} label="Páginas das notificações" />}
     </section>
   </div>;

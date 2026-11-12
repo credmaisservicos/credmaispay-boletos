@@ -1,0 +1,15 @@
+/* Store search results: grouped cards by type, scoped to .ls-search. */
+.ls-search { display: grid; gap: 4px; }
+.ls-search-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 0; }
+.ls-search .ob-chip { min-height: 44px; padding: 0 16px; font-size: 13px; }
+.ls-search .page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.03em; }
+.ls-search .page-heading .eyebrow { display: none; }
+.ls-search .search-form input[type="search"] { min-height: 44px; border-radius: 12px; }
+.ls-search .search-form .button-secondary { min-height: 44px; }
+.ls-search .detail-main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+.ls-search .side-stack { display: grid; gap: 14px; }
+.ls-search .panel { padding: 6px 0; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+.ls-search .panel-header h2 { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.ls-search .count-pill { background: var(--ink); color: var(--surface); }
+.ls-search .action-item .button-secondary { min-height: 44px; }
+@media (max-width: 900px) { .ls-search .detail-main { grid-template-columns: minmax(0, 1fr); } }

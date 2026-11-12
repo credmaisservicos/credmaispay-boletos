@@ -1,0 +1,18 @@
+/* Store help center: scoped to .ls-help. */
+.ls-help { padding-inline: 0; }
+.ls-help-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.ls-help-shortcut { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }
+.ls-help-shortcut:hover { background: var(--ink); color: var(--surface); }
+.ls-help-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--radius-card, 20px); background: var(--surface); }
+.ls-help-search label { font-size: 13px; font-weight: 700; }
+.ls-help-search input { flex: 1 1 240px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); }
+.ls-help-search .ob-btn { min-height: 44px; }
+.ls-help-empty { font-size: 14px; }
+/* The shared page repeats the heading above, so its own is hidden here. */
+.ls-help > .page-content { padding: 0; }
+.ls-help > .page-content > .page-heading { display: none; }
+.ls-help .settings-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+.ls-help .detail-card { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+.ls-help .detail-card h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.ls-help .help-list dt { font-weight: 700; }
+.ls-help .help-list .button-secondary { min-height: 44px; display: inline-flex; align-items: center; }
