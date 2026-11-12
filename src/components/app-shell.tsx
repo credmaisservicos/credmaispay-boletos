@@ -247,9 +247,9 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           {children}
         </main>
       </div>
-      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, auto)` } : undefined}>
-        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><Icon size={20} /><span>{label}</span>{area === "store" && badge(href)}</Link>)}
-        <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><Menu size={20} /><span>Menu</span></button>
+      {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={area === "store" ? { gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` } : undefined}>
+        {tabs.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}><i className="tab-icon" aria-hidden="true"><Icon size={20} /></i><span>{label}</span>{area === "store" && badge(href)}</Link>)}
+        <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen}><i className="tab-icon" aria-hidden="true"><Menu size={20} /></i><span>Menu</span></button>
       </nav>}
     </div>
   </div>;

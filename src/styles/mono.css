@@ -1799,3 +1799,14 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
   html:root .store-daily-cash .cash-day-bar > .chip-row { flex: 1 0 100%; margin: 0; padding: 0; }
   html:root .store-daily-cash section.panel.no-print { padding: 12px; }
 }
+
+/* Mobile tab bar: equal columns, labels that never overflow, the active tab marks only its icon. */
+@media (max-width: 850px) {
+  html:root .mobile-tabbar > :is(a, button) { min-width: 0; gap: 3px; padding: 6px 2px 4px; border-radius: 14px; background: none; font-size: 10.5px; font-weight: 600; line-height: 1.15; }
+  html:root .mobile-tabbar > :is(a, button) > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
+  html:root .mobile-tabbar .tab-icon { display: grid; place-items: center; width: 48px; height: 30px; border-radius: 999px; font-style: normal; transition: background .15s ease; }
+  html:root .mobile-tabbar > a[aria-current="page"], html:root .mobile-tabbar > button[aria-expanded="true"] { background: none; color: var(--ink); font-weight: 800; }
+  html:root .mobile-tabbar > a[aria-current="page"] .tab-icon, html:root .mobile-tabbar > button[aria-expanded="true"] .tab-icon { background: var(--ink); color: var(--on-brand); }
+  html:root .store-shell .mobile-tabbar > :is(a, button) { min-height: 54px; font-size: 10.5px; }
+  html:root .store-shell .mobile-tabbar .nav-count { top: 0; right: calc(50% - 30px); }
+}
