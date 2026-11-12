@@ -6,6 +6,9 @@ import { customerRpc, customerToken, openItems, proofPendingSales, recentPayment
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { Carne, Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
+import { AcceptSuccess, ContractBrief, type ContractFacts } from "../../contract-flow";
+import { PushToggle } from "@/components/push-toggle";
+import { vapidPublicKey } from "@/lib/push/send";
 import { dayLong, dayShort, daysLate, localDay, money } from "../../format";
 import { InstallmentPix } from "../../installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
@@ -23,9 +26,9 @@ const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximu
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string; aceito?: string }> }) {
   const { saleId } = await params;
-  const { avaliacao: rated, naoreconheco: unrecognized, oferta: offerResult } = await searchParams;
+  const { avaliacao: rated, naoreconheco: unrecognized, oferta: offerResult, aceito: accepted } = await searchParams;
   const overview = await requireCustomerOverview();
   const purchase = overview.purchases.find((item) => item.sale_id === saleId);
   if (!purchase) notFound();
@@ -65,6 +68,18 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const overdue = purchase.status === "active" ? purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated && item.due_on < overview.today) : [];
 
   const contractPending = purchase.contract?.status === "pending";
+  // Right after the acceptance (?aceito=1) the success screen carries the entry Pix, so the entry card is not repeated below.
+  const justAccepted = accepted === "1" && purchase.contract?.status === "accepted";
+  const entryPending = purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status);
+  const firstOpen = open.find((item) => item.label !== "Entrada");
+  const dueDates = purchase.installments.map((item) => item.due_on).sort();
+  const facts: ContractFacts = {
+    saleCents: purchase.sale_amount_cents, entryCents: purchase.entry_cents, count: purchase.installment_count, totalInstallmentsCents: purchase.total_installments_cents,
+    firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(purchase.frequency) ? PAYMENT_FREQUENCY_LABELS[purchase.frequency] : null,
+    feeBps: overview.late_fee_bps, interestBps: overview.late_interest_monthly_bps,
+  };
+  const pushKey = vapidPublicKey();
+  const payable = justAccepted && entryPending ? open.filter((item) => item.label !== "Entrada") : open;
   const contractBlock = purchase.contract && <details className="capp-card capp-fold" id="contrato" open={purchase.contract.status === "pending"}>
         <summary><FileSignature size={18} aria-hidden /><span>Contrato</span>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}<ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
         {purchase.contract.status === "accepted"
@@ -72,24 +87,15 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           : <p className="capp-muted">Leia com calma e confirme o aceite. Ele formaliza a compra no crediário.</p>}
         {!contractText?.body && <p className="capp-muted" role="status">Não foi possível carregar o contrato agora. Atualize a página para tentar novamente.</p>}
         {contractText?.body && <>
-        <div className="capp-contract-summary">
-          <p><strong>Resumo em linguagem simples</strong></p>
-          <ul className="capp-bullets">
-            <li>Você comprou {purchase.product} na {purchase.store} por <span className="sensitive-value">{money(purchase.sale_amount_cents)}</span>{purchase.entry_cents > 0 && <>, com entrada de <span className="sensitive-value">{money(purchase.entry_cents)}</span></>}.</li>
-            <li>O restante foi dividido em {purchase.installment_count} parcelas, somando <span className="sensitive-value">{money(purchase.total_installments_cents)}</span>.</li>
-            <li>O acréscimo total é de <span className="sensitive-value">{money(Math.max(0, purchase.total_installments_cents - (purchase.sale_amount_cents - purchase.entry_cents)))}</span>. O contrato mostra a taxa mensal e o CET (custo efetivo total, que soma tudo o que você paga a mais).</li>
-            <li>Se atrasar, há multa e juros de mora previstos no contrato. Você pode pagar adiantado a qualquer momento.</li>
-            <li>Os boletos são da CredMaisPay, que administra o crediário. Dúvidas: Atendimento.</li>
-          </ul>
-        </div>
-        {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} />}
+        <ContractBrief facts={facts} />
         <details className="capp-details"><summary className="disclosure-button">Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
+        {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} defaultName={overview.name ?? ""} />}
         <ListenContract text={contractText.body} />
         <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
         </>}
       </div></details>;
 
-  const pendingCards = open.map((item, index) => <PayCard key={item.key} title={item.label} subtitle={index === 0 ? "Próximo pagamento" : undefined}
+  const pendingCards = payable.map((item, index) => <PayCard key={item.key} title={item.label} subtitle={index === 0 ? "Próximo pagamento" : undefined}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
         boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix}
@@ -114,14 +120,17 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
 
-    {purchase.contract?.status === "pending" && <a href="#contrato" className="capp-alert is-info"><FileSignature size={20} /><span><strong>Aceite o contrato desta compra</strong><small>Leva menos de um minuto.</small></span><ChevronRight size={18} /></a>}
+    {justAccepted && <AcceptSuccess entry={entryPending ? { cents: purchase.entry_cents, pix: purchase.entry_pix } : null}
+      firstDue={firstOpen ? { dueOn: firstOpen.due_on, cents: firstOpen.amount_cents } : null}
+      carneHref="#parcelas" calendarHref="/api/cliente/calendario" poll
+      reminders={<>{pushKey && token && <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>}<a className="acc-btn" href="/cliente/seguranca#lembretes">Escolher quantos dias antes avisar</a></>} />}
 
-    {open.length > 0 && <section className="capp-section" aria-label="Pagamentos pendentes da compra">
+    {contractPending && contractBlock}
+
+    {pendingCards.length > 0 && <section id="parcelas" className="capp-section" aria-label="Pagamentos pendentes da compra">
       <div className="capp-section-head"><h2>{agreementCurrent ? "Pagamentos do acordo e da compra" : "Pagamentos pendentes"}</h2></div>
       {pendingCards[0]}
     </section>}
-
-    {contractPending && contractBlock}
 
     {pendingCards.length > 1 && <details className="capp-card capp-fold">
       <summary>Outros pagamentos em aberto ({pendingCards.length - 1}) <ChevronRight size={17} aria-hidden /></summary>

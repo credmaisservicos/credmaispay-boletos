@@ -24,7 +24,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const pendingContracts = overview.purchases.filter((purchase) => purchase.status !== "cancelled" && purchase.contract?.status === "pending");
   const requests = overview.requests.filter((request) => request.status === "open" || request.status === "answered")
     .sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at));
-  const needsAttention = late.length > 0 || pendingContracts.length > 0 || requests.length > 0;
+  const needsAttention = late.length > 0 || requests.length > 0;
   const received = recentPayments(overview);
   const purchases = [...overview.purchases].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
@@ -52,6 +52,8 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível registrar o seu pedido de acordo. Tente novamente.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
 
+    {pendingContracts.map((purchase) => <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}#contrato`} className="capp-alert is-info"><FileSignature size={21} aria-hidden /><span><strong>Aceite o contrato: leva menos de 1 minuto</strong><small>{purchase.product} · {purchase.store}. Depois, pague a entrada por Pix.</small></span><ChevronRight size={18} aria-hidden /></Link>)}
+
     <div className={`customer-dashboard-priority${needsAttention ? " has-attention" : ""}`}>
       <section className={`capp-home-hero${featured ? "" : " is-clear"}`} aria-labelledby="customer-priority-title">
         {featured ? <>
@@ -77,7 +79,6 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       {needsAttention && <section className="capp-section customer-dashboard-attention" aria-labelledby="customer-attention-title">
         <div className="capp-section-head"><h2 id="customer-attention-title">Precisa da sua atenção</h2></div>
         {late.length > 0 && <Link href="/cliente/pagamentos?status=atraso" className="capp-alert"><AlertTriangle size={21} aria-hidden /><span><strong>{late.length} pagamento{late.length === 1 ? "" : "s"} em atraso</strong><small>Confira os valores ou peça uma renegociação.</small></span><ChevronRight size={18} aria-hidden /></Link>}
-        {pendingContracts.map((purchase) => <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}#contrato`} className="capp-alert is-info"><FileSignature size={21} aria-hidden /><span><strong>Contrato para assinar</strong><small>{purchase.product} · {purchase.store}</small></span><ChevronRight size={18} aria-hidden /></Link>)}
         {requests.length > 0 && <Link href="/cliente/atendimento#pedidos" className="capp-row"><span className="capp-row-icon"><Headset size={21} aria-hidden /></span><span className="capp-row-main"><strong>{requests.some((request) => request.status === "answered") ? "Seu atendimento tem resposta" : "Estamos acompanhando seu pedido"}</strong><small>{requests.length} pedido{requests.length === 1 ? "" : "s"} em acompanhamento</small></span><ChevronRight size={18} aria-hidden /></Link>}
       </section>}
     </div>

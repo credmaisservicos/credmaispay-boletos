@@ -8,6 +8,7 @@ import { ShareBoleto } from "@/app/cliente/(app)/share-boleto";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { ContractAcceptForm } from "./contract-form";
+import { AcceptSuccess, ContractBrief } from "@/app/cliente/(app)/contract-flow";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { formatCents, formatDay } from "@/lib/ui/labels";
@@ -70,9 +71,10 @@ function PayOptions({ title, amount, boleto, line, late }: { title: string; amou
   </>;
 }
 
-export default async function CustomerPortalPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function CustomerPortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ aceito?: string }> }) {
   await connection();
   const { token } = await params;
+  const accepted = (await searchParams)?.aceito === "1";
   const data = await loadPortal(token);
   const contract = data ? await portalRpc<PortalContract>("portal_contract", token) : null;
 
@@ -91,6 +93,10 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
   const remaining = open.reduce((sum, item) => sum + (item.updated_cents ?? item.amount_cents), pendingEntry);
   // Pix for installments only while the bank integration is configured and the sale is active.
   const pix = Boolean(getBankConfig()) && data.sale_status === "active";
+  // Right after the acceptance (?aceito=1): success screen with the entry Pix as the single next step.
+  const justAccepted = accepted && contract?.status === "accepted";
+  const entryPending = data.entry_cents > 0 && data.entry_status === "pending";
+  const dueDates = data.installments.map((item) => item.due_on).sort();
 
   return <main className="portal-page">
     <section className="portal-card portal-hero">
@@ -109,12 +115,21 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}
     </section>
 
-    {contract && contract.status !== "cancelled" && <section className="portal-card">
+    {justAccepted && <AcceptSuccess entry={entryPending ? { cents: data.entry_cents, pix: data.entry_pix, expiresAt: data.entry_pix_expires_at } : null}
+      firstDue={next ? { dueOn: next.due_on, cents: next.amount_cents } : null} carneHref="#parcelas" poll={false}
+      reminders={<><p>Entre no app com seu CPF para receber lembretes antes de cada vencimento.</p><a className="acc-btn" href="/cliente">Abrir o app do cliente</a></>} />}
+
+    {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato">
       <h2>Contrato da compra</h2>
       {contract.status === "accepted"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at!))}.</p>
-        : <p>Leia o termo e confirme o aceite. Ele formaliza a compra no crediário.</p>}
-      <details open={contract.status !== "accepted"} className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand disclosure-button">Texto do contrato</summary>
+        : <p>Confira o resumo, leia o contrato se quiser e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+      {contract.status === "pending" && <ContractBrief facts={{
+        saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),
+        firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
+        feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
+      }} />}
+      <details className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand disclosure-button">Ler o contrato completo</summary>
         <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{contract.body}</pre>
       </details>
       {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
@@ -127,7 +142,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
       <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.paid_amount_cents ?? item.amount_cents)}</p></li>)}</ul>
     </section>}
 
-    {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && <section className="portal-card">
+    {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending) && <section className="portal-card">
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>
@@ -138,7 +153,7 @@ export default async function CustomerPortalPage({ params }: { params: Promise<{
         </div> : <p className="status-explainer !m-0">Pendente. Peça o Pix da entrada à loja.</p>}
     </section>}
 
-    <section className="portal-card">
+    <section className="portal-card" id="parcelas">
       <h2>Parcelas</h2>
       <ul className="portal-installments">{data.installments.map((item) => {
         const payable = item.status !== "paid" && item.status !== "cancelled";

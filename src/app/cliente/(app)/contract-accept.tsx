@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FileSignature } from "lucide-react";
+import { FileSignature, Loader2 } from "lucide-react";
 
 const MESSAGES: Record<string, string> = {
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
@@ -11,7 +11,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Contract acceptance in the app (the server records date, IP, browser and the text hash). */
-export function AppContractAccept({ saleId, sha256 }: { saleId: string; sha256: string }) {
+export function AppContractAccept({ saleId, sha256, defaultName = "" }: { saleId: string; sha256: string; /** Registered name, editable: the server still checks it against the registration. */ defaultName?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,15 +26,18 @@ export function AppContractAccept({ saleId, sha256 }: { saleId: string; sha256: 
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
-    setBusy(false);
-    if (data.result !== "accepted") { setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
-    router.refresh();
+    // On success the button stays busy until the page changes (no second tap).
+    if (data.result !== "accepted") { setBusy(false); setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
+    // Same page with ?aceito=1: the server shows the success screen with the next step (entry Pix).
+    router.replace(`/cliente/compras/${saleId}?aceito=1`);
+    window.scrollTo({ top: 0 });
   }
-  return <form onSubmit={submit} className="capp-form">
-    <label className="capp-check"><input type="checkbox" required /> Li e concordo com o contrato</label>
-    <label htmlFor="accept-name">Seu nome completo</label>
-    <input id="accept-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" />
-    <button className="capp-button" type="submit" disabled={busy}><FileSignature size={16} /> {busy ? "Registrando…" : "Aceitar contrato"}</button>
-    {message && <p className="form-error" role="alert">{message}</p>}
+  return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
+    <label className="acc-check"><input type="checkbox" required /> <span>Li o resumo e concordo com o contrato</span></label>
+    <div className="acc-field"><label htmlFor="accept-name">Confirme seu nome completo</label>
+      <input id="accept-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" defaultValue={defaultName} /></div>
+    <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>
+    {message && <p className="acc-error" role="alert">{message}</p>}
+    <p className="acc-note">Ficam registrados a data, a hora, o endereço IP e a versão do texto aceito.</p>
   </form>;
 }

@@ -1,0 +1,75 @@
+import "./aceite.css";
+import type { ReactNode } from "react";
+import { CalendarPlus, CheckCircle2, Clock3, ReceiptText } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { PixQr } from "@/components/billing/pix-qr";
+import { PixPoll } from "./pix-poll";
+import { dayLong, money } from "./format";
+
+export type ContractFacts = {
+  saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number;
+  firstDue: string | null; lastDue: string | null; frequency: string | null; feeBps?: number; interestBps?: number;
+};
+const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** Plain-language summary of what the customer is accepting: amount, installments, due dates, late charges. */
+export function ContractBrief({ facts }: { facts: ContractFacts }) {
+  const each = Math.round(facts.totalInstallmentsCents / Math.max(1, facts.count));
+  const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
+  return <section className="acc-brief" aria-labelledby="acc-brief-title">
+    <h3 id="acc-brief-title">O que você está aceitando</h3>
+    <p className="acc-headline">
+      <strong className="sensitive-value">{facts.count}x de {money(each)}</strong>
+      <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span> no Pix, hoje.</> : "Sem entrada."}</span>
+    </p>
+    <dl className="acc-facts">
+      <div><dt>Valor da compra</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
+      {facts.entryCents > 0 && <div><dt>Entrada</dt><dd className="sensitive-value">{money(facts.entryCents)}</dd></div>}
+      <div><dt>Parcelas{facts.frequency ? ` (${facts.frequency.toLocaleLowerCase("pt-BR")})` : ""}</dt><dd><span className="sensitive-value">{money(facts.totalInstallmentsCents)}</span> em {facts.count}</dd></div>
+      {facts.firstDue && <div><dt>Primeiro vencimento</dt><dd>{dayLong(facts.firstDue)}</dd></div>}
+      {facts.lastDue && facts.count > 1 && <div><dt>Último vencimento</dt><dd>{dayLong(facts.lastDue)}</dd></div>}
+      <div><dt>Total a pagar</dt><dd className="sensitive-value">{money(facts.entryCents + facts.totalInstallmentsCents)}</dd></div>
+      {extra > 0 && <div><dt>Acréscimo do parcelamento</dt><dd className="sensitive-value">{money(extra)}</dd></div>}
+      {facts.feeBps !== undefined && <div><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
+    </dl>
+    <p className="acc-note">Você pode pagar adiantado quando quiser. O contrato completo mostra a taxa mensal e o CET (custo efetivo total).</p>
+  </section>;
+}
+
+export type AcceptNext = {
+  /** Entry still to be paid; pix is null while the store has not generated it. */
+  entry: { cents: number; pix: string | null; expiresAt?: string | null } | null;
+  firstDue: { dueOn: string; cents: number } | null;
+  carneHref: string; calendarHref?: string; reminders: ReactNode;
+  /** Re-read the page until the Pix arrives (off on the public link, where each read counts as a visit). */
+  poll: boolean;
+};
+
+/** Shown right after the acceptance: one next step open (entry Pix, then first due date), the rest compact. */
+export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, reminders, poll }: AcceptNext) {
+  return <section className="acc-done" aria-labelledby="acc-done-title" role="status">
+    <span className="acc-badge"><CheckCircle2 size={30} aria-hidden /></span>
+    <div><h2 id="acc-done-title">Contrato aceito</h2><p>Sua compra está formalizada. {entry ? "Falta só a entrada." : "Veja abaixo o que vem agora."}</p></div>
+    {entry && <div className="acc-step is-now">
+      <h3><span className="acc-num">1</span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span> por Pix</h3>
+      {entry.pix ? <div className="acc-pix">
+        <PixQr value={entry.pix} />
+        <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={`Entrada · ${money(entry.cents)}`} />
+        <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(entry.expiresAt))}.` : ""}</p>
+        <PixPoll automatic={poll} />
+      </div> : <p><Clock3 size={14} className="inline" aria-hidden /> O Pix da entrada é gerado pela loja na hora da compra. Peça à loja ou fale com a CredMaisPay no Atendimento.</p>}
+    </div>}
+    <div className={`acc-step${entry ? "" : " is-now"}`}>
+      <h3><span className="acc-num">{entry ? 2 : 1}</span>Primeiro vencimento</h3>
+      <p>{firstDue ? <><strong className="sensitive-value">{money(firstDue.cents)}</strong> em <strong>{dayLong(firstDue.dueOn)}</strong>. Avisamos antes de vencer.</> : "As datas de cada parcela estão no seu carnê."}</p>
+      <div className="acc-actions">
+        <a className={`acc-btn${entry ? "" : " is-primary"}`} href={carneHref}><ReceiptText size={18} aria-hidden /> Ver meu carnê</a>
+        {calendarHref && <a className="acc-btn" href={calendarHref}><CalendarPlus size={18} aria-hidden /> Adicionar ao calendário</a>}
+      </div>
+    </div>
+    <div className="acc-step">
+      <h3><span className="acc-num">{entry ? 3 : 2}</span>Ative os lembretes</h3>
+      {reminders}
+    </div>
+  </section>;
+}
