@@ -79,19 +79,19 @@ export async function CustomerFile({ client, customerIds, area, storeNames }: { 
 
         <section className="detail-card">
           <h2><ReceiptText size={15} className="mr-1 inline" />Compras e parcelas</h2><p>{sales.length ? "Cada compra com a situação das parcelas hoje." : "Nenhuma compra concluída."}</p>
-          {sales.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[720px]">
+          {sales.length > 0 && <div className="overflow-x-auto"><table className="data-table customer-sales-table md:min-w-[720px]">
             <thead><tr><th>Compra</th>{area === "operator" && <th>Loja</th>}<th>Valor</th><th>Parcelas</th><th>Em aberto</th><th>Situação</th><th><span className="screen-reader-only">Carnê</span></th></tr></thead>
             <tbody>{[...sales].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((sale) => {
               const own = active.filter((row) => row.sale_id === sale.id);
               const late = own.filter((row) => row.status !== "paid" && row.due_on < today);
               const app = appById.get(sale.application_id);
               return <tr key={sale.id} className={late.length ? "is-priority" : ""}>
-                <td><Link className="row-title" href={`${prefix}/solicitacoes/${sale.application_id}`}>{app?.protocol}</Link><small>{app?.sale_description || "Compra"} · {formatDay(localDay(sale.created_at))}</small></td>
-                {area === "operator" && <td>{storeNames?.get(sale.store_id) ?? "—"}</td>}
-                <td className="font-bold">{formatCents(Number(sale.sale_amount_cents))}<small>entrada {formatCents(Number(sale.entry_cents))}{Number(sale.entry_cents) > 0 ? ` · ${sale.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
-                <td>{own.filter((row) => row.status === "paid").length}/{sale.installment_count} pagas<small>total {formatCents(Number(sale.total_installments_cents))}</small></td>
-                <td>{formatCents(own.filter((row) => row.status !== "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))}{late.length > 0 && <small className="!font-bold !text-[var(--bad)]">{late.length} vencida(s)</small>}</td>
-                <td><span className={`status-pill ${sale.status === "cancelled" ? "status-declined" : late.length ? "status-pending" : own.every((row) => row.status === "paid") && own.length ? "status-approved" : "status-review"}`}>{sale.status === "cancelled" ? "Cancelada" : late.length ? "Em atraso" : own.every((row) => row.status === "paid") && own.length ? "Quitada" : "Em dia"}</span></td>
+                <td data-label="Compra"><Link className="row-title" href={`${prefix}/solicitacoes/${sale.application_id}`}>{app?.protocol}</Link><small>{app?.sale_description || "Compra"} · {formatDay(localDay(sale.created_at))}</small></td>
+                {area === "operator" && <td data-label="Loja">{storeNames?.get(sale.store_id) ?? "—"}</td>}
+                <td data-label="Valor" className="font-bold">{formatCents(Number(sale.sale_amount_cents))}<small>entrada {formatCents(Number(sale.entry_cents))}{Number(sale.entry_cents) > 0 ? ` · ${sale.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
+                <td data-label="Parcelas">{own.filter((row) => row.status === "paid").length}/{sale.installment_count} pagas<small>total {formatCents(Number(sale.total_installments_cents))}</small></td>
+                <td data-label="Em aberto">{formatCents(own.filter((row) => row.status !== "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))}{late.length > 0 && <small className="!font-bold !text-[var(--bad)]">{late.length} vencida(s)</small>}</td>
+                <td data-label="Situação"><span className={`status-pill ${sale.status === "cancelled" ? "status-declined" : late.length ? "status-pending" : own.every((row) => row.status === "paid") && own.length ? "status-approved" : "status-review"}`}>{sale.status === "cancelled" ? "Cancelada" : late.length ? "Em atraso" : own.every((row) => row.status === "paid") && own.length ? "Quitada" : "Em dia"}</span></td>
                 <td><Link className="row-subtle-link whitespace-nowrap" href={`/crediario/carnes/${sale.id}`}>Carnê</Link></td>
               </tr>;
             })}</tbody>

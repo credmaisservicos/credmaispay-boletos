@@ -241,7 +241,9 @@
   .store-shell .chip-row { gap: 8px; padding-block: 10px; scroll-padding-inline: 16px; }
   .store-shell .store-home-insights > .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .store-shell .metric-card { min-width: 0; }
-  .store-shell .metric-value { font-size: 24px; overflow-wrap: anywhere; }
+  /* Money never breaks mid-number; the size shrinks instead, and captions wrap. */
+  .store-shell .metric-value { font-size: clamp(17px, 5.4vw, 24px); white-space: nowrap; }
+  .store-shell .metric-caption { white-space: normal; }
   .store-shell .metric-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .store-shell .mobile-tabbar { inset: auto max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 2px; padding: 7px; border: 1px solid var(--line); border-radius: 25px; background: var(--surface); box-shadow: 0 8px 32px rgb(0 0 0 / 14%); }
   .store-shell .mobile-tabbar > :is(a, button) { position: relative; min-width: 0; min-height: 56px; gap: 5px; padding-inline: 2px; border-radius: 18px; color: var(--muted); font-size: 13px; font-weight: 600; }

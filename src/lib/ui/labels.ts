@@ -229,3 +229,11 @@ export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
+
+/** Where a store payout came from; one advance per sale in the current model. */
+export function payoutSourceLabel(source: string, installmentNumber?: number | null) {
+  if (source === "advance") return "Antecipação da venda";
+  if (source === "entry") return "Entrada";
+  if (source === "agreement") return "Parcela de acordo";
+  return `Parcela ${installmentNumber ?? ""}`.trim();
+}

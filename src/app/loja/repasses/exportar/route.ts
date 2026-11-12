@@ -1,7 +1,7 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
 import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
-import { PAYOUT_STATUS } from "@/lib/ui/labels";
+import { PAYOUT_STATUS, payoutSourceLabel } from "@/lib/ui/labels";
 
 const brazilDateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
       row.completed_at ? brazilDateTime.format(new Date(row.completed_at)) : "",
       row.customer_name ?? "",
       row.protocol ?? "",
-      row.source === "entry" ? "Entrada" : row.source === "agreement" ? "Parcela de acordo" : `Parcela ${row.installment_number ?? ""}`.trim(),
+      payoutSourceLabel(row.source, row.installment_number),
       money(Number(row.gross_cents)),
       money(Number(row.commission_cents)),
       money(Number(row.amount_cents)),

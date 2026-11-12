@@ -11,7 +11,8 @@ export const PAYOUT_FILTERS = {
     { key: "concluidos", label: "Concluídos", statuses: ["completed"] },
   ],
   source: [
-    { key: "todas", label: "Entrada e parcelas", source: null },
+    { key: "todas", label: "Todas as origens", source: null },
+    { key: "antecipacao", label: "Antecipações da venda", source: "advance" },
     { key: "entrada", label: "Só entradas", source: "entry" },
     { key: "parcela", label: "Só parcelas", source: "installment" },
     { key: "acordo", label: "Parcelas de acordo", source: "agreement" },

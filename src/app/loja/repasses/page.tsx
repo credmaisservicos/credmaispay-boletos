@@ -7,7 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
-import { STORE_PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
+import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, payoutSourceLabel } from "@/lib/ui/labels";
 
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string }> }) {
   const { client, storeId } = await requireStoreCan("financeiro");
@@ -55,7 +55,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   return <div className="page-content store-list-page store-payouts">
     <div className="page-heading"><div><p className="eyebrow">Financeiro</p><h1>Antecipações</h1><p>A cada venda concluída (contrato aceito e entrada paga), a CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 horas. As parcelas do cliente ficam com a CredMaisPay.</p></div></div>
-    {!storeError && !store?.payout_method && <div className="info-banner" role="status">A conta de recebimento da loja ainda não foi cadastrada pela CredMaisPay. As antecipações ficam aguardando até o cadastro.</div>}
+    {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
     <section className="payout-hero" aria-label="Resumo de todas as antecipações">
       <div className="payout-hero-main"><small><Clock3 size={14} aria-hidden /> A receber</small><strong>{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><span>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), envio em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</span></div>
       <div><small><CheckCircle2 size={14} aria-hidden /> Já antecipado</small><strong>{summaryError ? "—" : formatCents(total(["completed"]))}</strong><span>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</span></div>
@@ -90,9 +90,10 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         const sale = sales.get(payout.sale_id);
         const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
         return <li key={payout.id}>
-          <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
+          <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payoutSourceLabel(payout.source, payout.installment_number)}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
+          {payout.status === "awaiting_approval" && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           <p>Gerado em {formatDateTime(payout.created_at)}</p>
           <details><summary className="disclosure-button">Detalhes da antecipação</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
@@ -111,7 +112,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
           return <tr key={payout.id}>
             <td>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong className="block">Cliente</strong>}<small>{sale?.protocol}</small><small className="md:!hidden"><strong>{formatCents(payout.amount_cents)}</strong> · {payout.status === "failed" ? "Em revisão" : status.label}</small></td>
-            <td>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`}</td>
+            <td>{payoutSourceLabel(payout.source, payout.installment_number)}</td>
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>

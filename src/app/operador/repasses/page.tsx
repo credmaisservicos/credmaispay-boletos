@@ -6,6 +6,7 @@ import { getBankConfig } from "@/lib/bank/asaas-api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { operatorCan } from "@/lib/operator/permissions";
 import { MonthBars } from "@/components/month-bars";
+import { ModalAction } from "@/components/modal-action";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
@@ -105,8 +106,16 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <strong className="offer-amount">{formatCents(Number(row.amount_cents))}</strong>
         <span className="advance-split" role="img" aria-label={`Venda ${formatCents(Number(row.gross_cents))}: loja ${formatCents(Number(row.amount_cents))}, comissão ${formatCents(Number(row.commission_cents))}`}><i style={{ width: `${Number(row.amount_cents) / gross * 100}%` }} /><b style={{ width: `${Number(row.commission_cents) / gross * 100}%` }} /></span>
         <dl className="advance-facts"><div><dt>Venda</dt><dd>{application ? <Link className="row-subtle-link" href={`/operador/solicitacoes/${application}`}>{formatCents(Number(row.gross_cents))}</Link> : formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div><div><dt>Liberada</dt><dd>{formatDateTime(row.created_at)}</dd></div></dl>
-        {!store?.payout_method && <p className="form-error !m-0">A loja ainda não tem conta de recebimento.</p>}
-        {canFinance ? <form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="button-primary w-full" type="submit" disabled={!store?.payout_method || sandbox}>Aprovar e enviar Pix</button></form> : <small className="text-muted">O financeiro aprova</small>}
+        {!store?.payout_method && <p className="form-error !m-0">A loja ainda não tem conta de recebimento. <Link className="font-bold underline" href={`/operador/lojas/${row.store_id}?aba=config#conta`}>Cadastrar conta</Link></p>}
+        {!canFinance ? <small className="text-muted">O financeiro aprova</small> : !store?.payout_method || sandbox ? <button className="button-primary w-full" type="button" disabled>Aprovar e enviar Pix</button> : <ModalAction label="Aprovar e enviar Pix" title="Enviar antecipação por Pix" subtitle={`${store.name} · ${formatCents(Number(row.amount_cents))}`} triggerClassName="button-primary w-full">
+          <form action={approveStoreAdvance} className="decision-form">
+            <input type="hidden" name="payout_id" value={row.id} />
+            <dl className="advance-facts"><div><dt>Loja recebe</dt><dd>{formatCents(Number(row.amount_cents))}</dd></div><div><dt>Venda</dt><dd>{formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div></dl>
+            <p className="form-microcopy !m-0">O dinheiro sai da conta Asaas da CredMaisPay para a conta de recebimento cadastrada da loja. Depois de enviado, não dá para desfazer.</p>
+            <label className="cancel-confirm"><input type="checkbox" required /> Conferi a loja e o valor</label>
+            <button className="button-primary" type="submit">Enviar {formatCents(Number(row.amount_cents))}</button>
+          </form>
+        </ModalAction>}
       </li>; })}</ul>}
     </section>
 

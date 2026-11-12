@@ -16,7 +16,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
 import "./store-dashboard.css";
 
 /** True when the instant is older than `days` days. */
@@ -300,7 +300,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
           return <li key={payout.id}>
             <div><strong>{sale?.customerName ?? "Cliente"}</strong><strong className="store-dashboard-payout-value">{formatCents(payout.amount_cents)}</strong></div>
-            <small>{payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Acordo" : "Parcela"}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
+            <small>{payoutSourceLabel(payout.source)}{sale?.protocol ? ` · ${sale.protocol}` : ""}</small>
             <div><time dateTime={payout.created_at}>Gerado em {formatDateTime(payout.created_at)}</time><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão pela CredMaisPay" : status.label}</span></div>
           </li>;
         })}</ul>}

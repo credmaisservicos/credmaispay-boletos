@@ -315,7 +315,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .content-grid { grid-template-columns: 1fr; }
   .detail-panel { display: none; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .detail-main { grid-template-columns: 1fr; }
+  .detail-main { grid-template-columns: minmax(0, 1fr); }
   .form-grid-address { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -612,6 +612,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .row-title:hover { color: var(--brand); text-decoration: underline; }
 .table-link { color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .side-stack { display: grid; gap: 12px; align-content: start; min-width: 0; }
+/* Grid items default to min-width: auto; a wide table inside would stretch the column past the screen. */
+.detail-main > * { min-width: 0; }
 .side-stack > .detail-card + .detail-card { margin-top: 0; }
 .side-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 17px 18px; color: var(--muted); font-size: 12px; }
 .side-empty svg { flex: 0 0 15px; color: var(--good); }
@@ -910,7 +912,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
   .form-grid-address { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 850px) {
-  .detail-main { grid-template-columns: 1fr; }
+  .detail-main { grid-template-columns: minmax(0, 1fr); }
   .sidebar-group-label { display: none; }
   .page-content { padding: 14px 14px 30px; }
 }

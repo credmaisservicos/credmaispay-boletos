@@ -13,7 +13,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   const { client, membership } = await requireOperator();
   const canReviewSignups = operatorCan(membership.operator_role ?? "admin", "admin");
   const [{ data: stores, error }, { data: memberships }, { data: openApplications }, { data: performance }, signups, params] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, phone, email, postal_code, address_line, city, state").order("name", { ascending: true }),
+    client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, phone, email, postal_code, address_line, city, state, payout_method").order("name", { ascending: true }),
     client.from("user_memberships").select("user_id, store_id, role, active"),
     client.from("applications").select("store_id").in("status", ["submitted", "in_review", "needs_information"]).limit(2000),
     // Same database aggregation as the management panel (last 30 days; balances are current).
@@ -44,7 +44,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   // Few stores: search and filter in memory.
   const filters = [
     { key: "todas", label: "Todas", test: () => true },
-    { key: "incompleto", label: "Cadastro incompleto", test: (store: NonNullable<typeof stores>[number]) => registrationMissing(store as unknown as StoreRegistrationRow).length > 0 },
+    { key: "incompleto", label: "Cadastro incompleto", test: (store: NonNullable<typeof stores>[number]) => !store.payout_method || registrationMissing(store as unknown as StoreRegistrationRow).length > 0 },
     { key: "bloqueadas", label: "Bloqueadas", test: (store: NonNullable<typeof stores>[number]) => blockedIds.has(store.id) },
     { key: "inativas", label: "Inativas", test: (store: NonNullable<typeof stores>[number]) => !store.active },
   ];
@@ -114,7 +114,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
               return <li key={store.id} className={`store-card${!store.active ? " is-off" : blocked ? " is-blocked" : ""}`}>
                 <div className="store-card-head"><span className="store-initials">{store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
                   <div className="min-w-0"><Link className="row-title" href={`/operador/lojas/${store.id}`}>{store.name}</Link><small>{store.segment ? STORE_SEGMENTS[store.segment] ?? store.segment : "Segmento não informado"}{store.city ? ` · ${store.city}/${store.state}` : ""}</small></div></div>
-                <div className="store-card-tags">{!store.active ? <span className="status-pill status-declined">Inativa</span> : unknownBillingIds.has(store.id) ? <span className="status-pill status-review">Situação financeira indisponível</span> : blocked ? <span className="status-pill status-declined">Bloqueada: adesão em atraso</span> : <span className="status-pill status-approved">Ativa</span>}{missing > 0 && <span className="store-tag">Cadastro incompleto</span>}{openByStore.get(store.id) ? <span className="store-tag">{openByStore.get(store.id)} ficha(s) aberta(s)</span> : null}</div>
+                <div className="store-card-tags">{!store.active ? <span className="status-pill status-declined">Inativa</span> : unknownBillingIds.has(store.id) ? <span className="status-pill status-review">Situação financeira indisponível</span> : blocked ? <span className="status-pill status-declined">Bloqueada: adesão em atraso</span> : <span className="status-pill status-approved">Ativa</span>}{missing > 0 && <span className="store-tag">Cadastro incompleto</span>}{!store.payout_method && <Link className="store-tag is-warning" href={`/operador/lojas/${store.id}?aba=config#conta`}>Sem conta de recebimento</Link>}{openByStore.get(store.id) ? <span className="store-tag">{openByStore.get(store.id)} ficha(s) aberta(s)</span> : null}</div>
                 <dl className="store-card-numbers"><div><dt>Vendido 30 dias</dt><dd>{formatCents(p.sold)}</dd></div><div><dt>Carteira</dt><dd>{formatCents(p.open)}</dd></div><div><dt>Vencido</dt><dd className={p.overdue ? "is-hot" : undefined}>{formatCents(p.overdue)}</dd></div></dl>
                 <span className="store-card-risk" role="img" aria-label={`${p.open ? Math.round(p.overdue / p.open * 100) : 0}% da carteira vencida`}><i style={{ width: `${p.open ? Math.min(100, p.overdue / p.open * 100) : 0}%` }} /></span>
                 <small className="text-muted">{count.active} de {count.users} usuário(s) ativo(s)</small>

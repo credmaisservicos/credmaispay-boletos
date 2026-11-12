@@ -7,10 +7,11 @@ import { formatDateTime } from "@/lib/ui/labels";
 
 export default async function OperatorHealthPage() {
   const { client } = await requireOperator();
-  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }, { data: failures }] = await Promise.all([
+  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }, { data: failures }, { count: storesWithoutAccount }] = await Promise.all([
     client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     client.rpc("system_health"),
     client.from("system_heartbeat_failures").select("id, job, error, created_at").order("id", { ascending: false }).limit(30),
+    client.from("stores").select("id", { count: "exact", head: true }).eq("active", true).is("payout_method", null),
   ]);
   const heartbeats = ((beats ?? []) as Heartbeat[]);
   const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
@@ -19,7 +20,8 @@ export default async function OperatorHealthPage() {
   const now = Date.now();
   const problems = new Map(heartbeatProblems(heartbeats, now).map((item) => [item.job, item.problem]));
   const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
-  const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length;
+  const offsiteMissing = String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured");
+  const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length + (storesWithoutAccount ? 1 : 0) + (offsiteMissing ? 1 : 0);
   const alert = byJob.get("alerta");
 
   return <div className="page-content">
@@ -29,7 +31,7 @@ export default async function OperatorHealthPage() {
         <Link className="button-secondary" href="/operador/saude" prefetch={false}><RefreshCw size={14} /> Atualizar</Link></div></div>
     <p className="health-checked">Verificado em {formatDateTime(new Date(now).toISOString())}. Rotinas atrasadas ou com falha e filas marcadas como alerta geram e-mail; as demais são só informativas.</p>
     {(beatsError || checksError) && <ErrorNote retry>Não foi possível carregar a saúde do sistema.</ErrorNote>}
-    {String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured") && <div className="info-banner" role="status">O backup está no servidor. Falta configurar uma cópia externa para proteção em caso de perda do VPS.</div>}
+    {offsiteMissing && <div className="info-banner" role="status">O backup está no servidor. Falta configurar uma cópia externa para proteção em caso de perda do VPS.</div>}
 
     <section className="panel">
       <div className="panel-header"><div><h2>Rotinas automáticas</h2><p>Última execução e último sucesso de cada rotina</p></div><Activity size={16} className="text-muted" /></div>
@@ -50,7 +52,10 @@ export default async function OperatorHealthPage() {
 
     <section className="panel">
       <div className="panel-header"><div><h2>Filas que precisam de atenção</h2><p>Contagem atual</p></div><AlertTriangle size={16} className="text-muted" /></div>
-      <ul className="action-list">{queues.map((row) => <li key={row.check_key} className={`action-item ${row.count > 0 && row.meta?.alert ? "is-info" : "is-approved"}`}>
+      <ul className="action-list">{Boolean(storesWithoutAccount) && <li className="action-item is-info">
+        <div className="min-w-0"><strong>Lojas ativas sem conta de recebimento: {storesWithoutAccount}</strong><small>As antecipações dessas lojas ficam travadas até o cadastro da conta.</small></div>
+        <Link href="/operador/lojas?filtro=incompleto" className="button-secondary shrink-0">Abrir</Link>
+      </li>}{queues.map((row) => <li key={row.check_key} className={`action-item ${row.count > 0 && row.meta?.alert ? "is-info" : "is-approved"}`}>
         <div className="min-w-0"><strong>{row.meta?.label ?? row.check_key}: {row.count}</strong><small>{row.count > 0 ? row.meta?.action : "Nada pendente"}{row.meta && !row.meta.alert ? " · informativo" : ""}</small></div>
         {row.count > 0 && row.meta && <Link href={row.meta.href} className="button-secondary shrink-0">Abrir</Link>}
         {row.count === 0 && <CheckCircle2 size={16} className="text-muted" />}

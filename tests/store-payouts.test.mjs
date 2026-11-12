@@ -60,7 +60,7 @@ function storeExport(result, canFinance = true, blockedError = null) {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: false, error: blockedError }; } } }) },
     "@/lib/store/permissions": { storeCan: () => canFinance },
     "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
-    "@/lib/ui/labels": { PAYOUT_STATUS: { completed: { label: "Concluído" } } },
+    "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
   });
   return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };
 }
