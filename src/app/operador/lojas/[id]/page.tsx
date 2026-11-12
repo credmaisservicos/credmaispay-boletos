@@ -22,13 +22,14 @@ import { MonthBars } from "@/components/month-bars";
 import { CountUp } from "@/components/operator/count-up";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { StoreCustomers } from "./store-customers";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./ficha.css";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; pagina?: string }>;
+  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -219,7 +220,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           </section>
         </div>
       </div>}
-      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} storeId={store.id} query={(query.q ?? "").trim().slice(0, 80)} page={customerPage} /></section>}
+      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} /></section>}
       {tab === "historico" && <div className="fc-grid is-even">
         <section className="ob-card"><div className="ob-head"><div><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p></div></div>
           {(!activity || activity.length === 0) ? <p className="ob-quiet">Nenhum evento registrado.</p>

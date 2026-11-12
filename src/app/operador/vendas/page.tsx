@@ -1,4 +1,5 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import { Download, MessageCircle, Phone, Search } from "lucide-react";
 import { LineChart } from "@/components/charts";
@@ -63,9 +64,9 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
     </div>
 
     <section className="ob-card" aria-label="Lista de vendas">
-      <form method="get" className="search-form" role="search">
+      <SearchForm to="/operador/vendas" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="sales-q">Cliente, CPF ou protocolo</label>
-        <input id="sales-q" name="q" type="search" defaultValue={filters.q ?? ""} placeholder="Cliente, CPF ou protocolo" />
+        <input id="sales-q" name="q" type="search" defaultValue={searchTerm(filters).term} placeholder="Cliente, CPF ou protocolo" />
         <label className="screen-reader-only" htmlFor="sales-store">Loja</label>
         <select id="sales-store" name="loja" defaultValue={filters.loja ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
         <label className="screen-reader-only" htmlFor="sales-status">Situação</label>
@@ -74,7 +75,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
         <label className="date-field"><span>Até</span><input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
         <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
         {params.toString() && <Link className="table-link action-control" href="/operador/vendas">Limpar</Link>}
-      </form>
+      </SearchForm>
       <p className="ob-quiet">{total} venda(s) · página {page} de {pages}</p>
       {error && <ErrorNote retry>Não foi possível carregar as vendas.</ErrorNote>}
       <div className="vd-split">

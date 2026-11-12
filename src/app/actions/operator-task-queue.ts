@@ -8,9 +8,14 @@ import { requireOperator } from "@/lib/operator/context";
 import { quickTime } from "@/lib/operator/quick-times";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
 import { queueFilters, queueHref } from "@/lib/operator/task-queue.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
 
 const field = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value.trim() : ""; };
-const backTo = (form: FormData) => queueHref(queueFilters(Object.fromEntries(["filtro", "escopo", "prioridade", "q", "pagina", "protocolo_tipo", "protocolo"].map(key => [key, field(form, key)]))), queueFilters({ pagina: field(form, "pagina") }).page);
+const backTo = (form: FormData) => {
+  const params = Object.fromEntries(["filtro", "escopo", "prioridade", "q", "ref", "pagina", "protocolo_tipo", "protocolo"].map(key => [key, field(form, key)]));
+  const { term, ref } = searchTerm(params);
+  return queueHref({ ...queueFilters({ ...params, q: term }), ref }, queueFilters({ pagina: field(form, "pagina") }).page);
+};
 const versionOf = (form: FormData) => {
   const value = field(form, "version");
   return /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;

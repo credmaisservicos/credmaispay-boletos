@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/access";
-import { documentTerm, sealDocument, sealQuery, SEALED_PARAMS } from "@/lib/security/document-ref.mjs";
+import { documentTerm, sealDocument, sealedParams, sealQuery } from "@/lib/security/document-ref.mjs";
 
 const STORE_ROLES = ["store_admin", "store_staff"] as const;
 
@@ -12,7 +12,7 @@ const STORE_ROLES = ["store_admin", "store_staff"] as const;
  */
 export async function submitSearch(formData: FormData) {
   const to = formData.get("to");
-  if (typeof to !== "string" || !Object.hasOwn(SEALED_PARAMS, to)) redirect("/inicio");
+  if (typeof to !== "string" || !sealedParams(to)) redirect("/inicio");
   await requireRole(to.startsWith("/operador/") ? ["operator"] : [...STORE_ROLES]);
   const search = new URLSearchParams();
   for (const [key, value] of formData) {

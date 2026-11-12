@@ -1,5 +1,5 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -43,7 +43,7 @@ const FILTERS = [
 const AI_TAG: Record<string, string> = { approve: "IA sugere aprovar", reject: "IA sugere recusar", request_info: "IA sugere pedir informação" };
 const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
-export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string; atribuida?: string; vazia?: string }> }) {
+export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string; atribuida?: string; vazia?: string; ref?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const raw = client as unknown as SupabaseClient;
   const role = membership.operator_role ?? "admin";
@@ -53,7 +53,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const toCents = (value: string | undefined) => { const cents=value?parseMoneyCents(value):Number.NaN;return Number.isFinite(cents)?cents:null; };
   const minCents=toCents(params.min),maxCents=toCents(params.max);
   const storeFilter=params.loja&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja)?params.loja:"";
-  const rawQuery=queryText(params.q).slice(0,100);
+  const {term:rawQuery,ref}=searchTerm(params);
   const filter=FILTERS.find(item=>item.key===params.filtro)??FILTERS[0];
   const order=params.ordem&&ORDER[params.ordem]?params.ordem:"espera";
   const requestedPage=Number(params.pagina??"1");
@@ -102,7 +102,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const hrefFor = (key: string, page = 1) => {
     const search = new URLSearchParams();
     if (key !== "todos") search.set("filtro", key);
-    if (rawQuery) search.set("q", rawQuery);
+    if (ref) search.set("ref", ref); else if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
     if (params.min && minCents !== null) search.set("min", params.min);
     if (params.max && maxCents !== null) search.set("max", params.max);
@@ -113,7 +113,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     return value ? `/operador/fila?${value}` : "/operador/fila";
   };
   const currentHref = hrefFor(filter.key);
-  const currentQuery = normalizeSavedQueueFilter(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
+  // A saved filter never keeps the sealed CPF/CNPJ search: the reference expires. The other filters are saved.
+  const savable = new URLSearchParams(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
+  savable.delete("ref");
+  const currentQuery = normalizeSavedQueueFilter(savable.toString());
   const queueReturn = hrefFor(filter.key, page);
   const totalOpen = result?.total_open ?? 0, lateCount = result?.late_count ?? 0;
 
@@ -200,7 +203,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
 
       <section className="ob-card qb-board om-rise" aria-labelledby="board-title">
         <div className="ob-head"><div><h2 id="board-title">Painel de embarque</h2><p>{result?.count ?? 0} ficha(s) neste filtro · atualiza sozinho a cada 30 s</p></div><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span></div>
-        <form method="get" className="ob-search" role="search">
+        <SearchForm to="/operador/fila" className="ob-search" role="search">
           {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
           <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
           <Search size={16} aria-hidden="true" />
@@ -213,7 +216,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           <label className="filter-drawer-field" htmlFor="queue-order">Ordenar por<select id="queue-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label className="filter-drawer-check"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
           <button className="button-primary" type="submit">Aplicar filtros</button></div></details>
-        </form>
+        </SearchForm>
         <FilterChips active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: counts[item.key]??0 }))} />
         {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
         {!error && (result?.count??0) === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "Quando uma loja enviar uma ficha, ela entra aqui com o tempo de espera correndo e a loja é avisada da decisão." : "Volte para todas as abertas ou ajuste a busca."}</span>{totalOpen > 0 && <Link className="qb-btn" href={hrefFor("todos")}>Todas as abertas</Link>}</div>}

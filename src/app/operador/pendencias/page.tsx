@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireOperator } from "@/lib/operator/context";
 import { queueFilters, queueHref, queueProtocol, taskProtocolHref } from "@/lib/operator/task-queue.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { saveQueueTask, completeQueueTask, completeQueueTasks, claimQueueTask, moveQueueTask, deleteQueueTask, addQueueComment } from "@/app/actions/operator-task-queue";
 import { quickTime, type QuickTime } from "@/lib/operator/quick-times";
 import { QueueDnd } from "./queue-dnd";
@@ -47,12 +49,12 @@ function TaskFields({ task, operators, prefix, protocol={type:'',id:''}, templat
 
 export default async function OperatorTaskQueuePage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, user } = await requireOperator();
-  const params = await searchParams, filters = queueFilters(params), protocol = queueProtocol(params);
+  const params = await searchParams, { term, ref } = searchTerm(params), filters = { ...queueFilters({ ...params, q: term }), ref }, protocol = queueProtocol(params);
   const invalidProtocol=Boolean(params.protocolo||params.protocolo_tipo)&&!protocol.id;
   const args={p_page:filters.page,p_query:filters.query,p_status:filters.status,p_priority:filters.priority,p_scope:filters.scope};
   const { data, error } = invalidProtocol ? {data:null,error:{code:"22023"}} : protocol.id ? await client.rpc("operator_task_queue_case",{...args,p_protocol_type:protocol.type,p_protocol_id:protocol.id}) : await client.rpc("operator_task_queue",args);
   const result = data && Array.isArray(data.items) && Array.isArray(data.operators) ? data as Queue : null;
-  const fields = { filtro: filters.status, prioridade: filters.priority, escopo: filters.scope, q: filters.query, pagina: String(filters.page), protocolo_tipo: protocol.type, protocolo: protocol.id };
+  const fields = { filtro: filters.status, prioridade: filters.priority, escopo: filters.scope, q: ref ? "" : filters.query, ref, pagina: String(filters.page), protocolo_tipo: protocol.type, protocolo: protocol.id };
   const hidden = <>{Object.entries(fields).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}</>;
   const untyped = client as unknown as SupabaseClient;
   const operatorName = new Map((result?.operators ?? []).map(operator => [operator.id, operator.name]));
@@ -126,11 +128,11 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
       </section>
       {result && <section className="ob-card ob-dark queue-new" id="nova-tarefa" aria-labelledby="queue-new-title"><h2 className="ob-dark-title" id="queue-new-title">Nova tarefa</h2><p className="ob-quiet">Defina o que precisa ser feito, o prazo, a prioridade e quem cuida. O responsável é avisado na caixa de entrada no horário.</p><nav className="queue-templates" aria-label="Modelos de tarefa">{Object.entries(templates).map(([key, model]) => <Link key={key} href={`${queueHref(filters)}&modelo=${key}#nova-tarefa`} aria-current={key === modelKey ? "true" : undefined}>{model.label}</Link>)}</nav><form key={modelKey || "blank"} action={saveQueueTask} className="grid gap-3">{hidden}<TaskFields operators={result.operators} prefix="new-task" protocol={protocol} template={template} /><PendingSubmit className="ob-white-btn" pendingLabel="Salvando…">Criar tarefa</PendingSubmit></form></section>}
       <section className="ob-card queue-filters-card" aria-labelledby="queue-filters-title"><h2 id="queue-filters-title">Filtrar</h2>
-        <form method="get" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
+        <SearchForm to="/operador/pendencias" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
           <div className="form-field"><label htmlFor="queue-state">Prazo e situação</label><select id="queue-state" name="filtro" defaultValue={filters.status}><option value="open">Em aberto</option><option value="overdue">Atrasadas</option><option value="today">Para hoje</option><option value="upcoming">A partir de amanhã</option><option value="done">Concluídas</option></select></div>
           <div className="form-field"><label htmlFor="queue-priority">Prioridade</label><select id="queue-priority" name="prioridade" defaultValue={filters.priority}><option value="">Todas</option>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
           <div className="form-field queue-participation"><label htmlFor="queue-scope">Participação</label><select id="queue-scope" name="escopo" defaultValue={filters.scope}><option value="responsible">Sou responsável</option><option value="created">Criadas por mim</option><option value="participating">Todas em que participo</option></select></div><div className="form-field"><label htmlFor="queue-protocol-type">Tipo de protocolo</label><select id="queue-protocol-type" name="protocolo_tipo" defaultValue={protocol.type}><option value="">Todos</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></div><div className="form-field"><label htmlFor="queue-protocol">Código do protocolo</label><input id="queue-protocol" name="protocolo" defaultValue={protocol.id} maxLength={36}/></div><button type="submit" className="ob-btn is-dark">Filtrar</button>
-        </form>
+        </SearchForm>
       </section>
     </div>
   </div>;

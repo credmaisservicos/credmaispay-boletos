@@ -17,4 +17,8 @@ test('queue pagination preserves only allowed filters and safely encodes search'
   assert.equal(url.searchParams.get('pagina'), '3');
   assert.equal(url.searchParams.get('filtro'), 'done');
   assert.equal(url.searchParams.has('salvo'), false);
+  // A sealed CPF/CNPJ search travels as ref, never as q.
+  const sealed = new URL(queueHref({ ...filters, query: '52998224725', ref: 'sealed-token' }), 'https://example.invalid');
+  assert.equal(sealed.searchParams.get('ref'), 'sealed-token');
+  assert.equal(sealed.searchParams.has('q'), false);
 });

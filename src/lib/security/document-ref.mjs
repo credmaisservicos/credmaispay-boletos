@@ -53,14 +53,34 @@ export function openDocument(token, { now = Date.now(), secret = process.env.SUP
 export const cpfHref = (cpf, suffix = "") => `/operador/cpf/r/${sealDocument(String(cpf ?? "").replace(/\D/g, "")) ?? "invalido"}${suffix}`;
 
 /**
- * A search term that is a full CPF (11 digits) or CNPJ (14 digits), punctuation allowed: its digits. Anything else
- * (names, protocols, partial numbers) is null and may travel as plain text.
+ * Alphanumeric CNPJ (Receita, July 2026): 12 letters or digits plus 2 check digits, each character worth its ASCII
+ * code minus 48. Same rule as isValidCnpj in src/lib/validation/cnpj.ts (kept here so this file runs in plain Node).
+ * @param {string} cnpj upper case, no punctuation
+ */
+function alphanumericCnpj(cnpj) {
+  if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(cnpj)) return false;
+  const check = (length) => {
+    const sum = [...cnpj.slice(0, length)].reduce((total, char, index) => total + (char.charCodeAt(0) - 48) * (((length - 1 - index) % 8) + 2), 0);
+    return sum % 11 < 2 ? 0 : 11 - (sum % 11);
+  };
+  return check(12) === Number(cnpj[12]) && check(13) === Number(cnpj[13]);
+}
+
+/**
+ * A search term that is a full CPF (11 digits) or CNPJ (14 digits, or the alphanumeric CNPJ with valid check digits),
+ * punctuation allowed: its digits (letters upper case). Anything else (names, protocols, partial numbers) is null and
+ * may travel as plain text.
  * @param {unknown} value
  * @returns {string | null}
  */
 export function documentTerm(value) {
   const text = typeof value === "string" ? value.trim() : "";
-  if (!/^[\d.\-/\s]+$/.test(text)) return null;
+  if (!/^[\dA-Za-z.\-/\s]+$/.test(text)) return null;
+  if (/[A-Za-z]/.test(text)) {
+    // Letters: only a valid alphanumeric CNPJ counts, so names and protocols keep travelling as text.
+    const cnpj = text.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    return alphanumericCnpj(cnpj) ? cnpj : null;
+  }
   const digits = text.replace(/\D/g, "");
   return digits.length === 11 || digits.length === 14 ? digits : null;
 }
@@ -73,10 +93,29 @@ export const SEALED_PARAMS = {
   "/operador/clientes": { q: "ref", ver: "ver" },
   "/operador/consultas": { documento: "ref" },
   "/operador/lgpd": { cpf: "ref" },
+  "/operador/fila": { q: "ref" },
+  "/operador/solicitacoes": { q: "ref" },
+  "/operador/vendas": { q: "ref" },
+  "/operador/pre-aprovados": { q: "ref" },
+  "/operador/pendencias": { q: "ref" },
   "/loja/busca": { q: "ref" },
   "/loja/clientes": { q: "ref" },
   "/loja/consultas": { documento: "ref" },
+  "/loja/solicitacoes": { q: "ref" },
+  "/loja/fichas": { q: "ref" },
 };
+
+const OPERATOR_STORE_PAGE = /^\/operador\/lojas\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Sealing rules of a search page (SEALED_PARAMS, or a store file of the operator), null for any other path.
+ * @param {string} pathname
+ * @returns {Record<string, string> | null}
+ */
+export function sealedParams(pathname) {
+  if (Object.hasOwn(SEALED_PARAMS, pathname)) return SEALED_PARAMS[/** @type {keyof typeof SEALED_PARAMS} */ (pathname)];
+  return OPERATOR_STORE_PAGE.test(pathname) ? { q: "ref" } : null;
+}
 
 /**
  * Query of `pathname` with every full CPF/CNPJ moved into a sealed reference; null when nothing had to change.
@@ -85,7 +124,7 @@ export const SEALED_PARAMS = {
  * @returns {string | null}
  */
 export function sealQuery(pathname, search) {
-  const rules = SEALED_PARAMS[/** @type {keyof typeof SEALED_PARAMS} */ (pathname)];
+  const rules = sealedParams(pathname);
   if (!rules) return null;
   const next = new URLSearchParams(search);
   let changed = false;

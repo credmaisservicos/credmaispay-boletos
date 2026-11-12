@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as documentRef from '../src/lib/security/document-ref.mjs';
 
 function load(file, imports = {}) {
   const module = { exports: {} };
@@ -28,7 +29,7 @@ function route(role, rows, asked) {
     '@/lib/operator/permissions': load('../src/lib/operator/permissions.ts'),
     '@/lib/queries/applications': { loadApplicationRows: async (_client, options) => { asked.push(options); return { rows, customers: new Map([['c1', '=HYPERLINK("x")']]), customerCpfs: new Map([['c1', '12345678909']]), stores: new Map([['s1', 'Loja A']]), error: null }; } },
     '@/lib/queries/batch': { selectByIds: async (_client, table) => ({ data: table === 'application_assignments' ? [{ application_id: 'a1', user_id: 'u1' }] : [{ user_id: 'u1', display_name: '+Ana' }], error: null }) },
-    '@/lib/ui/search-params.mjs': { queryText: (value) => typeof value === 'string' ? value.trim().slice(0, 100) : '' },
+    '@/lib/security/document-ref.mjs': documentRef,
     '@/lib/ui/labels': { APPLICATION_STATUS_LABELS: { submitted: 'Enviada' }, formatCpf: (value) => value },
   }).GET;
 }

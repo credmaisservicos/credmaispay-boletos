@@ -1,4 +1,5 @@
 import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ErrorNote } from "@/components/ui";
@@ -9,8 +10,9 @@ import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 const PAGE = 25;
 type Customer = { id: string; full_name: string; cpf: string; phone: string | null; city: string | null; state: string | null; created_at: string; archived_at: string | null };
 
-/** Customers registered by one store, with purchases and balances counted only for this store's sales. */
-export async function StoreCustomers({ client, storeId, query, page }: { client: SupabaseClient; storeId: string; query: string; page: number }) {
+/** Customers registered by one store, with purchases and balances counted only for this store's sales. `search`: typed text or the opened sealed CPF/CNPJ (`ref`). */
+export async function StoreCustomers({ client, storeId, search, page }: { client: SupabaseClient; storeId: string; search: { term: string; ref: string }; page: number }) {
+  const query = search.term;
   const digits = query.replace(/\D/g, "");
   const name = query.replace(/[%_\\,()]/g, "").trim();
   let request = client.from("customers").select("id, full_name, cpf, phone, city, state, created_at, archived_at", { count: "exact" }).eq("store_id", storeId);
@@ -38,12 +40,12 @@ export async function StoreCustomers({ client, storeId, query, page }: { client:
   }
 
   return <section aria-label="Clientes da loja">
-    <form method="get" className="search-form mb-3" role="search">
+    <SearchForm to={`/operador/lojas/${storeId}`} className="search-form mb-3" role="search">
       <input type="hidden" name="aba" value="clientes" />
       <label className="sr-only" htmlFor="store-customer-search">Nome ou CPF</label>
       <input id="store-customer-search" name="q" type="search" defaultValue={query} maxLength={80} placeholder="Nome ou CPF" />
       <button type="submit" className="button-secondary">Buscar</button>
-    </form>
+    </SearchForm>
     <p className="form-microcopy mb-2">{count ?? 0} cliente(s) cadastrados por esta loja. Compras e saldos contam só as vendas desta loja.</p>
     {error && <ErrorNote retry>Não foi possível carregar os clientes desta loja.</ErrorNote>}
     {!error && customers.length === 0 && <p className="empty-state">{query ? "Nenhum cliente encontrado com essa busca." : "Esta loja ainda não cadastrou clientes."}</p>}
@@ -57,6 +59,6 @@ export async function StoreCustomers({ client, storeId, query, page }: { client:
         <td data-label="Cliente desde">{formatDay(customer.created_at.slice(0, 10))}</td>
       </tr>; })}</tbody>
     </table></div>}
-    <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={(next) => `/operador/lojas/${storeId}?${new URLSearchParams({ aba: "clientes", ...(query ? { q: query } : {}), pagina: String(next) })}`} label="Páginas de clientes da loja" />
+    <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={(next) => `/operador/lojas/${storeId}?${new URLSearchParams({ aba: "clientes", ...(search.ref ? { ref: search.ref } : query ? { q: query } : {}), pagina: String(next) })}`} label="Páginas de clientes da loja" />
   </section>;
 }

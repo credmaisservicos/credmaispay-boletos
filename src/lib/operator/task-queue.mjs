@@ -22,9 +22,10 @@ export function queueFilters(params = {}) {
   };
 }
 
+/** `filters.ref`: sealed CPF/CNPJ search, already opened by the server (document-ref.mjs); it replaces `q`. */
 export function queueHref(filters, page = 1) {
   const search = new URLSearchParams({ filtro: filters.status, escopo: filters.scope });
-  if (filters.query) search.set('q', filters.query);
+  if (filters.ref) search.set('ref', filters.ref); else if (filters.query) search.set('q', filters.query);
   if (filters.priority) search.set('prioridade', filters.priority);
   if (filters.protocolId) { search.set('protocolo_tipo',filters.protocolType); search.set('protocolo',filters.protocolId); }
   if (page > 1) search.set('pagina', String(page));

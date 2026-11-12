@@ -4,6 +4,7 @@ import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { storeCan } from "@/lib/store/permissions";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
 import { APPLICATION_STATUS_LABELS, formatCpf, todayInBrazil } from "@/lib/ui/labels";
 
 /** Status groups of the page's chips (same `status` param), so the file matches what is on screen. */
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   const storeId = context?.membership?.store_id;
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender")) return new Response("Acesso negado.", { status: 403 });
   const params = new URL(request.url).searchParams;
-  const rawQuery = (params.get("q") ?? "").trim().slice(0, 100);
+  const { term: rawQuery } = searchTerm(Object.fromEntries(params));
   const q = rawQuery.toLocaleLowerCase("pt-BR"), digits = q.replace(/\D/g, "");
   const requestedStatus = params.get("filtro") ?? "todas";
   const statusKey = requestedStatus in GROUP_STATUSES || APPLICATION_STATUS_LABELS[requestedStatus] ? requestedStatus : "todas";

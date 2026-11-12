@@ -60,8 +60,8 @@ export async function proxy(request: NextRequest) {
   // before any page renders (a redirect from a streamed page would only be a meta refresh).
   const sealed = claims?.claims && isSafeMethod(request.method) ? sealQuery(request.nextUrl.pathname, request.nextUrl.searchParams) : null;
   if (sealed !== null) {
-    // Relative Location: behind the reverse proxy request.url carries the container address.
-    const moved = new NextResponse(null, { status: 307, headers: { Location: `${request.nextUrl.pathname}?${sealed}` } });
+    // Absolute Location on the public host (a relative one throws "Invalid URL"; request.url carries the container address).
+    const moved = NextResponse.redirect(new URL(`${request.nextUrl.pathname}?${sealed}`, proxyPublicOrigin(request)), 307);
     response.cookies.getAll().forEach((cookie) => moved.cookies.set(cookie));
     return clearDemoCookies(moved, clearDemoSessionCookies);
   }
@@ -76,6 +76,16 @@ export async function proxy(request: NextRequest) {
 
 function isSafeMethod(method: string) {
   return ["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
+}
+
+/** Same rule as publicOrigin() (src/lib/public-origin.ts, server-only): configured panel host, else APP_URL. */
+function proxyPublicOrigin(request: NextRequest) {
+  const allowed = [process.env.STORE_HOST, process.env.ADMIN_HOST].filter((host): host is string => Boolean(host));
+  const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  if (allowed.includes(forwarded)) return `https://${forwarded}`;
+  if (allowed.length) return `https://${allowed[0]}`;
+  if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
+  return request.nextUrl.origin;
 }
 
 function refreshDemoCookies(response: NextResponse, role: string | null) {

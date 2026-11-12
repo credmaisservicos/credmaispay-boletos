@@ -41,7 +41,7 @@ try {
     check("visão geral traz as compras", overview && Array.isArray(overview.purchases) && overview.purchases.length > 0);
     check("pedido com assunto inválido recusado", (await call(ANON, "customer_create_request", { p_token: token, p_kind: "invalido", p_sale_id: null, p_message: "teste" })).data === "invalid");
     const cookie = `cmp_cliente=${token}`;
-    for (const [path, text] of [["/cliente/inicio", "Total em aberto"], ["/cliente/compras", "Compras"], ["/cliente/pagamentos", "Total pago"], ["/cliente/atendimento", "Novo pedido"]]) {
+    for (const [path, text] of [["/cliente/inicio", "Resumo do mês"], ["/cliente/compras", "Compras"], ["/cliente/pagamentos", "Total pago"], ["/cliente/atendimento", "Novo pedido"]]) {
       const r = await fetch(`${STORE}${path}`, { headers: { cookie }, redirect: "manual" });
       const body = r.status === 200 ? await r.text() : "";
       check(`${path} com sessão`, r.status === 200 && body.includes(text), `HTTP ${r.status}`);

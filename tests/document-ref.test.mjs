@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cpfHref, documentTerm, openDocument, sealDocument, sealQuery, searchTerm } from "../src/lib/security/document-ref.mjs";
+import { cpfHref, documentTerm, openDocument, sealDocument, sealedParams, sealQuery, searchTerm } from "../src/lib/security/document-ref.mjs";
+import { isValidCnpj } from "../src/lib/validation/cnpj.ts";
 
 const secret = "test-secret", now = Date.parse("2026-11-12T12:00:00Z");
 
@@ -57,6 +58,32 @@ test("a search query moves the document into a sealed reference and keeps the ot
   assert.equal(openDocument(new URLSearchParams(sealQuery("/operador/lgpd", "cpf=52998224725&filtro=todos")).get("ref")), "52998224725");
   assert.equal(openDocument(new URLSearchParams(sealQuery("/operador/clientes", "ver=52998224725")).get("ver")), "52998224725");
   assert.equal(sealQuery("/operador/atendimentos", "q=Joana"), null);
-  assert.equal(sealQuery("/operador/fila", "q=52998224725"), null);
+  assert.equal(sealQuery("/operador/caixa", "q=52998224725"), null);
   assert.deepEqual(searchTerm({ q: " Joana ", ref: "forged" }), { term: "Joana", ref: "" });
+});
+
+test("the alphanumeric CNPJ counts as a document only with valid check digits", () => {
+  assert.equal(documentTerm("12.ABC.345/01DE-35"), "12ABC34501DE35");
+  assert.equal(documentTerm(" 12abc34501de35 "), "12ABC34501DE35");
+  for (const text of ["12ABC34501DE36", "12ABC34501DE3", "12ABC34501DEAB", "ABCDEFGHIJKL12", "Joana Silva 12", "CMP-2026-0001"]) assert.equal(documentTerm(text), null);
+  // Same rule as the form validator, on every check digit pair of one base.
+  for (let check = 0; check < 100; check++) {
+    const cnpj = `12ABC34501DE${String(check).padStart(2, "0")}`;
+    assert.equal(documentTerm(cnpj) !== null, isValidCnpj(cnpj), cnpj);
+  }
+  const token = sealDocument("12ABC34501DE35", { secret, now });
+  assert.equal(openDocument(token, { secret, now }), "12ABC34501DE35");
+  const sealed = new URLSearchParams(sealQuery("/loja/fichas", "q=12.ABC.345%2F01DE-35"));
+  assert.ok(!sealed.has("q"));
+  assert.equal(openDocument(sealed.get("ref")), "12ABC34501DE35");
+});
+
+test("the remaining search pages and the operator store file seal a typed document", () => {
+  for (const path of ["/operador/fila", "/operador/solicitacoes", "/operador/vendas", "/operador/pre-aprovados", "/operador/pendencias", "/loja/solicitacoes", "/loja/fichas", "/operador/lojas/11111111-1111-4111-8111-111111111111"]) {
+    const sealed = new URLSearchParams(sealQuery(path, "q=529.982.247-25&filtro=x"));
+    assert.equal(openDocument(sealed.get("ref")), "52998224725", path);
+    assert.equal(sealed.get("filtro"), "x", path);
+    assert.ok(!sealed.has("q"), path);
+  }
+  for (const path of ["/operador/lojas/nova", "/operador/lojas/11111111-1111-4111-8111-111111111111/cadastro", "/operador/lojas"]) assert.equal(sealedParams(path), null, path);
 });

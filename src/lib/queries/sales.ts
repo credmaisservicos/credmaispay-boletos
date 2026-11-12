@@ -1,9 +1,9 @@
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectByIds } from "@/lib/queries/batch";
 
-export type SaleFilters = { loja?: string; filtro?: string; de?: string; ate?: string; q?: string; pagina?: string };
+export type SaleFilters = { loja?: string; filtro?: string; de?: string; ate?: string; q?: string; ref?: string; pagina?: string };
 export type SaleRow = {
   id: string; store_id: string; application_id: string; status: string; sale_amount_cents: number; entry_cents: number;
   installment_count: number; total_installments_cents: number; entry_status: string; created_at: string;
@@ -21,7 +21,8 @@ export async function loadSales(client: SupabaseClient, filters: SaleFilters, to
   if (filters.filtro === "active" || filters.filtro === "cancelled") query = query.eq("status", filters.filtro);
   if (filters.de && DAY.test(filters.de)) query = query.gte("created_at", `${filters.de}T00:00:00-03:00`);
   if (filters.ate && DAY.test(filters.ate)) query = query.lte("created_at", `${filters.ate}T23:59:59-03:00`);
-  const q = queryText(filters.q).replace(/[%_,()]/g, " ").slice(0, 100);
+  // A sealed `ref` (CPF/CNPJ typed in the search) wins over the plain `q`.
+  const q = searchTerm(filters).term.replace(/[%_,()]/g, " ").slice(0, 100);
   if (q.length >= 2) {
     const digits = q.replace(/\D/g, "");
     const [{ data: customers }, { data: apps }] = await Promise.all([

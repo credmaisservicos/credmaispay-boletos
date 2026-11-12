@@ -3,6 +3,8 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { storeCan } from "@/lib/store/permissions";
 import { searchTerm } from "@/lib/queries/applications";
+import { searchTerm as sealedSearch } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { ActionMenu } from "@/components/action-menu";
 import Link from "next/link";
 import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
@@ -31,13 +33,13 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string }> }) {
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
   const filters = [{ key: "abertas", label: "Para atender" }, { key: "novas", label: "Somente novas" }, { key: "atendimento", label: "Em atendimento" }, { key: "todas", label: "Todas" }, { key: "descartadas", label: "Descartadas" }];
   const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : "abertas";
-  const rawQuery = queryText(params.q), term = searchTerm(rawQuery);
+  const { term: rawQuery, ref } = sealedSearch(params), term = searchTerm(rawQuery);
   const source = queryText(params.origem);
   const order = params.ordem === "antigas" ? "antigas" : "recentes";
   const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);
@@ -71,12 +73,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const rows = (data ?? []) as PreApplication[];
   const link = (extra: Record<string, string>) => {
     const query = new URLSearchParams();
-    for (const [key, value] of Object.entries({ filtro: filter, q: rawQuery, origem: source, ordem: order === "antigas" ? order : "", de: from, ate: to, ...extra })) if (value) query.set(key, value);
+    for (const [key, value] of Object.entries({ filtro: filter, ...(ref ? { ref } : { q: rawQuery }), origem: source, ordem: order === "antigas" ? order : "", de: from, ate: to, ...extra })) if (value) query.set(key, value);
     return `/loja/fichas?${query}`;
   };
   const pageLink = (n: number) => link({ pagina: String(n) });
   const activeFilters = [
-    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
+    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "", ref: "" }) }] : []),
     ...(filter !== "abertas" ? [{ label: filters.find((item) => item.key === filter)!.label, href: link({ filtro: "abertas" }) }] : []),
     ...(source ? [{ label: `Origem: ${sourceLabel(source)}`, href: link({ origem: "" }) }] : []),
     ...(from ? [{ label: `Desde ${from}`, href: link({ de: "" }) }] : []),
@@ -126,7 +128,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     <div className="lv-duo">
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
-      <form method="get" className="search-form" role="search">
+      <SearchForm to="/loja/fichas" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="forms-search">Buscar ficha<input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone…" /></label>
         <label className="store-filter-field" htmlFor="forms-status">Situação<select id="forms-status" name="filtro" defaultValue={filter}>{filters.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
@@ -137,7 +139,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           <label className="store-filter-field" htmlFor="forms-order">Ordenação<select id="forms-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas primeiro</option></select></label>
           <button className="button-secondary" type="submit">Aplicar filtros</button>
         </div></details>
-      </form>
+      </SearchForm>
       <nav className="ob-chips" aria-label="Situação das fichas">{filters.map((item) => <Link key={item.key} className="ob-chip" href={link({ filtro: item.key, pagina: "" })} aria-current={filter === item.key ? "true" : undefined}>{item.label}</Link>)}</nav>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/fichas" />
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}

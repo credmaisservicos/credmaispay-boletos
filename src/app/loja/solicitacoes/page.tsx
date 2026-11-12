@@ -1,4 +1,5 @@
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
@@ -45,11 +46,11 @@ function waitedFor(iso: string) {
 /** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
 const CHIPS = ["todas", "acao", "andamento", "vendidas"];
 
-export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string }> }) {
+export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
-  const rawQuery = queryText(params.q);
+  const { term: rawQuery, ref } = searchTerm(params);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
   const group = GROUPS.find((item) => item.key === params.filtro)
@@ -114,10 +115,11 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const rows = allRows.slice((page - 1) * PAGE, page * PAGE);
   const { entryByApp, contractOf } = contractDetails ?? await loadSaleDetails(rows);
   const daysLeft = (id: string) => { const until = validUntil.get(id); return until ? Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null; };
-  const hrefFor = (key: string, withQuery = true) => {
+  // withRef false: saved filters never keep the sealed CPF/CNPJ search (the reference expires).
+  const hrefFor = (key: string, withQuery = true, withRef = true) => {
     const search = new URLSearchParams();
     if (key !== "todas") search.set("filtro", key);
-    if (rawQuery && withQuery) search.set("q", rawQuery);
+    if (withQuery && ref) { if (withRef) search.set("ref", ref); } else if (rawQuery && withQuery) search.set("q", rawQuery);
     if (withQuery) for (const [key, value] of [["de", from], ["ate", to], ["min", params.min ?? ""], ["max", params.max ?? ""], ["quem", params.quem ?? ""], ["ordem", order === "recentes" ? "" : order], ["loja", atStore ? "1" : ""]] as const) if (value) search.set(key, value);
     const value = search.toString();
     return value ? `/loja/solicitacoes?${value}` : "/loja/solicitacoes";
@@ -136,7 +138,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   ];
 
   const activeFilters = [
-    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: linkWith({ q: "" }) }] : []),
+    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: linkWith({ q: "", ref: "" }) }] : []),
     ...(group.key !== "todas" ? [{ label: `Situação: ${group.label}`, href: linkWith({ status: "" }) }] : []),
     ...(from ? [{ label: `Desde ${from}`, href: linkWith({ de: "" }) }] : []),
     ...(to ? [{ label: `Até ${to}`, href: linkWith({ ate: "" }) }] : []),
@@ -186,7 +188,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     </nav>
     <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>
     <section className="panel">
-      <form method="get" className="search-form" role="search">
+      <SearchForm to="/loja/solicitacoes" className="search-form" role="search">
         <label className="store-filter-field" htmlFor="store-search">Buscar solicitação<input id="store-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
         {atStore && <input type="hidden" name="loja" value="1" />}
         <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
@@ -203,10 +205,10 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
             <button className="button-secondary" type="submit">Aplicar filtros</button>
           </div>
         </details>
-      </form>
+      </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/solicitacoes" />
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
-      <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
+      <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key, true, false).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
       <FilterChips active={group.key} items={GROUPS.filter((item) => CHIPS.includes(item.key)).map((item) => ({
         key: item.key, label: item.label, href: hrefFor(item.key),

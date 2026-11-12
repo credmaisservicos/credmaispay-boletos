@@ -1,5 +1,5 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals";
@@ -28,11 +28,11 @@ const WHATSAPP = "Olá, {nome}! Aqui é da CredMaisPay. Você tem crédito pré-
 const clock = () => Date.now();
 
 /** Pre-approved offers per CPF. An offer shown to stores and customers; every purchase still goes to human analysis. */
-export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string }> }) {
+export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const q = queryText(params.q, 80);
+  const { term: q, ref } = searchTerm(params, "q", 80);
   const filter: Filter = typeof params.filtro === "string" && Object.hasOwn(FILTERS, params.filtro) ? params.filtro as Filter : "active";
   const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
   const withSuggestions = params.sugeridos === "1" && canCredit;
@@ -46,7 +46,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   const today = todayInBrazil();
   const href = (next: { filtro?: Filter; pagina?: number; sugeridos?: boolean }) => {
     const search = new URLSearchParams();
-    if (q) search.set("q", q);
+    if (ref) search.set("ref", ref); else if (q) search.set("q", q);
     const target = next.filtro ?? filter;
     if (target !== "active") search.set("filtro", target);
     if (next.pagina && next.pagina > 1) search.set("pagina", String(next.pagina));
@@ -122,12 +122,12 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   return <div className="page-content ob-page pa-page">
     <header className="ob-hello">
       <div><p>Crédito liberado para a próxima compra. Nada é aprovado sozinho: cada compra passa pela análise.</p><h1>Crédito pré-aprovado</h1></div>
-      <form method="get" className="ob-search" role="search">
+      <SearchForm to="/operador/pre-aprovados" className="ob-search" role="search">
         {filter !== "active" && <input type="hidden" name="filtro" value={filter} />}
         <label className="screen-reader-only" htmlFor="preapproval-search">Buscar por nome ou CPF</label>
         <input id="preapproval-search" name="q" defaultValue={q} placeholder="Nome ou CPF" />
         <button className="ob-btn is-dark" type="submit">Buscar</button>
-      </form>
+      </SearchForm>
     </header>
     {params.preaprovado && <div className="info-banner" role="status">{({ revogado: "Pré-aprovação revogada.", prorrogado: "Validade prorrogada em 30 dias.", editado: "Pré-aprovação atualizada." } as Record<string, string>)[params.preaprovado] ?? "Pré-aprovação concedida."}{params.n && /^\d+$/.test(params.n) ? ` (${params.n})` : ""}</div>}
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? MESSAGES.preaprovado}</div>}

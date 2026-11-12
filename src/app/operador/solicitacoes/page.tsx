@@ -1,4 +1,5 @@
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import { Search, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -21,11 +22,11 @@ const clock = () => Date.now();
 const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) : 0;
 
-export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string; salvo?: string; removido?: string }> }) {
+export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string; salvo?: string; removido?: string; ref?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const params = await searchParams;
-  const rawQuery = queryText(params.q);
+  const { term: rawQuery, ref } = searchTerm(params);
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : undefined;
   const compare = params.comparar === "1", byStore = params.taxa === "1";
 
@@ -35,11 +36,11 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const pageSize = 50;
   const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const hrefFor = (next: { key?: string; pagina?: number; comparar?: boolean; taxa?: boolean }) => {
+  const hrefFor = (next: { key?: string; pagina?: number; comparar?: boolean; taxa?: boolean; ref?: false }) => {
     const search = new URLSearchParams();
     const key = next.key ?? group.key;
     if (key !== "todas") search.set("filtro", key);
-    if (rawQuery) search.set("q", rawQuery);
+    if (ref && next.ref !== false) search.set("ref", ref); else if (rawQuery && !ref) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
     if ((next.comparar ?? compare)) search.set("comparar", "1");
     if ((next.taxa ?? byStore)) search.set("taxa", "1");
@@ -47,8 +48,10 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     const value = search.toString();
     return value ? `/operador/solicitacoes?${value}` : "/operador/solicitacoes";
   };
-  const currentQuery = normalizeSavedRequestsView(hrefFor({}).split("?")[1] ?? "");
-  const exportHref = `/operador/solicitacoes/exportar${currentQuery ? `?${currentQuery}` : ""}`;
+  // A saved view never keeps the sealed CPF/CNPJ search (the reference expires); the export does.
+  const currentQuery = normalizeSavedRequestsView(hrefFor({ ref: false }).split("?")[1] ?? "");
+  const exportQuery = hrefFor({}).split("?")[1] ?? "";
+  const exportHref = `/operador/solicitacoes/exportar${exportQuery ? `?${exportQuery}` : ""}`;
   const storeName = storeFilter ? result.stores.get(storeFilter) : undefined;
 
   // Funnel (30 days) and heat map (90 days) come from the loaded requests; contracts are counted in the database.
@@ -127,14 +130,14 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     <section className="ob-card sl-list" aria-labelledby="sl-title">
       <div className="ob-head"><div><h2 id="sl-title">Lista</h2><p>Até 3.000 mais recentes · clique numa linha para a prévia</p></div><span className="ob-chip">{filtered.length}</span></div>
       <div className="sl-filters">
-        <form method="get" className="ob-search" role="search">
+        <SearchForm to="/operador/solicitacoes" className="ob-search" role="search">
           {group.key !== "todas" && <input type="hidden" name="filtro" value={group.key} />}
           {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
           {compare && <input type="hidden" name="comparar" value="1" />}{byStore && <input type="hidden" name="taxa" value="1" />}
           <Search size={15} aria-hidden="true" /><label className="screen-reader-only" htmlFor="operator-search">Buscar cliente, CPF, protocolo ou loja</label>
           <input id="operator-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, CPF, protocolo ou loja" />
           <button className="ob-btn is-dark" type="submit">Buscar</button>
-        </form>
+        </SearchForm>
         <nav className="ob-chips" aria-label="Filtros">{GROUPS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "true" : undefined}>{item.label} · {item.statuses ? matches.filter((row) => item.statuses!.includes(row.status)).length : matches.length}</Link>)}</nav>
         <div className="sl-views" aria-label="Visões salvas">
           {savedViewsError ? <p className="form-error" role="alert">Não foi possível carregar as visões salvas.</p> : (savedViews ?? []).map((view) => {

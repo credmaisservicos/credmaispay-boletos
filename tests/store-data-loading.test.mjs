@@ -5,6 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import * as listFilters from "../src/lib/store/list-filters.ts";
+import * as documentRef from "../src/lib/security/document-ref.mjs";
 
 const require = createRequire(import.meta.url);
 const today = "2026-11-06";
@@ -22,6 +23,7 @@ function loadPage(path, overrides) {
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/list-filters": listFilters,
     "@/lib/ui/search-params.mjs": { queryText: listFilters.storeQueryText },
+    "@/lib/security/document-ref.mjs": documentRef,
     "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_PAYOUT_STATUS: {} },
     "@/lib/ui/masks": { hideCpf: String },
     "@/lib/ui/dates": { addDays: () => "2026-10-31" },

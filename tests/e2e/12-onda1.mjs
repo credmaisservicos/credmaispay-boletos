@@ -27,7 +27,8 @@ async function makeOperator(label, role) {
   return u;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-const okPage = async (host, path, headers) => { const r = await fetch(`${host}${path}`, { headers, redirect: "manual" }); const text = r.status === 200 ? await r.text() : ""; return r.status === 200 && !text.includes("Não foi possível carregar esta tela") && !/http-equiv="refresh"/.test(text); };
+// A full CPF/CNPJ (or 11-digit number) in a search answers 307 to the sealed reference: follow that one hop.
+const okPage = async (host, path, headers) => { let r = await fetch(`${host}${path}`, { headers, redirect: "manual" }); const sealed = r.headers.get("location") ?? ""; if (r.status === 307 && /[?&]ref=/.test(sealed)) r = await fetch(new URL(sealed, host), { headers, redirect: "manual" }); const text = r.status === 200 ? await r.text() : ""; return r.status === 200 && !text.includes("Não foi possível carregar esta tela") && !/http-equiv="refresh"/.test(text); };
 
 console.log("\n## Onda 1 de melhorias");
 try {
