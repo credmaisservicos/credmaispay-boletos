@@ -114,12 +114,13 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         </ul>
         {whatsappState !== "open" && <p className="ob-quiet">Sem WhatsApp, use e-mail ou “Abrir conversa” no seu celular.</p>}
       </section>
+      <div className="ch-side">
       <section className="ob-card"><div className="ob-head"><div><h2>Por que estão na lista</h2><p>Toque para filtrar</p></div></div>
         <ul className="ob-bars">{(Object.entries(COLLECTION_REASONS) as [keyof typeof COLLECTION_REASONS, string][]).map(([key, label]) => <li key={key}><Link href={hrefFor({ razao: reasonFilter === key ? "" : key })} aria-current={reasonFilter === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${reasonCount(key) / reasonMax * 100}%` }} /></span><b>{reasonCount(key)}</b></Link></li>)}</ul>
       </section>
       <section className="ob-card"><div className="ob-head"><div><h2>Faixas de atraso</h2><p>Maior atraso de cada cliente</p></div></div>
         <ul className="ob-bars">{ranges.map((range) => <li key={range.label}><div title={formatCents(range.cents)}><span>{range.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${range.count / rangeMax * 100}%` }} /></span><b>{range.count}</b></div></li>)}</ul>
-      </section>
+      </section></div>
     </div>
 
     {offers.length > 0 && <section className="ob-card ch-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">

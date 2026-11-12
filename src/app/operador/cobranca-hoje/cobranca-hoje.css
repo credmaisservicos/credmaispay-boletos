@@ -1,5 +1,6 @@
 /* Cobrança de hoje: boarding-style work queue. Highlight card with the amount and the ring, reasons as filters, then the live list. */
-.ch-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.ch-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
+.ch-side { display: grid; gap: 12px; min-width: 0; }
 .ch-top > * { min-width: 0; }
 .ch-board-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .ch-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 0; }
