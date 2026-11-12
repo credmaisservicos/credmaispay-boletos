@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { recoverOperationalDelivery } from "@/app/actions/delivery-recovery";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -69,8 +70,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
         <p className="form-microcopy">Última atualização: {formatDateTime(row.updated_at)}{Object.entries(row.channel_outcomes).map(([channel, outcome]) => ` · ${channel === "email" ? "E-mail" : "WhatsApp"}: ${CHANNELS[outcome] ?? "a conferir"}`).join("")}</p>
         {row.error_code && <p className="form-microcopy">{FAILURE[row.error_code] ?? "Confira a operação antes de reenviar."}</p>}
         {row.status === "failed" && <p className="form-microcopy">{row.attempts < 5 ? `Próxima tentativa automática a partir de ${formatDateTime(row.retry_after)}.` : "Tentativas automáticas esgotadas. Um administrador pode corrigir a causa e liberar outra."}</p>}
-        {canRecover && ["failed", "unknown"].includes(row.status) && <details className="cancel-details mt-3">
-          <summary className="disclosure-button min-h-11">Conferir e recuperar</summary>
+        {canRecover && ["failed", "unknown"].includes(row.status) && <ModalAction label="Conferir e recuperar" title="Conferir e recuperar a entrega">
           <form action={recoverOperationalDelivery} className="boleto-form max-w-2xl">
             <input type="hidden" name="id" value={row.id} /><input type="hidden" name="updated_at" value={row.updated_at} />
             <label htmlFor={`outcome-${row.id}`}>Resultado da conferência</label>
@@ -88,7 +88,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
             <label className="cancel-confirm"><input type="checkbox" name="confirmed" value="yes" required /> Conferi a evidência e confirmo esta operação.</label>
             <PendingSubmit className="button-secondary min-h-11" pendingLabel="Registrando…">Registrar conferência</PendingSubmit>
           </form>
-        </details>}
+        </ModalAction>}
       </article>; })}
     </section>
     <nav className="inline-actions mt-4" aria-label="Páginas de entregas">

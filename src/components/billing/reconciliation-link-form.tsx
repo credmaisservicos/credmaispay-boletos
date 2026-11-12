@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ModalAction } from "@/components/modal-action";
 import { confirmReconciliationLink, prepareReconciliationLink } from "@/app/actions/reconciliation-resolution";
 import { PendingSubmit } from "@/components/pending-submit";
 import { formatCents } from "@/lib/ui/labels";
@@ -12,7 +13,7 @@ export function ReconciliationLinkForm({ eventId }: { eventId: string }) {
   const [evidence, setEvidence] = useState("");
   const [checked, setChecked] = useState(false);
   const approval = prepared.approval?.reason === reason.trim() && prepared.approval.evidence === evidence.trim() ? prepared.approval : undefined;
-  return <details className="cancel-details"><summary className="disclosure-button">Vincular Pix comprovado</summary>
+  return <ModalAction label="Vincular Pix comprovado" title="Vincular Pix comprovado">
     <form action={prepare} className="boleto-form">
       <input type="hidden" name="ref" value={eventId} />
       <p className="form-microcopy !m-0">O banco precisa comprovar Pix pago, mesmo valor do evento e referência exata da dívida. Consulte para identificar cliente, loja e parcela antes de autorizar a baixa.</p>
@@ -31,5 +32,5 @@ export function ReconciliationLinkForm({ eventId }: { eventId: string }) {
       {completed.success && <p role="status" className="info-banner">{completed.success}</p>}
       <PendingSubmit className="button-secondary" pendingLabel="Confirmando pagamento…" disabled={preparing || completing || Boolean(completed.success)}>Vincular e dar baixa</PendingSubmit>
     </form>}
-  </details>;
+  </ModalAction>;
 }

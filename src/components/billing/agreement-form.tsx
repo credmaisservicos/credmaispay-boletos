@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ModalAction } from "@/components/modal-action";
 import { Handshake } from "lucide-react";
 import { createAgreement, type AgreementState } from "@/app/actions/agreements";
 import { lateChargesCents, type CollectionPolicy } from "@/lib/billing/late-charges";
@@ -33,8 +34,7 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
   const parts = Math.max(1, Number(count) || 1);
   const part = Math.floor(Math.max(0, total - entryCents) / parts);
 
-  return <details className="cancel-details">
-    <summary className="disclosure-button"><Handshake size={13} className="mr-1 inline" />Renegociar parcelas (acordo)</summary>
+  return <ModalAction label={<><Handshake size={13} className="mr-1 inline" />Renegociar parcelas (acordo)</>} title="Renegociar parcelas (acordo)" wide>
     <form action={action} className="boleto-form">
       <input type="hidden" name="sale_id" value={saleId} />
       <input type="hidden" name="application_id" value={applicationId} />
@@ -66,5 +66,5 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
         <button className="button-secondary !min-h-9" type="submit" name="mode" value="proposta" disabled={pending || chosen.length === 0 || entryCents >= total} title="O cliente recebe a proposta no app e por mensagem; ao aceitar, você confirma e o acordo é criado">Enviar como proposta ao cliente</button>
       </div>
     </form>
-  </details>;
+  </ModalAction>;
 }

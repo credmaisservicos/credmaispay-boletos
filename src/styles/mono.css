@@ -1771,3 +1771,16 @@ html:root .store-shell .store-payout-stack i.is-hatch, html:root .store-shell .s
 @media (max-width: 560px) { .manual-payment-row { grid-template-columns: minmax(0, 1fr); } }
 .manual-payment-amount { display: grid; gap: 6px; font-size: 13px; }
 .manual-payment-amount > span { font-weight: 600; }
+
+/* Modal actions (forms that used to expand inside table rows and cards). */
+.modal-action.is-wide { width: min(760px, calc(100vw - 32px)); }
+.modal-action-body { display: grid; gap: 12px; }
+.modal-action-body > :is(details, form) { margin: 0; }
+.modal-action-body :is(.boleto-form, .decision-form, form) { display: grid; gap: 12px; }
+.modal-action-body label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.modal-action-body label.cancel-confirm, .modal-action-body .checklist-item { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; }
+.modal-action-body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { width: 100%; }
+.modal-action-body .inline-actions { flex-wrap: wrap; }
+.modal-action-cancel { margin-top: 12px; }
+.modal-action.is-danger .record-actions-surface > header h2 { color: var(--bad); }
+button.is-danger { color: var(--bad); }

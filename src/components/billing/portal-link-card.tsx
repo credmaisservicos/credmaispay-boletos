@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { ModalAction } from "@/components/modal-action";
 import { Link2, MessageCircle } from "lucide-react";
 import { createCustomerPortalLink, revokeCustomerPortalLinks, type PortalLinkState } from "@/app/actions/portal";
 import { CopyButton } from "@/components/copy-button";
@@ -34,13 +35,13 @@ export function PortalLinkCard({ saleId, customerPhone, active }: {
       {active && <label className="cancel-confirm"><input type="checkbox" required /> Confirmo: o link anterior para de funcionar</label>}
       <button className="button-primary" type="submit" disabled={creating}><Link2 size={14} /> {creating ? "Gerando…" : active ? "Gerar novo link" : "Gerar link do cliente"}</button>
     </form>
-    {active && <details className="cancel-details mt-2"><summary className="disclosure-button">Revogar link</summary>
+    {active && <ModalAction label="Revogar link" title="Revogar link do cliente" tone="danger">
       <form action={revoke} className="boleto-form">
         <input type="hidden" name="sale_id" value={saleId} />
         <p className="form-microcopy !m-0">O cliente não consegue mais abrir o carnê pelo link atual.</p>
         <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a revogação do link</label>
         <button className="button-secondary button-danger !min-h-9" type="submit" disabled={revoking}>Revogar link</button>
       </form>
-    </details>}
+    </ModalAction>}
   </section>;
 }

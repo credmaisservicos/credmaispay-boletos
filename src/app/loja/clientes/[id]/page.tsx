@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { maskPhone } from "@/lib/ui/masks";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import { updateCustomerReference } from "@/app/actions/customer-management";
@@ -63,7 +64,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <div className="settings-columns mb-3">
       <section className="detail-card">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
-        <details className="customer-note-new" open={Boolean(query.erro) && !["referencia", "gestao", "nota-permissao"].includes(query.erro ?? "")}><summary className="row-subtle-link">Escrever nota ou lembrete</summary>
+        <ModalAction label="Escrever nota ou lembrete" title="Escrever nota ou lembrete">
         <form action={addStoreCustomerNote} className="decision-form">
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-grid"><div className="form-field"><label htmlFor="note-kind">Tipo</label><select id="note-kind" name="kind" defaultValue="nota">{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -71,31 +72,31 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
           <label htmlFor="customer-note-body">Nota sobre o cliente</label>
           <textarea id="customer-note-body" name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
           <button className="button-secondary" type="submit">Salvar</button>
-        </form></details>
+        </form></ModalAction>
         <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
             {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
-            <details><summary className="row-subtle-link">Editar</summary>
+            <ModalAction label="Editar" title="Editar nota">
               <form action={updateStoreCustomerNote} className="decision-form mt-1">
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
                 <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
                   <div className="form-field"><label htmlFor={`remind-${note.id}`}>Lembrar em (opcional)</label><input id={`remind-${note.id}`} name="remind_on" type="date" defaultValue={note.remind_on ?? ""} /></div></div>
                 <textarea name="body" rows={2} required maxLength={1000} defaultValue={note.body} aria-label="Texto da nota" />
                 <button className="button-secondary" type="submit">Salvar</button>
-              </form></details>
-            <details><summary className="row-subtle-link">Excluir</summary><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></details>
+              </form></ModalAction>
+            <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></ModalAction>
           </div>}</li>)}</ol>
       </section>
       <section className="detail-card">
         <h2>Etiquetas</h2><p>Organize seus clientes (ex.: VIP, indicação, ótica infantil). Favoritos aparecem com estrela.</p>
         {(tagRow?.tags ?? []).length > 0 && <p className="mb-2">{(tagRow?.tags ?? []).map((tag: string) => <span key={tag} className="tag-pill">{tag}</span>)}</p>}
-        <details><summary className="row-subtle-link">Editar etiquetas</summary>
+        <ModalAction label="Editar etiquetas" title="Editar etiquetas e contato">
         <form action={saveStoreCustomerTags} className="decision-form">
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-field"><label htmlFor="store-tags">Etiquetas (separe por vírgula)</label><input id="store-tags" name="tags" defaultValue={(tagRow?.tags ?? []).join(", ")} /></div>
           <label className="cancel-confirm"><input type="checkbox" name="favorite" value="yes" defaultChecked={Boolean(tagRow?.favorite)} /> Cliente favorito</label>
           <button className="button-secondary" type="submit">Salvar</button>
-        </form></details>
+        </form></ModalAction>
       </section>
     </div>
     <section className="detail-card mb-3">

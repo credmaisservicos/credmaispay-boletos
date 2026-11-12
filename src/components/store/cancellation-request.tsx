@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { Undo2 } from "lucide-react";
 import { withdrawSaleCancellation } from "@/app/actions/store-edits";
 import { requestSaleCancellation } from "@/app/actions/store-tools";
@@ -15,12 +16,12 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, bl
     {requests.map((request) => <div key={request.id} className="status-explainer">
       <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
       {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : request.status === "withdrawn" ? `Retirado pela loja em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
-      {request.status === "pending" && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Desistir do pedido</summary>
+      {request.status === "pending" && <ModalAction label="Desistir do pedido" title="Desistir do pedido de cancelamento">
         <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><button className="button-secondary" type="submit">Confirmar: retirar o pedido</button></form>
-      </details>}
+      </ModalAction>}
     </div>)}
     {saleActive && blocked && <p className="status-explainer">{CANCEL_BLOCKED[blocked] ?? "Esta venda não pode mais ser cancelada."}</p>}
-    {saleActive && !blocked && !pending && <details className="mt-1"><summary className="table-link cursor-pointer disclosure-button">Pedir cancelamento</summary>
+    {saleActive && !blocked && !pending && <ModalAction label="Pedir cancelamento" title="Pedir cancelamento da venda" tone="danger">
       <form action={requestSaleCancellation} className="decision-form mt-2">
         <input type="hidden" name="sale_id" value={saleId} />
         <input type="hidden" name="back" value={back} />
@@ -30,6 +31,6 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, bl
         <SaleCancellationEffect preview={preview} />
         <button className="button-primary" type="submit">Enviar pedido</button>
       </form>
-    </details>}
+    </ModalAction>}
   </section>;
 }
