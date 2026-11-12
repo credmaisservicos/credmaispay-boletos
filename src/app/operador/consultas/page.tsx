@@ -103,23 +103,17 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         {origin && <input type="hidden" name="origem" value={origin} />}<button className="ob-btn is-dark" type="submit">Ver</button></form>
       <nav className="ob-chips" aria-label="Origem">{[["", "Todas as origens"], ["store", "Lojas"], ["operator", "Análise"]].map(([value, label]) => <Link key={label} className="ob-chip" href={monthQuery(value ? { origem: value } : {})} aria-current={origin === value ? "true" : undefined}>{label}</Link>)}</nav>
     </div>
-    <div className="cs-grid">
-      <div className="cs-side">{canConsult && catalog && <section className="ob-card ob-dark cs-term" id="consultar" aria-labelledby="cs-term-title">
-        <h2 id="cs-term-title" className="ob-dark-title">$ consultar<span className="cs-cursor" aria-hidden="true" /></h2>
-        <p className="cs-line">Consulta avulsa da CredMaisPay, paga por ela. Fica registrada com a finalidade escolhida.</p>
-        <form method="get" className="cs-check" role="search">
-          <input type="hidden" name="mes" value={month} />{storeFilter && <input type="hidden" name="loja" value={storeFilter} />}{origin && <input type="hidden" name="origem" value={origin} />}
-          <label htmlFor="cs-doc">Conferir antes se já existe consulta recente</label>
-          <div><input id="cs-doc" name="documento" defaultValue={initialDocument} inputMode="text" autoComplete="off" placeholder="CPF ou CNPJ" /><button className="ob-white-btn" type="submit">Conferir</button></div>
-        </form>
-        {checkable && (reusable ? <p className="cs-line cs-reuse" role="status">↺ Este documento tem consulta {reusableDays === 0 ? "de hoje" : `de ${reusableDays} dia(s) atrás`}: <Link href={`/operador/consultas/${reusable.id}`}>reaproveitar sem custo</Link></p>
-          : <p className="cs-line" role="status">Nenhuma consulta concluída deste documento nos últimos 30 dias.</p>)}
+    {canConsult && catalog && <section className="ob-card cs-new om-rise" id="consultar" aria-labelledby="cs-new-title">
+      <div className="ob-head"><div><h2 id="cs-new-title">Nova consulta</h2><p>Consulta avulsa da CredMaisPay, paga por ela e registrada com a finalidade escolhida. O resultado do birô não vai para a IA.</p></div><span className="ob-chip"><span className="om-live" aria-hidden="true" /> Birô {catalog.configured ? "conectado" : "sem chave"}</span></div>
+        {checkable && (reusable ? <p className="cs-reuse" role="status">↺ Este documento tem consulta {reusableDays === 0 ? "de hoje" : `de ${reusableDays} dia(s) atrás`}: <Link href={`/operador/consultas/${reusable.id}`}>reaproveitar sem custo</Link></p>
+          : <p className="ob-quiet" role="status">Nenhuma consulta concluída deste documento nos últimos 30 dias.</p>)}
         {params.erro && CONSULT_ERRORS[params.erro] && <div className="form-error" role="alert">{CONSULT_ERRORS[params.erro]}</div>}
-        {!catalog.configured ? <p className="cs-line">A chave do birô não está configurada.</p>
-          : catalog.items.length === 0 ? <p className="cs-line">Nenhum item de consulta disponível no catálogo.</p>
+        {!catalog.configured ? <p className="ob-quiet">A chave do birô não está configurada.</p>
+          : catalog.items.length === 0 ? <p className="ob-quiet">Nenhum item de consulta disponível no catálogo.</p>
           : <BureauConsultForm operator items={catalog.items.map((item) => ({ ...item, store_cents: item.price_cents }))} balanceCents={0} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />}
-        <p className="cs-line">O resultado do birô não vai para a IA.</p>
-      </section>}
+    </section>}
+    <div className="cs-grid">
+      <div className="cs-side">
         <section className="ob-card" aria-labelledby="cs-wallets"><div className="ob-head"><div><h2 id="cs-wallets">Carteiras das lojas</h2><p>Recargas por Pix menos consultas{lowCount ? ` · ${lowCount} com saldo baixo` : ""}</p></div></div>
           {walletStores.length === 0 ? <div className="ob-ghost">Nenhuma loja cadastrada ainda.</div> : <ul className="cs-wallets">{walletStores.map((store) => {
             const balance = balanceOf.get(store.id) ?? 0;

@@ -28,6 +28,7 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
 
   return <form action={operator ? runOperatorFreeConsultation : runStoreConsultation} className="bureau-consult-form">
     {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
+    <div className="bureau-main">
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="form-field"><label htmlFor="bureau-document">CPF ou CNPJ</label>
         <input id="bureau-document" name="document" required inputMode={type === "cpf" ? "numeric" : "text"} autoComplete="off" spellCheck={false} autoCapitalize="characters" placeholder={type === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} value={document} maxLength={18}
@@ -58,6 +59,8 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
         </div></div>;
       })}
     </fieldset>
+    </div>
+    <div className="bureau-summary">
     <label className="cancel-confirm !items-start"><input type="checkbox" name="fresh" />
       <span>Fazer consulta nova. Sem marcar, se este documento já foi consultado nos últimos dias, o resultado guardado aparece na hora (com a data dele).</span></label>
     {operator && <div className="form-field"><label htmlFor="bureau-purpose">Finalidade da consulta</label><select id="bureau-purpose" name="purpose" required defaultValue="">
@@ -75,6 +78,7 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
       <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || short || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
       {operator ? <small className="text-muted">Custo pago pela CredMaisPay. Nenhuma loja é cobrada.</small>
         : <small className={short ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{short ? " · saldo insuficiente, recarregue" : ""}</small>}
+    </div>
     </div>
   </form>;
 }

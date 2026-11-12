@@ -56,3 +56,29 @@
 .cs-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .cs-side .cs-wallets { display: grid; gap: 10px; overflow: visible; padding: 0; }
 .cs-side .cs-wallet { width: auto; min-height: 140px; }
+
+/* New consult: a white full-width card. Items are tiles, the summary stays beside them on wide screens. */
+.cs-new .ob-head { align-items: flex-start; }
+.cs-new .ob-head .ob-chip { gap: 8px; }
+.cs-reuse { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-soft); font-size: 13px; }
+.cs-reuse a { color: var(--ink); font-weight: 800; }
+.cs-new .bureau-consult-form { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.cs-new .bureau-main, .cs-new .bureau-summary { display: grid; gap: 14px; min-width: 0; }
+.cs-new .bureau-summary { position: sticky; top: 80px; padding: 16px; border-radius: 16px; background: var(--surface-soft); }
+.cs-new .bureau-main > .grid { grid-template-columns: minmax(0, 360px); }
+.cs-new .bureau-bundles { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root .cs-new .bureau-bundles .filter-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 13px; }
+html:root .cs-new .bureau-bundles .filter-chip.is-active { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.cs-new .bureau-item-groups { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cs-new .bureau-item-groups legend { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
+.cs-new .bureau-item-groups .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cs-new .bureau-item-option { display: flex; align-items: flex-start; gap: 10px; min-height: 64px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.cs-new .bureau-item-option:hover { border-color: var(--ink); }
+.cs-new .bureau-item-option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.cs-new .bureau-item-option:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.cs-new .bureau-item-option > span { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.cs-new .bureau-total { display: grid; gap: 6px; margin: 0; }
+.cs-new .bureau-total dd { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+.cs-new .bureau-summary .inline-actions { display: grid; gap: 8px; }
+.cs-new .bureau-summary .button-primary { width: 100%; min-height: 48px; }
+@media (max-width: 1100px) { .cs-new .bureau-consult-form { grid-template-columns: minmax(0, 1fr); } .cs-new .bureau-summary { position: static; } }
