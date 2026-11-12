@@ -50,3 +50,7 @@ supabase/.temp/
 
 # Local copy of a landing page built on third-party (Banco Inter) bundles: never publish.
 /public/crediario-digital/
+
+# local tool output
+debug.log
+graphify-out/
