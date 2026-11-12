@@ -1,49 +1,43 @@
-import { Mail, MessageCircle, RotateCcw, Save } from "lucide-react";
-import { saveMessageTemplate } from "@/app/actions/operations";
+import Link from "next/link";
+import { MessageCircle, Mail } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
-import { DEFAULT_MESSAGES, MESSAGE_KEYS, MESSAGE_PLACEHOLDERS, renderMessage, sampleValues, type MessageKey } from "@/lib/messages/templates";
+import { CountUp } from "@/components/operator/count-up";
+import { DEFAULT_MESSAGES, MESSAGE_KEYS, type MessageKey } from "@/lib/messages/templates";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
+import { MessageEditor } from "./message-editor";
+import "./mensagens.css";
+
+const MOMENTS = [["Boas-vindas com o carnê", "welcome"], ["Lembrete de vencimento", "reminder"], ["1º atraso", "overdue"], ["2º atraso", "overdue_2"], ["Último atraso", "overdue_3"], ["Pagamento confirmado", "paid"]] as const;
 
 /** Admin edits the reminder texts sent to customers. Saved texts replace the defaults key by key. */
-export default async function MessageTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
+export default async function MessageTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; texto?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.from("message_templates").select("key, subject, body, updated_at"), searchParams]);
   const saved = new Map(((data ?? []) as { key: MessageKey; subject: string | null; body: string; updated_at: string }[]).map((row) => [row.key, row]));
-  const sample = sampleValues();
+  const isKey = (value: unknown): value is MessageKey => MESSAGE_KEYS.some((item) => item.key === value);
+  const selectedKey = isKey(params.texto) ? params.texto : isKey(params.salvo) ? params.salvo : MESSAGE_KEYS[0].key;
+  const selected = MESSAGE_KEYS.find((item) => item.key === selectedKey)!;
+  const custom = saved.get(selectedKey);
+  const template = custom ?? { ...DEFAULT_MESSAGES[selectedKey], updated_at: null };
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Mensagens automáticas</h1><p>Textos dos lembretes automáticos de boleto por e-mail e WhatsApp. O botão “Abrir boleto” é acrescentado ao e-mail automaticamente. Linhas com um campo vazio (ex.: sem linha digitável) não são enviadas.</p></div></div>
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>Sistema</p><h1>Mensagens automáticas</h1></div></header>
+    <p className="ob-quiet">Lembretes de boleto por e-mail e WhatsApp. O botão “Abrir boleto” entra no e-mail sozinho. Linhas com campo vazio, como a linha digitável, não são enviadas.</p>
     {params.salvo && <div className="info-banner" role="status">Modelo salvo. Vale para os próximos envios.</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{params.erro === "dados" ? "O texto precisa ter de 20 a 4000 caracteres, e o assunto do e-mail de 3 a 200." : "Não foi possível salvar o modelo."}</div>}
+    {params.erro && <div className="form-error" role="alert">{params.erro === "dados" ? "O texto precisa ter de 20 a 4000 caracteres, e o assunto do e-mail de 3 a 200." : "Não foi possível salvar o modelo. Atualize a página e tente de novo."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar os modelos salvos.</ErrorNote>}
-    <section className="panel journey-matrix" aria-labelledby="journey-title"><div className="panel-header"><div><h2 id="journey-title">Jornada do cliente</h2><p>Cada momento sai por e-mail e WhatsApp. Toque para abrir o texto.</p></div></div>
-      <table className="data-table"><thead><tr><th>Momento</th><th>E-mail</th><th>WhatsApp</th></tr></thead><tbody>
-        {([["Boas-vindas com o carnê", "welcome"], ["Lembrete de vencimento", "reminder"], ["1º atraso", "overdue"], ["2º atraso", "overdue_2"], ["Último atraso", "overdue_3"], ["Pagamento confirmado", "paid"]] as const).map(([moment, suffix]) => <tr key={suffix}><th scope="row">{moment}</th>{(["email", "whatsapp"] as const).map((channel) => { const key = `${channel}_${suffix}` as MessageKey; return <td key={channel}><a href={`#${key}`} className={`journey-cell${saved.has(key) ? " is-custom" : ""}`}>{saved.has(key) ? "Texto próprio" : "Texto padrão"}</a></td>; })}</tr>)}
-      </tbody></table>
-      <p className="form-microcopy px-4 pb-3">{saved.size} de {MESSAGE_KEYS.length} textos personalizados.</p>
-    </section>
-    <p className="form-microcopy mb-3">Campos: {MESSAGE_PLACEHOLDERS.map((item) => `${item.key} (${item.label})`).join(" · ")}.</p>
-    {MESSAGE_KEYS.map(({ key, channel, label, hint }) => {
-      const custom = saved.get(key);
-      const template = custom ?? { ...DEFAULT_MESSAGES[key], updated_at: null };
-      return <details key={key} id={key} className="detail-card message-template">
-        <summary className="cursor-pointer disclosure-button"><h2 className="inline">{channel === "email" ? <Mail size={15} className="mr-2 inline" aria-hidden /> : <MessageCircle size={15} className="mr-2 inline" aria-hidden />}{label}</h2><small>{custom ? `Texto próprio · ${formatDateTime(custom.updated_at)}` : "Texto padrão"}</small></summary>
-        <p className="form-microcopy">{hint}</p>
-        <div className="detail-main !gap-3">
-          <form action={saveMessageTemplate} className="decision-form">
-            <input type="hidden" name="key" value={key} />
-            {channel === "email" && <div className="form-field"><label htmlFor={`${key}-subject`}>Assunto</label><input id={`${key}-subject`} name="subject" defaultValue={template.subject ?? ""} minLength={3} maxLength={200} required /></div>}
-            <div className="form-field"><label htmlFor={`${key}-body`}>Texto</label><textarea id={`${key}-body`} name="body" rows={12} defaultValue={template.body} minLength={20} maxLength={4000} required /></div>
-            <div className="inline-actions"><button className="button-primary" type="submit"><Save size={14} /> Salvar</button>
-              {custom && <button className="button-secondary" type="submit" name="reset" value="1" formNoValidate><RotateCcw size={14} /> Voltar ao padrão</button>}</div>
-          </form>
-          <div><p className="form-microcopy !mt-0">Prévia com dados de exemplo (texto salvo)</p>
-            {channel === "email" && template.subject && <p className="text-[12px] font-semibold">{renderMessage(template.subject, sample)}</p>}
-            {channel === "whatsapp" ? <div className="wa-chat"><p className="wa-bubble">{renderMessage(template.body, sample)}<small>10:00 ✓✓</small></p></div>
-              : <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-[var(--surface)] p-3 text-[12px] leading-relaxed">{renderMessage(template.body, sample)}</pre>}</div>
-        </div>
-      </details>;
-    })}
+    <div className="msg-layout">
+      <nav className="ob-card msg-nav" aria-label="Momentos da jornada do cliente">
+        <div className="msg-count"><strong className="ob-big"><CountUp value={saved.size} /> <span className="ob-label">de {MESSAGE_KEYS.length}</span></strong><small>textos personalizados</small></div>
+        <ul className="msg-moments">{MOMENTS.map(([moment, suffix]) => <li key={suffix}><strong>{moment}</strong>
+          <div className="ob-chips">{(["email", "whatsapp"] as const).map((channel) => { const key = `${channel}_${suffix}` as MessageKey; return <Link key={channel} href={`/operador/mensagens?texto=${key}`} scroll={false} className={`ob-chip${saved.has(key) ? " is-custom" : ""}`} aria-current={selectedKey === key ? "true" : undefined} aria-label={`${channel === "email" ? "E-mail" : "WhatsApp"}: ${moment}${saved.has(key) ? ", texto próprio" : ", texto padrão"}`}>{channel === "email" ? <Mail size={13} aria-hidden="true" /> : <MessageCircle size={13} aria-hidden="true" />}{channel === "email" ? "E-mail" : "WhatsApp"}</Link>; })}</div></li>)}</ul>
+        <p className="ob-quiet">O ponto no botão marca texto próprio.</p>
+      </nav>
+      <section className="ob-card ob-dark" aria-labelledby="msg-title">
+        <div className="ob-head msg-head"><div><h2 id="msg-title">{selected.label}</h2><p>{custom ? `Texto próprio · salvo em ${formatDateTime(custom.updated_at)}` : "Texto padrão do sistema. Ao salvar, ele vira texto próprio."}</p></div></div>
+        <MessageEditor key={selectedKey} messageKey={selectedKey} channel={selected.channel} hint={selected.hint} subject={template.subject} body={template.body} custom={Boolean(custom)} />
+      </section>
+    </div>
   </div>;
 }

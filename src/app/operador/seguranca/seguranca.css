@@ -1,0 +1,18 @@
+/* Security: access alerts first, sensitive events as a timeline below. */
+.ob-grid.sec-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+.ob-grid.sec-grid-2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.sec-alert, .sec-person { align-items: flex-start !important; }
+.sec-alert .ob-txt strong, .sec-person .ob-txt strong, .sec-person .ob-txt small { white-space: normal !important; overflow-wrap: anywhere; }
+.sec-alert .ob-ico { background: var(--ink); color: var(--surface); }
+.sec-events { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sec-events > li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.sec-events time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.sec-events strong { font-size: 13px; }
+.sec-events p { margin: 2px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.sec-events p.sec-detail { color: var(--ink); }
+@media (max-width: 1100px) {
+  .ob-grid.sec-grid, .ob-grid.sec-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .sec-events > li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

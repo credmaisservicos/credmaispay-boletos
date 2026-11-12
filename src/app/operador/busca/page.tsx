@@ -1,8 +1,8 @@
-import { SearchResults } from "@/components/search-results";
+import { OperatorSearchResults } from "./search-results";
 import { requireOperator } from "@/lib/operator/context";
 
-export default async function OperatorSearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function OperatorSearchPage({ searchParams }: { searchParams: Promise<{ q?: string; tipo?: string }> }) {
   const { client } = await requireOperator();
-  const { q } = await searchParams;
-  return <SearchResults client={client} area="operator" query={q ?? ""} />;
+  const { q, tipo } = await searchParams;
+  return <OperatorSearchResults client={client} query={q ?? ""} type={tipo} />;
 }

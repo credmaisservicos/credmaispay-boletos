@@ -1,9 +1,12 @@
-import { HelpPage } from "@/components/help-page";
+import { HelpCenter } from "./help-center";
+import type { HelpSection } from "@/components/help-page";
+import "./ajuda.css";
 import { requireOperator } from "@/lib/operator/context";
 
 export default async function OperatorHelpPage() {
   await requireOperator();
-  return <HelpPage eyebrow="Sistema" title="Ajuda" intro="Procedimento de cada tela. A decisão de crédito é sempre humana; o sistema só organiza e avisa." shortcuts={["/ — ir para a busca", "f — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"]} sections={[
+  const shortcuts = ["/ — ir para a busca", "f — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"];
+  const sections: HelpSection[] = [
     { title: "Análise de crédito", items: [
       { q: "Por onde começo?", a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.", href: "/operador/fila", link: "Fila de análise" },
       { q: "O que conferir?", a: "Siga o checklist da solicitação: documento, endereço, três extratos, renda, contatos e o histórico do CPF (botão “Visão do CPF”)." },
@@ -27,10 +30,23 @@ export default async function OperatorHelpPage() {
       { q: "Pagamento não baixado", a: "Valor abaixo do devido ou item cancelado. Confira o valor no extrato; se for o caso, dê baixa manual na parcela e registre a conferência." },
       { q: "Repasse parado ou confirmação sem par", a: "Confira o extrato do banco antes de qualquer coisa. Use “Reconsultar” no repasse; o banco não paga duas vezes." },
     ] },
+    { title: "Sistema", items: [
+      { q: "Uma mensagem automática falhou", a: "Em Entregas e recuperação, abra a pendência, confira no provedor e use “Conferir e reenviar”. Resultado desconhecido nunca é reenviado sem comprovação.", href: "/operador/entregas", link: "Entregas e recuperação" },
+      { q: "WhatsApp desconectou", a: "Em WhatsApp, leia o QR code no celular da CredMaisPay. A página confere sozinha e muda para “Conectado”.", href: "/operador/whatsapp", link: "WhatsApp" },
+      { q: "Resposta pronta para repetir", a: "Em Respostas prontas, crie, duplique e edite. Os campos {primeiro_nome}, {nome}, {loja} e {protocolo} são preenchidos ao inserir.", href: "/operador/respostas", link: "Respostas prontas" },
+      { q: "Pedido de dados do titular (LGPD)", a: "Registre o pedido e acompanhe o prazo de 15 dias. Use “Lembrar-me” para criar um lembrete no dia anterior ao fim do prazo.", href: "/operador/lgpd", link: "Pedidos LGPD" },
+      { q: "Algo parou de rodar", a: "Em Saúde do sistema, veja qual rotina está atrasada e o histórico de falhas. A página se atualiza a cada minuto.", href: "/operador/saude", link: "Saúde do sistema" },
+      { q: "Quem fez o quê", a: "Em Auditoria, filtre por loja, pessoa, tipo e período, e exporte o resultado em CSV. Em Segurança ficam as ações sensíveis e os alertas de acesso.", href: "/operador/auditoria", link: "Auditoria" },
+    ] },
     { title: "Administração", items: [
       { q: "Avisos e horário", a: "Em Configurações > Visão geral: aviso de manutenção, horário de atendimento e a exigência de 2FA.", href: "/operador/configuracoes", link: "Configurações" },
       { q: "Pessoa perdeu o celular da 2FA", a: "Em Equipe, “Redefinir 2FA”, depois de confirmar a identidade. Fica na auditoria.", href: "/operador/equipe", link: "Equipe" },
       { q: "Lembretes ao cliente", a: "Textos de e-mail e WhatsApp em Mensagens > Automáticas.", href: "/operador/mensagens", link: "Mensagens automáticas" },
     ] },
-  ]} />;
+  ];
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>Sistema</p><h1>Ajuda</h1></div></header>
+    <p className="ob-quiet">Procedimento de cada tela. A decisão de crédito é sempre humana; o sistema só organiza e avisa.</p>
+    <HelpCenter sections={sections} shortcuts={shortcuts} />
+  </div>;
 }

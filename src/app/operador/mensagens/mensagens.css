@@ -1,0 +1,26 @@
+/* Message templates: moments on the left, editor with live preview on the right. */
+.msg-layout { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.msg-nav { position: sticky; top: 14px; }
+.msg-count small { color: var(--muted); font-size: 12px; }
+.msg-moments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.msg-moments li { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
+.msg-moments strong { font-size: 13px; }
+.msg-moments .ob-chip { min-height: 44px; flex: 1; justify-content: center; }
+.msg-moments .ob-chip.is-custom::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentcolor; }
+.msg-head { align-items: flex-start; }
+.msg-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 18px; align-items: start; }
+.msg-editor textarea { min-height: 260px; }
+.msg-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+.msg-fields .ob-chip { min-height: 44px; font-family: ui-monospace, monospace; font-size: 11px; }
+.msg-preview { position: sticky; top: 14px; display: grid; gap: 10px; min-width: 0; }
+.msg-preview .ob-phone { width: 100%; background: color-mix(in srgb, var(--chart-2) 10%, var(--surface-soft)); }
+.msg-bubble { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.msg-bubble small { display: block; text-align: right; color: var(--muted); font-size: 10.5px; }
+.msg-mail { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface-soft); font-size: 12.5px; }
+.msg-mail-from { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 11px; }
+.msg-mail-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.msg-mail-button { justify-self: start; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 700; }
+@media (max-width: 1100px) {
+  .msg-layout, .msg-editor { grid-template-columns: minmax(0, 1fr); }
+  .msg-nav, .msg-preview { position: static; }
+}

@@ -1,14 +1,19 @@
 import { OperatorInviteForm } from "./invite-form";
 import { ActionMenu } from "@/components/action-menu";
-import { ShieldCheck, UserPlus } from "lucide-react";
+import { Check, ShieldCheck, UserPlus, X } from "lucide-react";
 import { setOperatorAccess } from "@/app/actions/operator-team";
 import { resetUserMfa } from "@/app/actions/improvements";
 import { endUserSessions } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
+import { ModalAction } from "@/components/modal-action";
+import { PendingSubmit } from "@/components/pending-submit";
+import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { OPERATOR_ROLE_LABELS, type OperatorRole } from "@/lib/operator/permissions";
+import { ROLE_CAPABILITIES } from "@/lib/operator/system-module";
 import { formatDateTime } from "@/lib/ui/labels";
+import "./equipe.css";
 
 const MESSAGES: Record<string, string> = {
   dados: "Confira o e-mail e o papel escolhido.",
@@ -24,6 +29,7 @@ const MESSAGES: Record<string, string> = {
 
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
 
+/** Dense team list with the permissions of each role beside it. Admin only; every action re-checks admin. */
 export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; filtro?: string }> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.rpc("operator_team"), searchParams]);
@@ -38,49 +44,73 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     return [member.user_id, (rows ?? []) as { created_at: string; refreshed_at: string | null; ip: string | null; user_agent: string | null }[]] as const;
   })));
   const browser = (agent: string | null) => !agent ? "navegador desconhecido" : /Edg\//.test(agent) ? "Edge" : /Chrome\//.test(agent) ? "Chrome" : /Firefox\//.test(agent) ? "Firefox" : /Safari\//.test(agent) ? "Safari" : "outro navegador";
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Equipe CredMaisPay</h1><p>Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel.</p></div></div>
+  const active = all.filter((member) => member.active);
+  const withoutMfa = active.filter((member) => !member.mfa_enabled).length;
+  const invited = active.filter((member) => !member.last_sign_in_at).length;
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>Sistema</p><h1>Equipe CredMaisPay</h1></div>
+      <ul className="eq-numbers" aria-label="Resumo da equipe">
+        <li><strong className="ob-big"><CountUp value={active.length} /></strong><span>ativos</span></li>
+        <li><strong className={`ob-big${withoutMfa ? " eq-warn" : ""}`}><CountUp value={withoutMfa} /></strong><span>sem 2FA</span></li>
+        <li><strong className="ob-big"><CountUp value={invited} /></strong><span>convites sem acesso</span></li>
+      </ul></header>
+    <p className="ob-quiet">Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel. “Desativado” tira o acesso da pessoa ao salvar.</p>
     {params.convite && <div className="info-banner" role="status">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
     {params.atualizado && <div className="info-banner" role="status">Acesso atualizado.</div>}
     {params["2fa"] && <div className="info-banner" role="status">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</div>}
     {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
-    {params.erro && <div className="form-error mb-4" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
+    {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe.</ErrorNote>}
 
-    <div className="detail-main">
-      <section className="panel">
-        <div className="panel-header"><div><h2>Operadores</h2><p>Administrador: tudo · Analista: análise de crédito · Financeiro: baixas, boletos, acordos, repasses e mensalidades. “Desativado” tira o acesso da pessoa ao salvar.</p></div><span className="count-pill">{members.length}</span></div>
+    <div className="eq-layout">
+      <section className="ob-card" aria-labelledby="eq-people">
+        <div className="ob-head"><h2 id="eq-people">Operadores</h2><span className="ob-label">{members.length} na lista</span></div>
         <FilterChips active={view} items={[["ativos", "Ativos"], ["desativados", "Desativados"], ["todos", "Todos"]].map(([key, label]) => ({ key, label, href: `/operador/equipe?filtro=${key}`, count: all.filter((member) => key === "todos" || member.active === (key === "ativos")).length }))} />
-        {members.length === 0 && !error && <p className="empty-state">Nenhuma pessoa neste filtro.</p>}
-        <ul className="action-list">{members.map((member) => {
+        {members.length === 0 && !error && <p className="ob-ghost">Nenhuma pessoa neste filtro. Adicione um operador ao lado.</p>}
+        <ul className="ob-list eq-list">{members.map((member) => {
           const self = member.user_id === user.id;
-          return <li key={member.user_id} className={`action-item ${member.active ? "is-approved" : "is-expired"}`}>
-            <div className="min-w-0"><strong>{member.email}{self ? " (você)" : ""}</strong>
-              <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{member.mfa_enabled ? " · 2FA ativa" : ""}</small>
-              {!member.mfa_enabled && <small><span className={`status-pill ${mfaRequired && member.active ? "status-declined" : "status-pending"}`}>sem 2FA</span>{mfaRequired ? " A plataforma exige 2FA: sem ela a pessoa não acessa o painel." : ""}</small>}
-              {(sessions.get(member.user_id) ?? []).length > 0 && <details className="mt-1"><summary className="cursor-pointer text-[11px] text-brand disclosure-button">Acessos recentes</summary>
-                <ul className="mt-1 grid gap-0.5 text-[11px] text-muted">{(sessions.get(member.user_id) ?? []).map((session, index) => <li key={index}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}
-              {member.mfa_enabled && !self && <div className="mt-1"><ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" /></div>}
-              {!self && (sessions.get(member.user_id) ?? []).length > 0 && <div className="mt-1"><ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" /></div>}</div>
+          const recent = sessions.get(member.user_id) ?? [];
+          return <li key={member.user_id}><div className={`eq-row${member.active ? "" : " is-off"}`}>
+            <span className="ob-ico" aria-hidden="true">{member.email.slice(0, 1).toUpperCase()}</span>
+            <div className="ob-txt eq-main"><strong>{member.email}{self ? " (você)" : ""}</strong>
+              <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}</small>
+              {!member.mfa_enabled && <small className={mfaRequired && member.active ? "eq-warn" : undefined}>Sem 2FA{mfaRequired ? ". A plataforma exige 2FA: sem ela a pessoa não acessa o painel." : "."}</small>}
+              {recent.length > 0 && <details className="eq-sessions"><summary>Acessos recentes ({recent.length})</summary>
+                <ul>{recent.map((session, index) => <li key={index}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}</div>
+            <span className={`eq-2fa${member.mfa_enabled ? " is-on" : ""}`}>{member.mfa_enabled ? <><Check size={13} aria-hidden="true" /> 2FA</> : <><X size={13} aria-hidden="true" /> 2FA</>}</span>
             <ActionMenu title={member.email}>
-            {!self && member.active && !member.last_sign_in_at && <ConfirmAction action={setOperatorAccess} hidden={{ user_id: member.user_id, operator_role: member.operator_role, active: "false" }} label="Cancelar convite" warning="Desativa o acesso deste convite. O histórico é preservado e o link de e-mail não concede acesso ao painel." confirmLabel="Confirmo cancelar o convite" />}
-            <form action={setOperatorAccess} className="inline-actions shrink-0">
-              <input type="hidden" name="user_id" value={member.user_id} />
-              <label className="screen-reader-only" htmlFor={`role-${member.user_id}`}>Papel</label>
-              <select id={`role-${member.user_id}`} name="operator_role" defaultValue={member.operator_role}>{Object.entries(OPERATOR_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-              <label className="screen-reader-only" htmlFor={`active-${member.user_id}`}>Situação</label>
-              <select id={`active-${member.user_id}`} name="active" defaultValue={String(member.active)}><option value="true">Ativo</option><option value="false">Desativado</option></select>
-              <button className="button-secondary" type="submit">Salvar acesso</button>
-            </form></ActionMenu>
-          </li>;
+              <ModalAction label="Alterar papel" title="Alterar papel" subtitle={member.email}>
+                <form action={setOperatorAccess} className="boleto-form">
+                  <input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value={String(member.active)} />
+                  <label htmlFor={`role-${member.user_id}`}>Novo papel</label>
+                  <select id={`role-${member.user_id}`} name="operator_role" defaultValue={member.operator_role}>{Object.entries(OPERATOR_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+                  <p className="form-microcopy">A mudança vale já no próximo acesso da pessoa e fica na auditoria.</p>
+                  <label className="cancel-confirm"><input type="checkbox" required /> Confirmo a mudança de papel.</label>
+                  <PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar papel</PendingSubmit>
+                </form>
+              </ModalAction>
+              {!self && !member.active && <form action={setOperatorAccess}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="operator_role" value={member.operator_role} /><input type="hidden" name="active" value="true" /><PendingSubmit className="disclosure-button" pendingLabel="Reativando…">Reativar acesso</PendingSubmit></form>}
+              {!self && member.active && !member.last_sign_in_at && <ConfirmAction action={setOperatorAccess} hidden={{ user_id: member.user_id, operator_role: member.operator_role, active: "false" }} label="Cancelar convite" warning="Desativa o acesso deste convite. O histórico é preservado e o link de e-mail não concede acesso ao painel." confirmLabel="Confirmo cancelar o convite" />}
+              {!self && member.active && member.last_sign_in_at && <ConfirmAction action={setOperatorAccess} hidden={{ user_id: member.user_id, operator_role: member.operator_role, active: "false" }} label="Desativar acesso" warning="A pessoa perde o acesso ao painel ao salvar. O histórico é preservado e você pode reativar depois." confirmLabel="Confirmo desativar o acesso" />}
+              {member.mfa_enabled && !self && <ConfirmAction action={resetUserMfa} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Redefinir 2FA" warning="Use só se a pessoa perdeu o celular. Confirme a identidade dela antes; fica na auditoria." confirmLabel="Confirmo a redefinição" />}
+              {!self && recent.length > 0 && <ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/equipe" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}
+            </ActionMenu>
+          </div></li>;
         })}</ul>
       </section>
 
-      <section className="detail-card">
-        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Adicionar operador</h2><p>O e-mail não pode ser de usuário de loja.</p></div></div>
-        <OperatorInviteForm key={user.id} view={view} />
-        <p className="status-explainer"><ShieldCheck size={13} className="mr-1 inline" />Recomende que cada operador ative a verificação em duas etapas em Minha conta.</p>
-      </section>
+      <aside className="eq-side">
+        <section className="ob-card ob-dark">
+          <div className="ob-head"><div><h2>Adicionar operador</h2><p>O e-mail não pode ser de usuário de loja.</p></div><UserPlus size={18} aria-hidden="true" /></div>
+          <OperatorInviteForm key={user.id} view={view} />
+          <p className="ob-quiet"><ShieldCheck size={13} aria-hidden="true" /> Peça que cada operador ative a 2FA em Minha conta.</p>
+        </section>
+        <section className="ob-card" aria-labelledby="eq-roles">
+          <div className="ob-head"><h2 id="eq-roles">O que cada papel faz</h2></div>
+          <dl className="eq-roles">{(Object.keys(OPERATOR_ROLE_LABELS) as OperatorRole[]).map((role) => <div key={role}><dt>{OPERATOR_ROLE_LABELS[role]} <span>{all.filter((member) => member.active && member.operator_role === role).length} ativo(s)</span></dt>
+            <dd><ul>{ROLE_CAPABILITIES[role].can.map((item) => <li key={item} className="is-can">{item}</li>)}{ROLE_CAPABILITIES[role].cannot.map((item) => <li key={item} className="is-cannot">Não: {item.toLowerCase()}</li>)}</ul></dd></div>)}</dl>
+        </section>
+      </aside>
     </div>
   </div>;
 }

@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
-import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { groupByDay } from "@/lib/operator/system-module";
+import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { MonthBars } from "@/components/month-bars";
 import { RankBars } from "@/components/charts";
+import "./auditoria.css";
 
 const PAGE_SIZE = 100;
 const DETAIL_LABELS: Record<string, string> = {
@@ -14,6 +16,7 @@ const DETAIL_LABELS: Record<string, string> = {
   payout_cents: "Repasse", expected_cents: "Esperado", received_cents: "Recebido", role: "Perfil", active: "Ativo",
   previous_status: "Status anterior", by: "Por", registered_by: "Registrado por", cancelled_installments: "Parcelas canceladas",
 };
+const timeFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
 /** Filter options grouped by area (prefix before the dot), labels in Portuguese. */
 const TYPE_OPTIONS = Object.entries(Object.entries(AUDIT_EVENT_LABELS).reduce<Record<string, [string, string][]>>((groups, [key, label]) => {
@@ -67,54 +70,51 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   // Store members (when a store is chosen) and the operator team, so operator actions show an e-mail too.
   const emailById = new Map([...((team ?? []) as { user_id: string; email: string }[]), ...((emails ?? []) as { user_id: string; email: string }[])].map((row) => [row.user_id, row.email]));
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+  const filters = { loja: storeId, tipo: type, grupo: group, de: from, ate: to, pessoa: person };
+  const filtered = Object.values(filters).some(Boolean);
   const pageHref = (target: number) => {
-    const search = new URLSearchParams();
-    if (storeId) search.set("loja", storeId);
-    if (type) search.set("tipo", type);
-    if (group) search.set("grupo", group);
-    if (from) search.set("de", from);
-    if (to) search.set("ate", to);
-    if (person) search.set("pessoa", person);
+    const search = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     if (target > 1) search.set("pagina", String(target));
     const value = search.toString();
     return value ? `/operador/auditoria?${value}` : "/operador/auditoria";
   };
+  const timeline = groupByDay(events ?? [], (event) => event.created_at);
 
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Sistema</p><h1>Auditoria</h1><p>Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos.</p></div>
-      <a className="button-secondary" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries({ loja: storeId, tipo: type, grupo: group, de: from, ate: to, pessoa: person }).filter(([, value]) => value))}`}>Exportar CSV</a></div>
-    <div className="audit-band">
-      <section className="panel p-4"><MonthBars title="Atividade dos últimos 14 dias" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
-      <section className="panel p-4"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
+  return <div className="page-content ob-page">
+    <header className="ob-hello"><div><p>Sistema</p><h1>Auditoria</h1></div>
+      <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a></div></header>
+    <p className="ob-quiet">Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos. O arquivo traz até 10 mil eventos, com os mesmos filtros da tela.</p>
+    <div className="ob-grid aud-band">
+      <section className="ob-card aud-chart"><MonthBars title="Atividade dos últimos 14 dias" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
+      <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
     </div>
-    <section className="panel">
-      <div className="panel-header"><div><h2>Eventos</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
+    <section className="ob-card" aria-labelledby="aud-events">
+      <div className="ob-head"><div><h2 id="aud-events">Linha do tempo</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
       <FilterChips active={group || (type ? "" : "todos")} items={[{ key: "todos", label: "Tudo", href: "/operador/auditoria" }, ...AUDIT_GROUPS.map((item) => ({ key: item.key, label: item.label, href: `/operador/auditoria?grupo=${item.key}` }))]} />
-      <form method="get" className="audit-filters">
+      <form method="get" className="aud-filters">
         {group && <input type="hidden" name="grupo" value={group} />}
         <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
         <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{TYPE_OPTIONS.map(([area, options]) => <optgroup key={area} label={area}>{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>)}</select></label>
         <label>De<input type="date" name="de" defaultValue={from} /></label>
         <label>Até<input type="date" name="ate" defaultValue={to} /></label>
         <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
-        <button className="button-secondary" type="submit"><Search size={14} /> Filtrar</button>
-        {(storeId || type || group || from || to || person) && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
+        <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
+        {filtered && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
       </form>
       {error && <ErrorNote retry>Não foi possível carregar a auditoria.</ErrorNote>}
-      {!error && (events ?? []).length === 0 && <p className="empty-state">Nenhum evento com esses filtros. <Link className="table-link action-control" href="/operador/auditoria">Limpar filtros</Link></p>}
-      {(events ?? []).length > 0 && <div className="overflow-x-auto px-3 pb-3"><table className="data-table min-w-[960px]">
-        <thead><tr><th>Quando</th><th>Evento</th><th>Loja</th><th>Autor</th><th>Detalhes</th><th><span className="screen-reader-only">Abrir</span></th></tr></thead>
-        <tbody>{events!.map((event) => <tr key={event.id}>
-          <td className="whitespace-nowrap text-muted">{formatDateTime(event.created_at)}<small className="md:!hidden !whitespace-normal"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</small>{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link md:!hidden action-control">Abrir solicitação</Link>}</td>
-          <td><strong className="block">{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong></td>
-          <td>{storeName.get(event.store_id) ?? "—"}</td>
-          <td>{event.actor_id ? emailById.get(event.actor_id) ?? <span title={event.actor_id}>Usuário …{String(event.actor_id).slice(-6)}</span> : <span className="text-muted">Sistema / banco</span>}</td>
-          <td className="max-w-[360px] text-muted">{detailText(event.details) || "—"}</td>
-          <td className="text-right">{event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="table-link">Solicitação</Link>}</td>
-        </tr>)}</tbody>
-      </table></div>}
+      {!error && (events ?? []).length === 0 && <p className="empty-state">{filtered ? "Nenhum evento com esses filtros. " : "Nenhum evento registrado ainda. As ações do sistema aparecem aqui assim que acontecerem. "}{filtered && <Link className="table-link action-control" href="/operador/auditoria">Limpar filtros</Link>}</p>}
+      {timeline.map((day) => <div key={day.day} className="aud-day">
+        <h3>{formatDay(day.day)} <span>{day.rows.length} evento(s)</span></h3>
+        <ol className="aud-events">{day.rows.map((event) => <li key={event.id}>
+          <time dateTime={event.created_at} title={formatDateTime(event.created_at)}>{timeFormat.format(new Date(event.created_at))}</time>
+          <div><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>
+            <p>{event.actor_id ? emailById.get(event.actor_id) ?? `Usuário …${String(event.actor_id).slice(-6)}` : "Sistema / banco"}{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</p>
+            {detailText(event.details) && <p className="aud-detail">{detailText(event.details)}</p>}</div>
+          {event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="ob-chip">Solicitação</Link>}
+        </li>)}</ol>
+      </div>)}
       <ListPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação" />
     </section>
-    <p className="page-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
+    <p className="ob-quiet">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
   </div>;
 }
