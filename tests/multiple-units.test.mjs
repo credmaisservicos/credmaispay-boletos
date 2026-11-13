@@ -58,7 +58,7 @@ test("situação da unidade: cobrança é só da própria unidade", () => {
   assert.deepEqual(switcherUnits([{ store_id: A, name: "Centro", city: "Recife", state: "PE", active: true }]), [{ id: A, name: "Centro", place: "Recife/PE", active: true }]);
 });
 
-const migration = read("supabase/migrations/202611130182_multiple_units.sql");
+const migration = read("supabase/migrations/202611130186_multiple_units.sql");
 
 test("a migration não migra dados nem mexe na cobrança de lojas existentes", () => {
   const code = migration.replace(/^\s*--.*$/gm, "");

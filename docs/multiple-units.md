@@ -1,6 +1,6 @@
 # Várias unidades para o mesmo dono
 
-Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja: dados, equipe, financeiro e mensalidade próprios. Migration `202611130182_multiple_units.sql`.
+Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja: dados, equipe, financeiro e mensalidade próprios. Migration `202611130186_multiple_units.sql`.
 
 ## Modelo
 
