@@ -40,23 +40,28 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   const { client, storeId, membership, user } = await requireStore();
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
-  const [{ data: members, error }, { data: emails, error: accessError }, params, { data: storeRow, error: visibilityError }] = await Promise.all([
+  const [{ data: memberRows, error }, { data: emails, error: accessError }, params, { data: storeRow, error: visibilityError }, { data: linkedRows, error: linkedError }] = await Promise.all([
     client.from("user_memberships").select("user_id, role, active, created_at, staff_profile, staff_permissions, display_name").eq("store_id", storeId).order("created_at", { ascending: true }),
     client.rpc("store_member_access", { p_store_id: storeId }),
     searchParams,
     client.from("stores").select("staff_sees_own_only").eq("id", storeId).maybeSingle(),
+    // People who reach this unit through an extra unit link (their first unit is another one): read only, the operator manages them.
+    client.rpc("unit_linked_access", { p_store_id: storeId }),
   ]);
+  const linked: { user_id: string; email: string; role: string; staff_profile: string | null; staff_permissions: StaffPermissions | null; display_name: string | null; active: boolean; linked_at: string; last_sign_in_at: string | null }[] = linkedError ? [] : (linkedRows ?? []);
+  const linkedIds = new Set(linked.map((row) => row.user_id));
+  const members = [...(memberRows ?? []), ...linked.map((row) => ({ user_id: row.user_id, role: row.role, active: row.active, created_at: row.linked_at, staff_profile: row.staff_profile, staff_permissions: row.staff_permissions, display_name: row.display_name }))];
   const ownOnly = storeRow?.staff_sees_own_only === true;
   const visibilityUnavailable = Boolean(visibilityError || !storeRow);
-  const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).map((row) => [row.user_id, row]));
+  const accessById = new Map(((emails ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).concat(linked.map((row) => ({ user_id: row.user_id, email: row.email, last_sign_in_at: row.last_sign_in_at }))).map((row) => [row.user_id, row]));
   const message = params.erro ? MESSAGES[params.erro] : undefined;
-  const pendingInvite = (id: string) => !accessError && accessById.has(id) && !accessById.get(id)?.last_sign_in_at;
+  const pendingInvite = (id: string) => !accessError && !linkedIds.has(id) && accessById.has(id) && !accessById.get(id)?.last_sign_in_at;
   const term = queryText(params.q);
   const filter = ["ativos", "inativos", "pendentes"].includes(params.filtro ?? "") ? params.filtro! : "todos";
   const unavailablePending = filter === "pendentes" && Boolean(accessError);
   const rows = (members ?? []).filter(member => (!term || `${member.display_name ?? ""} ${accessById.get(member.user_id)?.email ?? ""}`.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"))) && (filter === "todos" || (filter === "ativos" && member.active) || (filter === "inativos" && !member.active) || (filter === "pendentes" && member.active && pendingInvite(member.user_id))));
   const pageSize = 20, page = Math.min(storeListPage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
-  const matrixRows = (members ?? []).filter((member) => member.role === "store_staff" && member.active && member.user_id !== user.id);
+  const matrixRows = (members ?? []).filter((member) => member.role === "store_staff" && member.active && member.user_id !== user.id && !linkedIds.has(member.user_id));
   const href = (nextPage = 1, nextFilter = filter, query = term) => {
     const search = new URLSearchParams();
     if (query) search.set("q", query);
@@ -82,6 +87,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
       <section className="ob-card tm-roster om-rise">
         <div className="ob-head" id="pessoas"><div><h2>Pessoas com acesso</h2><p>{error ? "Equipe indisponível" : `${members?.length ?? 0} pessoa(s) · ${(members ?? []).filter(m => m.active).length} ativa(s) · ${(members ?? []).filter(m => !m.active).length} inativa(s) · ${accessError ? "convites indisponíveis" : `${(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} convite(s) pendente(s)`}`}</p></div></div>
         {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
+        {linkedError && <p className="panel-error" role="alert">Não foi possível carregar as pessoas com acesso por outra unidade; a lista e os totais estão incompletos. <RetryButton /></p>}
         {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
         <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
         <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
@@ -94,6 +100,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <ul className="action-list store-team-list om-stagger">
           {(!error && !unavailablePending ? rows.slice((page - 1) * pageSize, page * pageSize) : []).map((member) => {
             const self = member.user_id === user.id;
+            const isLinked = linkedIds.has(member.user_id);
             const access = accessById.get(member.user_id);
             const pending = pendingInvite(member.user_id);
             const adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
@@ -102,13 +109,13 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const label = member.display_name ?? access?.email ?? "Usuário";
             return <li key={member.user_id} className={`action-item tm-person ${member.active ? "is-approved" : "is-expired"}`}>
               <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
-              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{!accessError && access && member.role === "store_staff" && <span className={`tm-invite${!member.active ? " is-off" : pending ? " is-wait" : " is-ok"}`}>{!member.active ? (pending ? "Convite cancelado" : "Acesso desativado") : pending ? `Convite enviado em ${formatDateTime(member.created_at)} · aguardando o primeiro acesso` : "Convite aceito"}</span>}{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small><small>{!access || accessError ? "Último acesso indisponível" : pending ? "Convite pendente (ainda não entrou)" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
-                <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
+              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{!accessError && access && member.role === "store_staff" && <span className={`tm-invite${!member.active ? " is-off" : pending ? " is-wait" : " is-ok"}`}>{!member.active ? (pending ? "Convite cancelado" : "Acesso desativado") : pending ? `Convite enviado em ${formatDateTime(member.created_at)} · aguardando o primeiro acesso` : "Convite aceito"}</span>}{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small>{isLinked && <small>Acesso por vínculo de unidade. Alterações são feitas pela CredMaisPay.</small>}<small>{!access || accessError ? "Último acesso indisponível" : pending || !access.last_sign_in_at ? "Ainda não entrou" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+                {!isLinked && <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                   <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
-                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>
-                {member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
+                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>}
+                {!isLinked && member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
                   <form action={setStaffPermissions} className="decision-form">
                     <input type="hidden" name="user_id" value={member.user_id} />
                     <fieldset className="grid gap-2">
@@ -124,7 +131,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                   {adjusted > 0 && <form action={resetStaffPermissions} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Voltando…">Voltar ao padrão do perfil</PendingSubmit></form>}
                 </ModalAction>}
                 {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam e a aba Promoções do e-mail.</small></form>}</div>
-              {!self && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
+              {!self && !isLinked && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}><ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label={pending ? "Cancelar convite" : "Desativar"} warning={pending ? "Desativa o acesso deste convite. O link de e-mail não concede acesso à loja." : "O acesso desta pessoa é bloqueado na hora."} confirmLabel={pending ? "Confirmo cancelar o convite" : "Confirmo a desativação"} />
                 : <form action={setStaffActive}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value="true" /><PendingSubmit className="button-secondary" pendingLabel="Reativando…">Reativar</PendingSubmit></form>)}</ActionMenu>}
@@ -136,7 +143,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
       <aside className="tm-side">
       <section className="detail-card om-rise" id="convidar">
-        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Cada e-mail pode pertencer a uma única loja.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Use um e-mail que ainda não tem acesso. Quem já trabalha em outra unidade é vinculado pela CredMaisPay.</p></div></div>
         <form action={inviteStaffMember} className="decision-form">
           <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
           <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" inputMode="email" spellCheck={false} required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>

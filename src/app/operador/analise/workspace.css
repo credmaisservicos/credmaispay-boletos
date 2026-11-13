@@ -133,3 +133,8 @@
 .cv-compare-pick { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
 .cv-compare-pick select { min-height: 44px; max-width: 100%; border: 0; border-radius: 10px; background: var(--surface-soft); color: var(--ink); }
 @media (max-width: 700px) { .cv-compare { grid-template-columns: minmax(0, 1fr); } }
+
+/* Dark theme: warning and OK notes use the semantic pairs of each theme (light text on the pale fill was unreadable). */
+html[data-theme="dark"] :is(.aw-signal, .cv-note.is-warn) { background: var(--warn-soft); color: var(--warn); }
+html[data-theme="dark"] .aw-signal.is-ok { background: var(--good-soft); color: var(--good); }
+html[data-theme="dark"] :is(.aw-match b.is-bad, .cv-thumbs button.is-flagged em) { color: var(--bad); }

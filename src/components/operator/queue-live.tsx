@@ -12,6 +12,9 @@ function useStoredFlag(key: string) {
   return [on, set] as const;
 }
 
+/** "Silenciar alertas por 1 hora" (top bar) also covers this beep; the permanent switch below stays as the analyst left it. */
+const muted = () => { try { return Number(localStorage.getItem("cmp-mute-until") ?? 0) > Date.now(); } catch { return false; } };
+
 /** A short beep (Web Audio, no file). Browsers allow it because the analyst already clicked the toggle. */
 function beep() {
   try {
@@ -37,7 +40,7 @@ export function QueueLive({ count, seconds = 30 }: { count: number; seconds?: nu
   const [focus, setFocus] = useStoredFlag("queue-focus");
   const previous = useRef<number | null>(null);
   useEffect(() => {
-    if (sound && previous.current !== null && count > previous.current) beep();
+    if (sound && previous.current !== null && count > previous.current && !muted()) beep();
     previous.current = count;
   }, [count, sound]);
   useEffect(() => {

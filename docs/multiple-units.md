@@ -15,12 +15,12 @@ Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja
 
 - `/unidades` (fora do layout da loja) lista as unidades e leva a `selectUnit`, que o banco confirma antes de gravar o cookie `cm_unit` (sessão, legível, só indica o padrão de uma carga nova; apagado ao sair).
 - Várias unidades sem escolha (nova sessão, ou a escolhida perdeu o acesso) → `/unidades`. Conta de uma unidade nunca vê essa tela.
-- `UnitGuard` (só contas com várias unidades): toda requisição da página para a própria origem leva `x-active-store` da unidade **renderizada naquela aba**; a aba com foco mantém o cookie na sua unidade; página carregada com a unidade de outra aba volta à unidade da aba antes de operar. Resultado: formulário pendente na aba A continua na unidade A mesmo depois de trocar para B na aba B; voltar do navegador usa a unidade da página mostrada.
+- `UnitGuard` (só contas com várias unidades): toda requisição da página para a própria origem leva `x-active-store` da unidade **renderizada naquela aba**; a aba com foco mantém o cookie na sua unidade; página carregada com a unidade de outra aba volta à unidade da aba antes de operar. Essa página fica bloqueada (diálogo modal) até a unidade renderizada ser a da aba; se a volta demora mais de cinco segundos ou falha, o bloqueio continua e oferece "Tentar novamente" ou "Escolher unidade" (nunca adota a unidade da outra aba). Trocar de unidade com uma solicitação preenchida pede confirmação antes de mudar a unidade da aba (`data-unit-switch`). Resultado: formulário pendente na aba A continua na unidade A mesmo depois de trocar para B na aba B; voltar do navegador usa a unidade da página mostrada.
 - Seletor no topo (nome da unidade sempre visível) e atalho para `/unidades`.
 
 ## Nova unidade e cobrança
 
-1. O responsável (`store_admin`) abre **Minhas unidades > Adicionar unidade**. A tela mostra mensalidade, taxa de adesão e quando a cobrança começa (valores de `platform_settings`, mesma regra de qualquer loja nova).
+1. O responsável (`store_admin`) **da unidade em que está** abre **Minhas unidades > Adicionar unidade** (quem é responsável só em outra unidade vê a orientação de entrar nela antes; sem unidade escolhida, escolher primeiro). A tela mostra mensalidade, taxa de adesão e quando a cobrança começa (valores de `platform_settings`, mesma regra de qualquer loja nova); se a configuração não carregar, não mostra prazo nem preço e não abre o formulário.
 2. `submit_unit_signup` grava um pedido na fila de cadastros (`origin = 'unit'`, `owner_user_id`). O e-mail do responsável é sempre o login do dono; nenhum login novo. Documento já enviado para pedido pendente de outro dono é recusado. Reenvio idêntico não duplica. Máximo de 10 pedidos pendentes por dono.
 3. O operador aprova em `/operador/lojas/cadastros`. Só então a loja existe (`approve_store_signup` cria a loja, aplica o cadastro e vincula o dono; sem convite).
 4. **Cobrança**: `generate_monthly_fees` continua sendo o único gerador, idempotente por loja ativa, a partir do `billing_start_on` da própria loja. Pedido pendente não cobra. Unidade aprovada segue a regra vigente (período e taxa de adesão como qualquer loja). Loja existente não é tocada: a migration não insere cobrança nem altera loja.
@@ -37,7 +37,7 @@ Notificações de uma unidade também são copiadas, uma vez, para quem tem vín
 
 ## Limites conhecidos
 
-- Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário existente a mais de uma unidade continua sendo ação do operador (`grant_branch_access`); a lista de equipe de uma unidade mostra quem tem a unidade como primeira.
+- Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário existente a mais de uma unidade continua sendo ação do operador (`grant_branch_access`). A lista de equipe mostra também quem chega pela unidade extra (`unit_linked_access`, migration `202611130188`), em leitura: nome, papel e último acesso, sem controles; alterações são da CredMaisPay.
 - Atualização em tempo real do navegador usa a conta sem cabeçalho de unidade: eventos de unidades extras podem chegar só no próximo refresh.
 - "Responsável" = quem administra a loja (`store_admin`): quem recebe esse papel de um operador também pode pedir unidades (decisão de produto a confirmar se só o dono deve poder).
 - Unidade que perde o acesso (vínculo removido ou desativada): a aba recebe nenhuma unidade e vai para `/unidades`; nada cai na primeira unidade. Devolver para correção não existe para pedido de unidade (o dono reenvia); reanálise mantém a origem.

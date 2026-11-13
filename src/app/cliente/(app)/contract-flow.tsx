@@ -59,7 +59,7 @@ export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, remind
       <h3><span className="acc-num">1</span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</h3>
       {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix ? <div className="acc-pix">
         <PixQr value={entry.pix} />
-        <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={`Entrada · ${money(entry.cents)}`} />
+        <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" remember={`Entrada · ${money(entry.cents)}`} />
         <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(entry.expiresAt))}.` : ""}</p>
         <PixPoll automatic={poll} />
       </div> : <p><Clock3 size={14} className="inline" aria-hidden /> A forma de pagamento da entrada é disponibilizada pela loja. Se precisar, fale com a CredMaisPay no Atendimento.</p>}

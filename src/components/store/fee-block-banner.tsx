@@ -14,7 +14,7 @@ export async function FeeBlockBanner({ client, storeId, blocked }: { client: Sup
   return <div className="form-error fee-block-banner" role="alert">
     <p><AlertTriangle size={15} className="mr-1 inline" aria-hidden /><strong>Setup de {formatCents(Number(warning.amount_cents))} em aberto.</strong> A loja será bloqueada em {formatDay(warning.block_on)} se não for pago (novas propostas e vendas param). A baixa e o desbloqueio são automáticos.</p>
     <div className="inline-actions">
-      {warning.pix_copy_paste && <CopyButton value={warning.pix_copy_paste} label="Copiar Pix copia e cola" className="button-primary" fallback />}
+      {warning.pix_copy_paste && <CopyButton value={warning.pix_copy_paste} label="Copiar Pix copia e cola" className="button-primary" />}
       <Link className="button-secondary" href="/loja/mensalidade">{warning.pix_copy_paste ? "Ver em Mensalidade" : "Gerar o Pix em Mensalidade"}</Link>
     </div>
   </div>;

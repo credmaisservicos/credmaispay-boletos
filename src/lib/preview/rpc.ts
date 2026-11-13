@@ -185,6 +185,9 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: memberEmails(args.p_store_id).map((row, index) => ({ user_id: row.user_id, email: row.email, invited_at: row.created_at, last_sign_in_at: daysAgoIso(index * 2 + 0.1) })) };
   }
 
+  // Preview has no extra-unit links.
+  if (name === "unit_linked_access") return { data: [] };
+
   if (name === "store_billing_block") return { data: false };
   if (name === "store_effective_fees") return { data: [{ commission_rate_bps: 500, monthly_fee_cents: 9990 }] };
   // This fictitious dataset has no credit offers. Never call the real service in preview.

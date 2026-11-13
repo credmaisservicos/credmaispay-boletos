@@ -327,11 +327,21 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         event.stopPropagation();
       }
     };
+    // Switching unit from the menu is a form (Server Action), not a link: ask before it changes the unit of this tab.
+    const onSubmit = (event: SubmitEvent) => {
+      if (!dirty.current || leaving.current || !(event.target as HTMLElement | null)?.closest("[data-unit-switch]")) return;
+      if (!window.confirm("Trocar de unidade sem enviar? Os dados e anexos desta ficha serão perdidos.")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", onClick, true);
+    document.addEventListener("submit", onSubmit, true);
     return () => {
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", onClick, true);
+      document.removeEventListener("submit", onSubmit, true);
     };
   }, []);
 

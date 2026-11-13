@@ -26,7 +26,7 @@ const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
 function BoletoActions({ boleto, line }: { boleto: string | null; line: string | null }) {
   if (!boleto && !line) return null;
   return <div className="capp-pay-actions">
-    {line && <CopyButton value={line} label="Copiar código do boleto" className="capp-button is-secondary" fallback />}
+    {line && <CopyButton value={line} label="Copiar código do boleto" className="capp-button is-secondary" />}
     {boleto && <a className="capp-button is-secondary" href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
   </div>;
 }

@@ -7,10 +7,10 @@ import { Check, Copy } from "lucide-react";
 export const LAST_CODE_KEY = "cmp-last-code";
 
 /**
- * Copies a value. With `fallback`, a blocked clipboard shows the value in a read-only field to copy by hand.
+ * Copies a value. A blocked clipboard shows a notice and the value in a read-only field to copy by hand.
  * With `remember`, the copied value and this label are kept on the device for the offline page.
  */
-export function CopyButton({ value, label = "Copiar", className = "button-secondary", fallback = false, remember }: { value: string; label?: string; className?: string; fallback?: boolean; remember?: string }) {
+export function CopyButton({ value, label = "Copiar", className = "button-secondary", remember }: { value: string; label?: string; className?: string; remember?: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   return <>
@@ -20,7 +20,7 @@ export function CopyButton({ value, label = "Copiar", className = "button-second
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {
-        // Clipboard blocked: the code stays selectable in the field (or in the fallback below).
+        // Clipboard blocked: the value stays selectable in the field below.
         setFailed(true);
       }
       if (remember) {
@@ -29,7 +29,7 @@ export function CopyButton({ value, label = "Copiar", className = "button-second
     }}>
       {copied ? <Check size={14} /> : <Copy size={14} />} <span aria-live="polite">{copied ? "Copiado" : label}</span>
     </button>
-    {fallback && failed && <label className="copy-fallback">Não foi possível copiar. Toque no código, selecione tudo e copie:
+    {failed && <label className="copy-fallback" role="alert">Não foi possível copiar automaticamente. Toque no texto, selecione tudo e copie:
       <textarea readOnly value={value} rows={3} onFocus={(event) => event.currentTarget.select()} />
     </label>}
   </>;

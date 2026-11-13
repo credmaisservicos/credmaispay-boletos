@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ACTIVE_UNIT_COOKIE, TAB_UNIT_KEY, parseUnitId, withUnitHeader } from "@/lib/store/active-unit.mjs";
 
@@ -31,39 +31,45 @@ const rememberTab = (unit: string) => { try { window.sessionStorage.setItem(TAB_
 /**
  * Keeps this tab on its own unit. The cookie only decides what a fresh page load opens, so the tab that has the
  * focus always puts its own unit there; a page loaded with another tab's unit goes back to this tab's unit first.
+ * That page stays blocked (modal, nothing behind it reachable) until the rendered unit is this tab's unit: a slow
+ * or failed refresh never releases it, it offers to retry or to choose a unit.
  */
 export function UnitGuard({ unitId }: { unitId: string }) {
   const router = useRouter();
-  const [returning, setReturning] = useState(false);
-  const tried = useRef(false);
+  const [blocked, setBlocked] = useState<"returning" | "stuck" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     patchFetch();
     const own = tabUnit();
-    const accept = () => { rendered = unitId; rememberTab(unitId); if (readCookie() !== unitId) writeCookie(unitId); setReturning(false); };
-    if (own && own !== unitId && !tried.current) {
-      // Rendered for the unit another tab left in the cookie: ask again for this tab's unit; give up (and follow the
-      // server) if it does not come back, e.g. the access was removed.
-      tried.current = true;
+    if (own && own !== unitId) {
+      // Rendered for the unit another tab left in the cookie: ask again for this tab's unit (never adopt the other tab's).
       rendered = own;
       writeCookie(own);
-      setReturning(true);
-      // Slow answer: stop blocking the page but keep this tab's own unit (never adopt the other tab's).
-      const timer = setTimeout(() => setReturning(false), 5000);
+      // Timers (not direct setState) keep the effect free of synchronous renders.
+      const timers = [setTimeout(() => setBlocked("returning"), 0), setTimeout(() => setBlocked("stuck"), 5000)];
       router.refresh();
-      return () => clearTimeout(timer);
+      return () => timers.forEach(clearTimeout);
     }
-    accept();
+    rendered = unitId; rememberTab(unitId); if (readCookie() !== unitId) writeCookie(unitId);
+    const release = setTimeout(() => setBlocked(null), 0);
     const sync = () => { if (document.visibilityState === "visible" && rendered && readCookie() !== rendered) writeCookie(rendered); };
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
     return () => {
+      clearTimeout(release);
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
     };
-  }, [unitId, router]);
+  }, [unitId, router, attempt]);
 
-  return returning ? <div className="unit-return" role="status" aria-live="polite"><p>Voltando para a unidade desta aba…</p></div> : null;
+  if (!blocked) return null;
+  return <dialog className="unit-return" aria-labelledby="unit-return-title" ref={(element) => { if (element && !element.open) element.showModal(); }} onCancel={(event) => event.preventDefault()} onClose={(event) => { if (!event.currentTarget.open) event.currentTarget.showModal(); }}>
+    {blocked === "returning"
+      ? <p id="unit-return-title" role="status" aria-live="polite">Voltando para a unidade desta aba…</p>
+      : <div role="alert"><p id="unit-return-title">Não foi possível confirmar a unidade desta aba.</p><p>Por segurança, esta tela continua bloqueada para não mostrar dados de outra unidade.</p>
+        <div className="unit-return-actions"><button type="button" className="button-primary" autoFocus onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</button><a className="button-secondary" href="/unidades">Escolher unidade</a></div></div>}
+  </dialog>;
 }

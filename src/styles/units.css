@@ -13,6 +13,9 @@
 .unit-option small { color: var(--muted); font-size: 12px; }
 .unit-all { display: block; padding: 10px 12px; border-top: 1px solid var(--line); margin-top: 4px; color: var(--ink); font-size: 13px; font-weight: 600; }
 .unit-return { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--surface); color: var(--ink); font-weight: 600; }
+dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 16px; border: 0; text-align: center; }
+.unit-return p { margin: 0 0 8px; }
+.unit-return-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 
 .units-page { min-height: 100dvh; background: var(--canvas); color: var(--ink); }
 .units-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; max-width: 960px; margin: 0 auto; }

@@ -23,7 +23,7 @@ export function SignupInviteForm() {
       <p><strong>Link gerado{state.label ? ` para ${state.label}` : ""}.</strong> Ele aparece só agora e vale para um cadastro.</p>
       <p className="break-all"><code>{state.link}</code></p>
       <div className="inline-actions mt-2">
-        <CopyButton value={state.link} label="Copiar link" fallback />
+        <CopyButton value={state.link} label="Copiar link" />
         <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Enviar pelo WhatsApp</a>
       </div>
     </div>}

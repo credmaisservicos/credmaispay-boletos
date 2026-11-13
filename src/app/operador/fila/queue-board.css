@@ -91,3 +91,9 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-gauge-facts dt { color: var(--muted); font-size: 12px; }
 .qb-gauge-facts dd { margin: 4px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .qb-gauge-facts dd.is-late { color: var(--bad); }
+
+/* Dark theme: deadline badges use the semantic pairs of each theme. */
+html[data-theme="dark"] .qb-tag.is-ok { background: var(--good-soft); color: var(--good); }
+html[data-theme="dark"] :is(.qb-tag.is-near, .qb-tag.is-lock) { background: var(--warn-soft); color: var(--warn); }
+html[data-theme="dark"] .qb-tag.is-late { background: var(--bad-soft); color: var(--bad); }
+html[data-theme="dark"] .qb-track.is-late i { background: var(--bad); }

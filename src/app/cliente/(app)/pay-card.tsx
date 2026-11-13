@@ -62,7 +62,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
   // Pix is the main way to pay when available; the boleto stays one tap away.
   const boletoOptions = boleto || digitable_line ? <>
     <div className="capp-pay-actions">
-      {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" fallback remember={copyItem} />}
+      {digitable_line && <CopyButton value={digitable_line} label="Copiar código do boleto" className="capp-button" remember={copyItem} />}
       {boleto && <a className={`capp-button ${digitable_line ? "is-secondary" : ""}`} href={boleto} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir boleto</a>}
     </div>
     {digitable_line && barcodeFromLine(digitable_line) && <details className="capp-barcode-box"><summary className="disclosure-button">Código de barras (lotérica)</summary><BoletoBarcode line={digitable_line} /></details>}
@@ -88,7 +88,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     {state === "paid" && receiptHref && <p className="capp-pay-hint"><a className="table-link action-control" href={receiptHref}><Receipt size={13} className="inline" aria-hidden /> Baixar recibo</a></p>}
     {payable && !isPix && pixFor && <InstallmentPix saleId={pixFor.saleId} number={pixFor.number} agreement={pixFor.agreement} primary item={copyItem} />}
     {payable && (cardLink ? <><a className="capp-button" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p className="capp-pay-hint">Informe os dados do cartão somente na página oficial do Asaas.</p></> : isPix
-      ? pix ? <><PixQr value={pix} /><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={copyItem} /></div><p className="capp-pay-hint">No caixa, leia o QR code com o app do banco. No mesmo celular, copie o código e cole em Pix › Pix copia e cola.</p><PixPoll /></>
+      ? pix ? <><PixQr value={pix} /><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" remember={copyItem} /></div><p className="capp-pay-hint">No caixa, leia o QR code com o app do banco. No mesmo celular, copie o código e cole em Pix › Pix copia e cola.</p><PixPoll /></>
         : <p className="capp-pay-note"><Clock3 size={15} /> O Pix da entrada é gerado pela loja na hora da compra. Se precisar, peça no Atendimento.</p>
       : !boletoOptions ? pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> O pagamento ainda não está disponível aqui. Fale com a CredMaisPay no Atendimento.</p>
         : pixFor ? <details className="capp-pay-more"><summary className="disclosure-button">Outras formas de pagar: boleto</summary>{boletoOptions}</details> : boletoOptions)}

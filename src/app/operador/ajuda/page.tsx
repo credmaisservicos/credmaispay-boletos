@@ -5,7 +5,7 @@ import { requireOperator } from "@/lib/operator/context";
 
 export default async function OperatorHelpPage() {
   await requireOperator();
-  const shortcuts = ["/ — ir para a busca", "f — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"];
+  const shortcuts = ["/ — ir para a busca", "Alt+Shift+F — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"];
   const sections: HelpSection[] = [
     { title: "Análise de crédito", items: [
       { q: "Por onde começo?", a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.", href: "/operador/fila", link: "Fila de análise" },

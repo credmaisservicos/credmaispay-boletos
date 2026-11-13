@@ -5,7 +5,7 @@ import { Volume2, VolumeX } from "lucide-react";
 
 const isFuture = (instant: number) => instant > Date.now();
 
-/** Silences the pop-up alerts for one hour (notifications keep arriving in the bell). */
+/** Silences the pop-up alerts and the queue arrival sound for one hour (notifications keep arriving in the bell; the permanent queue sound switch is kept). */
 export function MuteAlerts() {
   const [until, setUntil] = useState(0);
   useEffect(() => {
@@ -20,5 +20,5 @@ export function MuteAlerts() {
     setUntil(next);
     try { window.localStorage.setItem("cmp-mute-until", String(next)); } catch { /* storage blocked */ }
   };
-  return <button type="button" className="button-secondary" onClick={toggle} aria-pressed={active} title={active ? "Alertas silenciados por 1 hora. Toque para reativar." : "Silenciar alertas por 1 hora"} aria-label={active ? "Reativar alertas" : "Silenciar alertas por 1 hora"}>{active ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>;
+  return <button type="button" className="button-secondary" onClick={toggle} aria-pressed={active} title={active ? "Alertas e som da fila silenciados por 1 hora. Toque para reativar." : "Silenciar alertas e som da fila por 1 hora"} aria-label={active ? "Reativar alertas e som da fila" : "Silenciar alertas e som da fila por 1 hora"}>{active ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>;
 }

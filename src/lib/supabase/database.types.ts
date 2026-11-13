@@ -9723,6 +9723,20 @@ export type Database = {
         Args: { p_application_id: string; p_user_id: string }
         Returns: undefined
       }
+      unit_linked_access: {
+        Args: { p_store_id: string }
+        Returns: {
+          active: boolean
+          display_name: string
+          email: string
+          last_sign_in_at: string
+          linked_at: string
+          role: string
+          staff_permissions: Json
+          staff_profile: string
+          user_id: string
+        }[]
+      }
       update_customer_announcement: {
         Args: {
           p_body: string

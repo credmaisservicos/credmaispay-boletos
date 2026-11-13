@@ -1,30 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions/auth";
+import { RetryButton } from "@/components/retry-button";
+import { UnitFees } from "@/components/store/unit-fees";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
 import { requireRole } from "@/lib/auth/access";
 import { REQUEST_STATUS, unitPlace, unitStatus } from "@/lib/store/units.mjs";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { formatDateTime } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Minhas unidades · CredMaisPay" };
 
 type UnitRequest = { id: string; name: string | null; city: string | null; state: string | null; status: string; reason: string | null; submitted_at: string };
 type Unit = { store_id: string; name: string; city: string | null; state: string | null; role: string; is_first: boolean; active: boolean; billing: string | null; billing_start: string | null; open_fees: number | null; overdue_fees: number | null };
 
-const ERRORS: Record<string, string> = { acesso: "Você não tem acesso a essa unidade. Escolha uma da lista." };
+const ERRORS: Record<string, string> = {
+  acesso: "Você não tem acesso a essa unidade. Escolha uma da lista.",
+  escolher: "Escolha primeiro a unidade em que você é responsável para adicionar outra.",
+  responsavel: "Para adicionar uma unidade, entre primeiro em uma unidade em que você é responsável.",
+};
 
 export default async function UnitsPage({ searchParams }: { searchParams: Promise<{ erro?: string; solicitada?: string }> }) {
   const { client, membership, unit } = await requireRole(["store_admin", "store_staff"]);
   const query = await searchParams;
-  const [{ data: units }, { data: requests }, { data: settings }] = await Promise.all([
+  const [{ data: units, error: unitsError }, { data: requests, error: requestsError }, { data: settings, error: settingsError }] = await Promise.all([
     client.rpc("my_units"),
     client.rpc("my_unit_requests"),
     client.from("platform_settings").select("monthly_fee_cents, setup_fee_cents, trial_days").maybeSingle(),
   ]);
   const list = (units ?? []) as Unit[];
   const pending = (requests ?? []) as UnitRequest[];
-  const canAdd = list.some((item) => item.role === "store_admin");
-  const trial = settings?.trial_days ?? 0;
+  // The request page asks for the administrator of the unit this request works on (the database checks the same rule).
+  const canAddHere = !unit.needsChoice && membership.role === "store_admin";
+  const ownsOther = !canAddHere && list.some((item) => item.role === "store_admin");
   return <>
     <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>
     <main className="units-main" id="conteudo">
@@ -34,6 +41,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
       {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
 
       <section aria-labelledby="units-title"><h2 id="units-title">Unidades</h2>
+        {unitsError && <p className="panel-error" role="alert">Não foi possível carregar suas unidades. Isso não significa que você não tenha acesso. <RetryButton /></p>}
         <ul className="units-grid">{list.map((item) => {
           const status = unitStatus(item);
           return <li key={item.store_id} className="unit-card">
@@ -45,15 +53,18 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
         })}</ul>
       </section>
 
+      {requestsError && <p className="panel-error" role="alert">Não foi possível carregar os pedidos de nova unidade. <RetryButton /></p>}
       {pending.length > 0 && <section className="units-panel" aria-labelledby="requests-title"><h2 id="requests-title">Pedidos de nova unidade</h2>
         <ul className="units-list">{pending.map((request) => { const status = REQUEST_STATUS[request.status as keyof typeof REQUEST_STATUS] ?? REQUEST_STATUS.pending; return <li key={request.id}>
           <span><strong>{request.name}</strong><br /><small>{[request.city, request.state].filter(Boolean).join("/")} · enviado em {formatDateTime(request.submitted_at)}{request.reason ? ` · Motivo: ${request.reason}` : ""}</small></span>
           <span className={`unit-chip is-${status.tone}`}>{status.label}</span></li>; })}</ul></section>}
 
-      {canAdd && <section className="units-panel" aria-labelledby="add-title"><h2 id="add-title">Adicionar unidade</h2>
-        <p>Você cadastra os dados e a CredMaisPay confere antes de liberar as vendas. Enquanto o pedido está em análise, nada é cobrado.</p>
-        <p>Depois de aprovada, cada unidade ativa paga a própria mensalidade{settings ? <> de <strong>{formatCents(settings.monthly_fee_cents)}</strong> e a taxa de adesão de <strong>{formatCents(settings.setup_fee_cents)}</strong> (uma vez por unidade)</> : null}. {trial > 0 ? `A cobrança começa ${trial} dias depois da aprovação, como em qualquer loja nova.` : "A cobrança começa na aprovação."}</p>
-        <p><Link className="button-primary" href="/unidades/nova">Adicionar unidade</Link></p></section>}
+      {(canAddHere || ownsOther) && <section className="units-panel" aria-labelledby="add-title"><h2 id="add-title">Adicionar unidade</h2>
+        {canAddHere ? <>
+          <p>Você cadastra os dados e a CredMaisPay confere antes de liberar as vendas. Enquanto o pedido está em análise, nada é cobrado.</p>
+          <UnitFees settings={settingsError ? null : settings} failed={Boolean(settingsError)} />
+          {settings && !settingsError && <p><Link className="button-primary" href="/unidades/nova">Adicionar unidade</Link></p>}
+        </> : <p>{unit.needsChoice ? ERRORS.escolher : ERRORS.responsavel}</p>}</section>}
     </main>
   </>;
 }

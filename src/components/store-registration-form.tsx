@@ -52,6 +52,14 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
   const fieldId = (key: string) => key === "cnpj_card" ? "reg-cnpj-card" : `reg-${key}`;
   // First error in screen order, so focus lands on the top-most wrong field.
   const firstError = (errors: object) => steps.flatMap((id) => STEP_FIELDS[id]).find((key) => key in errors) ?? Object.keys(errors)[0];
+  // Moving to another step puts the focus on "Passo N de M" (read by screen readers); Tab then reaches the first field.
+  const stepLabel = useRef<HTMLParagraphElement>(null);
+  const shownStep = useRef(stepId);
+  useEffect(() => {
+    if (shownStep.current === stepId) return;
+    shownStep.current = stepId;
+    stepLabel.current?.focus({ preventScroll: true });
+  }, [stepId]);
   const focusLater = (key: string) => setTimeout(() => document.getElementById(fieldId(key))?.focus(), 0);
 
   function readValues(form: HTMLFormElement) {
@@ -199,7 +207,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     {token && <input type="hidden" name="token" value={token} />}
     {mode === "public" && <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Não preencha<input name="company_site" tabIndex={-1} autoComplete="off" /></label></div>}
     {selfService && <nav className="signup-steps" aria-label="Etapas do cadastro">
-      <p>Passo {stepIndex + 1} de {steps.length} · <strong>{STEP_TITLES[stepId]}</strong></p>
+      <p ref={stepLabel} tabIndex={-1}>Passo {stepIndex + 1} de {steps.length} · <strong>{STEP_TITLES[stepId]}</strong></p>
       <ol>{steps.map((id, index) => <li key={id} className={index < stepIndex ? "is-done" : undefined} aria-current={id === stepId ? "step" : undefined}><span className="sr-only">{STEP_TITLES[id]}{index < stepIndex ? " (concluído)" : ""}</span></li>)}</ol>
     </nav>}
     {selfService && draftRestored && <p className="info-banner" role="status">Recuperamos o cadastro que você começou neste aparelho. <button type="button" className="row-subtle-link" onClick={discardDraft}>Começar do zero</button></p>}

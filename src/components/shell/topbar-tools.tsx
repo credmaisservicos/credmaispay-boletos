@@ -11,7 +11,7 @@ const SCALES = [0.95, 1, 1.08, 1.16];
 
 /**
  * Operator topbar: global search (press "/" to focus), font size (A− / A+, remembered in this browser) and
- * "f" for the queue. Shortcuts are ignored while typing in a field. The store panel has its own search form.
+ * Alt+Shift+F for the queue. Shortcuts are ignored while typing in a field or while a dialog is open. The store panel has its own search form.
  */
 export function TopbarTools() {
   const router = useRouter();
@@ -25,9 +25,11 @@ export function TopbarTools() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open], [role=dialog], [aria-modal=true]")) return;
+      // The queue shortcut needs Alt+Shift (WCAG 2.1.4: no single-letter shortcut that navigates away by accident).
+      if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyF") { event.preventDefault(); router.push("/operador/fila"); return; }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "/") { event.preventDefault(); input.current?.focus(); }
-      if (event.key === "f") router.push("/operador/fila");
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

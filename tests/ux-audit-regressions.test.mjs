@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + .05) / (lo + .05); };
+
+test("dark theme: warning, deadline badges and skip link keep 4.5:1 with the semantic pairs", () => {
+  const globals = read("src/app/globals.css");
+  const dark = globals.slice(globals.indexOf('html[data-theme="dark"] {'));
+  const token = (name) => dark.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
+  for (const [text, fill] of [["warn", "warn-soft"], ["good", "good-soft"], ["bad", "bad-soft"], ["ink", "surface"]]) assert.ok(contrast(token(text), token(fill)) >= 4.5, `${text} on ${fill}`);
+  // Skip link: ink fill with surface text, so the pair inverts with the theme (white on a light --ink was ~1:1).
+  assert.match(globals, /\.skip-link \{[^}]*background: var\(--ink[^}]*color: var\(--surface/);
+  const board = read("src/app/operador/fila/queue-board.css"), workspace = read("src/app/operador/analise/workspace.css");
+  for (const state of ["is-ok", "is-near", "is-late", "is-lock"]) assert.match(board, new RegExp(String.raw`html\[data-theme="dark"\][^{]*qb-tag\.${state}`));
+  assert.match(workspace, /html\[data-theme="dark"\] :is\(\.aw-signal[^{]*\{ background: var\(--warn-soft\); color: var\(--warn\)/);
+  assert.match(workspace, /html\[data-theme="dark"\] \.aw-signal\.is-ok \{ background: var\(--good-soft\); color: var\(--good\)/);
+});
+
+test("UnitGuard never releases a page of another unit: only a matching unit unblocks it, a failure offers retry or choice", () => {
+  const guard = read("src/components/store/unit-guard.tsx");
+  assert.doesNotMatch(guard, /setReturning|tried\.current|give up/);
+  assert.match(guard, /showModal\(\)/);
+  assert.match(guard, /Tentar novamente/);
+  assert.match(guard, /href="\/unidades"/);
+  // The stuck timer only changes the dialog, it never calls the code that adopts the rendered unit.
+  assert.match(guard, /setTimeout\(\(\) => setBlocked\("stuck"\), 5000\)/);
+  assert.equal(guard.match(/rendered = unitId/g).length, 1);
+});
+
+test("units screens tell a failed query from an empty one and never invent the billing terms", () => {
+  const list = read("src/app/unidades/page.tsx"), nova = read("src/app/unidades/nova/page.tsx"), fees = read("src/components/store/unit-fees.tsx");
+  for (const name of ["unitsError", "requestsError", "settingsError"]) assert.match(list, new RegExp(name));
+  assert.doesNotMatch(list + nova, /trial_days \?\? 0|const trial/);
+  assert.match(fees, /if \(!settings\) return/);
+  assert.match(nova, /\{fees && <StoreRegistrationForm/);
+});
+
+test("Adicionar unidade follows the same rule as its destination", () => {
+  const list = read("src/app/unidades/page.tsx"), nova = read("src/app/unidades/nova/page.tsx");
+  assert.match(list, /canAddHere = !unit\.needsChoice && membership\.role === "store_admin"/);
+  assert.match(nova, /if \(unit\.needsChoice\) redirect\("\/unidades\?erro=escolher"\)/);
+  assert.match(nova, /membership\.role !== "store_admin"\) redirect\("\/unidades\?erro=responsavel"\)/);
+  assert.match(read("src/app/actions/units.ts"), /context\.membership\.role !== "store_admin"/);
+});
+
+test("team of an extra unit lists linked people read only and the SQL is guarded", () => {
+  const page = read("src/app/loja/equipe/page.tsx"), sql = read("supabase/migrations/202611130188_unit_linked_access.sql");
+  assert.match(page, /rpc\("unit_linked_access"/);
+  assert.match(page, /\{!isLinked && <ModalAction label=\{<>Editar nome/);
+  assert.match(page, /\{!self && !isLinked && <ActionMenu/);
+  assert.doesNotMatch(page, /Cada e-mail pode pertencer a uma única loja/);
+  assert.match(sql, /private\.is_store_admin\(\)\) and p_store_id = \(select private\.current_store_id\(\)\)/);
+  assert.match(sql, /revoke all on function public\.unit_linked_access\(uuid\) from public, anon/);
+});
+
+test("switching unit asks before leaving a filled request and only then writes the tab unit", () => {
+  assert.match(read("src/components/store/unit-select-button.tsx"), /data-unit-switch/);
+  const form = read("src/components/application-form.tsx");
+  assert.match(form, /closest\("\[data-unit-switch\]"\)/);
+  assert.match(form, /document\.addEventListener\("submit", onSubmit, true\)/);
+  assert.match(form, /event\.stopPropagation\(\)/);
+});
+
+test("copy button always shows the notice and the manual field when the clipboard fails", () => {
+  const button = read("src/components/copy-button.tsx");
+  assert.doesNotMatch(button, /fallback\b.*&& failed|fallback = false/);
+  assert.match(button, /\{failed && <label className="copy-fallback" role="alert">/);
+});
+
+test("mute for one hour also covers the queue sound", () => {
+  const queue = read("src/components/operator/queue-live.tsx");
+  assert.match(queue, /cmp-mute-until/);
+  assert.match(queue, /count > previous\.current && !muted\(\)/);
+  assert.match(queue, /queue-sound/);
+});
+
+test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => {
+  const tools = read("src/components/shell/topbar-tools.tsx");
+  assert.doesNotMatch(tools, /event\.key === "f"/);
+  assert.match(tools, /event\.altKey && event\.shiftKey[^\n]*KeyF/);
+  assert.match(tools, /dialog\[open\], \[role=dialog\], \[aria-modal=true\]/);
+  assert.match(read("src/app/operador/ajuda/page.tsx"), /Alt\+Shift\+F — abrir a fila/);
+});
+
+test("signup moves focus to the step label and keeps the first-error focus", () => {
+  const form = read("src/components/store-registration-form.tsx");
+  assert.match(form, /<p ref=\{stepLabel\} tabIndex=\{-1\}>Passo \{stepIndex \+ 1\} de/);
+  assert.match(form, /stepLabel\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(form, /focusLater\(firstError\(errors\)\)/);
+});
+
+test("registration fields in one row share the label height without a fixed height", () => {
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.store-profile-form :is\(\.form-grid, \.form-grid-address\) > \.form-field \{ grid-template-rows: 1fr auto; \}/);
+  assert.match(css, /> \.form-field > label \{ align-self: end; \}/);
+});
