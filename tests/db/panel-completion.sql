@@ -1,3 +1,4 @@
+-- requires: operator-task-queue.sql
 -- requires: store-agenda.sql
 -- requires: customer-timeline.sql
 -- requires: field-goal-results.sql
