@@ -25,3 +25,7 @@ Base: `579f937`. Migration nova: `202611130188_unit_linked_access.sql` (função
 
 - Não exercitado: duas abas reais, troca de unidade, equipe com contas reais (itens 01, 03, 05 dependem de conta e do SQL no CI), clipboard bloqueado em navegador, som da fila, leitor de tela, outros navegadores e celular real.
 - Outros atalhos de uma letra (`a`, `j`, `r`, `n`, `d` na análise) estão fora dos 11 achados e seguem como estavam.
+
+## Publicação
+
+Commit `e45cce232f4c33f7f53ebde7f61a94df934a80a7` (CI `43446387957`: SQL, lint, tipos, testes e build aprovados). Artefato do mesmo commit (release rascunho, SHA-256 `1c40dc21…3260`, igual ao digest do GitHub e conferido na VPS). Backup `pg_dumpall` prévio validado (`before-unitlink188-20261113150052.sql.gz`), migration `202611130188` aplicada com `psql -v ON_ERROR_STOP=1 --single-transaction` (função `SECURITY DEFINER`, anônimo sem execução). Rollback de imagem: `crediario-boletos:rollback-uxaudit-6e70158`. Aplicação `healthy`, 0 reinícios, imagem em execução igual à do artefato (`sha256:caab1703…`); `crediario` e `adminboletos` respondem 200. Sem acesso a contas reais, nada de unidades/equipe foi exercitado em produção.
