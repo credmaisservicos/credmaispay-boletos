@@ -21,9 +21,13 @@ jobs:
       - name: Start isolated Supabase
         run: |
           supabase init
+          # The CLI would apply the migrations without a transaction; the script applies them like production (single transaction).
+          mv supabase/migrations "$RUNNER_TEMP/migrations"
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,mailpit,kong,postgrest,supavisor
 
       - name: Migrations and SQL tests
-        run: scripts/run-sql-tests.sh
+        run: |
+          mv "$RUNNER_TEMP/migrations" supabase/migrations
+          scripts/run-sql-tests.sh
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
