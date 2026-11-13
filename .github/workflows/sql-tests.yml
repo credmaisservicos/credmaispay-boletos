@@ -28,6 +28,6 @@ jobs:
       - name: Migrations and SQL tests
         run: |
           mv "$RUNNER_TEMP/migrations" supabase/migrations
-          scripts/run-sql-tests.sh
+          bash scripts/run-sql-tests.sh
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
