@@ -1,4 +1,5 @@
 -- requires: store-agenda.sql
+-- requires: operator-task-queue.sql
 -- 3,050 requests prove the list has no former 3,000-record cutoff.
 insert into public.applications(store_id,customer_id,request_key,status,proposed_sale_amount_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on,created_by,consent_at,sale_description,customer_waiting)
 select current_setting('qa.ag.store')::uuid,current_setting('qa.ag.customer')::uuid,gen_random_uuid(),'submitted',10000+n,1,10000+n,current_date+30,current_setting('qa.ag.admin')::uuid,now(),'Paging QA unique prefix',n=3050 from generate_series(1,3050)n;
