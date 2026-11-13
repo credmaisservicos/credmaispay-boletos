@@ -20,8 +20,8 @@ insert into public.applications(id,store_id,customer_id,request_key,protocol,pro
 select k.app_id,current_setting(case when n=1206 then 'qa.payout.store_b' else 'qa.payout.store_a' end)::uuid,
  current_setting(case when n=1206 then 'qa.payout.customer_b' else 'qa.payout.customer_a' end)::uuid,gen_random_uuid(),'PAYQA-'||k.app_id,10000,1000,1,9000,current_date+30,'Payout search QA purchase',
  (select id from qa_payout_users where kind=case when n=1206 then 'admin_b' else 'admin_a' end) from qa_payout_keys k;
-insert into public.sales(id,store_id,application_id,sale_amount_cents,entry_cents,installment_count,installment_cents,total_installments_cents,created_by)
-select k.sale_id,a.store_id,k.app_id,10000,1000,1,9000,9000,a.created_by from qa_payout_keys k join public.applications a on a.id=k.app_id;
+insert into public.sales(id,store_id,application_id,sale_amount_cents,entry_cents,installment_count,installment_cents,total_installments_cents,created_by,payout_model)
+select k.sale_id,a.store_id,k.app_id,10000,1000,1,9000,9000,a.created_by,'installments' from qa_payout_keys k join public.applications a on a.id=k.app_id;
 insert into public.store_payouts(id,store_id,sale_id,source,amount_cents,gross_cents,commission_cents,status,created_at,completed_at)
 select k.payout_id,s.store_id,s.id,'entry',950,1000,50,case when k.n<=1000 then 'pending' else 'completed' end,
  case k.n when 1 then '2026-11-09T02:59:59Z'::timestamptz when 2 then '2026-11-09T03:00:00Z'::timestamptz else '2026-11-10T12:00:00Z'::timestamptz end,

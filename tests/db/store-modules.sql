@@ -38,7 +38,7 @@ do $$declare q uuid;a uuid;b uuid;denied boolean:=false;begin
  begin perform public.store_save_quotation(null,gen_random_uuid(),current_setting('qa.sm.customer_b')::uuid,'Foreign customer',1000,0,1,'monthly',current_date+1,null,'open'); exception when insufficient_privilege then denied:=true;end;
  if not denied then raise exception 'foreign customer accepted';end if;
  denied:=false;
- begin perform public.store_save_quotation(null,gen_random_uuid(),current_setting('qa.sm.customer_a')::uuid,'Expired quotation',1000,0,1,'monthly',current_date-1,null,'open'); exception when invalid_parameter_value then denied:=true;end;
+ begin perform public.store_save_quotation(null,gen_random_uuid(),current_setting('qa.sm.customer_a')::uuid,'Expired quotation',1000,0,1,'monthly',(now() at time zone 'America/Sao_Paulo')::date-1,null,'open'); exception when invalid_parameter_value then denied:=true;end;
  if not denied then raise exception 'expired quotation accepted';end if;
  denied:=false;
  begin perform public.store_save_quotation(null,gen_random_uuid(),current_setting('qa.sm.customer_a')::uuid,'Negative quotation',-1,0,1,'monthly',current_date+1,null,'open'); exception when check_violation then denied:=true;end;
