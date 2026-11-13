@@ -16,8 +16,8 @@ Referência principal: identidade existente da CredMaisPay (azul para ações, b
 - [x] Melhorar a apresentação do PDF em `src/lib/pdf.ts` e `src/lib/contracts/pdf.ts`, mantendo o modo dos demais documentos.
 - [x] Compartilhar apresentação do texto integral entre portal e app; ajustar o resumo, formulário e estados de erro, sem alterar as RPCs de aceite.
 - [x] Validar testes Node, lint, tipos, build, migration com rollback e renderização do PDF/telas móveis.
-- [ ] Revisão independente da alteração. Publicar imagem do mesmo commit via GitHub Actions, com rollback e saúde.
-- [ ] Aplicar migration após backup, regenerar somente o contrato de homologação ainda pendente e conferir o PDF e link públicos.
+- [x] Revisão independente da alteração. Publicar imagem do mesmo commit via GitHub Actions, com rollback e saúde.
+- [x] Aplicar migration após backup, regenerar somente o contrato de homologação ainda pendente e conferir o PDF e link públicos.
 
 ## Verificações importantes
 

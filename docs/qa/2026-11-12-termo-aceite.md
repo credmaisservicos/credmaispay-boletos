@@ -19,3 +19,11 @@ Nenhum aceite foi registrado pelo agente. A migration não reescreve contratos e
 ## Limites
 
 A alteração não comprova homologação de Pix, cartão, compensação bancária, baixa por webhook nem repasse. O boleto de teste foi identificado pelo código de barras do comprovante; na última consulta ainda aguardava compensação no Asaas.
+
+## Publicação
+
+- Commit da imagem: `3f5cf9cf6397c43dd8d391dfac4cffbdfbbd1f96`; workflow `43348935793` concluído com sucesso. A cota de artifacts acionou o fallback já existente para release privada, com o mesmo arquivo produzido pelo runner.
+- SHA-256 do arquivo conferido no cliente e na VPS: `f3dad1052f17908041d7543c3fc943c60619df93b96778a0031a0efb465575f8`. Imagem executada: `sha256:dfb7563e223f9ba0938ba4fca818d944a6b6534b061d747c6d797857a282ef59`.
+- Migrations 182 e 183 aplicadas com `ON_ERROR_STOP` e transação única após backups `pg_dumpall` verificados em `/opt/crediario-boletos/backups/`. Rollback da imagem: `crediario-boletos:rollback-contract182-e38f974`.
+- Aplicativo saudável após `docker compose up -d --no-build --no-deps app`; nenhum build na VPS. Manifestos privados da homologação preservados fora do container e restaurados após a atualização.
+- Conferência publicada em 13/11/2026 às 02:08 UTC: portal e PDF retornam 200; leitor novo, consentimento explícito, credora/vendedora, endereço, cartão e integridade do PDF conferidos. Termo de teste na versão 8, ainda pendente, sem `accepted_at`.
