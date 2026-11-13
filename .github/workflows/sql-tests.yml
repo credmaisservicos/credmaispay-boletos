@@ -15,7 +15,7 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.1.0
 
       # Local Supabase stack (database plus the services that create the auth and storage schemas); isolated from production.
       - name: Start isolated Supabase
