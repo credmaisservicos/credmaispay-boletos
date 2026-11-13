@@ -149,7 +149,6 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting(
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
 do $$declare v_id uuid; v_again boolean:=false; v_data jsonb; begin
-  if not private.valid_cnpj('11222333000181') then raise exception 'fixture cnpj invalid'; end if;
   v_id:=public.submit_unit_signup(pg_temp.unit_data('11222333000181'));
   perform set_config('qa.mu.req',v_id::text,true);
   begin perform public.submit_unit_signup(pg_temp.unit_data('11222333000181')); exception when invalid_parameter_value then v_again:=true; end;
