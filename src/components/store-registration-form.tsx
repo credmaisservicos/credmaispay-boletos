@@ -28,12 +28,14 @@ const draftTime = () => Date.now();
 
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
 /** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). "unit" is the owner adding another unit: no new login, no e-mail field, no card upload. */
-export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string }) {
+/** "prefill" (unit mode) is a starting suggestion only: typed values, a restored draft and a server answer all win over it, and the person is told to check it. */
+export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean }) {
   const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : mode === "unit" ? submitUnitSignup : updateStoreRegistration, {});
   // Store fills its own registration (invite link, the public site or the owner's new unit): terms, no internal identifier.
   const selfService = mode === "signup" || mode === "public" || mode === "unit";
   const unit = mode === "unit";
-  const values = { ...initial, ...(state.values ?? {}) };
+  const values = { ...prefill, ...initial, ...(state.values ?? {}) };
+  const prefilled = Object.values(prefill).some(Boolean);
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
   const [segment, setSegment] = useState(values.segment ?? "");
   const [company, setCompany] = useState<CnpjInfo | null>(null);
@@ -111,6 +113,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
         if (!saved) return;
         if (Date.now() - saved.at >= DRAFT_TTL) { localStorage.removeItem(draftKey); return; }
         for (const [key, value] of Object.entries(saved.values)) {
+          // A draft with that field empty keeps the suggestion; anything typed in the draft wins over it.
+          if (!value && prefill[key as keyof RegistrationValues]) continue;
           const element = form.elements.namedItem(key);
           if ((element instanceof HTMLInputElement && element.type !== "radio") || element instanceof HTMLSelectElement) element.value = value ?? "";
         }
@@ -238,6 +242,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
 
     <section className="detail-card" hidden={hiddenUnless("responsavel")}>
       <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dono ou representante legal</h2><p>Informe os dados pessoais de quem responde pela loja junto à CredMaisPay.</p></div></div>
+      {unit && prefilled && <p className="info-banner" role="status">Preenchemos o nome e o CPF com os dados do responsável da unidade em que você está. Confira e corrija se esta unidade tiver outro responsável. O e-mail é o da sua conta; endereço, telefone, CNPJ e conta de recebimento você informa para esta unidade, e os termos só valem depois do seu aceite.</p>}
+      {unit && prefillFailed && <p className="info-banner" role="status">Não foi possível buscar os dados do responsável. Preencha os campos abaixo manualmente; o cadastro continua normal.</p>}
       <div className="form-grid">
         {field("responsible_name", "Nome completo do dono ou representante", { required: true, maxLength: 120 })}
         {field("responsible_cpf", personType === "pj" ? "CPF do dono ou representante" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}

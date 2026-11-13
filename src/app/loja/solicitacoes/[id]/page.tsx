@@ -28,6 +28,7 @@ import { DueDateInput } from "@/components/store/due-date-input";
 import { transferApplication } from "@/app/actions/wave2";
 import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
 import { NextStepCard } from "@/components/store/next-step-card";
+import { AdvanceCard } from "@/components/store/advance-card";
 import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PrecheckRunner } from "@/components/store/precheck-runner";
 import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
@@ -122,6 +123,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const [
     { data: cancellationRows }, { data: cancellationPreview }, { data: delivery },
     { data: installments }, { data: contractRow }, { data: agreementRows }, { data: portalLink },
+    { data: advance, error: advanceError }, { data: payoutStore },
   ] = await Promise.all([
     sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
     sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
@@ -140,6 +142,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     sale
       ? client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null },
+    // The store's advance for this sale (financeiro permission only; the other profiles never see advances).
+    sale && sale.payout_model === "advance" && storeCan(membership, "financeiro")
+      ? client.from("store_payouts").select("status, amount_cents, created_at, approved_at, completed_at").eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : { data: null, error: null },
+    sale && sale.payout_model === "advance" && storeCan(membership, "financeiro") ? client.from("stores").select("payout_method").eq("id", storeId).maybeSingle() : { data: null },
   ]);
   const { data: cancelBlocker } = sale && sale.status === "active" ? await client.rpc("sale_cancel_blocker", { p_sale_id: sale.id }) : { data: null };
   const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
@@ -400,6 +407,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             })}
           </tbody></table></div>
         </section>}
+        {sale && sale.payout_model === "advance" && storeCan(membership, "financeiro") && <AdvanceCard sale={sale} contract={contractRow} payout={advance} hasPayoutAccount={Boolean(payoutStore?.payout_method)} unavailable={Boolean(advanceError)} />}
         {sale && agreement && <AgreementCard agreement={agreement} area="store" applicationId={application.id} today={today} policy={policy} payoutModel={sale.payout_model} />}
 
         <section className="detail-card">

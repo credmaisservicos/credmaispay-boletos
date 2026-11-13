@@ -6,6 +6,7 @@ import "./repasses.css";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, Landmark, Search } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { PayoutSteps } from "@/components/store/payout-steps";
+import { INSTALLMENTS_NOTE, advanceProgress } from "@/lib/store/advance-progress.mjs";
 import { PullRefresh } from "@/components/store/pull-refresh";
 import "@/components/store/store-extras.css";
 import { ErrorNote } from "@/components/ui";
@@ -166,6 +167,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           <PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />
+          {payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={Boolean(store?.payout_method)} />}
           <details><summary className="disclosure-button">Detalhes da antecipação</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
@@ -187,7 +189,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} /></td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />{payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={Boolean(store?.payout_method)} />}</td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}</td>
           </tr>;
@@ -207,12 +209,19 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
       <section className="ob-card om-rise" aria-labelledby="rp-how">
         <h2 id="rp-how">Como o valor chega</h2>
         <ol className="rp-steps"><li><b>1</b><span>Venda concluída: contrato aceito e entrada paga.</span></li><li><b>2</b><span>A CredMaisPay aprova e libera a antecipação.</span></li><li><b>3</b><span>O Pix cai na conta da loja em até 24 horas.</span></li></ol>
+        <p className="ob-quiet">{INSTALLMENTS_NOTE} Os valores acima são previstos até o Pix chegar: não são saldo disponível.</p>
         <Link className="ob-chip" href="/loja/tutorial/quando-recebo">Guia: quando recebo</Link>
       </section>
     </aside>
     </div>
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto. A cada venda concluída, a loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 horas; a cobrança das parcelas fica com a CredMaisPay. “Liberado, aguardando envio” é o que já foi aprovado e a CredMaisPay ainda vai enviar para a sua conta.</p>
   </div>;
+}
+
+/** What happens next for one advance, and why it is waiting (from the real status; nothing is promised beyond it). */
+function PayoutNext({ status, completedAt, hasPayoutAccount }: { status: string; completedAt: string | null; hasPayoutAccount: boolean }) {
+  const progress = advanceProgress({ payout: { status }, hasPayoutAccount });
+  return <p className="rp-next"><strong>Próximo passo:</strong> {progress.next} <small>{status === "completed" && completedAt ? `Pix concluído em ${formatDateTime(completedAt)}.` : progress.why}</small></p>;
 }
 
 function maskDestination(value: string) {

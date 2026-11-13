@@ -86,7 +86,7 @@ test("store page preserves filters after page ten and does not display false emp
   let fail = false;
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
   const page = load("../src/app/loja/repasses/page.tsx", new Proxy({
-    "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": { storeListPage: value => Number(value) || 1 }, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {},
+    "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": { storeListPage: value => Number(value) || 1 }, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {}, "@/lib/store/advance-progress.mjs": { INSTALLMENTS_NOTE: "", advanceProgress: () => ({ next: "", why: "" }) },
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, formatDay: String, STORE_PAYOUT_STATUS: {} },
     "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, neq() { return this; }, gte() { return this; }, lt() { return this; }, in() { return this; }, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },

@@ -153,8 +153,6 @@ do $$declare ids uuid[]; r text; begin
   if r <> 'ok' then raise exception 'grant returned %', r; end if;
   r := public.grant_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid, 'caixa');
   if r <> 'already' then raise exception 'repeated grant returned %', r; end if;
-  if (select count(*) from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 1 then raise exception 'grant duplicated the link'; end if;
-  if (select staff_profile from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 'vendedor' then raise exception 'repeated grant changed the profile'; end if;
   -- Never: administrator of B (mixed), a stranger's administrator (other), oneself, an unknown id, a bad profile.
   if public.grant_unit_staff_access(current_setting('qa.uo.mixed')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor') <> 'not_eligible' then raise exception 'granted over an administrator'; end if;
   if public.grant_unit_staff_access(current_setting('qa.uo.other')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor') <> 'not_eligible' then raise exception 'granted to a stranger'; end if;
@@ -168,6 +166,11 @@ do $$declare ids uuid[]; r text; begin
   begin perform public.revoke_unit_staff_access(current_setting('qa.uo.staffb')::uuid, current_setting('qa.uo.sc')::uuid); raise exception 'revoked on a foreign unit'; exception when insufficient_privilege then null; end;
 end$$;
 reset role;
+do $$begin
+  if (select count(*) from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 1 then raise exception 'grant duplicated the link'; end if;
+  if (select staff_profile from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 'vendedor' then raise exception 'repeated grant changed the profile'; end if;
+  if (select role from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 'store_staff' then raise exception 'granted role is not staff'; end if;
+end$$;
 -- The staff member now works in B with the profile granted, and still works in A.
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
@@ -203,18 +206,25 @@ select set_config('request.headers',jsonb_build_object('x-active-store',current_
 set local role authenticated;
 do $$declare r text; begin
   if public.set_unit_staff_profile(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid, 'caixa') <> 'ok' then raise exception 'profile change failed'; end if;
-  if (select staff_profile from public.user_memberships where user_id = current_setting('qa.uo.staffa')::uuid) <> 'vendedor' then raise exception 'B profile change leaked into the first unit'; end if;
   if public.set_unit_staff_profile(current_setting('qa.uo.mixed')::uuid, current_setting('qa.uo.sb')::uuid, 'caixa') <> 'not_found' then raise exception 'edited an administrator'; end if;
+end$$;
+reset role;
+do $$begin
+  if (select staff_profile from public.user_memberships where user_id = current_setting('qa.uo.staffa')::uuid) <> 'vendedor' then raise exception 'B profile change leaked into the first unit'; end if;
+  if (select staff_profile from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 'caixa' then raise exception 'B profile not saved'; end if;
+end$$;
+set local role authenticated;
+do $$declare r text; begin
   r := public.revoke_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid);
   if r <> 'ok' then raise exception 'revoke returned %', r; end if;
   if public.revoke_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid) <> 'already' then raise exception 'repeated revoke not idempotent'; end if;
   if public.revoke_unit_staff_access(current_setting('qa.uo.mixed')::uuid, current_setting('qa.uo.sb')::uuid) <> 'not_staff' then raise exception 'revoked an administrator'; end if;
   begin perform public.revoke_unit_staff_access(current_setting('qa.uo.owner')::uuid, current_setting('qa.uo.sb')::uuid); raise exception 'revoked own access'; exception when invalid_parameter_value then null; end;
   if public.revoke_unit_staff_access(current_setting('qa.uo.onlyb')::uuid, current_setting('qa.uo.sb')::uuid) <> 'only_unit' then raise exception 'removed the only unit of a person'; end if;
-  if not exists (select 1 from public.user_memberships where user_id = current_setting('qa.uo.onlyb')::uuid and store_id = current_setting('qa.uo.sb')::uuid and active) then raise exception 'only-unit person changed'; end if;
 end$$;
 reset role;
 do $$begin
+  if not exists (select 1 from public.user_memberships where user_id = current_setting('qa.uo.onlyb')::uuid and store_id = current_setting('qa.uo.sb')::uuid and active) then raise exception 'only-unit person changed'; end if;
   if not (select active from public.user_memberships where user_id = current_setting('qa.uo.staffa')::uuid) then raise exception 'revoking B deactivated the account'; end if;
   if exists (select 1 from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) then raise exception 'link to B still exists'; end if;
   if (select store_id from public.user_memberships where user_id = current_setting('qa.uo.staffa')::uuid) <> current_setting('qa.uo.sa')::uuid then raise exception 'A lost'; end if;
