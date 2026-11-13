@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState, type FormEvent } from "rea
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
-import { REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
+import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
 
 type Action = "approved" | "needs_information" | "rejected";
 const SEGMENTS: { value: Action; label: string }[] = [
@@ -67,6 +67,7 @@ export function CreditDecision({ applicationId, customerName, proposedAmount, pr
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmed = useRef(false);
+  const waitingRef = useRef(false);
   const saleCents = Math.round(Number(saleAmount) * 100), entryCents = Math.round(Number(entry) * 100), rateBps = Math.round(Number(rate) * 100);
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try { quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps }); } catch { /* The analyst is still editing incomplete terms. */ }
@@ -77,26 +78,36 @@ export function CreditDecision({ applicationId, customerName, proposedAmount, pr
   // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
   useEffect(() => {
     const onRequest = (event: Event) => {
+      // While the countdown runs, what the analyst confirmed must be what is sent.
+      if (waitingRef.current) return;
       const detail = (event as CustomEvent<{ group: string; label: string }>).detail;
       setAction("needs_information");
       setDocs([detail.group]);
       setReason(`Envie novamente o documento: ${detail.label}. Ele precisa estar legível e completo.`);
     };
     window.addEventListener(REQUEST_DOCUMENT_EVENT, onRequest);
-    return () => { window.removeEventListener(REQUEST_DOCUMENT_EVENT, onRequest); if (timer.current) clearTimeout(timer.current); };
+    return () => {
+      window.removeEventListener(REQUEST_DOCUMENT_EVENT, onRequest);
+      if (timer.current) { clearTimeout(timer.current); window.dispatchEvent(new CustomEvent(DECISION_HOLD_EVENT, { detail: false })); }
+    };
   }, []);
 
+  const hold = (value: boolean) => {
+    waitingRef.current = value;
+    setWaiting(value);
+    window.dispatchEvent(new CustomEvent(DECISION_HOLD_EVENT, { detail: value }));
+  };
   const start = () => {
     if (invalid || waiting || pending) return;
-    setWaiting(true);
+    hold(true);
     timer.current = setTimeout(() => {
       timer.current = null;
-      setWaiting(false);
       confirmed.current = true;
       form.current?.requestSubmit();
+      hold(false);
     }, UNDO_MS);
   };
-  const undo = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setWaiting(false); };
+  const undo = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; hold(false); };
   // React runs the server action unless the submit event is cancelled: only the delayed call goes through.
   const onSubmitCapture = (event: FormEvent<HTMLFormElement>) => {
     if (confirmed.current) { confirmed.current = false; return; }

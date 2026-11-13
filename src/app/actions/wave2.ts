@@ -225,7 +225,8 @@ export async function requestFeedback(formData: FormData) {
 
 export async function logoutOtherDevices() {
   const token = await customer();
-  await customerRpc<number>("customer_logout_others", { p_token: token });
+  // Null = outage or refusal; 0 is a valid "no other device".
+  if ((await customerRpc<number>("customer_logout_others", { p_token: token })) === null) redirect("/cliente/seguranca?erro=1");
   redirect("/cliente/seguranca?saiu=1");
 }
 

@@ -4,6 +4,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { formatCpf } from "@/lib/ui/labels";
 import { storeCan } from "@/lib/store/permissions";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
+import { searchTerm } from "@/lib/security/document-ref.mjs";
 
 /** The store's customers as CSV (session + RLS). Full CPF and contacts: owner or manager only (sells and sees finance). */
 export async function GET(request: Request) {
@@ -11,7 +12,8 @@ export async function GET(request: Request) {
   const storeId = context?.membership?.store_id;
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender") || !storeCan(context.membership, "financeiro") || !storeCan(context.membership, "clientes")) return new Response("Acesso negado.", { status: 403 });
   const search = new URL(request.url).searchParams;
-  const rawQuery = (search.get("q") ?? "").trim().slice(0, 100);
+  // Same search term as the list page (including the document `ref`).
+  const { term: rawQuery } = searchTerm(Object.fromEntries(search));
   type Row = { id: string; full_name: string; cpf: string; birth_date: string | null; phone: string; email: string; city: string | null; state: string | null; created_at: string };
   const columns = "id, full_name, cpf, birth_date, phone, email, city, state, created_at";
   // Same filters as the customer list (segment, neighborhood, minimum spent): the ids come from the list function

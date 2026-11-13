@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
-import { asaasRequest } from "@/lib/bank/asaas-api";
+import { asaasRequest, REQUIRED_WEBHOOK_EVENTS } from "@/lib/bank/asaas-api";
 import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
@@ -95,11 +95,15 @@ async function asaasWebhookProblem() {
   if (!config) return null;
   try {
     const list = await asaasRequest(config, "/webhooks?limit=100");
-    const hooks = (Array.isArray(list.data) ? list.data : []) as { url?: string; enabled?: boolean; interrupted?: boolean }[];
+    const hooks = (Array.isArray(list.data) ? list.data : []) as { url?: string; enabled?: boolean; interrupted?: boolean; events?: unknown }[];
     const mine = hooks.filter((hook) => String(hook.url ?? "").endsWith("/api/webhooks/asaas"));
     if (!mine.length) return "não cadastrado no Asaas";
     if (mine.some((hook) => hook.interrupted)) return "fila pausada: as baixas pararam até reativar no Asaas";
     if (mine.some((hook) => hook.enabled === false)) return "desativado no Asaas";
+    // An absent events list (older API shape) is not a finding; a list missing a required event is.
+    const configured = new Set(mine.flatMap((hook) => (Array.isArray(hook.events) ? hook.events : [])));
+    const missing = configured.size ? REQUIRED_WEBHOOK_EVENTS.filter((event) => !configured.has(event)) : [];
+    if (missing.length) return `eventos obrigatórios ausentes no Asaas: ${missing.join(", ")}`;
     return null;
   } catch { return "não foi possível consultar o Asaas"; }
 }

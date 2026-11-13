@@ -876,7 +876,7 @@ export type Database = {
           fee_cents: number
           gross_cents: number
           net_cents: number
-          operation_id: string
+          operation_id: string | null
           payment_id: string
           received_at: string
         }
@@ -885,7 +885,7 @@ export type Database = {
           fee_cents: number
           gross_cents: number
           net_cents: number
-          operation_id: string
+          operation_id: string | null
           payment_id: string
           received_at: string
         }
@@ -894,7 +894,7 @@ export type Database = {
           fee_cents?: number
           gross_cents?: number
           net_cents?: number
-          operation_id?: string
+          operation_id?: string | null
           payment_id?: string
           received_at?: string
         }
@@ -8972,6 +8972,10 @@ export type Database = {
       }
       revoke_cpf_preapproval: { Args: { p_id: string }; Returns: undefined }
       revoke_portal_links: { Args: { p_sale_id: string }; Returns: number }
+      save_store_product: {
+        Args: { p_product_id: string; p_values: Json; p_variants: Json }
+        Returns: Json
+      }
       revoke_store_signup_invite: {
         Args: { p_invite_id: string }
         Returns: undefined

@@ -39,10 +39,12 @@ export async function revokeSession(formData: FormData) {
   const id = z.uuid().safeParse(String(formData.get("id") ?? ""));
   if (!id.success) redirect("/cliente/seguranca");
   const result = await customerRpc<string>("customer_session_revoke", { p_token: token, p_id: id.data });
-  if (formData.get("current") === "1" || result === "invalid_session") {
+  const gone = result === "ok" || result === "not_found";
+  if (result === "invalid_session" || (gone && formData.get("current") === "1")) {
     (await cookies()).delete(CUSTOMER_COOKIE);
     redirect("/cliente");
   }
+  if (!gone) redirect("/cliente/seguranca?erro=1");
   revalidatePath("/cliente/seguranca");
   redirect("/cliente/seguranca?saiu=1");
 }

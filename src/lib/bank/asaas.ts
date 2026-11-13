@@ -62,6 +62,11 @@ async function customer(admin: Admin, config: BankConfig, op: Operation, payer: 
 export function isUnpaidCancellation(payment: AsaasPayment) {
   return ["DELETED", "CANCELLED"].includes(payment.status) || ((payment as AsaasPayment & { deleted?: boolean }).deleted === true && ["PENDING", "OVERDUE"].includes(payment.status));
 }
+function pixExpiresAt(pix: Record<string, unknown>) {
+  if (typeof pix.expirationDate !== "string") return Number.NaN;
+  const rawDate = pix.expirationDate.replace(" ", "T");
+  return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(rawDate) ? rawDate : `${rawDate}-03:00`);
+}
 function checkPayment(payment: AsaasPayment, op: Operation) {
   if (payment.customer !== op.customer_id || payment.externalReference !== op.external_reference || payment.billingType !== op.billing_type || amountToCents(payment.value, "reais") < Number(op.amount_cents)) throw new BankError("asaas_payment_mismatch", 0, true);
 }
@@ -77,8 +82,17 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   const { data: active, error: activeError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", input.externalReference).in("state", ["created", "creating", "uncertain"]).maybeSingle();
   if (activeError) throw new BankError("asaas_operation_unavailable", 0, true);
   if (active?.remote_id) {
-    const previous = await getPayment(config, active.remote_id);
+    let previous = await getPayment(config, active.remote_id);
     checkPayment(previous, active as Operation);
+    // An expired Pix QR code stays PENDING/OVERDUE remotely and would fail forever: cancel it (paid or uncertain states never reach here as cancelled) and re-read.
+    if (billing === "PIX" && active.billing_type === "PIX" && ["PENDING", "OVERDUE"].includes(previous.status)) {
+      const expiresAt = pixExpiresAt(await asaasRequest(config, `/payments/${previous.id}/pixQrCode`));
+      if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
+        await cancelOpenCharge(config, internalChargeId(previous.id, config.environment));
+        previous = await getPayment(config, previous.id);
+        checkPayment(previous, active as Operation);
+      }
+    }
     if (isUnpaidCancellation(previous)) {
       const { error } = await admin.from("asaas_operations").update({ state: "closed", updated_at: new Date().toISOString() }).eq("id", active.id).eq("remote_id", active.remote_id);
       if (error) throw new BankError("asaas_cancel_confirmation_pending", 0, true);
@@ -123,8 +137,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   try {
     const pix = await asaasRequest(config, `/payments/${payment.id}/pixQrCode`);
     if (typeof pix.payload !== "string" || !pix.payload || pix.payload.length > 1000 || typeof pix.expirationDate !== "string") throw new BankError("asaas_invalid_pix", 0, true);
-    const rawDate = pix.expirationDate.replace(" ", "T");
-    const remoteExpiry = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(rawDate) ? rawDate : `${rawDate}-03:00`);
+    const remoteExpiry = pixExpiresAt(pix);
     if (!Number.isFinite(remoteExpiry) || remoteExpiry <= Date.now()) throw new BankError("asaas_pix_expired", 0, false);
     expiry = new Date(Math.min(remoteExpiry, Date.parse(expiry))).toISOString(); copyPaste = pix.payload;
   } catch (error) { if (billing === "PIX") throw error; }
@@ -225,4 +238,4 @@ export function createPixPayout(config: BankConfig, input: TransferInput & { pix
   const key = ["CPF", "CNPJ", "PHONE"].includes(type) ? input.pixKey.replace(/\D/g, "") : input.pixKey.trim();
   if ((type === "CPF" && key.length !== 11) || (type === "CNPJ" && key.length !== 14) || (type === "PHONE" && key.length !== 11) || !key) throw new BankError("invalid_pix_key", 0, false);
   return transfer(config, input, { pixAddressKey: key, pixAddressKeyType: type });
-}
+}

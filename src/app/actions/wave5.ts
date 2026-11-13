@@ -86,7 +86,10 @@ export async function removePasskey(formData: FormData) {
   const token = await customerToken();
   if (!token) redirect("/cliente");
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (id.success) await customerRpc<string>("customer_passkey_remove", { p_token: token, p_id: id.data });
+  if (!id.success) redirect("/cliente/seguranca");
+  const result = await customerRpc<string>("customer_passkey_remove", { p_token: token, p_id: id.data });
+  if (result === "invalid_session") redirect("/cliente");
+  if (result !== "ok" && result !== "not_found") redirect("/cliente/seguranca?erro=1");
   redirect("/cliente/seguranca?biometria=removida");
 }
 
@@ -95,6 +98,8 @@ export async function setContactPreference(formData: FormData) {
   if (!token) redirect("/cliente");
   const channel = field(formData, "channel");
   if (channel !== "whatsapp" && channel !== "email") redirect("/cliente/seguranca");
-  await customerRpc<string>("customer_set_contact_pref", { p_token: token, p_channel: channel, p_allowed: field(formData, "allowed") === "yes" });
+  const result = await customerRpc<string>("customer_set_contact_pref", { p_token: token, p_channel: channel, p_allowed: field(formData, "allowed") === "yes" });
+  if (result === "invalid_session") redirect("/cliente");
+  if (result !== "ok") redirect("/cliente/seguranca?erro=1");
   redirect("/cliente/seguranca?preferencia=1");
 }

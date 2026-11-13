@@ -17,7 +17,11 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/credmaispay-boletos
 
 jobs:
+  sql-tests:
+    uses: ./.github/workflows/sql-tests.yml
+
   check-and-build:
+    needs: sql-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

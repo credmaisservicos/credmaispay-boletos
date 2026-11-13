@@ -27,7 +27,7 @@ const lifetime = (session: Session) => !session.expires_at ? "" : session.rememb
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
-export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string }> }) {
+export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string }> }) {
   const token = await customerToken();
   const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo] = await Promise.all([
     customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
@@ -48,6 +48,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     : !pushPrefs ? "Não foi possível carregar esta preferência. Tente novamente em instantes." : null;
   return <>
     <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Segurança e privacidade</h1><p>Seus contatos, aparelhos conectados e lembretes.</p></div>
+    {query.erro && <p className="capp-toast is-bad" role="alert">Não foi possível concluir a ação. Tente novamente em instantes.</p>}
     {signedOut && <p className="capp-toast is-good" role="status">Aparelho desconectado.</p>}
     <section className="capp-card" id="contatos">
       <div className="capp-card-head"><Smartphone size={18} /><h2>Meus contatos de acesso</h2></div>

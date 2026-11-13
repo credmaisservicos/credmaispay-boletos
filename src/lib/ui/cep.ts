@@ -4,17 +4,27 @@
  * never overwritten. Fails silently: the user can always type the address.
  * Returns null when no lookup ran (incomplete or repeated CEP), otherwise whether the CEP was found.
  */
+const filledByLookup = new WeakMap<HTMLInputElement, Map<string, string>>();
+
 export async function fillAddressFromCep(input: HTMLInputElement, fields: { street: string; neighborhood: string; city: string; state: string }) {
   const cep = input.value.replace(/\D/g, "");
   if (cep.length !== 8 || input.dataset.cepLookup === cep) return null;
   input.dataset.cepLookup = cep;
   const address = await lookupCep(cep);
+  // A newer CEP typed meanwhile: this answer belongs to a CEP that is no longer in the field.
+  if (input.value.replace(/\D/g, "") !== cep) return null;
   const form = input.form;
   if (!address || !form) return false;
+  const filled = filledByLookup.get(input) ?? new Map<string, string>();
+  filledByLookup.set(input, filled);
   const set = (name: string, value: string | undefined) => {
     const field = form.elements.namedItem(name);
     // The state is a select in most forms: an unknown UF leaves it empty.
-    if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && !field.value.trim() && value) field.value = value;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement) || !value) return;
+    // Empty, or still holding what a previous lookup wrote (not edited by hand): safe to replace.
+    if (field.value.trim() && field.value !== filled.get(name)) return;
+    field.value = value;
+    if (field.value === value) filled.set(name, value); else filled.delete(name);
   };
   set(fields.street, address.street);
   set(fields.neighborhood, address.neighborhood);

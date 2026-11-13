@@ -17,6 +17,8 @@ export type CreditDocument = {
 
 /** Event the decision panel listens to: "ask the store to send this document again". */
 export const REQUEST_DOCUMENT_EVENT = "credit:request-document";
+/** Sent by the decision panel (detail: boolean) while the 8 s confirmation runs; the request button stays off meanwhile. */
+export const DECISION_HOLD_EVENT = "credit:decision-hold";
 
 /**
  * Large document viewer of the sequence screen: thumbnails, zoom/rotation and the document actions.
@@ -32,6 +34,12 @@ export function CreditViewer({ documents, canCredit }: { documents: CreditDocume
   const [flagging, setFlagging] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [otherId, setOtherId] = useState<string | null>(null);
+  const [holding, setHolding] = useState(false);
+  useEffect(() => {
+    const onHold = (event: Event) => setHolding((event as CustomEvent<boolean>).detail === true);
+    window.addEventListener(DECISION_HOLD_EVENT, onHold);
+    return () => window.removeEventListener(DECISION_HOLD_EVENT, onHold);
+  }, []);
   const choose = (value: number) => { setIndex(value); setZoom(1); setRotation(0); setFlagging(false); };
   const navigateTabs = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const next = event.key === "ArrowRight" ? (index + 1) % documents.length
@@ -102,7 +110,7 @@ export function CreditViewer({ documents, canCredit }: { documents: CreditDocume
         : <button type="button" aria-pressed={done} onClick={() => setChecked((list) => done ? list.filter((id) => id !== current.id) : [...list, current.id])}><Check size={14} aria-hidden="true" /> {done ? "Conferido (só nesta tela)" : "Documento ok"}</button>)}
       {others.length > 0 && <button type="button" aria-pressed={comparing} onClick={() => setComparing((value) => !value)}>{comparing ? "Fechar comparação" : "Comparar lado a lado"}</button>}
       {canCredit && <button type="button" aria-expanded={flagging} onClick={() => setFlagging((value) => !value)}>Marcar problema…</button>}
-      {canCredit && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(REQUEST_DOCUMENT_EVENT, { detail: { group: current.group, label: current.label } }))}>Pedir novo envio</button>}
+      {canCredit && <button type="button" disabled={holding} title={holding ? "Aguarde ou desfaça o registro em andamento." : undefined} onClick={() => window.dispatchEvent(new CustomEvent(REQUEST_DOCUMENT_EVENT, { detail: { group: current.group, label: current.label } }))}>Pedir novo envio</button>}
       <a href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /> Baixar</a>
     </div>
     {flagging && canCredit && <form className="cv-flag" action={async (formData) => { await setDocumentProblem(formData); setFlagging(false); }}>

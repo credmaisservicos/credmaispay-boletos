@@ -88,38 +88,28 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
     barcode: optional(data.barcode), unit: data.unit, description: optional(data.description), price_cents: data.price_cents,
     cost_cents: data.cost_cents, entry_cents: data.entry_cents, installment_count: data.installment_count,
     payment_frequency: data.payment_frequency, attributes, track_stock: trackStock, min_stock: trackStock ? data.min_stock : 0,
-    photo_paths: data.photos, updated_at: new Date().toISOString(),
+    photo_paths: data.photos,
   };
   const idValue = z.uuid().safeParse(field(formData, "id"));
   const isNew = !idValue.success;
-  const saved = idValue.success
-    ? await context.client.from("store_products").update(values).eq("id", idValue.data).eq("store_id", storeId).select("id").maybeSingle()
-    : await context.client.from("store_products").insert({ ...values, store_id: storeId, created_by: context.user.id }).select("id").single();
-  if (saved.error || !saved.data) return { error: saved.error?.code === "23505" ? "Este SKU já está em outro produto da loja." : "Não foi possível salvar. Confira os dados e tente de novo." };
-  const productId = saved.data.id as string;
-
-  // Variants: known ids are updated, new rows inserted, rows removed from the list are deactivated
-  // (sales and movements keep pointing to them).
-  const { data: existing } = await context.client.from("product_variants").select("id").eq("product_id", productId);
-  const existingIds = new Set((existing ?? []).map((row) => row.id as string));
-  if (variants.some((variant) => variant.id && !existingIds.has(variant.id))) return { error: "Uma variação não pertence a este produto. Recarregue a página." };
-  const keep = new Set(variants.flatMap((variant) => variant.id ? [variant.id] : []));
-  const removed = [...existingIds].filter((id) => !keep.has(id));
-  if (removed.length) {
-    const { error } = await context.client.from("product_variants").update({ active: false }).in("id", removed).eq("product_id", productId);
-    if (error) return { error: "Não foi possível atualizar as variações." };
+  // Product, variants and deactivations are saved in one transaction (variants not listed are deactivated;
+  // sales and movements keep pointing to them).
+  const { data: saved, error: saveError } = await context.client.rpc("save_store_product", {
+    p_product_id: idValue.success ? idValue.data : null as unknown as string,
+    p_values: values as never,
+    p_variants: variants.map((variant) => ({ id: variant.id ?? null, attributes: variant.attributes, sku: variant.sku, price_cents: variant.price_cents })) as never,
+  });
+  if (saveError || !saved) {
+    if (saveError?.code === "23505") return { error: "Este SKU já está em outro produto da loja." };
+    if (saveError?.code === "22023" && /variant/.test(saveError.message)) return { error: "Uma variação não pertence a este produto. Recarregue a página." };
+    return { error: "Não foi possível salvar. Confira os dados e tente de novo." };
   }
+  const result = saved as { id: string; created_variants: { index: number; id: string }[] };
+  const productId = result.id;
   const stockQueue: { variantId: string | null; qty: number }[] = [];
-  for (const variant of variants) {
-    const row = { attributes: variant.attributes, sku: variant.sku, price_cents: variant.price_cents, active: true };
-    if (variant.id) {
-      const { error } = await context.client.from("product_variants").update(row).eq("id", variant.id).eq("product_id", productId);
-      if (error) return { error: "Não foi possível atualizar as variações." };
-    } else {
-      const { data: created, error } = await context.client.from("product_variants").insert({ ...row, store_id: storeId, product_id: productId }).select("id").single();
-      if (error || !created) return { error: "Não foi possível salvar as variações." };
-      if (variant.stock > 0) stockQueue.push({ variantId: created.id as string, qty: variant.stock });
-    }
+  for (const created of result.created_variants) {
+    const variant = variants[created.index];
+    if (variant && variant.stock > 0) stockQueue.push({ variantId: created.id, qty: variant.stock });
   }
   // Initial stock goes in as an 'entrada' movement (stock is never written directly).
   if (isNew && !variants.length && data.initial_stock > 0) stockQueue.push({ variantId: null, qty: data.initial_stock });

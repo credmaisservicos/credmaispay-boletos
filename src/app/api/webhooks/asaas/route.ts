@@ -17,7 +17,9 @@ export async function POST(request: Request) {
   const eventId = rawEventId && rawEventId.length <= 180 ? `${config.environment}:${rawEventId}` : null;
   const object = type?.startsWith("PAYMENT_") ? body.payment : type?.startsWith("TRANSFER_") ? body.transfer : type?.startsWith("PIX_AUTOMATIC_") ? body.authorization : null;
   const remoteId = object && typeof object === "object" ? text((object as Record<string, unknown>).id) : null;
-  if (!eventId || !type || !remoteId || !/^[A-Za-z0-9_-]{1,120}$/.test(remoteId)) return json({ error: "invalid_event" }, { status: 400 });
+  if (!type) return json({ error: "invalid_event" }, { status: 400 });
+  // The account is subscribed to many more events than this app uses; a 4xx/5xx here would pause the sequential queue.
+  if (!eventId || !remoteId || !/^[A-Za-z0-9_-]{1,120}$/.test(remoteId)) { console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas webhook event ignored", event: type.slice(0, 80) })); return json({ outcome: "ignored" }); }
   const admin = createSupabaseAdminClient();
   if (!admin) return json({ error: "not_configured" }, { status: 503 });
   const { error: saveError } = await admin.from("asaas_webhook_log").upsert({ event_id: eventId, event_type: type, remote_id: remoteId }, { onConflict: "event_id", ignoreDuplicates: true });
@@ -86,6 +88,11 @@ export async function POST(request: Request) {
           // A different amount or a paid entry is left for the operator (200, so the sequential queue keeps going).
           if (entryError?.code === "22023") return done("operator_review_pix_automatic_entry");
           if (entryError) return json({ error: "attachment_pending" }, { status: 503 });
+          // The receipt records gross, net and fee even without a local operation (operation_id is nullable since migration 184).
+          const entryNet = amountToCents(payment.netValue, "reais");
+          if (!Number.isSafeInteger(entryNet) || entryNet < 0 || entryNet > gross) return json({ error: "invalid_provider_fee" }, { status: 409 });
+          const { error: entryReceiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: null, gross_cents: gross, net_cents: entryNet, fee_cents: gross - entryNet, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
+          if (entryReceiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
         }
       }
       const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
@@ -134,4 +141,4 @@ export async function POST(request: Request) {
     const { data: outcome, error: recordError } = await admin.rpc("record_payout_event", { p_provider: "asaas", p_event_id: eventId, p_transfer_id: transferId, p_success: transfer.status === "DONE", p_error_code: transfer.status === "DONE" ? null : `asaas_${String(transfer.status).toLowerCase()}` });
     return recordError ? json({ error: "transfer_record_failed" }, { status: 503 }) : done(String(outcome));
   } catch { return json({ error: "provider_confirmation_unavailable" }, { status: 503 }); }
-}
+}

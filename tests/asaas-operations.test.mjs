@@ -11,7 +11,7 @@ function moduleAt(path, imports) {
 }
 function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false } = {}) {
   const api = moduleAt("../src/lib/bank/asaas-api.ts", {}), calls = [], writes = [];
-  let claimed = false, op, remotePayment, qrCalls = 0, generation = 0, paymentNumber = 122;
+  let expiredQr = false, claimed = false, op, remotePayment, qrCalls = 0, generation = 0, paymentNumber = 122;
   const client = {
     from(table) {
       let values;
@@ -36,14 +36,15 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
       if (timeout) throw new api.BankError("timeout", 0, true);
       remotePayment = { ...body, id: `pay_${++paymentNumber}`, status: "PENDING", bankSlipUrl: "https://www.asaas.com/b/pdf/test" }; return remotePayment;
     }
-    if (path.endsWith("/pixQrCode")) { if (qrFailure && qrCalls++ === 0) throw new api.BankError("timeout", 0, true); return { payload: "pix-verified", expirationDate: new Date(Date.now() + 86400000).toISOString() }; }
+    if (path.endsWith("/pixQrCode")) { if (qrFailure && qrCalls++ === 0) throw new api.BankError("timeout", 0, true); return { payload: "pix-verified", expirationDate: new Date(Date.now() + (expiredQr ? -60000 : 86400000)).toISOString() }; }
+    if (method === "DELETE" && path.startsWith("/payments/")) { remotePayment.status = "DELETED"; return { deleted: true }; }
     if (path.endsWith("/identificationField")) return { identificationField: "1".repeat(47) };
     if (path === "/transfers") { if (transferTimeout) throw new api.BankError("timeout", 0, true); return { id: "transfer_123", status: "PENDING", value: body.value }; }
     throw Error(`Unexpected request: ${path}`);
   }
   const provider = moduleAt("../src/lib/bank/asaas.ts", { "@/lib/supabase/admin": { createSupabaseAdminClient: () => client }, "./asaas-api": { ...api, asaasRequest: request,
     getPayment: async () => remotePayment, getTransfer: async () => ({ id: "transfer_123", status: "DONE", value: 285 }) } });
-  return { provider, calls, writes, api, get operation() { return op; }, cancelPayment() { remotePayment.status = "DELETED"; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
+  return { provider, calls, writes, api, get operation() { return op; }, set expiredQr(v) { expiredQr = v; }, set paid(v) { remotePayment.status = v ? "RECEIVED" : "PENDING"; }, cancelPayment() { remotePayment.status = "DELETED"; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
 }
 const input = { amountCents: 40791, description: "QA", externalReference: "installment:11111111-1111-4111-8111-111111111111", expiresInSeconds: 86400, payer: { name: "CUSTOMER QA", document: "00000000191" }, idempotencyKey: "test-payment-key" };
 test("Pix is persisted and reused; no duplicate payment on retry", async () => {
@@ -99,4 +100,16 @@ test("recovery refuses a matching reference with a different destination", async
 
 test("a sandbox charge can never be reused or replaced using production credentials", async () => {
   const s = setup(); await assert.rejects(s.provider.createPixCharge({ ...s.config, environment: "production" }, { ...input, previousChargeId: "asaas:sandbox:pay_old" })); assert.deepEqual(s.calls, []);
+});
+test("an expired Pix QR code of a still-pending payment is cancelled and replaced by a new charge", async () => {
+  const s = setup(); const first = await s.provider.createPixCharge(s.config, input);
+  s.expiredQr = true; await assert.rejects(s.provider.createPixCharge(s.config, { ...input, idempotencyKey: "new-key" }));
+  assert.equal(s.calls.filter(c => c.method === "DELETE").length, 1); assert.ok(s.writes.some(x => x.state === "closed"));
+  s.expiredQr = false; const second = await s.provider.createPixCharge(s.config, { ...input, idempotencyKey: "new-key" });
+  assert.notEqual(second.id, first.id); assert.equal(s.calls.filter(c => c.path === "/payments").length, 2);
+});
+test("an expired Pix QR code of a payment that is already paid is never cancelled or replaced", async () => {
+  const s = setup(); await s.provider.createPixCharge(s.config, input);
+  s.expiredQr = true; s.paid = true; await assert.rejects(s.provider.createPixCharge(s.config, input));
+  assert.equal(s.calls.filter(c => c.method === "DELETE").length, 0); assert.equal(s.calls.filter(c => c.path === "/payments").length, 1);
 });

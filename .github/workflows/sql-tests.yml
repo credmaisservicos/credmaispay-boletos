@@ -1,0 +1,29 @@
+name: SQL tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ["supabase/**", "tests/db/**", "scripts/run-sql-tests.sh", ".github/workflows/sql-tests.yml"]
+
+jobs:
+  sql-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Local Supabase stack (database plus the services that create the auth and storage schemas); isolated from production.
+      - name: Start isolated Supabase
+        run: |
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,mailpit,kong,postgrest,supavisor
+
+      - name: Migrations and SQL tests
+        run: scripts/run-sql-tests.sh
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
