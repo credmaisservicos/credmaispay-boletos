@@ -30,6 +30,8 @@ Regressões em `tests/frontend-audit-regressions.test.mjs`. Itens de servidor se
 
 ## Limites da QA
 
+Atualização: as pendências abaixo (busca em 390 px, telas do cliente, upload QR e fila de antecipações) foram fechadas em `2026-11-13-pendencias-frontend.md`.
+
 - Prévia fictícia, Edge headless isolado: 320, 390, 768, 720 (zoom 200% a partir de 1440) e 1440 em seis telas, sem rolagem horizontal da página (largura medida igual ao viewport). Telas do cliente e `/enviar/[token]` não têm prévia: validadas por testes, não visualmente.
 - Na prévia, o campo de busca de clientes encolhe a zero em 390 px porque o formulário vira `method="get"` e uma regra mais específica troca o grid por flex; em produção o formulário usa Server Action. Não alterado.
 - Nenhuma cobrança, repasse, aceite, mensagem ou e-mail real; nenhum SQL novo.
