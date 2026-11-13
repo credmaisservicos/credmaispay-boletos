@@ -29,7 +29,7 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
   const data = request.data;
   const blocks = signupBlocks(data);
   const status = SIGNUP_STATUS[request.status] ?? { label: request.status, tone: "status-review" };
-  const hasCard = typeof data.cnpj_card_object_path === "string";
+  const hasCard = typeof data.cnpj_card_object_path === "string" && data.cnpj_card_object_path !== "";
   const storeInactive = (store as { active?: boolean } | null)?.active === false;
   const canDeleteCard = hasCard && (request.status === "rejected" || (request.status === "approved" && storeInactive));
   const hasPix = Boolean(data.payout_pix_key);

@@ -233,7 +233,35 @@ do $$declare v_app uuid:=gen_random_uuid(); begin
   select m.user_id, m.store_id, v_app, 'application.approved' from public.user_memberships m where m.store_id=current_setting('qa.mu.sb')::uuid;
   if (select count(*) from public.user_notifications where application_id=v_app and user_id=current_setting('qa.mu.owner')::uuid)<>1 then raise exception 'linked owner did not get exactly one copy'; end if;
   if (select count(*) from public.user_notifications where application_id=v_app and user_id=current_setting('qa.mu.nobody')::uuid)<>1 then raise exception 'native recipient duplicated'; end if;
+  perform set_config('qa.mu.app',v_app::text,true);
 end$$;
+
+-- 12b. notify_store reaches a unit whose only member is the linked owner (a freshly approved unit), once.
+do $$declare v_d uuid:=gen_random_uuid(); v_cust uuid:=gen_random_uuid(); v_app uuid:=gen_random_uuid(); begin
+  insert into public.stores(id,name,slug,billing_start_on) values(v_d,'Unidade D QA','mu-d-'||v_d,current_date+30);
+  insert into public.store_branch_access(user_id,store_id,role) values(current_setting('qa.mu.owner')::uuid,v_d,'store_admin');
+  insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) values(v_cust,v_d,'Cliente D','45317828791','','',current_setting('qa.mu.owner')::uuid);
+  insert into public.applications(id,request_key,store_id,customer_id,proposed_sale_amount_cents,proposed_entry_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on,created_by,consent_at)
+  values(v_app,gen_random_uuid(),v_d,v_cust,1000,0,1,1000,current_date+30,current_setting('qa.mu.owner')::uuid,now());
+  perform private.notify_store(v_d,'application.approved','/loja',v_app,'{}'::jsonb);
+  if (select count(*) from public.user_notifications where application_id=v_app and user_id=current_setting('qa.mu.owner')::uuid)<>1 then raise exception 'link-only owner did not get exactly one notification'; end if;
+end$$;
+
+-- 12c. Documents of an application of unit B can be attached while the request carries no header (storage requests).
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.headers','{}',true);
+set local role authenticated;
+do $$begin
+  if not (select private.unit_application_open(current_setting('qa.mu.sb'),current_setting('qa.mu.app'))) then raise exception 'owner cannot attach documents in unit B'; end if;
+  if (select private.unit_application_open(current_setting('qa.mu.sa'),current_setting('qa.mu.app'))) then raise exception 'application accepted under the wrong unit folder'; end if;
+end$$;
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.staffa'),'role','authenticated')::text,true);
+set local role authenticated;
+do $$begin
+  if (select private.unit_application_open(current_setting('qa.mu.sb'),current_setting('qa.mu.app'))) then raise exception 'staff of A attached documents in B'; end if;
+end$$;
+reset role;
 
 -- The setup of B (generated above) was created 40 days ago and is past the grace period: B is blocked, A is not.
 update public.store_fees set created_at = now() - interval '40 days' where store_id = current_setting('qa.mu.sb')::uuid and kind = 'setup';
@@ -245,6 +273,29 @@ do $$declare a record; b record; begin
   if b.billing<>'blocked' or a.billing='blocked' then raise exception 'block must stay in unit B (a=%, b=%)',a.billing,b.billing; end if;
 end$$;
 reset role;
+
+-- 12d. Same company, second address: allowed after the first unit was approved by the queue; a formatted document of
+-- another owner stays refused; a unit request keeps its origin when reanalysed.
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.new'))::text,true);
+set local role authenticated;
+do $$declare v_id uuid; begin
+  v_id:=public.submit_unit_signup(pg_temp.unit_data('11222333000181')||'{"address_number":"99","name":"Unidade Mesmo CNPJ QA"}'::jsonb);
+  perform set_config('qa.mu.req2',v_id::text,true);
+end$$;
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.other'),'role','authenticated')::text,true);
+select set_config('request.headers','{}',true);
+set local role authenticated;
+do $$declare blocked boolean:=false; begin
+  begin perform public.submit_unit_signup(pg_temp.unit_data('11.222.333/0001-81')); exception when invalid_parameter_value then blocked:=true; end;
+  if not blocked then raise exception 'formatted document of another owner accepted'; end if;
+end$$;
+reset role;
+do $$declare v_rev uuid; begin
+  insert into public.store_signup_requests(data,origin,parent_request_id) select data,'revision',id from public.store_signup_requests where id=current_setting('qa.mu.req2')::uuid returning id into v_rev;
+  if (select origin||':'||owner_user_id::text from public.store_signup_requests where id=v_rev)<>'unit:'||current_setting('qa.mu.owner') then raise exception 'revision lost the unit origin'; end if;
+end$$;
 
 -- 13. The persistent switch is gone and storage follows the unit in the path, not the header.
 do $$begin

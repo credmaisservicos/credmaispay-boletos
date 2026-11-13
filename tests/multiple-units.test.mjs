@@ -88,7 +88,10 @@ test("storage segue a unidade do caminho, não o cabeçalho", () => {
   const storage = migration.slice(migration.indexOf("drop policy application_documents_storage_read"), migration.indexOf("-- 4. Every link change"));
   assert.doesNotMatch(storage, /current_store_id/);
   for (const policy of ["application_documents_storage_read", "application_documents_storage_insert", "application_documents_storage_delete", "store_logos_insert", "counter_signatures_read", "product_photos_update"]) assert.match(storage, new RegExp(`create policy ${policy}`));
-  assert.match(storage, /unit_role\(split_part\(name, '\/', 1\)\)/);
+  // Documents check the application inside the unit of the folder, without the request's RLS; logos and photos check the role there.
+  assert.match(storage, /unit_application_open\(split_part\(name, '\/', 1\), split_part\(name, '\/', 2\)\)/);
+  assert.match(storage, /unit_role\(\(storage\.foldername\(name\)\)\[1\]\)\) = 'store_admin'/);
+  assert.match(migration, /create policy upload_sessions_store_read[^;]*unit_role\(store_id::text\)/);
 });
 
 test("funções novas têm acesso fechado e o dono não cria login novo", () => {
@@ -113,7 +116,9 @@ test("o servidor manda a unidade em toda requisição e confere com o banco", ()
   const access = read("src/lib/auth/access.ts");
   assert.match(access, /rpc\("current_unit"\)/);
   // A stale unit never falls back silently: the retry client carries no unit and the page asks for a choice.
-  assert.match(access, /createSupabaseServerClient\(\{ unit: null \}\)/);
+  // Several units: the client keeps the header and the unit is dropped (no second call that falls back to the first unit).
+  assert.match(access, /Number\(rows\[0\]\.units\) <= 1/);
+  assert.match(access, /effective = \{ \.\.\.effective, store_id: null \}/);
   assert.match(read("src/lib/store/context.ts"), /needsChoice\) redirect\("\/unidades"\)/);
   assert.match(read("src/app/inicio/page.tsx"), /needsChoice \? "\/unidades" : "\/loja"/);
   const action = read("src/app/actions/units.ts");

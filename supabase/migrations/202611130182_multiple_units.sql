@@ -69,7 +69,7 @@ returns text language sql stable security definer set search_path = '' as $$
     union all
     select l.role from public.store_branch_access l
     join public.user_memberships m on m.user_id = l.user_id and m.active and m.role in ('store_admin', 'store_staff')
-    where l.user_id = (select auth.uid()) and l.store_id::text = p_store
+    where l.user_id = (select auth.uid()) and l.store_id::text = p_store and l.store_id is distinct from m.store_id
   ) x
   where (select private.mfa_satisfied())
     and exists (select 1 from public.stores s where s.id::text = p_store and s.active)
@@ -119,39 +119,37 @@ drop function public.my_branches();
 -- 3. Storage: the unit is the first folder of the path, so access follows the user's access to THAT unit
 -- (not the header: storage requests may arrive without it). Documents still require the application to
 -- belong to the same unit as the path.
+-- Is the application open for documents, in the unit named by the path, for this user? Checked here (not through the
+-- caller's RLS, which looks at the request's unit) so uploads work in every unit the user may use.
+create function private.unit_application_open(p_store text, p_application text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.applications a join public.stores s on s.id = a.store_id
+    where a.id::text = p_application and a.store_id::text = p_store and a.status in ('draft', 'needs_information')
+      and (select private.unit_role(p_store)) is not null
+      and ((select private.unit_role(p_store)) = 'store_admin' or not s.staff_sees_own_only or a.created_by = (select auth.uid())))
+$$;
+revoke all on function private.unit_application_open(text, text) from public, anon;
+grant execute on function private.unit_application_open(text, text) to authenticated;
+
 drop policy application_documents_storage_read on storage.objects;
 create policy application_documents_storage_read on storage.objects for select to authenticated
   using (
     bucket_id = 'application-documents'
-    and (select private.unit_role(split_part(name, '/', 1))) is not null
-    and exists (
-      select 1 from public.applications a
-      where a.id::text = split_part(name, '/', 2) and a.store_id::text = split_part(name, '/', 1)
-        and a.status in ('draft', 'needs_information')
-    )
+    and (select private.unit_application_open(split_part(name, '/', 1), split_part(name, '/', 2)))
     and not exists (select 1 from public.application_documents d where d.object_path = name)
   );
 drop policy application_documents_storage_insert on storage.objects;
 create policy application_documents_storage_insert on storage.objects for insert to authenticated
   with check (
     bucket_id = 'application-documents'
-    and (select private.unit_role(split_part(name, '/', 1))) is not null
-    and exists (
-      select 1 from public.applications a
-      where a.id::text = split_part(name, '/', 2) and a.store_id::text = split_part(name, '/', 1)
-        and a.status in ('draft', 'needs_information')
-    )
+    and (select private.unit_application_open(split_part(name, '/', 1), split_part(name, '/', 2)))
   );
 drop policy application_documents_storage_delete on storage.objects;
 create policy application_documents_storage_delete on storage.objects for delete to authenticated
   using (
     bucket_id = 'application-documents'
-    and (select private.unit_role(split_part(name, '/', 1))) is not null
-    and exists (
-      select 1 from public.applications a
-      where a.id::text = split_part(name, '/', 2) and a.store_id::text = split_part(name, '/', 1)
-        and a.status in ('draft', 'needs_information')
-    )
+    and (select private.unit_application_open(split_part(name, '/', 1), split_part(name, '/', 2)))
     and not exists (select 1 from public.application_documents d where d.object_path = name)
   );
 
@@ -187,6 +185,11 @@ create policy product_photos_delete on storage.objects for delete to authenticat
   using (bucket_id = 'product-photos' and (select private.unit_role((storage.foldername(name))[1])) = 'store_admin');
 
 -- ---------------------------------------------------------------------------------------------
+drop policy upload_sessions_store_read on public.upload_sessions;
+create policy upload_sessions_store_read on public.upload_sessions for select to authenticated using ((select private.unit_role(store_id::text)) is not null);
+drop policy upload_session_files_store_read on public.upload_session_files;
+create policy upload_session_files_store_read on public.upload_session_files for select to authenticated using ((select private.unit_role(store_id::text)) is not null);
+
 -- 4. Every link change is audited, whoever makes it (operator RPCs, unit approval, future paths).
 create function private.audit_unit_access()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -206,12 +209,15 @@ create trigger store_branch_access_audit after insert or update or delete on pub
 create function private.copy_notifications_to_unit_links()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if pg_trigger_depth() > 1 then return null; end if;
+  -- Copies are made with this flag set, so they do not fire the trigger again (trigger depth cannot be used: the
+  -- original rows are often inserted by other triggers).
+  if coalesce(current_setting('app.unit_copy', true), '') = '1' then return null; end if;
+  perform set_config('app.unit_copy', '1', true);
   insert into public.user_notifications (user_id, store_id, application_id, event_type, href, details)
   select distinct on (l.user_id, n.store_id, n.application_id, n.event_type)
     l.user_id, n.store_id, n.application_id, n.event_type, n.href, n.details
   from new_rows n
-  join public.user_memberships mn on mn.user_id = n.user_id and mn.role in ('store_admin', 'store_staff') and mn.store_id = n.store_id
+  join public.user_memberships mn on mn.user_id = n.user_id and mn.role in ('store_admin', 'store_staff')
   join public.store_branch_access l on l.store_id = n.store_id
   join public.user_memberships ml on ml.user_id = l.user_id and ml.active and ml.role in ('store_admin', 'store_staff')
     and ml.store_id is distinct from n.store_id
@@ -219,11 +225,25 @@ begin
     select 1 from new_rows x
     where x.user_id = l.user_id and x.store_id = n.store_id and x.application_id = n.application_id and x.event_type = n.event_type)
   order by l.user_id, n.store_id, n.application_id, n.event_type;
+  perform set_config('app.unit_copy', '', true);
   return null;
 end; $$;
 revoke all on function private.copy_notifications_to_unit_links() from public, anon, authenticated;
 create trigger user_notifications_unit_links after insert on public.user_notifications
   referencing new table as new_rows for each statement execute function private.copy_notifications_to_unit_links();
+
+create or replace function private.notify_store(p_store_id uuid, p_event text, p_href text, p_application_id uuid, p_details jsonb)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.user_notifications (user_id, store_id, application_id, event_type, href, details)
+  select u.user_id, p_store_id, p_application_id, p_event, p_href, coalesce(p_details, '{}'::jsonb)
+  from (
+    select m.user_id from public.user_memberships m where m.store_id = p_store_id and m.active and m.role in ('store_admin', 'store_staff')
+    union
+    select l.user_id from public.store_branch_access l
+    join public.user_memberships m on m.user_id = l.user_id and m.active and m.role in ('store_admin', 'store_staff')
+    where l.store_id = p_store_id
+  ) u
+$$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Adding a unit: the owner files a request in the same review queue as a new store; the operator
@@ -235,13 +255,39 @@ alter table public.store_signup_requests add column owner_user_id uuid reference
 alter table public.store_signup_requests add constraint store_signup_requests_unit_owner check ((origin = 'unit') = (owner_user_id is not null));
 create index store_signup_requests_owner_idx on public.store_signup_requests (owner_user_id, submitted_at desc) where owner_user_id is not null;
 
+-- A reanalysis of a refused unit request stays a unit request (same owner); a correction link would invite a new
+-- login, which never applies to an owner who already has one.
+create function private.keep_unit_request_origin()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_parent public.store_signup_requests;
+begin
+  select * into v_parent from public.store_signup_requests where id = new.parent_request_id;
+  if found and v_parent.origin = 'unit' then
+    new.origin := 'unit'; new.owner_user_id := v_parent.owner_user_id; new.invite_id := null;
+  end if;
+  return new;
+end; $$;
+create trigger store_signup_requests_keep_unit before insert on public.store_signup_requests
+  for each row when (new.parent_request_id is not null) execute function private.keep_unit_request_origin();
+create function private.refuse_unit_correction_invite()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.store_signup_requests r where r.id = new.parent_request_id and r.origin = 'unit') then
+    raise exception 'unit requests are corrected by the owner' using errcode = '22023';
+  end if;
+  return new;
+end; $$;
+create trigger store_signup_invites_no_unit_correction before insert on public.store_signup_invites
+  for each row when (new.parent_request_id is not null) execute function private.refuse_unit_correction_invite();
+revoke all on function private.keep_unit_request_origin(), private.refuse_unit_correction_invite() from public, anon, authenticated;
+
 -- Is the user an administrator of at least one unit? (the owner of the account)
 create function private.is_unit_owner(p_user uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.user_memberships m
     where m.user_id = p_user and m.active and m.role in ('store_admin', 'store_staff')
-      and (m.role = 'store_admin' or exists (select 1 from public.store_branch_access l where l.user_id = m.user_id and l.role = 'store_admin')))
+      and (m.role = 'store_admin' or exists (select 1 from public.store_branch_access l where l.user_id = m.user_id and l.role = 'store_admin' and l.store_id is distinct from m.store_id)))
 $$;
 revoke all on function private.is_unit_owner(uuid) from public, anon, authenticated;
 
@@ -250,9 +296,22 @@ create function private.owner_has_unit(p_user uuid, p_store uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.user_memberships m where m.user_id = p_user and m.store_id = p_store and m.role = 'store_admin' and m.active)
     or exists (select 1 from public.store_branch_access l join public.user_memberships m on m.user_id = l.user_id and m.active
-      where l.user_id = p_user and l.store_id = p_store and l.role = 'store_admin')
+      where l.user_id = p_user and l.store_id = p_store and l.role = 'store_admin' and l.store_id is distinct from m.store_id)
 $$;
 revoke all on function private.owner_has_unit(uuid, uuid) from public, anon, authenticated;
+
+-- Do two stores have the same owner? The owner of the request, or an administrator of the store being registered.
+create function private.same_owner(p_store uuid, p_other uuid, p_owner uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select (p_owner is not null and private.owner_has_unit(p_owner, p_other))
+    or exists (
+      select 1 from (
+        select m.user_id from public.user_memberships m where m.store_id = p_store and m.role = 'store_admin' and m.active
+        union
+        select l.user_id from public.store_branch_access l where l.store_id = p_store and l.role = 'store_admin') u
+      where private.owner_has_unit(u.user_id, p_other))
+$$;
+revoke all on function private.same_owner(uuid, uuid, uuid) from public, anon, authenticated;
 
 -- Same registration rules as before. New optional owner: a document already registered by a store that
 -- the SAME owner administers may be reused (one company, several physical units); a document of anyone
@@ -272,9 +331,9 @@ begin
   if v_type = 'pf' and (v_owner is null or not private.valid_cpf(v_owner)) then raise exception 'invalid cpf' using errcode = '22023'; end if;
   if v_resp_cpf is not null and not private.valid_cpf(v_resp_cpf) then raise exception 'invalid responsible cpf' using errcode = '22023'; end if;
   if v_type = 'pj' and exists (select 1 from public.stores s where s.cnpj = v_cnpj and s.id <> p_store_id
-      and not (p_owner is not null and private.owner_has_unit(p_owner, s.id))) then raise exception 'cnpj already registered' using errcode = '23505'; end if;
+      and not private.same_owner(p_store_id, s.id, p_owner)) then raise exception 'cnpj already registered' using errcode = '23505'; end if;
   if v_type = 'pf' and exists (select 1 from public.stores s where s.owner_cpf = v_owner and s.person_type = 'pf' and s.id <> p_store_id
-      and not (p_owner is not null and private.owner_has_unit(p_owner, s.id))) then raise exception 'cpf already registered' using errcode = '23505'; end if;
+      and not private.same_owner(p_store_id, s.id, p_owner)) then raise exception 'cpf already registered' using errcode = '23505'; end if;
   foreach v_text in array array['legal_name', 'segment', 'responsible_name', 'responsible_phone', 'phone', 'email', 'postal_code', 'address_line', 'address_number', 'neighborhood', 'city', 'state'] loop
     if nullif(trim(coalesce(p ->> v_text, '')), '') is null then raise exception 'missing %', v_text using errcode = '22023'; end if;
   end loop;
@@ -336,13 +395,17 @@ begin
   if (select count(*) from public.store_signup_requests r where r.owner_user_id = v_user and r.status in ('pending', 'needs_correction')) >= 10 then
     raise exception 'too many pending units' using errcode = '22023';
   end if;
-  v_document := coalesce(nullif(v_data ->> 'cnpj', ''), nullif(v_data ->> 'owner_cpf', ''));
-  -- Same document waiting or approved for someone else (or for this owner and the same address): refused.
+  v_document := upper(regexp_replace(coalesce(nullif(v_data ->> 'cnpj', ''), nullif(v_data ->> 'owner_cpf', '')), '[^0-9A-Za-z]', '', 'g'));
+  -- Same document waiting or approved for someone else (or for this owner and the same address): refused. An approved
+  -- request whose store this owner administers does not count against them (one company, several units).
   if v_document is not null and exists (
       select 1 from public.store_signup_requests r
       where r.status in ('pending', 'approved', 'needs_correction')
-        and coalesce(nullif(r.data ->> 'cnpj', ''), nullif(r.data ->> 'owner_cpf', '')) = v_document
-        and (r.owner_user_id is distinct from v_user
+        and upper(regexp_replace(coalesce(nullif(r.data ->> 'cnpj', ''), nullif(r.data ->> 'owner_cpf', ''), ''), '[^0-9A-Za-z]', '', 'g')) = v_document
+        and not (r.status = 'approved' and r.store_id is not null and private.owner_has_unit(v_user, r.store_id)
+          and not (coalesce(r.data ->> 'postal_code', '') = coalesce(v_data ->> 'postal_code', '')
+            and coalesce(r.data ->> 'address_number', '') = coalesce(v_data ->> 'address_number', '')))
+        and (r.owner_user_id is distinct from v_user or r.status = 'approved'
           or (coalesce(r.data ->> 'postal_code', '') = coalesce(v_data ->> 'postal_code', '')
             and coalesce(r.data ->> 'address_number', '') = coalesce(v_data ->> 'address_number', '')))) then
     raise exception 'already submitted' using errcode = '22023';

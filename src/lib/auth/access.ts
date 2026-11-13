@@ -52,15 +52,19 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
     // role, profile and permissions are the ones the user has in THAT unit.
     const requested = await requestedUnitFromRequest();
     let { data: rows } = await client.rpc("current_unit");
-    if (requested && !rows?.[0]?.store_id) {
-      // The unit named by the tab or the cookie is not usable (access removed, unit inactive): no silent fallback
-      // to another unit; the client below carries no unit and the page asks the user to choose.
+    if (requested && rows?.[0] && !rows[0].store_id && Number(rows[0].units) <= 1) {
+      // Single-unit account with a stale cookie: its only unit is the answer.
       client = (await createSupabaseServerClient({ unit: null }))!;
       ({ data: rows } = await client.rpc("current_unit"));
     }
     const row = rows?.[0];
     unit = unitState({ requested, row });
-    if (row?.store_id) {
+    if (requested && !row?.store_id) {
+      // Several units and the one named by the tab or cookie is not usable (access removed, unit inactive): never
+      // another unit. The client keeps the header, so the database denies everything; pages go to the choice screen
+      // and actions find no unit.
+      effective = { ...effective, store_id: null };
+    } else if (row?.store_id) {
       effective = {
         ...effective,
         store_id: row.store_id,

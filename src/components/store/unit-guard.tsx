@@ -48,7 +48,8 @@ export function UnitGuard({ unitId }: { unitId: string }) {
       rendered = own;
       writeCookie(own);
       setReturning(true);
-      const timer = setTimeout(accept, 5000);
+      // Slow answer: stop blocking the page but keep this tab's own unit (never adopt the other tab's).
+      const timer = setTimeout(() => setReturning(false), 5000);
       router.refresh();
       return () => clearTimeout(timer);
     }

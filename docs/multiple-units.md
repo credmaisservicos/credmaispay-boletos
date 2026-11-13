@@ -8,7 +8,7 @@ Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja
 - **Unidades extras**: vínculos em `store_branch_access` (papel, perfil e permissões **por unidade**). O dono ganha o vínculo (`store_admin`) quando o operador aprova a unidade.
 - **Unidade ativa = parâmetro da requisição**, nunca estado da conta. O servidor manda `x-active-store` em toda chamada ao banco e o banco confere (`private.active_unit`): conta ativa, MFA, unidade ativa e vínculo. Sem cabeçalho vale a primeira unidade (conta de uma unidade e clientes antigos não mudam). Cabeçalho com unidade sem acesso devolve **nenhuma** unidade, nunca outra.
 - `private.current_store_id()`, `is_store_admin()` e `store_can()` leem a unidade ativa; por isso RLS, RPCs e Server Actions existentes passam a valer para a unidade da requisição sem mudar uma a uma. O papel e as permissões são os que o usuário tem **naquela** unidade.
-- **Storage**: a unidade é a primeira pasta do caminho. As políticas passaram a usar `private.unit_role(pasta)` (acesso do usuário àquela unidade), não o cabeçalho.
+- **Storage**: a unidade é a primeira pasta do caminho. As políticas usam `private.unit_role(pasta)` e, para documentos de proposta, `private.unit_application_open` (proposta aberta naquela unidade, sem depender da RLS da requisição), não o cabeçalho. As sessões de upload pelo celular também seguem a unidade da linha. O cliente do navegador não envia o cabeçalho (outra origem; evita preflight CORS).
 - `switch_store` e `my_branches` foram removidos: a troca persistente fazia da unidade um estado global da conta, compartilhado por todas as abas.
 
 ## Aba, cookie e servidor
@@ -39,6 +39,8 @@ Notificações de uma unidade também são copiadas, uma vez, para quem tem vín
 
 - Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário existente a mais de uma unidade continua sendo ação do operador (`grant_branch_access`); a lista de equipe de uma unidade mostra quem tem a unidade como primeira.
 - Atualização em tempo real do navegador usa a conta sem cabeçalho de unidade: eventos de unidades extras podem chegar só no próximo refresh.
+- "Responsável" = quem administra a loja (`store_admin`): quem recebe esse papel de um operador também pode pedir unidades (decisão de produto a confirmar se só o dono deve poder).
+- Unidade que perde o acesso (vínculo removido ou desativada): a aba recebe nenhuma unidade e vai para `/unidades`; nada cai na primeira unidade. Devolver para correção não existe para pedido de unidade (o dono reenvia); reanálise mantém a origem.
 - O pedido de unidade não anexa cartão CNPJ novo; o operador confere o documento (o dono já foi analisado).
 - Operação financeira real (Asaas) não foi exercitada por esta entrega.
 
