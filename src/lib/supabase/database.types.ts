@@ -8367,6 +8367,13 @@ export type Database = {
           sold_cents: number
         }[]
       }
+      operator_advance_queue: {
+        Args: {
+          p_page?: number
+          p_size?: number
+        }
+        Returns: Json
+      }
       operator_payout_page: {
         Args: {
           p_export?: boolean

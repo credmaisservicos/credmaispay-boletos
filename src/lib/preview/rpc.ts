@@ -783,6 +783,16 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       const payouts = table("store_payouts");
       return [...new Set(payouts.map((row) => String(row.status)))].map((status) => { const items = payouts.filter((row) => row.status === status); return { status, item_count: items.length, amount_cents: cents(items) }; });
     }
+    case "operator_advance_queue": {
+      const size = Math.min(Math.max(Number(args.p_size) || 6, 1), 50);
+      const waiting = table("store_payouts").filter((row) => row.source === "advance" && row.status === "awaiting_approval")
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+      const page = Math.min(Math.max(1, Math.floor(Number(args.p_page) || 1)), Math.max(1, Math.ceil(waiting.length / size)));
+      const total = (key: string) => waiting.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
+      return { page, count: waiting.length, amount_cents: total("amount_cents"), gross_cents: total("gross_cents"), commission_cents: total("commission_cents"), oldest_at: waiting[0]?.created_at ?? null,
+        rows: waiting.slice((page - 1) * size, page * size).map((row) => { const store = table("stores").find((item) => item.id === row.store_id); return { id: row.id, store_id: row.store_id, sale_id: row.sale_id, amount_cents: row.amount_cents, gross_cents: row.gross_cents,
+          commission_cents: row.commission_cents, created_at: row.created_at, store_name: store?.name ?? null, payout_method: store?.payout_method ?? null, application_id: table("sales").find((sale) => sale.id === row.sale_id)?.application_id ?? null }; }) };
+    }
     case "payout_monthly": {
       const done = table("store_payouts").filter((row) => row.status === "completed" && row.completed_at);
       return monthKeys(Math.min(Math.max(Number(args.p_months) || 12, 1), 36)).map((month) => { const items = done.filter((row) => monthOf(row.completed_at) === month); return { month: `${month}-01`, completed_cents: cents(items), payouts: items.length }; });

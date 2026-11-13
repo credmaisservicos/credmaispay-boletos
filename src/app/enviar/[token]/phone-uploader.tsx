@@ -28,7 +28,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   const [warnings, setWarnings] = useState<Record<string, string>>({});
 
   async function send(slot: string, original: File | undefined) {
-    if (!original) return;
+    if (!original || busy) return;
     setBusy(slot); setMessage("");
     try {
       const [file, warning] = await Promise.all([compressImage(original), photoQualityWarning(original)]);
@@ -51,7 +51,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   const required = phoneChecklist(done);
   const picker = (slot: string, camera: boolean) => <label className="button-secondary file-pick">
     {busy === slot ? <LoaderCircle size={14} className="spin" /> : camera ? <Camera size={14} /> : <FileUp size={14} />} {camera ? (done.has(slot) ? "Trocar foto" : "Tirar foto") : "Escolher arquivo"}
-    <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} disabled={Boolean(busy)} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+    <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} aria-disabled={Boolean(busy)} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
   </label>;
 
   return <div className="phone-upload">

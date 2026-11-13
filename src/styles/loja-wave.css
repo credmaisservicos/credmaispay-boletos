@@ -70,7 +70,7 @@
 .doc-checklist li.is-done > svg { color: var(--good); }
 .doc-checklist span { display: grid; gap: 1px; font-weight: 650; }
 .doc-checklist small { font-weight: 500; font-size: 12px; color: var(--muted); }
-.doc-checklist small.field-warning { color: #a86c08; font-weight: 600; }
+.doc-checklist small.field-warning { color: #8a5700; font-weight: 600; }
 
 .loja-wave .precheck-note { display: flex; align-items: flex-start; gap: 5px; padding: 5px 8px; border-radius: 8px; font-size: 12px; line-height: 1.45; }
 .loja-wave .precheck-note > svg { flex: none; margin-top: 2px; }

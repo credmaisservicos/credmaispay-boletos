@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Share, SquarePlus, X } from "lucide-react";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -24,6 +24,24 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [mode, setMode] = useState<"hidden" | "prompt" | "ios">("hidden");
   const [help, setHelp] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
+
+  // Modal sheet: focus goes in, Tab stays inside, Escape closes and focus returns to the button that opened it.
+  useEffect(() => {
+    if (!help) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const focusables = () => [...(sheet.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    focusables().at(-1)?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setHelp(false); return; }
+      if (event.key !== "Tab") return;
+      const items = focusables(), first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); opener?.focus?.(); };
+  }, [help]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator && location.pathname.startsWith("/cliente")) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
@@ -60,7 +78,7 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
         <div><strong>{title}</strong><small>{text}</small></div>
         <button type="button" onClick={install}><Download size={16} /> Instalar</button>
       </section>}
-    {help && <div className="capp-sheet" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone" onClick={() => setHelp(false)}>
+    {help && <div ref={sheet} className="capp-sheet" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone" onClick={() => setHelp(false)}>
       <div className="capp-sheet-body" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="capp-sheet-close" aria-label="Fechar" onClick={() => setHelp(false)}><X size={18} /></button>
         <h2>Instalar no iPhone</h2>

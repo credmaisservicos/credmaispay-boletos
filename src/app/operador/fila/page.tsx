@@ -203,12 +203,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
 
       <section className="ob-card qb-board om-rise" aria-labelledby="board-title">
         <div className="ob-head"><div><h2 id="board-title">Painel de embarque</h2><p>{result?.count ?? 0} ficha(s) neste filtro · atualiza sozinho a cada 30 s</p></div><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span></div>
-        <SearchForm to="/operador/fila" className="ob-search" role="search">
+        <SearchForm to="/operador/fila" className="qb-search" role="search">
           {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
-          <label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label>
-          <Search size={16} aria-hidden="true" />
-          <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-          <button className="qb-btn" type="submit">Buscar</button>
+          <div className="ob-search"><label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label><Search size={16} aria-hidden="true" /><input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="qb-btn" type="submit">Buscar</button></div>
           <details className="qb-filters w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary>Ordenar e filtrar (loja, valor)</summary><div className="filter-drawer">
           <label className="filter-drawer-field" htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
           <label className="filter-drawer-field is-amount" htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>

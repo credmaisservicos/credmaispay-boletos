@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1>Crédito claro.<br /><span>Atendimento ágil.</span></h1>
         <p>Solicitações de crediário com análise da CredMaisPay, carnê para o cliente e antecipação para a loja em um só lugar.</p>
       </div>
-      <p className="!m-0 !text-xs !text-[#93a3b9]">Acesso restrito a lojas e operadores autorizados.</p>
+      <p className="!m-0 !text-xs !text-[var(--muted)]">Acesso restrito a lojas e operadores autorizados.</p>
     </section>
     <section className="auth-main">
       <div className="auth-card">

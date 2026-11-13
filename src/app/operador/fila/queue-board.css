@@ -54,6 +54,7 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-menu summary::-webkit-details-marker { display: none; }
 .qb-menu form { display: flex; gap: 6px; margin-top: 6px; }
 .qb-menu select { min-height: 44px; border: 0; border-radius: 10px; background: var(--surface); color: var(--ink); }
+.qb-search { display: grid; gap: 10px; }
 .qb-filters { padding: 0; border: 0; }
 .qb-filters summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .qb-empty { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 140px; padding: 16px; color: var(--muted); font-size: 13px; text-align: center; }

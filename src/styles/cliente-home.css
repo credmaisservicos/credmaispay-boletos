@@ -180,7 +180,7 @@ html[data-theme="dark"] .capp .capp-quick a span { background: #2a2a2a; color: #
 .capp .capp-card { box-shadow: none; }
 .capp .capp-button { box-shadow: none; min-height: 48px; border-radius: 15px; }
 .capp .capp-segments { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--c-muted) 9%, var(--c-bg)); }
-.capp .capp-segments a { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; min-height: 44px; padding: 8px 4px; border-radius: 12px; color: var(--c-muted); font-size: var(--c-text-xs); font-weight: 600; text-align: center; text-decoration: none; }
+.capp .capp-segments a { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; min-height: 44px; padding: 8px 4px; border-radius: 12px; color: color-mix(in srgb, var(--c-muted), var(--c-ink) 45%); font-size: var(--c-text-xs); font-weight: 600; text-align: center; text-decoration: none; }
 .capp .capp-segments a[aria-current="page"] { background: var(--c-card); color: var(--c-ink); box-shadow: 0 2px 5px rgb(0 0 0 / .06); }
 .capp .capp-segments a > span { font-size: var(--c-text-xs); min-width: 18px; padding: 2px 4px; border-radius: 6px; background: var(--c-bg); }
 .capp-list-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }

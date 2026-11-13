@@ -18,7 +18,7 @@ export default async function VerifyPage() {
         <h1>Verificação<br /><span>em duas etapas.</span></h1>
         <p>Sua conta está protegida por um código de 6 dígitos.</p>
       </div>
-      <p className="!m-0 !text-xs !text-[#93a3b9]">Acesso restrito a lojas e operadores autorizados.</p>
+      <p className="!m-0 !text-xs !text-[var(--muted)]">Acesso restrito a lojas e operadores autorizados.</p>
     </section>
     <section className="auth-main">
       <div className="auth-card">

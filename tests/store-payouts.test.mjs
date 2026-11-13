@@ -134,3 +134,23 @@ test("preview RPC search joins all 1205 matches before paging and shares exact e
   assert.equal(op.count, 1206); assert.equal(op.rows.length, 100); assert.equal(op.rows[0].id, "0000"); assert.equal(op.rows[0].provider_transfer_id, "operator-only");
   assert.equal(previewRpc("operator_payout_page", { p_query: "Maria", p_store_id: "own" }, null).data.count, 1205);
 });
+
+test("advances to approve are paged by the server: item 201+ stays reachable even with 200 old ones lacking a payout account", async () => {
+  const stores = [{ id: "blocked", name: "Sem conta", payout_method: null }, { id: "ok", name: "Com conta", payout_method: "pix" }];
+  const ledger = Array.from({ length: 205 }, (_, i) => ({ id: `p${String(i + 1).padStart(3, "0")}`, store_id: i < 200 ? "blocked" : "ok", sale_id: `s${i + 1}`, source: "advance", status: "awaiting_approval",
+    amount_cents: 950, gross_cents: 1000, commission_cents: 50, created_at: new Date(Date.UTC(2026, 10, 1, 12, i)).toISOString() }));
+  ledger.push({ id: "done", store_id: "ok", sale_id: "sx", source: "advance", status: "pending", amount_cents: 1, gross_cents: 1, commission_cents: 0, created_at: "2026-11-01T00:00:00Z" });
+  const sales = ledger.map((row, i) => ({ id: row.sale_id, store_id: row.store_id, application_id: `a${i}` }));
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/preview/fixtures": { PREVIEW_TABLES: { store_payouts: ledger, sales, stores } } });
+  const client = { async rpc(name, args) { const data = previewRpc(name, args, null); return { data: data?.data ?? data, error: null }; } };
+  const first = await operator.loadAdvanceQueue(client, 1);
+  assert.equal(first.error, null); assert.equal(first.count, 205); assert.equal(first.amount_cents, 205 * 950); assert.equal(first.gross_cents, 205000); assert.equal(first.commission_cents, 205 * 50);
+  assert.equal(first.rows.length, 6); assert.equal(first.rows[0].id, "p001"); assert.equal(first.oldest_at, ledger[0].created_at);
+  const seen = new Set();
+  for (let page = 1; page <= 35; page++) for (const row of (await operator.loadAdvanceQueue(client, page)).rows) seen.add(row.id);
+  assert.equal(seen.size, 205); assert.ok(seen.has("p201") && seen.has("p205"));
+  const last = await operator.loadAdvanceQueue(client, 1000000);
+  assert.equal(last.page, 35); assert.deepEqual(last.rows.map(row => row.id), ["p205"]); assert.equal(last.rows[0].payout_method, "pix"); assert.equal(last.rows[0].application_id, "a204");
+  const broken = await operator.loadAdvanceQueue({ async rpc() { return { data: { rows: [], count: 3 }, error: null }; } }, 1);
+  assert.ok(broken.error);
+});

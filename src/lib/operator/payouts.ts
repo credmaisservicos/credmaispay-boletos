@@ -39,3 +39,20 @@ export async function loadOperatorPayoutPage(client: SupabaseClient, filters: Om
   });
   return payoutPageResult<OperatorPayoutRow>(data, error, exportMode, exportMode ? 20000 : 100);
 }
+
+export type AdvanceQueueRow = {
+  id: string; store_id: string; sale_id: string; amount_cents: number; gross_cents: number; commission_cents: number; created_at: string;
+  store_name: string | null; payout_method: string | null; application_id: string | null;
+};
+export const ADVANCE_PAGE = 6;
+
+/** One page of the advances waiting for approval, with the real totals. An incomplete answer is an error, never an empty queue. */
+export async function loadAdvanceQueue(client: SupabaseClient, page: number) {
+  const empty = { rows: [] as AdvanceQueueRow[], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null as string | null };
+  const { data, error } = await client.rpc("operator_advance_queue", { p_page: page, p_size: ADVANCE_PAGE });
+  const value = data as Partial<typeof empty> | null;
+  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+  if (error || !value || !Array.isArray(value.rows) || !whole(value.count) || !whole(value.page) || value.page! < 1 || !whole(value.amount_cents) || !whole(value.gross_cents)
+    || !whole(value.commission_cents) || value.rows.length > ADVANCE_PAGE || value.rows.length > value.count!) return { ...empty, error: error ?? { message: "Resposta incompleta da fila de antecipações." } };
+  return { ...(value as typeof empty), error: null };
+}

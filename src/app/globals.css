@@ -198,7 +198,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-brand-panel h1 span { color: var(--cyan); }
 .auth-brand-panel p { max-width: 450px; color: #c5c5c5; font-size: 15px; line-height: 1.7; }
 .auth-main { display: grid; place-items: center; padding: 28px; }
-.auth-card { width: min(100%, 410px); }
+.auth-card { box-sizing: border-box; min-width: 0; width: min(100%, 410px); }
 .auth-card h2 { margin: 0; font-size: 27px; letter-spacing: -.045em; }
 .auth-card > p { margin: 9px 0 27px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .form-field { display: grid; gap: 7px; margin: 16px 0; }
@@ -340,7 +340,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .request-row > :nth-child(2), .request-row > :nth-child(3) { display: none; }
   .request-row > :nth-child(4) { justify-self: end; }
   .request-row > :nth-child(5) { display: none; }
-  .auth-page { grid-template-columns: 1fr; }
+  .auth-page { grid-template-columns: minmax(0, 1fr); }
   .auth-brand-panel { display: none; }
   .auth-main { min-height: 100vh; padding: 22px; }
   .auth-card::before { display: block; width: 188px; height: 64px; margin: 0 auto 32px; background: url('/brand/credmaispay.png') left center / contain no-repeat; content: ''; }
@@ -1013,7 +1013,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .file-pick:focus-within { outline: 3px solid color-mix(in srgb, var(--brand), white 30%); outline-offset: 2px; }
 .file-pick:has(input:disabled) { opacity: .6; }
 .phone-upload ul { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
-.phone-upload li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #e7e7e7; border-radius: 12px; font-size: 13px; }
+.phone-upload li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #e7e7e7; border-radius: 12px; font-size: 13px; }
 .phone-upload li.is-done { border-color: #bfe3cf; background: #f5fbf7; }
 .phone-upload li > span { display: flex; align-items: center; gap: 6px; }
 
@@ -1624,7 +1624,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 
 /* ---------- Wave 2 ---------- */
 .tag-pill { display: inline-flex; margin: 0 6px 6px 0; padding: 3px 10px; border-radius: 999px; background: #f4f4f4; color: var(--brand); font-size: 12px; font-weight: 700; }
-.field-warning { display: block; margin-top: 4px; color: #a86c08; font-size: 12px; font-weight: 600; }
+.field-warning { display: block; margin-top: 4px; color: #8a5700; font-size: 12px; font-weight: 600; }
 .analyst-stats { margin: 0 0 12px; color: #545454; font-size: 13px; }
 .board-pinned { border-color: #f0b84a; background: #fffaf0; }
 .rating-stars { margin: 0; color: #f5a700; font-size: 16px; letter-spacing: 1px; }

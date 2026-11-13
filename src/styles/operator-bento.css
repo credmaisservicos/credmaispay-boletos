@@ -99,7 +99,8 @@ a.ob-ghost:hover { border-color: var(--ink); color: var(--ink); }
 }
 @media (max-width: 760px) {
   .ob-cols { grid-template-columns: minmax(0, 1fr); }
-  .ob-search { flex: 1; min-width: 0; }
+  /* A pill in a wrapping row keeps a typing width (flex: 1 with min-width: 0 shrank it to the icon). */
+  .ob-search { flex: 1 1 min(240px, 100%); min-width: min(240px, 100%); }
   .ob-card { padding: 16px; }
 }
 /* Button labels stay on one line; a row of buttons wraps as a whole instead. */
