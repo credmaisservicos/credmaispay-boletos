@@ -14,7 +14,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 create function private.can_see_sale(p_sale_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select coalesce((select private.can_see_application(s.application_id)) from public.sales s where s.id = p_sale_id), false)
+  select coalesce((select private.can_see_application(s.application_id) from public.sales s where s.id = p_sale_id), false)
 $$;
 revoke all on function private.can_see_application(uuid), private.can_see_sale(uuid) from public, anon;
 grant execute on function private.can_see_application(uuid), private.can_see_sale(uuid) to authenticated;
