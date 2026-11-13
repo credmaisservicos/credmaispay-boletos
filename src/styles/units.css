@@ -31,6 +31,7 @@
 .unit-chip.is-good { background: var(--good-soft); color: var(--good); }
 .units-panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .units-panel p { margin: 4px 0; color: var(--muted); }
+.units-panel .button-primary { margin-top: 8px; }
 .units-panel .button-primary, .unit-card .button-primary, .unit-card .button-secondary { width: 100%; min-height: var(--control-height); justify-content: center; }
 .units-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .units-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
