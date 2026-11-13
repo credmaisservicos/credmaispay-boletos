@@ -468,7 +468,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         sales: sales.length,
         sold_cents: sales.reduce((sum, row) => sum + Number(row.sale_amount_cents), 0),
         received_cents: cents(paid) + entries.reduce((sum, row) => sum + Number(row.entry_cents), 0),
-        credmais_share_cents: paid.reduce((sum, row) => sum + Number(row.amount_cents) - shareOf(row.id), 0),
+        credmais_share_cents: paid.reduce((sum, row) => sum + Number(row.amount_cents) - shareOf(row.id), 0) - cents(myPayouts.filter((row) => row.source === "advance" && row.status === "completed" && after(row.completed_at))),
         open_cents: cents(open),
         overdue_cents: cents(open.filter((row) => String(row.due_on) < day)),
         payout_pending_cents: cents(myPayouts.filter((row) => ["pending", "processing", "failed"].includes(String(row.status)))),

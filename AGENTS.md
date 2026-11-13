@@ -15,6 +15,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Lint: `pnpm.cmd lint` (`eslint src`)
 - Tipos: `pnpm.cmd typecheck`
 - Testes: `pnpm.cmd test` (`tests/*.test.mjs`)
+- Testes SQL: `scripts/run-sql-tests.sh` (CI, banco Supabase local isolado; cada `tests/db/*.sql` roda em transação revertida, `-- requires:` lista fixtures reutilizadas). Nunca contra produção.
 - Build: `pnpm.cmd build`
 - Tudo: `pnpm.cmd check` (lint, tipos e build)
 

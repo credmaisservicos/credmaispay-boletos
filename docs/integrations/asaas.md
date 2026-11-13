@@ -42,6 +42,7 @@ Eventos para cadastrar:
 
 `PAYMENT_CONFIRMED` registra que ainda falta saldo disponível. A baixa financeira ocorre em `PAYMENT_RECEIVED`, após consulta na API. Estornos e divergências vão para revisão operacional; não se desfaz dinheiro já conciliado silenciosamente. Transferências só são concluídas no estado `DONE` confirmado na API.
 
+Eventos inscritos (2026-11-13): `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_REFUND_IN_PROGRESS`, `PAYMENT_DELETED`, `PAYMENT_RECEIVED_IN_CASH_UNDONE`, `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED` (`REQUIRED_WEBHOOK_EVENTS`; o health check alerta se faltar um). A lista anterior tinha 109 eventos; foi guardada em `/opt/crediario-boletos/webhook-events-backup-20261113.json` no servidor para reversão. Os eventos de Pix Automático (`PIX_AUTOMATIC_WEBHOOK_EVENTS`) foram recusados pelo Asaas ("não disponível para sua conta"): inscrevê-los quando a conta for habilitada. Evento autenticado fora das famílias tratadas responde 200 `ignored`, sem efeito financeiro; corpo malformado continua 400.
 Sem configuração ativa, o webhook responde 503. Token incorreto retorna 401 antes de acesso privilegiado. Erros transitórios mantêm o evento pendente e retornam erro para reentrega do Asaas. Conferir a fila e os logs do provedor durante a homologação.
 
 ## Conta de recebimento das lojas

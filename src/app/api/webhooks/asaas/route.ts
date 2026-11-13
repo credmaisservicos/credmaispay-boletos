@@ -84,15 +84,18 @@ export async function POST(request: Request) {
         // and remembered as the sale entry; the normal settlement below then pays it.
         const conciliation = text((payment as unknown as Record<string, unknown>).pixQrCodeId);
         if (conciliation) {
-          const { error: entryError } = await admin.rpc("attach_pix_automatic_entry_payment", { p_conciliation: conciliation, p_charge_id: chargeId, p_amount_cents: gross });
+          const { data: entrySale, error: entryError } = await admin.rpc("attach_pix_automatic_entry_payment", { p_conciliation: conciliation, p_charge_id: chargeId, p_amount_cents: gross });
           // A different amount or a paid entry is left for the operator (200, so the sequential queue keeps going).
           if (entryError?.code === "22023") return done("operator_review_pix_automatic_entry");
           if (entryError) return json({ error: "attachment_pending" }, { status: 503 });
+          // Only a payment matched to an authorization is recorded; other Pix payments are not ours.
+          if (entrySale) {
           // The receipt records gross, net and fee even without a local operation (operation_id is nullable since migration 184).
           const entryNet = amountToCents(payment.netValue, "reais");
           if (!Number.isSafeInteger(entryNet) || entryNet < 0 || entryNet > gross) return json({ error: "invalid_provider_fee" }, { status: 409 });
           const { error: entryReceiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: null, gross_cents: gross, net_cents: entryNet, fee_cents: gross - entryNet, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
           if (entryReceiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
+          }
         }
       }
       const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
