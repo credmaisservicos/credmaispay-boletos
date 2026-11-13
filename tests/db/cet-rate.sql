@@ -1,10 +1,11 @@
 -- requires: audit-fixes.sql
--- Annualization has no fixed rate ceiling, even for short terms and a large entry.
+-- Annualization has no fixed rate ceiling, even for short terms.
 do $$
 declare
   v_sale uuid;
   v_expected numeric;
   v_rate numeric;
+  v_body text;
   v_case record;
 begin
   for v_case in select * from (values (1150::bigint, 7), (2000::bigint, 1), (1100::bigint, 365)) as x(amount_cents, days) loop
@@ -17,7 +18,9 @@ begin
       raise exception 'CET clipped or inaccurate: days %, expected %, got %', v_case.days, v_expected, v_rate;
     end if;
     if position('#' in private.rate_text(v_rate)) > 0 then raise exception 'rate formatter overflow'; end if;
-    if (select body from public.sale_contracts where sale_id = v_sale) not like '%CET): ' || private.rate_text(v_rate) || ' ao ano%' then
+    -- The shared fixture switches constraints to immediate; render after its installments exist.
+    select c.body into v_body from private.render_contract(v_sale) c;
+    if v_body is null or v_body not like '%CET): ' || private.rate_text(v_rate) || ' ao ano%' then
       raise exception 'contract CET differs from calculated rate';
     end if;
   end loop;
