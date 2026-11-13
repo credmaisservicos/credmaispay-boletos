@@ -101,9 +101,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
 
     <div className="rp-top">
       <section className="ob-card ob-dark" aria-label="Esperando aprovação">
-        <div className="ob-head"><div><h2>Esperando sua aprovação</h2><p>{advanceCount} antecipação(ões) · a loja recebe em até 24 horas</p></div></div>
-        <strong className="ob-big"><CountUp value={awaitingCents} format="brl" /></strong>
-        <dl className="rp-facts"><div><dt>Vendas que geraram</dt><dd>{formatCents(advanceQueue.gross_cents)}</dd></div><div><dt>Comissão CredMaisPay</dt><dd>{formatCents(advanceQueue.commission_cents)}</dd></div><div className={lateAdvance ? "is-hot" : undefined}><dt>Mais antiga</dt><dd>{oldestAdvance ? `${stuckHours(oldestAdvance)} h` : "—"}</dd></div><div><dt>Recebidas pela loja</dt><dd>{summaryError ? "—" : `${count("completed")} · ${amount("completed")}`}</dd></div></dl>
+        <div className="ob-head"><div><h2>Esperando sua aprovação</h2><p>{advanceError ? "Não foi possível carregar a fila" : `${advanceCount} antecipação(ões)`} · a loja recebe em até 24 horas</p></div></div>
+        <strong className="ob-big">{advanceError ? "—" : <CountUp value={awaitingCents} format="brl" />}</strong>
+        <dl className="rp-facts"><div><dt>Vendas que geraram</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.gross_cents)}</dd></div><div><dt>Comissão CredMaisPay</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.commission_cents)}</dd></div><div className={lateAdvance ? "is-hot" : undefined}><dt>Mais antiga</dt><dd>{oldestAdvance && !advanceError ? `${stuckHours(oldestAdvance)} h` : "—"}</dd></div><div><dt>Recebidas pela loja</dt><dd>{summaryError ? "—" : `${count("completed")} · ${amount("completed")}`}</dd></div></dl>
       </section>
       <section className="ob-card">{monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}</section>
     </div>

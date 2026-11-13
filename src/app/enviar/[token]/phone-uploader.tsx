@@ -28,7 +28,8 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   const [warnings, setWarnings] = useState<Record<string, string>>({});
 
   async function send(slot: string, original: File | undefined) {
-    if (!original || busy) return;
+    if (!original) return;
+    if (busy) { setMessage("Aguarde o envio anterior terminar e escolha o arquivo de novo."); return; }
     setBusy(slot); setMessage("");
     try {
       const [file, warning] = await Promise.all([compressImage(original), photoQualityWarning(original)]);
