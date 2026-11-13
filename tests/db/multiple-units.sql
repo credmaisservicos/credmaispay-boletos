@@ -223,7 +223,8 @@ do $$begin
   if (select private.current_store_id()) is distinct from current_setting('qa.mu.new')::uuid or not (select private.is_store_admin()) then raise exception 'owner cannot use the approved unit'; end if;
 end$$;
 reset role;
--- The setup of B (generated above, due 40 days ago) is past the grace period: B is blocked, A is not.
+-- The setup of B (generated above) was created 40 days ago and is past the grace period: B is blocked, A is not.
+update public.store_fees set created_at = now() - interval '40 days' where store_id = current_setting('qa.mu.sb')::uuid and kind = 'setup';
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$declare a record; b record; begin
