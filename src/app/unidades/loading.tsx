@@ -1,0 +1,11 @@
+/** Outline of the units screens (title, panel, cards) while they load; no figure is shown before it exists. */
+export default function Loading() {
+  return <main className="units-main" aria-busy="true">
+    <span className="screen-reader-only" role="status">Carregando as unidades…</span>
+    <div className="unit-skeleton" aria-hidden="true">
+      <i className="om-shimmer unit-skeleton-title" />
+      <i className="om-shimmer unit-skeleton-filters" />
+      <ul className="units-grid">{[0, 1].map((key) => <li key={key} className="unit-card"><i className="om-shimmer unit-skeleton-line" /><i className="om-shimmer unit-skeleton-line" /><i className="om-shimmer unit-skeleton-line" /></li>)}</ul>
+    </div>
+  </main>;
+}

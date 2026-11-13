@@ -20,12 +20,28 @@ Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja
 
 ## Nova unidade e cobrança
 
-1. O responsável (`store_admin`) **da unidade em que está** abre **Minhas unidades > Adicionar unidade** (quem é responsável só em outra unidade vê a orientação de entrar nela antes; sem unidade escolhida, escolher primeiro). A tela mostra mensalidade, taxa de adesão e quando a cobrança começa (valores de `platform_settings`, mesma regra de qualquer loja nova); se a configuração não carregar, não mostra prazo nem preço e não abre o formulário.
+1. O responsável (`store_admin`) **da unidade em que está** abre **Minhas unidades > Adicionar unidade** (quem é responsável só em outra unidade vê a orientação de entrar nela antes; sem unidade escolhida, escolher primeiro). A tela mostra mensalidade, taxa de adesão e quando a cobrança começa (valores de `platform_settings`, mesma regra de qualquer loja nova); se a configuração não carregar, não mostra prazo nem preço e não abre o formulário. O formulário sugere **só** nome e CPF do responsável, lidos da unidade em que o responsável já está, com aviso para conferir; o e-mail é o da conta e nada de endereço, CNPJ, telefone, conta de recebimento ou termos é copiado. Valor digitado, rascunho restaurado ou resposta do servidor vencem a sugestão; falha ao ler os dados avisa e deixa preencher à mão.
 2. `submit_unit_signup` grava um pedido na fila de cadastros (`origin = 'unit'`, `owner_user_id`). O e-mail do responsável é sempre o login do dono; nenhum login novo. Documento já enviado para pedido pendente de outro dono é recusado. Reenvio idêntico não duplica. Máximo de 10 pedidos pendentes por dono.
 3. O operador aprova em `/operador/lojas/cadastros`. Só então a loja existe (`approve_store_signup` cria a loja, aplica o cadastro e vincula o dono; sem convite).
 4. **Cobrança**: `generate_monthly_fees` continua sendo o único gerador, idempotente por loja ativa, a partir do `billing_start_on` da própria loja. Pedido pendente não cobra. Unidade aprovada segue a regra vigente (período e taxa de adesão como qualquer loja). Loja existente não é tocada: a migration não insere cobrança nem altera loja.
 5. Bloqueio por taxa de adesão em atraso continua por unidade (`store_is_blocked(store_id)`): uma unidade bloqueada não bloqueia as outras e o dono ainda troca de unidade, vê mensalidades e fala com o suporte.
 6. Mesmo CNPJ/CPF: permitido só quando todas as lojas com aquele documento são administradas pelo mesmo dono (`owner_has_unit`). Documento de terceiro continua recusado.
+
+## Equipe por unidade (migration `202611130189_unit_overview_team.sql`)
+
+O responsável de uma unidade (e só da unidade da requisição) gerencia quem trabalha nela:
+
+- `unit_team_candidates(unidade)`: funcionários ativos das **outras unidades que ele administra** e que ainda não têm acesso aqui. Não há busca por e-mail nem lista de terceiros.
+- `grant_unit_staff_access(pessoa, unidade, perfil)`: cria o vínculo `store_staff` com perfil gerente/vendedor/caixa (nunca responsável nem operador, nunca o próprio ator). Resposta `ok`, `already` (repetição não duplica nem muda o perfil) ou `inactive`; alvo fora do que ele administra é `not_eligible`.
+- `set_unit_staff_profile(pessoa, unidade, perfil)`: muda o perfil só naquela unidade.
+- `revoke_unit_staff_access(pessoa, unidade)`: `ok`, `already`, `not_staff` (responsável não é removido por aqui) ou `only_unit` (a unidade é a única da pessoa: use Desativar). Vínculo extra: apaga só ele. Primeira unidade da pessoa: na mesma transação, a primeira unidade passa para o vínculo mais antigo, com o papel/perfil/permissões que a pessoa já tinha nele; as outras unidades seguem como estavam. `user_memberships.active` (global da conta) nunca é alterado.
+- `unit_staff_scope(unidade)`: quantas **outras** unidades cada pessoa tem, só para a tela oferecer "Remover desta unidade" quando não tira o único acesso e avisar que Desativar bloqueia a conta inteira.
+- Cada chamada revalida no banco: responsável da unidade pedida **e** unidade da requisição (`private.assert_unit_admin`), MFA, trava da linha de `user_memberships` da pessoa (`for update`) contra concorrência. Auditoria: trigger existente (`store.unit_access_*`) mais `store.unit_staff_granted|profile|revoked`.
+- Permissões individuais (quadro de permissões) continuam só para a primeira unidade da pessoa; quem chega por vínculo segue o perfil da unidade.
+
+## Resumo consolidado (`/unidades/resumo`)
+
+`owner_units_summary(de, ate, unidade)` devolve uma linha por unidade administrada pela conta (primeira unidade em `user_memberships` e vínculos `store_admin`; MFA e loja ativa), agregando no banco com subconsultas separadas por loja (sem join entre vendas, propostas e antecipações, soma em centavos `bigint`). Dias em America/Sao_Paulo, `[de 00:00, ate+1 00:00)`, máximo de cinco anos; padrão é o mês até hoje. Vendas por data da venda (canceladas contadas à parte e fora do valor); propostas aguardando análise (`submitted`/`in_review`) e antecipações a receber (`awaiting_approval`/`pending`/`processing`) são a situação de agora; antecipações concluídas por data de conclusão; em revisão (`failed`) só aparece quando existe. Sem unidade administrada, o banco recusa (`42501`) e a tela explica; erro de consulta nunca vira zero. Nenhuma política de tabela foi ampliada.
 
 ## Auditoria
 
@@ -37,7 +53,7 @@ Notificações de uma unidade também são copiadas, uma vez, para quem tem vín
 
 ## Limites conhecidos
 
-- Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário existente a mais de uma unidade continua sendo ação do operador (`grant_branch_access`). A lista de equipe mostra também quem chega pela unidade extra (`unit_linked_access`, migration `202611130188`), em leitura: nome, papel e último acesso, sem controles; alterações são da CredMaisPay.
+- Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário que já é da equipe de outra unidade do mesmo responsável é feito pelo responsável em `/loja/equipe` (seção abaixo); `grant_branch_access` continua sendo do operador. Responsáveis (`store_admin`) que chegam por vínculo continuam em leitura: alterações são da CredMaisPay.
 - Atualização em tempo real do navegador usa a conta sem cabeçalho de unidade: eventos de unidades extras podem chegar só no próximo refresh.
 - "Responsável" = quem administra a loja (`store_admin`): quem recebe esse papel de um operador também pode pedir unidades (decisão de produto a confirmar se só o dono deve poder).
 - Unidade que perde o acesso (vínculo removido ou desativada): a aba recebe nenhuma unidade e vai para `/unidades`; nada cai na primeira unidade. Devolver para correção não existe para pedido de unidade (o dono reenvia); reanálise mantém a origem.
@@ -53,8 +69,10 @@ A imagem anterior funciona com o esquema novo (colunas, tabelas e funções são
 3. Recriar `switch_store`/`my_branches` (`202611120176`/`202611010051`), `private.apply_store_registration(uuid, jsonb)` (`202611030061`) e `approve_store_signup` (`202611040100`).
 4. `drop` das funções `my_units`, `my_unit_requests`, `current_unit`, `submit_unit_signup`, `private.active_unit`, `unit_role`, `requested_store_id`, `is_unit_owner`, `owner_has_unit`; dos triggers `store_branch_access_audit` e `user_notifications_unit_links`; da coluna `store_signup_requests.owner_user_id` (antes, recusar ou concluir pedidos `unit`).
 
+5. Migration `202611130189` (aditiva, sem dados): `drop` das funções `public.owner_units_summary`, `unit_team_candidates`, `unit_staff_scope`, `grant_unit_staff_access`, `set_unit_staff_profile`, `revoke_unit_staff_access` e `private.administered_units`, `assert_unit_admin`, `unit_staff_role`, e dos índices `sales_store_created_idx` e `store_payouts_store_completed_idx`. Vínculos criados por elas são linhas comuns de `store_branch_access` e continuam válidos (o operador os remove com `revoke_branch_access`).
+
 Unidades já aprovadas continuam existindo como lojas comuns (com cobrança própria) mesmo sem os vínculos.
 
 ## Verificação
 
-`tests/multiple-units.test.mjs` (Node) e `tests/db/multiple-units.sql` (isolamento, abas, papéis por unidade, pedido, aprovação, idempotência da cobrança, bloqueio isolado e notificações). Relatório da entrega: `docs/reviews/2026-11-13-multiplas-unidades.md`.
+`tests/multiple-units.test.mjs` e `tests/unit-overview-team.test.mjs` (Node), `tests/db/multiple-units.sql` e `tests/db/unit-overview-team.sql`, `tests/e2e/39-unidades-financeiro.mjs` (navegador, demonstração) (isolamento, abas, papéis por unidade, pedido, aprovação, idempotência da cobrança, bloqueio isolado e notificações). Relatório da entrega: `docs/reviews/2026-11-13-multiplas-unidades.md`.

@@ -167,7 +167,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           <PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />
-          {payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={Boolean(store?.payout_method)} />}
+          {payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={storeError || Boolean(store?.payout_method)} />}
           <details><summary className="disclosure-button">Detalhes da antecipação</summary><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>Valor pago pelo cliente</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
@@ -189,7 +189,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />{payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={Boolean(store?.payout_method)} />}</td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />{payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={storeError || Boolean(store?.payout_method)} />}</td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}</td>
           </tr>;
