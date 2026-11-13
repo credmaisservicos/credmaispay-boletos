@@ -8114,6 +8114,10 @@ export type Database = {
         Args: { p_email: string; p_role: string; p_store_id: string }
         Returns: string
       }
+      grant_unit_staff_access: {
+        Args: { p_profile: string; p_store_id: string; p_user_id: string }
+        Returns: string
+      }
       grant_cpf_preapproval: {
         Args: {
           p_amount_cents: number
@@ -9722,6 +9726,41 @@ export type Database = {
       transfer_application: {
         Args: { p_application_id: string; p_user_id: string }
         Returns: undefined
+      }
+      owner_units_summary: {
+        Args: { p_from: string; p_store?: string; p_to: string }
+        Returns: {
+          advances_completed_cents: number
+          advances_completed_count: number
+          advances_open_cents: number
+          advances_open_count: number
+          advances_review_count: number
+          applications_waiting: number
+          city: string
+          is_first: boolean
+          name: string
+          sales_cancelled_count: number
+          sales_cents: number
+          sales_count: number
+          state: string
+          store_id: string
+        }[]
+      }
+      revoke_unit_staff_access: {
+        Args: { p_store_id: string; p_user_id: string }
+        Returns: string
+      }
+      set_unit_staff_profile: {
+        Args: { p_profile: string; p_store_id: string; p_user_id: string }
+        Returns: string
+      }
+      unit_staff_scope: {
+        Args: { p_store_id: string }
+        Returns: { other_units: number; user_id: string }[]
+      }
+      unit_team_candidates: {
+        Args: { p_store_id: string }
+        Returns: { display_name: string; email: string; units: string; user_id: string }[]
       }
       unit_linked_access: {
         Args: { p_store_id: string }

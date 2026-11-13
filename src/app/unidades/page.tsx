@@ -41,6 +41,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
       {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
 
       <section aria-labelledby="units-title"><h2 id="units-title">Unidades</h2>
+        {!unitsError && list.some((item) => item.role === "store_admin") && <p className="unit-link-row"><Link className="button-secondary" href="/unidades/resumo">Ver resumo de todas as unidades</Link></p>}
         {unitsError && <p className="panel-error" role="alert">Não foi possível carregar suas unidades. Isso não significa que você não tenha acesso. <RetryButton /></p>}
         <ul className="units-grid">{list.map((item) => {
           const status = unitStatus(item);

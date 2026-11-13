@@ -50,8 +50,8 @@ select k.sale_id,a.store_id,k.app_id,
        else '2026-11-15T12:00:00Z'::timestamptz end
 from qa_uo_keys k join public.applications a on a.id = k.app_id;
 -- Waiting proposals (current state): 3 in A, 1 in B, 1 in C; their status does not touch the sales above.
-insert into public.applications(store_id,customer_id,request_key,protocol,status,proposed_sale_amount_cents,proposed_entry_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on,sale_description,created_by,submitted_at)
-select s.store, s.cust, gen_random_uuid(), 'UOW-'||gen_random_uuid(), s.st, 5000,0,1,5000,current_date+30,'UO waiting',s.usr, now()
+insert into public.applications(store_id,customer_id,request_key,protocol,status,proposed_sale_amount_cents,proposed_entry_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on,sale_description,created_by,submitted_at,consent_at)
+select s.store, s.cust, gen_random_uuid(), 'UOW-'||gen_random_uuid(), s.st, 5000,0,1,5000,current_date+30,'UO waiting',s.usr, now(), now()
 from (values
   (current_setting('qa.uo.sa')::uuid,current_setting('qa.uo.ca')::uuid,'submitted',current_setting('qa.uo.owner')::uuid),
   (current_setting('qa.uo.sa')::uuid,current_setting('qa.uo.ca')::uuid,'in_review',current_setting('qa.uo.owner')::uuid),

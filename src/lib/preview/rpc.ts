@@ -186,6 +186,15 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   }
 
   // Preview has no extra-unit links.
+  // Demonstration of the consolidated view and of the team of an extra unit (fictitious figures; nothing is real).
+  if (name === "owner_units_summary" && scope) {
+    const store = table("stores").find((row) => row.id === scope);
+    return { data: [
+      { store_id: scope, name: store?.name ?? "Loja", city: "São Paulo", state: "SP", is_first: true, sales_count: 12, sales_cents: 4_580_000, sales_cancelled_count: 1, applications_waiting: 3, advances_open_count: 2, advances_open_cents: 812_000, advances_completed_count: 7, advances_completed_cents: 2_960_000, advances_review_count: 0 },
+      { store_id: "00000000-0000-4000-8000-0000000000b2", name: "Loja Exemplo · Shopping", city: "Campinas", state: "SP", is_first: false, sales_count: 0, sales_cents: 0, sales_cancelled_count: 0, applications_waiting: 0, advances_open_count: 0, advances_open_cents: 0, advances_completed_count: 0, advances_completed_cents: 0, advances_review_count: 0 },
+    ] };
+  }
+  if (name === "unit_team_candidates" || name === "unit_staff_scope") return { data: [] };
   if (name === "unit_linked_access") return { data: [] };
 
   if (name === "store_billing_block") return { data: false };

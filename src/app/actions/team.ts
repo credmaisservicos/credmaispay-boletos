@@ -102,6 +102,45 @@ export async function resetStaffPermissions(formData: FormData) {
   redirect("/loja/equipe?atualizado=1");
 }
 
+const UNIT_PROFILES = ["gerente", "vendedor", "caixa"];
+
+/**
+ * The administrator links a person who is already staff of another unit they administer to THIS unit (the unit of
+ * the request), with one profile. The database re-checks everything on each call: administrator here, unit of the
+ * request, an eligible target (never an administrator, an operator or oneself), and answers ok / already / inactive.
+ */
+export async function grantUnitStaff(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  const profile = field(formData, "profile");
+  if (!userId.success || userId.data === context.user.id || !UNIT_PROFILES.includes(profile)) redirect("/loja/equipe?erro=vinculo");
+  const { data, error } = await context.client.rpc("grant_unit_staff_access", { p_user_id: userId.data, p_store_id: context.membership!.store_id!, p_profile: profile });
+  revalidatePath("/loja/equipe");
+  redirect(error ? "/loja/equipe?erro=vinculo" : data === "ok" ? "/loja/equipe?acesso=concedido" : data === "already" ? "/loja/equipe?acesso=ja" : data === "inactive" ? "/loja/equipe?erro=inativa" : "/loja/equipe?erro=vinculo");
+}
+
+/** Profile of a person in this unit only (their other units keep theirs). */
+export async function setUnitStaffProfile(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  const profile = field(formData, "profile");
+  if (!userId.success || userId.data === context.user.id || !UNIT_PROFILES.includes(profile)) redirect("/loja/equipe?erro=usuario");
+  const { data, error } = await context.client.rpc("set_unit_staff_profile", { p_user_id: userId.data, p_store_id: context.membership!.store_id!, p_profile: profile });
+  if (error || data !== "ok") redirect("/loja/equipe?erro=usuario");
+  revalidatePath("/loja/equipe");
+  redirect("/loja/equipe?atualizado=1");
+}
+
+/** Takes a person out of THIS unit only; never deactivates the account or touches their other units. */
+export async function revokeUnitStaff(formData: FormData) {
+  const context = await requireStoreAdmin();
+  const userId = z.uuid().safeParse(field(formData, "user_id"));
+  if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
+  const { data, error } = await context.client.rpc("revoke_unit_staff_access", { p_user_id: userId.data, p_store_id: context.membership!.store_id! });
+  revalidatePath("/loja/equipe");
+  redirect(error ? "/loja/equipe?erro=usuario" : data === "ok" ? "/loja/equipe?acesso=removido" : data === "already" ? "/loja/equipe?acesso=ja-removido" : data === "only_unit" ? "/loja/equipe?erro=unica" : "/loja/equipe?erro=usuario");
+}
+
 /** Store admin signs a member of their own store out of every device; the database checks the store. */
 export async function endMemberSessions(formData: FormData) {
   const context = await requireStoreAdmin();
