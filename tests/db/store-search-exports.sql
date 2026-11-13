@@ -1,3 +1,4 @@
+-- requires: store-modules.sql
 -- Run after tests/db/store-modules.sql in the same enclosing BEGIN/ROLLBACK, with migration148 loaded.
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_a'),'aal','aal2')::text,true);
 set local role authenticated;

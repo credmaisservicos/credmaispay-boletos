@@ -1,3 +1,5 @@
+-- requires: case-followup.sql
+-- requires: operator-task-queue.sql
 -- Run after case-followup.sql and operator-task-queue.sql in the same rollback transaction.
 do $$begin if to_regprocedure('public.operator_task_queue_save_linked(uuid,text,timestamptz,text,uuid,timestamptz,text,uuid)') is null then raise exception 'Missing protocol-linked task RPC';end if;end$$;
 select set_config('qa.protocol.request_before',(select to_jsonb(req)::text from public.customer_requests req where id=current_setting('qa.case.request')::uuid),true);

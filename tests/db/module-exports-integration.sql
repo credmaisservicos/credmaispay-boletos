@@ -1,3 +1,4 @@
+-- requires: store-agenda.sql
 -- Uses only synthetic IDs from the preceding three fixtures, in the same rollback transaction.
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.ag.admin'),'aal','aal2')::text,true);
 set local role authenticated;

@@ -1,3 +1,4 @@
+-- requires: store-agenda.sql
 -- Same enclosing rollback transaction and synthetic store as store-agenda.sql.
 insert into public.store_quotations(store_id,customer_id,request_key,description,amount_cents,entry_cents,installment_count,payment_frequency,valid_until,next_contact_on,created_by)
 select current_setting('qa.ag.store')::uuid,current_setting('qa.ag.customer')::uuid,gen_random_uuid(),'CSV capacity '||n,10000,0,1,'monthly',current_date+30,current_date+1,current_setting('qa.ag.admin')::uuid from generate_series(1,5000)n;

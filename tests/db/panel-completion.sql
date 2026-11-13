@@ -1,3 +1,4 @@
+-- requires: store-agenda.sql
 -- Requires store-agenda.sql, customer-timeline.sql, field-goal-results.sql,
 -- and operator-task-queue.sql in the same enclosing ROLLBACK transaction.
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.ag.admin'),'aal','aal2')::text,true);

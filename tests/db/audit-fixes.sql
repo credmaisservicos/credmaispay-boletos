@@ -27,7 +27,7 @@ begin
 end $$;
 select pg_temp.mk_sale(current_setting('qa.fix.salex')::uuid,current_setting('qa.fix.appx')::uuid,current_setting('qa.fix.xs')::uuid,0,1000,current_date+30);
 select pg_temp.mk_sale(current_setting('qa.fix.saley')::uuid,current_setting('qa.fix.appy')::uuid,current_setting('qa.fix.ys')::uuid,0,1000,current_date+30);
-select pg_temp.mk_sale(current_setting('qa.fix.cet')::uuid,current_setting('qa.fix.appc')::uuid,current_setting('qa.fix.admin')::uuid,500,1100,current_date+365);
+select pg_temp.mk_sale(current_setting('qa.fix.cet')::uuid,current_setting('qa.fix.appc')::uuid,current_setting('qa.fix.admin')::uuid,500,1100,(now() at time zone 'America/Sao_Paulo')::date+365);
 set constraints all immediate;
 
 -- 1. Account without a store cannot create/revoke links; own-only staff only for their own sales (6, 7).
