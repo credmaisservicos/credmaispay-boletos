@@ -6299,6 +6299,7 @@ export type Database = {
           invite_id: string | null
           ip_hash: string | null
           origin: string
+          owner_user_id: string | null
           parent_request_id: string | null
           reason: string | null
           reviewed_at: string | null
@@ -6314,6 +6315,7 @@ export type Database = {
           invite_id?: string | null
           ip_hash?: string | null
           origin?: string
+          owner_user_id?: string | null
           parent_request_id?: string | null
           reason?: string | null
           reviewed_at?: string | null
@@ -6329,6 +6331,7 @@ export type Database = {
           invite_id?: string | null
           ip_hash?: string | null
           origin?: string
+          owner_user_id?: string | null
           parent_request_id?: string | null
           reason?: string | null
           reviewed_at?: string | null
@@ -8213,15 +8216,46 @@ export type Database = {
           store_id: string
         }[]
       }
-      my_branches: {
+      current_unit: {
         Args: never
         Returns: {
-          current: boolean
-          name: string
           role: string
+          staff_permissions: Json
+          staff_profile: string | null
+          store_id: string | null
+          units: number
+        }[]
+      }
+      my_units: {
+        Args: never
+        Returns: {
+          active: boolean
+          billing: string | null
+          billing_start: string | null
+          blocked: boolean | null
+          city: string | null
+          is_first: boolean
+          name: string
+          open_fees: number | null
+          overdue_fees: number | null
+          role: string
+          state: string | null
           store_id: string
         }[]
       }
+      my_unit_requests: {
+        Args: never
+        Returns: {
+          city: string | null
+          id: string
+          name: string | null
+          reason: string | null
+          state: string | null
+          status: string
+          submitted_at: string
+        }[]
+      }
+      submit_unit_signup: { Args: { p_data: Json }; Returns: string }
       my_max_installments: { Args: never; Returns: number }
       notify_broken_promises: { Args: never; Returns: number }
       notify_due_tasks: { Args: never; Returns: number }
@@ -9670,7 +9704,6 @@ export type Database = {
         }
         Returns: Json
       }
-      switch_store: { Args: { p_store_id: string }; Returns: string }
       sync_bureau_items: { Args: { p_items: Json }; Returns: number }
       system_health: {
         Args: never

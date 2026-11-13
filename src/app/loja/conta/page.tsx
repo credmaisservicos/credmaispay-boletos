@@ -1,7 +1,6 @@
 import "./conta.css";
 import Link from "next/link";
 import { MonitorSmartphone, ShieldCheck, Store } from "lucide-react";
-import { switchStore } from "@/app/actions/wave6";
 import { signOutOtherStoreDevices } from "@/app/actions/store-edits";
 import { AccountPanel, verifiedFactor } from "@/components/account-panel";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -9,12 +8,9 @@ import { StoreToast } from "@/components/store/store-toast";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
-export default async function StoreAccountPage({ searchParams }: { searchParams: Promise<{ filial?: string; sessoes?: string }> }) {
-  const { user, membership, storeName, client } = await requireStore(true);
-  const { data: branches } = await client.rpc("my_branches");
-  const list = (branches ?? []) as { store_id: string; name: string; role: string; current: boolean }[];
+export default async function StoreAccountPage({ searchParams }: { searchParams: Promise<{ sessoes?: string }> }) {
+  const { user, membership, storeName, unit } = await requireStore(true);
   const query = await searchParams;
-  const failed = query.filial === "erro";
   const totp = verifiedFactor(user.factors), phone = verifiedFactor(user.factors, "phone");
   const protectedAccount = Boolean(totp || phone);
   return <div className="ls-account">
@@ -48,14 +44,10 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
         <div className="inline-actions mt-2"><ConfirmAction action={signOutOtherStoreDevices} hidden={{}} label="Sair de todos os outros aparelhos" warning="Quem estiver usando sua conta em outro celular ou computador precisará entrar de novo com senha e código." confirmLabel="Quero desconectar os outros aparelhos" /></div>
       </section>
     </div>
-    {list.length > 1 && <div className="page-content pt-0">
+    {unit.multi && <div className="page-content pt-0">
       <section className="detail-card om-rise">
-        <h2><Store size={15} className="mr-1 inline" aria-hidden />Suas lojas</h2><p>Você tem acesso a mais de uma loja (filiais). Troque para ver e vender pela outra.</p>
-        {failed && <p className="form-error" role="alert">Não foi possível trocar de loja.</p>}
-        <ul className="action-list ls-branches om-stagger">{list.map((branch) => <li key={branch.store_id} className={`action-item${branch.current ? " is-current" : ""}`}>
-          <div className="min-w-0"><strong>{branch.current && <span className="om-live ls-here" aria-hidden />}{branch.name}</strong><small>{branch.role === "store_admin" ? "Responsável" : "Funcionário"}{branch.current ? " · loja atual" : ""}</small></div>
-          {!branch.current && <form action={switchStore}><input type="hidden" name="store_id" value={branch.store_id} /><button className="button-secondary" type="submit">Usar esta loja</button></form>}
-        </li>)}</ul>
+        <h2><Store size={15} className="mr-1 inline" aria-hidden />Suas unidades</h2><p>Você tem acesso a mais de uma unidade com este mesmo login. Cada uma tem dados, equipe e mensalidade próprios.</p>
+        <p className="mt-2"><Link className="button-secondary" href="/unidades">Ver e trocar de unidade</Link></p>
       </section>
     </div>}
   </div>;

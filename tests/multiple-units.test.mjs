@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import { ACTIVE_UNIT_HEADER, parseUnitId, requestedUnit, unitState, withUnitHeader } from "../src/lib/store/active-unit.mjs";
+import { switcherUnits, unitPlace, unitStatus } from "../src/lib/store/units.mjs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+
+test("só um uuid vira unidade pedida; o cabeçalho da aba vence o cookie", () => {
+  assert.equal(parseUnitId(A.toUpperCase()), A);
+  for (const bad of [null, undefined, "", "abc", `${A}x`, "1; drop table stores", `${A}\n`]) assert.equal(parseUnitId(bad), bad === `${A}\n` ? A : null);
+  assert.equal(requestedUnit({ header: B, cookie: A }), B);
+  assert.equal(requestedUnit({ header: "lixo", cookie: A }), A);
+  assert.equal(requestedUnit({ header: null, cookie: null }), null);
+});
+
+test("duas abas: trocar em uma não muda a unidade da outra", () => {
+  // The cookie is shared by the browser; each tab names its own unit in every request.
+  let cookie = A;
+  const tabA = { rendered: A }, tabB = { rendered: A };
+  const serverUnit = (tab) => requestedUnit({ header: tab.rendered, cookie });
+  assert.equal(serverUnit(tabA), A);
+  // Tab B switches to unit B (cookie and its own page move).
+  cookie = B; tabB.rendered = B;
+  // A form submitted from tab A (still showing unit A) must still act on A.
+  assert.equal(serverUnit(tabA), A);
+  assert.equal(serverUnit(tabB), B);
+  // A fresh load without the header (typed address, download link) follows the cookie, which the focused tab keeps.
+  assert.equal(requestedUnit({ header: null, cookie }), B);
+});
+
+test("várias unidades sem escolha vão para a tela de escolha; conta de uma unidade não", () => {
+  assert.deepEqual(unitState({ requested: null, row: { store_id: A, units: 3 } }), { selected: false, multi: true, needsChoice: true });
+  assert.deepEqual(unitState({ requested: B, row: { store_id: B, units: 3 } }), { selected: true, multi: true, needsChoice: false });
+  // The unit named by the cookie or tab is no longer usable: the database returns no unit and the user must choose.
+  assert.deepEqual(unitState({ requested: B, row: { store_id: null, units: 2 } }), { selected: false, multi: true, needsChoice: true });
+  assert.deepEqual(unitState({ requested: null, row: { store_id: A, units: 1 } }), { selected: false, multi: false, needsChoice: false });
+  assert.deepEqual(unitState({ requested: B, row: { store_id: null, units: 1 } }), { selected: false, multi: false, needsChoice: false });
+});
+
+test("o cabeçalho da unidade não sobrescreve um já definido", () => {
+  assert.equal(withUnitHeader({ accept: "x" }, A).get(ACTIVE_UNIT_HEADER), A);
+  assert.equal(withUnitHeader({ [ACTIVE_UNIT_HEADER]: B }, A).get(ACTIVE_UNIT_HEADER), B);
+  assert.equal(withUnitHeader(undefined, null).has(ACTIVE_UNIT_HEADER), false);
+});
+
+test("situação da unidade: cobrança é só da própria unidade", () => {
+  assert.equal(unitStatus({ active: false }).tone, "bad");
+  assert.equal(unitStatus({ active: true, billing: null }).label, "Ativa");
+  assert.match(unitStatus({ active: true, billing: "blocked" }).label, /Bloqueada/);
+  assert.equal(unitStatus({ active: true, billing: "overdue" }).tone, "warn");
+  assert.match(unitStatus({ active: true, billing: "trial", billing_start: "2026-12-20" }).label, /20\/12\/2026/);
+  assert.equal(unitStatus({ active: true, billing: "ok" }).label, "Cobrança em dia");
+  assert.equal(unitPlace({ city: "Recife", state: "PE" }), "Recife/PE");
+  assert.equal(unitPlace({}), "Local não informado");
+  assert.deepEqual(switcherUnits([{ store_id: A, name: "Centro", city: "Recife", state: "PE", active: true }]), [{ id: A, name: "Centro", place: "Recife/PE", active: true }]);
+});
+
+const migration = read("supabase/migrations/202611130182_multiple_units.sql");
+
+test("a migration não migra dados nem mexe na cobrança de lojas existentes", () => {
+  const code = migration.replace(/^\s*--.*$/gm, "");
+  assert.doesNotMatch(code, /generate_monthly_fees|insert into public\.store_fees|update public\.user_memberships|delete from/i);
+  // The one update of a store is the registration of the store just approved (where id = p_store_id).
+  assert.equal(code.match(/update public\.stores/g)?.length, 1);
+  assert.match(code, /state = upper\(trim\(p ->> 'state'\)\)\s+where id = p_store_id;/);
+  // The only link written by the migration is the one approval creates for a NEW store.
+  assert.equal(code.match(/insert into public\.store_branch_access/g)?.length, 1);
+  assert.match(migration, /alter table public\.store_signup_requests add column owner_user_id/);
+});
+
+test("a unidade ativa é conferida no banco contra o acesso do usuário", () => {
+  const unit = migration.slice(migration.indexOf("create function private.active_unit"), migration.indexOf("create function private.unit_role"));
+  assert.match(unit, /private\.mfa_satisfied/);
+  assert.match(unit, /m\.active/);
+  assert.match(unit, /store_branch_access/);
+  assert.match(unit, /s\.active/);
+  assert.match(migration, /create or replace function private\.current_store_id\(\)[\s\S]*private\.active_unit\(\)/);
+  assert.match(migration, /create or replace function private\.is_store_admin\(\)[\s\S]*private\.active_unit\(\)/);
+  assert.match(migration, /create or replace function private\.store_can\(p_capability text\)[\s\S]*private\.active_unit\(\)/);
+  // A header naming a unit the user cannot use returns no row; there is no fallback to another unit.
+  assert.match(unit, /r\.id is null or r\.id = m\.store_id/);
+});
+
+test("storage segue a unidade do caminho, não o cabeçalho", () => {
+  const storage = migration.slice(migration.indexOf("drop policy application_documents_storage_read"), migration.indexOf("-- 4. Every link change"));
+  assert.doesNotMatch(storage, /current_store_id/);
+  for (const policy of ["application_documents_storage_read", "application_documents_storage_insert", "application_documents_storage_delete", "store_logos_insert", "counter_signatures_read", "product_photos_update"]) assert.match(storage, new RegExp(`create policy ${policy}`));
+  assert.match(storage, /unit_role\(split_part\(name, '\/', 1\)\)/);
+});
+
+test("funções novas têm acesso fechado e o dono não cria login novo", () => {
+  for (const fn of ["private.requested_store_id()", "private.active_unit()", "private.unit_role(text)", "public.submit_unit_signup(jsonb)", "public.my_units()", "public.my_unit_requests()", "public.current_unit()"]) {
+    assert.match(migration, new RegExp(`revoke all on function ${fn.replace(/[().]/g, "\\$&")} from public, anon`), fn);
+  }
+  const submit = migration.slice(migration.indexOf("create function public.submit_unit_signup"), migration.indexOf("-- Approval: same as before"));
+  assert.match(submit, /private\.is_store_admin\(\)/);
+  assert.match(submit, /'responsible_email', v_email/);
+  assert.match(submit, /'cnpj_card_object_path', ''/);
+  assert.match(submit, /already submitted/);
+  // Approval creates no membership (no login): only the link of the owner.
+  const approve = migration.slice(migration.indexOf("create or replace function public.approve_store_signup"), migration.indexOf("-- 6. What the owner sees"));
+  assert.doesNotMatch(approve, /user_memberships \(|insert into public\.user_memberships/);
+  assert.match(approve, /private\.is_unit_owner\(v_request\.owner_user_id\)/);
+  assert.match(migration, /drop function public\.switch_store\(uuid\)/);
+});
+
+test("o servidor manda a unidade em toda requisição e confere com o banco", () => {
+  const server = read("src/lib/supabase/server.ts");
+  assert.match(server, /ACTIVE_UNIT_HEADER\]: unit/);
+  const access = read("src/lib/auth/access.ts");
+  assert.match(access, /rpc\("current_unit"\)/);
+  // A stale unit never falls back silently: the retry client carries no unit and the page asks for a choice.
+  assert.match(access, /createSupabaseServerClient\(\{ unit: null \}\)/);
+  assert.match(read("src/lib/store/context.ts"), /needsChoice\) redirect\("\/unidades"\)/);
+  assert.match(read("src/app/inicio/page.tsx"), /needsChoice \? "\/unidades" : "\/loja"/);
+  const action = read("src/app/actions/units.ts");
+  assert.match(action, /rpc\("current_unit"\)/);
+  assert.match(action, /store_id !== id\) redirect\("\/unidades\?erro=acesso"\)/);
+  assert.match(read("src/app/actions/auth.ts"), /ACTIVE_UNIT_COOKIE/);
+});
+
+test("nenhum código usa a troca persistente de loja", () => {
+  const stack = [];
+  const walk = (dir) => { for (const entry of readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })) { const path = `${dir}/${entry.name}`; if (entry.isDirectory()) walk(path); else if (/\.(ts|tsx|mjs)$/.test(entry.name) && !path.endsWith("database.types.ts")) stack.push(path); } };
+  walk("src");
+  for (const file of stack) assert.doesNotMatch(read(file), /switch_store|my_branches|switchStore/, file);
+});
+
+test("a guarda da aba só marca requisições da mesma origem", () => {
+  const guard = read("src/components/store/unit-guard.tsx");
+  assert.match(guard, /url\.origin !== window\.location\.origin\) return original/);
+  assert.match(guard, /withUnitHeader/);
+  assert.match(guard, /addEventListener\("pageshow"/);
+});

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, type ChangeEvent, type For
 import { Building2, Landmark, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { submitStoreSignup, submitStoreSignupPublic } from "@/app/actions/store-signup";
+import { submitUnitSignup } from "@/app/actions/units";
 import { PIX_KEY_TYPES, STORE_SEGMENTS, REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationField, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
@@ -26,11 +27,12 @@ const DRAFT_TTL = 24 * 3600_000;
 const draftTime = () => Date.now();
 
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
-/** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). */
-export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { mode: "create" | "edit" | "signup" | "public"; storeId?: string; token?: string; initial?: RegistrationValues }) {
-  const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : updateStoreRegistration, {});
-  // Store fills its own registration (invite link or the public site): terms, required e-mail, no internal identifier.
-  const selfService = mode === "signup" || mode === "public";
+/** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). "unit" is the owner adding another unit: no new login, no e-mail field, no card upload. */
+export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string }) {
+  const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : mode === "unit" ? submitUnitSignup : updateStoreRegistration, {});
+  // Store fills its own registration (invite link, the public site or the owner's new unit): terms, no internal identifier.
+  const selfService = mode === "signup" || mode === "public" || mode === "unit";
+  const unit = mode === "unit";
   const values = { ...initial, ...(state.values ?? {}) };
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
   const [segment, setSegment] = useState(values.segment ?? "");
@@ -38,7 +40,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
   const [lookingUp, setLookingUp] = useState(false);
   const [clientErrors, setClientErrors] = useState<RegistrationState["fieldErrors"]>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const steps: StepId[] = ["loja", "responsavel", "contato", "recebimento", ...(personType === "pj" ? ["documento" as const] : []), "revisar"];
+  const steps: StepId[] = ["loja", "responsavel", "contato", "recebimento", ...(personType === "pj" && !unit ? ["documento" as const] : []), "revisar"];
   const [stepId, setStepId] = useState<StepId>("loja");
   const stepIndex = Math.max(0, steps.indexOf(stepId));
   const [review, setReview] = useState<RegistrationValues>({});
@@ -61,11 +63,11 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
   }
   function formErrors(form: HTMLFormElement, formValues: RegistrationValues) {
     const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create").errors, ...(selfService ? validatePayoutPix(formValues).errors : {}) };
-    if (selfService && !(formValues.responsible_email ?? "").trim()) {
+    if (selfService && !unit && !(formValues.responsible_email ?? "").trim()) {
       errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
     }
     const card = form.elements.namedItem("cnpj_card");
-    if (selfService && personType === "pj" && card instanceof HTMLInputElement && !card.files?.length) errors.cnpj_card = "Anexe o cartão CNPJ.";
+    if (selfService && !unit && personType === "pj" && card instanceof HTMLInputElement && !card.files?.length) errors.cnpj_card = "Anexe o cartão CNPJ.";
     return errors;
   }
   function goNext() {
@@ -232,11 +234,13 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
         {field("responsible_name", "Nome completo do dono ou representante", { required: true, maxLength: 120 })}
         {field("responsible_cpf", personType === "pj" ? "CPF do dono ou representante" : "CPF (se diferente do titular)", { inputMode: "numeric", placeholder: "000.000.000-00", onChange: mask(maskCpf), required: personType === "pj" }, maskCpf)}
         {field("responsible_phone", "Celular com DDD", { required: true, type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
-        {field("responsible_email", selfService ? "E-mail (recebe o acesso ao painel)" : "E-mail", { type: "email", maxLength: 254, required: selfService })}
+        {unit
+          ? <div className="form-field"><label htmlFor="reg-responsible_email">E-mail (o seu acesso atual)</label><input id="reg-responsible_email" name="responsible_email" type="email" value={ownerEmail ?? ""} readOnly /><small>A nova unidade usa o seu login. Nenhum acesso novo é criado.</small></div>
+          : field("responsible_email", selfService ? "E-mail (recebe o acesso ao painel)" : "E-mail", { type: "email", maxLength: 254, required: selfService })}
       </div>
     </section>
 
-    {selfService && personType === "pj" && <section className="detail-card" hidden={hiddenUnless("documento")}>
+    {selfService && !unit && personType === "pj" && <section className="detail-card" hidden={hiddenUnless("documento")}>
       <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredMaisPay. O arquivo fica privado.</p></div></div>
       <div className="form-field"><label htmlFor="reg-cnpj-card">Foto ou PDF do cartão CNPJ</label>
         <input id="reg-cnpj-card" name="cnpj_card" type="file" accept="image/jpeg,image/png,application/pdf" required aria-invalid={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? true : undefined} aria-describedby={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? "reg-cnpj-card-error" : undefined} />
@@ -281,7 +285,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {} }: { 
     {selfService && <section className="detail-card signup-review" hidden={hiddenUnless("revisar")}>
       <h2>Confira antes de enviar</h2>
       <dl>{reviewRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}</dl>
-      {personType === "pj" && <p className="form-microcopy">Cartão CNPJ anexado.</p>}
+      {personType === "pj" && !unit && <p className="form-microcopy">Cartão CNPJ anexado.</p>}
+      {unit && <p className="form-microcopy">A CredMaisPay confere os dados antes de ativar a unidade. Só depois da aprovação a unidade começa a vender e a ser cobrada.</p>}
       <p className="form-microcopy">Algo errado? Use Voltar para corrigir; nada é enviado até você tocar em Enviar cadastro.</p>
       <label className="consent-check"><input name="terms" type="checkbox" value="yes" required onChange={() => setTermsError(false)} aria-invalid={termsError || undefined} aria-describedby={termsError ? "reg-terms-error" : undefined} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer" className="underline">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer" className="underline">política de privacidade</a>. Os dados serão conferidos pela CredMaisPay antes da liberação.</span></label>
       {termsError && <small id="reg-terms-error" className="field-error">Marque o aceite dos termos para enviar.</small>}

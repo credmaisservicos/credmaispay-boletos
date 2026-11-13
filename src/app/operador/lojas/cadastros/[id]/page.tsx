@@ -33,7 +33,8 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
   const storeInactive = (store as { active?: boolean } | null)?.active === false;
   const canDeleteCard = hasCard && (request.status === "rejected" || (request.status === "approved" && storeInactive));
   const hasPix = Boolean(data.payout_pix_key);
-  const showCard = data.person_type !== "pf";
+  // An extra unit of an owner already registered files no new card: the owner is the one already reviewed.
+  const showCard = data.person_type !== "pf" && request.origin !== "unit";
   const stepNames = [...blocks.map((block) => block.title), ...(showCard ? ["Cartão CNPJ"] : [])];
   const done = SIGNUP_CHECKS.filter(([, test]) => test(data)).length;
 

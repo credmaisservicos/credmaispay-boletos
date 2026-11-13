@@ -25,9 +25,11 @@ function BrandMark() {
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
-export function AppShell({ children, area, storeName, userFirstName = "", role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts }: {
+export function AppShell({ children, area, storeName, userFirstName = "", role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null }: {
   children: ReactNode;
   area: "operator" | "store";
+  /** Accounts with several units: current unit and the others, in the top bar. */
+  unitSwitcher?: ReactNode;
   storeName?: string;
   /** Shown in the store greeting on the home page. */
   userFirstName?: string;
@@ -276,7 +278,7 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           {area === "operator" && <Link href="/operador/fila" className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && current && <span className="topbar-context">{storeName}</span>}</div>
-          <div className="topbar-actions">{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools />}</>}
+          <div className="topbar-actions">{area === "store" && unitSwitcher}{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools />}</>}
             {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} />}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && pathname !== "/loja/solicitacoes/nova" && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}

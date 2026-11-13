@@ -1,0 +1,38 @@
+/* Several units for one owner: top-bar switcher, choice screen and the tab guard overlay. Black and white, like the panels. */
+.unit-switcher { position: relative; }
+.unit-switcher > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 240px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.unit-switcher > summary::-webkit-details-marker { display: none; }
+.unit-switcher > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-switcher > summary:focus-visible, .unit-option:focus-visible, .unit-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.unit-switcher-menu { position: absolute; z-index: 40; inset-inline-end: 0; top: calc(100% + 8px); display: grid; gap: 4px; width: min(320px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / .12); }
+.unit-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: start; font: inherit; cursor: pointer; }
+.unit-option:hover:not(:disabled), .unit-option:focus-visible { background: var(--surface-soft); }
+.unit-option:disabled { color: var(--muted); cursor: not-allowed; }
+.unit-option.is-current { background: var(--surface-soft); cursor: default; margin: 0; }
+.unit-option span { display: grid; min-width: 0; }
+.unit-option small { color: var(--muted); font-size: 12px; }
+.unit-all { display: block; padding: 10px 12px; border-top: 1px solid var(--line); margin-top: 4px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.unit-return { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--surface); color: var(--ink); font-weight: 600; }
+
+.units-page { min-height: 100dvh; background: var(--canvas); color: var(--ink); }
+.units-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; max-width: 960px; margin: 0 auto; }
+.units-main { display: grid; gap: 24px; max-width: 960px; margin: 0 auto; padding: 8px 16px 48px; }
+.units-main h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.02em; }
+.units-main h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+.units-lead { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+.units-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); padding: 0; margin: 0; list-style: none; }
+.unit-card { display: grid; gap: 12px; align-content: space-between; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.unit-card h3 { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.unit-card p { margin: 2px 0 0; color: var(--muted); font-size: .875rem; }
+.unit-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.unit-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 600; }
+.unit-chip.is-warn { background: var(--warn-soft); color: var(--warn); }
+.unit-chip.is-bad { background: var(--bad-soft); color: var(--bad); }
+.unit-chip.is-good { background: var(--good-soft); color: var(--good); }
+.units-panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.units-panel p { margin: 4px 0; color: var(--muted); }
+.units-panel .button-primary, .unit-card .button-primary, .unit-card .button-secondary { width: 100%; min-height: var(--control-height); justify-content: center; }
+.units-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.units-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.units-list li:first-child { border-top: 0; }
+@media (max-width: 420px) { .units-list li { align-items: flex-start; flex-direction: column; } }

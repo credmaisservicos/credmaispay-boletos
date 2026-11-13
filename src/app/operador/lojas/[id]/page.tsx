@@ -29,7 +29,7 @@ import { todayInBrazil } from "@/lib/ui/labels";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -165,7 +165,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
       {query.pix === "erro" && <div className="form-error" role="alert">A chave Pix do cadastro não foi aceita como conta de recebimento. Confira e cadastre em Configurações.</div>}
-      {query.criada && !query.convite && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento das antecipações."}</div>}
+      {query.criada && query.unidade && <div className="info-banner" role="status">Unidade aprovada e vinculada ao acesso do dono, sem convite novo. {query.pix === "1" ? "A chave Pix do cadastro já é a conta de recebimento." : "Cadastre a conta de recebimento das antecipações."} A cobrança (taxa de adesão e mensalidade) segue a data de início desta unidade, sem alterar as outras.</div>}
+      {query.criada && !query.convite && !query.unidade && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento das antecipações."}</div>}
       {query.convite && !query.criada && <div className="info-banner" role="status">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}

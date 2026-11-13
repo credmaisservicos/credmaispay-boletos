@@ -14,6 +14,9 @@ import { storeCan, type StoreCapability } from "@/lib/store/permissions";
 // (cache() keys on arguments, so the flag stays outside).
 const loadStore = cache(async () => {
   const context = await requireRole(["store_admin", "store_staff"]);
+  // Several units and none picked (new session, or the picked one is no longer usable): the user chooses first.
+  // A single-unit account never sees this screen.
+  if (context.unit.needsChoice) redirect("/unidades");
   const storeId = context.membership.store_id!;
   const [{ data: store }, { data: blocked }] = await Promise.all([
     context.client.from("stores").select("id, name").eq("id", storeId).maybeSingle(),

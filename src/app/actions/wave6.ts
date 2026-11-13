@@ -52,14 +52,3 @@ export async function revokeBranchAccess(formData: FormData) {
   revalidatePath(`/operador/lojas/${storeId.data}`);
   redirect(`/operador/lojas/${storeId.data}?filial=${data === "ok" ? "removida" : "ativa"}#filiais`);
 }
-
-export async function switchStore(formData: FormData) {
-  const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/entrar");
-  const storeId = z.uuid().safeParse(field(formData, "store_id"));
-  if (!storeId.success) redirect("/loja/conta");
-  const { data } = await context.client.rpc("switch_store", { p_store_id: storeId.data });
-  if (data !== "ok") redirect("/loja/conta?filial=erro");
-  revalidatePath("/loja", "layout");
-  redirect("/loja");
-}

@@ -21,7 +21,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 
 ## Regras do projeto
 
-- Isolamento multi-loja no Postgres via RLS. Toda tabela nova precisa de política de acesso.
+- Isolamento multi-loja no Postgres via RLS. Toda tabela nova precisa de política de acesso. Várias unidades por dono: a unidade ativa vem do cabeçalho `x-active-store` por requisição (nunca de estado da conta); nova consulta ao banco deve usar `private.current_store_id()` e nunca o `store_id` do vínculo (`docs/multiple-units.md`).
 - Use `requireRole()` nas páginas e valide o papel de novo em cada Server Action e rota. Nunca confie no menu nem em UUID vindo do navegador.
 - A chave secreta do Supabase (`SUPABASE_SECRET_KEY`) só vai no servidor, e só depois de confirmar o acesso com a sessão do usuário ou o token. Nenhum segredo em `NEXT_PUBLIC_*`.
 - Dinheiro em centavos inteiros; percentuais em basis points. A decisão guarda a taxa aplicada e o total exato.

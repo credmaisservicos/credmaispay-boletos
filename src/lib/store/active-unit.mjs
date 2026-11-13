@@ -1,0 +1,38 @@
+// The unit (store) a request works on. The database resolves and checks it for every request
+// (private.active_unit); this module only reads what the browser asked for.
+export const ACTIVE_UNIT_HEADER = "x-active-store";
+export const ACTIVE_UNIT_COOKIE = "cm_unit";
+/** Per-tab memory (sessionStorage): the unit this tab was last used on. */
+export const TAB_UNIT_KEY = "cm_unit_tab";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A unit id exactly as the database accepts it (lowercase uuid), or null. */
+export function parseUnitId(value) {
+  const text = String(value ?? "").trim().toLowerCase();
+  return UUID.test(text) ? text : null;
+}
+
+/** The tab names its unit in the header of every request; the cookie is only the default of a fresh page load. */
+export function requestedUnit({ header, cookie }) {
+  return parseUnitId(header) ?? parseUnitId(cookie);
+}
+
+/**
+ * What the page does with the answer of the database (current_unit):
+ * - selected: the request named a usable unit;
+ * - needsChoice: several units and none was picked (or the picked one is no longer usable) -> choice screen.
+ */
+export function unitState({ requested, row }) {
+  const usable = Boolean(row?.store_id);
+  const multi = Number(row?.units ?? 1) > 1;
+  const selected = Boolean(requested) && usable;
+  return { selected, multi, needsChoice: multi && !selected };
+}
+
+/** Header sent by the browser for a request of a page rendered for `unit` (same-origin only). */
+export function withUnitHeader(headers, unit) {
+  const next = new Headers(headers ?? undefined);
+  if (unit && !next.has(ACTIVE_UNIT_HEADER)) next.set(ACTIVE_UNIT_HEADER, unit);
+  return next;
+}

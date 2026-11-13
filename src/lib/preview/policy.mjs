@@ -5,7 +5,7 @@ export const PREVIEW_ROLES = Object.freeze(["store_admin", "store_staff", "opera
 export const PREVIEW_ROLE_COOKIE = "cmp_preview_role";
 export const PREVIEW_BROWSER_COOKIE = "cmp_preview_browser";
 const previewRoles = new Set(PREVIEW_ROLES);
-const PREVIEW_PAGE_PREFIXES = Object.freeze(["/loja", "/rua", "/operador", "/entrar", "/previa", "/termos", "/privacidade", "/crediario-digital", "/cadastro-loja"]);
+const PREVIEW_PAGE_PREFIXES = Object.freeze(["/loja", "/rua", "/operador", "/entrar", "/previa", "/termos", "/privacidade", "/crediario-digital", "/cadastro-loja", "/unidades"]);
 
 /** @param {PreviewEnvironment} environment */
 export function isPreviewAvailable({ nodeEnv, supabaseConfigured, demoEnabled }) {

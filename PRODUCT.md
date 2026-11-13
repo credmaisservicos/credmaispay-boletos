@@ -7,7 +7,7 @@ Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a
 ## Papéis
 
 - **Operador CredMaisPay**: cadastra lojas e usuários, analisa e decide as propostas, define taxas, cobra, concilia e aprova as antecipações às lojas. Painel em `adminboletos.sejacredmais.com` (`/operador`).
-- **Loja** (responsável e funcionário): cadastra propostas, acompanha clientes, vendas e antecipações; conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). Cada conta pertence a uma única loja.
+- **Loja** (responsável e funcionário): cadastra propostas, acompanha clientes, vendas e antecipações; conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). Cada conta tem uma primeira loja; o responsável pode acessar várias unidades com o mesmo login (ver Regras decididas).
 - **Cliente final**: consulta compras, parcelas e paga por Pix no app (`/cliente`) ou pelo link do portal (`/c/[token]`, `/pagar/[token]`).
 - **Equipe de rua** (`/rua`): vendedores e coordenadores que preenchem fichas para lojas parceiras e recebem comissão.
 
@@ -23,9 +23,11 @@ Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a
 
 ## Receita da CredMaisPay
 
-Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade das lojas (30 dias grátis; setup em atraso por mais de 7 dias bloqueia a loja).
+Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade de cada loja/unidade ativa (30 dias grátis; setup em atraso por mais de 7 dias bloqueia a loja).
 
 ## Regras decididas
+
+- **Várias unidades (2026-11-13)**: um login e e-mail acessam várias unidades do mesmo dono. Cada unidade é uma loja, com clientes, propostas, vendas, estoque, equipe, antecipações, consultas e financeiro próprios, e paga a própria mensalidade (3 unidades ativas = 3 mensalidades; o grupo não gera cobrança extra). A unidade ativa é parâmetro de cada requisição, conferido no servidor e no banco; trocar de unidade ou ter duas abas abertas não muda a unidade de outra aba. O dono cadastra a nova unidade e a CredMaisPay valida antes de ativar vendas e cobrança; pedido pendente não cobra. A loja existente vira a primeira unidade sem mudar ids, contratos nem cobrança. Bloqueio por taxa de adesão em atraso vale só para a unidade. Funcionário só acessa as unidades em que foi autorizado, com o perfil de cada uma. Detalhes e rollback em `docs/multiple-units.md`.
 
 - **Termo do cliente (2026-11-12)**: CredMaisPay/Ágil é a credora; a loja é a vendedora e responde pela venda, entrega, garantia e troca. O termo apresenta os valores, vencimentos, taxas e condições de pagamento em linguagem clara. Novas versões valem para contratos futuros; contratos aceitos preservam texto, versão, hash e evidências originais. O aceite é pessoal e não realiza pagamento.
 

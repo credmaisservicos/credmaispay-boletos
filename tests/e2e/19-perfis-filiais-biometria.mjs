@@ -70,14 +70,16 @@ try {
   check("loja não libera filial", !(await rpc(S, "grant_branch_access", { p_email: owner.email, p_store_id: branchId, p_role: "store_admin" })).ok);
   check("operador libera filial", (await rpc(A, "grant_branch_access", { p_email: owner.email, p_store_id: branchId, p_role: "store_admin" })).data === "ok");
   check("operador vê acessos da filial", ((await rpc(A, "branch_links_for_store", { p_store_id: branchId })).data ?? []).some((row) => row.user_id === owner.id));
-  check("dono vê as duas lojas", ((await rpc(S, "my_branches", {})).data ?? []).length === 2);
-  check("não troca para loja sem acesso", (await rpc(S, "switch_store", { p_store_id: randomUUID() })).data === "not_allowed");
-  check("dono troca para a filial", (await rpc(S, "switch_store", { p_store_id: branchId })).data === "ok");
+  check("dono vê as duas unidades", ((await rpc(S, "my_units", {})).data ?? []).length === 2);
+  // The unit is explicit per request (header x-active-store); the membership never changes.
+  const asUnit = (unit, method, path, body) => call(method, path, { token: S.access_token, body, headers: { "x-active-store": unit } });
+  check("unidade sem acesso não é aceita", (await asUnit(randomUUID(), "POST", "/rest/v1/rpc/current_unit", {})).data?.[0]?.store_id === null);
+  check("dono usa a filial pela requisição", (await asUnit(branchId, "POST", "/rest/v1/rpc/current_unit", {})).data?.[0]?.store_id === branchId);
   const after = (await call("GET", `/rest/v1/user_memberships?user_id=eq.${owner.id}&select=store_id`, { token: S.access_token })).data?.[0];
-  check("loja ativa é a filial", after?.store_id === branchId);
-  check("na filial não vê clientes da matriz", ((await call("GET", `/rest/v1/customers?id=eq.${customer?.id}&select=id`, { token: S.access_token })).data ?? []).length === 0);
-  check("não remove a loja em uso", (await rpc(A, "revoke_branch_access", { p_user_id: owner.id, p_store_id: branchId })).data === "active_store");
-  check("dono volta para a matriz", (await rpc(S, "switch_store", { p_store_id: storeId })).data === "ok");
+  check("a primeira unidade do dono não muda", after?.store_id === storeId);
+  check("na filial não vê clientes da matriz", ((await asUnit(branchId, "GET", `/rest/v1/customers?id=eq.${customer?.id}&select=id`)).data ?? []).length === 0);
+  check("na matriz vê os clientes", ((await asUnit(storeId, "GET", `/rest/v1/customers?id=eq.${customer?.id}&select=id`)).data ?? []).length === 1);
+  check("não remove a primeira unidade", (await rpc(A, "revoke_branch_access", { p_user_id: owner.id, p_store_id: storeId })).data === "active_store");
   check("operador remove a filial", (await rpc(A, "revoke_branch_access", { p_user_id: owner.id, p_store_id: branchId })).data === "ok");
   check("página /loja/conta", (await status(STORE_HOST, "/loja/conta", S)) === 200);
   check("página /operador/lojas/[id]", (await status(ADMIN_HOST, `/operador/lojas/${branchId}`, A)) === 200);

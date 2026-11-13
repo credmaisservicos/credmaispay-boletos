@@ -23,7 +23,7 @@ export const SIGNUP_CHECKS: [string, (data: Record<string, unknown>) => boolean]
 ];
 
 export const originLabel = (request: Pick<SignupRequest, "origin" | "parent_request_id">) =>
-  request.origin === "revision" || request.parent_request_id ? "Correção ou reanálise" : request.origin === "site" ? "Site (Cadastre sua loja)" : "Link de cadastro";
+  request.origin === "revision" || request.parent_request_id ? "Correção ou reanálise" : request.origin === "unit" ? "Unidade adicional de um dono já cadastrado" : request.origin === "site" ? "Site (Cadastre sua loja)" : "Link de cadastro";
 
 const brl = (cents: unknown) => cents === null || cents === undefined || cents === "" || Number.isNaN(Number(cents)) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 const text = (value: unknown) => value === null || value === undefined ? "" : String(value).trim();
@@ -34,6 +34,7 @@ export function signupBlocks(data: SignupData): { title: string; rows: [string, 
   const segment = data.segment === "outro" ? text(data.segment_other) || "Outro" : STORE_SEGMENTS[text(data.segment)] ?? text(data.segment);
   const blocks: { title: string; rows: [string, string][] }[] = [
     { title: "Loja", rows: [
+      ["Unidade adicional da loja", text(data.unit_of)],
       [pf ? "CPF do titular" : "CNPJ", text(pf ? data.owner_cpf : data.cnpj)], ["Nome fantasia", text(data.name)], [pf ? "Titular" : "Razão social", text(data.legal_name)],
       ["Tipo de loja", segment], ["Inscrição estadual", text(data.state_registration)], ["Início das atividades", text(data.opening_date).split("-").reverse().join("/")], ["Faturamento mensal", brl(data.monthly_revenue_cents)],
     ] },

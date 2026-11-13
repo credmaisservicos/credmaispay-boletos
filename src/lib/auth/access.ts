@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getPreviewAccessContext, isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requestedUnitFromRequest } from "@/lib/store/active-unit";
+import { unitState } from "@/lib/store/active-unit.mjs";
 
 export type Membership = {
   role: "operator" | "store_admin" | "store_staff" | "field_agent";
@@ -15,11 +17,15 @@ export type Membership = {
   staff_permissions?: Partial<Record<"vender" | "financeiro" | "vendas_sensiveis" | "consultas" | "clientes" | "produtos", boolean>> | null;
 };
 
+/** Which unit (store) the request works on; see requireStore for the choice screen. Preview and single-unit accounts: always selected. */
+export type UnitState = { selected: boolean; multi: boolean; needsChoice: boolean };
+const SINGLE_UNIT: UnitState = { selected: true, multi: false, needsChoice: false };
+
 export async function getAccessContext(previewRoles?: Membership["role"][]) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
-  if (await isPreviewMode()) return await getPreviewAccessContext(previewRoles);
-  const client = await createSupabaseServerClient();
+  if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT };
+  let client = await createSupabaseServerClient();
   if (!client) return null;
 
   const { data: { user }, error: userError } = await client.auth.getUser();
@@ -39,12 +45,33 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  return {
-    client,
-    user,
-    mfaEnabled,
-    membership: membershipError || !membership ? null : membership as Membership,
-  };
+  let effective = membershipError || !membership ? null : membership as Membership;
+  let unit = SINGLE_UNIT;
+  if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {
+    // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:
+    // role, profile and permissions are the ones the user has in THAT unit.
+    const requested = await requestedUnitFromRequest();
+    let { data: rows } = await client.rpc("current_unit");
+    if (requested && !rows?.[0]?.store_id) {
+      // The unit named by the tab or the cookie is not usable (access removed, unit inactive): no silent fallback
+      // to another unit; the client below carries no unit and the page asks the user to choose.
+      client = (await createSupabaseServerClient({ unit: null }))!;
+      ({ data: rows } = await client.rpc("current_unit"));
+    }
+    const row = rows?.[0];
+    unit = unitState({ requested, row });
+    if (row?.store_id) {
+      effective = {
+        ...effective,
+        store_id: row.store_id,
+        role: row.role as Membership["role"],
+        staff_profile: row.staff_profile as Membership["staff_profile"],
+        staff_permissions: row.staff_permissions as Membership["staff_permissions"],
+      };
+    }
+  }
+
+  return { client, user, mfaEnabled, membership: effective, unit };
 }
 
 export async function requireRole(roles: Membership["role"][]) {

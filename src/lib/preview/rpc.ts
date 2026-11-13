@@ -161,6 +161,20 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { items, count: rows.length } };
   }
 
+  // Fictitious second unit and a pending request, only to show the "Minhas unidades" screen in the demo.
+  if (name === "my_units" && scope) {
+    const store = table("stores").find((row) => row.id === scope);
+    const soon = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    const base = { role: "store_admin", active: true, blocked: false, open_fees: 0, overdue_fees: 0 };
+    return { data: [
+      { ...base, store_id: scope, name: store?.name ?? "Loja", city: "São Paulo", state: "SP", is_first: true, billing: "ok", billing_start: null },
+      { ...base, store_id: "00000000-0000-4000-8000-0000000000b2", name: "Loja Exemplo · Shopping", city: "Campinas", state: "SP", is_first: false, billing: "trial", billing_start: soon },
+    ] };
+  }
+  if (name === "my_unit_requests" && scope) {
+    return { data: [{ id: "00000000-0000-4000-8000-0000000000c3", name: "Loja Exemplo · Norte", city: "Guarulhos", state: "SP", status: "pending", reason: null, submitted_at: new Date().toISOString() }] };
+  }
+
   if (name === "store_member_emails") {
     if (scope && scope !== args.p_store_id) return null;
     return { data: memberEmails(args.p_store_id).map((row) => ({ user_id: row.user_id, email: row.email })) };
@@ -184,11 +198,6 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     const settings = table("platform_settings")[0];
     return { data: { monthly_bps: settings.default_addon_rate_bps, weekly_bps: settings.default_weekly_rate_bps, fortnightly_bps: settings.default_fortnightly_rate_bps } };
   }
-  if (name === "my_branches" && scope) {
-    const store = table("stores").find((row) => row.id === scope);
-    return { data: [{ store_id: scope, name: store?.name ?? "Loja", role: "store_admin", current: true }] };
-  }
-
   if (name === "application_document_access" && scope) {
     const application = mine("applications").find((row) => row.id === args.p_application_id);
     if (!application) return null;

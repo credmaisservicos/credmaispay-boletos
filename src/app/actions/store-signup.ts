@@ -284,11 +284,11 @@ export async function approveStoreSignup(formData: FormData) {
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   if (!id.success) redirect("/operador/lojas/cadastros?erro=aprovar");
   if (!SLUG.test(slug)) redirect("/operador/lojas/cadastros?erro=identificador");
-  const { data: request } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).maybeSingle();
+  const { data: request } = await context.client.from("store_signup_requests").select("data, origin").eq("id", id.data).maybeSingle();
   const { data: storeId, error } = await context.client.rpc("approve_store_signup", { p_request_id: id.data, p_slug: slug });
   if (error || typeof storeId !== "string") {
     const known = Object.entries(DB_MESSAGES).find(([key]) => error?.message?.includes(key));
-    const reason = known ? known[1] : error?.code === "23505" ? "identificador já usado por outra loja" : "não foi possível aprovar";
+    const reason = known ? known[1] : error?.code === "23505" ? "identificador já usado por outra loja" : error?.message?.includes("owner not eligible") ? "o dono não é mais responsável de uma unidade ativa" : "não foi possível aprovar";
     redirect(`/operador/lojas/cadastros?erro=aprovar&motivo=${encodeURIComponent(reason)}`);
   }
   revalidatePath("/operador/lojas");
@@ -302,6 +302,9 @@ export async function approveStoreSignup(formData: FormData) {
     const { error: pixError } = await context.client.rpc("set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pix.payout_pix_key, p_pix_key_type: pix.payout_pix_key_type });
     created += pixError ? "&pix=erro" : "&pix=1";
   }
+
+  // Extra unit of an owner who already has a login: the database linked the owner in the approval; nobody is invited.
+  if (request?.origin === "unit") redirect(`${created}&unidade=1`);
 
   // Store created; now the access for its responsible person (the admin key only invites, after the role check above).
   const email = z.email().safeParse(String(signup?.responsible_email ?? "").trim().toLowerCase());
