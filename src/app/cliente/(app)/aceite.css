@@ -14,6 +14,19 @@
 
 /* Form: one checkbox, the name (already filled in the app), one big button. */
 .acc-form { display: grid; gap: 12px; }
+.acc-form-heading { padding-top: 16px; border-top: 1px solid var(--acc-line); }
+.acc-form-heading h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.4; }
+.acc-form-heading p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--acc-muted); }
+.acc-document { margin: 16px 0; border: 1px solid var(--c-line, #e4e4e2); border-radius: 16px; background: var(--c-card, #fff); color: var(--c-ink, #15171b); overflow: hidden; }
+.acc-document summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.acc-document summary svg { flex: none; }
+.acc-document summary small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--c-muted, #5e5e5b); }
+.acc-document summary:focus-visible, .acc-download:focus-visible { outline: 3px solid var(--brand, #0867f2); outline-offset: -3px; }
+.acc-document-body { padding: 20px; border-top: 1px solid var(--c-line, #e4e4e2); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.acc-document-body p { margin: 0 0 20px; white-space: pre-wrap; font-size: inherit; line-height: inherit; }
+.acc-document-body h3 { margin: 24px 0 8px; font-size: 16px; line-height: 1.5; }
+.acc-document-body p:last-child { margin-bottom: 0; }
+.acc-download { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 16px; border-top: 1px solid var(--c-line, #e4e4e2); color: var(--brand, #0867f2); font-size: 14px; font-weight: 700; text-decoration: none; }
 .acc-check { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 14px; border: 1px solid var(--acc-line); border-radius: 14px; background: var(--acc-card); font-size: 16px; line-height: 1.4; cursor: pointer; }
 .acc-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--acc-ink); }
 .acc-field { display: grid; gap: 6px; }

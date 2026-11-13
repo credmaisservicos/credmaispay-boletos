@@ -7,6 +7,7 @@ import { InstallmentPix } from "./installment-pix";
 import { PixQr } from "@/components/billing/pix-qr";
 import { PixPoll } from "./pix-poll";
 import { getBankConfig } from "@/lib/bank/asaas";
+import { entryCardLink } from "@/lib/billing/entry-payment";
 
 export type PayCardProps = {
   title: string;
@@ -52,6 +53,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
   const boleto = boleto_url?.startsWith("https://") ? boleto_url : null;
   // pix is only passed for the entry (null while the store has not generated it yet).
   const isPix = pix !== undefined;
+  const cardLink = entryCardLink(pix);
   // Pix for installments only while the bank integration is configured (otherwise the button could only fail).
   pixFor = pixFor && !has_boleto_charge && getBankConfig() ? pixFor : undefined;
   const fee = lateCharges && lateCharges.fee_bps !== undefined ? Math.round(lateCharges.original_cents * lateCharges.fee_bps / 10_000) : null;
@@ -74,7 +76,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     </div>
     <div className="capp-pay-amount">
       <strong className="sensitive-value">{money(amount_cents)}</strong>
-      <span>{state === "paid" ? `Vencimento ${dayLong(due_on)}` : isPix ? "Pagamento por Pix" : daysLeft === 0 ? "Vence hoje" : daysLeft === 1 ? "Vence amanhã" : daysLeft !== null && daysLeft <= 10 ? `Vence em ${daysLeft} dias` : `Vence ${dayLong(due_on)}`}</span>
+      <span>{state === "paid" ? `Vencimento ${dayLong(due_on)}` : cardLink ? "Pagamento com cartão" : isPix ? "Pagamento da entrada" : daysLeft === 0 ? "Vence hoje" : daysLeft === 1 ? "Vence amanhã" : daysLeft !== null && daysLeft <= 10 ? `Vence em ${daysLeft} dias` : `Vence ${dayLong(due_on)}`}</span>
     </div>
     {proofPending && payable && <p className="capp-pay-note"><span className="capp-pill is-info"><FileSearch size={13} aria-hidden /> Comprovante em análise</span></p>}
     {lateCharges && amount_cents > lateCharges.original_cents && <p className="capp-pay-hint">
@@ -85,7 +87,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     {state === "paid" && <p className="capp-pay-note is-good"><CheckCircle2 size={15} aria-hidden /> {justPaid ? "Pagamento recebido" : paidText ?? "Paga"}</p>}
     {state === "paid" && receiptHref && <p className="capp-pay-hint"><a className="table-link action-control" href={receiptHref}><Receipt size={13} className="inline" aria-hidden /> Baixar recibo</a></p>}
     {payable && !isPix && pixFor && <InstallmentPix saleId={pixFor.saleId} number={pixFor.number} agreement={pixFor.agreement} primary item={copyItem} />}
-    {payable && (isPix
+    {payable && (cardLink ? <><a className="capp-button" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p className="capp-pay-hint">Informe os dados do cartão somente na página oficial do Asaas.</p></> : isPix
       ? pix ? <><PixQr value={pix} /><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={copyItem} /></div><p className="capp-pay-hint">No caixa, leia o QR code com o app do banco. No mesmo celular, copie o código e cole em Pix › Pix copia e cola.</p><PixPoll /></>
         : <p className="capp-pay-note"><Clock3 size={15} /> O Pix da entrada é gerado pela loja na hora da compra. Se precisar, peça no Atendimento.</p>
       : !boletoOptions ? pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} /> O pagamento ainda não está disponível aqui. Fale com a CredMaisPay no Atendimento.</p>

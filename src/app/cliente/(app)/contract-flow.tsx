@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
+import { entryCardLink } from "@/lib/billing/entry-payment";
 
 export type ContractFacts = {
   saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
@@ -16,12 +17,13 @@ const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximu
 export function ContractBrief({ facts }: { facts: ContractFacts }) {
   // Same rounding as calculatePaymentTerms when the real installments are not given.
   const each = facts.installmentCents || Math.ceil(facts.totalInstallmentsCents / Math.max(1, facts.count));
+  const varies = each * facts.count !== facts.totalInstallmentsCents;
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
     <h3 id="acc-brief-title">O que você está aceitando</h3>
     <p className="acc-headline">
-      <strong className="sensitive-value">{facts.count}x de {money(each)}</strong>
-      <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span> no Pix, hoje.</> : "Sem entrada."}</span>
+      <strong className="sensitive-value">{facts.count}x de {varies ? "até " : ""}{money(each)}</strong>
+      <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
     </p>
     <dl className="acc-facts">
       <div><dt>Valor da compra</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
@@ -33,7 +35,8 @@ export function ContractBrief({ facts }: { facts: ContractFacts }) {
       {extra > 0 && <div><dt>Acréscimo do parcelamento</dt><dd className="sensitive-value">{money(extra)}</dd></div>}
       {facts.feeBps !== undefined && <div><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
     </dl>
-    <p className="acc-note">Você pode pagar adiantado quando quiser. O contrato completo mostra a taxa mensal e o CET (custo efetivo total).</p>
+    {varies && <p className="acc-note">O arredondamento pode alterar o valor da última parcela. Confira os valores e as datas no termo completo.</p>}
+    <p className="acc-note">Confira no termo as taxas, o custo do parcelamento e as condições de pagamento antecipado.</p>
   </section>;
 }
 
@@ -48,17 +51,18 @@ export type AcceptNext = {
 
 /** Shown right after the acceptance: one next step open (entry Pix, then first due date), the rest compact. */
 export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, reminders, poll }: AcceptNext) {
+  const cardLink = entryCardLink(entry?.pix);
   return <section className="acc-done" aria-labelledby="acc-done-title" role="status">
     <span className="acc-badge"><CheckCircle2 size={30} aria-hidden /></span>
     <div><h2 id="acc-done-title">Contrato aceito</h2><p>Sua compra está formalizada. {entry ? "Falta só a entrada." : "Veja abaixo o que vem agora."}</p></div>
     {entry && <div className="acc-step is-now">
-      <h3><span className="acc-num">1</span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span> por Pix</h3>
-      {entry.pix ? <div className="acc-pix">
+      <h3><span className="acc-num">1</span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</h3>
+      {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix ? <div className="acc-pix">
         <PixQr value={entry.pix} />
         <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" fallback remember={`Entrada · ${money(entry.cents)}`} />
         <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(entry.expiresAt))}.` : ""}</p>
         <PixPoll automatic={poll} />
-      </div> : <p><Clock3 size={14} className="inline" aria-hidden /> O Pix da entrada é gerado pela loja na hora da compra. Peça à loja ou fale com a CredMaisPay no Atendimento.</p>}
+      </div> : <p><Clock3 size={14} className="inline" aria-hidden /> A forma de pagamento da entrada é disponibilizada pela loja. Se precisar, fale com a CredMaisPay no Atendimento.</p>}
     </div>}
     <div className={`acc-step${entry ? "" : " is-now"}`}>
       <h3><span className="acc-num">{entry ? 2 : 1}</span>Primeiro vencimento</h3>

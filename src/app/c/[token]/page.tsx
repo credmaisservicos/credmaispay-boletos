@@ -8,6 +8,8 @@ import { ShareBoleto } from "@/app/cliente/(app)/share-boleto";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { ContractAcceptForm } from "./contract-form";
+import { ContractDocument } from "@/components/contracts/contract-document";
+import { entryCardLink } from "@/lib/billing/entry-payment";
 import { AcceptSuccess, ContractBrief } from "@/app/cliente/(app)/contract-flow";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
@@ -96,6 +98,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   // Right after the acceptance (?aceito=1): success screen with the entry Pix as the single next step.
   const justAccepted = accepted && contract?.status === "accepted";
   const entryPending = data.entry_cents > 0 && data.entry_status === "pending";
+  const cardLink = entryCardLink(data.entry_pix);
   const dueDates = data.installments.map((item) => item.due_on).sort();
 
   return <main className="portal-page">
@@ -120,21 +123,18 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       reminders={<><p>Entre no app com seu CPF para receber lembretes antes de cada vencimento.</p><a className="acc-btn" href="/cliente">Abrir o app do cliente</a></>} />}
 
     {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato">
-      <h2>Contrato da compra</h2>
+      <h2>Termo de aceite da compra</h2>
       {contract.status === "accepted"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at!))}.</p>
-        : <p>Confira o resumo, leia o contrato se quiser e confirme o aceite. Ele formaliza a compra no crediário.</p>}
+        : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),
         installmentCents: Math.max(0, ...data.installments.map((item) => item.amount_cents)),
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
         feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
       }} />}
-      <details className="mt-2"><summary className="cursor-pointer text-[12px] font-semibold text-brand disclosure-button">Ler o contrato completo</summary>
-        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-white p-3 text-[12px] leading-relaxed">{contract.body}</pre>
-      </details>
+      <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} />
       {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
-      <p className="mt-2"><a className="table-link action-control" href={`/c/${token}/contrato`}>Baixar o contrato em PDF</a></p>
     </section>}
 
     {paid.length > 0 && <section className="portal-card">
@@ -147,11 +147,11 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>
-        : data.entry_pix ? <div className="pix-box">
+        : cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : data.entry_pix ? <div className="pix-box">
           <label htmlFor="portal-pix">Pix copia e cola</label>
           <textarea id="portal-pix" readOnly value={data.entry_pix} rows={3} />
           <div className="inline-actions"><CopyButton value={data.entry_pix} label="Copiar código Pix" />{data.entry_pix_expires_at && <small className="text-muted">Válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(data.entry_pix_expires_at))}</small>}</div>
-        </div> : <p className="status-explainer !m-0">Pendente. Peça o Pix da entrada à loja.</p>}
+        </div> : <p className="status-explainer !m-0">Pendente. Peça à loja a forma de pagamento da entrada.</p>}
     </section>}
 
     <section className="portal-card" id="parcelas">

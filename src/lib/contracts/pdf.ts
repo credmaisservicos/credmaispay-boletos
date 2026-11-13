@@ -10,7 +10,7 @@ export function contractPdfResponse(contract: Contract, filename: string) {
   const acceptance = contract.status === "accepted" && contract.accepted_at
     ? `\n\nACEITE ELETRÔNICO\nAceito em ${when(contract.accepted_at)}${contract.accepted_name ? ` por ${contract.accepted_name}` : ""}.\nVersão do modelo: ${contract.template_version}. Código de integridade do texto (SHA-256): ${contract.body_sha256}.`
     : `\n\nSITUAÇÃO: aguardando aceite do cliente pelo link da compra.\nCódigo de integridade do texto (SHA-256): ${contract.body_sha256}.`;
-  const pdf = textPdf({ title: "Contrato de crediário CredMaisPay", body: contract.body + acceptance, footer: `CredMaisPay · SHA-256 ${contract.body_sha256.slice(0, 16)}…` });
+  const pdf = textPdf({ title: "Termo de aceite do crediário", body: contract.body + acceptance, footer: `CredMaisPay · SHA-256 ${contract.body_sha256.slice(0, 16)}…`, layout: "contract" });
   return new Response(pdf, {
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" },
   });

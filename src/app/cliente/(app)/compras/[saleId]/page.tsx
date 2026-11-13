@@ -1,11 +1,12 @@
 import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ChevronRight, Download, FileSignature, Headset, Store } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, FileSignature, Headset, Store } from "lucide-react";
 import { customerRpc, customerToken, openItems, proofPendingSales, recentPayments, requireCustomerOverview } from "@/lib/customer/session";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { Carne, Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
+import { ContractDocument } from "@/components/contracts/contract-document";
 import { AcceptSuccess, ContractBrief, type ContractFacts } from "../../contract-flow";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
@@ -89,10 +90,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         {!contractText?.body && <p className="capp-muted" role="status">Não foi possível carregar o contrato agora. Atualize a página para tentar novamente.</p>}
         {contractText?.body && <>
         <ContractBrief facts={facts} />
-        <details className="capp-details"><summary className="disclosure-button">Ler o contrato completo</summary><div className="capp-contract"><SensitiveText>{contractText.body}</SensitiveText></div></details>
+        <ContractDocument body={contractText.body} pdfHref={`/api/cliente/contrato/${purchase.sale_id}`} />
         {purchase.contract.status === "pending" && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} defaultName={overview.name ?? ""} />}
         <ListenContract text={contractText.body} />
-        <a className="capp-button is-secondary" href={`/api/cliente/contrato/${purchase.sale_id}`}><Download size={16} /> Baixar contrato em PDF</a>
         </>}
       </div></details>;
 

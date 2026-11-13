@@ -26,10 +26,12 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
     event.preventDefault();
     setMessage("");
     const client = createSupabaseBrowserClient();
-    if (!client) return;
+    if (!client) { setMessage("Não foi possível carregar a conexão. Atualize a página antes de tentar novamente."); return; }
     const name = String(new FormData(event.currentTarget).get("full_name") ?? "");
     setBusy(true);
-    const { data, error } = await client.rpc("portal_accept_contract", { p_token: token, p_full_name: name, p_sha256: sha256 });
+    let data: string | null, error: unknown;
+    try { ({ data, error } = await client.rpc("portal_accept_contract", { p_token: token, p_full_name: name, p_sha256: sha256 })); }
+    catch { setBusy(false); setMessage("Sem conexão. Confira a internet e tente novamente. Seu aceite ainda não foi confirmado."); return; }
     if (error) { setBusy(false); setMessage("Não foi possível registrar o aceite agora. Tente novamente."); return; }
     if (data !== "accepted") { setBusy(false); setMessage(MESSAGES[String(data)] ?? "Não foi possível registrar o aceite."); return; }
     // Same page with ?aceito=1: the server shows the success screen with the next step (entry Pix).
@@ -38,10 +40,11 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
   }
 
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
-    <label className="acc-check"><input type="checkbox" required /> <span>Li o resumo e concordo com o contrato</span></label>
+    <div className="acc-form-heading"><h3>Confirme seu aceite</h3><p>Leia o termo, confira seu nome e confirme se estiver de acordo.</p></div>
+    <label className="acc-check"><input type="checkbox" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="contract-name">Seu nome completo</label><input id="contract-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" /></div>
     <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>
     {message && <p className="acc-error" role="alert">{message}</p>}
-    <p className="acc-note">Ficam registrados a data, a hora, o endereço IP e a versão do texto aceito.</p>
+    <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;
 }

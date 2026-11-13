@@ -33,11 +33,12 @@ export function AppContractAccept({ saleId, sha256, defaultName = "" }: { saleId
     window.scrollTo({ top: 0 });
   }
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
-    <label className="acc-check"><input type="checkbox" required /> <span>Li o resumo e concordo com o contrato</span></label>
+    <div className="acc-form-heading"><h3>Confirme seu aceite</h3><p>Leia o termo, confira seu nome e confirme se estiver de acordo.</p></div>
+    <label className="acc-check"><input type="checkbox" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="accept-name">Confirme seu nome completo</label>
       <input id="accept-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" defaultValue={defaultName} /></div>
     <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>
     {message && <p className="acc-error" role="alert">{message}</p>}
-    <p className="acc-note">Ficam registrados a data, a hora, o endereço IP e a versão do texto aceito.</p>
+    <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;
 }

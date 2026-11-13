@@ -34,12 +34,19 @@ function wrap(text: string, size: number, max: number) {
   return lines;
 }
 
-export function textPdf({ title, body, footer }: { title: string; body: string; footer: string }) {
+export function textPdf({ title, body, footer, layout }: { title: string; body: string; footer: string; layout?: "contract" }) {
   const pageWidth = 595, pageHeight = 842, margin = 56, size = 10, leading = 14;
+  const styled = layout === "contract";
   const lines = wrap(body, size, pageWidth - margin * 2);
-  const perPage = Math.floor((pageHeight - margin * 2 - 40) / leading);
+  const perPage = Math.floor((pageHeight - margin * 2 - (styled ? 88 : 40)) / (styled ? 16 : leading));
   const pages: string[][] = [];
-  for (let index = 0; index < lines.length; index += perPage) pages.push(lines.slice(index, index + perPage));
+  for (let index = 0; index < lines.length;) {
+    let end = Math.min(index + perPage, lines.length);
+    // A clause heading belongs with its first line, not alone at the foot of a page.
+    if (styled && end < lines.length && /^\d+\.\s+[^a-z]+$/.test(lines[end - 1])) end--;
+    pages.push(lines.slice(index, end));
+    index = end;
+  }
   if (!pages.length) pages.push([]);
 
   const objects: number[][] = [];
@@ -53,8 +60,20 @@ export function textPdf({ title, body, footer }: { title: string; body: string; 
     const parts: number[] = [];
     const text = (x: number, y: number, fontRef: string, fontSize: number, value: string) => parts.push(...ascii(`BT /${fontRef} ${fontSize} Tf ${x} ${y} Td (`), ...encode(value), ...ascii(") Tj ET\n"));
     let y = pageHeight - margin;
-    if (pageIndex === 0) { text(margin, y, "F2", 14, title); y -= 28; }
-    for (const line of pageLines) { text(margin, y, "F1", size, line); y -= leading; }
+    if (styled) {
+      parts.push(...ascii("0.03 0.4 0.95 rg\n"));
+      text(margin, y, "F2", 16, "CredMaisPay");
+      parts.push(...ascii(`0.03 0.4 0.95 RG 1 w ${margin} ${y - 14} m ${pageWidth - margin} ${y - 14} l S\n0.08 0.1 0.14 rg\n`));
+      y -= 46;
+      text(margin, y, "F2", pageIndex === 0 ? 20 : 12, pageIndex === 0 ? title : `${title} - continuação`);
+      y -= 30;
+    } else if (pageIndex === 0) { text(margin, y, "F2", 14, title); y -= 28; }
+    for (const line of pageLines) {
+      const heading = styled && /^(?:\d+\.\s+[^a-z]+|ACEITE ELETRÔNICO|SITUAÇÃO:.*)$/.test(line);
+      text(margin, y, heading ? "F2" : "F1", heading ? 11 : size, line);
+      y -= styled ? 16 : leading;
+    }
+    if (styled) parts.push(...ascii(`0.85 0.87 0.9 RG 0.5 w ${margin} ${margin - 4} m ${pageWidth - margin} ${margin - 4} l S\n0.35 0.39 0.45 rg\n`));
     text(margin, margin - 20, "F1", 8, `${footer} · página ${pageIndex + 1} de ${pages.length}`);
     const stream = add([...ascii(`<< /Length ${parts.length} >>\nstream\n`), ...parts, ...ascii("\nendstream")]);
     pageRefs.push(add(ascii(`<< /Type /Page /Parent ${pagesRef} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 ${font} 0 R /F2 ${bold} 0 R >> >> /Contents ${stream} 0 R >>`)));
