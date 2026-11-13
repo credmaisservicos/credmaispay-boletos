@@ -5,6 +5,7 @@ do $$declare k text; begin
   end loop;
 end$$;
 insert into auth.users(id,email) values(current_setting('qa.contract.owner')::uuid,current_setting('qa.contract.owner')||'@example.invalid');
+insert into public.user_memberships(user_id,role,operator_role) values(current_setting('qa.contract.owner')::uuid,'operator','admin');
 insert into public.stores(id,name,slug,billing_start_on) values(current_setting('qa.contract.store')::uuid,'Contract Experience QA','contract-qa-'||current_setting('qa.contract.store'),current_date+30);
 insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by)
 values(current_setting('qa.contract.customer')::uuid,current_setting('qa.contract.store')::uuid,'Cliente Contrato QA','19100000146','','',current_setting('qa.contract.owner')::uuid);
@@ -22,9 +23,16 @@ do $$declare c public.sale_contracts; denied boolean:=false; begin
   if c.body not like '%TOTAL A PAGAR, INCLUINDO A ENTRADA: R$ 15,00%' or c.body not like '%CET): 0,00%%' then raise exception 'financial terms changed'; end if;
   if c.body not like E'%1ª parcela:%\n2ª parcela:%' then raise exception 'schedule is not separated'; end if;
   if c.body_sha256 <> encode(extensions.digest(c.body,'sha256'),'hex') or c.status <> 'pending' then raise exception 'invalid contract evidence'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract.owner'),'role','authenticated')::text,true);
+  perform public.regenerate_sale_contract(c.sale_id);
+  if not exists(select 1 from public.sale_contracts where id=c.id and body_sha256=c.body_sha256 and status='pending') then raise exception 'regeneration changed identity or financial text'; end if;
   update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Contrato QA',accepted_sha256=body_sha256 where id=c.id;
   begin update public.sale_contracts set body='MUTATED' where id=c.id;
   exception when sqlstate '55000' then denied:=true; end;
   if not denied then raise exception 'accepted text was changed'; end if;
+  denied:=false;
+  begin perform public.regenerate_sale_contract(c.sale_id);
+  exception when invalid_parameter_value then denied:=true; end;
+  if not denied then raise exception 'accepted text was regenerated'; end if;
 end$$;
 select 'QA_CONTRACT: creditor roles, missing address, exact amounts, schedule, pending acceptance, integrity and immutability passed';

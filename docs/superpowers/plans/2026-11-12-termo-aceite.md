@@ -12,6 +12,7 @@ Referência principal: identidade existente da CredMaisPay (azul para ações, b
 
 - [x] Testar resumo sem promessa de Pix, falha de conexão do aceite e PDF que preserva o texto e os dados de assinatura.
 - [x] Criar migration 182: nova versão do modelo com os papéis confirmados; corrigir endereço ausente e separar vencimentos por linha. Não atualizar contratos existentes.
+- [x] Corrigir a regeneração de pendentes na migration 183 após reproduzir o conflito com o trigger de imutabilidade; preservar ID, autorização e documentos aceitos.
 - [x] Melhorar a apresentação do PDF em `src/lib/pdf.ts` e `src/lib/contracts/pdf.ts`, mantendo o modo dos demais documentos.
 - [x] Compartilhar apresentação do texto integral entre portal e app; ajustar o resumo, formulário e estados de erro, sem alterar as RPCs de aceite.
 - [x] Validar testes Node, lint, tipos, build, migration com rollback e renderização do PDF/telas móveis.
