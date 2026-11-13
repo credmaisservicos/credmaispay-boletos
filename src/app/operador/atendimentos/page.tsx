@@ -3,6 +3,9 @@ import { SearchForm } from "@/components/search-form";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import Link from "next/link";
+import { ReplyDraftGuard } from "@/components/operator/reply-draft-guard";
+import { BulkReplySubmit } from "@/components/operator/bulk-reply-submit";
+import { BULK_REPLY_LIMIT } from "@/lib/operator/bulk-reply";
 import { ArrowUpRight, Headset } from "lucide-react";
 import { answerCustomerRequest, answerSelectedRequests, updateCustomerRequest } from "@/app/actions/customer-requests";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
@@ -27,7 +30,7 @@ const clock = () => Date.now();
 const KINDS:Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro", mudar_vencimento: "Mudar vencimento", cancelamento: "Cancelamento", comprovante: "Comprovante", golpe: "Possível golpe", nao_reconheco: "Não reconhece a compra" };
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
-export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; equipe?: string; nota?: string; ref?: string }> }) {
+export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; sem_aviso?: string; equipe?: string; nota?: string; ref?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
@@ -105,7 +108,8 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const customerContact = (phoneRes?.data ?? []).map((row: { phone: string | null }) => contactLinks(row.phone, active?.customer_name ?? "")).find(Boolean) ?? null;
   const openHref = (id: string) => { const search = new URLSearchParams(listHref(page).split("?")[1]); search.set("pedido", id); return `/operador/atendimentos?${search}#detalhe`; };
   const statusLabel = (status: string) => status === "open" ? "Aguardando" : status === "answered" ? "Respondido" : status === "cancelled" ? "Cancelado" : "Encerrado";
-  const detail = (row: CustomerRequestRow) => <section id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
+  // key: the reply box, selects and notes are uncontrolled, so each request needs its own instance or A's draft would follow the click to B.
+  const detail = (row: CustomerRequestRow) => <section key={row.id} id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
     <div className="desk-detail-head">
       <div><p className="eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2>
         <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p></div>
@@ -140,14 +144,14 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   return <div className="page-content ob-page desk-page">
     <div className="ob-hello"><div><p>Pedidos feitos pelos clientes no app. A resposta chega pelo app, WhatsApp e e-mail.</p><h1>Atendimento ao cliente</h1></div></div>
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
-    {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) enviada(s){Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}
+    {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) salva(s) no app do cliente{Number(params.sem_aviso) > 0 ? `; em ${params.sem_aviso} o aviso por WhatsApp ou e-mail não foi enviado (a resposta já aparece no app; avise o cliente por outro canal)` : ""}{Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}
     {params.equipe && <div className="info-banner" role="status">Responsável e tipo do pedido salvos.</div>}
     {params.nota === "1" && <div className="info-banner" role="status">Nota interna salva. Só a equipe vê.</div>}
     {params.nota === "erro" && <div className="form-error" role="alert">Não foi possível salvar a nota.</div>}
     {params.anexo === "1" ? <div className="info-banner" role="status">Arquivo enviado. O cliente o vê no app.</div> : params.anexo && <div className="form-error" role="alert">{UPLOAD_FLAGS[params.anexo] ?? UPLOAD_FLAGS.erro}</div>}
     {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
     {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}
-    {params.erro && <div className="form-error" role="alert">{params.erro === "lote" ? "Marque pedidos abertos e escolha uma resposta pronta sem campos pendentes (como {protocolo})." : params.erro === "salvar" ? "Não foi possível salvar. O pedido pode já ter sido encerrado ou a alteração não foi permitida; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
+    {params.erro && <div className="form-error" role="alert">{params.erro === "lote_limite" ? `Marque no máximo ${BULK_REPLY_LIMIT} pedidos por vez. Nenhuma resposta foi enviada.` : params.erro === "lote" ? "Marque pedidos abertos e escolha uma resposta pronta sem campos pendentes (como {protocolo})." : params.erro === "salvar" ? "Não foi possível salvar. O pedido pode já ter sido encerrado ou a alteração não foi permitida; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
     {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {recentError && <ErrorNote retry>Não foi possível carregar os números dos últimos 30 dias.</ErrorNote>}
@@ -169,8 +173,8 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
           <input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
           <label className="screen-reader-only" htmlFor="bulk-template">Resposta pronta para os pedidos marcados</label>
           <select id="bulk-template" name="template" required defaultValue=""><option value="" disabled>Resposta pronta para vários…</option>{(replies ?? []).map((reply) => <option key={reply.id} value={reply.id}>{reply.title}</option>)}</select>
-          <PendingSubmit className="button-secondary" pendingLabel="Respondendo…">Responder selecionados</PendingSubmit>
-          <small className="form-microcopy">Marque pedidos abertos na lista (até 20). Cada cliente recebe a resposta com o próprio nome.</small>
+          <BulkReplySubmit formId="bulk-reply" />
+          <small className="form-microcopy">Marque pedidos abertos na lista. Cada cliente recebe a resposta com o próprio nome.</small>
         </form>}
         <p className="desk-count">{result?.count ?? 0} pedido(s) neste filtro</p>
         {!error && rows.length === 0 ? <div className="ob-ghost"><span><strong>{filter === "abertos" ? "Ninguém esperando resposta" : "Nenhum pedido neste filtro"}</strong><br />Quando um cliente pedir ajuda pelo app, o pedido aparece aqui, por ordem de chegada.</span></div>
@@ -181,7 +185,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
           </Link></div></li>)}</ul>}
         {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
       </aside>
-      <div className="desk-main">{active ? detail(active) : <div className="ob-pane-empty"><Headset size={30} aria-hidden="true" /><h2>Escolha um pedido</h2><p className="ob-quiet">O pedido mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p><p className="ob-quiet">Exemplo de como o cliente vê a resposta</p><div className="ob-phone"><div className="ob-bubble">Mensagem do cliente</div><div className="ob-bubble is-me">Sua resposta aparece assim no app.</div></div></div>}</div>
+      <div className="desk-main"><ReplyDraftGuard />{active ? detail(active) : <div className="ob-pane-empty"><Headset size={30} aria-hidden="true" /><h2>Escolha um pedido</h2><p className="ob-quiet">O pedido mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p><p className="ob-quiet">Exemplo de como o cliente vê a resposta</p><div className="ob-phone"><div className="ob-bubble">Mensagem do cliente</div><div className="ob-bubble is-me">Sua resposta aparece assim no app.</div></div></div>}</div>
       </section>
       <article className="ob-card at-rate"><span className="ob-label">Avaliação dos clientes</span><div className="ob-kpi"><div><span className="ob-big">{recentError || avgStars === null ? "—" : avgStars.toFixed(1).replace(".", ",")}</span><small>{recentError ? "—" : rated.length} avaliação(ões) em 30 dias · nota de 1 a 5</small></div></div></article>
       <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>

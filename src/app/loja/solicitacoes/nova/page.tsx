@@ -15,6 +15,9 @@ import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
+import { withWantedProduct } from "@/lib/store/wanted-product";
+
+const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string }> }) {
   const { client, storeId, user } = await requireStoreCan("vender");
@@ -28,7 +31,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   }
   const cpf = openDocument(query.ref) ?? undefined;
   const catalogAndSettings = Promise.all([
-    client.from("store_products").select("id, name, price_cents, entry_cents, installment_count, payment_frequency").eq("store_id", storeId).eq("active", true).order("name").limit(200),
+    client.from("store_products").select(PRODUCT_COLUMNS).eq("store_id", storeId).eq("active", true).order("name").limit(200),
     // Every variant, page by page (the API caps a response at 1000 rows).
     selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").order("id").range(from, to)),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
@@ -178,7 +181,11 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : Promise.resolve({ data: null }),
   ]);
   if (produto && (productsError || variantsError)) prefillUnavailable = true;
-  const products = (productsError || variantsError ? [] : productRows ?? []).map((row) => ({
+  // The list stops at 200: a product linked to the form (Vender este, saved proposal) outside it is read on its own.
+  const wanted = productsError ? { rows: [], failed: false } : await withWantedProduct(client, storeId, PRODUCT_COLUMNS, productRows ?? [], typeof produto === "string" ? produto : initialValues?.product_id);
+  if (wanted.failed) prefillUnavailable = true;
+  const listedRows = wanted.rows;
+  const products = (productsError || variantsError ? [] : listedRows).map((row) => ({
     ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
     variants: (variantRows ?? []).filter((variant) => variant.product_id === row.id).map((variant) => ({ id: variant.id as string, label: variantLabel(variant.attributes ?? {}), price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })),
   }));

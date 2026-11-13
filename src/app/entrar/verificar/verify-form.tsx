@@ -18,13 +18,13 @@ export function VerifyForm({ totpId, phoneId }: { totpId: string | null; phoneId
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  function choose(next: Method) { setMethod(next); setChallengeId(null); setMessage(""); }
+  function choose(next: Method) { if (busy) return; setMethod(next); setChallengeId(null); setMessage(""); }
 
   async function send() {
     const client = createSupabaseBrowserClient();
     if (!client || !phoneId || method === "app") return;
     setBusy(true); setMessage("");
-    const id = await sendMessageCode(client, phoneId, method);
+    const id = await sendMessageCode(client, phoneId, method).catch(() => null);
     setBusy(false);
     if (!id) { setMessage(`Não foi possível enviar pelo ${LABELS[method]}. Aguarde 1 minuto ou escolha outra opção.`); return; }
     setChallengeId(id);
@@ -37,9 +37,9 @@ export function VerifyForm({ totpId, phoneId }: { totpId: string | null; phoneId
     if (!client) return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "").replace(/\D/g, "");
     setBusy(true);
-    const { error } = method === "app"
-      ? await client.auth.mfa.challengeAndVerify({ factorId: totpId!, code })
-      : await client.auth.mfa.verify({ factorId: phoneId!, challengeId: challengeId!, code });
+    const { error } = await (method === "app"
+      ? client.auth.mfa.challengeAndVerify({ factorId: totpId!, code })
+      : client.auth.mfa.verify({ factorId: phoneId!, challengeId: challengeId!, code })).catch(() => ({ error: new Error("network") }));
     setBusy(false);
     if (error) { setMessage(method === "app" ? "Código inválido ou expirado. Use o código atual do aplicativo." : "Código inválido ou expirado. Peça um novo código."); return; }
     router.replace("/inicio");
@@ -56,7 +56,7 @@ export function VerifyForm({ totpId, phoneId }: { totpId: string | null; phoneId
   const askCode = method === "app" || challengeId;
   return <form onSubmit={handleSubmit}>
     {methods.length > 1 && <div className="chip-row !px-0 mb-3" role="group" aria-label="Como receber o código">
-      {methods.map((value) => <button key={value} type="button" className="filter-chip" aria-pressed={method === value} onClick={() => choose(value)}>{LABELS[value]}</button>)}
+      {methods.map((value) => <button key={value} type="button" className="filter-chip" aria-pressed={method === value} disabled={busy} onClick={() => choose(value)}>{LABELS[value]}</button>)}
     </div>}
     {askCode ? <>
       <div className="form-field">

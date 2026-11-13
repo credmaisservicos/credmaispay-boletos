@@ -8,12 +8,12 @@ import { maskCpf } from "@/lib/ui/masks";
 
 const ERRORS: Record<string, string> = {
   full_name: "Escreva o nome completo (nome e sobrenome).", cpf: "Confira o CPF.", phone: "Confira o celular com DDD.", email: "Confira o e-mail.",
-  birth_date: "Confira a data de nascimento.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
+  birth_date: "Confira a data de nascimento.", monthly_income: "Confira a renda: use só números, como 2.500,00.", amount: "Confira o valor da compra: use só números, como 1.200,00.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
   invalid_cpf: "CPF inválido. Confira os números com o cliente.", store_not_found: "Loja não encontrada ou inativa. Escolha outra.", too_many: "Muitas fichas seguidas. Espere alguns minutos e toque em enviar de novo.",
   envio: "Não foi possível confirmar o envio. Confira as fichas enviadas no painel antes de tentar novamente.",
 };
 /** Step that holds the field each error code talks about, so a returned error opens the right step. */
-const ERROR_STEP: Record<string, number> = { store: 0, store_not_found: 0, full_name: 1, cpf: 1, invalid_cpf: 1, phone: 1, email: 1, birth_date: 1, consent: 3 };
+const ERROR_STEP: Record<string, number> = { store: 0, store_not_found: 0, full_name: 1, cpf: 1, invalid_cpf: 1, phone: 1, email: 1, birth_date: 1, monthly_income: 2, amount: 2, consent: 3 };
 const STEPS = ["Loja", "Cliente", "Compra", "Revisão"];
 
 type Store = { slug: string; name: string; city: string | null; state: string | null };

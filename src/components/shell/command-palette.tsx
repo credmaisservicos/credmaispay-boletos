@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, Command, Search } from "lucide-react";
 import { sealSearchTerm } from "@/app/actions/search";
+import { termForUrl } from "@/lib/ui/search-seal";
 
 export type PaletteEntry = { href: string; label: string; group: string };
 
@@ -20,9 +21,10 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [sealFailed, setSealFailed] = useState(false);
   const listId = useId();
 
-  const open = useCallback(() => { setQuery(""); setActive(0); if (!dialog.current?.open) dialog.current?.showModal(); input.current?.focus(); }, []);
+  const open = useCallback(() => { setQuery(""); setActive(0); setSealFailed(false); if (!dialog.current?.open) dialog.current?.showModal(); input.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") { event.preventDefault(); open(); }
@@ -38,7 +40,13 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
   const current = Math.min(active, Math.max(0, options.length - 1));
 
   // A typed CPF/CNPJ goes to the search page sealed; the demo refuses the action and keeps the plain term (fictitious data).
-  const go = async (href: string, search?: string) => { dialog.current?.close(); const ref = search ? await sealSearchTerm(search).catch(() => null) : null; router.push(ref ? `/loja/busca?ref=${ref}` : href); };
+  // A document that cannot be sealed keeps the palette open with an error; it never reaches the URL as text.
+  const go = async (href: string, search?: string) => {
+    const sealed = search ? await termForUrl(search, sealSearchTerm) : null;
+    if (sealed && "failed" in sealed) { setSealFailed(true); return; }
+    dialog.current?.close();
+    router.push(sealed && "ref" in sealed ? `/loja/busca?ref=${sealed.ref}` : href);
+  };
   const choose = (option: (typeof options)[number]) => void go(option.href, option.key === "busca" ? term : undefined);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -62,7 +70,7 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
           <Search size={18} aria-hidden />
           <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={options.length ? `${listId}-${current}` : undefined}
             aria-label="Buscar tela, cliente ou protocolo" placeholder="Buscar tela, cliente ou protocolo" value={query} maxLength={100}
-            onChange={(event) => { setQuery(event.target.value); setActive(0); }} onKeyDown={onKeyDown} />
+            onChange={(event) => { setQuery(event.target.value); setActive(0); setSealFailed(false); }} onKeyDown={onKeyDown} />
           <kbd aria-hidden>Esc</kbd>
         </div>
         <ul id={listId} role="listbox" aria-label="Resultados" className="command-palette-list">
@@ -70,6 +78,7 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
             <span><strong>{option.label}</strong><small>{option.group}</small></span><ArrowRight size={16} aria-hidden />
           </li>)}
         </ul>
+        {sealFailed && <p className="command-palette-empty field-error" role="alert">Não foi possível proteger o documento na busca. Tente de novo.</p>}
         {!options.length && <p className="command-palette-empty" role="status">Nenhuma tela com esse nome. Digite ao menos 2 letras para buscar cliente ou protocolo.</p>}
       </div>
     </dialog>

@@ -429,7 +429,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     } catch {
       setProgress("");
       setBusy(false);
-      return fail("Não foi possível falar com o servidor. O sistema pode ter sido atualizado: recarregue a página (os dados digitados ficam salvos) e envie de novo.");
+      return fail("Não foi possível falar com o servidor. Confira a internet e toque em enviar de novo: os dados e os arquivos continuam na tela. Se a página for recarregada, só os valores da venda ficam salvos.");
     }
     if (!draft.ok || !draft.applicationId || !draft.storeId) {
       setProgress("");
@@ -591,7 +591,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
               setVariantId(event.target.value);
               const variant = productVariants.find((item) => item.id === event.target.value);
               const product = products.find((item) => item.id === productId);
-              if (variant?.price_cents) setSaleAmount((variant.price_cents / 100).toFixed(2));
+              if (product) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
               const description = formRef.current?.elements.namedItem("sale_description");
               if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
             }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}

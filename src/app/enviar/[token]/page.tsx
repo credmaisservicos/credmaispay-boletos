@@ -28,7 +28,7 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
     <section className="portal-card">
       <h1>Enviar documentos</h1>
       {!info ? <p>Este link de fotos venceu ou não é válido. Fale com a loja (ou com quem te atendeu) para receber outro.</p> : <>
-        <p>Loja <strong>{info.store_name}</strong>. Tire a foto de cada documento com boa luz, sem cortes, ou escolha o arquivo (foto da galeria ou PDF do app do banco). Obrigatórios: RG ou CNH, comprovante de endereço e um comprovante de renda (holerite ou extrato).</p>
+        <p>Loja <strong>{info.store_name}</strong>. Tire a foto de cada documento com boa luz, sem cortes, ou escolha o arquivo (foto da galeria ou PDF do app do banco). Obrigatórios: RG ou CNH, comprovante de endereço, extratos bancários dos três últimos meses e um holerite ou outro comprovante de renda.</p>
         <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} />
       </>}
     </section>

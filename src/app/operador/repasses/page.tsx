@@ -10,6 +10,7 @@ import { ModalAction } from "@/components/modal-action";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
+import { pageSlice } from "@/lib/operator/page-slice";
 import { requireOperator } from "@/lib/operator/context";
 import { OPERATOR_PAYOUT_FILTERS, loadOperatorPayoutPage, readOperatorPayoutFilters } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -38,7 +39,7 @@ const BOARD = [
 ] as const;
 
 /** Money path to the stores as a board: to approve, queued, sent by the bank, failed. Below, the searchable history. */
-export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; de?: string; ate?: string; q?: string }> }) {
+export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; aprovar?: string; de?: string; ate?: string; q?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -74,6 +75,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const advanceApplication = new Map((advanceSales ?? []).map((row) => [row.id, row.application_id]));
   const PAGE = 100;
   const pages = Math.max(1, Math.ceil(total / PAGE));
+  // "A aprovar" shows six cards per page: every advance stays reachable, even when the first ones lack a payout account.
+  const ADVANCE_PAGE = 6;
+  const { page: advancePage, rows: advanceCards } = pageSlice(advances, params.aprovar, ADVANCE_PAGE);
   const search = (extra: Record<string, string>) => { const result = new URLSearchParams({ filtro: filter.key }); for (const [key, value] of Object.entries({ loja: filters.store, de: filters.from, ate: filters.to, q: filters.q })) if (value) result.set(key, value); for (const [key, value] of Object.entries(extra)) { if (value) result.set(key, value); else result.delete(key); } return result; };
   const hrefFor = (extra: Record<string, string>) => `/operador/repasses?${search(extra)}`;
   const filtered = Boolean(filters.store || filters.from || filters.to || filters.q);
@@ -120,7 +124,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <p className="rp-hint">Contrato aceito e entrada paga</p>
         {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
         {!advanceError && advances.length === 0 && <p className="ob-ghost">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
-        <ul className="rp-cards">{advances.slice(0, 6).map((row) => { const store = advanceStore.get(row.store_id); const application = advanceApplication.get(row.sale_id); const gross = Number(row.gross_cents) || 1; return <li key={row.id} className={`rp-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
+        <ul className="rp-cards">{advanceCards.map((row) => { const store = advanceStore.get(row.store_id); const application = advanceApplication.get(row.sale_id); const gross = Number(row.gross_cents) || 1; return <li key={row.id} className={`rp-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
           <div className="rp-card-top"><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{store?.name ?? "Loja"}</Link><time dateTime={row.created_at}>há {stuckHours(row.created_at)} h</time></div>
           <strong className="rp-amount">{formatCents(Number(row.amount_cents))}</strong>
           <span className="rp-split" role="img" aria-label={`Venda ${formatCents(Number(row.gross_cents))}: loja ${formatCents(Number(row.amount_cents))}, comissão ${formatCents(Number(row.commission_cents))}`}><i style={{ width: `${Number(row.amount_cents) / gross * 100}%` }} /><b style={{ width: `${Number(row.commission_cents) / gross * 100}%` }} /></span>
@@ -136,7 +140,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             </form>
           </ModalAction>}
         </li>; })}</ul>
-        {advances.length > 6 && <p className="ob-ghost">E mais {advances.length - 6} antecipação(ões) na fila de aprovação, da mais antiga para a mais nova.</p>}
+        <ListPagination page={advancePage} count={advances.length} pageSize={ADVANCE_PAGE} href={(n) => `${hrefFor({ aprovar: n > 1 ? String(n) : "" })}#a-aprovar`} label="Páginas das antecipações a aprovar" />
       </div>
       {columns.map((column) => <div key={column.status} className={`rp-col${column.status === "failed" && count("failed") ? " is-hot" : ""}`}>
         <header><strong>{column.title}</strong><span>{summaryError ? "—" : `${count(column.status)} · ${amount(column.status)}`}</span></header>

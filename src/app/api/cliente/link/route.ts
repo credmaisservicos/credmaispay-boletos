@@ -33,7 +33,9 @@ export async function POST(request: Request) {
     const originLimit = await checkCustomerRequestOrigin(admin, request, "verify");
     if (originLimit !== "ok") return NextResponse.json({ error: originLimit }, { status: originLimit === "too_many" ? 429 : 503 });
     const token = newSessionToken();
-    const { data } = await admin.rpc("verify_customer_login_link", { p_link_hash: sha256(body.token), p_token_hash: sha256(token), p_user_agent: request.headers.get("user-agent") ?? "" });
+    const { data, error: verifyError } = await admin.rpc("verify_customer_login_link", { p_link_hash: sha256(body.token), p_token_hash: sha256(token), p_user_agent: request.headers.get("user-agent") ?? "" });
+    // A database failure is not an invalid link: the link was not consumed and the page may try again.
+    if (verifyError) return NextResponse.json({ error: "unavailable" }, { status: 503 });
     if (data !== "ok") return NextResponse.json({ error: data ?? "invalid" }, { status: 401 });
     return finishCustomerLogin(admin, token, body.remember === true);
   }

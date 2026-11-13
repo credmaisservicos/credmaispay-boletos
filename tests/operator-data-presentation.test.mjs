@@ -15,6 +15,7 @@ function load(path, overrides = {}) {
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
     if (name === "next/link") return { __esModule: true, default: "Link" };
+    if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
     throw Error(`Unexpected import ${name}`);

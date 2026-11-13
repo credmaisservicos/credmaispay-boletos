@@ -47,10 +47,9 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
     if (runsAsInstalledApp()) { setMode("hidden"); setHelp(false); return; }
     if (mode === "ios") { setHelp(true); return; }
     if (!prompt) return;
-    await prompt.prompt();
-    const choice = await prompt.userChoice;
-    if (choice.outcome === "accepted") setMode("hidden");
-    setPrompt(null);
+    // The event works once: dismissed or not, the invite hides until the browser fires a new beforeinstallprompt.
+    setPrompt(null); setMode("hidden");
+    await prompt.prompt().catch(() => undefined);
   };
 
   return <>

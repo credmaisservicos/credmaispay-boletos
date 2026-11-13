@@ -4,16 +4,18 @@ import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body"
 
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 
-const back = (query: string) => new Response(null, { status: 303, headers: { Location: `/cliente/atendimento?${query}` } });
-
 /**
  * Customer opens a service request (session checked by the database). A payment proof ("comprovante") can carry
  * its file in the same form: it is attached to the new request right away (a route, not a Server Action, so photos
  * up to 10 MB fit).
  */
 export async function POST(request: Request) {
+  // With `Accept: application/json` (the form's background post) the target comes back as JSON, so the page keeps the typed data on an error.
+  const wantsJson = request.headers.get("accept")?.includes("application/json") ?? false;
+  const to = (location: string) => wantsJson ? Response.json({ location }) : new Response(null, { status: 303, headers: { Location: location } });
+  const back = (query: string) => to(`/cliente/atendimento?${query}`);
   const token = await customerToken();
-  if (!token) return new Response(null, { status: 303, headers: { Location: "/cliente" } });
+  if (!token) return to("/cliente");
   let form: FormData;
   try { form = await readBoundedFormData(request, MAX_REQUEST_BYTES); }
   catch (error) {

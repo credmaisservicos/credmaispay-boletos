@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { listReturnQuery } from "@/lib/operator/list-return";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { fillReply } from "@/lib/operator/service-rules.mjs";
+import { BULK_REPLY_LIMIT } from "@/lib/operator/bulk-reply";
 
 type OperatorContext = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
 
@@ -61,10 +62,11 @@ export async function updateCustomerRequest(formData: FormData) {
 export async function answerSelectedRequests(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  const ids = [...new Set(formData.getAll("ids").map(String))].filter((id) => UUID.test(id)).slice(0, 20);
+  const ids = [...new Set(formData.getAll("ids").map(String))].filter((id) => UUID.test(id));
   const template = z.uuid().safeParse(formData.get("template"));
   const back = listReturnQuery(formData);
   const fail = `/operador/atendimentos?erro=lote${back ? `&${back}` : ""}`;
+  if (ids.length > BULK_REPLY_LIMIT) redirect(`/operador/atendimentos?erro=lote_limite${back ? `&${back}` : ""}`);
   if (!ids.length || !template.success) redirect(fail);
   const [{ data: reply }, { data: rows }] = await Promise.all([
     context.client.from("reply_templates").select("body").eq("id", template.data).maybeSingle(),
@@ -74,11 +76,13 @@ export async function answerSelectedRequests(formData: FormData) {
   const { data: stores } = storeIds.length ? await context.client.from("stores").select("id, name").in("id", storeIds) : { data: [] };
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name]));
   if (!reply || !rows?.length) redirect(fail);
-  let done = 0, failed = 0;
+  let done = 0, failed = 0, unnotified = 0;
   for (const row of rows) {
     const text = fillReply(reply.body, { nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined })?.trim().slice(0, 2000);
-    if (text && text.length >= 2 && await answerOne(context, row.id, text, false)) done++; else failed++;
+    const sent = text && text.length >= 2 ? await answerOne(context, row.id, text, false) : null;
+    // The answer is saved (and visible in the app) whenever answerOne returns; WhatsApp/e-mail are counted apart.
+    if (!sent) failed++; else { done++; if (!sent.whatsapp && !sent.email) unnotified++; }
   }
   revalidatePath("/operador/atendimentos");
-  redirect(`/operador/atendimentos?lote=${done}&falhas=${failed}${back ? `&${back}` : ""}`);
+  redirect(`/operador/atendimentos?lote=${done}&falhas=${failed}&sem_aviso=${unnotified}${back ? `&${back}` : ""}`);
 }

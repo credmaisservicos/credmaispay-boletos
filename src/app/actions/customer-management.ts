@@ -26,12 +26,14 @@ const schema = z.object({
   address_complement: z.string().max(100).nullable(), neighborhood: z.string().max(100).nullable(), city: z.string().max(100).nullable(),
   state: z.string().regex(/^[A-Z]{2}$/).nullable(), occupation: z.string().max(120).nullable(), monthly_income_cents: z.number().int().min(0).max(99_999_999_999).nullable(),
 });
-export type CustomerRegistrationState = { error?: string };
+/** `values` hands the typed fields back on an error: React resets the uncontrolled form once the action resolves. */
+export type CustomerRegistrationState = { error?: string; values?: Record<string, string> };
 export async function saveCustomerRegistration(_previous: CustomerRegistrationState, data: FormData): Promise<CustomerRegistrationState> {
   const { client, membership } = await access();
+  const values = Object.fromEntries([...data].filter(([key, value]) => !key.startsWith("$") && key !== "id" && key !== "store_id" && typeof value === "string")) as Record<string, string>;
   const id = field(data, "id"), operator = membership.role === "operator";
   const storeId = operator ? field(data, "store_id") : membership.store_id!;
-  if ((id && !z.uuid().safeParse(id).success) || !z.uuid().safeParse(storeId).success || (operator && !id)) return { error: "Cadastro inválido. Abra a ficha novamente." };
+  if ((id && !z.uuid().safeParse(id).success) || !z.uuid().safeParse(storeId).success || (operator && !id)) return { error: "Cadastro inválido. Abra a ficha novamente.", values };
   const optional = (key: string) => field(data, key) || null;
   const parsed = schema.safeParse({
     full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email: field(data, "email"),
@@ -39,9 +41,9 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
     address_line: optional("address_line"), address_number: optional("address_number"), address_complement: optional("address_complement"), neighborhood: optional("neighborhood"),
     city: optional("city"), state: optional("state")?.toUpperCase() ?? null, occupation: optional("occupation"), monthly_income_cents: optional("monthly_income") ? parseMoneyCents(field(data,"monthly_income")) : null,
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais." };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais.", values };
   const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
-  if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente." };
+  if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente.", values };
   revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes");
   revalidatePath(`/loja/clientes/${savedId}`); revalidatePath("/operador/cpf/r/[ref]", "page");
   redirect(operator ? `${cpfHref(parsed.data.cpf)}?cadastro=1` : `/loja/clientes/${savedId}?cadastro=1`);

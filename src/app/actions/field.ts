@@ -15,10 +15,12 @@ const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
   return typeof item === "string" ? item.trim() : "";
 };
+/** Optional money field: "" when empty or zero, cents as text when valid, null when something invalid was typed. */
 const cents = (value: string) => {
   if (!value) return "";
   const parsed = parseMoneyCents(value);
-  return Number.isFinite(parsed) && parsed > 0 ? String(parsed) : "";
+  if (!Number.isFinite(parsed)) return null;
+  return parsed > 0 ? String(parsed) : "";
 };
 /** "5" or "2,5" (percent) to basis points; NaN when invalid. */
 const percentBps = (value: string) => {
@@ -55,6 +57,9 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   });
   if (!parsed.success) return { error: String(parsed.error.issues[0]?.path[0] ?? "dados"), values };
   if (field(formData, "consent") !== "yes") return { error: "consent", values };
+  const income = cents(field(formData, "monthly_income")), amount = cents(field(formData, "amount"));
+  if (income === null) return { error: "monthly_income", values };
+  if (amount === null) return { error: "amount", values };
   const data = parsed.data;
   const token = randomBytes(32).toString("base64url");
   let result: unknown;
@@ -68,8 +73,8 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
         address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
         neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
         state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
-        occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: cents(field(formData, "monthly_income")),
-        product: field(formData, "product").slice(0, 200), amount_cents: cents(field(formData, "amount")),
+        occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: income,
+        product: field(formData, "product").slice(0, 200), amount_cents: amount,
       },
     });
     if (response.error) return { error: "envio", values };

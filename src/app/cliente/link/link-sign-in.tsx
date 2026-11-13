@@ -8,6 +8,11 @@ const ERRORS: Record<string, string> = {
   used: "Este link já foi usado. Peça um novo na tela de entrada.", expired: "O link expirou (vale 10 minutos). Peça um novo.",
   invalid: "Link inválido. Peça um novo na tela de entrada.",
 };
+/** Temporary failures: the link was not consumed, so the token stays in memory and the button stays. */
+const RETRY: Record<string, string> = {
+  too_many: "Muitas tentativas. Aguarde alguns minutos e toque em Entrar de novo; o link continua valendo.",
+  unavailable: "O serviço está instável. Toque em Entrar de novo em instantes; o link continua valendo.",
+};
 
 /**
  * Reads the one-time token from the URL fragment (then removes it from the address bar) and signs in on a tap,
@@ -30,13 +35,20 @@ export function LinkSignIn() {
     if (!token || busy) return;
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
+    let status = 0;
     try {
       const response = await fetch("/api/cliente/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, remember }) });
+      status = response.status;
       data = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
-    if (!data.ok) { setBusy(false); setToken(null); setMessage(ERRORS[data.error ?? ""] ?? ERRORS.invalid); return; }
+    if (!data.ok) {
+      setBusy(false);
+      if ((data.error && ERRORS[data.error]) || status === 401) { setToken(null); setMessage(ERRORS[data.error ?? ""] ?? ERRORS.invalid); return; }
+      setMessage(RETRY[data.error ?? ""] ?? RETRY.unavailable);
+      return;
+    }
     router.replace("/cliente/inicio");
     router.refresh();
   }

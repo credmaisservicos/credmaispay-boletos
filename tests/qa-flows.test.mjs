@@ -25,6 +25,7 @@ function load(path, overrides = {}) {
     if (name === "@/lib/billing/payment-terms") return terms;
     if (name === "@/lib/ui/money") return { parseMoneyCents };
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
+    if (name === "@/lib/store/wanted-product") return load("../src/lib/store/wanted-product.ts");
     if (name === "next/navigation") return { redirect(path) { throw Object.assign(new Error(`REDIRECT ${path}`), { path }); }, notFound() { throw new Error("NOT_FOUND"); } };
     if (name === "@/lib/ui/labels") return { formatCents: String, formatDateTime: String };
     throw new Error(`Unexpected import: ${name}`);

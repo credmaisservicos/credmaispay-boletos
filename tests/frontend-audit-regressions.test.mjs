@@ -1,0 +1,386 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import ts from "typescript";
+
+// Real modules (TypeScript/TSX transpiled on the fly), with React hooks, router, network and server calls faked.
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL("../", import.meta.url));
+const cache = new Map();
+function resolveSource(name) {
+  const base = root + "src/" + name.slice(2);
+  return [base, base + ".ts", base + ".tsx", base + ".mjs"].find((path) => /\.(ts|tsx|mjs)$/.test(path) && existsSync(path));
+}
+function loadModule(path, overrides = {}, globals = {}) {
+  const code = ts.transpileModule(readFileSync(path, "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const module = { exports: {} };
+  const load = (name) => {
+    if (Object.hasOwn(overrides, name)) return overrides[name];
+    if (name.endsWith(".css") || name === "server-only") return {};
+    if (name.startsWith("@/")) {
+      const file = resolveSource(name);
+      if (!file) throw new Error(`unresolved ${name}`);
+      if (file.endsWith(".mjs")) return require(file);
+      if (!cache.has(file)) cache.set(file, loadModule(file, {}, globals));
+      return cache.get(file);
+    }
+    return require(name);
+  };
+  new Function("require", "module", "exports", ...Object.keys(globals), code)(load, module, module.exports, ...Object.values(globals));
+  return module.exports;
+}
+const src = (file) => root + "src/" + file;
+
+// Minimal hooks: state survives between renders of the same component.
+function mount(file, name, props, overrides = {}, globals = {}) {
+  let cursor = 0;
+  const values = [], effects = [];
+  const react = {
+    useState(initial) { const i = cursor++; if (!(i in values)) values[i] = typeof initial === "function" ? initial() : initial; return [values[i], (next) => { values[i] = typeof next === "function" ? next(values[i]) : next; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in values)) values[i] = { current: initial }; return values[i]; },
+    useEffect(fn) { const i = cursor++; if (!effects[i]) { effects[i] = true; fn(); } },
+    useCallback(fn) { cursor++; return fn; }, useId() { cursor++; return "id"; },
+  };
+  const jsx = (type, p) => ({ type, props: p });
+  const exports = loadModule(src(file), { react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "lucide-react": {}, "next/image": { default: () => null }, ...overrides }, globals);
+  const walk = (node) => !node || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children)];
+  const text = (node) => node == null || typeof node === "boolean" ? "" : typeof node !== "object" ? String(node) : Array.isArray(node) ? node.map(text).join("") : text(node.props?.children);
+  let tree;
+  const render = () => { cursor = 0; tree = exports[name](props); return walk(tree); };
+  return { render, text: () => text(tree), values, buttons: () => render().filter((node) => node.type === "button"), label: (node) => text(node) };
+}
+const fakeWindow = () => {
+  const target = new EventTarget();
+  target.location = new URL("https://example.invalid/loja/clientes");
+  target.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  return target;
+};
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const CPF = "11144477735";
+const CNPJ = "12.ABC.345/01DE-35";
+
+// 1 — checklist of the phone upload follows the proposal rules
+test("phone checklist: three statements and a separate proof of income are required", async () => {
+  const { phoneChecklist } = await import("../src/lib/uploads/phone-checklist.ts");
+  const incomplete = phoneChecklist(new Set(["identity", "address", "bank_statement_1"]));
+  assert.deepEqual(incomplete.map((item) => item.done), [true, true, false, false]);
+  assert.equal(incomplete[2].detail, "1 de 3");
+  assert.ok(phoneChecklist(new Set(["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3"])).some((item) => !item.done));
+  assert.ok(phoneChecklist(new Set(["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip"])).every((item) => item.done));
+});
+
+// 11 — the file inputs are real focusable controls (no `hidden` attribute)
+test("phone upload pickers keep a focusable file input", () => {
+  const source = readFileSync(src("app/enviar/[token]/phone-uploader.tsx"), "utf8");
+  const input = source.match(/<input type="file"[^>]*>/)?.[0] ?? "";
+  assert.ok(input && !/\bhidden\b/.test(input), "file input must not be hidden");
+  assert.match(source, /className="button-secondary file-pick"/);
+  assert.match(readFileSync(src("app/globals.css"), "utf8"), /\.file-pick:focus-within \{ outline/);
+});
+
+// 3 — next file walks A, B, C even when opening a file reorders the queue
+test("analysis queue goes A-B-C and never loops back early", async () => {
+  const { nextAnalysis, parseSeen } = await import("../src/lib/operator/analysis-next.ts");
+  const id = (letter) => letter.repeat(8) + "-0000-4000-8000-000000000000";
+  const [A, B, C] = [id("a"), id("b"), id("c")];
+  let ordered = [{ id: A }, { id: B }, { id: C }];
+  const first = nextAnalysis(ordered, A, undefined, []);
+  assert.equal(first.id, B);
+  ordered = [{ id: B }, { id: A }, { id: C }]; // opening B put it first in the queue
+  const second = nextAnalysis(ordered, B, undefined, parseSeen(first.seen.join(",")));
+  assert.equal(second.id, C);
+  assert.equal(nextAnalysis(ordered, C, undefined, second.seen).id, null);
+  assert.equal(nextAnalysis(ordered, A, B, []).id, C, "the file just decided is skipped");
+  assert.deepEqual(parseSeen(`${A},not-an-id,${B}`), [A, B]);
+});
+
+// 4 — every advance is reachable by pages
+test("advance cards paginate so the seventh stays reachable", async () => {
+  const { pageSlice } = await import("../src/lib/operator/page-slice.ts");
+  const rows = Array.from({ length: 7 }, (_, index) => index + 1);
+  assert.deepEqual(pageSlice(rows, undefined, 6).rows, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(pageSlice(rows, "2", 6), { page: 2, rows: [7] });
+  assert.equal(pageSlice(rows, "99", 6).page, 2);
+  assert.equal(pageSlice(rows, "abc", 6).page, 1);
+  assert.equal(pageSlice([], "3", 6).page, 1);
+});
+
+// 12 — a product outside the capped list is read on its own, same store and active rules
+test("a wanted product beyond the list is fetched with store and active filters", async () => {
+  const { withWantedProduct } = await import("../src/lib/store/wanted-product.ts");
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const calls = [];
+  const client = (result) => ({ from: (table) => { const call = { table, filters: [] }; calls.push(call); const chain = { select() { return chain; }, eq(column, value) { call.filters.push([column, value]); return chain; }, maybeSingle: async () => result }; return chain; } });
+  const listed = [{ id: uuid(1) }];
+  const found = await withWantedProduct(client({ data: { id: uuid(201) }, error: null }), "store-1", "id", listed, uuid(201));
+  assert.deepEqual(found.rows.map((row) => row.id), [uuid(1), uuid(201)]);
+  assert.deepEqual(calls[0].filters, [["id", uuid(201)], ["store_id", "store-1"], ["active", true]]);
+  calls.length = 0;
+  assert.equal((await withWantedProduct(client({ data: null, error: null }), "store-1", "id", listed, uuid(202))).rows.length, 1, "other store or inactive stays out");
+  assert.equal((await withWantedProduct(client({ data: null, error: { code: "x" } }), "store-1", "id", listed, uuid(203))).failed, true);
+  calls.length = 0;
+  await withWantedProduct(client({ data: null, error: null }), "store-1", "id", listed, uuid(1));
+  await withWantedProduct(client({ data: null, error: null }), "store-1", "id", listed, "not-a-uuid");
+  assert.equal(calls.length, 0, "nothing is read when the product is listed or the id is malformed");
+});
+
+// 5 — documents never reach the URL as readable text
+test("search terms: documents are sealed, never plain, unless the read-only demo", async () => {
+  const { termForUrl } = loadModule(src("lib/ui/search-seal.ts"));
+  let sealed = 0;
+  const ok = async () => { sealed++; return "sealed"; };
+  const broken = async () => { throw new Error("network"); };
+  assert.deepEqual(await termForUrl(CPF, ok, ""), { ref: "sealed" });
+  assert.deepEqual(await termForUrl("12.345.678/0001-95", ok, ""), { ref: "sealed" });
+  assert.deepEqual(await termForUrl(CNPJ, ok, ""), { ref: "sealed" }, "alphanumeric CNPJ is sealed too");
+  for (const term of [CPF, "529.982.247-25", CNPJ]) assert.deepEqual(await termForUrl(term, broken, ""), { failed: true });
+  assert.deepEqual(await termForUrl(CPF, broken, "cmp_preview_browser=1"), { text: CPF }, "fictitious demo keeps the plain term");
+  sealed = 0;
+  assert.deepEqual(await termForUrl("Joana Silva", ok, ""), { text: "Joana Silva" });
+  assert.deepEqual(await termForUrl("CMP-2026-0001", ok, ""), { text: "CMP-2026-0001" });
+  assert.equal(sealed, 0, "names and protocols are not sealed");
+});
+
+async function live(value, seal) {
+  let timer, url;
+  const win = fakeWindow();
+  win.setTimeout = (fn) => (timer = fn, 1); win.clearTimeout = () => {};
+  const view = mount("app/loja/clientes/live-search.tsx", "LiveSearchInput", {}, { "next/navigation": { useRouter: () => ({ replace: (target) => { url = target; } }) }, "@/app/actions/search": { sealSearchTerm: seal } }, { window: win, document: { cookie: "" } });
+  view.render().find((node) => node.type === "input").props.onChange({ currentTarget: { value } });
+  await timer();
+  return { url, view };
+}
+test("live search: a failed seal keeps the page and shows an error; names still search", async () => {
+  for (const value of [CPF, CNPJ]) {
+    const { url, view } = await live(value, async () => { throw new Error("network"); });
+    assert.equal(url, undefined, "the URL is not touched");
+    view.render();
+    assert.match(view.text(), /Não foi possível proteger/);
+  }
+  assert.match((await live(CNPJ, async () => "sealed-ref")).url, /ref=sealed-ref/);
+  assert.match((await live("Joana", async () => assert.fail("not a document"))).url, /q=Joana/);
+});
+test("command palette: a failed seal keeps the dialog open and never puts the document in the URL", async () => {
+  let url, closed = false;
+  const win = fakeWindow();
+  const view = mount("components/shell/command-palette.tsx", "CommandPalette", { entries: [] }, { "next/navigation": { useRouter: () => ({ push: (target) => { url = target; } }) }, "@/app/actions/search": { sealSearchTerm: async () => { throw new Error("network"); } } }, { window: win, document: { getElementById: () => null, cookie: "" } });
+  view.render().find((node) => node.type === "input").props.onChange({ target: { value: CPF } });
+  view.render().find((node) => node.type === "li").props.onClick();
+  await flush();
+  assert.equal(url, undefined);
+  view.render();
+  assert.match(view.text(), /Não foi possível proteger/);
+  assert.equal(closed, false);
+});
+
+// 6 — registration errors hand the typed values back
+test("customer registration returns the typed values on error", async () => {
+  const calls = [];
+  const client = { rpc: async (name) => { calls.push(name); return { data: null, error: { code: "23505" } }; } };
+  const actions = loadModule(src("app/actions/customer-management.ts"), {
+    "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_admin", store_id: "00000000-0000-4000-8000-000000000001" } }) },
+    "@/lib/store/permissions": { storeCan: () => true }, "@/lib/operator/permissions": { operatorCan: () => true },
+  });
+  const form = (values) => { const data = new FormData(); for (const [key, value] of Object.entries(values)) data.set(key, value); return data; };
+  const typed = { full_name: "Maria Souza", cpf: "529.982.247-25", phone: "(11) 91234-5678", email: "maria@exemplo.com.br", address_line: "Rua A", monthly_income: "2.500,00" };
+  const duplicated = await actions.saveCustomerRegistration({}, form(typed));
+  assert.equal(duplicated.error, "Este CPF já está cadastrado nesta loja.");
+  assert.equal(duplicated.values.address_line, "Rua A");
+  assert.equal(duplicated.values.monthly_income, "2.500,00");
+  const invalid = await actions.saveCustomerRegistration({}, form({ ...typed, cpf: "111.111.111-11" }));
+  assert.equal(invalid.error, "Informe um CPF válido.");
+  assert.equal(invalid.values.full_name, "Maria Souza");
+  assert.equal(calls.length, 1, "the invalid CPF never reaches the database");
+  assert.match(readFileSync(src("components/customer-registration-form.tsx"), "utf8"), /defaultValue=\{state\.values\?\.\[name\]/);
+});
+
+// 7 — a temporary failure keeps the valid login link
+async function linkPage(responses) {
+  let timer;
+  const win = fakeWindow();
+  win.location = { hash: "#" + "A".repeat(43), pathname: "/cliente/link" }; win.history = { replaceState() {} };
+  win.setTimeout = (fn) => (timer = fn, 1); win.clearTimeout = () => {};
+  const sent = [];
+  let replaced;
+  const view = mount("app/cliente/link/link-sign-in.tsx", "LinkSignIn", {}, { "next/navigation": { useRouter: () => ({ replace: (target) => { replaced = target; }, refresh() {} }) } },
+    { window: win, fetch: async (_url, options) => { sent.push(JSON.parse(options.body).token); const next = responses.shift(); return Response.json(next.body, { status: next.status }); } });
+  view.render(); timer();
+  return { view, sent, replaced: () => replaced };
+}
+test("login link: 503 and 429 keep the token and the button; the same token then signs in", async () => {
+  for (const [status, error, pattern] of [[503, "unavailable", /instável/], [429, "too_many", /Muitas tentativas/]]) {
+    const page = await linkPage([{ status, body: { error } }, { status: 200, body: { ok: true } }]);
+    await page.view.buttons()[0].props.onClick();
+    page.view.render();
+    assert.match(page.view.text(), pattern);
+    assert.equal(page.view.buttons().length, 1, "the retry button stays");
+    await page.view.buttons()[0].props.onClick();
+    assert.equal(page.sent[0], page.sent[1]);
+    assert.equal(page.replaced(), "/cliente/inicio");
+  }
+});
+test("login link: used, expired or invalid links end the attempt", async () => {
+  for (const error of ["used", "expired", "invalid"]) {
+    const page = await linkPage([{ status: 401, body: { error } }]);
+    await page.view.buttons()[0].props.onClick();
+    page.view.render();
+    assert.equal(page.view.buttons().length, 0);
+  }
+});
+
+// 8 — switching channel is blocked while a code is being sent or checked
+test("two-step login: method buttons are disabled while busy and the challenge stays with its method", async () => {
+  let finish;
+  const challenge = new Promise((resolve) => { finish = resolve; });
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: () => challenge }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  const pending = view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
+  const email = view.buttons().find((node) => view.label(node) === "E-mail");
+  assert.equal(email.props.disabled, true);
+  email.props.onClick();
+  finish("challenge-whatsapp");
+  await pending;
+  view.render();
+  assert.equal(view.values[0], "whatsapp", "the method did not change under the pending send");
+  assert.equal(view.values[1], "challenge-whatsapp");
+  assert.ok(view.text().includes("enviado pelo WhatsApp"));
+});
+test("two-step login: a thrown send failure does not leave the form busy", async () => {
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: async () => { throw new Error("network"); } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  await view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
+  view.render();
+  assert.match(view.text(), /Não foi possível enviar/);
+  assert.notEqual(view.buttons().find((node) => view.label(node) === "E-mail").props.disabled, true);
+});
+
+// 9 — service request route answers JSON so the form keeps its data
+test("customer request route returns the target as JSON for the background post", async () => {
+  class BodyTooLargeError extends Error {}
+  const route = (rpc) => loadModule(src("app/api/cliente/pedido/route.ts"), {
+    "@/lib/customer/session": { customerToken: async () => "token", customerRpc: rpc },
+    "@/lib/customer/attachment": { attachCustomerFile: async () => "1" },
+    "@/lib/http/bounded-body": { BodyTooLargeError, readBoundedFormData: async (request) => request.formData() },
+  });
+  const post = (handler, headers = {}) => { const body = new FormData(); body.set("kind", "duvida"); body.set("message", "Preciso de ajuda"); return handler.POST(new Request("https://example.invalid/api/cliente/pedido", { method: "POST", body, headers })); };
+  const limited = route(async () => "too_many");
+  const json = await post(limited, { accept: "application/json" });
+  assert.equal(json.status, 200);
+  assert.match((await json.json()).location, /erro=too_many/);
+  const redirect = await post(limited);
+  assert.equal(redirect.status, 303);
+  assert.match(redirect.headers.get("location"), /erro=too_many/);
+  assert.match((await (await post(route(async () => "00000000-0000-4000-8000-000000000009"), { accept: "application/json" })).json()).location, /enviado=1/);
+});
+test("new request form checks the file size and keeps the form after an error", () => {
+  const source = readFileSync(src("app/cliente/(app)/atendimento/new-request-form.tsx"), "utf8");
+  assert.match(source, /file\.size > MAX_REQUEST_FILE_BYTES/);
+  assert.match(source, /setBusy\(false\); return; \}/, "an error returns without resetting the form");
+  assert.doesNotMatch(source, /form\.reset|\.reset\(\)/);
+  assert.match(readFileSync(src("app/cliente/(app)/atendimento/page.tsx"), "utf8"), /<NewRequestForm/);
+});
+
+// 10 — installation prompt
+test("dismissing the install prompt hides the invite until a new event", async () => {
+  const win = fakeWindow();
+  win.setTimeout = setTimeout; win.clearTimeout = clearTimeout;
+  let prompts = 0;
+  const view = mount("app/cliente/install-app.tsx", "InstallApp", { variant: "compact" }, {}, { window: win, document: { referrer: "" }, navigator: { userAgent: "Chrome", platform: "Win32", maxTouchPoints: 0 }, location: { pathname: "/cliente" } });
+  view.render();
+  const event = () => { const item = new Event("beforeinstallprompt", { cancelable: true }); item.prompt = async () => { prompts++; }; item.userChoice = Promise.resolve({ outcome: "dismissed" }); return item; };
+  win.dispatchEvent(event());
+  await view.buttons()[0].props.onClick();
+  assert.equal(view.buttons().length, 0, "no dead button after dismissing");
+  win.dispatchEvent(event());
+  assert.equal(view.buttons().length, 1, "a new event restores the invite");
+  await view.buttons()[0].props.onClick();
+  assert.equal(prompts, 2);
+});
+
+// 13/14 — bulk answers
+function requestActions({ sent = { whatsapp: true, email: false }, answered = true } = {}) {
+  const calls = [];
+  const rows = (ids) => ids.map((id) => ({ id, customer_name: "Ana Souza", store_id: null }));
+  const client = {
+    rpc: async (name, args) => { calls.push([name, args]); return { data: answered ? { name: "Ana Souza", phone: null, email: null } : null, error: null }; },
+    from: (table) => {
+      let ids = [];
+      const chain = { select: () => chain, in: (_column, list) => { ids = list; return chain; }, eq: () => chain, maybeSingle: async () => ({ data: { body: "Olá, {nome}!" } }), then: (resolve) => resolve({ data: table === "customer_requests" ? rows(ids) : [] }) };
+      return chain;
+    },
+  };
+  const actions = loadModule(src("app/actions/customer-requests.ts"), {
+    "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, user: { id: "operator" }, membership: { active: true, role: "operator" } }) },
+    "@/lib/messages/welcome": { sendCustomerMessage: async () => sent },
+  });
+  return { actions, calls };
+}
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const bulk = (count) => { const data = new FormData(); data.set("template", uuid(999)); for (let n = 1; n <= count; n++) data.append("ids", uuid(n)); return data; };
+const target = async (promise) => { try { await promise; } catch (error) { return error.message; } };
+test("bulk reply: 21 requests are refused before anything is saved; 20 go through", async () => {
+  const over = requestActions();
+  assert.match(await target(over.actions.answerSelectedRequests(bulk(21))), /erro=lote_limite/);
+  assert.equal(over.calls.length, 0, "no partial batch");
+  const exact = requestActions();
+  assert.match(await target(exact.actions.answerSelectedRequests(bulk(20))), /lote=20&falhas=0/);
+  assert.equal(exact.calls.length, 20);
+});
+test("bulk reply: saved answers and external notices are counted apart", async () => {
+  assert.match(await target(requestActions({ sent: { whatsapp: false, email: false } }).actions.answerSelectedRequests(bulk(2))), /lote=2&falhas=0&sem_aviso=2/);
+  assert.match(await target(requestActions({ sent: { whatsapp: true, email: false } }).actions.answerSelectedRequests(bulk(2))), /lote=2&falhas=0&sem_aviso=0/);
+  assert.match(await target(requestActions({ answered: false }).actions.answerSelectedRequests(bulk(2))), /lote=0&falhas=2&sem_aviso=0/);
+});
+
+// 15 — honest message
+test("proposal form does not promise that a reload recovers typed data", () => {
+  const source = readFileSync(src("components/application-form.tsx"), "utf8");
+  assert.doesNotMatch(source, /recarregue a página \(os dados digitados ficam salvos\)/);
+  assert.match(source, /os dados e os arquivos continuam na tela/);
+});
+
+// 2 — variation price
+test("changing the variation always applies its price or the product price", () => {
+  const source = readFileSync(src("components/application-form.tsx"), "utf8");
+  assert.match(source, /if \(product\) setSaleAmount\(\(\(variant\?\.price_cents \?\? product\.price_cents\) \/ 100\)\.toFixed\(2\)\);/);
+});
+
+// 16 — invalid money in the street form
+function fieldActions() {
+  const calls = [];
+  const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: { id: uuid(5), store_name: "Loja" }, error: null }; } };
+  const actions = loadModule(src("app/actions/field.ts"), {
+    "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "field_agent" } }) },
+    "@/lib/auth/invite": {}, "@/lib/messages/welcome": { sendCustomerMessage: async () => ({}) }, "@/lib/operator/permissions": {}, "@/lib/supabase/admin": {},
+  });
+  return { actions, calls };
+}
+const fieldForm = (extra) => { const data = new FormData(); for (const [key, value] of Object.entries({ store: "loja-teste", full_name: "Joana Silva QA", cpf: "529.982.247-25", phone: "(11) 91234-5678", consent: "yes", ...extra })) data.set(key, value); return data; };
+test("street form: invalid money comes back as an error with the typed values", async () => {
+  for (const [field, value] of [["monthly_income", "abc"], ["monthly_income", "-5"], ["amount", "1.200,000"]]) {
+    const { actions, calls } = fieldActions();
+    const state = await actions.submitFieldForm({}, fieldForm({ [field]: value }));
+    assert.equal(state.error, field);
+    assert.equal(state.values[field], value);
+    assert.equal(calls.length, 0, "nothing is sent");
+  }
+});
+test("street form: valid and empty money still go through", async () => {
+  const { actions, calls } = fieldActions();
+  assert.match(await target(actions.submitFieldForm({}, fieldForm({ monthly_income: "", amount: "1.200,00" }))), /\/rua\/nova\?ok=Joana/);
+  assert.equal(calls[0][1].p_data.amount_cents, "120000");
+  assert.equal(calls[0][1].p_data.monthly_income_cents, "");
+});
+
+// 17 — confirmed in Next 16 (preview, Edge): the uncontrolled reply box and selects of request A followed the click to B
+test("each request detail is its own instance and a typed reply asks before being dropped", () => {
+  const page = readFileSync(src("app/operador/atendimentos/page.tsx"), "utf8");
+  assert.match(page, /const detail = \(row: CustomerRequestRow\) => <section key=\{row\.id\} id="detalhe"/);
+  assert.match(page, /<ReplyDraftGuard \/>/);
+  const guard = readFileSync(src("components/operator/reply-draft-guard.tsx"), "utf8");
+  assert.match(guard, /textarea\[name=response\]/);
+  assert.match(guard, /window\.confirm\(/);
+});

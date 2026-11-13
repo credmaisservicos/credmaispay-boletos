@@ -27,6 +27,7 @@ import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { nextAnalysis, parseSeen } from "@/lib/operator/analysis-next";
 import "./workspace.css";
 
 const clock = () => Date.now();
@@ -36,7 +37,7 @@ const VIEWER_WINDOW_MS = 3 * 60_000;
 const DOCUMENT_GROUP: Record<string, string> = { identity: "identity", address: "address", bank_statement: "bank_statement", payslip: "income", other_income: "income" };
 
 /** Analysis mode: facts on the left, the document large in the center, the human decision on the right; "next" goes down the queue. */
-export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string; limite?: string; erro?: string; restricao?: string }> }) {
+export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string; limite?: string; seen?: string; erro?: string; restricao?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const raw = client as unknown as SupabaseClient;
   const params = await searchParams;
@@ -57,8 +58,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     .sort((a, b) => rank(a) - rank(b) || String(a.submitted_at).localeCompare(String(b.submitted_at)));
   const requested = params.id && /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : null;
   const currentId = requested ?? ordered.find((row) => row.id !== params.feito)?.id ?? null;
-  const nextId = ordered.find((row) => row.id !== currentId && row.id !== params.feito)?.id ?? null;
-  const nextHref = nextId ? `/operador/analise?id=${nextId}&${queueContext}` : null;
+  const next = nextAnalysis(ordered, currentId, params.feito, parseSeen(params.seen));
+  const nextHref = next.id ? `/operador/analise?id=${next.id}&seen=${next.seen.join(",")}&${queueContext}` : null;
 
   if (!currentId) {
     const [{ data: stats }, { count: waitingStore }, { count: openRestricted }, { data: recentDecisions }] = await Promise.all([
