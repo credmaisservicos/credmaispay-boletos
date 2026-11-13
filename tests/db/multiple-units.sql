@@ -223,17 +223,6 @@ do $$begin
   if (select private.current_store_id()) is distinct from current_setting('qa.mu.new')::uuid or not (select private.is_store_admin()) then raise exception 'owner cannot use the approved unit'; end if;
 end$$;
 reset role;
--- The setup of B (generated above) was created 40 days ago and is past the grace period: B is blocked, A is not.
-update public.store_fees set created_at = now() - interval '40 days' where store_id = current_setting('qa.mu.sb')::uuid and kind = 'setup';
-select set_config('request.headers','{}',true);
-set local role authenticated;
-do $$declare a record; b record; begin
-  select * into a from public.my_units() where store_id=current_setting('qa.mu.sa')::uuid;
-  select * into b from public.my_units() where store_id=current_setting('qa.mu.sb')::uuid;
-  if b.billing<>'blocked' or a.billing='blocked' then raise exception 'block must stay in unit B (a=%, b=%)',a.billing,b.billing; end if;
-end$$;
-reset role;
-
 -- 12. Notifications of a unit also reach the linked owner, once.
 do $$declare v_app uuid:=gen_random_uuid(); begin
   insert into public.applications(id,request_key,store_id,customer_id,proposed_sale_amount_cents,proposed_entry_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on,created_by,consent_at)
@@ -245,6 +234,17 @@ do $$declare v_app uuid:=gen_random_uuid(); begin
   if (select count(*) from public.user_notifications where application_id=v_app and user_id=current_setting('qa.mu.owner')::uuid)<>1 then raise exception 'linked owner did not get exactly one copy'; end if;
   if (select count(*) from public.user_notifications where application_id=v_app and user_id=current_setting('qa.mu.nobody')::uuid)<>1 then raise exception 'native recipient duplicated'; end if;
 end$$;
+
+-- The setup of B (generated above) was created 40 days ago and is past the grace period: B is blocked, A is not.
+update public.store_fees set created_at = now() - interval '40 days' where store_id = current_setting('qa.mu.sb')::uuid and kind = 'setup';
+select set_config('request.headers','{}',true);
+set local role authenticated;
+do $$declare a record; b record; begin
+  select * into a from public.my_units() where store_id=current_setting('qa.mu.sa')::uuid;
+  select * into b from public.my_units() where store_id=current_setting('qa.mu.sb')::uuid;
+  if b.billing<>'blocked' or a.billing='blocked' then raise exception 'block must stay in unit B (a=%, b=%)',a.billing,b.billing; end if;
+end$$;
+reset role;
 
 -- 13. The persistent switch is gone and storage follows the unit in the path, not the header.
 do $$begin
