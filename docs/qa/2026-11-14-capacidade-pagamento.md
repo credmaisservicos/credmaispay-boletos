@@ -28,3 +28,6 @@ Revisão visual dos desktops: loja (45), rua (6) e cliente (6 de 17) por inteiro
 
 ### Quarta rodada: Lembretes, lista da loja no celular e detector de texto colapsado
 Corrigidos: Lembretes do operador (`/operador/tarefas`) mostrava o texto uma letra por linha (a regra de linha de `.ob-list` deu 0 px à coluna do cartão); lista de solicitações da loja no celular quebrava o nome do cliente em 3 linhas ao lado da situação (agora nome, situação, produto e valor em linhas); nota sob o valor nos cartões de lojas do painel gerencial no celular; miniaturas de materiais cortadas. Novo detector (texto espremido em coluna estreita) rodou em 300 combinações de página e tamanho: os demais achados eram células de tabela com quebra intencional ou textos só para leitor de tela.
+
+### Quinta rodada: 320 px e tema escuro no desktop
+Revisão visual de 6 telas a 320 px e 4 telas do tema escuro no desktop (loja, painel gerencial, lembretes, solicitações): o cartão "Meta da loja no mês" estourava a borda a 320 px (corrigido); o tema escuro está coerente. Sem outros defeitos nessas telas.

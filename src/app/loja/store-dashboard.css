@@ -228,3 +228,10 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 .store-shell .bento-next .ob-list > li > div { flex-wrap: wrap; row-gap: 8px; }
 .store-shell .bento-next .ob-list > li > div > .ob-txt { flex: 1 1 110px; min-width: 0; }
 .store-shell .bento-next .bento-next-action { margin-left: auto; flex: none; }
+
+/* Very narrow phones (320 px): the gauge shrinks and the amount wraps inside the card instead of running past its edge. */
+@media (max-width: 380px) {
+  .store-shell .bento-goal { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+  .store-shell .bento-goal-money { font-size: 20px; overflow-wrap: anywhere; }
+  .store-shell .bento-goal small { overflow-wrap: anywhere; }
+}
