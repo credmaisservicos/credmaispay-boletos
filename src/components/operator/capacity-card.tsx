@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Calculator, ScanFace } from "lucide-react";
 import { adjustCapacity } from "@/app/actions/capacity";
-import { analyzeCapacity, CADENCE_TEXT, CAPACITY_POLICY, CAPACITY_POLICY_TEXT, EXPENSE_CATEGORIES, FLAG_TEXT, type Group } from "@/lib/capacity/analyze";
+import { analyzeCapacity, reviewGroups, CADENCE_TEXT, CAPACITY_POLICY, CAPACITY_POLICY_TEXT, EXPENSE_CATEGORIES, FLAG_TEXT, type Group } from "@/lib/capacity/analyze";
 import { loadCapacity } from "@/lib/capacity/load";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime, formatMonth } from "@/lib/ui/labels";
@@ -54,7 +54,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
   const [statusLabel, tone] = STATUS[result.status];
   const message = notice ? NOTICES[notice] ?? null : null;
   const documents = new Map(loaded.runs.map((run, index) => [run.documentId, `Extrato ${run.month ? formatMonth(run.month) : index + 1}`]));
-  const watched = result.groups.filter((group) => group.direction === "out" && group.treatment !== "excluded" && (group.cadence !== "none" || group.flags.length > 0 || group.uncertain)).slice(0, 12);
+  const watched = reviewGroups(result.groups);
   const spendTotal = spend ? SPEND_LABELS.reduce((sum, [key]) => sum + Number((spend as Record<string, number>)[key] ?? 0), 0) : 0;
   const limit = Number((spend as Record<string, number> | null)?.limit_cents ?? 1000);
   const identityStatus = identity ? IDENTITY[identity.status] ?? identity.status : IDENTITY.not_configured;
@@ -91,15 +91,15 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
         {result.perMonth.map((row) => <tr key={row.month}><td>{formatMonth(`${row.month}-01`)}</td><td>{formatCents(row.incomeCents)}</td><td>{formatCents(row.expenseCents)}</td></tr>)}
       </tbody></table></div>}
 
-    {watched.length > 0 && <div className="mt-2"><h3 className="insights-title">Pagamentos recorrentes e sinais para conferir</h3>
+    {watched.length > 0 && <div className="mt-2"><h3 className="insights-title">Recorrências, sinais e dúvidas para conferir</h3>
       <ul className="insight-list">{watched.map((group) => <li key={group.key}>
-        <strong>{group.label}</strong> · {group.count} lançamento(s), {formatCents(group.totalCents)} no período (≈ {formatCents(group.monthlyAvgCents)}/mês) · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}
+        <strong>{group.label}</strong> · {group.count} lançamento(s), {formatCents(group.totalCents)} no período (≈ {formatCents(group.monthlyAvgCents)}/mês) · {group.direction === "in" ? "entrada" : "saída"} · {group.treatment === "excluded" ? "FORA da conta" : group.treatment === "income" ? "contada como renda" : "contada como despesa"} · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}
         {group.flags.map((flag) => <span key={flag} className="finding-tag" title={FLAG_TEXT[flag]}> {FLAG_TEXT[flag]}</span>)}
         <br /><small>Evidência: {group.evidence.map((item) => `${documents.get(item.documentId) ?? "extrato"}${item.page ? `, p. ${item.page}` : ""}, ${item.occurredOn.split("-").reverse().join("/")}, ${formatCents(item.amountCents)}`).join(" · ")}</small>
         {canCredit && <details className="cancel-details"><summary className="disclosure-button">Corrigir classificação</summary>
           <AdjustForm applicationId={applicationId} back={back} target="group" group={group.label} button="Registrar ajuste">
             <label className="form-field"><span>Tratar como</span><select name="category" defaultValue="exclude">
-              <option value="exclude">Ignorar (não é despesa)</option><option value="auto">Voltar à classificação automática</option>
+              <option value="exclude">Ignorar (não é despesa nem renda)</option><option value="income">Contar como renda</option><option value="auto">Voltar à classificação automática</option>
               {Object.entries(EXPENSE_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
           </AdjustForm></details>}

@@ -85,7 +85,7 @@ O operador consegue conferir como renda e todas as despesas produziram a sobra e
 ## Estado da implementação (13/11/2026)
 
 Entregue: núcleo `src/lib/capacity/analyze.ts` (+ `tests/capacity.test.mjs`), migration `202611130190_payment_capacity.sql` (+ `tests/db/payment-capacity.sql`), despesas declaradas no formulário da loja, leitura estruturada dos extratos no cron `analise-ia`, cartão "Capacidade de pagamento" no operador com ajustes auditados, teto de R$ 10 por proposta nas consultas do operador (reserva sob trava, idempotência, falha incerta contada).
-Pendente/externo: verificação facial real (sem fornecedor/cotação/credencial); contagem de custo de biometria já prevista no orçamento; holerites ainda não geram linhas (só extratos).
+Pendente: OCR/facial open source (ver docs/qa/2026-11-14-capacidade-pagamento.md).
 
 ## Decisão final de custos e identidade (13/11/2026, posterior ao handoff)
 

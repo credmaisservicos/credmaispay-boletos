@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeCapacity, checkSchedule, detectCadence, monthlyEquivalent, normalizeGroupKey, scheduleDueDates } from "../src/lib/capacity/analyze.ts";
+import { analyzeCapacity, reviewGroups, checkSchedule, detectCadence, monthlyEquivalent, normalizeGroupKey, scheduleDueDates } from "../src/lib/capacity/analyze.ts";
 
 let seq = 0;
 const line = (occurredOn, amountCents, direction, counterparty, description = counterparty) => ({ id: `l${seq++}`, documentId: "d1", page: 1, occurredOn, amountCents, direction, counterparty, description });
@@ -144,4 +144,20 @@ test("chaves mascaradas distintas não se fundem e identificador vazio é sinali
   assert.notEqual(normalizeGroupKey("***1234", "PIX ENVIADO"), normalizeGroupKey("***9876", "PIX ENVIADO"));
   const result = analyzeCapacity(base([...salary(), ...months.map((m) => line(`${m}-10`, 1000, "out", "", "PIX ENVIADO"))]));
   assert.ok(result.groups.find((group) => group.direction === "out").flags.includes("unidentified"));
+});
+
+test("revisão: dúvida excluída ou contada como renda aparece para o analista; certeza excluída não", () => {
+  const lines = [...salary(), ...months.map((m) => line(`${m}-10`, 100000, "out", "MARIA SOUZA LIMA", "PIX ENVIADO")),
+    ...months.map((m) => line(`${m}-11`, 5000, "in", "FULANO", "PIX RECEBIDO")), ...months.map((m) => line(`${m}-12`, 9000, "out", "BANCO", "ENTRE CONTAS MESMA TITULARIDADE"))];
+  const shown = reviewGroups(analyzeCapacity(base(lines)).groups).map((group) => `${group.direction}:${group.label}:${group.treatment}`);
+  assert.ok(shown.includes("out:MARIA SOUZA LIMA:excluded"), "excluído incerto some dos alertas");
+  assert.ok(shown.includes("in:FULANO:income"), "entrada incerta some dos alertas");
+  assert.ok(!shown.some((item) => item.includes("BANCO")), "exclusão certa não precisa de revisão");
+});
+
+test("ajuste de grupo afeta só o destinatário escolhido", () => {
+  const a = months.map((m) => line(`${m}-10`, 10000, "out", "***1234", "PIX ENVIADO"));
+  const b = months.map((m) => line(`${m}-10`, 20000, "out", "***9876", "PIX ENVIADO"));
+  const adjustment = { targetType: "group", targetKey: normalizeGroupKey("***1234", "PIX ENVIADO"), category: "exclude", monthlyCents: null, reason: "conferido", createdAt: "2026-11-01T10:00:00Z" };
+  assert.equal(analyzeCapacity(base([...salary(), ...a, ...b], { adjustments: [adjustment] })).expensesCents, 20000);
 });

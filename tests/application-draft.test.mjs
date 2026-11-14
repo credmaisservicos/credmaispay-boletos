@@ -120,3 +120,12 @@ test("the device draft keeps only sale fields, never customer data", async () =>
   for (const personal of ["full_name", "cpf", "birth_date", "phone", "email", "postal_code", "address_line", "address_number", "neighborhood", "city", "state", "monthly_income", "other_income", "occupation"]) assert.ok(!fields.includes(personal), personal);
   assert.ok(fields.includes("proposed_sale_amount"));
 });
+
+test("retomar a proposta devolve as despesas declaradas aos campos do formulário", () => {
+  const app = applicationHarness();
+  const tree = app.mount(scope("store-a", "user-a", "solicitacao:k"), { initialRequestKey: "k", initialValues: { full_name: "Cliente", exp_moradia: "1200.00", exp_alimentacao: "800.50" } });
+  const input = (name) => tree.find(node => node.type === "input" && node.props.name === name);
+  assert.equal(input("exp_moradia").props.defaultValue, "1200.00");
+  assert.equal(input("exp_alimentacao").props.defaultValue, "800.50");
+  assert.equal(input("exp_pensao").props.defaultValue, "");
+});

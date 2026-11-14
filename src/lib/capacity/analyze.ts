@@ -311,3 +311,7 @@ export function analyzeCapacity(input: CapacityInput): CapacityResult {
     schedule: input.proposal && input.proposal.count > 0 && input.proposal.installmentCents > 0 ? checkSchedule(input.proposal, capCents) : null,
   };
 }
+
+/** Groups the analyst must look at: recurring or flagged expenses, and every doubt, including ones the rules excluded or counted as income. */
+export const reviewGroups = (groups: Group[]) =>
+  groups.filter((group) => group.uncertain || (group.direction === "out" && group.treatment !== "excluded" && (group.cadence !== "none" || group.flags.length > 0))).slice(0, 15);
