@@ -137,3 +137,6 @@
 @media (min-width: 900px) { .operator-dashboard .metric-value { font-size: clamp(20px, 2.1vw, 30px); } }
 html:root .operator-dashboard .metric-card .metric-value { font-size: clamp(16px, 4.7vw, 28px); white-space: nowrap; }
 @media (min-width: 900px) { html:root .operator-dashboard .metric-card .metric-value { font-size: clamp(20px, 2.1vw, 30px); } }
+
+/* Store cards on a phone: the small note under an amount (e.g. "3,5%") hugs the amount instead of floating centered below the card row. */
+@media (max-width: 760px) { .operator-dashboard td[data-label] small { display: block; text-align: left; margin-top: 2px; } }
