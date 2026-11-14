@@ -86,3 +86,7 @@ O operador consegue conferir como renda e todas as despesas produziram a sobra e
 
 Entregue: núcleo `src/lib/capacity/analyze.ts` (+ `tests/capacity.test.mjs`), migration `202611130190_payment_capacity.sql` (+ `tests/db/payment-capacity.sql`), despesas declaradas no formulário da loja, leitura estruturada dos extratos no cron `analise-ia`, cartão "Capacidade de pagamento" no operador com ajustes auditados, teto de R$ 10 por proposta nas consultas do operador (reserva sob trava, idempotência, falha incerta contada).
 Pendente/externo: verificação facial real (sem fornecedor/cotação/credencial); contagem de custo de biometria já prevista no orçamento; holerites ainda não geram linhas (só extratos).
+
+## Decisão final de custos e identidade (13/11/2026, posterior ao handoff)
+
+Gastos autorizados: API de consultas (CredPro, limite de R$ 10 por proposta — já implementado na migration 190 para o pull do operador) e API de IA Anthropic/OpenAI (à parte; tokens por documento em `application_statement_runs`; extrações prontas não se repetem). Sem gasto com biometria/OCR/infraestrutura: PaddleOCR, YuNet+SFace e MiniFASNet auto-hospedados, ainda NÃO implementados — dependem de medir a VPS compartilhada, fixar versões/hashes/licenças dos pesos e avaliação real; MiniFASNet é só evidência auxiliar, nunca "prova de vida homologada". Bureau nunca vai à IA; não foi feita consulta real de teste.
