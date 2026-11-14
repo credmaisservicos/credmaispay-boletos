@@ -48,13 +48,14 @@ export type CapacityInput = {
 
 type Kind = "salary" | "income_other" | "own_transfer" | "loan_credit" | "balance" | "internal" | "card_purchase" | "consigned_discounted" | "expense";
 export type Cadence = "daily" | "weekly" | "fortnightly" | "monthly" | "none";
-export type Flag = "possible_betting" | "intermediary" | "possible_loan" | "consigned" | "boleto" | "same_payee";
+export type Flag = "possible_betting" | "intermediary" | "possible_loan" | "consigned" | "boleto" | "same_payee" | "unidentified";
 export const FLAG_TEXT: Record<Flag, string> = {
   possible_betting: "Indício de casa de apostas pelo nome; não comprova apostas.",
   intermediary: "Intermediadora de pagamento: não diz o destino final do dinheiro.",
   possible_loan: "Parece parcela de empréstimo; recorrência sozinha não comprova.",
   consigned: "Consignado: confira se já foi descontado do salário líquido.",
   boleto: "Pagamento de boleto; o beneficiário pode não aparecer no extrato.",
+  unidentified: "Destinatário não identificado no extrato: não dá para separar pagamentos de pessoas diferentes.",
   same_payee: "Três ou mais pagamentos à mesma pessoa ou chave.",
 };
 export const CADENCE_TEXT: Record<Cadence, string> = { daily: "diária", weekly: "semanal", fortnightly: "quinzenal", monthly: "mensal", none: "avulsa" };
@@ -103,18 +104,21 @@ const SALARY = ["SALARIO", "FOLHA", "PROVENTOS", "VENCIMENTOS", "PAGTO SALARIO",
 const LOAN_CREDIT = ["EMPRESTIMO", "CREDITO PESSOAL", "CREDITO CONSIGNADO", "LIBERACAO DE CREDITO", "FINANCIAMENTO", "SAQUE FGTS", "CDC"];
 const LOAN_PAYMENT = ["EMPRESTIMO", "CREDITO PESSOAL", "FINANCIAMENTO", "CDC", "PARCELA EMPRESTIMO", "PARC EMPR"];
 
+/** Key of a payee the statement does not identify: those lines share a group and are flagged, never matched to a person. */
+export const UNIDENTIFIED = "SEM IDENTIFICACAO";
 export const normalizeGroupKey = (counterparty: string, description: string) => {
   const base = strip(counterparty || description)
     .replace(/\b(PIX|TED|DOC|TRANSF(ERENCIA)?|ENVIADO|ENVIADA|RECEBIDO|RECEBIDA|PAGTO|PAGAMENTO|PGTO|DEB|COMPRA|DEBITO|CREDITO|EM CONTA|PARA|DE)\b/g, " ")
-    .replace(/[0-9*.\-/]+/g, " ").replace(/\s+/g, " ").trim();
-  return (base || strip(description).replace(/[^A-Z ]/g, " ").replace(/\s+/g, " ").trim() || "SEM DESCRICAO").slice(0, 60);
+    .replace(/[.\-/]+/g, "").replace(/\s+/g, " ").trim();
+  return (base || UNIDENTIFIED).slice(0, 60);
 };
 
 const isOwn = (key: string, customerName: string) => {
   const name = strip(customerName).replace(/[^A-Z ]/g, " ").split(/\s+/).filter((part) => part.length > 2);
   if (name.length < 2) return false;
   const tokens = new Set(key.split(" "));
-  return name.filter((part) => tokens.has(part)).length >= Math.min(2, name.length);
+  // Sharing surnames proves nothing: the whole name must appear.
+  return name.every((part) => tokens.has(part));
 };
 
 function classify(line: StatementLine, customerName: string): Omit<ClassifiedLine, keyof StatementLine | "adjusted" | "groupKey"> {
@@ -122,9 +126,10 @@ function classify(line: StatementLine, customerName: string): Omit<ClassifiedLin
   const key = normalizeGroupKey(line.counterparty, line.description);
   const excluded = (kind: Kind, reason: string, uncertain = false) => ({ kind, treatment: "excluded" as const, category: null, uncertain, reason });
   if (hit(text, ["SALDO", "SALDO ANTERIOR", "SALDO INICIAL", "SALDO FINAL", "SALDO DO DIA"])) return excluded("balance", "Saldo não é renda nem despesa.");
-  if (isOwn(key, customerName) || hit(text, ["MESMA TITULARIDADE", "TRANSF PROPRIA", "ENTRE CONTAS", "CONTA PROPRIA", "APLICACAO", "RESGATE", "INVESTIMENTO"])) {
-    return excluded("own_transfer", "Movimento entre contas próprias ou aplicação.", !hit(text, ["MESMA TITULARIDADE", "TRANSF PROPRIA", "ENTRE CONTAS"]));
-  }
+  const bank = strip(line.description);
+  // A company name (e.g. "INVESTIMENTO ...") proves no own account: only the bank's own description counts, and a doubt stays visible.
+  if (hit(bank, ["MESMA TITULARIDADE", "TRANSF PROPRIA", "ENTRE CONTAS", "CONTA PROPRIA"])) return excluded("own_transfer", "Movimento entre contas próprias, pelo texto do banco.");
+  if (isOwn(key, customerName) || hit(bank, ["APLICACAO", "RESGATE", "APLIC AUTOMATICA"])) return excluded("own_transfer", "Parece movimento próprio ou aplicação; confirme.", true);
   if (hit(text, ["CREDMAIS", "CREDMAISPAY", "AGIL"])) return excluded("internal", "Obrigação interna: entra pela base da CredMaisPay, não pelo extrato.");
   if (line.direction === "in") {
     if (hit(text, LOAN_CREDIT)) return excluded("loan_credit", "Crédito de empréstimo não é renda.", true);
@@ -233,7 +238,8 @@ export function analyzeCapacity(input: CapacityInput): CapacityResult {
       if (hit(text, INTERMEDIARY)) flags.push("intermediary");
       if (items.some((item) => item.category === "emprestimos")) flags.push(hit(text, ["CONSIGNADO"]) ? "consigned" : "possible_loan");
       if (items.some((item) => item.category === "boletos")) flags.push("boleto");
-      if (items.length >= 3 && !items.every((item) => item.kind !== "expense")) flags.push("same_payee");
+      if (items[0].groupKey === UNIDENTIFIED) flags.push("unidentified");
+      else if (items.length >= 3 && !items.every((item) => item.kind !== "expense")) flags.push("same_payee");
     }
     const treatments = new Set(items.map((item) => item.treatment));
     const total = items.reduce((sum, item) => sum + item.amountCents, 0);
@@ -283,7 +289,7 @@ export function analyzeCapacity(input: CapacityInput): CapacityResult {
     expenseCents: sum(expenseLines.filter((line) => monthOf(line.occurredOn) === month)),
   }));
 
-  const uncertainCount = lines.filter((line) => line.uncertain && !line.adjusted && line.treatment !== "excluded").length;
+  const uncertainCount = lines.filter((line) => line.uncertain && !line.adjusted).length;
   const pendingReasons: string[] = [];
   if (incomeCents === null) pendingReasons.push(declaredIncome ? "Renda só declarada, sem comprovação nos extratos." : "Renda não encontrada nos extratos.");
   if (monthsCovered.length < CAPACITY_POLICY.monthsExpected) pendingReasons.push(`Extratos cobrem ${monthsCovered.length} de ${CAPACITY_POLICY.monthsExpected} meses.`);

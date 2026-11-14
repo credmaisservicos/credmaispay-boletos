@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeCapacity, checkSchedule, detectCadence, monthlyEquivalent, scheduleDueDates } from "../src/lib/capacity/analyze.ts";
+import { analyzeCapacity, checkSchedule, detectCadence, monthlyEquivalent, normalizeGroupKey, scheduleDueDates } from "../src/lib/capacity/analyze.ts";
 
 let seq = 0;
 const line = (occurredOn, amountCents, direction, counterparty, description = counterparty) => ({ id: `l${seq++}`, documentId: "d1", page: 1, occurredOn, amountCents, direction, counterparty, description });
@@ -120,4 +120,28 @@ test("calendário real: teto mensal não autoriza a mesma parcela toda semana", 
   assert.equal(monthly.withinCap, true);
   assert.deepEqual(scheduleDueDates({ firstDueOn: "2026-01-31", frequency: "monthly", count: 3, installmentCents: 1 }), ["2026-01-31", "2026-02-28", "2026-03-31"]);
   assert.equal(checkSchedule({ firstDueOn: "2026-12-01", frequency: "weekly", count: 2, installmentCents: 100 }, null).withinCap, null);
+});
+
+test("sobrenome em comum não prova titularidade: Pix a outra pessoa conta como despesa", () => {
+  const pix = months.map((m) => line(`${m}-10`, 400000, "out", "JOAO SOUZA LIMA", "PIX ENVIADO"));
+  const result = analyzeCapacity(base([...salary(), ...pix]));
+  assert.equal(result.expensesCents, 400000);
+  assert.equal(result.capCents, 30000);
+  // O nome completo do titular continua sendo transferência própria, mas fica visível como incerto.
+  const own = analyzeCapacity(base([...salary(), ...months.map((m) => line(`${m}-10`, 100000, "out", "MARIA SOUZA LIMA", "PIX ENVIADO"))]));
+  assert.equal(own.expensesCents, 0);
+  assert.ok(own.uncertainCount > 0 && own.status === "partial");
+});
+
+test("nome comercial com INVESTIMENTO não vira transferência própria", () => {
+  const pix = months.map((m) => line(`${m}-10`, 400000, "out", "INVESTIMENTO NOVO LTDA", "PIX ENVIADO"));
+  const result = analyzeCapacity(base([...salary(), ...pix]));
+  assert.equal(result.expensesCents, 400000);
+  assert.equal(result.capCents, 30000);
+});
+
+test("chaves mascaradas distintas não se fundem e identificador vazio é sinalizado", () => {
+  assert.notEqual(normalizeGroupKey("***1234", "PIX ENVIADO"), normalizeGroupKey("***9876", "PIX ENVIADO"));
+  const result = analyzeCapacity(base([...salary(), ...months.map((m) => line(`${m}-10`, 1000, "out", "", "PIX ENVIADO"))]));
+  assert.ok(result.groups.find((group) => group.direction === "out").flags.includes("unidentified"));
 });
