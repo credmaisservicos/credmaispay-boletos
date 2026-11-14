@@ -1,7 +1,7 @@
 # Worker de visão (OCR + comparação facial) do projeto crediario na VPS: /opt/crediario-vision.
 # A imagem vem da CI (workflow "Vision worker"); nunca é construída na VPS. Uso:
 #   VISION_TAG=<sha do commit> docker compose up -d --no-build
-# Limites reais: 1 vCPU (e peso baixo de CPU), 1 GB de RAM sem swap, 1 requisição por vez, sistema de arquivos somente leitura.
+# Limites reais: 0,75 vCPU (e peso baixo de CPU), 768 MB de RAM sem swap, 1 requisição por vez, sistema de arquivos somente leitura.
 name: crediario_vision
 services:
   vision:
@@ -13,11 +13,13 @@ services:
       VISION_CONCURRENCY: "1"
       VISION_MAX_PAGES: "12"
       VISION_DEADLINE_SECONDS: "90"
+      MALLOC_ARENA_MAX: "2"          # menos memória retida pelo alocador entre requisições
+      MALLOC_TRIM_THRESHOLD_: "131072"
     restart: unless-stopped
-    cpus: 1.0
+    cpus: 0.75
     cpu_shares: 256
-    mem_limit: 1g
-    memswap_limit: 1g             # igual ao mem_limit: sem swap (o swap da VPS já está em uso)
+    mem_limit: 768m
+    memswap_limit: 768m             # igual ao mem_limit: sem swap (o swap da VPS já está em uso)
     pids_limit: 64
     read_only: true
     tmpfs: ["/tmp:size=64m"]

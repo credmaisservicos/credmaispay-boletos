@@ -27,6 +27,8 @@ const QUALITY: Record<string, string> = { ok: "boa", inconclusive: "insuficiente
 const SPOOF: Record<string, string> = { no_signal: "sem sinal de foto/tela", suspect: "sinal de foto/tela", inconclusive: "inconclusivo" };
 const REASONS: Record<string, string> = { sem_rosto: "rosto não encontrado", mais_de_um_rosto: "mais de um rosto", deteccao_fraca: "detecção fraca", rosto_pequeno: "rosto pequeno", desfocado: "imagem desfocada", iluminacao: "iluminação ruim", documento_ausente: "documento ausente", servico_indisponivel: "serviço indisponível", resposta_invalida: "resposta inválida do serviço", recusado: "imagem recusada pelo serviço" };
 type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[]; usable_frames?: number }; antispoof?: { state: string }; reason?: string };
+const SOURCE_LABEL: Record<string, string> = { pdf_text: "texto do PDF", ocr: "OCR local: confira os valores no documento", vision: "leitura da imagem" };
+const OCR_ERROR_LABEL: Record<string, string> = { ilegivel: "texto ilegível", ocupado: "serviço ocupado", indisponivel: "serviço indisponível", tempo_esgotado: "tempo esgotado", recusado: "arquivo recusado", resposta_invalida: "resposta inválida" };
 const SPEND_LABELS = [["reserved_cents", "reservado"], ["confirmed_cents", "confirmado"], ["uncertain_cents", "incerto (pode ter sido cobrado)"]] as const;
 
 const cadenceNote = (group: Group) => group.cadence === "none" ? "avulso" : `recorrência ${CADENCE_TEXT[group.cadence]}`;
@@ -116,7 +118,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
 
     <div className="mt-2"><h3 className="insights-title">Leitura dos extratos</h3>
       {loaded.runs.length === 0 ? <p className="status-explainer">Nenhum extrato lido ainda. A leitura roda em segundo plano depois do envio.</p>
-        : <ul className="insight-list">{loaded.runs.map((run) => <li key={run.documentId}>{documents.get(run.documentId)}: {RUN_STATUS[run.status] ?? run.status}{run.status === "done" ? ` · ${run.lineCount} lançamentos${run.truncated ? " (cortado por tamanho)" : ""} · ${run.source === "pdf_text" ? "texto do PDF" : "leitura da imagem"}` : ""}{run.summary ? ` · ${run.summary}` : ""}</li>)}</ul>}
+        : <ul className="insight-list">{loaded.runs.map((run) => <li key={run.documentId}>{documents.get(run.documentId)}: {RUN_STATUS[run.status] ?? run.status}{run.status === "done" ? ` · ${run.lineCount} lançamentos${run.truncated ? " (cortado por tamanho)" : ""} · ${SOURCE_LABEL[run.source ?? ""] ?? "leitura da imagem"}${run.ocrError && run.ocrError !== "nao_configurado" ? ` (OCR local não usado: ${OCR_ERROR_LABEL[run.ocrError] ?? run.ocrError})` : ""}` : ""}{run.summary ? ` · ${run.summary}` : ""}</li>)}</ul>}
     </div>
 
     {canCredit && <div className="mt-2"><h3 className="insights-title">Correções do analista</h3>
