@@ -1984,3 +1984,5 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
 /* The material card and its thumbnail keep a fixed light background in both themes, so their text keeps fixed dark colors too (dark theme: 2.15:1). */
 .material-card { color: #111; }
 .material-thumb { color: #4a4a47; }
+/* Wide banners were cropped in the 4:3 thumbnail ("CREDMAI|"): show the whole art. */
+.material-thumb img, .material-thumb video { object-fit: contain; }
