@@ -105,3 +105,6 @@ a.ob-ghost:hover { border-color: var(--ink); color: var(--ink); }
 }
 /* Button labels stay on one line; a row of buttons wraps as a whole instead. */
 html:root .ob-btn { flex: none; white-space: nowrap; }
+
+/* A card header with filter chips: on phones the chips go under the title instead of squeezing it into a one-word column. */
+@media (max-width: 560px) { .ob-head:has(> .ob-chips) { flex-wrap: wrap; } .ob-head > .ob-chips { flex: 1 1 100%; } }

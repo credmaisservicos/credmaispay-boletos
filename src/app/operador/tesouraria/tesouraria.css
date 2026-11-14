@@ -25,3 +25,6 @@
 .ts-commit small, .ts-commit span { color: var(--muted); font-size: 12px; }
 @media (max-width: 1000px) { .ts-top, .ts-mid, .ts-commit { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .ts-axis { font-size: 10px; } .ts-axis span { display: none; } .ts-facts { grid-template-columns: minmax(0, 1fr); } }
+
+/* Phone: previous / month / next stay on one row, the action button takes the next one (the arrows were split across rows). */
+@media (max-width: 560px) { .ob-acts:has(> .ts-month) { flex-wrap: wrap; } .ob-acts > .ts-month { flex: 1 1 0; min-width: 0; justify-content: center; } .ob-acts:has(> .ts-month) > .ob-btn { flex: 1 1 100%; justify-content: center; } }

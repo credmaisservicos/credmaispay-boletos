@@ -129,3 +129,6 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua-summary dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
 @media (max-width: 380px) { .rua-pay, .rua-facts { grid-template-columns: 1fr; } .rua-goal-main { flex-wrap: wrap; } }
+
+/* The follow-up chips lived in a scrolling row and the second one was cut at the card edge ("1 retorno(s) hoj"): they wrap instead. */
+.capp-card .chip-row { flex-wrap: wrap; overflow: visible; padding: 0 0 4px; }

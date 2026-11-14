@@ -24,3 +24,6 @@
   .msg-layout, .msg-editor { grid-template-columns: minmax(0, 1fr); }
   .msg-nav, .msg-preview { position: static; }
 }
+
+/* "0 de 12" and its caption were glued together ("12textos"). */
+.msg-count small { display: block; margin-top: 4px; }

@@ -125,3 +125,6 @@
 }
 .operator-dashboard dt { font-size: 13px; color: var(--muted); }
 .operator-dashboard dd { margin: 0; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Two KPI cards per row on a phone: whole amounts stay on one line ("R$ 14.221,73" was breaking before the cents). */
+@media (max-width: 560px) { .operator-dashboard .ob-big { font-size: clamp(19px, 5.6vw, 24px); white-space: nowrap; } }

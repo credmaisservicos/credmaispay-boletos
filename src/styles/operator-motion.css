@@ -41,3 +41,6 @@
   .om-draw { animation: none; stroke-dashoffset: var(--om-to, 0); }
   .om-lift, .om-lift:hover { transition: none; transform: none; }
 }
+
+/* Without motion the ping ring would stay frozen around the dot and read as a radio button. */
+@media (prefers-reduced-motion: reduce) { .om-live::after { display: none; } }
