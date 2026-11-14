@@ -43,3 +43,16 @@ Corrigido e conferido: rolagem de 12 px em `/operador/saude-lojas` (rótulos da 
 
 ### Nona rodada: detector de larguras reexecutado após as correções
 450 combinações (150 páginas x 320, 768 e 1024 px): restam apenas controles dentro de `<details>` fechado e a faixa de abas com rolagem horizontal própria (intencional). Corrigido nesta rodada: cartões de Orçamentos a 320 px passavam da margem (a grade usava mínimo fixo de 280 px; agora `min(100%, 280px)`), conferido por medição. O alinhamento dos alertas comerciais foi conferido em captura.
+
+## Capacidade da VPS e plano de OCR/identidade (medido em 14/11/2026)
+Medição somente leitura, projeto `crediario` e vizinhos intactos: 2 vCPU (AMD EPYC), carga média ≈ 2, CPU ociosa entre 40% e 70% (vmstat, 5 amostras); RAM 7,9 GB com 2,2 GB disponíveis; **swap em uso: 2,9 de 4 GB**; disco 42 GB livres; app com limite de 512 MB e uso de ≈ 123 MB.
+Consequência: ligar PaddleOCR com `paddlepaddle` (≈ 1–1,5 GB de RAM em inferência) aprofundaria o swap de um servidor compartilhado: **não ativado**. Alternativa que cabe e usa os mesmos modelos PP-OCR (Apache-2.0): RapidOCR em ONNX Runtime (≈ 200–400 MB), em worker isolado com `mem_limit`, concorrência 1, timeout e fila; YuNet + SFace + MiniFASNet em ONNX (≈ 150–300 MB). Nenhum desses foi construído ainda.
+
+| Item | Implementado | Configurado | Testado | Homologado |
+|---|---|---|---|---|
+| Texto nativo de PDF antes da IA (sem OCR, sem imagens) | sim | ativo no cron `analise-ia` | 3 testes (`tests/pdf-text.test.mjs`) | não (sem extrato real em produção) |
+| Leitura de extratos por IA, cálculo, ajustes | sim | ativo | testes unitários e SQL (CI) | não |
+| OCR open source (RapidOCR/PaddleOCR) | não | não | não | não |
+| Captura e comparação facial (YuNet/SFace) | não | não | não | não |
+| Anti-spoofing (MiniFASNet) | não | não | não | não |
+Pendência específica: construir o worker de visão como imagem própria no CI (modelos fixados por hash) e medir latência e memória real sob carga limitada antes de qualquer ativação; avaliação de anti-spoofing exige fotos impressas, telas e câmeras reais.

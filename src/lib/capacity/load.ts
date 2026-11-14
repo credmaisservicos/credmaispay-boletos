@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCapacity, CAPACITY_POLICY, isExpenseCategory, type Adjustment, type CapacityInput, type CapacityResult, type Frequency, type StatementLine } from "@/lib/capacity/analyze";
 
-export type StatementRun = { documentId: string; month: string | null; status: string; lineCount: number; truncated: boolean; attempts: number; summary: string | null };
+export type StatementRun = { documentId: string; month: string | null; status: string; lineCount: number; truncated: boolean; attempts: number; summary: string | null; source: string | null };
 export type LoadedCapacity = { input: CapacityInput; documentIds: string[]; runs: StatementRun[]; adjustments: (Adjustment & { id: string })[] };
 
 /** Gathers the stored evidence of an application. The client decides who may read: operator session or service role. */
@@ -14,7 +14,7 @@ export async function loadCapacity(client: SupabaseClient, applicationId: string
     client.from("application_documents").select("id, statement_month").eq("application_id", applicationId).eq("active", true).eq("document_type", "bank_statement").order("statement_month"),
     client.from("application_declared_expenses").select("category, monthly_cents").eq("application_id", applicationId),
     client.from("application_capacity_adjustments").select("id, target_type, target_key, category, monthly_cents, reason, created_at").eq("application_id", applicationId).order("created_at"),
-    client.from("application_statement_runs").select("document_id, status, line_count, truncated, attempts, summary").eq("application_id", applicationId),
+    client.from("application_statement_runs").select("document_id, status, line_count, truncated, attempts, summary, source").eq("application_id", applicationId),
     client.rpc("application_income_commitment", { p_application_id: applicationId }),
   ]);
   const documentIds = (documents ?? []).map((row) => row.id as string);
@@ -23,7 +23,7 @@ export async function loadCapacity(client: SupabaseClient, applicationId: string
     : { data: [] };
   const monthOf = new Map((documents ?? []).map((row) => [row.id as string, (row.statement_month as string | null) ?? null]));
   const runList: StatementRun[] = (runs ?? []).filter((row) => monthOf.has(row.document_id)).map((row) => ({
-    documentId: row.document_id, month: monthOf.get(row.document_id) ?? null, status: row.status, lineCount: Number(row.line_count), truncated: Boolean(row.truncated), attempts: Number(row.attempts), summary: row.summary,
+    documentId: row.document_id, month: monthOf.get(row.document_id) ?? null, status: row.status, lineCount: Number(row.line_count), truncated: Boolean(row.truncated), attempts: Number(row.attempts), summary: row.summary, source: row.source ?? null,
   }));
   const finished = new Set(runList.filter((run) => run.status === "done" || run.status === "unavailable" || (run.status === "failed" && run.attempts >= 3)).map((run) => run.documentId));
   const adjustmentList = (adjustments ?? []).map((row) => ({

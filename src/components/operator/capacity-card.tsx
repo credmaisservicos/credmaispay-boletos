@@ -107,7 +107,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
 
     <div className="mt-2"><h3 className="insights-title">Leitura dos extratos</h3>
       {loaded.runs.length === 0 ? <p className="status-explainer">Nenhum extrato lido ainda. A leitura roda em segundo plano depois do envio.</p>
-        : <ul className="insight-list">{loaded.runs.map((run) => <li key={run.documentId}>{documents.get(run.documentId)}: {RUN_STATUS[run.status] ?? run.status}{run.status === "done" ? ` · ${run.lineCount} lançamentos${run.truncated ? " (cortado por tamanho)" : ""}` : ""}{run.summary ? ` · ${run.summary}` : ""}</li>)}</ul>}
+        : <ul className="insight-list">{loaded.runs.map((run) => <li key={run.documentId}>{documents.get(run.documentId)}: {RUN_STATUS[run.status] ?? run.status}{run.status === "done" ? ` · ${run.lineCount} lançamentos${run.truncated ? " (cortado por tamanho)" : ""} · ${run.source === "pdf_text" ? "texto do PDF" : "leitura da imagem"}` : ""}{run.summary ? ` · ${run.summary}` : ""}</li>)}</ul>}
     </div>
 
     {canCredit && <div className="mt-2"><h3 className="insights-title">Correções do analista</h3>

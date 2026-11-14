@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { aiStatementExtraction, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { aiStatementExtraction, aiStatementFromText, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { nativePdfPages } from "@/lib/ai/pdf-text";
 import { refreshCapacitySnapshot } from "@/lib/capacity/load";
 import { logger } from "@/lib/logger";
 
@@ -41,8 +42,12 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
       if (auditError) { await finish({ status: "failed", summary: "Não foi possível registrar a leitura do documento." }); failed++; continue; }
       const { data: blob } = await admin.storage.from(BUCKET).download(doc.object_path);
       if (!blob) { await finish({ status: "failed", summary: "Arquivo indisponível." }); failed++; continue; }
-      const result = await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: Buffer.from(await blob.arrayBuffer()) }, doc.statement_month);
-      const usage = { model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens };
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      // A PDF with a text layer is read as text (no OCR, no page images); scans and photos go to the vision read.
+      const pages = doc.mime_type === "application/pdf" ? await nativePdfPages(bytes) : null;
+      const source = pages ? "pdf_text" : "vision";
+      const result = pages ? await aiStatementFromText(pages, doc.statement_month) : await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: bytes }, doc.statement_month);
+      const usage = { model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens, source };
       if (!result.value || !result.value.legible || !result.value.lines.length) {
         await finish({ ...usage, status: "unavailable", summary: result.value && !result.value.legible ? "Extrato ilegível ou incompleto." : "A IA não conseguiu transcrever este extrato." });
         continue;
