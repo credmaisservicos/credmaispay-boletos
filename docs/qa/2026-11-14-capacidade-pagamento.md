@@ -9,8 +9,8 @@
 ## Verificação
 `pnpm.cmd test`, `lint`, `typecheck` locais; SQL e build no CI. Smoke de produção e acessos anônimos foram feitos pelo QA independente (38/38 e 11/11) na versão anterior.
 
-## NÃO implementado (pendência real)
-PaddleOCR, YuNet/SFace, MiniFASNet e captura facial. Nada disso existe em produção; o painel mostra identidade "Não configurada". Motivo medido em 14/11/2026 na VPS compartilhada: 2 vCPU com load médio ≈ 1,8–2,1 (já saturado), 7,9 GB de RAM com ≈ 2,3 GB disponíveis, app com limite de 512 MB. Rodar OCR/rosto ali sem medir impacto nos outros projetos é risco real, e a avaliação anti-spoofing exige fotos impressas, telas, replay e câmeras reais que não existem neste ambiente. Próximo passo seguro: serviço isolado em contêiner próprio do projeto `crediario` com limite de CPU/RAM e fila de 1, versões/hashes/licenças dos pesos fixados, benchmark fora de horário de pico, e só então captura. Até lá, nada é "verificado".
+## OCR e identidade: ver "Worker de visão" no fim deste documento
+Atualização de 14/11/2026 (noite): o worker de visão (OCR RapidOCR/PP-OCRv4 e comparação 1:1 YuNet/SFace com sinal auxiliar MiniFASNet) foi implementado, publicado e está ativo; a captura facial existe por link de uso único. O que está homologado e o que continua pendente (teste físico anti-spoofing, QA ponta a ponta do OCR com IA) está na tabela final. A frase antiga "não implementado" deixou de valer.
 
 ## Limites desta validação
 Sem QA visual autenticado (contas sintéticas desativadas; navegador de teste indisponível). Nenhum extrato real foi lido ainda por IA em produção.
@@ -48,11 +48,34 @@ Corrigido e conferido: rolagem de 12 px em `/operador/saude-lojas` (rótulos da 
 Medição somente leitura, projeto `crediario` e vizinhos intactos: 2 vCPU (AMD EPYC), carga média ≈ 2, CPU ociosa entre 40% e 70% (vmstat, 5 amostras); RAM 7,9 GB com 2,2 GB disponíveis; **swap em uso: 2,9 de 4 GB**; disco 42 GB livres; app com limite de 512 MB e uso de ≈ 123 MB.
 Consequência: ligar PaddleOCR com `paddlepaddle` (≈ 1–1,5 GB de RAM em inferência) aprofundaria o swap de um servidor compartilhado: **não ativado**. Alternativa que cabe e usa os mesmos modelos PP-OCR (Apache-2.0): RapidOCR em ONNX Runtime (≈ 200–400 MB), em worker isolado com `mem_limit`, concorrência 1, timeout e fila; YuNet + SFace + MiniFASNet em ONNX (≈ 150–300 MB). Nenhum desses foi construído ainda.
 
+## Worker de visão: OCR, captura e comparação facial (14/11/2026)
+Código em `services/vision/`, operação em `docs/operacao-visao.md`. Commits: `47a68a6` (worker, captura, migration 192), `e5b8c5b`, `269fc22` (origem do extrato visível, limites medidos, suíte de QA). Em produção: app `269fc22` e worker `269fc22` (imagens da CI do mesmo commit; sha256 do artefato conferido antes do envio).
+
+### Status honesto
 | Item | Implementado | Configurado | Testado | Homologado |
 |---|---|---|---|---|
-| Texto nativo de PDF antes da IA (sem OCR, sem imagens) | sim | ativo no cron `analise-ia` | 3 testes (`tests/pdf-text.test.mjs`) | não (sem extrato real em produção) |
-| Leitura de extratos por IA, cálculo, ajustes | sim | ativo | testes unitários e SQL (CI) | não |
-| OCR open source (RapidOCR/PaddleOCR) | não | não | não | não |
-| Captura e comparação facial (YuNet/SFace) | não | não | não | não |
-| Anti-spoofing (MiniFASNet) | não | não | não | não |
-Pendência específica: construir o worker de visão como imagem própria no CI (modelos fixados por hash) e medir latência e memória real sob carga limitada antes de qualquer ativação; avaliação de anti-spoofing exige fotos impressas, telas e câmeras reais.
+| Texto nativo de PDF antes da IA | sim | ativo | 3 testes | não (sem extrato real) |
+| OCR local (RapidOCR ONNX, PP-OCRv4), fila por claim/idempotente, limites de MIME/tamanho/páginas/pixels/tempo, origem por página | sim | ativo em produção (app e worker, rede interna) | 26 testes do worker no CI (PDF/PNG escaneado, ilegível, bomba de pixels, HTML/EXE/ZIP/script disfarçados, PDF corrompido, 429, prazo vencido), 7 de orquestração, 21 do cliente/captura | **não**: nenhum extrato real; precisão em extratos bancários reais desconhecida (OCR é conferido por humano; a tela mostra "OCR local: confira os valores") |
+| OCR → IA de texto → lançamentos, em ambiente real | sim | produção | **não executado ponta a ponta**: staging não tem chave de IA e o QA de produção foi bloqueado pela política de permissão da sessão | não |
+| Captura do cliente (link de 30 min, uso único, 1 link vivo por proposta, consentimento, 3 tentativas) | sim | ativo | SQL (CI, `tests/db/identity-ocr.sql`) e QA autenticado no staging: 37/37 verificações de identidade e papéis | não |
+| Comparação 1:1 (YuNet + SFace) | sim | ativo | CI com retratos de domínio público (NASA): mesmo rosto "compatível" (cosseno ≈ 0,66), outra pessoa "divergente" (≈ 0,15); sem rosto/qualidade ruim → inconclusivo | **não**: limiares são os padrões do SFace, sem calibração com a população real |
+| MiniFASNet (sinal auxiliar contra foto/tela) | sim | ativo | só o comportamento de decisão (estados, mediana, inconclusivo) e retratos reais fotografados no CI | **não**: sem teste físico com foto impressa, tela, replay e câmeras reais; **não é prova de vida**; sem teste de deepfake/injeção de câmera virtual |
+| QA autenticado (operador admin/analista/financeiro, dono, equipe, outra loja, anônimo) | suíte `tests/e2e/40-visao-identidade.mjs` | – | staging: 37 de 43 passaram; as 6 falhas são só o ramo OCR→IA (sem chave de IA no staging) | pendente (ver acima) |
+
+### Medição de recursos (VPS compartilhada, 2 vCPU, 7,9 GB, swap 2,9/4 GB em uso)
+Baseline (ociosa): CPU ociosa 61–67%, load 1,2–1,8, swap in/out ≈ 0, memória disponível 2,3 GB, `/entrar` do app 0,10–0,17 s.
+Benchmark com limite do contêiner em 0,75 vCPU e 768 MB sem swap (`services/vision/bench.py`, fixtures sintéticos, 3 repetições):
+| Caso | Latência (mediana) |
+|---|---|
+| OCR PDF escaneado de 1 página | 3,4 s (1 vCPU: 2,1–3,1 s) |
+| OCR PDF de 5 páginas | 12,4 s (pior 18,2 s) |
+| OCR PNG | 2,3 s |
+| Identidade com 3 quadros de rosto real | 0,6 s (sem rosto: 0,12 s) |
+Durante o benchmark: contêiner a ~80% de 1 CPU (limitado em 0,75, `nr_throttled` registrado), pico de memória 659 MB (limite 768 MB, 0 OOM), residente ocioso ≈ 440–600 MB; host com CPU ociosa média 27% (de ≈ 63%), load até 4,4, swap-out médio 0,77 MB/s e ≈ 85 MB a mais de swap em uso, memória disponível de 2,38 → 1,87 GB. **Latência do app durante o benchmark: mediana 0,12 → 0,13 s, máximo 0,17 → 0,23 s (sem regressão perceptível).**
+Conclusão: cabe, com custo real de ≈ 0,5 GB de RAM residente e picos de CPU limitados, sempre sob concorrência 1, sem swap próprio e sem rede externa. O risco restante é pressão de memória num host que já usa swap; monitorar `free -m` e a latência do app nas primeiras semanas. Nada foi contratado; sem GPU, sem API paga de biometria/OCR.
+
+### Limites específicos
+- Qualidade do OCR em extratos reais, e se 0,60 de confiança média é o corte certo, só se sabe com extratos reais (reduzir o corte reenvia mais documentos à IA paga; aumentar também).
+- Anti-spoofing: nenhuma foto impressa, tela ou replay foi testado fisicamente. Não alegar resistência a deepfake/injeção.
+- A loja gera o link (RPC e ação), mas o painel da loja não mostra o cartão de identidade (a leitura do resultado é só do operador com crédito, por desenho).
+- Rollback: app `crediario-boletos:rollback-357758a` (imagem anterior) e `app.env.bak-pre-vision-20261114`; worker: `docker compose down` em `/opt/crediario-vision` e remover `VISION_*` do `app.env` (nenhuma migration destrutiva; backup `pg_dumpall` `backups/pre-vision-202611141703.sql.gz`, integridade conferida).
