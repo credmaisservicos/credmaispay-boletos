@@ -1980,3 +1980,7 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
 /* Manual copy when the clipboard is blocked (CopyButton); the customer app restyles it in cliente-home.css. */
 .copy-fallback { display: grid; flex-basis: 100%; gap: 6px; color: var(--muted); font-size: 12px; }
 .copy-fallback textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 13px/1.4 ui-monospace, monospace; resize: none; }
+
+/* The material card and its thumbnail keep a fixed light background in both themes, so their text keeps fixed dark colors too (dark theme: 2.15:1). */
+.material-card { color: #111; }
+.material-thumb { color: #4a4a47; }
