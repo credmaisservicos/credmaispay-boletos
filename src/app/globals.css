@@ -538,6 +538,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-brand-panel { background: #f5f5f5; color: var(--ink); }
 .auth-brand-panel h1 span { color: var(--brand); }
 .auth-brand-panel p { color: var(--muted); }
+.auth-brand-panel h1 { margin-bottom: 20px; }
 .auth-main { background: #fff; }
 .auth-card { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 5px 20px rgb(0 0 0 / 4%); }
 .form-panel { border-color: #e9e9e9; border-radius: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 3%); }
