@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiStatementExtraction, aiStatementFromText, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { createHash } from "node:crypto";
 import { nativePdfPages } from "@/lib/ai/pdf-text";
+import { ocrUsable, visionConfigured, visionOcr } from "@/lib/vision/client";
 import { refreshCapacitySnapshot } from "@/lib/capacity/load";
 import { logger } from "@/lib/logger";
 
@@ -43,11 +45,30 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
       const { data: blob } = await admin.storage.from(BUCKET).download(doc.object_path);
       if (!blob) { await finish({ status: "failed", summary: "Arquivo indisponível." }); failed++; continue; }
       const bytes = Buffer.from(await blob.arrayBuffer());
-      // A PDF with a text layer is read as text (no OCR, no page images); scans and photos go to the vision read.
-      const pages = doc.mime_type === "application/pdf" ? await nativePdfPages(bytes) : null;
-      const source = pages ? "pdf_text" : "vision";
-      const result = pages ? await aiStatementFromText(pages, doc.statement_month) : await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: bytes }, doc.statement_month);
-      const usage = { model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens, source };
+      // Order of reading: native PDF text, then the local OCR worker (free), and only then the paid vision read of the pages.
+      let texts = doc.mime_type === "application/pdf" ? await nativePdfPages(bytes) : null;
+      let source: "pdf_text" | "ocr" | "vision" = texts ? "pdf_text" : "vision";
+      let evidence = (texts ?? []).map((text, index) => ({ page: index + 1, text, confidence: null as number | null }));
+      let ocrError: string | null = null, ocrTruncated = false;
+      if (!texts) {
+        if (!visionConfigured()) ocrError = "nao_configurado";
+        else {
+          const ocr = await visionOcr(bytes);
+          if (!ocr.ok) ocrError = ocr.reason;
+          else if (!ocrUsable(ocr.value)) ocrError = ocr.value.timed_out ? "tempo_esgotado" : "ilegivel";
+          else { texts = ocr.value.pages.map((page) => page.text); source = "ocr"; ocrTruncated = ocr.value.truncated; evidence = ocr.value.pages.map((page) => ({ page: page.page, text: page.text, confidence: page.confidence })); }
+        }
+      }
+      if (evidence.length) {
+        const engine = source === "ocr" ? "rapidocr-onnxruntime/pp-ocrv4" : "unpdf";
+        await admin.from("application_document_pages").delete().eq("document_id", doc.id);
+        await admin.from("application_document_pages").insert(evidence.map((item) => ({
+          document_id: doc.id, application_id: doc.application_id, store_id: doc.store_id, page: item.page, source, engine, chars: item.text.length,
+          confidence_bp: item.confidence === null ? null : Math.round(item.confidence * 10000), text_sha256: createHash("sha256").update(item.text).digest("hex"),
+        })));
+      }
+      const result = texts ? await aiStatementFromText(texts, doc.statement_month) : await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: bytes }, doc.statement_month);
+      const usage = { model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens, source, ocr_error: ocrError };
       if (!result.value || !result.value.legible || !result.value.lines.length) {
         await finish({ ...usage, status: "unavailable", summary: result.value && !result.value.legible ? "Extrato ilegível ou incompleto." : "A IA não conseguiu transcrever este extrato." });
         continue;
@@ -59,7 +80,7 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
       }));
       const { error: insertError } = await admin.from("application_statement_lines").insert(rows);
       if (insertError) { await finish({ ...usage, status: "failed", summary: "Não foi possível guardar os lançamentos." }); failed++; continue; }
-      await finish({ ...usage, status: "done", line_count: rows.length, truncated: result.value.truncated, summary: null });
+      await finish({ ...usage, status: "done", line_count: rows.length, truncated: result.value.truncated || ocrTruncated, summary: null });
       read++;
     } catch {
       logger.warn({ document: doc.id }, "statement extraction failed");

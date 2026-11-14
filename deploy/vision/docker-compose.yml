@@ -1,0 +1,30 @@
+# Worker de visão (OCR + comparação facial) do projeto crediario na VPS: /opt/crediario-vision.
+# A imagem vem da CI (workflow "Vision worker"); nunca é construída na VPS. Uso:
+#   VISION_TAG=<sha do commit> docker compose up -d --no-build
+# Limites reais: 1 vCPU (e peso baixo de CPU), 1 GB de RAM sem swap, 1 requisição por vez, sistema de arquivos somente leitura.
+name: crediario_vision
+services:
+  vision:
+    image: ghcr.io/credmaisservicos/credmaispay-vision:${VISION_TAG:?defina VISION_TAG com o sha do commit}
+    pull_policy: never
+    container_name: crediario-vision
+    env_file: vision.env          # VISION_TOKEN=... (0600; o mesmo valor vai em VISION_TOKEN do app.env)
+    environment:
+      VISION_CONCURRENCY: "1"
+      VISION_MAX_PAGES: "12"
+      VISION_DEADLINE_SECONDS: "90"
+    restart: unless-stopped
+    cpus: 1.0
+    cpu_shares: 256
+    mem_limit: 1g
+    memswap_limit: 1g             # igual ao mem_limit: sem swap (o swap da VPS já está em uso)
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [vision]
+networks:
+  vision:
+    name: crediario_vision
+    internal: true                # sem saída para a internet; só os apps do crediario entram nesta rede

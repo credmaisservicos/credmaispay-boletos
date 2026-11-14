@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
         { key: "Referrer-Policy", value: "no-referrer" },
       ],
     }, {
+      // Facial capture: secret link; the camera is allowed only on this page and the link is never cached or referred.
+      source: "/identidade/:token*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Permissions-Policy", value: "camera=(self)" },
+      ],
+    }, {
       source: "/enviar/:token*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },

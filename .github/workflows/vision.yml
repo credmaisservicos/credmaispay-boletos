@@ -1,0 +1,94 @@
+name: Vision worker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: vision-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/credmaispay-vision
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Same locked, hashed dependencies and pinned weights as the image.
+      - name: Install locked dependencies and weights
+        working-directory: services/vision
+        run: |
+          pip install --require-hashes --no-deps -r requirements.txt
+          python fetch_models.py models
+
+      - name: Worker tests (synthetic fixtures)
+        working-directory: services/vision
+        run: python -m unittest discover -s tests -t . -v
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/vision
+          load: true
+          push: false
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=vision
+          cache-to: type=gha,mode=max,scope=vision
+
+      # The image that ships is smoke-tested before it is exported: health, auth, and an OCR + face run on synthetic input.
+      - name: Image smoke test
+        run: |
+          docker run -d --name vision-smoke -e VISION_TOKEN=smoke -p 8080:8080 "$IMAGE:${GITHUB_SHA}"
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/healthz && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/v1/ocr -d x)" = 401
+          docker run --rm --network host -e PYTHONPATH=/deps -v "$PWD/services/vision:/src:ro" -w /src "$IMAGE:${GITHUB_SHA}" python bench.py http://127.0.0.1:8080 smoke 1
+          docker rm -f vision-smoke
+
+      - name: Export deployment image
+        run: docker save "$IMAGE:${GITHUB_SHA}" | gzip -1 > "credmaispay-vision-${GITHUB_SHA}.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        id: artifact
+        continue-on-error: true
+        with:
+          name: credmaispay-vision-${{ github.sha }}
+          path: credmaispay-vision-${{ github.sha }}.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Fallback draft release
+        if: steps.artifact.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "vision-${GITHUB_SHA}" "credmaispay-vision-${GITHUB_SHA}.tar.gz" \
+            --draft --target "$GITHUB_SHA" --title "vision ${GITHUB_SHA}" \
+            --notes "sha256:$(sha256sum "credmaispay-vision-${GITHUB_SHA}.tar.gz" | cut -d' ' -f1)"
+
+      - name: Publish registry copy
+        continue-on-error: true
+        run: |
+          docker push "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
