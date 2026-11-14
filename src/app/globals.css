@@ -1986,3 +1986,10 @@ html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
 .material-thumb { color: #4a4a47; }
 /* Wide banners were cropped in the 4:3 thumbnail ("CREDMAI|"): show the whole art. */
 .material-thumb img, .material-thumb video { object-fit: contain; }
+
+/* 320 px phones: fields and buttons never push past the page padding (several screens ran 3-40 px beyond the edge). */
+@media (max-width: 380px) {
+  .page-content :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+  .page-content :is(.ob-btn, .button-primary, .button-secondary, .ob-chip) { max-width: 100%; white-space: normal; }
+  .page-content :is(.row-title, .table-link) { overflow-wrap: anywhere; }
+}

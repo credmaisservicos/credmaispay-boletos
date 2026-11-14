@@ -31,3 +31,6 @@ Corrigidos: Lembretes do operador (`/operador/tarefas`) mostrava o texto uma let
 
 ### Quinta rodada: 320 px e tema escuro no desktop
 Revisão visual de 6 telas a 320 px e 4 telas do tema escuro no desktop (loja, painel gerencial, lembretes, solicitações): o cartão "Meta da loja no mês" estourava a borda a 320 px (corrigido); o tema escuro está coerente. Sem outros defeitos nessas telas.
+
+### Sexta rodada: larguras 320, 768 e 1024 em todas as páginas
+Varredura de rolagem horizontal, controles fora da tela e texto espremido em 450 combinações (150 páginas x 3 larguras). Achados reais corrigidos: fila de análise a 1024 px espremia o nome do cliente em 27 px (o layout em coluna única agora vale até 1280 px); campos e botões que passavam da margem em 320 px (loja: clientes, fichas, orçamentos, simulador, solicitações; operador: caixa) ganharam limite de largura e quebra de linha. Restam observações menores sem reteste: rolagem horizontal de 12 px em `/operador/saude-lojas` e 7 px em `/rua/oportunidades` a 1024 px, e um formulário de `/operador/restricoes` a 768 px encostando na barra de rolagem.

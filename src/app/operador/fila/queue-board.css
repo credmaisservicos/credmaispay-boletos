@@ -73,7 +73,7 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-lane .target-form { display: grid; gap: 6px; }
 .qb-lane .target-form input { min-height: 44px; }
 
-@media (max-width: 1000px) {
+@media (max-width: 1280px) {
   .qb-hero, .qb-lanes { grid-template-columns: minmax(0, 1fr); }
   .qb-head-row { display: none; }
   .qb-flight { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
