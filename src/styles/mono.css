@@ -1896,3 +1896,7 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 /* Many bars on a phone: show every third axis label (they overlapped), and keep the peak label of the last bars inside the card. */
 .month-bar:nth-last-child(-n+3) .month-bar-label { align-self: flex-end; }
 @media (max-width: 600px) { .month-bars-plot:has(.month-bar:nth-child(9)) .month-bar:not(:nth-child(3n+1)):not(:last-child) small { visibility: hidden; } }
+
+/* Risk matrix: dot labels used to run past the card (12 px of page scroll at 1024 px): clip at the card and wrap the label. */
+.risk-matrix { overflow-x: clip; }
+.risk-dot span { max-width: 140px; white-space: normal; }

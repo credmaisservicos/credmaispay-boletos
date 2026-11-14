@@ -37,3 +37,6 @@ Varredura de rolagem horizontal, controles fora da tela e texto espremido em 450
 
 ### Sétima rodada: pendências da varredura de larguras
 Reexecutada em 450 combinações. Corrigido: quadro de oportunidades da equipe de rua passava 7 px da borda entre 1000 e 1140 px (4 colunas só a partir de 1140 px); linhas de parcelas do simulador a 320 px empurravam os botões Ver/Usar para fora do cartão (agora quebram dentro dele); limites de largura nos cartões de KPI e nomes da loja a 320 px. Os achados em `/operador/restricoes` (768 px), `/operador/caixa` e `/loja/fichas` eram controles dentro de `<details>` fechado (sem efeito visível). Sem causa identificada: rolagem horizontal de 12 px em `/operador/saude-lojas` a 1024 px (a tabela larga está num contêiner com rolagem). A lista de alertas em Orçamentos ainda tem um recuo à esquerda de cerca de 40 px a 320 px.
+
+### Oitava rodada: pendências fechadas
+Corrigido e conferido: rolagem de 12 px em `/operador/saude-lojas` (rótulos da matriz de risco passavam do cartão; agora o cartão recorta e o rótulo quebra; medição 0 px); lista da loja `/loja/clientes` a 320 e 390 px (a coluna do nome era esticada pelas etiquetas e o nome quebrava em "Mende / s"; agora o valor desce abaixo do nome; capturas conferidas); recuo de 17 px dos itens do alerta comercial em Orçamentos.

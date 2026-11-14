@@ -333,3 +333,4 @@
   .store-shell section[aria-label="Alertas comerciais"] li { padding-left: 0; }
   .store-shell section[aria-label="Alertas comerciais"] li a { display: block; }
 }
+.store-shell section[aria-label="Alertas comerciais"] a.panel-more { padding-left: 0; }
