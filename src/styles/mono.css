@@ -684,6 +684,10 @@ html:root .capp .capp-home-hero .capp-hero-bottom::before { left: -8px; }
 html:root .capp .capp-home-hero .capp-hero-bottom::after { right: -8px; }
 html:root .capp .capp-home-hero-cta { width: 100%; justify-content: space-between; min-height: 44px; padding: 8px 12px 8px 18px; }
 html:root .capp .capp-home-hero-cta > svg { box-sizing: content-box; flex: none; width: 16px; height: 16px; padding: 5px; border-radius: 50%; background: #000; color: #fff; }
+/* The ticket is black: amount, title and labels must read on it (cliente-home.css still sets ink colours for the old white card). */
+html:root .capp .capp-home-hero :is(.capp-home-hero-amount, h2.capp-home-hero-title, .capp-home-hero-label) { color: #fff; }
+html:root .capp .capp-home-hero :is(.customer-dashboard-ticket-label, .capp-home-hero-detail, .capp-home-hero-label) { color: #d4d4d1; }
+html:root .capp .capp-home-hero .capp-home-hero-amount { color: #fff; }
 html:root .capp .capp-nav { padding: 6px; border: 0; border-radius: 999px; background: var(--c-soft); box-shadow: none; }
 html:root .capp .capp-nav a { min-height: 44px; border-radius: 999px; }
 html:root .capp .capp-nav a[aria-current="page"] { background: var(--c-brand); color: var(--on-brand); }
@@ -1885,3 +1889,6 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
   .customer-sales-table td:first-child { grid-column: 1 / -1; }
   .customer-sales-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
 }
+
+/* Quadrant labels use ink: the chart colors fail 4.5:1 as text. */
+.risk-q.is-tr, .risk-q.is-br { color: var(--ink); }
