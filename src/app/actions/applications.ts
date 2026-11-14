@@ -66,6 +66,22 @@ function value(formData: FormData, key: string) {
   return typeof item === "string" ? item : "";
 }
 
+const EXPENSE_FIELDS = ["moradia", "alimentacao", "servicos", "transporte", "saude", "educacao", "pensao", "cartoes", "emprestimos", "outros"] as const;
+
+/** Monthly expenses declared by the store (optional, blank = none). Saved apart from the proposal; the database replaces them as a whole. */
+async function saveDeclaredExpenses(client: NonNullable<Awaited<ReturnType<typeof getAccessContext>>>["client"], applicationId: string, formData: FormData) {
+  const items: { category: string; monthly_cents: number }[] = [];
+  for (const category of EXPENSE_FIELDS) {
+    const raw = value(formData, `exp_${category}`).trim();
+    if (!raw) continue;
+    const cents = moneyToCents(raw);
+    if (!Number.isFinite(cents) || cents < 0) return "Confira os valores das despesas mensais.";
+    if (cents > 0) items.push({ category, monthly_cents: cents });
+  }
+  const { error } = await client.rpc("save_declared_expenses", { p_application_id: applicationId, p_items: items });
+  return error ? "Não foi possível salvar as despesas mensais. Tente novamente." : null;
+}
+
 export type DraftActionResult = {
   ok: boolean;
   message?: string;
@@ -184,7 +200,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (previous) {
     const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
     if (error) return { ok: false, message: error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
-    return { ok: true, applicationId: previous.id, storeId };
+    const expensesError = await saveDeclaredExpenses(client, previous.id, formData);
+    return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: previous.id, storeId };
   }
 
   const { data: application, error } = await client.from("applications")
@@ -192,7 +209,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (error || !application) {
     return { ok: false, message: error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
   }
-  return { ok: true, applicationId: application.id, storeId };
+  const expensesError = await saveDeclaredExpenses(client, application.id, formData);
+  return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: application.id, storeId };
 }
 
 const documentSchema = z.object({

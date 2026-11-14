@@ -6,6 +6,7 @@ import { AnalysisShortcuts, ViewHeartbeat } from "@/components/operator/analysis
 import { queueReturnHref } from "@/app/operador/queue-context";
 import type { Commitment, Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
+import { CapacityCard } from "@/components/operator/capacity-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { CHECKLIST_ITEMS } from "@/components/operator/analysis-tools";
 import { CountUp } from "@/components/operator/count-up";
@@ -37,7 +38,7 @@ const VIEWER_WINDOW_MS = 3 * 60_000;
 const DOCUMENT_GROUP: Record<string, string> = { identity: "identity", address: "address", bank_statement: "bank_statement", payslip: "income", other_income: "income" };
 
 /** Analysis mode: facts on the left, the document large in the center, the human decision on the right; "next" goes down the queue. */
-export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; queue_return?: string; limite?: string; seen?: string; erro?: string; restricao?: string }> }) {
+export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; capacidade?: string; queue_return?: string; limite?: string; seen?: string; erro?: string; restricao?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const raw = client as unknown as SupabaseClient;
   const params = await searchParams;
@@ -245,6 +246,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           <span className="ob-label">Apoio à análise. A decisão é sua; nada aqui aprova, recusa ou bloqueia.</span></section>
         <FieldAgentNote client={client} applicationId={application.id} />
         <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
+        <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
       </div>
 

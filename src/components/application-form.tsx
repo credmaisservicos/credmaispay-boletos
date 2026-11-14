@@ -18,8 +18,13 @@ type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
   "address_number" | "address_complement" | "neighborhood" | "city" | "state" | "occupation" |
   "monthly_income" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
-  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id", string
+  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id" | `exp_${string}`, string
 >>;
+
+const EXPENSE_FIELDS: [string, string][] = [
+  ["moradia", "Moradia (aluguel, condomínio, financiamento)"], ["alimentacao", "Alimentação"], ["servicos", "Água, luz, internet e telefone"], ["transporte", "Transporte"],
+  ["saude", "Saúde"], ["educacao", "Educação"], ["pensao", "Pensão"], ["cartoes", "Cartões de crédito"], ["emprestimos", "Empréstimos e consignados"], ["outros", "Outras despesas fixas"],
+];
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
 type Props = {
@@ -548,6 +553,13 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
           <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
           <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
         </div>
+        <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
+          <summary>Despesas mensais do cliente (opcional)</summary>
+          <p className="status-explainer">O que o cliente declara pagar por mês. A análise usa o maior valor entre o declarado e o que aparece nos extratos de cada categoria, sem somar os dois. Deixe em branco o que não existe.</p>
+          <div className="form-grid">
+            {EXPENSE_FIELDS.map(([key, label]) => <div className="form-field" key={key}><label htmlFor={`exp_${key}`}>{label} (R$)</label><input id={`exp_${key}`} name={`exp_${key}`} type="number" step="0.01" min="0" max="1000000" inputMode="decimal" defaultValue={initialValues[`exp_${key}`] ?? ""} /></div>)}
+          </div>
+        </details>
       </section>
 
       <section className="form-panel">

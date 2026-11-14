@@ -80,7 +80,9 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
             detail: document.statement_month ? formatMonth(document.statement_month) : undefined,
           }));
         }
+        const { data: declaredExpenses } = await client.from("application_declared_expenses").select("category, monthly_cents").eq("application_id", application.id);
         initialValues = {
+          ...Object.fromEntries((declaredExpenses ?? []).map((row) => [`exp_${row.category}`, (Number(row.monthly_cents) / 100).toFixed(2)])),
           full_name: customer.full_name,
           cpf: customer.cpf,
           birth_date: customer.birth_date ?? "",

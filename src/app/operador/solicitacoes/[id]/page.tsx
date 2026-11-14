@@ -47,6 +47,7 @@ import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
 import { AnalysisInsights, type Commitment, type Signal } from "@/components/operator/analysis-insights";
 import { BureauCard } from "@/components/operator/bureau-card";
+import { CapacityCard } from "@/components/operator/capacity-card";
 import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
 import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
 import { CANCEL_BLOCKED, SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleCancellationPreview } from "@/components/cancel-form";
@@ -59,7 +60,7 @@ const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; queue_return?: string; aba?: string; mensagem?: string; anexo?: string; prioridade?: string; tarefa?: string }>;
+  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; capacidade?: string; queue_return?: string; aba?: string; mensagem?: string; anexo?: string; prioridade?: string; tarefa?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -372,6 +373,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>}
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
         <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
+        <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />
         <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
         <FieldAgentNote client={client} applicationId={application.id} />
         {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}

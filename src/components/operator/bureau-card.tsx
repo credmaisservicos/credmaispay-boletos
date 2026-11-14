@@ -16,6 +16,7 @@ const NOTICES: Record<string, [string, boolean]> = {
   provedor: ["O birô não respondeu. Tente de novo.", true],
   itens_invalidos: ["Escolha ao menos um item válido para CPF.", true],
   documento_invalido: ["O CPF do cliente é inválido.", true],
+  orcamento_excedido: ["Limite de R$ 10,00 em serviços externos desta proposta atingido (consultas e biometria somadas, inclusive cobranças incertas).", true],
   falha: ["Não foi possível iniciar a consulta.", true],
 };
 const DEEP_ITEM = "serasa_premium";

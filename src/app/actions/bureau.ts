@@ -14,7 +14,7 @@ import { parseMoneyCents } from "@/lib/ui/money";
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const items = (formData: FormData) => formData.getAll("items").filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
 /** Database error messages raised on purpose (start_*_consultation) become the page error codes. */
-const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "finalidade_obrigatoria", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido"];
+const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "finalidade_obrigatoria", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido", "orcamento_excedido"];
 const errorCode = (message: string | undefined) => KNOWN.find((code) => message?.includes(code)) ?? "falha";
 
 async function storeContext() {

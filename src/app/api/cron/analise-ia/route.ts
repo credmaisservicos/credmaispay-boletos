@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson } from "@/lib/http/bounded-body";
+import { extractPendingStatements } from "@/lib/ai/statement-extraction";
 
 const BATCH = 3;
 const BUCKET = "application-documents";
@@ -55,6 +56,9 @@ export async function POST(request: Request) {
   const body = await readBoundedJson<{ model?: unknown } | null>(request, 2_048).catch(() => null);
   const model = typeof body?.model === "string" && isReviewModel(body.model) ? body.model : AI_REVIEW_MODEL;
 
+  // Statement lines for the payment capacity (transcription only; the numbers come from code). Failures never stop the opinions.
+  const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1 }));
+
   const { data: pending, error } = await admin.from("applications").select("id, store_id, application_ai_reviews(application_id)")
     .eq("status", "submitted").order("submitted_at", { ascending: true }).limit(50);
   if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
@@ -93,6 +97,6 @@ export async function POST(request: Request) {
       logger.warn({ application: row.id, status: caught instanceof Anthropic.APIError ? caught.status : undefined }, "ai review failed");
     }
   }
-  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: failed === 0, p_error: failed ? "falhas_no_parecer" : null, p_details: { reviewed, approved, failed } });
-  return NextResponse.json({ ok: true, reviewed, approved, failed, usage });
+  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: failed === 0, p_error: failed ? "falhas_no_parecer" : null, p_details: { reviewed, approved, failed, statements } });
+  return NextResponse.json({ ok: true, reviewed, approved, failed, statements, usage });
 }
