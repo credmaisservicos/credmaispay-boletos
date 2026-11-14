@@ -45,3 +45,7 @@
 @media (max-width: 1100px) { .rs-grid { grid-template-columns: minmax(0, 1fr); } .rs-form { grid-template-columns: minmax(0, 1fr); } }
 /* Left column: the watch list and the add form together, so neither column leaves a hole. */
 .rs-main { display: grid; gap: 12px; align-content: start; min-width: 0; }
+
+/* The import box is a narrow flex item until opened: its fields shrink with it instead of running past the card. */
+.rs-import-box, .rs-import, .rs-import .form-field { min-width: 0; }
+.rs-import :is(textarea, input, select) { width: 100%; min-width: 0; box-sizing: border-box; }

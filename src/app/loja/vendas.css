@@ -384,3 +384,10 @@ html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-wi
 .lv-check-cell { width: 44px; }
 .lv-check { width: 20px; height: 20px; margin: 12px; accent-color: var(--ink); cursor: pointer; }
 .lv-check:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 320 px phones: the installment row (count, amount, Ver, Usar) wraps instead of pushing its buttons past the card. */
+@media (max-width: 380px) {
+  .lv-options li { flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
+  .lv-options li > span { flex: 1 1 110px; font-size: 17px; }
+  .lv-options li > :is(button, a) { flex: 0 0 auto; padding: 0 14px; }
+}

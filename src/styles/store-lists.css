@@ -325,3 +325,11 @@
 /* Commercial alerts summary line was set in the large body size, out of scale with the card around it. */
 .store-shell section[aria-label="Alertas comerciais"] .p-4 > p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .store-shell section[aria-label="Alertas comerciais"] ul { margin: 0; padding: 0; list-style: none; }
+
+/* 320 px phones: KPI amounts and name links stay inside their card. */
+@media (max-width: 380px) {
+  .store-shell .ob-card .ob-big { font-size: clamp(22px, 8vw, 30px); overflow-wrap: anywhere; }
+  .store-shell .data-table a.row-title, .store-shell .data-table .row-title { overflow-wrap: anywhere; word-break: break-word; }
+  .store-shell section[aria-label="Alertas comerciais"] li { padding-left: 0; }
+  .store-shell section[aria-label="Alertas comerciais"] li a { display: block; }
+}
