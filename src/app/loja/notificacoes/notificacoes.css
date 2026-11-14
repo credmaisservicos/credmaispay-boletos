@@ -37,3 +37,6 @@
 /* Quick "read" next to each unread notice; the menu keeps the other actions. */
 .ls-notif .notification-quick { flex: none; margin-left: auto; }
 .ls-notif .notification-quick .button-secondary { display: inline-flex; align-items: center; gap: 4px; padding-inline: 12px; }
+
+/* Timestamps keep 4.5:1 against the card (was 3.27:1). */
+.notifications-page .notification-copy small { color: var(--muted); opacity: 1; }

@@ -218,3 +218,12 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
   .store-shell .bento-attention .store-strip { flex-wrap: wrap; }
   .store-shell .bento-attention .store-strip > .ob-btn { flex: 1 1 100%; margin-left: 0; }
 }
+
+/* Focus card lives in the narrowest column: title and timer wrap instead of overflowing, steps keep one line, actions wrap under the text. */
+.store-shell .bento-focus .ob-head { flex-wrap: wrap; row-gap: 4px; }
+.store-shell .bento-focus .ob-head h2 { white-space: nowrap; }
+.store-shell .bento-steps { grid-template-columns: repeat(4, max-content); justify-content: space-between; }
+.store-shell .bento-steps li { white-space: nowrap; }
+.store-shell .bento-next .ob-list > li > div { flex-wrap: wrap; row-gap: 8px; }
+.store-shell .bento-next .ob-list > li > div > .ob-txt { flex: 1 1 110px; min-width: 0; }
+.store-shell .bento-next .bento-next-action { margin-left: auto; flex: none; }
