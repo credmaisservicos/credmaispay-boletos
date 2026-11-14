@@ -144,7 +144,7 @@ const zod = createRequire(import.meta.url)("zod");
 const clientWith = (env, fetchImpl) => loadTs("src/lib/vision/client.ts", { zod, fetch: fetchImpl }, env);
 
 const ENV = { VISION_URL: "http://vision:8080/", VISION_TOKEN: "t" };
-const ocrBody = { pages: [{ page: 1, text: "x".repeat(300), chars: 300, confidence: 0.9, source: "ocr" }], total_pages: 1, truncated: false, timed_out: false, engine: "e", ms: 3 };
+const ocrBody = { pages: [{ page: 1, text: "x".repeat(300), chars: 300, confidence: 0.9, unreadable: 0, source: "ocr" }], total_pages: 1, truncated: false, timed_out: false, engine: "e", ms: 3 };
 
 test("cliente: sem URL/token é 'nao_configurado' (nunca resultado simulado) e nem chama a rede", async () => {
   let called = false;
@@ -184,11 +184,12 @@ test("cliente: o worker não pode declarar 'verified' fora do vocabulário nem e
 
 test("OCR só substitui a IA paga quando é completo e confiável", () => {
   const { ocrUsable } = clientWith(ENV, async () => null);
-  const page = (chars, confidence) => ({ page: 1, text: "", chars, confidence, source: "ocr" });
+  const page = (chars, confidence, unreadable = 0) => ({ page: 1, text: "", chars, confidence, unreadable, source: "ocr" });
   const base = { total_pages: 1, truncated: false, timed_out: false, engine: "e", ms: 1 };
   assert.equal(ocrUsable({ ...base, pages: [page(500, 0.9)] }), true);
   assert.equal(ocrUsable({ ...base, pages: [page(500, 0.4)] }), false, "baixa confiança");
   assert.equal(ocrUsable({ ...base, pages: [page(20, 0.95)] }), false, "pouco texto (ilegível)");
+  assert.equal(ocrUsable({ ...base, pages: [page(500, 0.95, 1)] }), false, "caixa detectada e não lida: pode ser linha perdida");
   assert.equal(ocrUsable({ ...base, pages: [] }), false);
   assert.equal(ocrUsable({ ...base, timed_out: true, pages: [page(500, 0.9)] }), false, "tempo esgotado");
 });

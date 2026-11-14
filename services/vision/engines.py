@@ -37,19 +37,28 @@ def _engine():
     global _ocr
     if _ocr is None:
         from rapidocr_onnxruntime import RapidOCR
-        _ocr = RapidOCR()
+        # text_score=0: devolve também as caixas mal lidas, para contá-las (perda silenciosa de linha = valor errado).
+        _ocr = RapidOCR(text_score=0.0)
     return _ocr
 
 
-def page_text(lines: list) -> tuple[str, float]:
-    """Junta as linhas do OCR por proximidade vertical (extrato é tabela) e devolve (texto, confiança média)."""
+READ_MIN = 0.5  # confiança mínima por caixa para entrar no texto
+
+
+def page_text(lines: list) -> tuple[str, float, int]:
+    """Junta as linhas do OCR por proximidade vertical (extrato é tabela) e devolve (texto, confiança média, caixas ilegíveis).
+
+    Caixa ilegível = detectada mas lida em branco ou com confiança baixa: o texto dela NÃO entra e a página
+    fica marcada, porque uma linha perdida em silêncio mudaria o cálculo de renda/despesa."""
+    unreadable = sum(1 for _, text, score in lines if not text.strip() or float(score) < READ_MIN)
+    lines = [line for line in lines if line[1].strip() and float(line[2]) >= READ_MIN]
     items = []
     for box, text, score in lines:
         ys = [point[1] for point in box]
         xs = [point[0] for point in box]
         items.append((sum(ys) / len(ys), min(xs), max(ys) - min(ys), text, float(score)))
     if not items:
-        return "", 0.0
+        return "", 0.0, unreadable
     items.sort()
     height = float(np.median([item[2] for item in items])) or 1.0
     rows, current, anchor = [], [], items[0][0]
@@ -62,7 +71,7 @@ def page_text(lines: list) -> tuple[str, float]:
         current.append(item)
     rows.append(current)
     text = "\n".join("  ".join(i[3] for i in sorted(row, key=lambda i: i[1])) for row in rows)
-    return text, sum(i[4] for i in items) / len(items)
+    return text, sum(i[4] for i in items) / len(items), unreadable
 
 
 def _pdf_pages(data: bytes, deadline: float):
@@ -101,8 +110,8 @@ def ocr(data: bytes, deadline: float) -> dict:
         if time.monotonic() > deadline:
             break
         result, _ = _engine()(image)
-        text, confidence = page_text(result or [])
-        pages.append({"page": number, "text": text, "chars": len(text), "confidence": round(confidence, 4), "source": "ocr"})
+        text, confidence, unreadable = page_text(result or [])
+        pages.append({"page": number, "text": text, "chars": len(text), "confidence": round(confidence, 4), "unreadable": unreadable, "source": "ocr"})
     expected = min(total, limits.MAX_PAGES)
     return {"kind": kind, "pages": pages, "total_pages": total, "truncated": total > limits.MAX_PAGES,
             "timed_out": len(pages) < expected, "engine": "rapidocr-onnxruntime-1.4.4/pp-ocrv4"}

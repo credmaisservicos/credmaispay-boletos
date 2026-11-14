@@ -38,7 +38,7 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
   const final = () => log.writes.filter((w) => w.table === "application_statement_runs" && w.op === "update").at(-1).values;
   return { run: () => module.extractPendingStatements(admin), log, final, pages: () => log.writes.filter((w) => w.table === "application_document_pages" && w.op === "insert").flatMap((w) => w.row) };
 }
-const okOcr = { ok: true, value: { pages: [{ page: 1, text: "05/08 PIX JOAO 1.234,56", chars: 400, confidence: 0.93, source: "ocr" }, { page: 2, text: "segunda", chars: 300, confidence: 0.9, source: "ocr" }], total_pages: 2, truncated: false, timed_out: false, engine: "e", ms: 9 } };
+const okOcr = { ok: true, value: { pages: [{ page: 1, text: "05/08 PIX JOAO 1.234,56", chars: 400, confidence: 0.93, unreadable: 0, source: "ocr" }, { page: 2, text: "segunda", chars: 300, confidence: 0.9, unreadable: 0, source: "ocr" }], total_pages: 2, truncated: false, timed_out: false, engine: "e", ms: 9 } };
 
 test("PDF com texto: nem OCR nem IA de visão; evidência por página (pdf_text) gravada", async () => {
   const s = setup({ native: ["pagina um", "pagina dois"] });
@@ -64,7 +64,7 @@ test("PDF/imagem escaneado: OCR local alimenta a IA só com texto (sem imagem), 
 });
 
 test("OCR ilegível (baixa confiança) cai para a leitura por imagem e registra o motivo", async () => {
-  const s = setup({ ocr: { ok: true, value: { ...okOcr.value, pages: [{ page: 1, text: "??", chars: 400, confidence: 0.2, source: "ocr" }] } } });
+  const s = setup({ ocr: { ok: true, value: { ...okOcr.value, pages: [{ page: 1, text: "??", chars: 400, confidence: 0.2, unreadable: 0, source: "ocr" }] } } });
   await s.run();
   assert.ok(s.log.calls.includes("vision-ai"));
   assert.equal(s.final().source, "vision");

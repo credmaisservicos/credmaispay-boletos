@@ -64,7 +64,15 @@ class Ocr(Base):
     def test_imagem_escaneada_png(self):
         status, out = self.post("/v1/ocr", helpers.encode(helpers.statement_image(), "PNG"))
         self.assertEqual(status, 200)
-        self.assertRegex(out["pages"][0]["text"], r"1\.234,56|5\.000,00|210,45")
+        self.assertRegex(out["pages"][0]["text"], r"1\.234,56")
+        self.assertEqual(out["pages"][0]["unreadable"], 0)
+
+    def test_linha_nao_lida_nunca_some_em_silencio(self):
+        status, out = self.post("/v1/ocr", helpers.encode(helpers.statement_image(helpers.GAPPED), "PNG"))
+        self.assertEqual(status, 200)
+        page = out["pages"][0]
+        # Ou a linha de 1.234,56 foi lida, ou a página declara caixas ilegíveis (o app então usa a leitura por imagem).
+        self.assertTrue("1.234,56" in page["text"] or page["unreadable"] > 0, page)
 
     def test_ilegivel_volta_sem_texto_ou_confianca_baixa(self):
         status, out = self.post("/v1/ocr", helpers.noise_png())

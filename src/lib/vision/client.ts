@@ -5,7 +5,7 @@ import { z } from "zod";
  * VISION_URL and VISION_TOKEN are never public. Not configured or unreachable is a visible failure, never a result.
  */
 const ocrSchema = z.object({
-  pages: z.array(z.object({ page: z.number().int().min(1), text: z.string(), chars: z.number().int().min(0), confidence: z.number().min(0).max(1), source: z.literal("ocr") })),
+  pages: z.array(z.object({ page: z.number().int().min(1), text: z.string(), chars: z.number().int().min(0), confidence: z.number().min(0).max(1), unreadable: z.number().int().min(0), source: z.literal("ocr") })),
   total_pages: z.number().int().min(1), truncated: z.boolean(), timed_out: z.boolean(), engine: z.string().max(80), ms: z.number(),
 });
 const state = <T extends [string, ...string[]]>(values: T) => z.enum(values);
@@ -44,10 +44,10 @@ export const visionOcr = (file: Uint8Array) => call("/v1/ocr", new Uint8Array(fi
 export const visionCompare = (document: Uint8Array, frames: Uint8Array[]) =>
   call("/v1/identity/compare", JSON.stringify({ document: Buffer.from(document).toString("base64"), frames: frames.map((frame) => Buffer.from(frame).toString("base64")) }), "application/json", compareSchema, 70_000);
 
-/** OCR text is used instead of the paid vision read only when it is complete and confident. */
+/** OCR text is used instead of the paid vision read only when it is complete and confident: any detected box that could not be read (a possibly lost line) sends the page to the vision read. */
 export const OCR_QUALITY = { minConfidence: 0.6, minCharsPerPage: 120 } as const;
 export function ocrUsable(result: OcrResult) {
-  if (result.timed_out || !result.pages.length) return false;
+  if (result.timed_out || !result.pages.length || result.pages.some((page) => page.unreadable > 0)) return false;
   const chars = result.pages.reduce((sum, page) => sum + page.chars, 0);
   const weighted = result.pages.reduce((sum, page) => sum + page.confidence * page.chars, 0);
   return chars / result.pages.length >= OCR_QUALITY.minCharsPerPage && chars > 0 && weighted / chars >= OCR_QUALITY.minConfidence;

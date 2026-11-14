@@ -57,7 +57,7 @@ try {
 
   const mkApp = async (store, creator, label) => {
     const customer = (await service("POST", "/rest/v1/customers", { store_id: store, created_by: creator.id, full_name: `Cliente QA ${label}`, cpf: cpf(), birth_date: "1988-03-10", phone: PHONE, email: `c-${label}-${tag}@teste.invalid`, occupation: "Vendedora", monthly_income_cents: 500000, city: "São Paulo", state: "SP" })).data[0];
-    const app = (await service("POST", "/rest/v1/applications", { store_id: store, created_by: creator.id, customer_id: customer.id, request_key: randomUUID(), status: "submitted", submitted_at: new Date().toISOString(), proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 33000, proposed_first_due_on: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), consent_at: new Date().toISOString() })).data[0];
+    const app = (await service("POST", "/rest/v1/applications", { store_id: store, created_by: creator.id, customer_id: customer.id, request_key: randomUUID(), status: "submitted", submitted_at: "2000-01-01T00:00:00Z", /* primeiro da fila: o cron de staging só toca nestas propostas */ proposed_sale_amount_cents: 90000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 33000, proposed_first_due_on: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), consent_at: new Date().toISOString() })).data[0];
     return app;
   };
   const addDoc = async (app, store, creator, type, name, bytes, mime, month) => {
@@ -67,6 +67,7 @@ try {
     return { stored, doc: row.data?.[0] };
   };
   const appA = await mkApp(storeA, owner, "A"), appB = await mkApp(storeB, other, "B"), appC = await mkApp(storeA, owner, "C");
+  globalThis.__ids = { stores: [storeA, storeB], users: [admin.id, analyst.id, finance.id, owner.id, staff.id, other.id], applications: [appA.id, appB.id, appC.id] };
   const idDoc = await addDoc(appA, storeA, owner, "identity", "rg.jpg", file("doc.jpg"), "image/jpeg");
   const scan = await addDoc(appA, storeA, owner, "bank_statement", "extrato.png", file("scan.png"), "image/png", "2026-08-01");
   const noise = await addDoc(appC, storeA, owner, "bank_statement", "ruido.png", file("noise.png"), "image/png", "2026-08-01");
@@ -86,7 +87,9 @@ try {
   check("imagem ilegível: cai para a leitura por imagem e o motivo fica visível (ocr_error)", noiseRun?.source === "vision" && ["ilegivel", "tempo_esgotado"].includes(noiseRun?.ocr_error), JSON.stringify(noiseRun)?.slice(0, 300));
   await cron();
   const scanRun2 = await runOf(scan.doc.id);
-  check("idempotência: segundo ciclo não relê o extrato nem gasta IA de novo", scanRun2?.input_tokens === scanRun?.input_tokens && scanRun2?.attempts === scanRun?.attempts && scanRun2?.finished_at === scanRun?.finished_at);
+  const pages2 = (await service("GET", `/rest/v1/application_document_pages?document_id=eq.${scan.doc.id}&select=created_at`)).data ?? [];
+  check("idempotência: o run existe, terminou (done, finished_at) com tokens válidos e o segundo ciclo não relê nem gasta IA", scanRun?.status === "done" && Boolean(scanRun?.finished_at) && Number(scanRun?.input_tokens) > 0 && Number(scanRun?.output_tokens) > 0 && scanRun2?.status === "done" && scanRun2.input_tokens === scanRun.input_tokens && scanRun2.output_tokens === scanRun.output_tokens && scanRun2.attempts === scanRun.attempts && scanRun2.finished_at === scanRun.finished_at && pages2.length === pages.length && pages2.length > 0 && pages2.every((x, i) => x.created_at === pages[i]?.created_at), JSON.stringify({ a: scanRun, b: scanRun2 }).slice(0, 300));
+
 
   // ---------------------------------------------------------------- papéis: quem gera o link
   const hashOf = (t) => sha(t), newToken = () => randomBytes(32).toString("base64url");
@@ -171,5 +174,6 @@ try {
 } catch (error) {
   check("execução", false, error instanceof Error ? `${error.message}\n${error.stack?.split("\n").slice(0, 3).join("\n")}` : String(error));
 }
+console.log(`IDS ${JSON.stringify(globalThis.__ids ?? {})}`);
 console.log(results.join("\n")); console.log(`\n${results.length - failures}/${results.length} ok`);
 process.exitCode = failures ? 1 : 0;
