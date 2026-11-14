@@ -33,6 +33,12 @@ jobs:
           pip install --require-hashes --no-deps -r requirements.txt
           python fetch_models.py models
 
+      # Public-domain portraits (NASA via Wikimedia Commons) for the real-face 1:1 test; if the download fails the test is skipped.
+      - name: Face fixtures (public domain)
+        working-directory: services/vision
+        continue-on-error: true
+        run: python tests/fetch_face_fixtures.py "$RUNNER_TEMP/faces" && echo "VISION_FACE_FIXTURES=$RUNNER_TEMP/faces" >> "$GITHUB_ENV"
+
       - name: Worker tests (synthetic fixtures)
         working-directory: services/vision
         run: python -m unittest discover -s tests -v
