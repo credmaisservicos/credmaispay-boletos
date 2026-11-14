@@ -128,3 +128,6 @@
 
 /* Two KPI cards per row on a phone: whole amounts stay on one line ("R$ 14.221,73" was breaking before the cents). */
 @media (max-width: 560px) { .operator-dashboard .ob-big { font-size: clamp(19px, 5.6vw, 24px); white-space: nowrap; } }
+
+/* Desktop KPI cards (four per row): the amount never breaks before its last digits ("R$ 4.497,0 / 0"). */
+.operator-dashboard .ob-big { white-space: nowrap; font-size: clamp(20px, 2.1vw, 30px); }

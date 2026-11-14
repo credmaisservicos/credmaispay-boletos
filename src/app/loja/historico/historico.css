@@ -2,7 +2,8 @@
 .hs-page { gap: 14px; }
 .hs-filters { gap: 12px; }
 .hs-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.hs-day .ob-head h2 { text-transform: capitalize; }
+.hs-day .ob-head h2 { text-transform: none; }
+.hs-day .ob-head h2::first-letter { text-transform: uppercase; }
 .hs-day .timeline { margin: 0; }
 /* Day cards: the day label sits in a sticky left column on wide screens, the events run beside it. */
 .hs-days { display: grid; gap: 12px; }

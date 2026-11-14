@@ -324,3 +324,4 @@
 
 /* Commercial alerts summary line was set in the large body size, out of scale with the card around it. */
 .store-shell section[aria-label="Alertas comerciais"] .p-4 > p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.store-shell section[aria-label="Alertas comerciais"] ul { margin: 0; padding: 0; list-style: none; }

@@ -323,3 +323,11 @@ html:root body .store-shell .st-hint:not([open]) > p { display: none; }
 .store-shell .st-scan-video { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; background: #000; object-fit: cover; }
 .store-shell .st-scan p { margin: 0; font-size: 14px; line-height: 1.5; }
 .store-shell .st-scan > .ob-btn { min-height: 44px; justify-self: end; }
+
+/* The help button is an icon until hovered or focused: the labelled pill covered the last button of the focus card and review text at the corner. */
+.store-shell .store-help-fab { width: 44px; padding: 0; justify-content: center; }
+.store-shell .store-help-fab span { display: none; }
+@media (hover: hover) and (min-width: 761px) {
+  .store-shell .store-help-fab:is(:hover, :focus-visible) { width: auto; padding: 0 14px; }
+  .store-shell .store-help-fab:is(:hover, :focus-visible) span { display: inline; }
+}

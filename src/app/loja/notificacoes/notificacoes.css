@@ -30,7 +30,8 @@
 .ls-notif .filter-chip { min-height: 44px; display: inline-flex; align-items: center; }
 .ls-notif .filter-chip[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .ls-notif .notification-day { list-style: none; padding: 14px 4px 4px; background: none; border: 0; }
-.ls-notif .notification-day h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; text-transform: capitalize; }
+.ls-notif .notification-day h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; text-transform: none; }
+.ls-notif .notification-day h2::first-letter { text-transform: uppercase; }
 .ls-notif .action-item.is-info .notification-title { font-weight: 700; }
 .ls-notif .action-item.is-expired { opacity: .92; }
 .ls-notif :is(button, summary, select) { min-height: 44px; }
