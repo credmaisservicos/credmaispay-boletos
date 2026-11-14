@@ -40,3 +40,6 @@ Reexecutada em 450 combinações. Corrigido: quadro de oportunidades da equipe d
 
 ### Oitava rodada: pendências fechadas
 Corrigido e conferido: rolagem de 12 px em `/operador/saude-lojas` (rótulos da matriz de risco passavam do cartão; agora o cartão recorta e o rótulo quebra; medição 0 px); lista da loja `/loja/clientes` a 320 e 390 px (a coluna do nome era esticada pelas etiquetas e o nome quebrava em "Mende / s"; agora o valor desce abaixo do nome; capturas conferidas); recuo de 17 px dos itens do alerta comercial em Orçamentos.
+
+### Nona rodada: detector de larguras reexecutado após as correções
+450 combinações (150 páginas x 320, 768 e 1024 px): restam apenas controles dentro de `<details>` fechado e a faixa de abas com rolagem horizontal própria (intencional). Corrigido nesta rodada: cartões de Orçamentos a 320 px passavam da margem (a grade usava mínimo fixo de 280 px; agora `min(100%, 280px)`), conferido por medição. O alinhamento dos alertas comerciais foi conferido em captura.

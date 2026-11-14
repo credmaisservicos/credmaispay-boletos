@@ -50,7 +50,7 @@
 /* Boards and lists of cards. */
 .lv-page .ob-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .lv-page .ob-week li { padding-block: 12px; font-size: 12px; }
-.lv-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.lv-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .lv-cards > * { min-width: 0; }
 .lv-agenda-group { display: grid; gap: 10px; }
 .lv-agenda-group > h2 { margin: 0; font-size: 15px; }
