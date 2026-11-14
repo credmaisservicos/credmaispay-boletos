@@ -111,7 +111,9 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const { data: upcoming } = await upcomingQuery;
   const days = dueDays((upcoming ?? []) as { due_on: string; amount_cents: number }[], today, 35);
   const sumDays = (list: typeof days) => ({ count: list.reduce((total, day) => total + day.count, 0), cents: list.reduce((total, day) => total + day.cents, 0) });
-  const weeks = [1, 2, 3, 4].map((index) => ({ label: `${formatDay(days[index * 7].key).slice(0, 5)} a ${formatDay(days[index * 7 + 6].key).slice(0, 5)}`, ...sumDays(days.slice(index * 7, index * 7 + 7)) }));
+  // dd/mm from the ISO day (the long date cut at 5 characters left only "21 de").
+  const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+  const weeks = [1, 2, 3, 4].map((index) => ({ label: `${dayMonth(days[index * 7].key)} a ${dayMonth(days[index * 7 + 6].key)}`, ...sumDays(days.slice(index * 7, index * 7 + 7)) }));
   const weekMax = Math.max(1, ...weeks.map((item) => item.cents));
   const weekTotal = sumDays(days.slice(0, 7));
   const dayMax = Math.max(1, ...days.slice(0, 7).map((day) => day.cents));

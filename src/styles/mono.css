@@ -1892,3 +1892,7 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 
 /* Quadrant labels use ink: the chart colors fail 4.5:1 as text. */
 .risk-q.is-tr, .risk-q.is-br { color: var(--ink); }
+
+/* Many bars on a phone: show every third axis label (they overlapped), and keep the peak label of the last bars inside the card. */
+.month-bar:nth-last-child(-n+3) .month-bar-label { align-self: flex-end; }
+@media (max-width: 600px) { .month-bars-plot:has(.month-bar:nth-child(9)) .month-bar:not(:nth-child(3n+1)):not(:last-child) small { visibility: hidden; } }
