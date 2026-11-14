@@ -131,3 +131,9 @@
 
 /* Desktop KPI cards (four per row): the amount never breaks before its last digits ("R$ 4.497,0 / 0"). */
 .operator-dashboard .ob-big { white-space: nowrap; font-size: clamp(20px, 2.1vw, 30px); }
+
+/* The KPI amounts are .metric-value: nowrap with a size that fits the card, so cents never drop to a second line (R$ 14.221 / 73). */
+.operator-dashboard .metric-value { white-space: nowrap; font-size: clamp(16px, 4.7vw, 28px); }
+@media (min-width: 900px) { .operator-dashboard .metric-value { font-size: clamp(20px, 2.1vw, 30px); } }
+html:root .operator-dashboard .metric-card .metric-value { font-size: clamp(16px, 4.7vw, 28px); white-space: nowrap; }
+@media (min-width: 900px) { html:root .operator-dashboard .metric-card .metric-value { font-size: clamp(20px, 2.1vw, 30px); } }
