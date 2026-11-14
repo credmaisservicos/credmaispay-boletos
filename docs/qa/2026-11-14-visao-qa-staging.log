@@ -1,0 +1,47 @@
+
+## OCR e captura facial (worker de visão)
+OK   fixtures criados (lojas, 5 papéis, 3 propostas, documentos)
+OK   cron de leitura responde
+OK   extrato escaneado lido por OCR local (origem ocr, sem leitura por imagem)
+OK   evidência por página gravada (página, origem, motor, confiança, hash do texto)
+OK   lançamentos extraídos do texto do OCR (valores em centavos inteiros)
+OK   imagem ilegível: cai para a leitura por imagem e o motivo fica visível (ocr_error)
+OK   idempotência: o run existe, terminou (done, finished_at) com tokens válidos e o segundo ciclo não relê nem gasta IA
+OK   dono de outra loja não gera link
+OK   operador financeiro não gera link
+OK   anônimo não gera link
+OK   proposta sem documento de identidade em imagem recusa o link
+OK   dono da loja gera link
+OK   equipe da loja gera link
+OK   hash inválido é recusado
+OK   analista gera o link
+OK   ficha do analista mostra identidade com aviso de não ser prova de vida e botão de gerar link
+OK   financeiro não vê o botão de gerar link
+OK   página do cliente abre com o token e não mostra dados da proposta
+OK   token forjado: página diz que o link não é válido
+OK   página não é indexável nem guardada em cache e libera só a câmera própria
+OK   token malformado: 404
+OK   token forjado: 410
+OK   sem consentimento: 400 e o link continua válido
+OK   arquivo não-imagem com extensão .jpg: 400
+OK   uma única foto não basta: 400
+OK   mesmo rosto: 200 e o cliente não recebe o veredito
+OK   servidor gravou o veredito: verificado, com os três estados separados e consentimento
+OK   resultado guarda só números e estados (sem imagem nem embedding)
+OK   token de uso único: reuso é recusado (410)
+OK   auditoria: link criado, documento acessado para comparação e veredito
+OK   ficha do operador mostra comparação, qualidade e sinal auxiliar separados
+OK   rosto diferente: divergente (failed), sem decidir o crédito
+OK   o resultado de identidade não altera o status da proposta (decisão humana)
+OK   sem rosto nas fotos: inconclusivo (não aprova nem reprova)
+OK   novo link invalida o anterior
+OK   link expirado: 410 e fica marcado expirado
+OK   token de uma proposta não cria registro em outra
+OK   operador com crédito lê as verificações
+OK   dono da loja, equipe e outra loja não leem as verificações
+OK   evidência por página: só o operador lê; loja e outra loja veem zero
+OK   ninguém grava o veredito pelo navegador
+OK   a loja não escreve na tabela de identidade
+OK   nenhuma selfie/quadro da câmera foi gravado no armazenamento
+
+43/43 ok

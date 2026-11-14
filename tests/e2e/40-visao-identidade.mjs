@@ -80,7 +80,7 @@ try {
   check("cron de leitura responde", first.ok, String(first.status));
   const scanRun = await runOf(scan.doc.id), noiseRun = await runOf(noise.doc.id);
   check("extrato escaneado lido por OCR local (origem ocr, sem leitura por imagem)", scanRun?.source === "ocr" && scanRun?.status === "done" && !scanRun?.ocr_error, JSON.stringify(scanRun)?.slice(0, 300));
-  const pages = (await service("GET", `/rest/v1/application_document_pages?document_id=eq.${scan.doc.id}&select=page,source,engine,chars,confidence_bp,text_sha256`)).data ?? [];
+  const pages = (await service("GET", `/rest/v1/application_document_pages?document_id=eq.${scan.doc.id}&select=page,source,engine,chars,confidence_bp,text_sha256,created_at`)).data ?? [];
   check("evidência por página gravada (página, origem, motor, confiança, hash do texto)", pages.length >= 1 && pages[0].source === "ocr" && /rapidocr/.test(pages[0].engine) && pages[0].confidence_bp > 6000 && /^[0-9a-f]{64}$/.test(pages[0].text_sha256), JSON.stringify(pages).slice(0, 200));
   const lines = (await service("GET", `/rest/v1/application_statement_lines?document_id=eq.${scan.doc.id}&select=amount_cents,direction`)).data ?? [];
   check("lançamentos extraídos do texto do OCR (valores em centavos inteiros)", lines.length >= 2 && lines.every((l) => Number.isInteger(Number(l.amount_cents))), JSON.stringify(lines).slice(0, 200));
