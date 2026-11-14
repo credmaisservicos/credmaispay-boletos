@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { Download, FileUp } from "lucide-react";
 import { importCustomers, type ImportResult } from "@/app/actions/wave3";
 import { validCpf } from "@/lib/validation/cpf";
-import { CUSTOMER_TEMPLATE as TEMPLATE } from "./template";
+import { CUSTOMER_TEMPLATE as TEMPLATE } from "./csv-model";
 
 type Row = { line: number; full_name: string; cpf: string; phone: string; email?: string; birth_date?: string };
 const normalize = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");

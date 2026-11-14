@@ -11,7 +11,7 @@ import { LiveSearchInput } from "./live-search";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { StoreApplicationStatus } from "@/components/store/store-status";
-import { CUSTOMER_TEMPLATE } from "./importar/template";
+import { CUSTOMER_TEMPLATE } from "./importar/csv-model";
 import { ListPagination } from "@/components/list-pagination";
 import { ActionMenu } from "@/components/action-menu";
 import { PullRefresh } from "@/components/store/pull-refresh";
