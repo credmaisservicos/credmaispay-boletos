@@ -214,7 +214,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
 }
 
 const documentSchema = z.object({
-  document_type: z.enum(["identity", "address", "bank_statement", "payslip", "other_income", "prescription"]),
+  document_type: z.enum(["identity", "address", "bank_statement", "payslip", "other_income"]),
   file_name: z.string().min(1).max(180),
   mime_type: z.enum(["application/pdf", "image/jpeg", "image/png"]),
   file_size_bytes: z.number().int().min(1).max(20 * 1024 * 1024),
@@ -228,8 +228,7 @@ export async function submitDraftApplication(applicationId: string, documents: u
     return { ok: false, message: "Sua sessão expirou. Entre novamente para enviar." };
   }
   const idResult = z.uuid().safeParse(applicationId);
-  // Up to 7 required documents plus the optional glasses prescription of optical stores.
-  const documentsResult = z.array(documentSchema).max(8).safeParse(documents);
+  const documentsResult = z.array(documentSchema).max(7).safeParse(documents);
   if (!idResult.success || !documentsResult.success) return { ok: false, message: "Os documentos enviados não passaram na validação. Revise os arquivos e tente novamente." };
 
   const prefix = `${context.membership.store_id}/${applicationId}/`;
@@ -254,9 +253,9 @@ export async function submitDraftApplication(applicationId: string, documents: u
   const months = new Set(statements.map((document) => document.statement_month));
   const statementsOk = statements.length === 3 && months.size === 3
     && statements.every((document) => /^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""));
-  const valid = count(["prescription"]) <= 1 && (application.status === "draft"
-    ? list.length - count(["prescription"]) >= 6 && count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
-    : count(["identity"]) <= 1 && count(["address"]) <= 1 && (statements.length === 0 || statementsOk) && count(["payslip", "other_income"]) <= 2);
+  const valid = application.status === "draft"
+    ? list.length >= 6 && count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
+    : count(["identity"]) <= 1 && count(["address"]) <= 1 && (statements.length === 0 || statementsOk) && count(["payslip", "other_income"]) <= 2;
   if (!valid) {
     return { ok: false, message: application.status === "draft"
       ? "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."

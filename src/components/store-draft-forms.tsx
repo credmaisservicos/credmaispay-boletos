@@ -40,16 +40,17 @@ export function StoreQuotationForm({ customers, initial, editing, customerId, in
   </form>;
 }
 
-export function StoreAftersaleForm({ choices, selectedId, requestKey, today, returnQuery }: {
+export function StoreAftersaleForm({ choices, selectedId, requestKey, today, returnQuery, allowedOpticalKinds = [] }: {
   choices: { id: string; label: string }[]; selectedId?: string; requestKey: string; today: string; returnQuery: string;
+  allowedOpticalKinds?: string[];
 }) {
   const [state, action, pending] = useDraftAction(addStoreAftersale);
   return <form action={action} className="form-grid p-4 pt-0" key={JSON.stringify(state.values ?? {})}>
     <input type="hidden" name="request_key" value={state.values?.request_key ?? requestKey} /><input type="hidden" name="return_query" value={returnQuery} /><ErrorMessage state={state} />
-    <label className="form-field form-field-wide">Venda<select name="sale_id" required defaultValue={state.values?.sale_id ?? selectedId ?? ""}><option value="">Selecione a venda</option>{choices.map(sale => <option key={sale.id} value={sale.id}>{sale.label}</option>)}</select></label>
-    <label className="form-field">Evento<select name="kind" defaultValue={state.values?.kind ?? "delivery_scheduled"}>{Object.entries(AFTERSALE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+    <label className="form-field form-field-wide">Venda{selectedId ? <><input type="hidden" name="sale_id" value={selectedId} /><input value={choices.find(sale => sale.id === selectedId)?.label ?? "Venda selecionada"} readOnly /></> : <select name="sale_id" required defaultValue={state.values?.sale_id ?? ""}><option value="">Selecione a venda</option>{choices.map(sale => <option key={sale.id} value={sale.id}>{sale.label}</option>)}</select>}</label>
+    <label className="form-field">Evento<select name="kind" defaultValue={state.values?.kind ?? "delivery_scheduled"}>{Object.entries(AFTERSALE_KINDS).filter(([key]) => !["sent_to_lab", "ready_for_pickup", "picked_up"].includes(key) || allowedOpticalKinds.includes(key)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <label className="form-field">Data agendada (obrigatória para agendamento)<input name="scheduled_on" type="date" min={today} defaultValue={state.values?.scheduled_on ?? ""} /></label>
-    <label className="form-field form-field-wide">Descrição<textarea name="notes" rows={3} minLength={3} maxLength={1000} required defaultValue={state.values?.notes ?? ""} placeholder="Descreva o combinado ou o resultado do atendimento." /></label>
+    <label className="form-field form-field-wide">Descrição<textarea name="notes" rows={3} minLength={3} maxLength={1000} required defaultValue={state.values?.notes ?? ""} placeholder="Ex.: prazo do laboratório, previsão de retirada ou ajuste combinado." /></label>
     <div className="inline-actions form-field-wide"><button className="button-primary" disabled={pending}>{pending ? "Registrando…" : "Registrar no histórico"}</button></div>
   </form>;
 }

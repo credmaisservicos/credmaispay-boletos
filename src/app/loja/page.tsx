@@ -348,7 +348,7 @@ ${formatCents(row.value)}`}>
       </aside>
 
       <section id="pendencias" className="ob-card bento-todos" aria-labelledby="store-next-actions">
-        <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos e lembretes.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
+        <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos, lembretes e retiradas ópticas.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
         {todos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
         {todos.length > 0 && <StorePriorityList items={todos} />}
       </section>

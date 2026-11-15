@@ -13,7 +13,7 @@ export function followupInput(value) {
   return { id: value.id, request_key: value.request_key, status: value.status, notes, public_message: message || null };
 }
 export const CASE_DECISIONS = { proceed: 'Prosseguir para formalização', revise: 'Revisar proposta', declined: 'Proposta não aceita' };
-export const CASE_STATUSES = { delivery_scheduled: 'Entrega agendada', delivered: 'Entregue', exchange_requested: 'Troca solicitada', return_requested: 'Devolução solicitada', in_review: 'Em acompanhamento', resolved: 'Acompanhamento concluído' };
+export const CASE_STATUSES = { sent_to_lab: 'Enviado ao laboratório', ready_for_pickup: 'Pronto para retirada', picked_up: 'Retirado pelo cliente', delivery_scheduled: 'Entrega agendada', delivered: 'Entregue', exchange_requested: 'Troca solicitada', return_requested: 'Devolução solicitada', in_review: 'Em acompanhamento', resolved: 'Acompanhamento concluído' };
 // The selected record has already passed the same server authorization as the list.
 export function caseFocusedItems(items, selected) {
   return selected && !items.some(item => item.id === selected.id) ? [selected, ...items] : items;

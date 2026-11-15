@@ -36,7 +36,6 @@ export const DOCUMENT_LABELS: Record<string, string> = {
   bank_statement: "Extrato bancário",
   payslip: "Holerite",
   other_income: "Comprovante de renda",
-  prescription: "Receita dos óculos",
 };
 
 export const NOTIFICATION_LABELS: Record<string, string> = {

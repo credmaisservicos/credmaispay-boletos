@@ -28,7 +28,7 @@ async function requireAdmin() {
 export async function registerStore(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
   const context = await requireAdmin();
   const values = readValues(formData);
-  const { ok, errors, data } = validateRegistration(values, true);
+  const { ok, errors, data } = validateRegistration(values, true, true);
   if (!ok) return { message: "Confira os campos destacados.", fieldErrors: errors, values };
   const { data: id, error } = await context.client.rpc("register_store", { p_data: data });
   if (error || typeof id !== "string") {

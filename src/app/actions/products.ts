@@ -51,6 +51,8 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
     return { error: "Somente o responsável da loja cadastra produtos." };
   }
   const storeId = context.membership.store_id;
+  const { data: store, error: storeError } = await context.client.from("stores").select("segment").eq("id", storeId).maybeSingle();
+  if (storeError || !store) return { error: "Não foi possível confirmar a categoria desta loja. Atualize e tente novamente." };
   const money = (key: string) => { const value = field(formData, key); return value ? parseMoneyCents(value) : null; };
   const nicheValue = field(formData, "niche") || null;
   const parsed = productSchema.safeParse({
@@ -65,6 +67,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados." };
   const data = parsed.data;
   const niche = isNicheKey(data.niche) ? data.niche : null;
+  if (store?.segment === "otica" && niche !== "otica") return { error: "O catálogo desta loja aceita somente produtos e serviços de ótica." };
   if (niche && data.category && !NICHES[niche].categories.includes(data.category)) return { error: "Escolha uma categoria da lista do nicho." };
   const attributes = cleanAttributes(niche, json(formData, "attributes") ?? {});
   if (!attributes) return { error: "Confira as características: use as opções da lista." };

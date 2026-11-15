@@ -88,7 +88,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("id, name, slug, segment, phone, whatsapp").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
-      .eq("application_id", id).order("created_at", { ascending: false }),
+      .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Banknote, Check, CheckCircle2, FilePlus2, FileText, Glasses, Hourglass, House, IdCard, Landmark, LifeBuoy, MessageCircle, Phone, ReceiptText, RotateCcw, WalletCards, type LucideIcon } from "lucide-react";
+import { Banknote, Check, CheckCircle2, FilePlus2, FileText, Hourglass, House, IdCard, Landmark, LifeBuoy, MessageCircle, Phone, ReceiptText, RotateCcw, WalletCards, type LucideIcon } from "lucide-react";
 import { CopyProtocol } from "@/components/store/copy-protocol";
 import { StoreApplicationStatus, StoreStatusPill } from "@/components/store/store-status";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
@@ -64,7 +64,7 @@ const STATUS_HELP: Record<string, string> = {
 };
 
 /** Icon shown as the document thumbnail, by document type. */
-const DOCUMENT_ICONS: Record<string, LucideIcon> = { identity: IdCard, address: House, bank_statement: Landmark, payslip: Banknote, other_income: Banknote, prescription: Glasses };
+const DOCUMENT_ICONS: Record<string, LucideIcon> = { identity: IdCard, address: House, bank_statement: Landmark, payslip: Banknote, other_income: Banknote };
 
 /** "há 12 min", "há 3 h", "há 2 dia(s)" since an instant. */
 function elapsed(iso: string) {
@@ -97,7 +97,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
-      .eq("application_id", id).order("created_at", { ascending: false }),
+      .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, payout_model")

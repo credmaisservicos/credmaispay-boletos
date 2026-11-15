@@ -23,7 +23,7 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
   const { data: document } = await client.from("application_documents")
     .select("id, store_id, application_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
     .eq("id", documentId).eq("active", true).maybeSingle();
-  // A glasses prescription is health data and not a credit document: it never goes to the AI.
+  // Legacy optical prescriptions are health data and remain excluded from credit analysis.
   if (!document || document.document_type === "prescription") return "not_allowed";
   const { data: claim, error } = await client.rpc("claim_document_precheck", { p_document_id: documentId });
   if (error || typeof claim !== "string") return "not_allowed";

@@ -41,7 +41,7 @@ const digits = (value: string | undefined) => (value ?? "").replace(/\D/g, "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Validates the form; returns the JSON sent to the database or the errors per field. */
-export function validateRegistration(values: RegistrationValues, creating: boolean) {
+export function validateRegistration(values: RegistrationValues, creating: boolean, opticsOnly = false) {
   const errors: Partial<Record<RegistrationKey, string>> = {};
   const v = (key: RegistrationKey) => (values[key] ?? "").trim();
   const type = v("person_type") === "pf" ? "pf" : "pj";
@@ -50,7 +50,7 @@ export function validateRegistration(values: RegistrationValues, creating: boole
   if (type === "pj" && !isValidCnpj(v("cnpj"))) errors.cnpj = "CNPJ inválido.";
   if (type === "pf" && !validCpf(v("owner_cpf"))) errors.owner_cpf = "CPF inválido.";
   if (v("legal_name").length < 3) errors.legal_name = type === "pj" ? "Informe a razão social." : "Informe o nome completo do titular.";
-  if (!STORE_SEGMENTS[v("segment")]) errors.segment = "Escolha o tipo de loja.";
+  if (opticsOnly ? v("segment") !== "otica" : !STORE_SEGMENTS[v("segment")]) errors.segment = "No momento, o cadastro é exclusivo para óticas.";
   if (v("segment") === "outro" && v("segment_other").length < 3) errors.segment_other = "Descreva o tipo de loja.";
   if (v("opening_date") && !/^\d{4}-\d{2}-\d{2}$/.test(v("opening_date"))) errors.opening_date = "Data inválida.";
   if (v("monthly_revenue") && !/^\d{1,9}([.,]\d{1,2})?$/.test(v("monthly_revenue").replace(/\./g, ""))) errors.monthly_revenue = "Valor inválido.";

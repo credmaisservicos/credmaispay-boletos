@@ -15,14 +15,14 @@ import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import "./pos-venda.css";
 
 const STAGES = [{ title: "Pedido recebido", hint: "Pedidos novos aparecem aqui" }, { title: "Em acompanhamento", hint: "Nada em acompanhamento" }, { title: "Concluído", hint: "Os concluídos ficam no filtro Acompanhamento concluído" }] as const;
-const stageOf = (status: string) => status === "resolved" ? 2 : status === "in_review" ? 1 : 0;
+const stageOf = (status: string) => ["resolved", "picked_up", "delivered"].includes(status) ? 2 : ["in_review", "sent_to_lab", "ready_for_pickup"].includes(status) ? 1 : 0;
 
 /** After-sales (exchange and return follow-up) as a board: received, in follow-up, done. Moving a card means recording the follow-up with the next status. */
 export default async function OperatorAftersalesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; evento?: string; historico?: string; salvo?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const page = positivePage(params.pagina), historyPage = positivePage(params.historico);
-  const status = ["requests", "all", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].includes(params.filtro ?? "") ? params.filtro! : "requests";
+  const status = ["requests", "all", "sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].includes(params.filtro ?? "") ? params.filtro! : "requests";
   const eventId = /^[0-9a-f-]{36}$/i.test(params.evento ?? "") ? params.evento! : null;
   const [{ data, error }, selectedResult] = await Promise.all([
     client.rpc("case_followup_aftersales", { p_page: page, p_status: status }),
@@ -68,7 +68,7 @@ export default async function OperatorAftersalesPage({ searchParams }: { searchP
   return <div className="page-content ob-page pv-page">
     <header className="ob-hello">
       <div><p>Pedidos de troca e devolução aparecem uma vez por protocolo de origem. Registre acompanhamento sem alterar dívida, estoque ou pagamentos.</p><h1>Pós-venda</h1></div>
-      <form method="get" className="pv-filter"><label htmlFor="aftersale-status">Mostrar</label><select name="filtro" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{["delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].map((value) => <option key={value} value={value}>{caseStatus(value)}</option>)}</select><button className="ob-btn is-dark" type="submit">Filtrar</button></form>
+      <form method="get" className="pv-filter"><label htmlFor="aftersale-status">Mostrar</label><select name="filtro" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{["sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].map((value) => <option key={value} value={value}>{caseStatus(value)}</option>)}</select><button className="ob-btn is-dark" type="submit">Filtrar</button></form>
     </header>
     {params.salvo && <p className="info-banner" role="status">Acompanhamento registrado. Somente o status e a mensagem pública escolhida aparecem para o cliente.</p>}
     {params.erro && <p className="form-error" role="alert">Não foi possível registrar. Confira os campos e tente novamente.</p>}

@@ -46,11 +46,9 @@ type Props = {
   products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency; variants?: { id: string; label: string; price_cents: number | null }[] }[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
-  /** Optical store: optional prescription of the glasses (PDF or image), sent with the request. */
-  prescription?: boolean;
 };
 type ManifestDocument = {
-  document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income" | "prescription";
+  document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
   file_name: string;
   mime_type: "application/pdf" | "image/jpeg" | "image/png";
   file_size_bytes: number;
@@ -70,7 +68,6 @@ const FILE_LABELS: Record<string, string> = {
   bank_statement_3: "extrato bancário 3",
   payslip: "holerite",
   other_income: "outro comprovante de renda",
-  prescription: "receita dos óculos",
 };
 const FORM_STEPS = ["Cliente", "Proposta", "Documentos", "Revisão"] as const;
 const DOCUMENT_GROUPS = [
@@ -99,7 +96,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
 const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, prescription = false }: Props) {
+export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -397,7 +394,6 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       ...(sendStatements ? [1, 2, 3].map((number) => ({ key: `bank_statement_${number}`, type: "bank_statement" as const, month: `${String(data.get(`bank_month_${number}`))}-01` })) : []),
       ...(hasFile("payslip") ? [{ key: "payslip", type: "payslip" as const, month: null }] : []),
       ...(hasFile("other_income") ? [{ key: "other_income", type: "other_income" as const, month: null }] : []),
-      ...(prescription && localFile("prescription") ? [{ key: "prescription", type: "prescription" as const, month: null }] : []),
     ];
     if (sendStatements) {
       const bankMonths = ["bank_month_1", "bank_month_2", "bank_month_3"].map((key) => String(data.get(key)));
@@ -617,7 +613,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
               const description = formRef.current?.elements.namedItem("sale_description");
               if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
             }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}
-            <div className="form-field"><label htmlFor="sale_description">Produto ou descrição</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: óculos completo" /></div>
+            <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: armação + lentes multifocais com antirreflexo" /></div>
             <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="entry-none">Entrada</label>
               <div className="chip-row !px-0" role="group" aria-label="Entrada">
@@ -671,7 +667,6 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
         <DocumentChecklist items={documentItems} />
-        {prescription && <div className="documents-form-grid"><FileField name="prescription" label="Receita dos óculos (se for de grau)" hint="Opcional. PDF ou foto da receita, para a ótica e a CredMaisPay conferirem o pedido." phone={false} highlight={false} onPick={onPick} sending={sendState} /></div>}
         <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} sending={sendState} />}
           {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} sending={sendState} />}
@@ -735,7 +730,6 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
           <li><CheckCircle2 size={15} aria-hidden /> RG ou CNH e comprovante de endereço</li>
           <li><CheckCircle2 size={15} aria-hidden /> Extratos de {[1, 2, 3].map((number) => monthLabel(monthBefore(today, number)).split(" ")[0]).join(", ")}</li>
           <li><CheckCircle2 size={15} aria-hidden /> Holerite ou outro comprovante de renda</li>
-          {prescription && <li><CheckCircle2 size={15} aria-hidden /> Receita dos óculos, se for de grau (opcional)</li>}
           <li><CheckCircle2 size={15} aria-hidden /> Celular com DDD e e-mail do cliente</li>
         </ul>
         <p className="ob-quiet">Fotos nítidas, sem reflexo e com as quatro bordas aparecendo evitam pedido de documento. Pelo QR, o cliente fotografa tudo no celular dele.</p>

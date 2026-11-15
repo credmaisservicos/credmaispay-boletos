@@ -191,17 +191,16 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       ] },
       ...(!canSeeMoney ? [] : [{ label: "Dinheiro", items: [
         ...mod("Recebimentos", CalendarClock, { href: "/loja/repasses", label: "Recebimentos" }, { href: "/loja/caixa", label: "Movimento do dia" }),
-        ...mod("Relatórios", LineChart, { href: "/loja/relatorios", label: "Saúde da carteira" }, { href: "/loja/desempenho", label: "Desempenho por vendedor", admin: true }),
+        ...page("/loja/relatorios", "Saúde da carteira", LineChart),
         ...page("/loja/mensalidade", "Mensalidade", Receipt),
       ] }]),
       { label: "Loja", items: [
         ...page("/loja/perfil", "Dados da loja", Building2),
         ...page("/loja/notificacoes", "Notificações", Bell),
         // Team management is for the store admin only; the page re-checks the role.
-        ...page("/loja/equipe", "Equipe", Users, true),
-        ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }, { href: "/loja/mural", label: "Mural da equipe" }),
+        ...mod("Novidades", Sparkles, { href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }),
         ...page("/loja/historico", "Atividades da loja", History),
-        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Como funciona" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/treinamento", label: "Treinamento" }, { href: "/loja/tutorial", label: "Tutorial" }),
+        ...mod("Ajuda e suporte", CircleHelp, { href: "/loja/ajuda", label: "Ajuda" }, { href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/tutorial", label: "Guia de uso" }),
       ] },
     ];
 

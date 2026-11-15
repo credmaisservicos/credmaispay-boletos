@@ -39,7 +39,7 @@ export async function submitUnitSignup(_previous: RegistrationState, formData: F
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "store_admin") return { message: "Só o responsável pela loja pode adicionar unidades.", values };
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
-  const { ok, errors, data } = validateRegistration(values, false);
+  const { ok, errors, data } = validateRegistration(values, false, true);
   const pix = validatePayoutPix(values);
   if (!ok || (!pix.data && Object.keys(pix.errors).length)) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
   // The e-mail of the responsible person is always this login; the database sets it again.

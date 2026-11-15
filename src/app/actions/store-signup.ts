@@ -141,7 +141,7 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
   const values: RegistrationValues = { ...Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; })), ...pix.raw };
   if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredMaisPay.", values };
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
-  const { ok, errors, data } = validateRegistration(values, false);
+  const { ok, errors, data } = validateRegistration(values, false, true);
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) (errors as Record<string, string>).responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
   if (!ok || !email.success || !pix.data && Object.keys(pix.errors).length) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
@@ -213,7 +213,7 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
   // Honeypot: a hidden field people never see; bots that fill it get the normal success page and nothing is saved.
   if (String(formData.get("company_site") ?? "").trim()) redirect("/cadastro-loja?enviado=1");
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
-  const { ok, errors, data } = validateRegistration(values, false);
+  const { ok, errors, data } = validateRegistration(values, false, true);
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
   if (!ok || !email.success || !pix.data && Object.keys(pix.errors).length) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };

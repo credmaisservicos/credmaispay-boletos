@@ -4,10 +4,14 @@
 
 Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a cobrança. A CredMaisPay analisa o cliente enquanto ele está na loja, financia a venda, cobra as parcelas por boleto e Pix e antecipa à loja o valor da venda menos a comissão. O risco de inadimplência é da CredMaisPay.
 
+## Escopo inicial: óticas
+
+O início da operação atende exclusivamente óticas, com uma conta da loja administrada pela pessoa dona. O cadastro de novas lojas e unidades e os novos produtos ficam limitados a esse segmento. A loja registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
+
 ## Papéis
 
 - **Operador CredMaisPay**: cadastra lojas e usuários, analisa e decide as propostas, define taxas, cobra, concilia e aprova as antecipações às lojas. Painel em `adminboletos.sejacredmais.com` (`/operador`).
-- **Loja** (responsável e funcionário): cadastra propostas, acompanha clientes, vendas e antecipações; conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). Cada conta tem uma primeira loja; o responsável pode acessar várias unidades com o mesmo login (ver Regras decididas).
+- **Loja**: a pessoa responsável cadastra propostas, acompanha clientes, vendas e antecipações e conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). No início, cada ótica é administrada pela pessoa dona, sem equipe de loja; o suporte a unidades e vínculos existentes permanece descrito em Regras decididas.
 - **Cliente final**: consulta compras, parcelas e paga por Pix no app (`/cliente`) ou pelo link do portal (`/c/[token]`, `/pagar/[token]`).
 - **Equipe de rua** (`/rua`): vendedores e coordenadores que preenchem fichas para lojas parceiras e recebem comissão.
 

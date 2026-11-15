@@ -26,7 +26,7 @@ const money = (cents?: number | null) => cents === undefined || cents === null ?
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
 export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12 }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
-  const initialNiche = product ? (isNicheKey(product.niche) ? product.niche : null) : defaultNiche;
+  const initialNiche = product ? (isNicheKey(product.niche) ? product.niche : defaultNiche) : defaultNiche;
   const [niche, setNiche] = useState<NicheKey | null>(initialNiche);
   const [kind, setKind] = useState<ProductKind>(product?.kind ?? (initialNiche ? NICHES[initialNiche].kind : "product"));
   const [category, setCategory] = useState(product?.category ?? "");
@@ -116,8 +116,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         {(["product", "service"] as const).map((item) => <button key={item} type="button" role="radio" aria-checked={kind === item} className="filter-chip" aria-current={kind === item ? "true" : undefined} onClick={() => changeKind(item)}>{item === "product" ? "Produto" : "Serviço"}</button>)}
       </div>
       <div className="form-grid mt-2">
-        <div className="form-field"><label htmlFor="p-niche">Nicho</label><select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
-          <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="p-niche">Nicho</label>{initialNiche === "otica" ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
+          <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select>}</div>
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
           ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>

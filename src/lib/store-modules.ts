@@ -18,6 +18,7 @@ export function validateStoreTerms(value: { amountCents: number; entryCents: num
 }
 
 export const AFTERSALE_KINDS: Record<string, string> = {
+  sent_to_lab: 'Enviado ao laboratório', ready_for_pickup: 'Pronto para retirada', picked_up: 'Retirado pelo cliente',
   delivery_scheduled: 'Entrega agendada', delivered: 'Entregue', exchange_requested: 'Troca solicitada',
   return_requested: 'Devolução solicitada', in_review: 'Em análise', resolved: 'Resolvida',
 };

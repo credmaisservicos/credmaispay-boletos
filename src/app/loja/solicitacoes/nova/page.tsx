@@ -209,8 +209,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   }
   // Installment limit of the store segment (ótica 6, others 12); the database enforces it too.
   const maxInstallments = Number(maxInstallmentsData);
-  // Optical stores may attach the glasses prescription to the request.
-  const { data: storeSegment } = await client.from("stores").select("segment").eq("id", storeId).maybeSingle();
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> | null = settings ? {
     monthly: settings.default_addon_rate_bps,
     weekly: settings.default_weekly_rate_bps,
@@ -237,6 +235,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} prescription={storeSegment?.segment === "otica"} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }
