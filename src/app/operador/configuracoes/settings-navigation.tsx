@@ -25,11 +25,13 @@ export function SettingsNavigation({ canAdmin }: { canAdmin: boolean }) {
   }, [pathname, router, canAdmin]);
 
   return <aside className="settings-sidebar">
-    <div className="settings-sidebar-title"><SlidersHorizontal size={17} aria-hidden="true" /><strong>Configurações</strong></div>
-    <button className="settings-menu-toggle" type="button" aria-expanded={expanded} aria-controls="settings-submenu" onClick={() => setExpanded(!expanded)}>
-      <span><small>Configurações</small><strong>{active?.label ?? "Visão geral"}</strong></span>
-      <ChevronDown size={18} aria-hidden="true" className={expanded ? "is-expanded" : undefined} />
-    </button>
+    <div className="settings-navigation-head">
+      <div className="settings-sidebar-title"><SlidersHorizontal size={18} aria-hidden="true" /><span><small>Configurações</small><strong>{active?.label ?? "Visão geral"}</strong></span></div>
+      <button className="settings-menu-toggle" type="button" aria-expanded={expanded} aria-controls="settings-submenu" onClick={() => setExpanded(!expanded)}>
+        <Search size={15} aria-hidden="true" />{expanded ? "Fechar menu" : "Buscar ou trocar seção"}
+        <ChevronDown size={18} aria-hidden="true" className={expanded ? "is-expanded" : undefined} />
+      </button>
+    </div>
     <nav id="settings-submenu" className={`settings-submenu${expanded ? " is-expanded" : ""}`} aria-label="Seções das configurações">
       {canAdmin && <div className="settings-menu-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Buscar configuração" placeholder="Buscar configuração…" value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
       {canAdmin && !query.trim() && <Link className="settings-menu-link" href="/operador/configuracoes" aria-current={!active && pathname === "/operador/configuracoes" ? "page" : undefined} onClick={closeMenu}>Visão geral<ChevronRight size={14} aria-hidden="true" /></Link>}
