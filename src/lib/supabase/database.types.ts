@@ -6842,6 +6842,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_review_queue: {
+        Args: { p_limit?: number }
+        Returns: { id: string; store_id: string }[]
+      }
+      claim_ai_review: {
+        Args: { p_application_id: string; p_worker_id: string }
+        Returns: boolean
+      }
       add_application_note: {
         Args: { p_application_id: string; p_body: string }
         Returns: string
@@ -9685,9 +9693,27 @@ export type Database = {
           store_id: string
         }[]
       }
+      release_ai_review_claim: {
+        Args: { p_application_id: string; p_worker_id: string }
+        Returns: undefined
+      }
       submit_application: {
         Args: { p_application_id: string; p_documents: Json }
         Returns: undefined
+      }
+      statement_extraction_queue: {
+        Args: { p_limit?: number }
+        Returns: {
+          application_id: string
+          document_type: string
+          file_name: string
+          file_size_bytes: number
+          id: string
+          mime_type: string
+          object_path: string
+          statement_month: string | null
+          store_id: string
+        }[]
       }
       submit_field_pre_application: {
         Args: { p_data: Json; p_slug: string; p_token_hash: string }

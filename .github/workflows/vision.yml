@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 env:
@@ -83,15 +83,6 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
-
-      - name: Fallback draft release
-        if: steps.artifact.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "vision-${GITHUB_SHA}" "credmaispay-vision-${GITHUB_SHA}.tar.gz" \
-            --draft --target "$GITHUB_SHA" --title "vision ${GITHUB_SHA}" \
-            --notes "sha256:$(sha256sum "credmaispay-vision-${GITHUB_SHA}.tar.gz" | cut -d' ' -f1)"
 
       - name: Publish registry copy
         continue-on-error: true

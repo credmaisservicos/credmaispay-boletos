@@ -6,6 +6,7 @@ import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson } from "@/lib/http/bounded-body";
 import { extractPendingStatements } from "@/lib/ai/statement-extraction";
+import { randomUUID } from "node:crypto";
 
 const BATCH = 3;
 const BUCKET = "application-documents";
@@ -59,23 +60,26 @@ export async function POST(request: Request) {
   // Statement lines for the payment capacity (transcription only; the numbers come from code). Failures never stop the opinions.
   const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1 }));
 
-  const { data: pending, error } = await admin.from("applications").select("id, store_id, application_ai_reviews(application_id)")
-    .eq("status", "submitted").order("submitted_at", { ascending: true }).limit(50);
+  const { data: pending, error } = await admin.rpc("ai_review_queue", { p_limit: 50 });
   if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
-  // application_ai_reviews is keyed by application_id, so PostgREST embeds it as one object (or null), not a list.
-  // Treating the object as "no review" re-sent reviewed applications to the AI every minute (paid each time).
-  const hasReview = (embedded: unknown) => Array.isArray(embedded) ? embedded.length > 0 : Boolean(embedded);
-  const todo = (pending ?? []).filter((row) => !hasReview(row.application_ai_reviews)).slice(0, BATCH);
 
   let reviewed = 0, approved = 0, failed = 0;
   const usage: { application: string; model: string; input_tokens: number; output_tokens: number; ms: number }[] = [];
-  for (const row of todo) {
+  const workerId = `analise-ia:${randomUUID()}`;
+  let claimedCount = 0;
+  for (const row of pending ?? []) {
+    if (claimedCount >= BATCH) break;
+    const { data: claimed, error: claimError } = await admin.rpc("claim_ai_review", { p_application_id: row.id, p_worker_id: workerId });
+    if (claimError) { failed++; continue; }
+    if (claimed !== true) continue;
+    claimedCount++;
+    let releaseClaim = false;
     try {
       const [{ data: input }, { data: identity }] = await Promise.all([
         admin.rpc("ai_review_input", { p_application_id: row.id }),
         admin.rpc("ai_review_identity", { p_application_id: row.id }),
       ]);
-      if (!input) continue;
+      if (!input) { releaseClaim = true; continue; }
       const { documents, skipped } = await loadDocuments(admin, row.id, model);
       // No usable answer (refusal, cut off, invalid JSON): recorded once so it is not paid for again every minute.
       const started = Date.now();
@@ -89,12 +93,15 @@ export async function POST(request: Request) {
       });
       if (insertError) { failed++; continue; }
       reviewed++;
+      releaseClaim = true;
       if (opinion.recommendation !== "approve") continue;
       const { data: result } = await admin.rpc("auto_approve_application", { p_application_id: row.id });
       if (result === "approved") approved++;
     } catch (caught) {
       failed++;
       logger.warn({ application: row.id, status: caught instanceof Anthropic.APIError ? caught.status : undefined }, "ai review failed");
+    } finally {
+      if (releaseClaim) await admin.rpc("release_ai_review_claim", { p_application_id: row.id, p_worker_id: workerId });
     }
   }
   await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: failed === 0, p_error: failed ? "falhas_no_parecer" : null, p_details: { reviewed, approved, failed, statements } });

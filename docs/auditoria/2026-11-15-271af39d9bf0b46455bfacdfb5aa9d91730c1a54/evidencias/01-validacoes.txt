@@ -1,0 +1,8 @@
+pnpm.cmd lint: PASS
+pnpm.cmd typecheck: PASS; route types generated
+pnpm.cmd test: BLOCKED before assertions; 75/75 files failed with Node spawn EPERM
+pnpm.cmd build: BLOCKED fetching Manrope from fonts.googleapis.com; no TS/lint error reported
+pnpm.cmd dev: BLOCKED before server start with Node spawn EPERM
+graphify update . --no-cluster: PASS; 6178 nodes; 20458 edges; 1264/1264 code files; 211 SQL without tree_sitter_sql
+browser: NOT RUN; dev server unavailable
+sql/RLS: NOT RUN; isolated Supabase unavailable and Docker/WSL out of scope

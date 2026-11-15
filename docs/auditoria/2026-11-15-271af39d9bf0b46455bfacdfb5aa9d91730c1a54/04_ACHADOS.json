@@ -1,0 +1,20 @@
+{
+  "baseline": "271af39d9bf0b46455bfacdfb5aa9d91730c1a54",
+  "date": "2026-11-15",
+  "counts": {"P0": 0, "P1": 5, "P2": 7, "P3": 1},
+  "findings": [
+    {"id":"A-01","severity":"P1","type":"static","title":"Storage permite exceção por RLS da unidade ativa","status":"confirmed_static","evidence":["supabase/migrations/202611130186_multiple_units.sql:135-153"]},
+    {"id":"A-02","severity":"P1","type":"static","title":"Escrita direta em customers não exige capacidade da equipe","status":"confirmed_static","evidence":["supabase/migrations/202610310001_initial.sql:308-339","supabase/migrations/202611120176_staff_permissions.sql:181-213"]},
+    {"id":"A-03","severity":"P1","type":"static","title":"Resubmissão de proposta pode contornar visibilidade/capacidade","status":"confirmed_static","evidence":["supabase/migrations/202611100155_optical_prescription.sql:9-45"]},
+    {"id":"A-04","severity":"P1","type":"execution_mock","title":"Chargeback é apenas observado, sem revisão financeira","status":"reproduced_with_mocks","evidence":["src/app/api/webhooks/asaas/route.ts:37"]},
+    {"id":"A-05","severity":"P1","type":"static","title":"Segundo recebimento não abre conciliação","status":"confirmed_static","evidence":["supabase/migrations/202611060123_payment_completion.sql:235-252","src/app/api/webhooks/asaas/route.ts:105-110"]},
+    {"id":"A-06","severity":"P2","type":"execution_mock","title":"Cron de boletos pode declarar sucesso após falha de RPC","status":"reproduced_with_mocks","evidence":["src/lib/bank/boleto-charge.ts:67-80","src/app/api/cron/boletos/route.ts:11-14"]},
+    {"id":"A-07","severity":"P2","type":"static","title":"Parcela vencida fica fora da emissão automática","status":"confirmed_static","evidence":["supabase/migrations/202611100158_carnet_boletos.sql:8-15","supabase/migrations/202611110159_agreement_boletos.sql:5-10"]},
+    {"id":"A-08","severity":"P2","type":"static","title":"Snapshot de capacidade ignora mudança no parecer detalhado","status":"confirmed_static","evidence":["supabase/migrations/202611130190_payment_capacity.sql:153-161"]},
+    {"id":"A-09","severity":"P2","type":"static","title":"Fila de IA tem head-of-line blocking","status":"confirmed_static","evidence":["src/app/api/cron/analise-ia/route.ts:62-68","src/lib/ai/statement-extraction.ts:19-27"]},
+    {"id":"A-10","severity":"P2","type":"static","title":"Parecer automático não considera propostas já assumidas","status":"confirmed_static","evidence":["supabase/migrations/202611030058_operator_flow_fixes.sql:31","src/app/api/cron/analise-ia/route.ts:62-68"]},
+    {"id":"A-11","severity":"P2","type":"execution_mock","title":"Convite privilegiado cria cliente admin antes de garantir MFA obrigatório","status":"control_flow_reproduced; privilege_bypass_unconfirmed","evidence":["src/lib/auth/access.ts:34-39","src/app/actions/operator-team.ts:25-32"]},
+    {"id":"A-12","severity":"P2","type":"static","title":"CI de build tem permissão de conteúdo maior que o necessário","status":"confirmed_static","evidence":[".github/workflows/docker.yml:12-14,85-87",".github/workflows/vision.yml:12-14,92-94"]},
+    {"id":"A-13","severity":"P3","type":"static","title":"Documentação operacional diverge da implementação/configuração","status":"confirmed_static","evidence":["PRODUCT.md:60","docs/operacao-visao.md:15","deploy/vision/docker-compose.yml:19"]}
+  ]
+}

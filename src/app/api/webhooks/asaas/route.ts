@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
   try {
     if (type.startsWith("PAYMENT_")) {
-      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE"].includes(type)) return done("observed");
+      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED"].includes(type)) return done("observed");
       // A charge the app never created (made by hand in the Asaas panel, for example) has no effect here; a
       // failure on it would block the sequential queue for every later event.
       if (type !== "PAYMENT_RECEIVED") {
@@ -105,9 +105,10 @@ export async function POST(request: Request) {
       const { data: outcome, error } = await admin.rpc("record_provider_payment", { p_provider: "asaas", p_event_id: eventId, p_charge_id: chargeId,
         p_amount_cents: gross, p_paid_at: paidAt.toISOString() });
       if (error) return json({ error: "settlement_unavailable" }, { status: 503 });
-      if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid", "duplicate", "already_paid"].includes(String(outcome))) {
+      if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid", "duplicate"].includes(String(outcome))) {
         const { error: reviewError } = await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: String(outcome), p_amount_cents: gross });
         if (reviewError) return json({ error: "review_unavailable" }, { status: 503 });
+        return done("operator_review");
       }
       return done(String(outcome));
     }

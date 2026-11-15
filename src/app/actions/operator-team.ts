@@ -29,6 +29,8 @@ export async function inviteOperator(_previous: OperatorInviteState, formData: F
   const role = roleSchema.safeParse(field(formData, "operator_role"));
   if (!email.success || !role.success) return { values, message: "Confira o e-mail e o papel escolhido." };
   if (await isPreviewMode()) return { values, message: "Pré-visualização: convites não são enviados." };
+  const { data: mfaRequired, error: mfaError } = await context.client.rpc("operator_mfa_required");
+  if (mfaError || mfaRequired === true) return { values, message: "Ative a verificacao em duas etapas antes de convidar outra pessoa." };
   const admin = createSupabaseAdminClient();
   if (!admin) return { values, message: "Convites não estão disponíveis no momento. Os dados foram mantidos." };
   const invited = await findOrInviteUser(admin, email.data, "operator");

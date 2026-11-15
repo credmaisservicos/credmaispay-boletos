@@ -1,0 +1,16 @@
+{
+  "stage": "A",
+  "status": "completed_read_only",
+  "date": "2026-11-15",
+  "baseline": {"branch":"main","commit":"271af39d9bf0b46455bfacdfb5aa9d91730c1a54","worktree_clean_before":true,"product_files_changed":false,"audit_artifacts_untracked":true},
+  "code_changed": false,
+  "production_touched": false,
+  "deploy_performed": false,
+  "database_migrations_executed": false,
+  "agents": {"parallel_reports_used":3,"specialties":["arquitetura e fluxos","segurança e multitenancy","backend/DB/financeiro/IA"]},
+  "findings": {"P0":0,"P1":5,"P2":7,"P3":1,"total":13},
+  "validation": {"lint":"pass","typecheck":"pass","selected_tests":"63 pass / 0 fail","full_test":"blocked by spawn EPERM","build":"blocked by Google Fonts network fetch","dev_server":"blocked by spawn EPERM","sql":"not executed","browser":"not executed"},
+  "blockers":["spawn EPERM no runner/processo Next no Windows","download de Manrope indisponível no build","ambiente Supabase isolado não disponível para SQL/RLS","tree_sitter_sql ausente no Graphify"],
+  "production_gate":"blocked_until_P1_fix_and_reaudit",
+  "handoff":"08_HANDOFF_CLAUDE.md"
+}

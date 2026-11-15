@@ -16,20 +16,17 @@ const MAX_PDF_BYTES = 22_000_000;
  * attempts). The AI only transcribes: classification, recurrence and the 30% cap are computed by code. Admin client.
  */
 export async function extractPendingStatements(admin: SupabaseClient, maxDocuments = 3) {
-  const { data: apps } = await admin.from("applications").select("id").in("status", ["submitted", "in_review"]).order("submitted_at", { ascending: true }).limit(40);
-  const appIds = (apps ?? []).map((row) => row.id as string);
-  if (!appIds.length) return { read: 0, failed: 0 };
-  const [{ data: documents }, { data: runs }] = await Promise.all([
-    admin.from("application_documents").select("id, store_id, application_id, mime_type, file_size_bytes, object_path, statement_month").in("application_id", appIds).eq("active", true).eq("document_type", "bank_statement").order("created_at"),
-    admin.from("application_statement_runs").select("document_id, status, attempts").in("application_id", appIds),
-  ]);
-  const runOf = new Map((runs ?? []).map((row) => [row.document_id as string, row]));
-  const todo = (documents ?? []).filter((doc) => { const run = runOf.get(doc.id); return !run || ((run.status === "failed" || run.status === "processing") && Number(run.attempts) < 3); }).slice(0, maxDocuments);
+  const { data: documents, error: queueError } = await admin.rpc("statement_extraction_queue", { p_limit: 40 });
+  if (queueError) return { read: 0, failed: 1 };
   let read = 0, failed = 0;
   const touched = new Set<string>();
-  for (const doc of todo) {
-    const { data: claimed } = await admin.rpc("claim_statement_extraction", { p_document_id: doc.id });
+  let claimedCount = 0;
+  for (const doc of documents ?? []) {
+    if (claimedCount >= maxDocuments) break;
+    const { data: claimed, error: claimError } = await admin.rpc("claim_statement_extraction", { p_document_id: doc.id });
+    if (claimError) { failed++; continue; }
     if (claimed !== true) continue;
+    claimedCount++;
     touched.add(doc.application_id);
     const finish = (values: Record<string, unknown>) => admin.from("application_statement_runs").update({ ...values, finished_at: new Date().toISOString() }).eq("document_id", doc.id);
     try {

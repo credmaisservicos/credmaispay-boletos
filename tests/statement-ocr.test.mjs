@@ -20,7 +20,15 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
       } });
       return q;
     },
-    rpc: async (name) => { log.calls.push(name); return { data: true, error: null }; },
+    rpc: async (name) => {
+      log.calls.push(name);
+      if (name === "statement_extraction_queue") {
+        const run = runs.find((item) => item.document_id === "doc1");
+        const pending = !run || (run.status === "failed" && Number(run.attempts) < 3) || (run.status === "processing" && Number(run.attempts) < 3);
+        return { data: pending ? docs : [], error: null };
+      }
+      return { data: true, error: null };
+    },
     storage: { from: () => ({ download: async () => ({ data: { arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer } }) }) },
   };
   const module = loadTs("src/lib/ai/statement-extraction.ts", {
@@ -93,7 +101,7 @@ test("extrato já lido não é lido de novo (idempotência: sem OCR, sem IA, sem
   const s = setup({ ocr: okOcr, runs: [{ document_id: "doc1", status: "done", attempts: 1 }] });
   const result = await s.run();
   assert.deepEqual(result, { read: 0, failed: 0 });
-  assert.deepEqual(s.log.calls, []);
+  assert.deepEqual(s.log.calls, ["statement_extraction_queue"]);
 });
 
 test("OCR truncado (mais páginas que o limite) marca o extrato como truncado", async () => {

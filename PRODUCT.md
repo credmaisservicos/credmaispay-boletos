@@ -57,7 +57,7 @@ Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pe
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
 - A conta Asaas está aprovada e as credenciais configuradas na VPS; a situação bancária foi retornada como pendente e o saldo estava negativo na consulta de 12/11/2026. Conferir recebimento, webhook, saldo e destino antes de concluir a homologação de repasses. Sem ativação válida, os fluxos continuam indisponíveis. Instruções em `docs/integrations/asaas.md`.
 - Retenção: confirmar os prazos de anexos do app, documentos, aprovações expiradas e propostas recusadas antes de configurar a política. A presença da migration 127 no repositório não comprova sua aplicação em produção.
-- Fila de análise carrega todas as propostas abertas (teto de 3.000) e filtra, conta e pagina na memória do servidor. Mover busca, contagens e paginação para uma RPC quando a fila aberta passar de cerca de 500.
+- Fila de análise usa busca, contagens e paginação no banco (`operator_analysis_queue`), em páginas de 40; não depende de carregar 3.000 propostas na memória do servidor.
 - Cobrança: o sistema reserva o envio por venda, canal e dia antes de mandar a mensagem (`claim_collection_send`), então não repete a mesma cobrança no dia. Um canal que falhou é liberado para nova tentativa; se o provedor entregar e depois der erro, pode haver reenvio.
 
 ## Manutenção

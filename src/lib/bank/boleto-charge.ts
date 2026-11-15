@@ -4,7 +4,8 @@ import { cancelOpenCharge, createBoletoCharge, getBankConfig, internalChargeId }
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readCollectionPolicy } from "@/lib/billing/late-charges";
-export async function issueBoleto(client: SupabaseClient, kind: "installment" | "agreement_installment" | "fee", id: string) {
+import { todayInBrazil } from "@/lib/ui/labels";
+export async function issueBoleto(client: SupabaseClient, kind: "installment" | "agreement_installment" | "fee", id: string, today = todayInBrazil()) {
   const config = getBankConfig();
   if (!config) return { error: "Asaas ainda não está configurado e ativado no servidor." };
   const table = kind === "installment" ? "installments" : kind === "agreement_installment" ? "agreement_installments" : "store_fees";
@@ -30,8 +31,9 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   if (policyError || !settings) return { error: "Não foi possível conferir multa e juros. Tente novamente." };
   const policy = readCollectionPolicy(settings);
   try {
+    const dueDate = typeof item.due_on === "string" && item.due_on < today ? today : String(item.due_on);
     const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : kind === "agreement_installment" ? `Acordo ${item.number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
-      idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate: String(item.due_on), payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
+      idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate, payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
     const admin = createSupabaseAdminClient();
     if (!admin) return { error: "Serviço indisponível. A cobrança criada será recuperada na próxima tentativa." };
     const { error: attachError } = await admin.rpc("attach_asaas_boleto", { p_kind: kind, p_id: id, p_charge: charge.id, p_url: charge.boletoUrl,
@@ -50,30 +52,39 @@ export async function syncCarnetBoletos(today: string) {
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { issued: 0, cancelled: 0, failed: 0 };
   let issued = 0, cancelled = 0, failed = 0;
-  const [{ data: staleInstallments }, { data: staleAgreements }] = await Promise.all([
+  const [staleInstallmentsResult, staleAgreementsResult] = await Promise.all([
     admin.rpc("stale_installment_boletos", { p_environment: config.environment, p_limit: 20 }),
     admin.rpc("stale_agreement_boletos", { p_environment: config.environment, p_limit: 20 }),
   ]);
+  if (staleInstallmentsResult.error) { failed++; logger.warn({ code: "stale_installment_selection" }, "Stale installment boleto selection failed"); }
+  if (staleAgreementsResult.error) { failed++; logger.warn({ code: "stale_agreement_selection" }, "Stale agreement boleto selection failed"); }
+  const staleInstallments = staleInstallmentsResult.data;
+  const staleAgreements = staleAgreementsResult.data;
   for (const op of [...(staleInstallments ?? []), ...(staleAgreements ?? [])] as { operation_id: string; remote_id: string; result: Record<string, unknown> | null }[]) {
     try {
       const wasOpen = await cancelOpenCharge(config, internalChargeId(op.remote_id, config.environment));
-      await admin.from("asaas_operations").update({ result: { ...op.result, carnet_check: wasOpen ? "cancelled" : "settled" }, updated_at: new Date().toISOString() }).eq("id", op.operation_id);
+      const { error: updateError } = await admin.from("asaas_operations").update({ result: { ...op.result, carnet_check: wasOpen ? "cancelled" : "settled" }, updated_at: new Date().toISOString() }).eq("id", op.operation_id);
+      if (updateError) throw new Error("operation update failed");
       if (wasOpen) cancelled++;
     } catch (caught) {
       failed++;
       logger.warn({ operation: op.operation_id, code: caught instanceof Error ? caught.message : "unknown" }, "Stale installment boleto cancellation failed");
     }
   }
-  const [{ data: dueInstallments }, { data: dueAgreements }] = await Promise.all([
+  const [dueInstallmentsResult, dueAgreementsResult] = await Promise.all([
     admin.rpc("carnet_installments_to_issue", { p_today: today, p_limit: 24 }),
     admin.rpc("agreement_installments_to_issue", { p_today: today, p_limit: 24 }),
   ]);
+  if (dueInstallmentsResult.error) { failed++; logger.warn({ code: "due_installment_selection" }, "Due installment boleto selection failed"); }
+  if (dueAgreementsResult.error) { failed++; logger.warn({ code: "due_agreement_selection" }, "Due agreement boleto selection failed"); }
+  const dueInstallments = dueInstallmentsResult.data;
+  const dueAgreements = dueAgreementsResult.data;
   const due = [
     ...((dueInstallments ?? []) as { installment_id: string }[]).map((row) => ({ kind: "installment" as const, id: row.installment_id })),
     ...((dueAgreements ?? []) as { agreement_installment_id: string }[]).map((row) => ({ kind: "agreement_installment" as const, id: row.agreement_installment_id })),
   ];
   for (const row of due) {
-    const result = await issueBoleto(admin, row.kind, row.id);
+    const result = await issueBoleto(admin, row.kind, row.id, today);
     if ("success" in result) issued++;
     else { failed++; logger.warn({ kind: row.kind, id: row.id, reason: result.error }, "Carnet boleto issuance failed"); }
   }

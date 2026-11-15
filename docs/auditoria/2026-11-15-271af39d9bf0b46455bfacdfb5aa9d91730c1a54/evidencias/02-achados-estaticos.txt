@@ -1,0 +1,11 @@
+A-01 storage policies: supabase/migrations/202611130186_multiple_units.sql:135-153
+A-02 customers grants/policies: supabase/migrations/202610310001_initial.sql:308-339
+A-03 submit_application: supabase/migrations/202611100155_optical_prescription.sql:9-45
+A-04 chargeback event list: src/app/api/webhooks/asaas/route.ts:37
+A-05 already_paid path: supabase/migrations/202611060123_payment_completion.sql:235-252
+A-06 boleto RPC selection: src/lib/bank/boleto-charge.ts:67-80
+A-07 due_on >= p_today: migrations 202611100158 and 202611110159
+A-08 snapshot identity: supabase/migrations/202611130190_payment_capacity.sql:153-161
+A-09/A-10 AI selection: src/app/api/cron/analise-ia/route.ts:62-68
+A-09 statement selection: src/lib/ai/statement-extraction.ts:19-27
+A-12 CI permissions: .github/workflows/docker.yml:12-14 and vision.yml:12-14

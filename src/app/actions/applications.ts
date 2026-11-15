@@ -564,6 +564,8 @@ export async function inviteStoreMember(formData: FormData) {
   const email = z.email().safeParse(value(formData, "email").trim().toLowerCase());
   const role = z.enum(["store_admin", "store_staff"]).safeParse(value(formData, "role"));
   if (!storeId.success || !email.success || !role.success) redirect("/operador/lojas?erro=convite");
+  const { data: mfaRequired, error: mfaError } = await context.client.rpc("operator_mfa_required");
+  if (mfaError || mfaRequired === true) redirect("/operador/conta?erro=mfa");
   const admin = createSupabaseAdminClient();
   if (!admin) redirect(`/operador/lojas/${storeId.data}?erro=configuracao`);
 

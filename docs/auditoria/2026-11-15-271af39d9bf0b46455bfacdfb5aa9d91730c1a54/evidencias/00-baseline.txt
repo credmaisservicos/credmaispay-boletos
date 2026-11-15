@@ -1,0 +1,13 @@
+AUDITORIA ETAPA A — EVIDÊNCIA SANITIZADA
+data=2026-11-15
+branch=main
+commit=271af39d9bf0b46455bfacdfb5aa9d91730c1a54
+git_status=clean (main...origin/main)
+readme=ausente
+pages=207
+route_handlers=75
+migrations=179
+db_tests=31
+secrets=copiados nao
+producao=nao acessada
+docker_wsl=nao usados

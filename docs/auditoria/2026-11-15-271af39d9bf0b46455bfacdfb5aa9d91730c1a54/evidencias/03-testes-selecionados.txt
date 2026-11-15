@@ -1,0 +1,4 @@
+COMMAND= node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-test-isolation=none tests/capacity.test.mjs tests/multiple-units.test.mjs tests/preview.test.mjs tests/vision-identity.test.mjs tests/vision-ocr.test.mjs tests/asaas-webhook.test.mjs
+RESULT=tests 63; pass 63; fail 0; cancelled 0; skipped 0
+SCOPE=logic local, fixtures and service mocks
+NOT_PROVEN=database RLS, installed migrations, private Storage, real Asaas, real vision, browser
