@@ -17,7 +17,7 @@ test('quotation rejects expired dates, malformed dates, excessive installments a
   assert.equal(validateStoreTerms({ ...terms, nextContact: '2026-11-08' }), 'date');
 });
 test('aftersales events are operational states only', () => {
-  assert.deepEqual(Object.keys(AFTERSALE_KINDS), ['delivery_scheduled', 'delivered', 'exchange_requested', 'return_requested', 'in_review', 'resolved']);
+  assert.deepEqual(Object.keys(AFTERSALE_KINDS), ['sent_to_lab', 'ready_for_pickup', 'picked_up', 'delivery_scheduled', 'delivered', 'exchange_requested', 'return_requested', 'in_review', 'resolved']);
 });
 test('customer contact is shared only with explicit consent and valid minimal contact', () => {
   assert.equal(validateInterestContact('Ana', '11999990000', true), true);

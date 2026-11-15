@@ -72,7 +72,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const month = `${todayInBrazil().slice(0, 7)}-01`;
   const returnFields = { periodo: filters.period, q: filters.term, ordem: filters.sort, pagina: String(page) };
   const activePeople = new Set(activeError ? [] : (activeRows ?? []).map(row => row.user_id));
-  const hasTeam = !activeError && activePeople.size > 1;
+  const hasTeam = !activeError && (activePeople.size > 1 || (activePeople.size === 1 && !activePeople.has(user.id)));
   const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...(hasTeam ? allRows.filter(row => activePeople.has(row.user_id) || goals.some(goal => goal.user_id === row.user_id)).map(row => ({ user_id: row.user_id as string | null, email: row.email })) : [])];
 
   const topCents = Math.max(1, ...allRows.map(row => row.sales_cents));
