@@ -18,6 +18,7 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const [cep, setCep] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [consent, setConsent] = useState(false);
+  const [purpose, setPurpose] = useState("");
   const raw = document.toUpperCase().replace(/[^0-9A-Z]/g, "");
   const type = raw.length > 11 || /[A-Z]/.test(raw) ? "cnpj" : "cpf";
   const usable = items.filter((item) => item.documents.includes(type));
@@ -27,8 +28,9 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const needsCep = selected.some((item) => item.requires_cep);
   // Store only: visual steps over the same single form (nothing changes in what is sent).
   const documentReady = (type === "cpf" ? raw.length === 11 : raw.length === 14) && (!needsCep || cep.replace(/\D/g, "").length === 8);
+  const purposeReady = !operator || Boolean(purpose);
   const steps = [
-    { label: "Documento e finalidade", done: documentReady },
+    { label: "Documento e finalidade", done: documentReady && purposeReady },
     { label: "Itens", done: selected.length > 0 },
     { label: "Confirmação (LGPD)", done: consent },
   ];
@@ -72,7 +74,7 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
     <div className="bureau-summary">
     <label className="cancel-confirm !items-start"><input type="checkbox" name="fresh" />
       <span>Fazer consulta nova. Sem marcar, se este documento já foi consultado nos últimos dias, o resultado guardado aparece na hora (com a data dele).</span></label>
-    {operator && <div className="form-field"><label htmlFor="bureau-purpose">Finalidade da consulta</label><select id="bureau-purpose" name="purpose" required defaultValue="">
+    {operator && <div className="form-field"><label htmlFor="bureau-purpose">Finalidade da consulta</label><select id="bureau-purpose" name="purpose" required value={purpose} onChange={(event) => setPurpose(event.target.value)}>
       <option value="" disabled>Escolha a finalidade</option>
       {["Análise de crédito de cliente", "Análise de cadastro de loja", "Cobrança e localização de devedor", "Prevenção à fraude"].map((purpose) => <option key={purpose} value={purpose}>{purpose}</option>)}
     </select></div>}
@@ -83,6 +85,9 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
       {!operator && <><div><dt>Saldo agora</dt><dd>{money(balanceCents)}</dd></div>
       <div><dt>Saldo depois</dt><dd className={short ? "text-[var(--bad)]" : ""}>{short ? "insuficiente" : money(balanceCents - total)}</dd></div></>}
     </dl>}
+    <p className="form-microcopy bureau-next-step" role="status" aria-live="polite">
+      {!documentReady ? "1. Informe um CPF ou CNPJ válido" : !purposeReady ? "1. Escolha a finalidade da consulta" : !selected.length ? "2. Escolha pelo menos um item para consultar" : !consent ? "3. Confirme a finalidade legítima ou autorização do consultado" : short ? "O saldo disponível não cobre esta consulta. Recarregue antes de continuar." : `Pronto para consultar ${selected.length} item(ns) por ${money(total)}.`}
+    </p>
     <div className="inline-actions">
       <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || short || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
       {operator ? <small className="text-muted">Custo pago pela CredMaisPay. Nenhuma loja é cobrada.</small>

@@ -68,7 +68,12 @@ export function CaptureForm({ token }: { token: string }) {
   }
 
   if (step === "done") return <p className="info-banner" role="status">Recebemos suas fotos. Pode fechar esta página; a loja segue com a sua proposta.</p>;
-  return <div className="boleto-form">
+  const currentStep = step === "idle" ? 1 : step === "camera" ? 2 : 3;
+  const stepLabels = ["Autorizar", "Posicionar rosto", "Enviar fotos"];
+  return <div className="boleto-form" aria-busy={step === "sending"}>
+    <ol className="bureau-steps identity-capture-steps" aria-label="Etapas da conferência de identidade">
+      {stepLabels.map((label, index) => <li key={label} className={index + 1 < currentStep ? "is-done" : undefined} aria-current={index + 1 === currentStep ? "step" : undefined}><span aria-hidden>{index + 1}</span>{label}</li>)}
+    </ol>
     <label className="form-field" style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
       <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       <span>Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens da câmera não ficam guardadas; só o resultado da comparação.</span>
@@ -77,6 +82,6 @@ export function CaptureForm({ token }: { token: string }) {
     {step !== "idle" && <video ref={video} playsInline muted aria-label="Prévia da câmera" style={{ width: "100%", maxWidth: 420, borderRadius: 12, background: "#000", transform: "scaleX(-1)" }} />}
     {step === "idle" && <button className="button-primary" type="button" disabled={!consent} onClick={openCamera}>Abrir a câmera</button>}
     {step === "camera" && <button className="button-primary" type="button" disabled={!consent} onClick={send}>Tirar as fotos e enviar</button>}
-    {step === "sending" && <p role="status">Enviando… mantenha o rosto na tela.</p>}
+    {step === "sending" && <p role="status" aria-live="polite">Enviando 3 fotos… mantenha o rosto na tela e não feche esta página.</p>}
   </div>;
 }

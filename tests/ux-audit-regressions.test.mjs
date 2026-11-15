@@ -97,3 +97,28 @@ test("registration fields in one row share the label height without a fixed heig
   assert.match(css, /\.store-profile-form :is\(\.form-grid, \.form-grid-address\) > \.form-field \{ grid-template-rows: 1fr auto; \}/);
   assert.match(css, /> \.form-field > label \{ align-self: end; \}/);
 });
+
+test("operator application details expose one honest next action", () => {
+  const card = read("src/components/store/next-step-card.tsx");
+  const page = read("src/app/operador/solicitacoes/[id]/page.tsx");
+  const workflow = read("src/lib/workflow/operator-application.ts");
+  assert.match(card, /from "next\/link"/);
+  assert.match(card, /aria-current=\{step === next \? "step"/);
+  assert.match(card, /Fluxo encerrado/);
+  assert.match(page, /operatorApplicationWorkflow/);
+  assert.match(page, /<NextStepCard steps=\{operatorWorkflow\.steps\}/);
+  assert.match(workflow, /Aguardar a loja concluir a venda/);
+  assert.match(workflow, /Aguardar pagamento da entrada/);
+  assert.match(workflow, /Acompanhar cobranças/);
+});
+
+test("bureau and identity flows explain their current step while waiting", () => {
+  const bureau = read("src/components/bureau/consult-form.tsx");
+  const identity = read("src/app/identidade/[token]/capture-form.tsx");
+  assert.match(bureau, /bureau-next-step/);
+  assert.match(bureau, /purposeReady/);
+  assert.match(bureau, /Pronto para consultar/);
+  assert.match(identity, /Etapas da conferência de identidade/);
+  assert.match(identity, /Enviando 3 fotos/);
+  assert.match(identity, /aria-busy=\{step === "sending"\}/);
+});

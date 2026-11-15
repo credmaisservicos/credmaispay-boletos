@@ -54,6 +54,8 @@ import { CANCEL_BLOCKED, SALE_CANCEL_REASONS, SaleCancellationEffect, type SaleC
 import { aiRequestDraft } from "@/lib/ai/findings";
 import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
+import { NextStepCard } from "@/components/store/next-step-card";
+import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
@@ -198,6 +200,16 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const openCents = liveInstallments.filter((item) => item.status !== "paid").reduce((sum, item) => sum + Number(item.amount_cents), 0);
   const lateItems = liveInstallments.filter((item) => item.status !== "paid" && item.due_on < today);
   const lateCents = lateItems.reduce((sum, item) => sum + Number(item.amount_cents), 0);
+  const operatorWorkflow = operatorApplicationWorkflow({
+    status: application.status,
+    hasSale: Boolean(sale),
+    contractStatus: contractRow?.status ?? null,
+    entryCents: Number(sale?.entry_cents ?? 0),
+    entryStatus: sale?.entry_status ?? "not_required",
+    openInstallments: liveInstallments.filter((item) => item.status !== "paid").length,
+    assignedTo: assignment ? assignment.user_id === user.id ? "me" : "other" : "none",
+    canCredit,
+  });
   // The tab comes from the link; the result of an action (?baixa, ?contato...) reopens the tab where it happened.
   const inReview = ["submitted", "in_review"].includes(application.status);
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
@@ -256,6 +268,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </div>
     </div>
     <StatusSteps status={application.status} />
+    <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
