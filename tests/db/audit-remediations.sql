@@ -18,7 +18,6 @@ insert into public.stores(id,name,slug,staff_sees_own_only) values
   (current_setting('qa.audit.store_b')::uuid,'Audit B','audit-b-'||current_setting('qa.audit.store_b'),true);
 insert into public.user_memberships(user_id,store_id,role,staff_profile) values
   (current_setting('qa.audit.owner')::uuid,current_setting('qa.audit.store_a')::uuid,'store_admin',null),
-  (current_setting('qa.audit.owner')::uuid,current_setting('qa.audit.store_b')::uuid,'store_admin',null),
   (current_setting('qa.audit.staff')::uuid,current_setting('qa.audit.store_b')::uuid,'store_staff','vendedor');
 insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) values
   (current_setting('qa.audit.customer')::uuid,current_setting('qa.audit.store_b')::uuid,'Audit Customer','12345678901','11999999999','customer@example.invalid',current_setting('qa.audit.owner')::uuid);
