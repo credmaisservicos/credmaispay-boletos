@@ -15,7 +15,6 @@ const base = (overrides = {}) => ({
   canCredit: true,
   ...overrides,
 });
-
 test("submitted application points the operator to the credit decision", () => {
   const workflow = operatorApplicationWorkflow(base({ assignedTo: "none" }));
   assert.equal(workflow.closed, false);

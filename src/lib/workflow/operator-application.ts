@@ -63,4 +63,3 @@ export function operatorApplicationWorkflow(input: OperatorApplicationWorkflowIn
   if (input.openInstallments > 0) steps.push(step("collection", "Acompanhar cobranças", false, "?aba=cobranca#cobranca", "Há parcelas em aberto. Use o histórico de cobrança para registrar contato e promessas."));
   return { closed: false, steps };
 }
-

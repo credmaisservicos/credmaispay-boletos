@@ -76,4 +76,3 @@
 - [ ] **Step 2: Revisar diff, preservar alterações externas e confirmar que nenhum segredo foi adicionado.**
 - [ ] **Step 3: Sincronizar com `origin/main`, commitar e enviar o mesmo commit ao GitHub.**
 - [ ] **Step 4: Publicar pelo fluxo autorizado do projeto, mantendo rollback e conferindo health/image digest.**
-
