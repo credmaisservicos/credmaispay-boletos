@@ -45,6 +45,25 @@ export async function publishMaterial(formData: FormData): Promise<{ ok: boolean
   return { ok: true };
 }
 
+export async function publishOpticalMaterialBatch(materials: unknown): Promise<{ ok: boolean; count?: number; message?: string }> {
+  const context = await operatorContext();
+  const parsed = z.array(z.object({
+    title: z.string().min(3).max(120),
+    kind: z.enum(["banner", "cartaz", "post", "story", "video", "promocao", "outro"]),
+    object_path: z.string().regex(/^materiais\/[0-9a-f-]{36}\.(png|jpg|webp)$/),
+    mime_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
+    size: z.number().int().min(1).max(26_214_400),
+  }).strict()).min(1).max(100).safeParse(materials);
+  if (!parsed.success || new Set(parsed.data.map((item) => item.object_path)).size !== parsed.data.length) {
+    return { ok: false, message: "Confira os arquivos selecionados e tente novamente." };
+  }
+  const { data, error } = await context.client.rpc("publish_optical_material_batch", { p_materials: parsed.data });
+  if (error) return { ok: false, message: "Não foi possível publicar o lote. Os arquivos enviados foram removidos." };
+  revalidatePath("/operador/materiais");
+  revalidatePath("/loja/materiais");
+  return { ok: true, count: Number(data) };
+}
+
 export async function setMaterialActive(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));

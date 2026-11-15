@@ -136,6 +136,26 @@ export async function deleteMaterial(data: FormData) {
   redirect(`${back}?${cleaned && !remaining && !checkError ? "excluido=1" : "erro=storage"}`);
 }
 
+export async function deleteMaterialsBatch(data: FormData) {
+  const context = await operator(), back = "/operador/materiais";
+  const ids = [...new Set(data.getAll("id").filter((value): value is string => typeof value === "string" && value.length > 0))];
+  const parsed = z.array(z.uuid()).min(1).max(200).safeParse(ids);
+  const why = reason(data);
+  if (!parsed.success || !why.success || field(data, "confirm") !== "yes") done(back, false);
+
+  let removed = 0, failed = 0;
+  for (const id of parsed.data) {
+    const { error } = await context.client.rpc("begin_marketing_material_deletion", { p_id: id, p_reason: why.data });
+    if (error) { failed++; continue; }
+    const cleaned = await cleanupMaterial(context.client, id);
+    const { data: remaining, error: checkError } = await context.client.from("marketing_materials").select("id").eq("id", id).maybeSingle();
+    if (cleaned && !remaining && !checkError) removed++; else failed++;
+  }
+  revalidatePath("/loja/materiais"); revalidatePath(back);
+  if (failed) redirect(`${back}?erro=exclusao-lote&removidos=${removed}`);
+  redirect(`${back}?removidos=${removed}`);
+}
+
 export async function retryMaterialCleanup(data: FormData) {
   const context = await operator(), id = uuid(data);
   if (!id.success) done("/operador/materiais", false);

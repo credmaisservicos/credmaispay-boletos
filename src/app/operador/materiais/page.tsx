@@ -1,6 +1,6 @@
 import { ImagePlus, Search } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
-import { deleteMaterial, retryMaterialCleanup } from "@/app/actions/admin-management";
+import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
 import { MaterialEdit } from "@/components/operator/material-edit";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -8,13 +8,14 @@ import { setMaterialActive } from "@/app/actions/materials";
 import { ErrorNote } from "@/components/ui";
 import Link from "next/link";
 import { downloadName, MATERIAL_KINDS, MaterialCard, type Material } from "@/components/material-card";
-import { MaterialUpload } from "@/components/operator/material-upload";
+import { MaterialUpload, OpticalMaterialBatchUpload } from "@/components/operator/material-upload";
+import { PendingSubmit } from "@/components/pending-submit";
 import { requireOperator } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import "./materiais.css";
 
 /** CredMaisPay publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
-export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string }> }) {
+export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const [{ data, error }, { data: storeRows }, { data: cleanupRows }] = await Promise.all([
@@ -23,6 +24,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     client.from("marketing_material_cleanup").select("material_id"),
   ]);
   const allMaterials = (data ?? []) as (Material & { store_id: string | null; deletion_pending: boolean })[];
+  const oldMaterialIds = allMaterials.filter((material) => material.audience === "all" && !material.deletion_pending).map((material) => material.id);
   const kind = params.tipo && params.tipo in MATERIAL_KINDS ? params.tipo : "";
   const stores = storeRows ?? [];
   const cleanupIds = new Set((cleanupRows ?? []).map(row => row.material_id));
@@ -42,9 +44,11 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   return <div className="page-content ob-page mt-page">
     <header className="ob-hello">
       <div><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p><h1>Materiais de divulgação</h1></div>
-      <div className="ob-acts"><a className="ob-btn is-dark" href="#mt-novo"><ImagePlus size={15} aria-hidden="true" /> Publicar material</a></div>
+      <div className="ob-acts"><a className="ob-btn is-dark" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Publicar artes de ótica</a><a className="ob-btn" href="#mt-novo">Publicar material</a></div>
     </header>
     {params.excluido && <div className="info-banner" role="status">Publicação e arquivo removidos. O histórico foi preservado.</div>}
+    {params.removidos && <div className="info-banner" role="status">{params.removidos} materiais antigos removidos. O histórico de exclusão foi preservado.</div>}
+    {params.erro === "exclusao-lote" && <ErrorNote>Parte dos materiais foi removida; os demais ficaram ocultos enquanto a limpeza termina. Atualize a página e use “Tentar limpeza de arquivos” nos itens pendentes.</ErrorNote>}
     {params.limpo && <div className="info-banner" role="status">Limpeza confirmada.</div>}
     {params.erro === "storage" && <ErrorNote>O arquivo ainda não teve a exclusão confirmada. A publicação em exclusão fica oculta. Envios interrompidos aguardam uma hora antes da limpeza; depois use Tentar limpeza de arquivos.</ErrorNote>}
     {params.editado && <div className="info-banner" role="status">Material atualizado.</div>}
@@ -52,7 +56,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     {params.reativado && <div className="info-banner" role="status">Material publicado de novo. Ele voltou para o painel das lojas.</div>}
     {params.erro === "ativar" && <ErrorNote>Não foi possível mudar este material. Atualize a página e tente de novo.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os materiais.</ErrorNote>}
-    {params.erro && params.erro !== "ativar" && params.erro !== "storage" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
+    {params.erro && params.erro !== "ativar" && params.erro !== "storage" && params.erro !== "exclusao-lote" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
 
     <section className="ob-card mt-bar om-rise" aria-label="Filtros da galeria">
       <div className="mt-count"><span className="ob-big"><CountUp value={activeCount} /></span><span className="ob-label">no painel das lojas<br />{allMaterials.length - activeCount} arquivado(s)</span></div>
@@ -79,6 +83,21 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
           </ConfirmAction>
         </ActionMenu>
       </div>} />)}</div>}
+
+    <section className="ob-card" id="mt-opticas" aria-labelledby="mt-opticas-title">
+      <div className="ob-head"><div><h2 id="mt-opticas-title">Publicar artes de ótica em lote</h2><p>As artes serão visíveis apenas para as lojas de ótica. Arquivos iguais são descartados antes da publicação, e cada loja recebe um único aviso.</p></div></div>
+      <OpticalMaterialBatchUpload />
+    </section>
+
+    {oldMaterialIds.length > 0 && <section className="ob-card" aria-labelledby="mt-cleanup-title">
+      <div className="ob-head"><div><h2 id="mt-cleanup-title">Remover materiais antigos</h2><p>{oldMaterialIds.length} materiais ainda estão publicados para todas as lojas. A exclusão também remove os arquivos e preserva o histórico de auditoria.</p></div></div>
+      <form action={deleteMaterialsBatch} className="decision-form">
+        {oldMaterialIds.map((id) => <input key={id} type="hidden" name="id" value={id} />)}
+        <div className="form-field"><label htmlFor="mt-delete-reason">Motivo da exclusão</label><input id="mt-delete-reason" name="reason" required minLength={3} maxLength={300} defaultValue="Substituição do acervo geral por artes para óticas." /></div>
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Confirmo a remoção dos {oldMaterialIds.length} materiais antigos para todas as lojas.</label>
+        <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Removendo materiais…">Remover materiais antigos</PendingSubmit>
+      </form>
+    </section>}
 
     <section className="ob-card" id="mt-novo" aria-labelledby="mt-new-title">
       <div className="ob-head"><div><h2 id="mt-new-title">Publicar novo material</h2><p>Os arquivos ficam públicos (são propaganda): não envie nada com dados de clientes.</p></div></div>
