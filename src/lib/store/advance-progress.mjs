@@ -5,7 +5,7 @@
 export const INSTALLMENTS_NOTE = "As parcelas do cliente são cobradas à parte e não atrasam a antecipação da loja.";
 
 /**
- * @param {{ sale?: { status: string, entry_cents: number, entry_status: string } | null,
+ * @param {{ sale?: { status: string, entry_cents: number, entry_status: string, entry_charge_method?: string | null } | null,
  *           contract?: { status: string } | null,
  *           payout?: { status: string } | null,
  *           hasPayoutAccount?: boolean }} input
@@ -27,7 +27,9 @@ export function advanceProgress({ sale, contract, payout, hasPayoutAccount = tru
   if (sale.status === "cancelled") return { key: "sale-cancelled", tone: "bad", situation: "Venda cancelada", next: "Nada a fazer.", why: "Venda cancelada não gera antecipação." };
   if (!contract || contract.status === "cancelled") return { key: "no-contract", tone: "wait", situation: "Sem contrato para aceitar", next: "Gere ou reenvie o contrato para o cliente aceitar.", why: "A antecipação só nasce depois que o cliente aceita o contrato." };
   if (contract.status !== "accepted") return { key: "awaiting-accept", tone: "wait", situation: "Aguardando o aceite do cliente", next: "Peça ao cliente para aceitar o contrato.", why: "A antecipação nasce depois do aceite do contrato." };
-  if (Number(sale.entry_cents) > 0 && sale.entry_status !== "paid") return { key: "entry-pending", tone: "wait", situation: "Aguardando a entrada", next: "O cliente precisa pagar a entrada.", why: "Com entrada, a antecipação nasce depois que ela é paga." };
+  if (Number(sale.entry_cents) > 0 && sale.entry_status !== "paid") return sale.entry_charge_method === "store_pix"
+    ? { key: "entry-pending", tone: "wait", situation: "Aguardando o repasse da loja", next: "Conclua o Pix de repasse à CredMaisPay.", why: "A antecipação é liberada depois da confirmação do repasse." }
+    : { key: "entry-pending", tone: "wait", situation: "Aguardando a entrada", next: "O cliente precisa pagar a entrada.", why: "Com entrada, a antecipação nasce depois que ela é paga." };
   return { key: "ready", tone: "wait", situation: "Antecipação sendo gerada", next: "Atualize a página em instantes.", why: "Contrato aceito e entrada em dia: a antecipação aparece sozinha." };
 }
 
@@ -38,7 +40,7 @@ export function advanceSteps({ sale, contract, payout }) {
   const dead = payout?.status === "cancelled" || sale?.status === "cancelled";
   return [
     { key: "contract", label: "Contrato aceito pelo cliente", done: contract?.status === "accepted" },
-    ...(hasEntry ? [{ key: "entry", label: "Entrada paga", done: sale?.entry_status === "paid" }] : []),
+    ...(hasEntry ? [{ key: "entry", label: sale?.entry_charge_method === "store_pix" ? "Repasse à CredMaisPay" : "Entrada paga", done: sale?.entry_status === "paid" }] : []),
     { key: "approval", label: "Aprovada pela CredMaisPay", done: approved },
     { key: "transfer", label: dead ? "Cancelada" : "Enviada para a conta da loja", done: payout?.status === "completed" },
   ];

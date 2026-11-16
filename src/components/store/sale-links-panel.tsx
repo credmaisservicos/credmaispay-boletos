@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef } from "react";
-import { Maximize2, MessageCircle, QrCode, X } from "lucide-react";
+import { Mail, Maximize2, MessageCircle, QrCode, X } from "lucide-react";
 import { shareSaleLinks, type SaleLinksState } from "@/app/actions/ux-wave";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
@@ -11,7 +11,7 @@ import { PixQr } from "@/components/billing/pix-qr";
  * reads and accepts the contract, and can pay the entry there too), and the same link plus the entry Pix sent
  * to the customer's WhatsApp by CredMaisPay. The page refresh keeps the QR on screen.
  */
-export function SaleLinksPanel({ saleId, hasPhone, initialUrl, hasActiveLink }: { saleId: string; hasPhone: boolean; initialUrl?: string; hasActiveLink: boolean }) {
+export function SaleLinksPanel({ saleId, hasPhone, hasEmail, initialUrl, hasActiveLink }: { saleId: string; hasPhone: boolean; hasEmail: boolean; initialUrl?: string; hasActiveLink: boolean }) {
   const [state, action, pending] = useActionState<SaleLinksState, FormData>(shareSaleLinks, { url: initialUrl });
   // Full-screen QR for the customer's camera: a modal dialog (Esc closes, focus stays inside); the page refresh keeps it open.
   const fullscreen = useRef<HTMLDialogElement>(null);
@@ -34,9 +34,9 @@ export function SaleLinksPanel({ saleId, hasPhone, initialUrl, hasActiveLink }: 
         <button className="button-secondary" type="submit" disabled={pending}><QrCode size={16} aria-hidden /> Substituir link e gerar QR</button></form>
         : !state.url && <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="qr" />
           <button className="button-secondary" type="submit" disabled={pending}><QrCode size={16} aria-hidden /> Mostrar QR do contrato</button></form>}
-      {hasPhone && <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="whatsapp" />
+      {(hasPhone || hasEmail) && <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="whatsapp" />
         {hasActiveLink && !state.url && <label className="cancel-confirm"><input type="checkbox" name="replace" value="yes" required /> Confirmo que o link anterior deixará de funcionar</label>}
-        <button className="button-primary" type="submit" disabled={pending}><MessageCircle size={16} aria-hidden /> {pending ? "Enviando…" : state.url ? "Reenviar link atual e Pix" : "Enviar contrato e Pix por WhatsApp"}</button></form>}
+        <button className="button-primary" type="submit" disabled={pending}>{hasPhone ? <MessageCircle size={16} aria-hidden /> : <Mail size={16} aria-hidden />} {pending ? "Enviando…" : state.url ? "Reenviar link atual" : "Enviar link ao cliente"}</button></form>}
     </div>
   </div>;
 }

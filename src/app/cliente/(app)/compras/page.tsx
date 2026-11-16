@@ -27,7 +27,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     const lateCount = open.filter((item) => item.late).length;
     const finished = isDone(purchase);
     const total = Number(purchase.entry_cents) + Number(purchase.total_installments_cents);
-    const paidCents = (purchase.entry_status === "paid" ? Number(purchase.entry_cents) : 0)
+    const paidCents = (purchase.entry_status === "paid" || (purchase.entry_status === "pending" && purchase.entry_charge_method === "store_pix") ? Number(purchase.entry_cents) : 0)
       + purchase.installments.filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0)
       + (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
     return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-card capp-purchase">

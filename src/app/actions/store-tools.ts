@@ -139,6 +139,7 @@ export async function postApplicationMessage(formData: FormData) {
 // ---- 4. Contract accepted at the counter ------------------------------------------------------
 export type CounterAcceptState = { ok?: boolean; message?: string };
 const COUNTER_ERRORS: Record<string, string> = {
+  consent_required: "O cliente precisa marcar que leu e concorda.",
   not_verified: "Confirme o código do cliente (enviado ao celular ou e-mail dele) antes do aceite no balcão.",
   name_mismatch: "O nome digitado não confere com o cadastro. O cliente deve digitar o nome completo.",
   text_changed: "O contrato foi atualizado. Recarregue a página e leia de novo.",
@@ -150,7 +151,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   if (!storeCan(context.membership!, "vender")) return { message: "Seu perfil não pode registrar o aceite do contrato." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success || formData.get("agree") !== "yes") return { message: "O cliente precisa marcar que leu e concorda." };
-  const { data, error } = await context.client.rpc("store_counter_accept_contract", { p_sale_id: saleId.data, p_full_name: field(formData, "full_name"), p_sha256: field(formData, "sha256") });
+  const { data, error } = await context.client.rpc("store_counter_accept_contract", { p_sale_id: saleId.data, p_full_name: field(formData, "full_name"), p_sha256: field(formData, "sha256"), p_accepted: true });
   if (error) return { message: "Não foi possível registrar o aceite agora." };
   if (data !== "accepted") return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
   revalidatePath("/loja/solicitacoes/[id]", "page");

@@ -30,13 +30,13 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
           ? <img className="pf-logo is-image" src={storeLogoUrl(store.logo_path)} alt={`Logo da ${store.name}`} width={52} height={52} />
           : <span className="pf-logo" aria-hidden>{store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>}<div><strong>{store.name}</strong><small>{[store.neighborhood, store.city && `${store.city}${store.state ? `/${store.state}` : ""}`].filter(Boolean).join(" · ") || "Endereço ainda não informado"}</small><small>{store.whatsapp || store.phone || "Sem telefone informado"}</small></div></div>
         <ul className="pr-checks om-stagger" aria-label="O que já está preenchido">{([["WhatsApp", store.whatsapp], ["Telefone", store.phone], ["E-mail", store.email], ["CNPJ", store.cnpj], ["Endereço", store.address_line && store.city]] as const).map(([label, value]) => <li key={label} className={value ? "is-on" : undefined}><i aria-hidden>{value ? "✓" : ""}</i>{label}<span className="screen-reader-only">{value ? ": preenchido" : ": falta preencher"}</span></li>)}</ul></section>
-      <nav className="ob-card pr-nav om-rise" aria-label="Seções do cadastro"><h2>Seções</h2><a href="#whatsapp">WhatsApp da loja</a><a href="#identificacao">Identificação e contato</a><a href="#endereco">Endereço da loja</a><Link href="/loja/tutorial/dados-da-loja">Guia: dados da loja</Link></nav>
+      <nav className="ob-card pr-nav om-rise" aria-label="Seções do cadastro"><h2>Seções</h2><a href="#logo">Logo da loja</a><a href="#whatsapp">WhatsApp da loja</a><a href="#identificacao">Identificação e contato</a><a href="#endereco">Endereço da loja</a><Link href="/loja/tutorial/dados-da-loja">Guia: dados da loja</Link></nav>
       </aside>
       <div className="pr-main">
       {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja pode alterar estes dados.</div>}
       {query.erro === "whatsapp" && <div className="form-error mb-3" role="alert">Confira o WhatsApp: DDD e número, como (11) 99999-9999.</div>}
       <section className="detail-card om-rise" id="logo">
-        <div className="form-panel-heading"><span className="form-step"><ImageIcon size={15} /></span><div><h2>Logo da loja</h2><p>Fica salvo no cadastro e aparece na prévia ao lado. Por enquanto a ficha online pública mostra só o nome da loja, e o carnê é da CredMaisPay, com a marca dela.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><ImageIcon size={15} /></span><div><h2>Logo da loja</h2><p>Quando enviado, aparece no cabeçalho da ficha online. O carnê é da CredMaisPay e mantém a marca dela.</p></div></div>
         {query.erro?.startsWith("logo") && <div className="form-error mb-3" role="alert">{query.erro === "logo-tamanho" ? "O arquivo passa de 2 MB. Envie uma imagem menor." : query.erro === "logo-tipo" ? "Envie uma imagem PNG, JPG ou WebP." : "Não foi possível salvar o logo. Tente novamente."}</div>}
         {canEdit ? <div className="inline-actions">
           <form action={saveStoreLogo} className="target-form">

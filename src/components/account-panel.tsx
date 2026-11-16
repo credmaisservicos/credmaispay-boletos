@@ -11,8 +11,7 @@ const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
 export function AccountPanel({ email, role, storeName, since, factor = null, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; factor?: { id: string; createdAt: string } | null; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
   const pushKey = vapidPublicKey();
-  return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Minha conta</p><h1>{email}</h1><p>{ROLE_LABELS[role] ?? role}{storeName ? ` · ${storeName}` : ""}</p></div></div>
+  return <div className="page-content pt-0">
     <div className="detail-main">
       <section className="detail-card">
         <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>

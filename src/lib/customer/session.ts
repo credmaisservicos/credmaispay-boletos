@@ -75,7 +75,7 @@ export const customerNotices = cache((token: string) => customerRpc<CustomerNoti
 export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 export type CustomerPurchase = {
   sale_id: string; protocol: string; product: string; store: string; store_phone: string | null; created_at: string; status: string;
-  sale_amount_cents: number; entry_cents: number; entry_status: string; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
+  sale_amount_cents: number; entry_cents: number; entry_status: string; entry_charge_method?: string | null; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
   /** From 202611040087 (absent before that migration runs). */
   entry_paid_at?: string | null; addon_rate_bps?: number;
   contract: { status: string; accepted_at: string | null; sha256: string; body?: string } | null;
@@ -119,7 +119,7 @@ export type OpenItem = { purchase: CustomerPurchase; key: string; label: string;
 /** Everything the customer can pay now (pending entry, installments, agreement), by due date. */
 export function openItems(overview: CustomerOverview): OpenItem[] {
   return overview.purchases.filter((purchase) => purchase.status !== "cancelled").flatMap((purchase): Omit<OpenItem, "key">[] => [
-    ...(purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status)
+    ...(purchase.entry_cents > 0 && purchase.entry_status === "pending" && (purchase.entry_charge_method ?? "customer_pix") !== "store_pix"
       ? [{ purchase, label: "Entrada", due_on: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(purchase.created_at)), amount_cents: purchase.entry_cents, late: false, boleto_url: null, digitable_line: null, pix: purchase.entry_pix }] : []),
     ...purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated)
       .map((item) => ({ purchase, number: purchase.status === "active" ? item.number : undefined, label: `Parcela ${item.number}/${purchase.installment_count}`, due_on: item.due_on, amount_cents: item.updated_cents ?? item.amount_cents, original_cents: item.amount_cents, late: item.due_on < overview.today, boleto_url: item.boleto_url, digitable_line: item.digitable_line, has_boleto_charge: item.has_boleto_charge })),

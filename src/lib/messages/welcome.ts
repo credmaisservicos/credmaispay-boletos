@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
 import { sendCustomerMessageDelivery, type CustomerMessage, type MessageDelivery } from "@/lib/messages/delivery";
 
@@ -9,7 +10,7 @@ export async function sendCustomerMessage(message: CustomerMessage) {
   return { whatsapp: result.whatsapp === "accepted", email: result.email === "accepted" };
 }
 
-type WelcomeResult = MessageDelivery & { portalToken?: string };
+type WelcomeResult = MessageDelivery & { portalLink: "created" | "failed"; portalToken?: string };
 
 /**
  * After the sale: creates the customer link (session of the store user, RLS + database checks) and
@@ -17,10 +18,18 @@ type WelcomeResult = MessageDelivery & { portalToken?: string };
  * when the user may read them; otherwise the defaults are used.
  */
 export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string): Promise<WelcomeResult> {
-  const { data: token } = await client.rpc("create_portal_link", { p_sale_id: saleId });
-  if (typeof token !== "string") return { whatsapp: "failed", email: "skipped" } satisfies MessageDelivery;
-  const delivery = await sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
-  return { ...delivery, portalToken: token };
+  const { data: token, error } = await client.rpc("create_portal_link", { p_sale_id: saleId });
+  if (typeof token !== "string") {
+    if (error) logger.warn({ saleId, code: error.code }, "Customer portal link creation failed");
+    return { portalLink: "failed", whatsapp: "skipped", email: "skipped" };
+  }
+  try {
+    const delivery = await sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
+    return { ...delivery, portalLink: "created", portalToken: token };
+  } catch (error) {
+    logger.warn({ saleId, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }, "Welcome message preparation failed; preserving portal link");
+    return { portalLink: "created", whatsapp: "unknown", email: "unknown", portalToken: token };
+  }
 }
 
 /**
@@ -47,7 +56,7 @@ async function sendWelcomeText(client: SupabaseClient, saleId: string, link: str
     protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: link, link_app: `${portalBase}/cliente`,
   };
   const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
-  const withExtra = (text: string) => extra ? `${text}\n\n${extra}` : text;
+  const withExtra = (text: string) => [text, ...(text.includes(link) ? [] : [link]), ...(extra ? [extra] : [])].filter(Boolean).join("\n\n");
   return sendCustomerMessageDelivery({
     phone: customer.phone, email: customer.email, idempotencyKey,
     whatsappText: withExtra(renderMessage(whatsapp.body, values)), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: withExtra(renderMessage(email.body, values)),

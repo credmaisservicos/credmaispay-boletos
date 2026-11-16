@@ -197,7 +197,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   // Reminders the seller sends from the counter: WhatsApp text only, nothing is sent by the system.
   const firstName = customer.full_name.split(/\s+/)[0];
   const wa = (text: string) => phoneDigits.length >= 10 ? `https://wa.me/55${phoneDigits}?text=${encodeURIComponent(text)}` : null;
-  const entryPending = Boolean(sale && sale.status === "active" && sale.entry_cents > 0 && !["paid", "not_required", "cancelled"].includes(sale.entry_status));
+  const entryPending = Boolean(sale && sale.status === "active" && sale.entry_charge_method !== "store_pix" && sale.entry_cents > 0 && !["paid", "not_required", "cancelled"].includes(sale.entry_status));
   const redoHref = `/loja/solicitacoes/nova?cliente=${application.customer_id}&valor=${(application.proposed_sale_amount_cents / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}`;
   const awaitingAccept = Boolean(sale && sale.status === "active" && contractRow?.status === "pending");
   const reminders: { label: string; href: string | null; external: boolean }[] = [
@@ -296,8 +296,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
     {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
-    {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">envie o Pix da entrada</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
-    {entrada && <div className="info-banner" role="status">Pix da entrada gerado. Envie o código ao cliente.</div>}
+    {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">{sale?.entry_charge_method === "store_pix" ? "confirme o repasse à CredMaisPay" : "envie a cobrança da entrada ao cliente"}</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
+    {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix de repasse gerado. Este código é da loja para a CredMaisPay; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
@@ -307,6 +307,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir."}</div>}
     {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
     {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
+    {erro === "contrato" && <div className="form-error mb-4" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredMaisPay para configurá-lo e tente novamente.</div>}
     {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
     {application.status === "needs_information" && <section className="ob-card lv-asked" role="alert" aria-labelledby="asked-title">
@@ -321,14 +322,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       { key: "venda", label: "Concluir a venda", done: Boolean(sale), href: "#concluir", hint: "Confira as condições aprovadas e confirme a venda com o cliente na loja." },
       { key: "codigo", label: "Confirmar o código do cliente", done: contractRow?.status === "accepted" || verifiedRecently, href: "#verificacao", hint: "Confirme o código recebido pelo cliente. A confirmação vale por 24 horas para aceitar o contrato no balcão." },
       { key: "aceite", label: "Aceite do contrato", done: contractRow?.status === "accepted", href: contractRow?.status === "pending" ? "#aceite" : "#contrato-status", hint: !contractRow ? "O contrato ainda não foi gerado. Fale com a CredMaisPay para disponibilizá-lo antes do aceite." : contractRow.status === "cancelled" ? "O contrato está cancelado. Fale com a CredMaisPay para regularizar a situação." : "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
-      ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
+      ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: sale.entry_charge_method === "store_pix" ? "Repassar a entrada à CredMaisPay" : "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: sale.entry_charge_method === "store_pix" ? "O cliente já pagou à loja. Gere o Pix de repasse e aguarde a confirmação." : "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
     ]} />}
     {/* Phones: the next action stays pinned above the bottom bar while the ficha scrolls. */}
     {primaryAction && <div className="st-sticky-submit lv-mobile-next no-print">{primaryAction}</div>}
     <div className="lv-stack">
         {canSell && !canSensitive && application.status === "approved" && approvalValid && <p className="status-explainer">Aprovada. Seu acesso não permite concluir a venda: peça ao responsável da loja ou a quem tem essa permissão.</p>}
         {canSensitive && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois de confirmar, a tela mostra o Pix da entrada e o QR do contrato para o cliente. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
+          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois, a tela mostra as próximas etapas da entrada e o QR do contrato. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
           {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), antecipados por Pix em até 24 horas depois que a venda é concluída.</p>}
           <form action={completeSale} className="sale-completion">
             <input type="hidden" name="application_id" value={application.id} />

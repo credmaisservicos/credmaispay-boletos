@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
 
@@ -21,6 +22,7 @@ function loadPage(path, overrides) {
   const compiled = { exports: {} };
   const dependencies = {
     "@/lib/store/permissions": { storeCan },
+    "@/lib/store/setup-progress.mjs": { storeSetupProgress },
     "@/lib/store/list-filters": listFilters,
     "@/lib/ui/search-params.mjs": { queryText: listFilters.storeQueryText },
     "@/lib/security/document-ref.mjs": documentRef,

@@ -391,9 +391,13 @@ export async function completeSale(formData: FormData) {
     p_first_due_on: firstDue.data,
   });
   if (error) {
+    if (error.message.includes("sale contract required")) redirect(`/loja/solicitacoes/${id.data}?erro=contrato`);
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
     const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
     if (!readError && existingSale?.status === "active") {
+      const { data: contract, error: contractError } = await context.client.from("sale_contracts").select("id").eq("sale_id", existingSale.id).neq("status", "cancelled").maybeSingle();
+      if (!contractError && !contract) redirect(`/loja/solicitacoes/${id.data}?erro=contrato`);
+      if (contractError) redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
       revalidatePath("/loja");
       redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&aviso=incerto`);
     }
@@ -406,6 +410,7 @@ export async function completeSale(formData: FormData) {
   // Welcome message with the customer link (WhatsApp when connected, and e-mail). Never blocks the sale.
   let whatsapp: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
   let email: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
+  let portalLink: "created" | "failed" | "unknown" = "unknown";
   let portalToken: string | undefined;
   if (sale) {
     const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
@@ -413,6 +418,7 @@ export async function completeSale(formData: FormData) {
       const result = await sendWelcome(context.client, sale.id, base);
       whatsapp = result.whatsapp;
       email = result.email;
+      portalLink = result.portalLink;
       portalToken = result.portalToken;
     } catch { whatsapp = "unknown"; email = "unknown"; }
   }
@@ -421,7 +427,7 @@ export async function completeSale(formData: FormData) {
   }
   revalidatePath("/loja");
   // Sale in one screen: entry Pix and contract QR code side by side, with live status.
-  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&whatsapp=${whatsapp}&email=${email}`);
+  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&link=${portalLink}&whatsapp=${whatsapp}&email=${email}`);
 }
 
 export async function retryNotification(formData: FormData) {

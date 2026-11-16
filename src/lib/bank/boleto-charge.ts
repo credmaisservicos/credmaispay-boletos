@@ -50,7 +50,10 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
 export async function syncCarnetBoletos(today: string) {
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
-  if (!config || !admin) return { issued: 0, cancelled: 0, failed: 0 };
+  if (!config || !admin) {
+    logger.warn({ code: !config ? "asaas_not_configured" : "database_unavailable" }, "Carnet boleto sync unavailable");
+    return { issued: 0, cancelled: 0, failed: 1 };
+  }
   let issued = 0, cancelled = 0, failed = 0;
   const [staleInstallmentsResult, staleAgreementsResult] = await Promise.all([
     admin.rpc("stale_installment_boletos", { p_environment: config.environment, p_limit: 20 }),

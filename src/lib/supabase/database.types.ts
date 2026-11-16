@@ -8660,7 +8660,7 @@ export type Database = {
         }[]
       }
       portal_accept_contract: {
-        Args: { p_full_name: string; p_sha256: string; p_token: string }
+        Args: { p_accepted: boolean; p_full_name: string; p_sha256: string; p_token: string }
         Returns: string
       }
       portal_agreement_pix_target: {
@@ -9452,7 +9452,7 @@ export type Database = {
       store_commercial_alerts: { Args: never; Returns: Json }
       store_convert_quotation: { Args: { p_id: string }; Returns: string }
       store_counter_accept_contract: {
-        Args: { p_full_name: string; p_sale_id: string; p_sha256: string }
+        Args: { p_accepted: boolean; p_full_name: string; p_sale_id: string; p_sha256: string }
         Returns: string
       }
       store_cpf_lookup: { Args: { p_cpf: string }; Returns: Json }

@@ -17,6 +17,7 @@ import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applica
 import { loadStoreFirstName, requireStore } from "@/lib/store/context";
 import { MoneyHint } from "@/components/store/money-hint";
 import { storeCan } from "@/lib/store/permissions";
+import { storeSetupProgress } from "@/lib/store/setup-progress.mjs";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
 import type { CSSProperties } from "react";
 import "./store-dashboard.css";
@@ -88,7 +89,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     // Reminders due: the inner join keeps only customers this user may see (notes are store-wide).
     client.from("store_customer_notes").select("id, body, remind_on, customer_id, customers!inner(full_name)").eq("store_id", storeId).eq("done", false)
       .not("remind_on", "is", null).lte("remind_on", today).order("remind_on").limit(20),
-    client.from("sales").select("id, created_at").eq("store_id", storeId).eq("status", "active").eq("entry_status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
+    client.from("sales").select("id, created_at, entry_charge_method").eq("store_id", storeId).eq("status", "active").eq("entry_status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
     client.from("sale_contracts").select("sale_id, created_at").eq("store_id", storeId).eq("status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
     client.rpc("store_customer_list", { p_store_id: storeId, p_query: "", p_filter: "aniversario_hoje", p_neighborhood: "", p_min_spent_cents: null, p_page: 1, p_page_size: 1 }),
    ]),
@@ -96,9 +97,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
    // First steps of a new store (owner only).
    isAdmin ? Promise.all([
     client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
-    client.from("user_memberships").select("user_id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("store_products").select("id", { count: "exact", head: true }).eq("store_id", storeId),
-    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId),
+    client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).not("submitted_at", "is", null),
    ]) : Promise.resolve(null),
    loadStoreFirstName(),
   ]);
@@ -164,21 +164,20 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       const deadline = (item: ActionItem) => item.tone === "approved" ? validUntil.get(item.row.id)! : "9999-12-31";
       return deadline(a).localeCompare(deadline(b));
     }).map(({ row, name, tone, title, href, cta }): TodoItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
-    ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `Entrada não paga desde ${formatDay(localDay(row.created_at))}`, "entrada", "Ver entrada")),
+    ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `${row.entry_charge_method === "store_pix" ? "Repasse da loja pendente" : "Entrada não paga"} desde ${formatDay(localDay(row.created_at))}`, "entrada", row.entry_charge_method === "store_pix" ? "Fazer repasse" : "Ver entrada")),
     ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, "aceite", "Fazer aceite")),
     ...(reminders ?? []).map((note) => {
       const customer = note.customers as unknown as { full_name: string } | null;
       return { key: note.id, kind: "lembretes" as const, name: customer?.full_name ?? "Cliente", tone: "info" as const, title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
     }),
   ];
-  const sentRequests = (setup?.[3].count ?? 0) > 0;
-  const setupSteps = setup ? [
-    { key: "dados", label: "Completar os dados da loja", done: Boolean(setup[0].data?.address_line && (setup[0].data?.whatsapp || setup[0].data?.phone)), href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
-    { key: "equipe", label: "Convidar a equipe", done: (setup[1].count ?? 0) > 1, href: "/loja/equipe", guide: "convidar-funcionario", hint: "Cada vendedor com o próprio acesso: as vendas ficam registradas por pessoa." },
-    { key: "produto", label: "Cadastrar um produto", done: (setup[2].count ?? 0) > 0, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
-    // shortcut: simulations are not stored, so a sent request (which always shows the plan) counts as the first one; store a flag if this must be exact.
-    { key: "simulacao", label: "Fazer a primeira simulação", done: sentRequests, href: "/loja/simulador", guide: "simular-parcelas", hint: "Mostre ao cliente a entrada e as parcelas antes de pedir os documentos." },
-    { key: "solicitacao", label: "Enviar a primeira solicitação", done: sentRequests, href: "/loja/solicitacoes/nova", guide: "nova-solicitacao", hint: "Preencha a ficha com o cliente e anexe os documentos." },
+  const progress = setup ? storeSetupProgress({ addressLine: setup[0].data?.address_line, phone: setup[0].data?.phone, whatsapp: setup[0].data?.whatsapp,
+    productCount: setup[1].count ?? 0, submittedApplicationsCount: setup[2].count ?? 0 }) : null;
+  const setupSteps = progress ? [
+    { key: "dados", label: "Completar os dados da loja", done: progress.storeData, href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
+    { key: "produto", label: "Cadastrar um produto", done: progress.product, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
+    { key: "simulacao", label: "Fazer a primeira simulação", done: progress.simulation, href: "/loja/simulador", guide: "simular-parcelas", hint: "Mostre ao cliente a entrada e as parcelas antes de pedir os documentos." },
+    { key: "solicitacao", label: "Enviar a primeira solicitação", done: progress.request, href: "/loja/solicitacoes/nova", guide: "nova-solicitacao", hint: "Preencha a ficha com o cliente e anexe os documentos." },
   ] : [];
   // New store (no sale yet): the checklist leads the page until every step is done.
   const setupDone = setupSteps.filter((step) => step.done).length;

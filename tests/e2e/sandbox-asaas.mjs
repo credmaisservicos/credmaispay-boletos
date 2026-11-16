@@ -203,7 +203,7 @@ try {
   check("antecipação ainda não liberada sem contrato aceito", (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id`)).length === 0);
   const link = (await rpc(S, "create_portal_link", { p_sale_id: saleA.saleId })).data;
   const contract = (await call("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleA.saleId}&select=body_sha256`, { token: S.access_token })).data?.[0];
-  const accepted = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: `Cliente Sandbox ${tag}`, p_sha256: contract?.body_sha256 } });
+  const accepted = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: `Cliente Sandbox ${tag}`, p_sha256: contract?.body_sha256, p_accepted: true } });
   check("cliente aceita o contrato da venda A", accepted.data === "accepted", JSON.stringify(accepted.data));
   const advance = await waitFor("antecipação", async () => (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id,status,amount_cents,gross_cents,commission_cents`))[0] ?? null, 20);
   check("antecipação criada aguardando aprovação", advance?.status === "awaiting_approval", JSON.stringify(advance));

@@ -1,9 +1,9 @@
--- Run after migration 146 in an enclosing transaction; ROLLBACK every fixture. No bank call is made.
+-- Run after migration 154 in an enclosing transaction; ROLLBACK every fixture. No bank call is made.
 do $$declare k text; begin
  for k in select unnest(array['owner','store','customer','foreign_customer','app','foreign_app','sale','foreign_sale','agreement','foreign_agreement','item','foreign_item']) loop
   perform set_config('qa.cp.'||k,gen_random_uuid()::text,true);
  end loop;
- for k in select unnest(array['token','expired','revoked','foreign','session']) loop
+ for k in select unnest(array['token','expired','revoked','foreign','session','session_foreign']) loop
   perform set_config('qa.cp.'||k,replace(gen_random_uuid()::text,'-','')||'portalqa001',true);
  end loop;
 end$$;
@@ -24,7 +24,13 @@ select current_setting('qa.cp.store')::uuid,current_setting('qa.cp.'||case when 
  encode(extensions.digest(current_setting('qa.cp.'||k),'sha256'),'hex'),now()+case when k='expired' then interval '-1 day' else interval '1 day' end,
  case when k='revoked' then now() end from unnest(array['token','expired','revoked','foreign'])k;
 insert into public.customer_sessions(cpf,token_hash,expires_at,last_seen_at)
-values('19100000146',encode(extensions.digest(current_setting('qa.cp.session'),'sha256'),'hex'),now()+interval '1 day',now()-interval '1 day');
+values
+ ('19100000146',encode(extensions.digest(current_setting('qa.cp.session'),'sha256'),'hex'),now()+interval '1 day',now()-interval '1 day'),
+ ('19100000147',encode(extensions.digest(current_setting('qa.cp.session_foreign'),'sha256'),'hex'),now()+interval '1 day',now()-interval '1 day');
+update public.sales set entry_cents=5000,entry_status='pending',entry_charge_method='customer_pix',entry_pix_copy_paste='PIX CUSTOMER QA',entry_charge_expires_at=now()+interval '1 day'
+where id=current_setting('qa.cp.sale')::uuid;
+update public.sales set entry_cents=5000,entry_status='pending',entry_charge_method='store_pix',entry_pix_copy_paste='PIX STORE QA',entry_charge_expires_at=now()+interval '1 day'
+where id=current_setting('qa.cp.foreign_sale')::uuid;
 insert into public.installments(store_id,sale_id,installment_number,due_on,amount_cents,status,provider_charge_id,pix_copy_paste,pix_expires_at)
 select current_setting('qa.cp.store')::uuid,current_setting('qa.cp.sale')::uuid,n,current_date+30,10000,'issued',
  case when n<3 then 'qa-'||n||'-'||gen_random_uuid()::text end,case when n=2 then 'TEST PIX' end,case when n=2 then now()+interval '1 day' end
@@ -41,7 +47,7 @@ values(current_setting('qa.cp.agreement')::uuid,current_setting('qa.cp.store')::
 
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
-do $$declare k text; target record; overview jsonb; portal jsonb; begin
+do $$declare k text; target record; overview jsonb; foreign_overview jsonb; portal jsonb; foreign_portal jsonb; customer_purchase jsonb; store_purchase jsonb; begin
  for k in select unnest(array['expired','revoked']) loop
   begin
    perform public.portal_agreement_pix_target(current_setting('qa.cp.'||k),1);
@@ -65,7 +71,15 @@ do $$declare k text; target record; overview jsonb; portal jsonb; begin
  or exists(select 1 from public.portal_agreement_pix_target(current_setting('qa.cp.token'),0))
  or exists(select 1 from public.portal_agreement_pix_target(current_setting('qa.cp.token'),361)) then raise exception 'nonpayable agreement target returned'; end if;
  overview:=public.customer_overview(current_setting('qa.cp.session'));
+ foreign_overview:=public.customer_overview(current_setting('qa.cp.session_foreign'));
  portal:=public.portal_view(current_setting('qa.cp.token'));
+ foreign_portal:=public.portal_view(current_setting('qa.cp.foreign'));
+ select value into strict customer_purchase from jsonb_array_elements(overview->'purchases') as purchases(value) where value->>'sale_id'=current_setting('qa.cp.sale');
+ select value into strict store_purchase from jsonb_array_elements(foreign_overview->'purchases') as purchases(value) where value->>'sale_id'=current_setting('qa.cp.foreign_sale');
+ if customer_purchase->>'entry_charge_method' is distinct from 'customer_pix' or customer_purchase->>'entry_pix' is distinct from 'PIX CUSTOMER QA'
+ or portal->>'entry_charge_method' is distinct from 'customer_pix' or portal->>'entry_pix' is distinct from 'PIX CUSTOMER QA' then raise exception 'pending customer Pix missing from portal payload'; end if;
+ if store_purchase->>'entry_charge_method' is distinct from 'store_pix' or store_purchase->'entry_pix' is distinct from 'null'::jsonb
+ or foreign_portal->>'entry_charge_method' is distinct from 'store_pix' or foreign_portal->'entry_pix' is distinct from 'null'::jsonb then raise exception 'store Pix exposed as customer payment'; end if;
  if (overview#>>'{purchases,0,installments,0,has_boleto_charge}')::boolean is distinct from true
  or (portal#>>'{installments,0,has_boleto_charge}')::boolean is distinct from true
  or overview#>>'{purchases,0,installments,0,boleto_url}' is not null
@@ -76,6 +90,27 @@ do $$declare k text; target record; overview jsonb; portal jsonb; begin
  if jsonb_array_length(overview->'purchases')<>1 or portal->>'customer_first_name'<>'Portal' or portal ? 'payer_cpf' then raise exception 'overview isolation or portal payload changed'; end if;
 end$$;
 reset role;
+update public.agreement_installments set boleto_url='https://example.invalid/qa-boleto' where id=current_setting('qa.cp.item')::uuid;
+set local role anon;
+do $$begin
+ if exists(select 1 from public.portal_agreement_pix_target(current_setting('qa.cp.token'),1)) then raise exception 'agreement boleto also offered for Pix'; end if;
+end$$;
+reset role;
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+set local role service_role;
+do $$declare result jsonb; begin
+ result:=public.complete_installment_pix('agreement_installment',current_setting('qa.cp.item')::uuid);
+ if result->>'unavailable' is distinct from 'true' then raise exception 'Pix completion ignored agreement boleto'; end if;
+end$$;
+reset role;
+select set_config('request.jwt.claims','{"role":"anon"}',true);
+update public.agreement_installments set boleto_url=null,digitable_line='1' where id=current_setting('qa.cp.item')::uuid;
+set local role anon;
+do $$begin
+ if exists(select 1 from public.portal_agreement_pix_target(current_setting('qa.cp.token'),1)) then raise exception 'agreement digitable line also offered for Pix'; end if;
+end$$;
+reset role;
+update public.agreement_installments set digitable_line=null where id=current_setting('qa.cp.item')::uuid;
 update public.agreements set status='completed' where id=current_setting('qa.cp.agreement')::uuid;
 set local role anon;
 do $$begin

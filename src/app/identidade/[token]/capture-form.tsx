@@ -58,6 +58,7 @@ export function CaptureForm({ token }: { token: string }) {
       setStep(retry ? "camera" : "idle");
       setMessage(error === "busy" ? "O serviço está ocupado. Tente novamente em instantes com o mesmo link."
         : error === "bad_images" ? "As fotos não puderam ser lidas. Tente de novo com boa luz."
+        : error === "inconclusive" ? "Não foi possível concluir a conferência. Este link foi encerrado; peça um novo à loja."
         : error === "closed" ? "Este link já foi usado, venceu ou não é válido. Peça outro à loja."
         : "O serviço de conferência está indisponível agora. Tente novamente em instantes.");
       if (!retry) stop();

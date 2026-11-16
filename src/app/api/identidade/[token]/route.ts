@@ -61,7 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!result.ok) {
     logger.warn({ check: id, reason: result.reason }, "identity comparison failed");
     if (result.reason === "ocupado") return release(503, "busy");
-    if (result.reason === "recusado" || result.reason === "resposta_invalida") return fail(result.reason, 422, "bad_images");
+    if (result.reason === "recusado" || result.reason === "resposta_invalida") return fail(result.reason, 422, "inconclusive");
     return release(503, "unavailable");
   }
   const { overall, match, quality, antispoof, engine, ms } = result.value;

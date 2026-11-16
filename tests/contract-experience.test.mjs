@@ -32,13 +32,13 @@ const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCen
 function brief() {
   return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": {}, "@/components/billing/pix-qr": {}, "./pix-poll": {}, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
-function saleLinksPanel(initialUrl, hasActiveLink) {
+function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false } = {}) {
   return load("../src/components/store/sale-links-panel.tsx", {
     react: { useActionState: (_, initial) => [initial, () => {}, false], useRef: () => ({ current: null }) },
     "@/app/actions/ux-wave": { shareSaleLinks() {} },
     "@/components/copy-button": { CopyButton() {} },
     "@/components/billing/pix-qr": { PixQr() {} },
-  }).SaleLinksPanel({ saleId: "a0000000-0000-4000-8000-000000000001", hasPhone: true, initialUrl, hasActiveLink });
+  }).SaleLinksPanel({ saleId: "a0000000-0000-4000-8000-000000000001", hasPhone, hasEmail, initialUrl, hasActiveLink });
 }
 test("contract summary does not prescribe Pix or today for an entry whose method is not known", () => {
   const body = text(brief().ContractBrief({ facts }));
@@ -57,6 +57,10 @@ test("sale link panel shows the current QR and requires confirmation before repl
   assert.equal(confirmations.length, 2);
   assert.ok(confirmations.every(input => input.props.required));
   assert.ok(text(inaccessible).includes("Substituir link e gerar QR"));
+});
+test("sale link panel lets an email-only customer receive the contract link", () => {
+  const emailOnly = saleLinksPanel(undefined, false, { hasPhone: false, hasEmail: true });
+  assert.ok(text(emailOnly).includes("Enviar link ao cliente"));
 });
 test("QR generation reuses the active cookie token and creates a new one only after explicit confirmation", async () => {
   const applicationId = "a0000000-0000-4000-8000-000000000001";

@@ -70,6 +70,24 @@ test('acordo do portal consulta resolver por token antes de tocar cliente privil
   assert.equal(calls.at(-1).name, 'complete_installment_pix');
   assert.deepEqual({ ...calls.at(-1).args }, { p_kind: 'agreement_installment', p_id: ID });
 });
+test('store_pix entry is not a customer balance item', () => {
+  const { openItems } = load('lib/customer/session.ts', { 'server-only': {}, react: { cache: fn => fn } });
+  const purchase = { sale_id: ID, status: 'active', created_at: '2026-11-10T12:00:00Z', entry_cents: 5000, entry_status: 'pending', entry_charge_method: 'store_pix', entry_pix: 'STORE PIX', installments: [] };
+  assert.deepEqual(openItems({ today: '2026-11-10', purchases: [purchase] }), []);
+});
+test('customer_pix and card entries remain customer-payable', () => {
+  const { openItems } = load('lib/customer/session.ts', { 'server-only': {}, react: { cache: fn => fn } });
+  for (const [method, pix] of [['customer_pix', 'CUSTOMER PIX'], ['card', 'https://asaas.example/pay']]) {
+    const [entry] = openItems({ today: '2026-11-10', purchases: [{ sale_id: ID, status: 'active', created_at: '2026-11-10T12:00:00Z', entry_cents: 5000, entry_status: 'pending', entry_charge_method: method, entry_pix: pix, installments: [] }] });
+    assert.equal(entry.label, 'Entrada');
+    assert.equal(entry.pix, pix);
+  }
+});
+test('customer RPC payloads hide the store-owned entry charge', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/202611160200_customer_entry_method.sql', import.meta.url), 'utf8');
+  assert.equal((migration.match(/'entry_pix', case when/g) ?? []).length, 2);
+  assert.equal((migration.match(/coalesce\((?:s|v_sale)\.entry_charge_method, 'customer_pix'\) in \('customer_pix', 'card'\)/g) ?? []).length, 3);
+});
 const noComponent = () => null;
 test('PayCard esconde Pix por flag do banco mesmo sem URL e conserva boleto disponível', () => {
   const { PayCard } = load('app/cliente/(app)/pay-card.tsx', {

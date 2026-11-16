@@ -107,7 +107,9 @@ try {
   const portal = await page(STORE_HOST, `/c/${link}`);
   check("portal abre sem login e mostra contrato", portal.status === 200 && portal.text.includes("Contrato da compra") && portal.text.includes("Aceitar contrato"));
   check("portal com noindex e sem cache", (portal.headers.get("x-robots-tag") ?? "").includes("noindex") && (portal.headers.get("cache-control") ?? "").includes("no-store"));
-  const accept = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: "Joana da Silva QA", p_sha256: contract.body_sha256 } });
+  const missingConsent = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: "Joana da Silva QA", p_sha256: contract.body_sha256, p_accepted: false } });
+  check("portal exige a confirmação explícita", missingConsent.data === "consent_required", String(missingConsent.data));
+  const accept = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: "Joana da Silva QA", p_sha256: contract.body_sha256, p_accepted: true } });
   check("cliente aceita o contrato", accept.data === "accepted", String(accept.data));
   check("link inválido não abre o portal", (await call("POST", "/rest/v1/rpc/portal_view", { body: { p_token: "A".repeat(43) } })).data === null);
 

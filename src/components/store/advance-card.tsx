@@ -2,7 +2,7 @@ import { advanceProgress, advanceSteps, INSTALLMENTS_NOTE } from "@/lib/store/ad
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./store-extras.css";
 
-type Sale = { status: string; entry_cents: number; entry_status: string; sale_amount_cents: number; commission_cents: number };
+type Sale = { status: string; entry_cents: number; entry_status: string; entry_charge_method?: string | null; sale_amount_cents: number; commission_cents: number };
 type Payout = { status: string; amount_cents: number; created_at: string; approved_at: string | null; completed_at: string | null };
 
 /** Compact explanation of the store's advance for one sale, from the real records. It is not the customer's billing and shows no balance. */

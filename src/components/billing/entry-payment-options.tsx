@@ -35,10 +35,10 @@ export function EntryPaymentOptions({ sale, applicationId, action, automatic = n
         : method === "card"
           ? <small className="text-muted">O cliente aponta a câmera do celular e paga com o cartão na página segura do Asaas.</small>
           : method === "store_pix"
-            ? <small className="text-muted">Entrada recebida em dinheiro: a loja paga este Pix à CredMaisPay. A antecipação da venda sai inteira depois da confirmação.</small>
+            ? <small className="text-muted">Cliente pagou em dinheiro. Este Pix é da loja para a CredMaisPay; não o envie ao cliente.</small>
             : <small className="text-muted">O cliente aponta o app do banco para pagar aqui no balcão.</small>}
       <div className="inline-actions">
-        <CopyButton value={code} label={method === "card" ? "Copiar link do cartão" : "Copiar código Pix"} />
+        <CopyButton value={code} label={method === "card" ? "Copiar link do cartão" : method === "store_pix" ? "Copiar Pix de repasse" : "Copiar código Pix"} />
         {method === "card" && <a className="row-subtle-link" href={code} target="_blank" rel="noreferrer">Abrir página de pagamento</a>}
         {expires && <small className="text-muted">Válido até {formatDateTime(expires)}</small>}
       </div>

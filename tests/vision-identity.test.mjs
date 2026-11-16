@@ -112,7 +112,9 @@ test("worker ocupado ou fora do ar: erro visível, link liberado para nova tenta
 
 test("worker recusa as imagens: resultado inconclusivo gravado (sem aprovar)", async () => {
   const s = setup({ compare: { ok: false, reason: "recusado" } });
-  assert.equal((await s.post(good)).status, 422);
+const response = await s.post(good);
+assert.equal(response.status, 422);
+assert.equal((await response.json()).error, "inconclusive");
   const finish = s.calls.at(-1);
   assert.equal(finish.rpc, "finish_identity_capture");
   assert.equal(finish.args.p_status, "inconclusive");

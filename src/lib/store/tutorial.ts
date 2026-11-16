@@ -328,14 +328,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "entrada",
         title: "Receber a entrada",
-        summary: "A entrada é paga por Pix para a CredMaisPay.",
+        summary: "Confira se o Pix é do cliente ou de repasse da loja à CredMaisPay.",
         access: "vender",
         keywords: "entrada pix pagamento sinal",
         steps: [
-          "Na Venda em uma tela, em Receber a entrada, mostre o Pix ao cliente.",
+          "Na Venda em uma tela, confira o método: mostre o Pix ao cliente ou gere o Pix de repasse da loja se ele já pagou em dinheiro.",
           "Acompanhe a confirmação na própria tela.",
           "Se a entrada foi paga por outro meio combinado, use Registrar entrada recebida por outro meio na solicitação.",
-          "Se ficou pendente, use Lembrar da entrada pelo WhatsApp.",
+          "Se o cliente ainda não pagou, use Lembrar da entrada pelo WhatsApp. Se ele pagou em dinheiro à loja, acompanhe o repasse sem cobrar de novo.",
         ],
         notes: [
           "Não considere a entrada paga só por um comprovante: espere a confirmação no sistema.",

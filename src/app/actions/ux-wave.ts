@@ -75,7 +75,7 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   if (send) {
     // Check the rate limit before creating a link, but after confirming this send can proceed.
     const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: ["whatsapp", "email"] });
-    if (error) return { message: error.message?.includes("limite_envio") ? "Já enviado 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
+    if (error) return { message: error.message?.includes("limite_envio") ? "Você já tentou enviar 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
   }
   if (!token) {
     const { data, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });

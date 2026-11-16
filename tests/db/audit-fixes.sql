@@ -1,6 +1,6 @@
 -- Run after migration 184 inside one transaction; always ROLLBACK (scripts/run-sql-tests.sh does it).
 do $$declare k text; begin
-  for k in select unnest(array['op','admin','xs','ys','nobody','store','cust','appx','appy','salex','saley','adv1','adv2','adv3','appa1','appa2','appa3','cet','appc']) loop
+  for k in select unnest(array['op','admin','xs','ys','nobody','store','cust','appx','appy','salex','saley','adv1','adv2','adv3','appa1','appa2','appa3','cet','appc','contractless','app_contractless']) loop
     perform set_config('qa.fix.' || k, gen_random_uuid()::text, true);
   end loop;
 end$$;
@@ -147,6 +147,23 @@ set local role service_role;
 do $$begin
   if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op1')::uuid) then raise exception 'entry charge of a manually paid entry not swept'; end if;
   if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op2')::uuid) then raise exception 'bundle charge of a cancelled sale not swept'; end if;
+end$$;
+reset role;
+select set_config('qa.fix.contractless', gen_random_uuid()::text, true);
+select set_config('qa.fix.app_contractless', gen_random_uuid()::text, true);
+set local role service_role;
+delete from public.contract_templates;
+do $$declare blocked boolean:=false; begin
+  begin
+    perform pg_temp.mk_sale(current_setting('qa.fix.contractless')::uuid,current_setting('qa.fix.app_contractless')::uuid,current_setting('qa.fix.admin')::uuid,0,1000,current_date+30);
+    set constraints all immediate;
+  exception when sqlstate 'P0001' then blocked:=true;
+  end;
+  if not blocked then raise exception 'sale committed without a contract template'; end if;
+  if exists(select 1 from public.sales where id=current_setting('qa.fix.contractless')::uuid)
+    or exists(select 1 from public.applications where id=current_setting('qa.fix.app_contractless')::uuid) then
+    raise exception 'contractless sale transaction left partial rows';
+  end if;
 end$$;
 reset role;
 select 'QA_AUDIT_FIXES_PASS';

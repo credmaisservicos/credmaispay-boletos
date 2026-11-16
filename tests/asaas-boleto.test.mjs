@@ -37,6 +37,10 @@ test("carnet sync reports selection RPC failures", async () => {
   const api = load("../src/lib/bank/boleto-charge.ts", { "./asaas": { getBankConfig: () => ({ environment: "sandbox" }) }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin }, "@/lib/billing/late-charges": { readCollectionPolicy: () => ({ lateFeeBps: 200, lateInterestMonthlyBps: 100 }) }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10" }, "@/lib/logger": { logger: { warn() {}, error() {} } } });
   assert.equal((await api.syncCarnetBoletos("2026-11-10")).failed, 1);
 });
+for (const [reason, config, admin] of [["Asaas configuration", null, {}], ["database connection", { environment: "sandbox" }, null]]) test(`carnet sync reports missing ${reason} as a failure`, async () => {
+  const api = load("../src/lib/bank/boleto-charge.ts", { "./asaas": { getBankConfig: () => config }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin }, "@/lib/billing/late-charges": { readCollectionPolicy: () => ({ lateFeeBps: 200, lateInterestMonthlyBps: 100 }) }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10" }, "@/lib/logger": { logger: { warn() {}, error() {} } } });
+  assert.deepEqual(await api.syncCarnetBoletos("2026-11-10"), { issued: 0, cancelled: 0, failed: 1 });
+});
 test("existing Asaas PDF does not bypass provider cancellation/reissue checks", async () => { const s = setup(); assert.ok((await s.submit()).success); assert.equal(s.calls[0].issue.previousChargeId, "asaas:pay_old"); assert.equal(s.calls[1].rpc, "attach_asaas_boleto"); assert.equal(s.calls[1].args.p_charge, "asaas:pay_new"); });
 test("manually registered PDF cannot silently create a second payment", async () => { const s = setup(true); assert.ok((await s.submit()).error); assert.deepEqual(s.calls, []); });
 test("overdue carnet boleto is issued with today's due date", async () => { const s = setup(false, "2026-11-01"); assert.ok((await s.submit("2026-11-10")).success); assert.equal(s.calls[0].issue.dueDate, "2026-11-10"); });

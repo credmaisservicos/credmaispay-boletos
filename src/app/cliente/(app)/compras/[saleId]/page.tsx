@@ -71,7 +71,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const contractPending = purchase.contract?.status === "pending";
   // Right after the acceptance (?aceito=1) the success screen carries the entry Pix, so the entry card is not repeated below.
   const justAccepted = accepted === "1" && purchase.contract?.status === "accepted";
-  const entryPending = purchase.entry_cents > 0 && !["paid", "not_required"].includes(purchase.entry_status);
+  const entryReceivedByStore = purchase.entry_cents > 0 && purchase.entry_status === "pending" && purchase.entry_charge_method === "store_pix";
+  const entryPending = purchase.entry_cents > 0 && purchase.entry_status === "pending" && !entryReceivedByStore;
   const firstOpen = open.find((item) => item.label !== "Entrada");
   const dueDates = purchase.installments.map((item) => item.due_on).sort();
   const facts: ContractFacts = {
@@ -120,6 +121,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     </section>
     {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
+    {entryReceivedByStore && <p className="capp-toast is-info" role="status">Entrada de {money(purchase.entry_cents)} recebida pela loja. Não pague novamente; o repasse à CredMaisPay está pendente.</p>}
 
     {justAccepted && <AcceptSuccess entry={entryPending ? { cents: purchase.entry_cents, pix: purchase.entry_pix } : null}
       firstDue={firstOpen ? { dueOn: firstOpen.due_on, cents: firstOpen.amount_cents } : null}
