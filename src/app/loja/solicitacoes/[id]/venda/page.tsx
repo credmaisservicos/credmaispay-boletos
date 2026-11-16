@@ -92,11 +92,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     <div className="lv-stack">
     <p className="ob-quiet">{!sale ? "Confirme a venda com o cliente na loja." : sale.status === "cancelled" ? "Venda cancelada. O carnê não deve ser entregue." : accepted ? "Contrato aceito. O carnê está disponível no app do cliente; imprima ou envie o resumo, se necessário." : contract?.status === "pending" ? "Mostre o QR do contrato ao cliente. O status atualiza sozinho." : "O contrato ainda não está disponível; esta tela atualiza sozinha."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
     {query.venda && sale && <div className="info-banner" role="status">
-      Venda concluída. O cliente já pode ler e aceitar o contrato no celular.
-      {query.aviso === "incerto" ? " O envio ficou sem confirmação; confira a seção Contrato abaixo e gere outro link se necessário."
-        : query.link === "failed" ? " Não foi possível criar o link do contrato. Gere o QR abaixo ou avise a CredMaisPay."
-        : query.link === "unknown" ? " Não foi possível confirmar a criação do link. Confira a seção Contrato abaixo."
-        : query.link === "created" || query.whatsapp || query.email ? ` Link criado. WhatsApp: ${deliveryLabel(query.whatsapp)}; e-mail: ${deliveryLabel(query.email)}. “Aceito” significa que o provedor recebeu o pedido, não confirma entrega no aparelho.` : ""}
+      Venda concluída. {accepted ? "Contrato aceito. O carnê está disponível no app do cliente." : <>O cliente já pode ler e aceitar o contrato no celular.
+        {query.aviso === "incerto" ? " O envio ficou sem confirmação; confira a seção Contrato abaixo e gere outro link se necessário."
+          : query.link === "failed" ? " Não foi possível criar o link do contrato. Gere o QR abaixo ou avise a CredMaisPay."
+          : query.link === "unknown" ? " Não foi possível confirmar a criação do link. Confira a seção Contrato abaixo."
+          : query.link === "created" || query.whatsapp || query.email ? ` Link criado. WhatsApp: ${deliveryLabel(query.whatsapp)}; e-mail: ${deliveryLabel(query.email)}. “Aceito” significa que o provedor recebeu o pedido, não confirma entrega no aparelho.` : ""}</>}
     </div>}
     {query.erro && ENTRY_ERRORS[query.erro] && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
 
@@ -132,7 +132,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
           ? <div className="lv-next"><h3>{sale.entry_charge_method === "store_pix" ? "Próximo passo: repassar a entrada à CredMaisPay" : `Próximo passo: cobrar a entrada de ${formatCents(sale.entry_cents)}`}</h3>
             {canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}</div>
-          : <div className="lv-next"><h3>Próximo passo: entregar o carnê ao cliente</h3>
+          : <div className="lv-next"><h3>Carnê disponível para o cliente</h3>
             {entryNeeded && entryPaid && <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>}
             <p>{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : "Os boletos de todas as parcelas são emitidos em até 1 minuto e aparecem no app do cliente. Imprima o carnê ou mande o resumo."}</p>
             <div className="lv-quick"><Link className="ob-white-btn" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê para imprimir</Link><Link className="ob-btn" href={`/loja/solicitacoes/${id}/resumo`}><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>{customerPhone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Os boletos ficam no seu app do cliente.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}

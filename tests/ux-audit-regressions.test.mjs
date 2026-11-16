@@ -133,3 +133,16 @@ test("bureau and identity flows explain their current step while waiting", () =>
   assert.match(identity, /Enviando 3 fotos/);
   assert.match(identity, /aria-busy=\{step === "sending"\}/);
 });
+
+test("mobile demo exposes selected details and gives the store a direct new-proposal action", () => {
+  const workspace = read("src/components/demo/crediario-workspace.tsx");
+  const css = read("src/app/globals.css");
+  const skin = read("src/styles/skin.css");
+  assert.match(workspace, /aria-controls="demo-selected-details"/);
+  assert.match(workspace, /scrollIntoView\(\{ block: "start", behavior: reduceMotion \? "auto" : "smooth" \}\)/);
+  assert.match(workspace, /href="#demo-new-request"/);
+  assert.match(css, /\.detail-panel\[id="demo-selected-details"\][^{]*\{[^}]*scroll-margin:/);
+  assert.match(css, /\.demo-new-request \{[^}]*scroll-margin-top/);
+  assert.match(css, /\.demo-mobile-action \{ display: inline-flex;/);
+  assert.match(skin, /html:root \.page-content \.panel\.detail-panel \{[^}]*background: #141414; color: #f6f7f8;/);
+});

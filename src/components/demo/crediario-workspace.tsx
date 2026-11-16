@@ -152,6 +152,18 @@ export function CrediarioWorkspace() {
     setSearch("");
   }
 
+  function selectRequest(id: string) {
+    setSelectedId(id);
+    if (!window.matchMedia("(max-width: 850px)").matches) return;
+    const panel = document.getElementById("demo-selected-details");
+    if (!panel) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.requestAnimationFrame(() => {
+      panel.querySelector<HTMLElement>(".demo-detail-heading")?.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    });
+  }
+
   function updateRequest(id: string, update: (request: DemoRequest) => DemoRequest, message: string) {
     try {
       const current = rows.find((request) => request.application.id === id);
@@ -290,9 +302,12 @@ export function CrediarioWorkspace() {
     <div className="page-content">
           <div className="page-heading">
             <div><p className="eyebrow">{view === "operador" ? "Painel do operador" : "Painel da loja"}</p><h1>{view === "operador" ? "Fila de análise" : "Solicitações da loja"}</h1><p>{view === "operador" ? "Revise a proposta e devolva as condições para a loja." : "Cadastre a venda enquanto o cliente está na loja e acompanhe a resposta."}</p></div>
-            <div className="view-switch" role="group" aria-label="Trocar perfil da demonstração">
-              <button type="button" aria-pressed={view === "operador"} onClick={() => changeView("operador")}>Operador</button>
-              <button type="button" aria-pressed={view === "loja"} onClick={() => changeView("loja")}>Loja</button>
+            <div className="page-heading-actions">
+              {view === "loja" && <a className="button-primary demo-mobile-action" href="#demo-new-request">Nova proposta</a>}
+              <div className="view-switch" role="group" aria-label="Trocar perfil da demonstração">
+                <button type="button" aria-pressed={view === "operador"} onClick={() => changeView("operador")}>Operador</button>
+                <button type="button" aria-pressed={view === "loja"} onClick={() => changeView("loja")}>Loja</button>
+              </div>
             </div>
           </div>
 
@@ -315,7 +330,7 @@ export function CrediarioWorkspace() {
               <div className="request-list">
                 {visibleRows.length === 0 ? <p className="empty-state">Nenhuma solicitação encontrada.</p> : visibleRows.map((request) => {
                   const status = requestStatus(request);
-                  return <button key={request.application.id} type="button" className="request-row" aria-current={selected?.application.id === request.application.id} onClick={() => setSelectedId(request.application.id)}>
+                  return <button key={request.application.id} type="button" className="request-row" aria-controls="demo-selected-details" aria-label={`Abrir detalhes de ${request.customerName}: ${status}`} aria-current={selected?.application.id === request.application.id} onClick={() => selectRequest(request.application.id)}>
                     <span className="customer-cell"><span className="avatar">{request.initials}</span><span className="min-w-0"><span className="customer-name">{request.customerName}</span><span className="customer-subtitle">{request.application.id} · {request.storeName}</span></span></span>
                     <span className="row-value">{money.format(request.application.proposedSaleAmountCents / 100)}</span>
                     <span className="row-store">{installmentsLabel(request)}</span>
@@ -369,8 +384,8 @@ function OperatorDetail({
 }) {
   const application = request.application;
   const canDecide = application.status === "submitted" || application.status === "in_review";
-  return <aside className="panel detail-panel" aria-label="Detalhes da proposta">
-    <div className="detail-header"><div className="detail-header-top"><span className="detail-kicker">Protocolo {application.id}</span><span className={statusClass(requestStatus(request))}>{requestStatus(request)}</span></div><h2>{request.customerName}</h2><p>{request.storeName} · {request.customerPhone}</p></div>
+  return <aside id="demo-selected-details" tabIndex={-1} className="panel detail-panel" aria-label="Detalhes da proposta">
+    <div className="detail-header"><div className="detail-header-top"><span className="detail-kicker">Protocolo {application.id}</span><span className={statusClass(requestStatus(request))}>{requestStatus(request)}</span></div><h2 className="demo-detail-heading" tabIndex={-1}>{request.customerName}</h2><p>{request.storeName} · {request.customerPhone}</p></div>
     <div className="detail-body">
       <section className="detail-section"><h3 className="detail-section-title">Documentos <small>{request.documents.length} itens</small></h3><div className="document-list">{request.documents.map((name) => <div key={name} className="document-row"><span className="document-name"><FileText size={14} /> {name}</span><span className="document-meta"><Check className="document-check inline" size={12} /> Recebido</span></div>)}</div></section>
       <section className="detail-section"><h3 className="detail-section-title">Proposta da loja <small>enviada {minutesLabel(request.submittedMinutesAgo)}</small></h3><div className="proposal-box"><div><small>Produto</small><strong>{request.saleDescription}</strong><small className="mt-2 block">Valor da venda</small><strong>{money.format(application.proposedSaleAmountCents / 100)}</strong></div><div className="proposal-terms">Entrada {money.format(application.proposedEntryCents / 100)}<br />{application.proposedInstallmentCount} parcelas · {PAYMENT_FREQUENCY_LABELS[application.proposedPaymentFrequency ?? "monthly"]}<br />1º venc. {dateLabel.format(new Date(`${request.firstDueOn}T00:00:00Z`))}</div></div></section>
@@ -407,14 +422,14 @@ function StoreDetail({ request, firstDueOn, setFirstDueOn, newSaleAmount, setNew
 }) {
   const status = request ? request.application.status : null;
   const approved = request?.application.approvedTerms;
-  return <aside className="panel detail-panel" aria-label="Ações da loja">
-    <div className="detail-header"><span className="detail-kicker">Atendimento na loja</span><h2>{status === "approved" ? "Proposta aprovada" : status === "sale_completed" ? "Venda concluída" : "Nova solicitação"}</h2><p>{status === "approved" ? "Confira as condições e conclua a venda." : status === "sale_completed" ? "As parcelas foram criadas para esta venda." : "Preencha os dados essenciais e envie para análise."}</p></div>
+  return <aside id="demo-selected-details" tabIndex={-1} className="panel detail-panel" aria-label="Ações da loja">
+    <div className="detail-header"><span className="detail-kicker">Atendimento na loja</span><h2 className="demo-detail-heading" tabIndex={-1}>{status === "approved" ? "Proposta aprovada" : status === "sale_completed" ? "Venda concluída" : "Nova solicitação"}</h2><p>{status === "approved" ? "Confira as condições e conclua a venda." : status === "sale_completed" ? "As parcelas foram criadas para esta venda." : "Preencha os dados essenciais e envie para análise."}</p></div>
     <div className="detail-body">
       {request && <section className="detail-section"><h3 className="detail-section-title">Último protocolo <small>{request.application.id}</small></h3><div className="store-status-card"><span className={statusClass(requestStatus(request))}>{requestStatus(request)}</span><strong>{request.customerName}</strong><span>{request.storeName} · {money.format(request.application.proposedSaleAmountCents / 100)}</span>{request.application.decisionReason && <small>{request.application.decisionReason}</small>}</div></section>}
       {status === "needs_information" && <section className="detail-section"><p className="decision-reason">O operador solicitou informacoes: {request?.application.decisionReason}</p><button type="button" className="button-primary w-full" onClick={onResubmit}>Confirmar complemento e reenviar</button></section>}
       {approved && status === "approved" && <section className="detail-section"><h3 className="detail-section-title">Condições do operador</h3><div className="approved-preview"><span>{PAYMENT_FREQUENCY_LABELS[approved.paymentFrequency]} · {approved.installmentCount} parcelas</span><strong>{exactMoney.format(approved.installmentCents / 100)} cada</strong><small>Total das parcelas: {exactMoney.format(approved.totalInstallmentsCents / 100)} · entrada {exactMoney.format(approved.entryCents / 100)} · taxa de {approved.addonRateBps / 100}% por parcela · validade {dateLabel.format(new Date(`${approved.validUntil}T00:00:00Z`))}</small></div><div className="form-field"><label htmlFor="demo-first-due">Primeiro vencimento</label><input id="demo-first-due" type="date" min={today} value={firstDueOn} onChange={(event) => setFirstDueOn(event.target.value)} /></div><button type="button" className="button-primary w-full" onClick={onComplete}>Concluir venda e gerar parcelas <ArrowRight size={14} /></button></section>}
       {status === "sale_completed" && <section className="detail-section"><p className="sale-complete-note"><CheckCircle2 size={16} /> Venda salva na demonstração. Os lembretes ficam agendados para os vencimentos.</p><Link className="button-primary w-full" href={`/demo/cobrancas?id=${encodeURIComponent(request?.application.id ?? "")}&view=store`}>Ver parcelas e carnê <ArrowRight size={14} /></Link></section>}
-      <details className="demo-new-request" open={status !== "approved" && status !== "sale_completed"}>
+      <details id="demo-new-request" className="demo-new-request" open={status !== "approved" && status !== "sale_completed"}>
         <summary className="disclosure-button">Nova proposta</summary>
         <form className="demo-form" onSubmit={onSubmit}>
           <div className="demo-form-grid">
