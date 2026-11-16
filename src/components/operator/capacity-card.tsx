@@ -103,11 +103,13 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
       </tbody></table></div>}
 
     {watched.length > 0 && <div className="mt-2"><h3 className="insights-title">Recorrências, sinais e dúvidas para conferir</h3>
-      <ul className="insight-list">{watched.map((group) => <li key={group.key}>
-        <strong>{group.label}</strong> · {group.count} lançamento(s), {formatCents(group.totalCents)} no período (≈ {formatCents(group.monthlyAvgCents)}/mês) · {group.direction === "in" ? "entrada" : "saída"} · {group.treatment === "excluded" ? "FORA da conta" : group.treatment === "income" ? "contada como renda" : "contada como despesa"} · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}
-        {group.flags.map((flag) => <span key={flag} className="finding-tag" title={FLAG_TEXT[flag]}> {FLAG_TEXT[flag]}</span>)}
-        <br /><small>Evidência: {group.evidence.map((item) => `${documents.get(item.documentId) ?? "extrato"}${item.page ? `, p. ${item.page}` : ""}, ${item.occurredOn.split("-").reverse().join("/")}, ${formatCents(item.amountCents)}`).join(" · ")}</small>
-        {canCredit && <details className="cancel-details"><summary className="disclosure-button">Corrigir classificação</summary>
+      <ul className="insight-list capacity-watch-list">{watched.map((group) => <li key={group.key}>
+        <div className="capacity-watch-copy">
+          <strong>{group.label}</strong> · {group.count} lançamento(s), {formatCents(group.totalCents)} no período (≈ {formatCents(group.monthlyAvgCents)}/mês) · {group.direction === "in" ? "entrada" : "saída"} · {group.treatment === "excluded" ? "FORA da conta" : group.treatment === "income" ? "contada como renda" : "contada como despesa"} · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}
+          {group.flags.map((flag) => <span key={flag} className="finding-tag" title={FLAG_TEXT[flag]}> {FLAG_TEXT[flag]}</span>)}
+          <br /><small>Evidência: {group.evidence.map((item) => `${documents.get(item.documentId) ?? "extrato"}${item.page ? `, p. ${item.page}` : ""}, ${item.occurredOn.split("-").reverse().join("/")}, ${formatCents(item.amountCents)}`).join(" · ")}</small>
+        </div>
+        {canCredit && <details className="cancel-details capacity-watch-correction"><summary className="disclosure-button">Corrigir classificação</summary>
           <AdjustForm applicationId={applicationId} back={back} target="group" group={group.label} button="Registrar ajuste">
             <label className="form-field"><span>Tratar como</span><select name="category" defaultValue="exclude">
               <option value="exclude">Ignorar (não é despesa nem renda)</option><option value="income">Contar como renda</option><option value="auto">Voltar à classificação automática</option>
