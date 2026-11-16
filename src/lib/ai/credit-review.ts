@@ -220,12 +220,9 @@ async function anthropicJson(model: string, call: JsonCall, facts: string, docum
       : { type: "image", source: { type: "base64", media_type: document.mime as "image/jpeg" | "image/png", data } });
   }
   content.push({ type: "text", text: facts });
-  // The server-side refusal fallback exists for the Opus, Sonnet and Fable lines only (not Haiku).
-  const fallback = /^claude-(opus|sonnet|fable)/.test(model);
   const response = await client.beta.messages.create({
     model,
     max_tokens: call.maxTokens,
-    ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     output_config: { effort: call.effort, format: { type: "json_schema", schema: call.schema } },
     system: call.system,
     messages: [{ role: "user", content }],

@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, MessageCircle, Printer } from "lucide-react";
 import { Suspense } from "react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { CarnetPreview } from "@/components/billing/carnet-preview";
+import { SaleProgress, type SaleProgressStep } from "@/components/store/sale-progress";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
@@ -28,19 +29,18 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
   const paid = (installments ?? []).filter((item) => item.status === "paid").length;
   const nextDue = (installments ?? []).find((item) => item.status !== "paid" && item.status !== "cancelled");
   const entryDone = sale.entry_cents === 0 || sale.entry_status === "paid";
-  const steps = [
-    { label: "Venda confirmada", done: true },
-    { label: sale.entry_cents > 0 ? "Entrada recebida" : "Sem entrada", done: entryDone },
-    { label: "Resumo entregue ao cliente", done: false },
+  const steps: SaleProgressStep[] = [
+    { label: "Venda confirmada", status: sale.status === "cancelled" ? "cancelled" : "done" },
+    { label: sale.entry_cents > 0 ? "Entrada recebida" : "Sem entrada", status: entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
+    { label: "Resumo pronto para consultar", status: "done" },
   ];
-  const currentStep = steps.findIndex((step) => !step.done);
   const phone = customer.phone.replace(/\D/g, "");
   const share = phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Os boletos ficam no app do cliente. Pague somente pelos boletos da CredMaisPay.`)}` : null;
 
   return <div className="page-content ob-page lv-page">
     <div className="ob-hello om-rise no-print"><div><p>Venda {application.protocol}</p><h1>Resumo e recibo</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={16} aria-hidden /> Voltar</Link>{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}<PrintCarnetButton label="Imprimir ou salvar em PDF" /></div></div>
-    <ol className="lv-stepcards no-print" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
+    <SaleProgress steps={steps} />
     <div className="lv-split lv-print-block">
     <article className="sale-summary">
       <header><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
@@ -74,7 +74,7 @@ export default async function SaleSummaryPage({ params }: { params: Promise<{ id
         <span className="lv-meter" aria-hidden="true"><i style={{ width: `${sale.installment_count ? Math.round(paid / sale.installment_count * 100) : 0}%` }} /></span>
       </section>
       <section className="ob-card">
-        <h2>Entregue ao cliente</h2>
+        <h2>Para entregar ao cliente</h2>
         <ul className="lv-need">
           <li><CheckCircle2 size={15} aria-hidden /> Este resumo impresso ou em PDF</li>
           <li><CheckCircle2 size={15} aria-hidden /> O carnê com os vencimentos</li>

@@ -13,3 +13,9 @@ test("credit review uses one configured model and ignores cron request model ove
   assert.match(review, /async function askModel/);
   assert.match(review, /isReviewModel\(AI_REVIEW_MODEL\)/);
 });
+
+test("Anthropic requests do not enable automatic model fallback", () => {
+  const review = read("src/lib/ai/credit-review.ts");
+  assert.doesNotMatch(review, /server-side-fallback|fallbacks\s*:/);
+  assert.match(review, /client\.beta\.messages\.create\(\{\s*model,/);
+});

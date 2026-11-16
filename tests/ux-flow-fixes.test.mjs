@@ -25,7 +25,7 @@ test("store request search has one unique and associated label id", () => {
 
 test("accepted contract completes digital carnet delivery and clears the QR prompt", () => {
   const source = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");
-  expectMatch(source, /label: "Carn[eê] dispon[ií]vel ao cliente", done: Boolean\(sale && accepted && sale\.status === "active"\)/, "finish the digital delivery step after an active contract is accepted");
+  expectMatch(source, /status: sale\?\.status !== "active" \|\| contract\?\.status === "cancelled" \? "unavailable" : accepted \? "done" : "pending"/, "mark the digital carnet available after an active contract is accepted regardless of entry payment, but not after a cancelled contract");
   expectMatch(source, /accepted \? "Contrato aceito\. O carn[eê] está dispon[ií]vel no app do cliente/, "explain digital carnet access after acceptance");
   assert.equal(/Mostre os QR codes ao cliente/.test(source), false, "do not tell the operator to show QR codes after acceptance");
 });

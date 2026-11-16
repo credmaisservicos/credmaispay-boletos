@@ -9,6 +9,7 @@ import { EntryPaymentOptions } from "@/components/billing/entry-payment-options"
 import { portalLinkCookieName, portalLinkTokenHash } from "@/lib/billing/portal-link";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
+import { SaleProgress, type SaleProgressStep } from "@/components/store/sale-progress";
 import { CarnetPreview } from "@/components/billing/carnet-preview";
 import { Suspense } from "react";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -74,20 +75,19 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
 
   const entryDone = !entryNeeded || entryPaid;
-  const steps = [
-    { label: "Confirmar a venda", done: Boolean(sale) },
-    { label: sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Repassar entrada à CredMaisPay" : "Receber a entrada", done: Boolean(sale) && entryDone },
-    { label: "Aceite do contrato", done: accepted },
-    { label: "Carnê disponível ao cliente", done: Boolean(sale && accepted && sale.status === "active") },
+  const steps: SaleProgressStep[] = [
+    { label: "Venda confirmada", status: sale?.status === "cancelled" ? "cancelled" : sale ? "done" : "pending" },
+    { label: sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Repasse da entrada à CredMaisPay" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
+    { label: "Aceite do contrato", status: accepted ? "done" : contract?.status === "cancelled" ? "cancelled" : sale ? "pending" : "unavailable" },
+    { label: "Carnê disponível ao cliente", status: sale?.status !== "active" || contract?.status === "cancelled" ? "unavailable" : accepted ? "done" : "pending" },
   ];
-  const currentStep = steps.findIndex((step) => !step.done);
   return <div className="page-content ob-page lv-page">
     {waiting && <AutoRefresh seconds={5} />}
     <div className="ob-hello om-rise">
       <div><p>Venda em uma tela · {application.protocol}</p><h1>{customer.full_name}</h1></div>
       <div className="ob-acts"><Link href={`/loja/solicitacoes/${id}`} className="ob-btn"><ArrowLeft size={16} aria-hidden /> Ficha da solicitação</Link></div>
     </div>
-    <ol className="lv-stepcards" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
+    <SaleProgress steps={steps} />
     <div className="lv-split">
     <div className="lv-stack">
     <p className="ob-quiet">{!sale ? "Confirme a venda com o cliente na loja." : sale.status === "cancelled" ? "Venda cancelada. O carnê não deve ser entregue." : accepted ? "Contrato aceito. O carnê está disponível no app do cliente; imprima ou envie o resumo, se necessário." : contract?.status === "pending" ? "Mostre o QR do contrato ao cliente. O status atualiza sozinho." : "O contrato ainda não está disponível; esta tela atualiza sozinha."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
@@ -148,7 +148,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     </div>
     <aside className="lv-sticky lv-stack" aria-label="Resumo da venda">
       <section className="ob-card ob-dark">
-        <div className="ob-head"><h2>Resumo da venda</h2><span className="ob-label">{steps.filter((step) => step.done).length} de {steps.length}</span></div>
+        <div className="ob-head"><h2>Resumo da venda</h2><span className="ob-label">{steps.filter((step) => step.status === "done").length} de {steps.length}</span></div>
         <dl className="lv-facts lv-facts-col">
           <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
           {sale ? <>
@@ -163,7 +163,6 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
             <div><dt>Válida até</dt><dd>{formatDay(decision.valid_until)}</dd></div>
           </> : null}
         </dl>
-        <p>{currentStep === -1 ? "Venda concluída." : `Agora: ${steps[currentStep].label.toLowerCase()}.`}</p>
       </section>
       <section className="ob-card">
         <h2>Na hora da venda</h2>
