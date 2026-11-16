@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Send, Smartphone } from "lucide-react";
-import { saveAlertPhones, sendWhatsAppTest } from "@/app/actions/whatsapp";
+import { addWhatsAppSender, disconnectWhatsAppSender, makeWhatsAppSenderPrimary, saveAlertPhones, sendWhatsAppTest } from "@/app/actions/whatsapp";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { CountUp } from "@/components/operator/count-up";
 import { PendingSubmit } from "@/components/pending-submit";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
-import { getConnectQr, getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
+import { getConnectQr, getConnectionState, getEvolutionApiConfig, getEvolutionConfig } from "@/lib/whatsapp/evolution";
 import "./whatsapp.css";
 
 const MESSAGES: Record<string, string> = {
@@ -14,55 +14,65 @@ const MESSAGES: Record<string, string> = {
   configuracao: "A conexão do WhatsApp ainda não foi configurada no servidor. Fale com o suporte técnico.",
   "sem-telefone": "Cadastre ao menos um número para receber os avisos.",
   envio: "A mensagem de teste não foi enviada. Confira se o WhatsApp está conectado.",
+  remetentes: "Não foi possível salvar os remetentes do WhatsApp.",
+  limite: "O limite de dois remetentes já foi atingido.",
+  criar: "Não foi possível criar outra conexão na Evolution API.",
+  instancia: "Este remetente não está disponível para esta ação.",
+  desconectar: "Não foi possível desconectar o WhatsApp.",
 };
 
 const STATES: Record<string, string> = { open: "Conectado", connecting: "Aguardando leitura do QR code", close: "Desconectado" };
 const ALERT_LABEL: Record<string, string> = { sent: "Enviado", failed: "Falhou" };
+type SenderRow = { instance_name: string; priority: number; created_at: string };
 
-/** WhatsApp of the crediário owner: channel panel with live status, QR code to connect and the alert phones. */
-export default async function OperatorWhatsAppPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; teste?: string }> }) {
+/** WhatsApp of the crediário owner: two outbound senders and up to ten separate internal alert recipients. */
+export default async function OperatorWhatsAppPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; teste?: string; adicionado?: string; desconectado?: string; principal?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const config = getEvolutionConfig();
-  let state = "unknown";
-  let qr: string | null = null;
-  if (config) {
-    try {
-      state = await getConnectionState(config);
-      if (state !== "open") qr = await getConnectQr(config);
-    } catch {
-      state = "unreachable";
-    }
-  }
-  const [{ data: phones }, { data: settings }, { data: alerts }] = await Promise.all([
+  const [{ data: phones }, { data: settings }, { data: alerts }, senderResult] = await Promise.all([
     client.rpc("operator_alert_phones"),
     client.from("platform_settings").select("overdue_reminder_days").eq("singleton", true).maybeSingle(),
     client.from("operator_whatsapp_alerts").select("id, status, created_at, sent_at, last_error_code").order("created_at", { ascending: false }).limit(10),
+    client.rpc("operator_whatsapp_senders"),
   ]);
+  const savedSenders = (senderResult.error ? [] : senderResult.data ?? []) as SenderRow[];
+  const senderNames: string[] = savedSenders.length ? savedSenders.map((sender: SenderRow) => sender.instance_name) : process.env.EVOLUTION_INSTANCE ? [process.env.EVOLUTION_INSTANCE] : [];
+  const senders = await Promise.all(senderNames.map(async (instance, index) => {
+    const config = getEvolutionConfig(instance);
+    if (!config) return { instance, priority: index + 1, state: "unreachable", qr: null };
+    try {
+      const state = await getConnectionState(config);
+      const qr = state === "open" ? null : await getConnectQr(config).catch(() => null);
+      return { instance, priority: savedSenders.find((sender) => sender.instance_name === instance)?.priority ?? index + 1, state, qr };
+    } catch { return { instance, priority: index + 1, state: "unreachable", qr: null }; }
+  }));
   const phoneList = String(phones ?? "").split(",").filter(Boolean);
-  const label = STATES[state] ?? (state === "unreachable" ? "Serviço do WhatsApp fora do ar" : "Não configurado");
-  const message = params.erro ? MESSAGES[params.erro] : undefined;
   const list = alerts ?? [];
-  const sent = list.filter((alert) => alert.status === "sent").length, failed = list.filter((alert) => alert.status === "failed").length;
-  const canTest = state === "open" && phoneList.length > 0;
+  const sent = list.filter((alert) => alert.status === "sent").length;
+  const failed = list.filter((alert) => alert.status === "failed").length;
+  const connected = senders.filter((sender) => sender.state === "open").length;
+  const canTest = connected > 0 && phoneList.length > 0;
 
   return <div className="page-content ob-page">
-    {/* Waiting for the QR code to be read: look again every few seconds so the page flips to "Conectado" by itself. */}
-    <AutoRefresh seconds={state === "connecting" || state === "close" ? 5 : 30} />
+    <AutoRefresh seconds={senders.some((sender) => sender.state === "connecting" || sender.state === "close") ? 5 : 30} />
     <header className="ob-hello"><div><p>Sistema</p><h1>WhatsApp</h1></div>
       <div className="ob-acts"><Link href="/operador/cobrancas/lembretes" className="ob-btn">Ver lembretes</Link></div></header>
-    <p className="ob-quiet">Número da CredMaisPay: envia os lembretes de cobrança aos clientes e avisa você quando chega uma nova solicitação. As lojas não usam o WhatsApp.</p>
+    <p className="ob-quiet">Os números conectados enviam mensagens aos clientes e avisam a equipe quando chega uma solicitação. Os telefones de aviso são gerenciados separadamente.</p>
     {params.salvo && <div className="info-banner" role="status">Números de aviso salvos.</div>}
-    {params.teste && <div className="info-banner" role="status">Mensagem de teste enviada. Confira se ela chegou nos números cadastrados.</div>}
-    {params.erro && <div className="form-error" role="alert">{message ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
+    {params.teste && <div className="info-banner" role="status">Mensagem de teste aceita pelo provedor. Confira se chegou nos números cadastrados.</div>}
+    {params.adicionado && <div className="info-banner" role="status">Remetente adicionado. Leia o QR code para conectar o novo número.</div>}
+    {params.desconectado && <div className="info-banner" role="status">WhatsApp desconectado. Leia o QR code para conectá-lo novamente.</div>}
+    {params.principal && <div className="info-banner" role="status">Remetente principal atualizado.</div>}
+    {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Atualize a página e tente novamente."}</div>}
 
     <div className="ob-grid wa-grid">
       <section className="ob-card ob-dark wa-status" aria-label="Situação do WhatsApp">
         <div className="ob-head"><h2>Conexão</h2><Smartphone size={18} aria-hidden="true" /></div>
-        <p className="wa-state">{state === "open" ? <span className="om-live" aria-hidden="true" /> : <span className="wa-off" aria-hidden="true" />}<strong>{label}</strong></p>
-        <p className="ob-quiet">{config ? `Instância ${config.instance} · confere sozinho${state === "open" ? " a cada 30 s" : " a cada 5 s"}` : "Sem configuração no servidor."}</p>
+        <p className="wa-state">{connected ? <span className="om-live" aria-hidden="true" /> : <span className="wa-off" aria-hidden="true" />}<strong>{connected ? `${connected} conectado(s)` : senders.length ? "Nenhum remetente conectado" : "Não configurado"}</strong></p>
+        <p className="ob-quiet">A contingência entra quando a principal não está conectada ou o provedor rejeita claramente o envio. Timeout não dispara uma segunda mensagem.</p>
         <dl className="wa-facts">
-          <div><dt>Números de aviso</dt><dd className="ob-big"><CountUp value={phoneList.length} /></dd></div>
+          <div><dt>Telefones de aviso</dt><dd className="ob-big"><CountUp value={phoneList.length} /></dd></div>
+          <div><dt>Remetentes de envio</dt><dd className="ob-big"><CountUp value={senders.length} /></dd></div>
           <div><dt>Lembretes a clientes</dt><dd>No vencimento e com {((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} dia(s) de atraso</dd></div>
         </dl>
       </section>
@@ -70,21 +80,31 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
         <div className="ob-head"><h2>Últimos 10 avisos</h2></div>
         <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={sent} /></strong><small>enviados</small></div><div><strong className="ob-big wa-bad"><CountUp value={failed} /></strong><small>falharam</small></div><div><strong className="ob-big"><CountUp value={list.length - sent - failed} /></strong><small>na fila</small></div></div>
       </section>
-      {state !== "open" && <section className="ob-card wa-qr">
-        <div className="ob-head"><div><h2>Conectar o número</h2><p>No celular da CredMaisPay: WhatsApp, Aparelhos conectados, Conectar aparelho. Leia o código; ele expira em cerca de 1 minuto e a página o renova.</p></div></div>
-        {qr
-          // eslint-disable-next-line @next/next/no-img-element -- data URL from the Evolution API
-          ? <img src={qr} alt="QR code para conectar o WhatsApp" width={240} height={240} />
-          : <p className="ob-ghost">QR code indisponível agora. A página tenta de novo em instantes.</p>}
-      </section>}
+      <section className="ob-card wa-qr">
+        <div className="ob-head"><div><h2>Remetentes WhatsApp</h2><p>O principal é tentado primeiro; a contingência fica em espera.</p></div></div>
+        {!senders.length && <p className="ob-ghost">{getEvolutionApiConfig() ? "Nenhum remetente cadastrado." : "Configure a Evolution API no servidor antes de conectar números."}</p>}
+        <div className="wa-senders">{senders.map((sender) => <article className="wa-sender" key={sender.instance}>
+          <div className="ob-head"><div><h3>{sender.priority === 1 ? "Principal" : "Contingência"}</h3><p>{STATES[sender.state] ?? (sender.state === "unreachable" ? "Serviço do WhatsApp indisponível" : "Estado desconhecido")}</p></div></div>
+          {sender.qr ? <div className="wa-sender-qr">
+            {/* eslint-disable-next-line @next/next/no-img-element -- data URL from the Evolution API */}
+            <img src={sender.qr} alt={`QR code para conectar o WhatsApp ${sender.priority === 1 ? "principal" : "de contingência"}`} width={220} height={220} />
+            <p className="form-microcopy">No celular do número, abra WhatsApp → Aparelhos conectados → Conectar aparelho e leia o QR. O código expira e é renovado automaticamente.</p>
+          </div> : null}
+          <div className="inline-actions">
+            {sender.priority === 2 && <form action={makeWhatsAppSenderPrimary}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="button-secondary" pendingLabel="Atualizando…">Tornar principal</PendingSubmit></form>}
+            {(sender.state === "open" || sender.state === "connecting") && <form action={disconnectWhatsAppSender}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="button-secondary" pendingLabel="Desconectando…">Desconectar</PendingSubmit></form>}
+          </div>
+        </article>)}</div>
+        {senders.length < 2 && getEvolutionApiConfig() && <form action={addWhatsAppSender} className="wa-add-sender"><PendingSubmit className="button-primary" pendingLabel="Criando conexão…">Adicionar outro número</PendingSubmit></form>}
+      </section>
       <section className="ob-card wa-phones">
-        <div className="ob-head"><div><h2>Números que recebem os avisos</h2><p>Quem recebe no WhatsApp cada nova solicitação (ou reenvio após pedido de informação), com loja, protocolo, valor e link para analisar.</p></div></div>
+        <div className="ob-head"><div><h2>Números que recebem os avisos</h2><p>Até 10 celulares recebem aviso de novas solicitações e reenvios para análise.</p></div></div>
         <form action={saveAlertPhones} className="decision-form">
           <div className="form-field"><label htmlFor="phones">Celulares com DDD (um por linha)</label><textarea id="phones" name="phones" rows={4} defaultValue={phoneList.map((phone) => phone.replace(/^55/, "")).join("\n")} placeholder="11999998888" inputMode="tel" /></div>
           <PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar números</PendingSubmit>
         </form>
         <form action={sendWhatsAppTest} className="wa-test"><PendingSubmit className="button-secondary" pendingLabel="Enviando…" disabled={!canTest}><Send size={14} aria-hidden="true" /> Enviar mensagem de teste</PendingSubmit>
-          {!canTest && <small className="form-microcopy">{state !== "open" ? "Conecte o número primeiro para enviar o teste." : "Cadastre e salve ao menos um número para enviar o teste."}</small>}</form>
+          {!canTest && <small className="form-microcopy">{!connected ? "Conecte um remetente primeiro para enviar o teste." : "Cadastre e salve ao menos um número para enviar o teste."}</small>}</form>
       </section>
       <section className="ob-card wa-history">
         <div className="ob-head"><div><h2>Avisos de solicitação</h2><p>Saem em até 1 minuto depois que a loja envia a solicitação.</p></div></div>

@@ -8,7 +8,7 @@ import { CollectionContactForm } from "@/components/billing/collection-contact";
 import { CollectionContactFeedback } from "@/components/operator/collection-contact-form";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
-import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
+import { getAnyConnectionState, getEvolutionApiConfig } from "@/lib/whatsapp/evolution";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { COLLECTION_REASONS, collectionReason, isCollectionReason } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
@@ -69,8 +69,8 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   });
   const rangeMax = Math.max(1, ...ranges.map((range) => range.count));
   const reasonMax = Math.max(1, ...Object.keys(COLLECTION_REASONS).map(reasonCount));
-  const whatsapp = getEvolutionConfig();
-  const whatsappState = whatsapp ? await getConnectionState(whatsapp).catch(() => "unknown") : "off";
+  const whatsapp = getEvolutionApiConfig();
+  const whatsappState = await getAnyConnectionState();
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
   const hrefFor = (extra: Record<string, string>) => {
     const search = new URLSearchParams();

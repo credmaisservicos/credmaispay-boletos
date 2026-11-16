@@ -3712,6 +3712,27 @@ export type Database = {
           },
         ]
       }
+      whatsapp_sender_instances: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          instance_name: string
+          priority: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          instance_name: string
+          priority: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          instance_name?: string
+          priority?: number
+        }
+        Relationships: []
+      }
       payment_links: {
         Row: {
           created_at: string
@@ -8285,6 +8306,10 @@ export type Database = {
         Returns: string
       }
       operator_alert_phones: { Args: never; Returns: string }
+      operator_whatsapp_senders: {
+        Args: never
+        Returns: { created_at: string; instance_name: string; priority: number }[]
+      }
       operator_analysis_queue: {
         Args: {
           p_filter?: string
@@ -9208,6 +9233,10 @@ export type Database = {
       }
       set_operator_alert_phones: {
         Args: { p_phones: string }
+        Returns: undefined
+      }
+      save_operator_whatsapp_sender: {
+        Args: { p_instance_name: string; p_priority: number }
         Returns: undefined
       }
       set_payout_batching: {

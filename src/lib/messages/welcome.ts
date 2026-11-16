@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
-import { sendCustomerMessageDelivery, type CustomerMessage } from "@/lib/messages/delivery";
+import { sendCustomerMessageDelivery, type CustomerMessage, type MessageDelivery } from "@/lib/messages/delivery";
 
 /** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
 export async function sendCustomerMessage(message: CustomerMessage) {
@@ -16,7 +16,7 @@ export async function sendCustomerMessage(message: CustomerMessage) {
  */
 export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string) {
   const { data: token } = await client.rpc("create_portal_link", { p_sale_id: saleId });
-  if (typeof token !== "string") return { whatsapp: false, email: false };
+  if (typeof token !== "string") return { whatsapp: "failed", email: "skipped" } satisfies MessageDelivery;
   return sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
 }
 
@@ -29,7 +29,7 @@ export async function sendSaleLinks(client: SupabaseClient, saleId: string, link
   return sendWelcomeText(client, saleId, link, portalBase, pix, `credmaispay-sale-links-${saleId}-${Date.now()}`);
 }
 
-async function sendWelcomeText(client: SupabaseClient, saleId: string, link: string, portalBase: string, extra: string | null, idempotencyKey: string) {
+async function sendWelcomeText(client: SupabaseClient, saleId: string, link: string, portalBase: string, extra: string | null, idempotencyKey: string): Promise<MessageDelivery> {
   const { data: sale } = await client.from("sales").select("application_id, store_id").eq("id", saleId).maybeSingle();
   const { data: application } = sale ? await client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
   const [{ data: customer }, { data: store }, { data: custom }] = await Promise.all([
@@ -37,7 +37,7 @@ async function sendWelcomeText(client: SupabaseClient, saleId: string, link: str
     sale ? client.from("stores").select("name").eq("id", sale.store_id).maybeSingle() : Promise.resolve({ data: null }),
     client.from("message_templates").select("key, subject, body").in("key", ["email_welcome", "whatsapp_welcome"]),
   ]);
-  if (!customer) return { whatsapp: false, email: false };
+  if (!customer) return { whatsapp: "failed", email: "failed" };
   const template = (key: MessageKey) => ((custom ?? []) as { key: string; subject: string | null; body: string }[]).find((row) => row.key === key) ?? DEFAULT_MESSAGES[key];
   const values: MessageValues = {
     nome: customer.full_name.split(" ")[0] || "cliente", valor: "", vencimento: "", valor_atualizado: "", encargos: "", link: "", linha_digitavel: "",
@@ -45,7 +45,7 @@ async function sendWelcomeText(client: SupabaseClient, saleId: string, link: str
   };
   const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
   const withExtra = (text: string) => extra ? `${text}\n\n${extra}` : text;
-  return sendCustomerMessage({
+  return sendCustomerMessageDelivery({
     phone: customer.phone, email: customer.email, idempotencyKey,
     whatsappText: withExtra(renderMessage(whatsapp.body, values)), emailSubject: renderMessage(email.subject ?? "Seu carnê CredMaisPay", values), emailText: withExtra(renderMessage(email.body, values)),
     emailTitle: "Sua compra foi aprovada", emailButton: "Ver minhas parcelas", emailTone: "good",

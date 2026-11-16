@@ -394,7 +394,7 @@ export async function completeSale(formData: FormData) {
     const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
     if (!readError && existingSale?.status === "active") {
       revalidatePath("/loja");
-      redirect(`/loja/solicitacoes/${id.data}/venda?venda=1`);
+      redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&aviso=incerto`);
     }
     redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
   }
@@ -403,13 +403,19 @@ export async function completeSale(formData: FormData) {
   const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
   if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
   // Welcome message with the customer link (WhatsApp when connected, and e-mail). Never blocks the sale.
+  let whatsapp: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
+  let email: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
   if (sale) {
     const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
-    try { await sendWelcome(context.client, sale.id, base); } catch { /* the store can still send the link manually */ }
+    try {
+      const result = await sendWelcome(context.client, sale.id, base);
+      whatsapp = result.whatsapp;
+      email = result.email;
+    } catch { whatsapp = "unknown"; email = "unknown"; }
   }
   revalidatePath("/loja");
   // Sale in one screen: entry Pix and contract QR code side by side, with live status.
-  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1`);
+  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&whatsapp=${whatsapp}&email=${email}`);
 }
 
 export async function retryNotification(formData: FormData) {

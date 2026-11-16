@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Calculator, ScanFace } from "lucide-react";
 import { adjustCapacity } from "@/app/actions/capacity";
-import { IdentityLinkForm } from "@/components/operator/identity-link-form";
 import { analyzeCapacity, reviewGroups, CADENCE_TEXT, CAPACITY_POLICY, CAPACITY_POLICY_TEXT, EXPENSE_CATEGORIES, FLAG_TEXT, type Group } from "@/lib/capacity/analyze";
 import { loadCapacity } from "@/lib/capacity/load";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -68,7 +67,6 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
   const identityStatus = identity ? IDENTITY[identity.status] ?? identity.status : IDENTITY.not_configured;
   const identityResult = (identity?.result ?? {}) as IdentityResult;
   const identityReasons = [...new Set([...(identityResult.quality?.document?.reasons ?? []), ...(identityResult.quality?.frames ?? []).flatMap((frame) => frame.reasons), ...(identityResult.reason ? [identityResult.reason] : [])])].map((code) => REASONS[code] ?? code);
-  const hasLive = identity?.status === "pending" || identity?.status === "processing";
 
   return <section className="detail-card insights-card" id="capacidade">
     <div className="form-panel-heading"><span className="form-step"><Calculator size={15} /></span><div><h2>Capacidade de pagamento</h2><p>Renda menos todas as despesas e compromissos; a parcela sugerida é de até 30% da sobra. Sugestão: a decisão é sua.</p></div></div>
@@ -142,7 +140,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
       <ul className="insight-list">{CAPACITY_POLICY_TEXT.map((line) => <li key={line}>{line}</li>)}</ul></details>
 
     <h3 className="insights-title"><ScanFace size={14} className="mr-1 inline" />Identidade (comparação facial 1:1)</h3>
-    <p><strong>{identityStatus}.</strong>{!identity && " Nenhuma captura foi pedida ao cliente; a identidade segue conferida pelos documentos e pela análise humana."}</p>
+    <p><strong>{identityStatus}.</strong>{!identity && " Nenhuma captura foi pedida ao cliente; solicite-a junto aos documentos se for útil. A conferência documental e humana continua normalmente."}</p>
     {identityResult.match && identityResult.quality && identityResult.antispoof && <ul className="insight-list">
       <li>Comparação com o documento: {MATCH[identityResult.match.state] ?? identityResult.match.state}{identityResult.match.cosine !== null ? ` (similaridade ${identityResult.match.cosine.toFixed(2)})` : ""}</li>
       <li>Qualidade das fotos: {QUALITY[identityResult.quality.state] ?? identityResult.quality.state}{identityReasons.length > 0 ? ` · ${identityReasons.join(", ")}` : ""}</li>
@@ -150,7 +148,6 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
     </ul>}
     {!identityResult.match && identityReasons.length > 0 && <p className="status-explainer">Motivo: {identityReasons.join(", ")}.</p>}
     <p className="status-explainer">Comparação 1:1 com modelos abertos (YuNet, SFace) e sinal auxiliar MiniFASNet contra foto ou tela. Isto <strong>não é prova de vida homologada</strong>, não foi calibrado com fotos impressas, telas e câmeras reais e não decide o crédito: a decisão é sua.</p>
-    {canCredit && <IdentityLinkForm applicationId={applicationId} hasLive={hasLive} />}
     <p className="status-explainer">Serviços externos desta proposta (consulta de crédito + biometria): {formatCents(spendTotal)} de {formatCents(limit)}. {spend ? SPEND_LABELS.map(([key, label]) => `${formatCents(Number((spend as Record<string, number>)[key] ?? 0))} ${label}`).join(" · ") : ""}. A IA é contabilizada à parte.</p>
   </section>;
 }

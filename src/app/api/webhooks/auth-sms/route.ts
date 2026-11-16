@@ -3,7 +3,7 @@ import { emailLayout } from "@/lib/email/layout";
 import { logger } from "@/lib/logger";
 import { validAuthHookSignature } from "@/lib/security/auth-hook";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 const fail = (status: number, message: string) => NextResponse.json({ error: { http_code: status, message } }, { status });
 
@@ -39,8 +39,8 @@ export async function POST(request: Request) {
     return NextResponse.json({});
   }
 
-  const config = getEvolutionConfig(), number = toWhatsAppNumber(target.phone);
-  if (!config || !number) return fail(503, "whatsapp unavailable");
-  try { await sendText(config, number, text); } catch { logger.warn({}, "Two-step code WhatsApp failed"); return fail(502, "whatsapp failed"); }
+  const number = toWhatsAppNumber(target.phone);
+  if (!number) return fail(503, "whatsapp unavailable");
+  if (await sendTextWithFallback(number, text) !== "accepted") { logger.warn({}, "Two-step code WhatsApp failed"); return fail(502, "whatsapp failed"); }
   return NextResponse.json({});
 }

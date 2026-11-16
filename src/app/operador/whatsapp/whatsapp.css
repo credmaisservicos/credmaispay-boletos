@@ -5,6 +5,12 @@
 .wa-last { grid-area: last; }
 .wa-qr { grid-area: qr; align-items: center; text-align: center; }
 .wa-qr img { width: min(240px, 100%); height: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 8px; }
+.wa-senders { display: grid; gap: 12px; width: 100%; text-align: left; }
+.wa-sender { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.wa-sender .ob-head { margin: 0; }
+.wa-sender-qr { display: grid; justify-items: center; gap: 8px; }
+.wa-sender-qr p { max-width: 38rem; }
+.wa-add-sender { width: 100%; margin-top: 12px; }
 .wa-phones { grid-area: phones; }
 .wa-history { grid-area: history; }
 .ob-grid.wa-grid:not(:has(.wa-qr)) { grid-template-areas: "status status last last phones phones" "history history history history phones phones"; }

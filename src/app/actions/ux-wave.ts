@@ -74,10 +74,10 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   // Only a customer Pix goes in the message; a card link or the store's own Pix is not for the customer to copy.
   const pixActive = sale?.entry_status === "pending" && (sale.entry_charge_method ?? "customer_pix") === "customer_pix" && sale.entry_pix_copy_paste && sale.entry_charge_expires_at && Date.parse(sale.entry_charge_expires_at) > Date.now();
   const result = await sendSaleLinks(context.client, saleId.data, url, portalBase(), pixActive ? { cents: Number(sale.entry_cents), pix: sale.entry_pix_copy_paste! } : null);
-  const channels = [result.whatsapp ? "WhatsApp" : null, result.email ? "e-mail" : null].filter(Boolean).join(" e ");
-  return channels
-    ? { url, sent: true, message: `Enviado por ${channels}${pixActive ? " com o Pix da entrada" : ""}.` }
-    : { url, message: "Link gerado, mas o WhatsApp está desconectado e o e-mail não foi enviado. Mostre o QR code ao cliente." };
+  const label = (name: string, status: string) => `${name}: ${status === "accepted" ? "provedor aceitou" : status === "unknown" ? "sem confirmação" : status === "failed" ? "não enviado" : "sem contato cadastrado"}`;
+  const details = [label("WhatsApp", result.whatsapp), label("E-mail", result.email)].join(" · ");
+  const accepted = result.whatsapp === "accepted" || result.email === "accepted";
+  return { url, sent: accepted, message: `${accepted ? `Link aceito por ${[result.whatsapp === "accepted" ? "WhatsApp" : null, result.email === "accepted" ? "e-mail" : null].filter(Boolean).join(" e ")}` : "Link gerado, mas nenhum canal confirmou o envio"}${pixActive ? " com o Pix da entrada" : ""}. ${details}.` };
 }
 
 /** Store: low-balance alert threshold of the consultation balance (R$ 0 turns the alert off). */

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { asaasRequest, REQUIRED_WEBHOOK_EVENTS } from "@/lib/bank/asaas-api";
-import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
@@ -114,16 +114,18 @@ async function whatsappOperators(
   jobs: { label: string; problem: string }[],
   queues: { label: string; count: number; action: string }[],
 ) {
-  const config = getEvolutionConfig();
-  if (!config) return false;
-  try { if (await getConnectionState(config) !== "open") return false; } catch { return false; }
+  const configs = await getEvolutionConfigs();
+  if (!configs.length) return false;
+  let connected = false;
+  for (const config of configs) try { if (await getConnectionState(config) === "open") { connected = true; break; } } catch { /* Try the contingency sender. */ }
+  if (!connected) return false;
   const { data: phonesRaw } = await admin.rpc("operator_alert_phones");
   const phones = String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value));
   if (!phones.length) return false;
   const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
   const text = ["Alerta CredMaisPay Boletos", ...jobs.map((item) => `• ${item.label}: ${item.problem}`), ...queues.map((item) => `• ${item.label}: ${item.count}. ${item.action}`), base ? `Abrir: ${base}/operador/saude` : ""].filter(Boolean).join("\n");
   let ok = false;
-  for (const phone of phones) { try { await sendText(config, phone, text); ok = true; } catch { logger.warn({}, "Health alert WhatsApp failed"); } }
+  for (const phone of phones) { if (await sendTextWithFallback(phone, text, configs) === "accepted") ok = true; else logger.warn({}, "Health alert WhatsApp failed"); }
   return ok;
 }
 

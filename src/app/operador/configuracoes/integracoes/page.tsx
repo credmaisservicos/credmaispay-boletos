@@ -6,15 +6,14 @@ import { AI_REVIEW_FALLBACK_MODEL, AI_REVIEW_MODEL } from "@/lib/ai/credit-revie
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { getConnectionState, getEvolutionConfig } from "@/lib/whatsapp/evolution";
+import { getAnyConnectionState, getEvolutionApiConfig } from "@/lib/whatsapp/evolution";
 import { SettingsPageHeading } from "../settings-page-heading";
 
 async function WhatsAppConnectionStatus() {
-  const config = getEvolutionConfig();
-  if (!config) return null;
-  const state = await getConnectionState(config).catch(() => "unknown");
+  if (!getEvolutionApiConfig()) return null;
+  const state = await getAnyConnectionState();
   const connected = state === "open";
-  return <span className={`status-pill ${connected ? "status-approved" : "status-pending"}`}>{connected ? "WhatsApp conectado" : state === "close" || state === "connecting" ? "Conecte o número pelo QR code" : "Conexão indisponível para consulta"}</span>;
+  return <span className={`status-pill ${connected ? "status-approved" : "status-pending"}`}>{connected ? "WhatsApp conectado" : state === "close" ? "Conecte o número pelo QR code" : "Conexão indisponível para consulta"}</span>;
 }
 
 export default async function IntegrationsSettingsPage() {
@@ -49,9 +48,9 @@ export default async function IntegrationsSettingsPage() {
       links: [{ href: "/operador/mensagens", label: "Editar mensagens ao cliente" }, { href: "/operador/entregas", label: "Conferir entregas e falhas" }],
     },
     {
-      id: "whatsapp", title: "WhatsApp", icon: MessageCircle, configured: Boolean(getEvolutionConfig()),
-      description: "Avisos e lembretes enviados pela instância da CredMaisPay na Evolution API.",
-      detail: "O número precisa estar conectado. Abra o gerenciamento para conferir a conexão e os destinatários dos avisos.",
+      id: "whatsapp", title: "WhatsApp", icon: MessageCircle, configured: Boolean(getEvolutionApiConfig()),
+      description: "Avisos e lembretes enviados pelos remetentes principal e de contingência da CredMaisPay.",
+      detail: "O principal é tentado primeiro; a contingência só assume quando o envio principal não é confirmado como aceito.",
       links: [{ href: "/operador/whatsapp", label: "Gerenciar WhatsApp" }],
     },
     {

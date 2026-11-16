@@ -29,6 +29,7 @@ import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { AssignmentCard, ChecklistCard, NotesCard, ReopenCard } from "@/components/operator/analysis-tools";
 import { DocumentPreview } from "@/components/operator/document-preview";
+import { IdentityLinkForm } from "@/components/operator/identity-link-form";
 import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { flagDocument } from "@/app/actions/improvements";
 import { selectByIds } from "@/lib/queries/batch";
@@ -184,6 +185,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
+  const identityCaptureAvailable = activeDocuments.some((document) => document.document_type === "identity" && ["image/jpeg", "image/png"].includes(document.mime_type));
   const receivedAt = application.submitted_at ?? application.created_at;
   const income = customer.monthly_income_cents as number | null;
   const defaultRate = application.proposed_payment_frequency === "weekly" ? settings?.default_weekly_rate_bps ?? 999
@@ -329,6 +331,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             </div>; })}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
+          {canCredit && ["submitted", "in_review", "needs_information"].includes(application.status) && <div className="mt-3">
+            <h3 className="insights-title">Conferência de identidade</h3>
+            <IdentityLinkForm applicationId={application.id} canCapture={identityCaptureAvailable} />
+          </div>}
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">{replacedDocuments.length} versão(ões) anterior(es)</summary>
             <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>

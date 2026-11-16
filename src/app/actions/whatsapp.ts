@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
-import { getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { createEvolutionInstance, deleteEvolutionInstance, getConnectionState, getEvolutionApiConfig, getEvolutionConfig, invalidateEvolutionSenderCache, logoutEvolutionInstance, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 async function requireOperatorAction() {
   const context = await getAccessContext();
@@ -30,15 +30,67 @@ export async function saveAlertPhones(formData: FormData) {
 /** Sends a test message to the alert phones to confirm the connection. */
 export async function sendWhatsAppTest() {
   const context = await requireOperatorAction();
-  const config = getEvolutionConfig();
-  if (!config) redirect("/operador/whatsapp?erro=configuracao");
+  if (!getEvolutionApiConfig()) redirect("/operador/whatsapp?erro=configuracao");
   const { data } = await context.client.rpc("operator_alert_phones");
   const phones = String(data ?? "").split(",").filter(Boolean);
   if (!phones.length) redirect("/operador/whatsapp?erro=sem-telefone");
-  try {
-    for (const phone of phones) await sendText(config, phone, "Teste CredMaisPay Boletos: os avisos de novas solicitações chegarão neste número.");
-  } catch {
-    redirect("/operador/whatsapp?erro=envio");
-  }
+  const results = await Promise.all(phones.map((phone) => sendTextWithFallback(phone, "Teste CredMaisPay Boletos: os avisos de novas solicitações chegarão neste número.")));
+  if (results.some((result) => result !== "accepted")) redirect("/operador/whatsapp?erro=envio");
   redirect("/operador/whatsapp?teste=1");
+}
+
+const instanceSchema = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+type SenderRow = { instance_name: string; priority: number; created_at: string };
+
+export async function addWhatsAppSender() {
+  const context = await requireOperatorAction();
+  if (!getEvolutionApiConfig()) redirect("/operador/whatsapp?erro=configuracao");
+  const { data: current, error } = await context.client.rpc("operator_whatsapp_senders");
+  if (error) redirect("/operador/whatsapp?erro=remetentes");
+  const senders = (current ?? []) as SenderRow[];
+  if (senders.length >= 2) redirect("/operador/whatsapp?erro=limite");
+  let priority: number = senders.length + 1;
+  if (!senders.length && process.env.EVOLUTION_INSTANCE) {
+    const { error: primaryError } = await context.client.rpc("save_operator_whatsapp_sender", { p_instance_name: process.env.EVOLUTION_INSTANCE, p_priority: 1 });
+    if (primaryError) redirect("/operador/whatsapp?erro=remetentes");
+    priority = 2;
+  }
+  const instance = `cmp-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  try { await createEvolutionInstance(instance); } catch { redirect("/operador/whatsapp?erro=criar"); }
+  const { error: saveError } = await context.client.rpc("save_operator_whatsapp_sender", { p_instance_name: instance, p_priority: priority });
+  if (saveError) {
+    try { await deleteEvolutionInstance(instance); } catch { /* Best effort cleanup if saving the sender failed. */ }
+    redirect("/operador/whatsapp?erro=remetentes");
+  }
+  invalidateEvolutionSenderCache();
+  revalidatePath("/operador/whatsapp");
+  redirect("/operador/whatsapp?adicionado=1");
+}
+
+export async function disconnectWhatsAppSender(formData: FormData) {
+  await requireOperatorAction();
+  const instance = String(formData.get("instance") ?? "");
+  if (!instanceSchema.test(instance)) redirect("/operador/whatsapp?erro=instancia");
+  const config = getEvolutionConfig(instance);
+  if (!config) redirect("/operador/whatsapp?erro=configuracao");
+  try {
+    const state = await getConnectionState(config);
+    if (state !== "close") await logoutEvolutionInstance(config);
+  } catch { redirect("/operador/whatsapp?erro=desconectar"); }
+  revalidatePath("/operador/whatsapp");
+  redirect("/operador/whatsapp?desconectado=1");
+}
+
+export async function makeWhatsAppSenderPrimary(formData: FormData) {
+  const context = await requireOperatorAction();
+  const instance = String(formData.get("instance") ?? "");
+  if (!instanceSchema.test(instance)) redirect("/operador/whatsapp?erro=instancia");
+  const { data: current, error } = await context.client.rpc("operator_whatsapp_senders");
+  const senders = (current ?? []) as SenderRow[];
+  if (error || !senders.some((sender) => sender.instance_name === instance)) redirect("/operador/whatsapp?erro=instancia");
+  const { error: saveError } = await context.client.rpc("save_operator_whatsapp_sender", { p_instance_name: instance, p_priority: 1 });
+  if (saveError) redirect("/operador/whatsapp?erro=remetentes");
+  invalidateEvolutionSenderCache();
+  revalidatePath("/operador/whatsapp");
+  redirect("/operador/whatsapp?principal=1");
 }

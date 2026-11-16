@@ -1,6 +1,6 @@
 import "server-only";
 import { emailFromText, type EmailContent } from "@/lib/email/layout";
-import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
 export type ChannelDelivery = "accepted" | "failed" | "unknown" | "skipped";
 export type MessageDelivery = { whatsapp: ChannelDelivery; email: ChannelDelivery };
@@ -11,11 +11,9 @@ export type CustomerMessage = {
 
 /** Checked globally before looking up a CPF; availability never reveals customer registration. */
 export async function customerMessageAvailability() {
-  const config = getEvolutionConfig();
+  const configs = await getEvolutionConfigs();
   let whatsapp = false;
-  if (config) {
-    try { whatsapp = await getConnectionState(config) === "open"; } catch { /* Preflight sends nothing. */ }
-  }
+  for (const config of configs) try { if (await getConnectionState(config) === "open") { whatsapp = true; break; } } catch { /* Preflight sends nothing. */ }
   return { whatsapp, email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) };
 }
 
@@ -38,20 +36,10 @@ export async function sendDeliveryEmail({ to, subject, html, idempotencyKey }: {
 /** Accepted means the provider accepted the request; it does not prove delivery to the device/inbox. */
 export async function sendCustomerMessageDelivery(message: CustomerMessage): Promise<MessageDelivery> {
   const result: MessageDelivery = { whatsapp: "skipped", email: "skipped" };
-  const config = getEvolutionConfig(), number = message.phone ? toWhatsAppNumber(message.phone) : null;
+  const number = message.phone ? toWhatsAppNumber(message.phone) : null;
   if (message.phone) {
     result.whatsapp = "failed";
-    if (config && number) {
-      let online = false;
-      try { online = await getConnectionState(config) === "open"; } catch { /* No send attempted. */ }
-      if (online) {
-        try { await sendText(config, number, message.whatsappText); result.whatsapp = "accepted"; }
-        catch (error) {
-          const status = error instanceof Error ? Number(error.message.match(/^evolution_http_(\d+)$/)?.[1]) : 0;
-          result.whatsapp = rejected(status) ? "failed" : "unknown";
-        }
-      }
-    }
+    if (number) result.whatsapp = await sendTextWithFallback(number, message.whatsappText);
   }
   if (message.email) {
     result.email = "failed";

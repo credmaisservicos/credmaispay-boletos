@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 import { pushDueReminders } from "@/lib/push/send";
 import { deliverCustomerNotices } from "@/lib/customer/notices";
 import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
-import { getConnectionState, getEvolutionConfig, sendText, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
@@ -106,13 +106,6 @@ function lateSentence(job: NotificationJob) {
   return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money(job.amount_cents + late)}.`;
 }
 
-function formatPhone(input: string) {
-  const digits = input.replace(/\D/g, "");
-  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return digits;
-  throw new Error("invalid_phone");
-}
-
 async function deliverEmail(job: NotificationJob) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
@@ -144,22 +137,15 @@ async function deliverEmail(job: NotificationJob) {
 }
 
 async function deliverWhatsApp(job: NotificationJob) {
-  const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, "");
-  const apiKey = process.env.EVOLUTION_API_KEY;
-  const instance = process.env.EVOLUTION_INSTANCE;
-  if (!baseUrl || !apiKey || !instance) throw new Error("evolution_not_configured");
+  const senders = await getEvolutionConfigs();
+  if (!senders.length) throw new Error("evolution_not_configured");
   const links = linksFor(job);
   const message = withPixLine(messageFor(job, "whatsapp", links).body, links);
-  const endpoint = `${baseUrl}/message/sendText/${encodeURIComponent(instance)}`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    signal: AbortSignal.timeout(15_000),
-    headers: { apikey: apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ number: formatPhone(job.customer_phone), text: message }),
-  });
-  const payload = await response.json().catch(() => ({})) as { key?: { id?: string }; messageId?: string };
-  if (!response.ok) throw new Error(`evolution_http_${response.status}`);
-  return payload.key?.id ?? payload.messageId ?? null;
+  const number = toWhatsAppNumber(job.customer_phone);
+  if (!number) throw new Error("whatsapp_invalid_number");
+  const status = await sendTextWithFallback(number, message, senders);
+  if (status !== "accepted") throw new Error(status === "unknown" ? "whatsapp_delivery_unknown" : "whatsapp_unavailable");
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -186,12 +172,15 @@ export async function POST(request: Request) {
   await Promise.all([removeOrphanUploads(admin), removeOrphanCustomerAttachments(admin), removeOrphanSupportAttachments(admin)]);
   await removeOrphanChatAttachments(admin);
 
-  // WhatsApp is optional: only used while the instance is connected. Offline, due WhatsApp reminders
+  // WhatsApp is optional: only used while a sender is connected. Offline, due WhatsApp reminders
   // are cancelled and operator alerts expire, so connecting later never sends a burst of old messages.
-  const evolution = getEvolutionConfig();
-  let whatsappState: string = evolution ? "unknown" : "not_configured";
-  if (evolution) {
-    try { whatsappState = await getConnectionState(evolution); } catch { whatsappState = "unreachable"; }
+  const senders = await getEvolutionConfigs();
+  let whatsappState = senders.length ? "close" : "not_configured";
+  for (const sender of senders) {
+    try {
+      const state = await getConnectionState(sender);
+      if (state === "open") { whatsappState = "open"; break; }
+    } catch { whatsappState = "unreachable"; }
   }
   const whatsappOnline = whatsappState === "open";
   if (whatsappOnline) {
@@ -305,10 +294,8 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
         });
         if (!response.ok) throw new Error(`resend_http_${response.status}`);
       } else {
-        const config = getEvolutionConfig();
         const number = toWhatsAppNumber(receipt.customer_phone);
-        if (!config || !number) throw new Error("whatsapp_unavailable");
-        await sendText(config, number, renderMessage(template.body, values));
+        if (!number || await sendTextWithFallback(number, renderMessage(template.body, values)) !== "accepted") throw new Error("whatsapp_unavailable");
       }
       sent += 1;
     } catch (caught) {
@@ -440,8 +427,8 @@ type OperatorAlert = {
 
 /** Sends queued operator alerts. Without WhatsApp or alert phones configured, alerts stay pending. */
 async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>) {
-  const config = getEvolutionConfig();
-  if (!config) return;
+  const configs = await getEvolutionConfigs();
+  if (!configs.length) return;
   const { data: phonesRaw, error: phonesError } = await admin.rpc("operator_alert_phones");
   if (phonesError) return logger.error({ code: phonesError.code }, "Failed to read operator alert phones");
   const phones = String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value));
@@ -462,12 +449,9 @@ async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSup
     let sent = false;
     let errorCode: string | null = null;
     for (const phone of phones) {
-      try {
-        await sendText(config, phone, text);
-        sent = true;
-      } catch (caught) {
-        errorCode = caught instanceof Error ? caught.message.slice(0, 80) : "send_failed";
-      }
+      const result = await sendTextWithFallback(phone, text, configs);
+      if (result === "accepted") sent = true;
+      else errorCode = result === "unknown" ? "whatsapp_delivery_unknown" : "whatsapp_send_failed";
     }
     const { error: finishError } = await admin.rpc("finish_operator_alert", { p_alert_id: alert.alert_id, p_sent: sent, p_error_code: errorCode });
     if (finishError) logger.error({ code: finishError.code }, "Failed to update operator alert");

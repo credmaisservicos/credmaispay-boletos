@@ -22,12 +22,13 @@ const ENTRY_ERRORS: Record<string, string> = {
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
+const deliveryLabel = (status?: string) => ({ accepted: "aceito pelo provedor", failed: "não enviado", unknown: "sem confirmação", skipped: "sem contato cadastrado" }[status ?? ""] ?? "não informado");
 
 /**
  * Sale in one screen: confirm the approved sale, then show the entry Pix QR code and the QR code of the
  * customer link (contract acceptance on the customer's phone) side by side, with live status of both.
  */
-export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string }> }) {
+export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; aviso?: string; whatsapp?: string; email?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, storeName, membership } = await requireStoreCan("vender");
@@ -80,7 +81,10 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     <div className="lv-split">
     <div className="lv-stack">
     <p className="ob-quiet">{sale ? "Mostre os QR codes ao cliente. O status atualiza sozinho." : "Confirme a venda com o cliente na loja."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
-    {query.venda && sale && <div className="info-banner" role="status">Venda concluída. Agora o cliente paga a entrada e aceita o contrato no celular.</div>}
+    {query.venda && sale && <div className="info-banner" role="status">
+      Venda concluída. Agora o cliente paga a entrada e aceita o contrato no celular.
+      {query.aviso === "incerto" ? " O envio do link ficou sem confirmação; confira com o cliente e, se necessário, gere outro link abaixo." : query.whatsapp || query.email ? ` Link para o cliente — WhatsApp: ${deliveryLabel(query.whatsapp)}; e-mail: ${deliveryLabel(query.email)}. “Aceito” significa que o provedor recebeu o pedido, não confirma entrega no aparelho.` : ""}
+    </div>}
     {query.erro && ENTRY_ERRORS[query.erro] && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
 
     {!sale && decision && !canSensitive && <section className="ob-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
