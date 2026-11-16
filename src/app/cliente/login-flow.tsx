@@ -27,6 +27,11 @@ export function LoginFlow() {
   // "Keep me signed in on this device for 30 days"; otherwise the session lasts 12 hours.
   const [stay, setStay] = useState(false);
   const codeForm = useRef<HTMLFormElement>(null);
+  const cpfInputRef = useRef<HTMLInputElement>(null);
+  const savedCpfRef = useRef<HTMLButtonElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const linkStatusRef = useRef<HTMLParagraphElement>(null);
+  const messageRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     // Signed out (or session gone): drop the last copied payment code kept for the offline page.
     try { window.localStorage.removeItem(LAST_CODE_KEY); } catch { /* storage blocked */ }
@@ -45,6 +50,15 @@ export function LoginFlow() {
   const [message, setMessage] = useState("");
   // Seconds until a new code can be asked for on the code screen (no going back to the CPF).
   const [wait, setWait] = useState(0);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    if (step === "code") codeInputRef.current?.focus({ preventScroll: true });
+    else if (step === "link") linkStatusRef.current?.focus({ preventScroll: true });
+    else (cpfInputRef.current ?? savedCpfRef.current)?.focus({ preventScroll: true });
+  }, [step]);
+  useEffect(() => { if (message) messageRef.current?.focus({ preventScroll: true }); }, [message]);
   useEffect(() => { if (wait <= 0) return; const timer = window.setTimeout(() => setWait((value) => value - 1), 1000); return () => window.clearTimeout(timer); }, [wait]);
 
   async function requestCode(event?: FormEvent, via: "code" | "link" = "code") {
@@ -103,18 +117,18 @@ export function LoginFlow() {
   }
 
   if (step === "link") return <div className="capp-form">
-    <p className="capp-toast" role="status">Solicitação recebida. Se este CPF tiver uma compra e um WhatsApp cadastrado, tentaremos enviar o link. Ao receber, toque nele: vale por 10 minutos e funciona uma vez só.</p>
+    <p className="capp-toast" role="status" ref={linkStatusRef} tabIndex={-1}>Solicitação recebida. Se este CPF tiver uma compra e um WhatsApp cadastrado, tentaremos enviar o link. Ao receber, toque nele: vale por 10 minutos e funciona uma vez só.</p>
     <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode(undefined, "link")} disabled={busy}>Reenviar link</button>} · <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Receber código</button> · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
-    {message && <p className="form-error" role="alert">{message}</p>}
+    {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
   </div>;
 
   return step === "cpf"
     ? <form onSubmit={requestCode} className="capp-form">
       {saved
-        ? <p className="capp-toast" role="status">Entrar com o CPF {hiddenCpf(saved)} · <button type="button" className="table-link" onClick={forget}>Usar outro CPF</button></p>
+        ? <p className="capp-toast" role="status">Entrar com o CPF {hiddenCpf(saved)} · <button ref={savedCpfRef} type="button" className="table-link" onClick={forget}>Usar outro CPF</button></p>
         : <>
           <label htmlFor="cliente-cpf">Seu CPF</label>
-          <input id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
+          <input ref={cpfInputRef} id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
           <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
         </>}
       <label className="capp-hint capp-check-line"><input type="checkbox" checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
@@ -123,12 +137,12 @@ export function LoginFlow() {
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       <p className="capp-hint"><MessageCircle size={14} /> O acesso usa o WhatsApp ou o e-mail cadastrados na compra.</p>
       <p className="capp-hint">Ainda não é cliente? <a className="table-link action-control" href="/lojas">Veja as lojas parceiras</a></p>
-      {message && <p className="form-error" role="alert">{message}</p>}
+      {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
     </form>
     : <form ref={codeForm} onSubmit={verify} className="capp-form">
       <p className="capp-toast" role="status">Solicitação recebida. Se este CPF tiver uma compra e um contato cadastrado, tentaremos enviar o código. Confira o WhatsApp, o e-mail e o spam.</p>
       <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
-      <input id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required
+      <input ref={codeInputRef} id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required
         value={code} onChange={(event) => {
           // Accepts typing and pasting ("123 456", "123-456"); six digits submit on their own.
           const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
@@ -138,6 +152,6 @@ export function LoginFlow() {
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
       <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
       <p className="capp-hint">Não recebeu ou perdeu o contato cadastrado? Procure a loja onde comprou para recuperar o acesso com verificação de identidade.</p>
-      {message && <p className="form-error" role="alert">{message}</p>}
+      {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
     </form>;
 }

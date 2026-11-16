@@ -160,7 +160,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
     <AgreementOffers token={token} saleId={purchase.sale_id} result={offerResult} />
 
-    {token && overdue.length >= 2 && getBankConfig() && <section className="capp-card" id="vencidas-juntas">
+      {token && overdue.length >= 2 && !proofPending && getBankConfig() && <section className="capp-card" id="vencidas-juntas">
       <div className="capp-card-head"><h2>Pagar vencidas juntas</h2></div>
       <p className="capp-muted">Um só Pix para as parcelas em atraso que você escolher.</p>
       <BundlePix saleId={purchase.sale_id} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number} de ${purchase.installment_count}`, detail: `Venceu ${dayShort(item.due_on)} · ${money(item.updated_cents ?? item.amount_cents)} hoje` }))} />

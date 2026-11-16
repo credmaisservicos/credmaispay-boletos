@@ -4,7 +4,7 @@ import { storeCan, type StaffPermissions, type StoreCapability } from "@/lib/sto
 import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AlarmClock, Bell, ChevronDown, Star, Inbox, PhoneCall, CalendarClock, Megaphone, Package, Sparkles, Calculator, CircleHelp, History, ShoppingBag, LifeBuoy, Mail, ShieldAlert, Banknote, LineChart, Building2, Receipt, Scale, ScrollText, SearchCheck, FilePlus2, FileText, Home, LogOut, Menu, Percent, Search, X, Store, UserRound, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
@@ -86,15 +86,19 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
     menuTriggerRef.current = event.currentTarget;
     setMenuOpen(true);
   };
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    const trigger = menuTriggerRef.current;
+    window.requestAnimationFrame(() => trigger?.focus());
+  }, []);
   useEffect(() => {
     if (!mobileViewport || !menuOpen) return;
     const sidebar = sidebarRef.current;
-    const menuTrigger = menuTriggerRef.current;
     sidebar?.querySelector<HTMLButtonElement>(".sidebar-close")?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setMenuOpen(false);
+        closeMenu();
         return;
       }
       if (event.key !== "Tab" || !sidebar) return;
@@ -112,11 +116,8 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      if (sidebar?.contains(document.activeElement)) menuTrigger?.focus();
-    };
-  }, [menuOpen, mobileViewport]);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen, mobileViewport, closeMenu]);
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   const can = (capability: StoreCapability) => area === "store" && storeCan({ role: role ?? "store_staff", staff_profile: staffProfile, staff_permissions: staffPermissions }, capability);
   const canSell = can("vender");
@@ -237,9 +238,9 @@ export function AppShell({ children, area, storeName, userFirstName = "", role, 
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
-      {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />}
-      <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
-        <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
+      {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={closeMenu} />}
+      <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) closeMenu(); }}>
+        <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={closeMenu}><X size={20} /></button>
         <Link href={area === "operator" ? "/operador/fila" : "/loja"} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
           <BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span>
         </Link>

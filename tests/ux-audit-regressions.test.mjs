@@ -85,6 +85,17 @@ test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => 
   assert.match(read("src/app/operador/ajuda/page.tsx"), /Alt\+Shift\+F — abrir a fila/);
 });
 
+test("automatic approval page keeps the AI advisory role separate from fixed rules", () => {
+  const settings = read("src/app/operador/configuracoes/aprovacao-automatica/page.tsx");
+  const preview = read("src/app/operador/configuracoes/live-previews.tsx");
+  assert.match(settings, /Aprovação automática por regras/);
+  assert.match(settings, /parecer consultivo/);
+  assert.match(settings, /decisão humana/);
+  assert.doesNotMatch(settings, /Aprovação automática \(IA\)/);
+  assert.match(preview, /Parecer consultivo da IA/);
+  assert.match(preview, /não decide sozinho/);
+});
+
 test("signup moves focus to the step label and keeps the first-error focus", () => {
   const form = read("src/components/store-registration-form.tsx");
   assert.match(form, /<p ref=\{stepLabel\} tabIndex=\{-1\}>Passo \{stepIndex \+ 1\} de/);

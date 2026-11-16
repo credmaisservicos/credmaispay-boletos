@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { aiDocumentPrecheck, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { aiDocumentPrecheck, AI_REVIEW_MODEL, aiReviewConfigured } from "@/lib/ai/credit-review";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -19,7 +19,7 @@ const MAX_PDF_BYTES = 22_000_000;
  */
 export async function runDocumentPrecheck(client: SupabaseClient, documentId: string): Promise<PrecheckOutcome> {
   const admin = createSupabaseAdminClient();
-  if (!admin || !(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)) return "not_configured";
+  if (!admin || !aiReviewConfigured()) return "not_configured";
   const { data: document } = await client.from("application_documents")
     .select("id, store_id, application_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
     .eq("id", documentId).eq("active", true).maybeSingle();

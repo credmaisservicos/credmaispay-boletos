@@ -218,8 +218,8 @@ export function AutoApprovalPreview({ initial }: { initial: { enabled: boolean; 
   return <section className={`detail-card gate-card${on ? "" : " is-off"}`} aria-labelledby="gate-title">
     <div className="gate-head"><h2 id="gate-title">Como uma ficha passa</h2><span className="gate-state">{on ? "Ligada" : "Desligada"}</span></div>
     <ol className="gate-flow">
-      {[["Parecer da IA", "Recomenda aprovar"], ["Valor financiado", `Até ${formatCents(max)}`], ["Histórico do CPF", `${paid} ou mais parcelas pagas, nenhuma com atraso`], ["Sinais de atenção", "Nenhuma restrição, renda, outras lojas ou idade"], ["Documentos", "Nenhum marcado com problema"]].map(([title, text], index) => <li key={title}><b>{index + 1}</b><strong>{title}</strong><small>{text}</small></li>)}
-      <li className="is-result"><b aria-hidden="true">✓</b><strong>{on ? "Aprovada sem analista" : "Vai para a fila"}</strong><small>{on ? "Se uma regra falhar, a ficha segue para um analista." : "Desligada, toda ficha é decidida por um analista."}</small></li>
+      {[["Parecer consultivo da IA", "Recomenda aprovar; não decide sozinho"], ["Valor financiado", `Até ${formatCents(max)}`], ["Histórico do CPF", `${paid} ou mais parcelas pagas, nenhuma com atraso`], ["Sinais de atenção", "Nenhuma restrição, renda, outras lojas ou idade"], ["Documentos", "Nenhum marcado com problema"]].map(([title, text], index) => <li key={title}><b>{index + 1}</b><strong>{title}</strong><small>{text}</small></li>)}
+      <li className="is-result"><b aria-hidden="true">✓</b><strong>{on ? "Aprovada sem analista" : "Vai para a fila"}</strong><small>{on ? "Só com parecer positivo e todas as regras. Se alguma falhar, segue para análise humana." : "Desligada, toda ficha segue para decisão humana."}</small></li>
     </ol>
   </section>;
 }

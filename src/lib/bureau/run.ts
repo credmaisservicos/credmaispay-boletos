@@ -7,9 +7,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
 
 export type PendingConsultation = {
-  id: string; provider_id: string | null; items: string[]; item_prices: Record<string, { provider: number; store: number }>; created_at: string; status: string;
+  id: string; provider_id: string | null; provider_request_started_at: string | null; items: string[]; item_prices: Record<string, { provider: number; store: number }>; created_at: string; status: string;
 };
-const PENDING_COLUMNS = "id, provider_id, items, item_prices, created_at, status";
+const PENDING_COLUMNS = "id, provider_id, provider_request_started_at, items, item_prices, created_at, status";
 const ageMs = (iso: string) => Date.now() - new Date(iso).getTime();
 
 /** Refreshes the cached catalog (prices) when older than a day, or always with force. Client: admin or operator admin session. */
@@ -41,18 +41,43 @@ export async function submitConsultation(id: string): Promise<{ ok: true } | { o
   const { data: row } = await admin.from("bureau_consultations").select("id, document, cep, items, status, provider_id, reused_from").eq("id", id).maybeSingle();
   // Answered from a saved result (database reuse): nothing to ask the provider.
   if (row?.reused_from && row.status === "concluido") return { ok: true };
-  if (!row || row.status !== "processando" || row.provider_id) return { ok: false, code: "not_pending" };
+  if (!row) return { ok: false, code: "not_pending" };
+  if (row.status !== "processando" || row.provider_id) return { ok: true };
+  const callRpc = admin.rpc as unknown as (this: typeof admin, name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code: string } | null }>;
+  let claim: { data: unknown; error: { code: string } | null };
+  try {
+    claim = await callRpc.call(admin, "claim_bureau_consultation_submission", { p_id: id });
+  } catch {
+    return { ok: false, code: "claim_failed" };
+  }
+  if (claim.error) {
+    logger.error({ code: claim.error.code, consultation: id }, "bureau provider request claim failed");
+    return { ok: false, code: "claim_failed" };
+  }
+  if (claim.data !== true) return { ok: true };
+  const failSubmittedRequest = async (code: string) => {
+    try {
+      const { error } = await admin.rpc("finish_consultation", {
+        p_id: id, p_status: "erro", p_results: null, p_provider_cost_cents: 0, p_failed_items: [], p_error_code: code,
+      });
+      if (error) logger.error({ code: error.code, consultation: id }, "bureau submission failure deferred to cron recovery");
+    } catch {
+      logger.error({ consultation: id }, "bureau submission failure deferred to cron recovery");
+    }
+    return { ok: false as const, code };
+  };
   try {
     const created = await createBureauConsultation({ documento: row.document, itens: row.items, cep: row.cep });
     const { error } = await admin.rpc("attach_consultation_provider", { p_id: id, p_provider_id: created.id, p_sandbox: created.sandbox });
-    // Without the provider id the cron fails the consultation (and refunds) after two minutes.
-    if (error) logger.error({ code: error.code, consultation: id }, "bureau provider id not attached");
+    if (error) {
+      logger.error({ code: error.code, consultation: id }, "bureau provider id not attached");
+      return await failSubmittedRequest("provider_attach_failed");
+    }
     return { ok: true };
   } catch (caught) {
     const code = caught instanceof BureauError ? caught.code : "unknown";
     logger.warn({ consultation: id, code }, "bureau consultation request failed");
-    await admin.rpc("finish_consultation", { p_id: id, p_status: "erro", p_results: null, p_provider_cost_cents: 0, p_failed_items: [], p_error_code: code });
-    return { ok: false, code };
+    return await failSubmittedRequest(code);
   }
 }
 
@@ -63,7 +88,10 @@ export async function refreshConsultation(admin: SupabaseClient, row: PendingCon
     await admin.rpc("finish_consultation", { p_id: row.id, p_status: "erro", p_results: null, p_provider_cost_cents: 0, p_failed_items: [], p_error_code: code });
     return "erro";
   };
-  if (!row.provider_id) return ageMs(row.created_at) > 120_000 ? fail("sem_resposta") : "processando";
+  if (!row.provider_id) {
+    const submissionStartedAt = row.provider_request_started_at ?? row.created_at;
+    return ageMs(submissionStartedAt) > 120_000 ? fail("sem_resposta") : "processando";
+  }
   let result;
   try {
     result = await getBureauConsultation(row.provider_id);

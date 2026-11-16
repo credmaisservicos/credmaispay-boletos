@@ -78,6 +78,8 @@ export function SettingsFormsGuard({ children, owner }: { children: ReactNode; o
   const pathname = usePathname();
   useEffect(() => {
     let submitting = false;
+    let restoringHistory = false;
+    let previousUrl = location.href;
     const navigation = (window as Window & { navigation?: EventTarget }).navigation;
     const dirtyForms = () => [...document.querySelectorAll<HTMLFormElement>('form[data-settings-dirty="true"]')];
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -111,15 +113,27 @@ export function SettingsFormsGuard({ children, owner }: { children: ReactNode; o
       if (submitting || event.defaultPrevented || !event.cancelable || traversal.navigationType !== "traverse" || traversal.hashChange || !dirtyForms().length) return;
       if (!window.confirm("Sair sem salvar? As alterações deste formulário serão perdidas.")) event.preventDefault();
     };
+    const onPopState = () => {
+      const currentUrl = new URL(location.href);
+      const lastUrl = new URL(previousUrl);
+      previousUrl = currentUrl.href;
+      if (restoringHistory) { restoringHistory = false; return; }
+      if (lastUrl.pathname === currentUrl.pathname && lastUrl.search === currentUrl.search) return;
+      if (submitting || !dirtyForms().length || window.confirm("Sair sem salvar? As alterações deste formulário serão perdidas.")) return;
+      restoringHistory = true;
+      window.history.go(1);
+    };
     window.addEventListener("beforeunload", beforeUnload);
-    // Older browsers retain link/close warnings; traversal protection needs cancelable Navigation API events.
-    navigation?.addEventListener("navigate", onNavigate);
+    // Use cancelable navigate events where available and popstate as the older-browser fallback.
+    if (navigation) navigation.addEventListener("navigate", onNavigate);
+    else window.addEventListener("popstate", onPopState);
     document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit, true);
     document.addEventListener("input", onInput);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
-      navigation?.removeEventListener("navigate", onNavigate);
+      if (navigation) navigation.removeEventListener("navigate", onNavigate);
+      else window.removeEventListener("popstate", onPopState);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit, true);
       document.removeEventListener("input", onInput);

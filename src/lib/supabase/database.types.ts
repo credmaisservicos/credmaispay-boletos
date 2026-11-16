@@ -6970,6 +6970,53 @@ export type Database = {
         }
         Returns: undefined
       }
+      attach_reserved_asaas_boleto: {
+        Args: {
+          p_amount: number
+          p_charge: string
+          p_copy: string
+          p_expiry: string
+          p_id: string
+          p_line: string
+          p_reservation_id: string
+          p_url: string
+        }
+        Returns: undefined
+      }
+      attach_reserved_installment_pix: {
+        Args: {
+          p_amount_cents: number
+          p_charge_id: string
+          p_copy_paste: string
+          p_expires_at: string
+          p_installment_id: string
+          p_reservation_id: string
+        }
+        Returns: Json
+      }
+      attach_reserved_installment_bundle_charge: {
+        Args: {
+          p_amount_cents: number
+          p_charge_id: string
+          p_copy_paste: string
+          p_expires_at: string
+          p_numbers: number[]
+          p_reservation_id: string
+          p_sale_id: string
+        }
+        Returns: undefined
+      }
+      attach_reserved_sale_payoff_charge: {
+        Args: {
+          p_amount_cents: number
+          p_charge_id: string
+          p_copy_paste: string
+          p_expires_at: string
+          p_reservation_id: string
+          p_sale_id: string
+        }
+        Returns: undefined
+      }
       attach_consultation_provider: {
         Args: { p_id: string; p_provider_id: string; p_sandbox: boolean }
         Returns: undefined
@@ -8913,6 +8960,10 @@ export type Database = {
         Args: { p_charge_id: string; p_sale_id: string }
         Returns: undefined
       }
+      release_sale_payment_creation: {
+        Args: { p_reservation_id: string }
+        Returns: undefined
+      }
       release_store_signup_document_upload: {
         Args: { p_upload_id: string }
         Returns: undefined
@@ -8967,6 +9018,22 @@ export type Database = {
       reserve_marketing_material_replacement: {
         Args: { p_id: string; p_path: string }
         Returns: undefined
+      }
+      reserve_installment_boleto: {
+        Args: { p_installment_id: string }
+        Returns: Json
+      }
+      reserve_installment_bundle: {
+        Args: { p_numbers: number[]; p_sale_id: string }
+        Returns: Json
+      }
+      reserve_installment_pix: {
+        Args: { p_installment_id: string }
+        Returns: Json
+      }
+      reserve_sale_payoff: {
+        Args: { p_amount_cents: number; p_sale_id: string }
+        Returns: Json
       }
       reserve_store_fee_charge: {
         Args: {
@@ -9385,14 +9452,49 @@ export type Database = {
       start_operator_consultation: {
         Args: { p_application_id: string; p_fresh?: boolean; p_items: string[] }
         Returns: string
+      } | {
+        Args: { p_application_id: string; p_fresh?: boolean; p_items: string[]; p_request_nonce: string }
+        Returns: string
       }
       start_store_consultation: {
         Args: {
-          p_cep: string
+          p_cep: string | null
           p_consent: boolean
           p_document: string
           p_fresh?: boolean
           p_items: string[]
+        }
+        Returns: string
+      } | {
+        Args: {
+          p_cep: string | null
+          p_consent: boolean
+          p_document: string
+          p_fresh?: boolean
+          p_items: string[]
+          p_request_nonce: string
+        }
+        Returns: string
+      }
+      start_operator_free_consultation: {
+        Args: {
+          p_cep: string | null
+          p_consent: boolean
+          p_document: string
+          p_fresh?: boolean
+          p_items: string[]
+          p_purpose: string
+        }
+        Returns: string
+      } | {
+        Args: {
+          p_cep: string | null
+          p_consent: boolean
+          p_document: string
+          p_fresh?: boolean
+          p_items: string[]
+          p_purpose: string
+          p_request_nonce: string
         }
         Returns: string
       }

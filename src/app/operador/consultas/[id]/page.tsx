@@ -16,6 +16,15 @@ export default async function OperatorBureauResultPage({ params, searchParams }:
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperator();
   const query = await searchParams;
+  const audit = client.rpc as unknown as (this: typeof client, name: string, args: Record<string, unknown>) => PromiseLike<{ error: { code: string } | null }>;
+  let auditError: { code: string } | null;
+  try {
+    ({ error: auditError } = await audit.call(client, "audit_bureau_consultation_access", { p_consultation_id: id }));
+  } catch {
+    throw new Error("Não foi possível registrar o acesso ao resultado do bureau.");
+  }
+  if (auditError?.code === "P0002" || auditError?.code === "42501") notFound();
+  if (auditError) throw new Error("Não foi possível registrar o acesso ao resultado do bureau.");
   const [{ data: row }, { data: names }] = await Promise.all([
     client.from("bureau_consultations").select("id, source, application_id, document, document_type, items, status, provider_cost_cents, purpose, results, error_code, provider_id, cached_at, reused_from, created_at").eq("id", id).maybeSingle(),
     client.from("bureau_items").select("code, name"),

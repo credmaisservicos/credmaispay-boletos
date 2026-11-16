@@ -14,7 +14,7 @@ import { parseMoneyCents } from "@/lib/ui/money";
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const items = (formData: FormData) => formData.getAll("items").filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
 /** Database error messages raised on purpose (start_*_consultation) become the page error codes. */
-const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "finalidade_obrigatoria", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido", "orcamento_excedido"];
+const KNOWN = ["saldo_insuficiente", "consulta_desligada", "consentimento_obrigatorio", "finalidade_obrigatoria", "finalidade_invalida", "nonce_reutilizada", "request_nonce_obrigatorio", "request_nonce_indisponivel", "documento_invalido", "itens_invalidos", "cep_obrigatorio", "cep_invalido", "orcamento_excedido"];
 const errorCode = (message: string | undefined) => KNOWN.find((code) => message?.includes(code)) ?? "falha";
 
 async function storeContext() {
@@ -35,8 +35,11 @@ export async function runStoreConsultation(formData: FormData) {
   const context = await storeContext();
   if (!storeCan(context.membership, "vender") || !storeCan(context.membership, "consultas")) redirect("/loja?permissao=1");
   if (!bureauConfigured()) redirect("/loja/consultas?erro=indisponivel");
+  const requestNonce = z.uuid().safeParse(field(formData, "request_nonce"));
+  if (!requestNonce.success) redirect("/loja/consultas?erro=request_nonce_obrigatorio");
   const { data: id, error } = await context.client.rpc("start_store_consultation", {
-    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null, p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
+    p_request_nonce: requestNonce.data, p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null,
+    p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
   });
   if (error || typeof id !== "string") redirect(`/loja/consultas?erro=${errorCode(error?.message)}`);
   const sent = await submitConsultation(id);
@@ -72,7 +75,10 @@ export async function pullOperatorConsultation(formData: FormData) {
   const sep = back.includes("?") ? "&" : "?";
   if (!applicationId.success) redirect("/operador/fila");
   if (!bureauConfigured()) redirect(`${back}${sep}bureau=indisponivel#bureau`);
-  const { data: id, error } = await context.client.rpc("start_operator_consultation", { p_application_id: applicationId.data, p_items: items(formData), p_fresh: formData.get("fresh") === "on" });
+  const args = { p_application_id: applicationId.data, p_items: items(formData), p_fresh: formData.get("fresh") === "on" };
+  const requestNonce = z.uuid().safeParse(field(formData, "request_nonce"));
+  if (!requestNonce.success) redirect(`${back}${sep}request_nonce_obrigatorio#bureau`);
+  const { data: id, error } = await context.client.rpc("start_operator_consultation", { p_request_nonce: requestNonce.data, ...args });
   if (error || typeof id !== "string") redirect(`${back}${sep}bureau=${errorCode(error?.message)}#bureau`);
   const sent = await submitConsultation(id);
   revalidatePath(back.split("?")[0]);
@@ -83,8 +89,10 @@ export async function pullOperatorConsultation(formData: FormData) {
 export async function runOperatorFreeConsultation(formData: FormData) {
   const context = await operatorContext("credit");
   if (!bureauConfigured()) redirect("/operador/consultas?erro=indisponivel");
+  const requestNonce = z.uuid().safeParse(field(formData, "request_nonce"));
+  if (!requestNonce.success) redirect("/operador/consultas?erro=request_nonce_obrigatorio");
   const { data: id, error } = await context.client.rpc("start_operator_free_consultation", {
-    p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null,
+    p_request_nonce: requestNonce.data, p_document: field(formData, "document"), p_items: items(formData), p_cep: field(formData, "cep") || null,
     p_purpose: field(formData, "purpose"), p_consent: formData.get("consent") === "on", p_fresh: formData.get("fresh") === "on",
   });
   if (error || typeof id !== "string") redirect(`/operador/consultas?erro=${errorCode(error?.message)}`);

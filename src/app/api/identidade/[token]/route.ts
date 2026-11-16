@@ -36,7 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const id = claimed.id;
   const release = (status: number, code: string) => admin.rpc("release_identity_capture", { p_id: id }).then(() => reply(status, code));
   const fail = async (reason: string, status: number, code: string) => {
-    await admin.rpc("finish_identity_capture", { p_id: id, p_status: "inconclusive", p_result: { reason }, p_provider_ref: "vision-local" });
+    const { error } = await admin.rpc("finish_identity_capture", { p_id: id, p_status: "inconclusive", p_result: { reason }, p_provider_ref: "vision-local" });
+    if (error) return release(503, "unavailable");
     return reply(status, code);
   };
 
@@ -68,6 +69,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const { error } = await admin.rpc("finish_identity_capture", {
     p_id: id, p_status: overall, p_result: { match, quality, antispoof, engine, ms, frames: blobs.length }, p_provider_ref: engine,
   });
-  if (error) return reply(500, "unavailable");
+  if (error) {
+    logger.warn({ check: id, code: error.code }, "identity capture finalization failed");
+    return release(503, "unavailable");
+  }
   return NextResponse.json({ ok: true }, { headers: noStore });
 }

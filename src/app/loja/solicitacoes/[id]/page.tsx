@@ -32,6 +32,7 @@ import { AdvanceCard } from "@/components/store/advance-card";
 import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PrecheckRunner } from "@/components/store/precheck-runner";
 import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
+import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { IdentityLinkForm } from "@/components/identity-link-form";
 import type { SaleCancellationPreview } from "@/components/cancel-form";
 import { storeCan } from "@/lib/store/permissions";
@@ -174,7 +175,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const canSensitive = canSell && storeCan(membership, "vendas_sensiveis");
   // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
   const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "vender")
-    && Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
+    && aiReviewConfigured();
   const precheckPending = precheckOpen ? activeDocuments.filter((document) => !precheckOf.has(document.id)).map((document) => document.id) : [];
   const precheckRetry = precheckOpen ? activeDocuments.filter((document) => {
     const row = precheckOf.get(document.id);

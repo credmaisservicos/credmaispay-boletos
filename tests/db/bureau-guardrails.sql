@@ -1,0 +1,121 @@
+-- requires: case-followup.sql
+-- The SQL runner applies all migrations first, then runs this synthetic fixture in a rolled-back transaction.
+select set_config('qa.bg.item', 'cpf_receita', true);
+select set_config('qa.bg.store_nonce', gen_random_uuid()::text, true);
+select set_config('qa.bg.app_nonce', gen_random_uuid()::text, true);
+select set_config('qa.bg.free_nonce', gen_random_uuid()::text, true);
+select set_config('qa.bg.bad_nonce', gen_random_uuid()::text, true);
+select set_config('qa.bg.consultation', '', true);
+select set_config('qa.bg.foreign_store', gen_random_uuid()::text, true);
+select set_config('qa.bg.foreign_user', gen_random_uuid()::text, true);
+
+insert into auth.users(id, email) values (current_setting('qa.bg.foreign_user')::uuid, 'bureau-guardrails-foreign@example.invalid');
+insert into public.stores(id, name, slug) values (current_setting('qa.bg.foreign_store')::uuid, 'Bureau guardrails foreign QA', 'bg-' || current_setting('qa.bg.foreign_store'));
+insert into public.user_memberships(user_id, store_id, role) values (current_setting('qa.bg.foreign_user')::uuid, current_setting('qa.bg.foreign_store')::uuid, 'store_admin');
+insert into public.store_credit_balances(store_id, balance_cents) values (current_setting('qa.case.store')::uuid, 50000)
+on conflict (store_id) do update set balance_cents = 50000;
+update public.customers set cpf = '52998224725' where id = current_setting('qa.case.customer')::uuid;
+
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.case.owner'),'aal','aal2')::text, true);
+select set_config('request.headers', jsonb_build_object('x-active-store',current_setting('qa.case.store'))::text, true);
+set local role authenticated;
+do $$
+declare first_id uuid; again_id uuid; mismatch_denied boolean := false; item_code text := current_setting('qa.bg.item'); nonce uuid := current_setting('qa.bg.store_nonce')::uuid;
+begin
+  first_id := public.start_store_consultation(p_document => '52998224725', p_items => array[item_code], p_cep => null, p_consent => true, p_fresh => true, p_request_nonce => nonce);
+  again_id := public.start_store_consultation(p_document => '52998224725', p_items => array[item_code], p_cep => null, p_consent => true, p_fresh => true, p_request_nonce => nonce);
+  if first_id <> again_id then raise exception 'store retry changed consultation id'; end if;
+  if (select count(*) from public.bureau_consultations where id = first_id) <> 1 then raise exception 'store retry made another consultation'; end if;
+  if (select count(*) from public.store_credit_ledger where kind = 'consulta' and consultation_id = first_id) <> 1 then raise exception 'store retry duplicated debit'; end if;
+  begin
+    perform public.start_store_consultation(p_document => '52998224725', p_items => array[item_code,'cenprot'], p_cep => null, p_consent => true, p_fresh => true, p_request_nonce => nonce);
+  exception when invalid_parameter_value then mismatch_denied := sqlerrm = 'nonce_reutilizada';
+  end;
+  if not mismatch_denied then raise exception 'store nonce accepted different arguments'; end if;
+  perform set_config('qa.bg.consultation', first_id::text, true);
+end $$;
+reset role;
+
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.case.analyst'),'aal','aal2')::text, true);
+select set_config('request.headers', '{}', true);
+set local role authenticated;
+do $$
+declare first_id uuid; again_id uuid; mismatch_denied boolean := false; legacy_denied boolean := false; nonce uuid := current_setting('qa.bg.app_nonce')::uuid; app_id uuid := current_setting('qa.case.app')::uuid;
+begin
+  begin
+    perform public.start_operator_consultation(app_id,array[current_setting('qa.bg.item')],true);
+  exception when insufficient_privilege then legacy_denied := true;
+  end;
+  if not legacy_denied then raise exception 'legacy operator consultation RPC bypassed the nonce'; end if;
+  first_id := public.start_operator_consultation(p_application_id => app_id, p_items => array[current_setting('qa.bg.item')], p_fresh => true, p_request_nonce => nonce);
+  again_id := public.start_operator_consultation(p_application_id => app_id, p_items => array[current_setting('qa.bg.item')], p_fresh => true, p_request_nonce => nonce);
+  if first_id <> again_id then raise exception 'application retry changed consultation id'; end if;
+  if (select count(*) from public.bureau_consultations where id = first_id) <> 1 then raise exception 'application retry made another consultation'; end if;
+  begin
+    perform public.start_operator_consultation(p_application_id => app_id, p_items => array['cenprot'], p_fresh => true, p_request_nonce => nonce);
+  exception when invalid_parameter_value then mismatch_denied := sqlerrm = 'nonce_reutilizada';
+  end;
+  if not mismatch_denied then raise exception 'application nonce accepted different arguments'; end if;
+end $$;
+reset role;
+
+set local role authenticated;
+do $$
+declare first_id uuid; again_id uuid; mismatch_denied boolean := false; purpose text := 'Análise de crédito de cliente'; nonce uuid := current_setting('qa.bg.free_nonce')::uuid;
+begin
+  first_id := public.start_operator_free_consultation(p_document => '52998224725', p_items => array[current_setting('qa.bg.item')], p_cep => null, p_purpose => purpose, p_consent => true, p_fresh => true, p_request_nonce => nonce);
+  again_id := public.start_operator_free_consultation(p_document => '52998224725', p_items => array[current_setting('qa.bg.item')], p_cep => null, p_purpose => purpose, p_consent => true, p_fresh => true, p_request_nonce => nonce);
+  if first_id <> again_id then raise exception 'free retry changed consultation id'; end if;
+  if (select count(*) from public.bureau_consultations where id = first_id) <> 1 then raise exception 'free retry made another consultation'; end if;
+  begin
+    perform public.start_operator_free_consultation(p_document => '52998224725', p_items => array[current_setting('qa.bg.item')], p_cep => null, p_purpose => 'Arbitrary purpose', p_consent => true, p_fresh => true, p_request_nonce => current_setting('qa.bg.bad_nonce')::uuid);
+    raise exception 'arbitrary purpose accepted by idempotent RPC';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'finalidade_invalida' then raise; end if;
+  end;
+  begin
+    perform public.start_operator_free_consultation(p_request_nonce => nonce, p_document => '52998224725', p_items => array[current_setting('qa.bg.item')], p_cep => null, p_purpose => 'Análise de cadastro de loja', p_consent => true, p_fresh => true);
+  exception when invalid_parameter_value then mismatch_denied := sqlerrm = 'nonce_reutilizada';
+  end;
+  if not mismatch_denied then raise exception 'free nonce accepted different arguments'; end if;
+  if (select count(*) from public.bureau_consultations where id = first_id) <> 1 then raise exception 'failed purpose validation left a consultation'; end if;
+end $$;
+reset role;
+
+do $$ declare denied boolean := false; begin
+  begin
+    insert into public.bureau_consultations (requested_by, source, document_type, document, items, item_prices, consent_at, purpose)
+    values (current_setting('qa.case.analyst')::uuid, 'operator', 'cpf', '52998224725', array[current_setting('qa.bg.item')], '{"cpf_receita":{"provider":30,"store":45}}'::jsonb, now(), 'Arbitrary purpose');
+  exception when check_violation then denied := true;
+  end;
+  if not denied then raise exception 'bureau purpose constraint accepted an arbitrary value'; end if;
+end $$;
+
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.case.analyst'),'aal','aal2')::text, true);
+set local role authenticated;
+do $$ declare consultation_id uuid := current_setting('qa.bg.consultation')::uuid; begin
+  perform public.audit_bureau_consultation_access(consultation_id);
+  if not exists (select 1 from public.audit_events where actor_id = auth.uid() and event_type = 'bureau.result_accessed' and details->>'consultation_id' = consultation_id::text) then raise exception 'bureau result access was not audited'; end if;
+end $$;
+reset role;
+
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.bg.foreign_user'),'aal','aal2')::text, true);
+select set_config('request.headers', jsonb_build_object('x-active-store',current_setting('qa.bg.foreign_store'))::text, true);
+set local role authenticated;
+do $$ declare denied boolean := false; begin
+  begin perform public.audit_bureau_consultation_access(current_setting('qa.bg.consultation')::uuid); exception when insufficient_privilege then denied := true; end;
+  if not denied then raise exception 'foreign store audited/read another store bureau result'; end if;
+end $$;
+reset role;
+
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+do $$
+declare consultation_id uuid := current_setting('qa.bg.consultation')::uuid; first_claim boolean; second_claim boolean;
+begin
+  first_claim := public.claim_bureau_consultation_submission(consultation_id);
+  second_claim := public.claim_bureau_consultation_submission(consultation_id);
+  if not first_claim or second_claim then raise exception 'provider submission was not claimed at most once'; end if;
+end $$;
+reset role;
+select 'QA_BUREAU_GUARDRAILS: nonce idempotency, closed purpose list, audited access, RLS and provider claim passed';

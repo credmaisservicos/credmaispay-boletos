@@ -12,10 +12,10 @@ const verdict = (overall, extra = {}) => ({
   value: { overall, match: { state: overall === "verified" ? "compatible" : "inconclusive", cosine: 0.5 }, quality: { state: "ok", usable_frames: 3, document: { state: "ok", reasons: [] }, frames: [] }, antispoof: { state: "no_signal", scores: [0.9], note: "x" }, engine: "yunet/sface/minifasnet", ms: 5, ...extra },
 });
 
-function setup({ claim, compare = verdict("verified"), auditError = null, download = new Uint8Array([1, 2, 3]) } = {}) {
+function setup({ claim, compare = verdict("verified"), auditError = null, finishError = null, download = new Uint8Array([1, 2, 3]) } = {}) {
   const calls = [];
   const admin = {
-    rpc: async (name, args) => { calls.push({ rpc: name, args }); return name === "claim_identity_capture" ? { data: claim ?? { id: "chk", application_id: "app", store_id: "st", document_id: "doc", document_path: "st/app/rg.jpg" }, error: null } : { data: null, error: null }; },
+    rpc: async (name, args) => { calls.push({ rpc: name, args }); return name === "claim_identity_capture" ? { data: claim ?? { id: "chk", application_id: "app", store_id: "st", document_id: "doc", document_path: "st/app/rg.jpg" }, error: null } : { data: null, error: name === "finish_identity_capture" ? finishError : null }; },
     from: (table) => ({ insert: async (row) => { calls.push({ insert: table, row }); return { error: auditError }; } }),
     storage: { from: () => ({ download: async (path) => { calls.push({ download: path }); return { data: download && { arrayBuffer: async () => download.buffer }, error: null }; } }) },
   };
@@ -37,6 +37,13 @@ function setup({ claim, compare = verdict("verified"), auditError = null, downlo
 const frame = (bytes = JPEG) => ["frame", new File([bytes], "f.jpg", { type: "image/jpeg" })];
 const good = [["consent", "yes"], frame(), frame(), frame()];
 const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.download && "download") ?? (c.compare && "compare"));
+
+test("failed finalization releases the capture for retry", async () => {
+  const s = setup({ finishError: { code: "XX000" } });
+  const response = await s.post(good);
+  assert.equal(response.status, 503);
+  assert.deepEqual(names(s.calls).slice(-2), ["finish_identity_capture", "release_identity_capture"]);
+});
 
 test("token malformado não toca no banco", async () => {
   const s = setup();

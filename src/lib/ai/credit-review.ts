@@ -3,14 +3,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { z } from "zod";
 
-// Model for the credit opinion; the provider follows the name ("gpt-..." = OpenAI, otherwise Anthropic).
+// Model and provider are selected by deployment configuration and never by request data.
 export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() || "claude-opus-5-5";
-// Second model tried when the first errors or gives no usable opinion (e.g. OpenAI first, Anthropic as fallback).
-export const AI_REVIEW_FALLBACK_MODEL = process.env.AI_REVIEW_FALLBACK_MODEL?.trim() || null;
-/** Accepts only plain model ids of the two supported providers (used by the authenticated cron override). */
-export const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
+const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
 const isOpenAi = (model: string) => model.startsWith("gpt-");
 const hasKey = (model: string) => Boolean(isOpenAi(model) ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY);
+export const aiReviewConfigured = () => isReviewModel(AI_REVIEW_MODEL) && hasKey(AI_REVIEW_MODEL);
 
 const Opinion = z.object({
   recommendation: z.enum(["approve", "reject", "request_info"]),
@@ -74,52 +72,24 @@ function readOpinion(text: string): AiOpinion | null {
   }
 }
 
-/** Configured models to try, in order: PDFs go to the Anthropic models only (OpenAI reads only their text). */
-function reviewModels(model: string, hasPdf: boolean) {
-  const configured = [model, AI_REVIEW_FALLBACK_MODEL].filter((item, index, all): item is string => Boolean(item) && all.indexOf(item) === index && hasKey(item as string));
-  const anthropic = configured.filter((item) => !isOpenAi(item));
-  return hasPdf && anthropic.length ? anthropic : configured;
-}
-
 type JsonCall = { system: string; schema: Record<string, unknown>; name: string; maxTokens: number; effort: "low" | "medium" };
 type JsonAnswer = { text: string | null; model: string; inputTokens: number; outputTokens: number };
 
-/**
- * Tries each model until one gives a usable answer (parse returns non-null). value is null when no model could
- * answer; when every attempt failed with an error (network, provider outage) the last error is thrown.
- */
-async function askModels<T>(models: string[], call: JsonCall, facts: string, documents: ReviewDocument[], parse: (text: string) => T | null) {
-  let value: T | null = null, used = models[0] ?? AI_REVIEW_MODEL, inputTokens = 0, outputTokens = 0, answered = false, error: unknown = null;
-  for (const current of models) {
-    let answer: JsonAnswer;
-    try {
-      answer = isOpenAi(current) ? await openAiJson(current, call, facts, documents) : await anthropicJson(current, call, facts, documents);
-      answered = true;
-    } catch (caught) {
-      error = caught;
-      continue;
-    }
-    used = answer.model;
-    inputTokens += answer.inputTokens;
-    outputTokens += answer.outputTokens;
-    value = answer.text === null ? null : parse(answer.text);
-    if (value) break;
-  }
-  if (!answered && error) throw error;
-  return { value, model: used, inputTokens, outputTokens };
+/** One configured provider only: provider errors are retried by the worker, never rerouted to another model. */
+async function askModel<T>(call: JsonCall, facts: string, documents: ReviewDocument[], parse: (text: string) => T | null) {
+  if (!aiReviewConfigured()) return { value: null, model: AI_REVIEW_MODEL, inputTokens: 0, outputTokens: 0 };
+  const answer: JsonAnswer = isOpenAi(AI_REVIEW_MODEL)
+    ? await openAiJson(AI_REVIEW_MODEL, call, facts, documents)
+    : await anthropicJson(AI_REVIEW_MODEL, call, facts, documents);
+  return { value: answer.text === null ? null : parse(answer.text), model: answer.model, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens };
 }
 
 /**
- * One opinion per application: the chosen model, then the fallback model when the first errors or gives no usable
- * opinion. opinion is null when no model could answer; when every attempt failed with an error (network, provider
- * outage) the last error is thrown, so the worker records nothing and retries on the next run.
+ * One opinion per application using the configured model. Provider errors throw so the worker retries on its next run.
  */
-export async function aiCreditOpinion(input: unknown, identity: unknown, documents: ReviewDocument[], skipped: string[], model = AI_REVIEW_MODEL): Promise<OpinionResult> {
+export async function aiCreditOpinion(input: unknown, identity: unknown, documents: ReviewDocument[], skipped: string[]): Promise<OpinionResult> {
   const facts = JSON.stringify({ proposal: input, identity, documents_not_read: skipped });
-  // OpenAI receives only the text of PDFs (no page images), so it cannot spot a tampered PDF: applications with a
-  // PDF go to the Anthropic model only (if it is down, the worker retries later instead of approving unseen pages).
-  const models = reviewModels(model, documents.some((document) => document.mime === "application/pdf"));
-  const result = await askModels(models, { system: SYSTEM, schema: SCHEMA, name: "credit_opinion", maxTokens: 16000, effort: "medium" }, facts, documents, readOpinion);
+  const result = await askModel({ system: SYSTEM, schema: SCHEMA, name: "credit_opinion", maxTokens: 16000, effort: "medium" }, facts, documents, readOpinion);
   return { opinion: result.value, model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
 }
 
@@ -166,8 +136,7 @@ function readPrecheck(text: string) {
 /** One cheap call per document (low effort, short answer), with the same models and provider rules as the opinion. */
 export async function aiDocumentPrecheck(document: ReviewDocument & { statementMonth: string | null }, identity: unknown, today: string) {
   const facts = JSON.stringify({ declared_type: document.type, statement_month: document.statementMonth, today, identity });
-  const models = reviewModels(AI_REVIEW_MODEL, document.mime === "application/pdf");
-  return askModels(models, { system: PRECHECK_SYSTEM, schema: PRECHECK_SCHEMA, name: "document_precheck", maxTokens: 2000, effort: "low" }, facts, [document], readPrecheck);
+  return askModel({ system: PRECHECK_SYSTEM, schema: PRECHECK_SCHEMA, name: "document_precheck", maxTokens: 2000, effort: "low" }, facts, [document], readPrecheck);
 }
 
 const STATEMENT_MAX_LINES = 200;
@@ -231,15 +200,13 @@ function readStatement(text: string): AiStatement | null {
 /** Structured transcription of one bank statement (same models, providers and rules as the other document reads). */
 export async function aiStatementExtraction(document: ReviewDocument, statementMonth: string | null) {
   const facts = JSON.stringify({ declared_type: "bank_statement", statement_month: statementMonth });
-  const models = reviewModels(AI_REVIEW_MODEL, document.mime === "application/pdf");
-  return askModels(models, { system: STATEMENT_SYSTEM, schema: STATEMENT_SCHEMA, name: "statement_lines", maxTokens: 16000, effort: "low" }, facts, [document], readStatement);
+  return askModel({ system: STATEMENT_SYSTEM, schema: STATEMENT_SCHEMA, name: "statement_lines", maxTokens: 16000, effort: "low" }, facts, [document], readStatement);
 }
 
 /** Same transcription from the native text of a PDF (no images): cheaper, works with either provider and gives the exact page. */
 export async function aiStatementFromText(pages: string[], statementMonth: string | null) {
   const facts = JSON.stringify({ declared_type: "bank_statement", statement_month: statementMonth, pages });
-  const models = reviewModels(AI_REVIEW_MODEL, false);
-  return askModels(models, { system: STATEMENT_SYSTEM, schema: STATEMENT_SCHEMA, name: "statement_lines", maxTokens: 16000, effort: "low" }, facts, [], readStatement);
+  return askModel({ system: STATEMENT_SYSTEM, schema: STATEMENT_SCHEMA, name: "statement_lines", maxTokens: 16000, effort: "low" }, facts, [], readStatement);
 }
 
 async function anthropicJson(model: string, call: JsonCall, facts: string, documents: ReviewDocument[]): Promise<JsonAnswer> {

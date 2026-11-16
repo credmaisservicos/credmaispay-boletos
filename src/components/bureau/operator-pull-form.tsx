@@ -6,7 +6,7 @@ import { pullOperatorConsultation } from "@/app/actions/bureau";
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Item choice for the analysis pull, with the estimated provider cost (saved results are free) in the confirmation. */
-export function OperatorPullForm({ applicationId, back, items, defaults, savedSets = [] }: { applicationId: string; back: "analise" | "detalhe"; items: { code: string; name: string; price_cents: number }[]; defaults: string[]; savedSets?: string[][] }) {
+export function OperatorPullForm({ applicationId, back, requestNonce, items, defaults, savedSets = [] }: { applicationId: string; back: "analise" | "detalhe"; requestNonce: string; items: { code: string; name: string; price_cents: number }[]; defaults: string[]; savedSets?: string[][] }) {
   const [chosen, setChosen] = useState(defaults.filter((code) => items.some((item) => item.code === code)));
   const [fresh, setFresh] = useState(false);
   const freeItems = savedSets.flat();
@@ -16,6 +16,7 @@ export function OperatorPullForm({ applicationId, back, items, defaults, savedSe
   return <form action={pullOperatorConsultation} className="grid gap-2">
     <input type="hidden" name="application_id" value={applicationId} />
     <input type="hidden" name="back" value={back} />
+    <input type="hidden" name="request_nonce" value={requestNonce} />
     <div className="grid gap-1 sm:grid-cols-2">{items.map((item) => <label key={item.code} className="cancel-confirm">
       <input type="checkbox" name="items" value={item.code} checked={chosen.includes(item.code)}
         onChange={(event) => setChosen((current) => event.target.checked ? [...current, item.code] : current.filter((code) => code !== item.code))} />

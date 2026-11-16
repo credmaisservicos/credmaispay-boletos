@@ -54,13 +54,13 @@ reset role;
 -- Budget: R$ 10 per proposal across concurrent or repeated pulls; the same pull in flight is not paid twice.
 select set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', current_setting('qa.case.analyst'), 'aal', 'aal2')::text, true);
 set local role authenticated;
-do $$ declare a uuid; b uuid; c uuid; spend jsonb; begin
-  a := public.start_operator_consultation(current_setting('qa.cap.app')::uuid, array['qa_a'], true);
-  if public.start_operator_consultation(current_setting('qa.cap.app')::uuid, array['qa_a'], true) <> a then raise exception 'repeat pull started a second charge'; end if;
-  b := public.start_operator_consultation(current_setting('qa.cap.app')::uuid, array['qa_b'], true);
+do $$ declare a uuid; b uuid; c uuid; nonce_a uuid := gen_random_uuid(); spend jsonb; begin
+  a := public.start_operator_consultation(nonce_a,current_setting('qa.cap.app')::uuid,array['qa_a'],true);
+  if public.start_operator_consultation(nonce_a,current_setting('qa.cap.app')::uuid,array['qa_a'],true) <> a then raise exception 'repeat pull started a second charge'; end if;
+  b := public.start_operator_consultation(gen_random_uuid(),current_setting('qa.cap.app')::uuid,array['qa_b'],true);
   spend := public.application_external_spend(current_setting('qa.cap.app')::uuid);
   if (spend ->> 'reserved_cents')::bigint <> 900 or (spend ->> 'limit_cents')::bigint <> 1000 then raise exception 'reserved spend wrong: %', spend; end if;
-  begin c := public.start_operator_consultation(current_setting('qa.cap.app')::uuid, array['qa_c'], true); raise exception 'budget exceeded'; exception when invalid_parameter_value then
+  begin c := public.start_operator_consultation(gen_random_uuid(),current_setting('qa.cap.app')::uuid,array['qa_c'],true); raise exception 'budget exceeded'; exception when invalid_parameter_value then
     if sqlerrm <> 'orcamento_excedido' then raise; end if;
   end;
   if (select count(*) from public.bureau_consultations where application_id = current_setting('qa.cap.app')::uuid) <> 2 then raise exception 'refused pull left a record'; end if;

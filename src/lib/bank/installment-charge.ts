@@ -1,5 +1,5 @@
 import "server-only";
-import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
+import { cancelOpenCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -17,38 +17,82 @@ export type InstallmentPixResult = { ok: true; pix: InstallmentPix } | { ok: fal
  * service role. An active Pix is reused, so repeated taps do not create new charges.
  */
 async function chargeTarget(target: AgreementTarget & { id: string }, options: { description: string; reference: string; key: string; log: Record<string, unknown> }): Promise<InstallmentPixResult> {
-  const amountCents = Number(target.amount_cents);
+  let amountCents = Number(target.amount_cents);
+  let previousChargeId = target.charge_id;
   const admin = createSupabaseAdminClient();
   if (!admin) return { ok: false, reason: "not_configured" };
-  // Re-read under the debt lock: validity and the emitted amount can differ from the initial quote.
-  const { data: current, error: readError } = await admin.rpc("complete_installment_pix", { p_kind: options.reference, p_id: target.id });
-  if (readError) return { ok: false, reason: "failed" };
-  if (current?.unavailable) return { ok: false, reason: "not_found" };
-  if (current) return { ok: true, pix: current as InstallmentPix };
+  let reservationId: string | null = null;
+  if (options.reference === "installment") {
+    const { data: reserved, error } = await admin.rpc("reserve_installment_pix", { p_installment_id: target.id });
+    if (error) return { ok: false, reason: "failed" };
+    if (reserved?.unavailable) return { ok: false, reason: "not_found" };
+    if (reserved?.busy) return { ok: false, reason: "failed" };
+    if (reserved?.copyPaste) return { ok: true, pix: reserved as InstallmentPix };
+    if (typeof reserved?.reservation_id !== "string") return { ok: false, reason: "failed" };
+    reservationId = reserved.reservation_id;
+    amountCents = Number(reserved.amount_cents);
+    previousChargeId = typeof reserved.previous_charge_id === "string" ? reserved.previous_charge_id : null;
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+      await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+      return { ok: false, reason: "failed" };
+    }
+  } else {
+    // Re-read under the debt lock: validity and the emitted amount can differ from the initial quote.
+    const { data: current, error: readError } = await admin.rpc("complete_installment_pix", { p_kind: options.reference, p_id: target.id });
+    if (readError) return { ok: false, reason: "failed" };
+    if (current?.unavailable) return { ok: false, reason: "not_found" };
+    if (current) return { ok: true, pix: current as InstallmentPix };
+  }
   const config = getBankConfig();
-  if (!config) return { ok: false, reason: "not_configured" };
+  if (!config) {
+    if (reservationId) await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+    return { ok: false, reason: "not_configured" };
+  }
+  const releaseReservation = async () => {
+    if (reservationId) await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+  };
   // A new key per previous charge and amount: the same tap returns the same charge, a new day (late charges) a new one.
-  const previous = target.charge_id ? String(target.charge_id).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  const previous = previousChargeId ? String(previousChargeId).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  let createdChargeId: string | null = null;
+  let attachmentAttempted = false;
+  const cancelUnattached = async () => {
+    if (!createdChargeId) return;
+    try {
+      if (!(await cancelOpenCharge(config, createdChargeId))) logger.warn({ ...options.log }, "Unattached installment Pix was already paid or closed");
+    } catch (caught) {
+      logger.error({ ...options.log, code: caught instanceof Error ? caught.message : "unknown" }, "Could not cancel unattached installment Pix");
+    }
+  };
   try {
     const charge = await createPixCharge(config, {
-      amountCents, previousChargeId: target.charge_id ?? undefined,
+      amountCents, previousChargeId: previousChargeId ?? undefined,
       description: options.description,
       externalReference: `${options.reference}:${target.id}`,
       expiresInSeconds: 86_400,
       payer: { name: target.payer_name, email: target.payer_email ?? undefined, document: target.payer_cpf },
       idempotencyKey: `${options.key}-${target.id}-${amountCents}-${previous}`,
     });
-    if (!charge.id || !charge.copyPaste) return { ok: false, reason: "failed" };
-    const { data: attached, error } = await admin.rpc("complete_installment_pix", {
-      p_kind: options.reference, p_id: target.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
-    });
+    createdChargeId = charge.id;
+    if (!charge.id || !charge.copyPaste) { await cancelUnattached(); await releaseReservation(); return { ok: false, reason: "failed" }; }
+    const rpc = reservationId ? "attach_reserved_installment_pix" : "complete_installment_pix";
+    const args = reservationId
+      ? { p_installment_id: target.id, p_reservation_id: reservationId, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents }
+      : { p_kind: options.reference, p_id: target.id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents };
+    attachmentAttempted = true;
+    const { data: attached, error } = await admin.rpc(rpc, args);
     if (error) {
       logger.error({ code: error.code, ...options.log }, "Failed to attach installment charge");
+      if (error.code) { await cancelUnattached(); await releaseReservation(); }
       return { ok: false, reason: "failed" };
     }
-    if (!attached || attached.unavailable) return { ok: false, reason: "failed" };
+    if (!attached || attached.unavailable) {
+      await cancelUnattached();
+      await releaseReservation();
+      return { ok: false, reason: "failed" };
+    }
     return { ok: true, pix: attached as InstallmentPix };
   } catch (caught) {
+    if (!attachmentAttempted && createdChargeId) { await cancelUnattached(); await releaseReservation(); }
     logger.warn({ ...options.log, code: caught instanceof Error ? caught.message : "unknown" }, "Installment Pix creation failed");
     return { ok: false, reason: "failed" };
   }

@@ -2,7 +2,7 @@ import "server-only";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BrainCircuit, Building2, Mail, MessageCircle, Search } from "lucide-react";
-import { AI_REVIEW_FALLBACK_MODEL, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -20,9 +20,7 @@ export default async function IntegrationsSettingsPage() {
   await requireOperatorPermission("admin");
 
   const bank = getBankConfig();
-  const aiConfigured = [AI_REVIEW_MODEL, AI_REVIEW_FALLBACK_MODEL].some((model) =>
-    Boolean(model && (model.startsWith("gpt-") ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY)),
-  );
+  const aiConfigured = aiReviewConfigured();
   const integrations = [
     {
       id: "banco", title: "Asaas", icon: Building2, configured: Boolean(bank),

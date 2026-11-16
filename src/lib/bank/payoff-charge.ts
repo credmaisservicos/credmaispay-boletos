@@ -1,5 +1,5 @@
 import "server-only";
-import { createPixCharge, getBankConfig } from "@/lib/bank/asaas";
+import { cancelOpenCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -26,34 +26,62 @@ export async function loadSalePayoff(token: string, saleId: string) {
 export async function issuePayoffPix(token: string, saleId: string): Promise<PayoffPixResult> {
   const payoff = await loadSalePayoff(token, saleId);
   if (!payoff) return { ok: false, reason: "not_found" };
-  const amountCents = Number(payoff.amount_cents);
+  let amountCents = Number(payoff.amount_cents);
   if (payoff.pix_copy_paste && payoff.pix_expires_at && new Date(payoff.pix_expires_at).getTime() > Date.now() + 5 * 60_000) {
     return { ok: true, pix: { copyPaste: payoff.pix_copy_paste, expiresAt: payoff.pix_expires_at, amountCents } };
   }
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { ok: false, reason: "not_configured" };
+  const { data: reservation, error: reservationError } = await admin.rpc("reserve_sale_payoff", { p_sale_id: payoff.sale_id, p_amount_cents: amountCents });
+  if (reservationError || reservation?.unavailable || reservation?.busy) return { ok: false, reason: reservation?.unavailable ? "not_found" : "failed" };
+  if (reservation?.copyPaste && reservation?.expiresAt) {
+    return { ok: true, pix: { copyPaste: String(reservation.copyPaste), expiresAt: String(reservation.expiresAt), amountCents: Number(reservation.amountCents) } };
+  }
+  const reservationId = typeof reservation?.reservation_id === "string" ? reservation.reservation_id : null;
+  if (!reservationId) return { ok: false, reason: "failed" };
+  amountCents = Number(reservation.amount_cents);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+    return { ok: false, reason: "failed" };
+  }
   // Key per sale, amount and previous charge: repeated taps reuse the charge; a new amount or an expired one gets a new one.
-  const previous = payoff.last_charge_id ? payoff.last_charge_id.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  const previousChargeId = typeof reservation.previous_charge_id === "string" ? reservation.previous_charge_id : null;
+  const previous = previousChargeId ? previousChargeId.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
+  let chargeId: string | null = null;
+  let attachmentAttempted = false;
+  const releaseReservation = () => admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+  const cancelUnattached = async () => {
+    if (!chargeId) return;
+    try {
+      if (!(await cancelOpenCharge(config, chargeId))) logger.warn({ saleId }, "Unattached payoff Pix was already paid or closed");
+    } catch (caught) {
+      logger.error({ saleId, code: caught instanceof Error ? caught.message : "unknown" }, "Could not cancel unattached payoff Pix");
+    }
+  };
   try {
     const charge = await createPixCharge(config, {
-      amountCents, previousChargeId: payoff.last_charge_id ?? undefined,
+      amountCents, previousChargeId: previousChargeId ?? undefined,
       description: `Quitacao ${payoff.protocol} - CredMaisPay`,
       externalReference: `payoff:${payoff.sale_id}`,
       expiresInSeconds: 86_400,
       payer: { name: payoff.payer_name, email: payoff.payer_email ?? undefined, document: payoff.payer_cpf },
       idempotencyKey: `quitacao-${payoff.sale_id}-${amountCents}-${previous}`,
     });
-    if (!charge.id || !charge.copyPaste) return { ok: false, reason: "failed" };
-    const { error } = await admin.rpc("attach_sale_payoff_charge", {
-      p_sale_id: payoff.sale_id, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
+    chargeId = charge.id;
+    if (!charge.id || !charge.copyPaste) { await cancelUnattached(); await releaseReservation(); return { ok: false, reason: "failed" }; }
+    attachmentAttempted = true;
+    const { error } = await admin.rpc("attach_reserved_sale_payoff_charge", {
+      p_sale_id: payoff.sale_id, p_reservation_id: reservationId, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
     });
     if (error) {
       logger.error({ code: error.code, saleId }, "Failed to attach payoff charge");
+      if (error.code) { await cancelUnattached(); await releaseReservation(); }
       return { ok: false, reason: "failed" };
     }
     return { ok: true, pix: { copyPaste: charge.copyPaste, expiresAt: charge.expiresAt, amountCents } };
   } catch (caught) {
+    if (!attachmentAttempted && chargeId) { await cancelUnattached(); await releaseReservation(); }
     logger.warn({ saleId, code: caught instanceof Error ? caught.message : "unknown" }, "Payoff Pix creation failed");
     return { ok: false, reason: "failed" };
   }

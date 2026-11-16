@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_REVIEW_MODEL, aiCreditOpinion, isReviewModel, type ReviewDocument } from "@/lib/ai/credit-review";
+import { AI_REVIEW_MODEL, aiCreditOpinion, aiReviewConfigured, type ReviewDocument } from "@/lib/ai/credit-review";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { readBoundedJson } from "@/lib/http/bounded-body";
 import { extractPendingStatements } from "@/lib/ai/statement-extraction";
 import { randomUUID } from "node:crypto";
 
@@ -42,7 +41,7 @@ async function loadDocuments(admin: Admin, applicationId: string, model: string)
 }
 
 /**
- * Authenticated cron worker (every minute, only when ANTHROPIC_API_KEY is set). Writes the AI opinion for new
+ * Authenticated cron worker (every minute, only when its configured provider is set). Writes the AI opinion for new
  * submitted applications, then asks the database to approve the easy cases; the database checks every rule again
  * and the switch an admin controls. The AI never rejects: those stay in the queue for a person.
  */
@@ -51,10 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const admin = createSupabaseAdminClient();
-  if (!admin || !(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)) return NextResponse.json({ error: "not_configured" }, { status: 503 });
-  // Optional model override to compare providers on test data (same cron secret; plain model ids only).
-  const body = await readBoundedJson<{ model?: unknown } | null>(request, 2_048).catch(() => null);
-  const model = typeof body?.model === "string" && isReviewModel(body.model) ? body.model : AI_REVIEW_MODEL;
+  if (!admin || !aiReviewConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
   // Statement lines for the payment capacity (transcription only; the numbers come from code). Failures never stop the opinions.
   const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1 }));
@@ -79,10 +75,10 @@ export async function POST(request: Request) {
         admin.rpc("ai_review_identity", { p_application_id: row.id }),
       ]);
       if (!input) { releaseClaim = true; continue; }
-      const { documents, skipped } = await loadDocuments(admin, row.id, model);
+      const { documents, skipped } = await loadDocuments(admin, row.id, AI_REVIEW_MODEL);
       // No usable answer (refusal, cut off, invalid JSON): recorded once so it is not paid for again every minute.
       const started = Date.now();
-      const ai = await aiCreditOpinion(input, identity, documents, skipped, model);
+      const ai = await aiCreditOpinion(input, identity, documents, skipped);
       usage.push({ application: row.id, model: ai.model, input_tokens: ai.inputTokens, output_tokens: ai.outputTokens, ms: Date.now() - started });
       const opinion = ai.opinion ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
       const { error: insertError } = await admin.from("application_ai_reviews").insert({

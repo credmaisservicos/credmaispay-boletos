@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BadgeCheck, PiggyBank, SearchCheck } from "lucide-react";
 import { pullOperatorConsultation } from "@/app/actions/bureau";
@@ -46,6 +47,8 @@ async function paymentHistory(client: SupabaseClient, cpf: string) {
  * separate step only when the cheap one is not enough.
  */
 export async function BureauCard({ client, applicationId, canCredit, back, notice }: { client: SupabaseClient; applicationId: string; canCredit: boolean; back: "analise" | "detalhe"; notice?: string }) {
+  const requestNonce = randomUUID();
+  const deepRequestNonce = randomUUID();
   const [catalog, { data: rows }, { data: application }, { data: settings }] = await Promise.all([
     loadBureauCatalog(client),
     client.from("bureau_consultations").select("id, items, status, provider_cost_cents, results, created_at, provider_id, provider_ref, cached_at")
@@ -84,11 +87,12 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
     {goodPayer && <p className="info-banner" role="status"><BadgeCheck size={14} className="mr-1 inline" />Bom pagador: {history.onTime} parcela(s) paga(s) em dia no crediário e nada em atraso. A consulta é dispensável; nenhum item vem marcado.</p>}
     {latestSaved && <p className="info-banner" role="status"><PiggyBank size={14} className="mr-1 inline" />Já consultado {latestSaved.source === "store" ? "pela loja" : "na análise"} em {formatDateTime(latestSaved.finished_at)}: {savedItems.map((code) => names[code] ?? code).join(", ")}. Puxar esses itens agora não custa nada (usa o resultado guardado).</p>}
     {!catalog.configured ? <p className="status-explainer">Consulta indisponível.</p>
-      : canCredit ? <OperatorPullForm applicationId={applicationId} back={back} items={cpfItems} defaults={defaults} savedSets={(saved ?? []).map((row) => row.items as string[])} />
+      : canCredit ? <OperatorPullForm applicationId={applicationId} back={back} requestNonce={requestNonce} items={cpfItems} defaults={defaults} savedSets={(saved ?? []).map((row) => row.items as string[])} />
       : <p className="status-explainer">A consulta é feita por analistas ou administradores.</p>}
     {canDeepen && <form action={pullOperatorConsultation} className="mt-2">
       <input type="hidden" name="application_id" value={applicationId} />
       <input type="hidden" name="back" value={back} />
+      <input type="hidden" name="request_nonce" value={deepRequestNonce} />
       <input type="hidden" name="items" value={DEEP_ITEM} />
       <details className="cancel-details"><summary className="disclosure-button">Aprofundar (Serasa) · {(saved ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM)) ? "grátis" : formatCents(deep!.price_cents)}</summary>
         <div className="boleto-form">

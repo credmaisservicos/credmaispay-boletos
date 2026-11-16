@@ -30,17 +30,50 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   const { data: settings, error: policyError } = await client.from("platform_settings").select("late_fee_bps,late_interest_monthly_bps").eq("singleton", true).maybeSingle();
   if (policyError || !settings) return { error: "Não foi possível conferir multa e juros. Tente novamente." };
   const policy = readCollectionPolicy(settings);
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { error: "Serviço indisponível. Tente novamente antes de emitir outra cobrança." };
+  let reservationId: string | null = null;
+  if (kind === "installment") {
+    const { data: reservation, error: reservationError } = await admin.rpc("reserve_installment_boleto", { p_installment_id: id });
+    if (reservationError || reservation?.unavailable || reservation?.busy) {
+      return { error: reservation?.busy ? "Outra forma de pagamento está sendo criada para esta venda. Aguarde e atualize a página." : "A parcela já tem uma cobrança ativa ou não está disponível." };
+    }
+    reservationId = typeof reservation?.reservation_id === "string" ? reservation.reservation_id : null;
+    if (!reservationId) return { error: "Não foi possível reservar a emissão. Atualize a página e tente novamente." };
+  }
+  let chargeId: string | null = null;
+  let attachmentAttempted = false;
+  const releaseReservation = async () => {
+    if (reservationId) await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+  };
+  const cancelUnattached = async () => {
+    if (!chargeId) return;
+    try {
+      if (!(await cancelOpenCharge(config, chargeId))) logger.warn({ kind, id }, "Unattached boleto was already paid or closed");
+    } catch (caught) {
+      logger.error({ kind, id, code: caught instanceof Error ? caught.message : "unknown" }, "Could not cancel unattached boleto");
+    }
+  };
   try {
     const dueDate = typeof item.due_on === "string" && item.due_on < today ? today : String(item.due_on);
     const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : kind === "agreement_installment" ? `Acordo ${item.number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
       idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate, payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
-    const admin = createSupabaseAdminClient();
-    if (!admin) return { error: "Serviço indisponível. A cobrança criada será recuperada na próxima tentativa." };
-    const { error: attachError } = await admin.rpc("attach_asaas_boleto", { p_kind: kind, p_id: id, p_charge: charge.id, p_url: charge.boletoUrl,
+    chargeId = charge.id;
+    attachmentAttempted = true;
+    const { error: attachError } = await admin.rpc(reservationId ? "attach_reserved_asaas_boleto" : "attach_asaas_boleto", reservationId
+      ? { p_reservation_id: reservationId, p_id: id, p_charge: charge.id, p_url: charge.boletoUrl,
+        p_line: charge.digitableLine ?? null, p_amount: Number(item.amount_cents), p_copy: charge.copyPaste || null, p_expiry: charge.expiresAt }
+      : { p_kind: kind, p_id: id, p_charge: charge.id, p_url: charge.boletoUrl,
       p_line: charge.digitableLine ?? null, p_amount: Number(item.amount_cents), p_copy: charge.copyPaste || null, p_expiry: charge.expiresAt });
-    if (attachError) return { error: "A cobrança foi criada, mas a dívida mudou. Confira a conciliação antes de tentar outra emissão." };
+    if (attachError) {
+      if (attachError.code) { await cancelUnattached(); await releaseReservation(); }
+      return { error: "A cobrança foi criada, mas a dívida mudou. Confira a conciliação antes de tentar outra emissão." };
+    }
     return { success: "Boleto emitido pelo Asaas. Atualize a página para abrir o documento." };
-  } catch { return { error: "Não foi possível concluir a emissão. Confira se há cobrança pendente no Asaas antes de mudar o valor ou a forma de pagamento. Uma tentativa incerta não é recriada automaticamente." }; }
+  } catch {
+    if (!attachmentAttempted && chargeId) { await cancelUnattached(); await releaseReservation(); }
+    return { error: "Não foi possível concluir a emissão. Confira se há cobrança pendente no Asaas antes de mudar o valor ou a forma de pagamento. Uma tentativa incerta não é recriada automaticamente." };
+  }
 }
 
 /**

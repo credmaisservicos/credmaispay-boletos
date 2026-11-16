@@ -191,7 +191,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>
     <section className="panel">
       <SearchForm to="/loja/solicitacoes" className="search-form" role="search">
-        <label className="store-filter-field" htmlFor="store-search">Buscar solicitação<input id="store-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
+        <label className="store-filter-field" htmlFor="application-search">Buscar solicitação<input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
         {atStore && <input type="hidden" name="loja" value="1" />}
         <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
         <details className="w-full" open={Boolean(from || to || params.min || params.max || who || order !== "recentes" || !CHIPS.includes(group.key))}>

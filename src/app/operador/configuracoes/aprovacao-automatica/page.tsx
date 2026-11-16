@@ -1,5 +1,5 @@
 import { SettingsForm } from "@/components/operator/settings-form";
-import { Save, Sparkles } from "lucide-react";
+import { Save, ShieldCheck } from "lucide-react";
 import { saveAutoApproval } from "@/app/actions/flow";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
@@ -15,13 +15,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     {params.erro === "automatica" && <div className="form-error" role="alert">Use um valor de R$ 0,00 a R$ 100.000,00 e de 1 a 100 parcelas pagas.</div>}
     <div className="settings-section-body">
 <section className="detail-card" id="automatica">
-      <div className="form-panel-heading"><span className="form-step"><Sparkles size={15} /></span><div><h2>Aprovação automática (IA)</h2><p>A IA dá um parecer em cada ficha nova. Com a opção ligada, a ficha é aprovada sem analista só quando a IA recomenda aprovar e todas as regras abaixo passam. Recusas e pedidos de documentos são sempre de uma pessoa.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div><h2>Aprovação automática por regras</h2><p>O parecer da IA é só uma sugestão. A aprovação sem analista acontece apenas quando a IA recomenda aprovar e todas as regras fixas abaixo passam. Se o parecer for diferente, estiver indisponível ou qualquer regra falhar, a proposta segue para decisão humana.</p></div></div>
       <SettingsForm formKey="saveAutoApproval" action={saveAutoApproval} className="decision-form">
         <label className="cancel-confirm"><input type="checkbox" name="auto_enabled" defaultChecked={settings?.auto_approve_enabled ?? false} /> Aprovar automaticamente os casos fáceis</label>
         <div className="form-field"><label htmlFor="auto-max">Valor financiado máximo (R$, sem a entrada)</label><input id="auto-max" name="auto_max_reais" inputMode="decimal" placeholder="ex.: 500,00" defaultValue={(Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ",")} required /></div>
         <div className="form-field"><label htmlFor="auto-paid">Parcelas já pagas pelo CPF, no mínimo</label><input id="auto-paid" name="auto_min_paid" type="number" min={1} max={100} step={1} defaultValue={settings?.auto_approve_min_paid ?? 3} required aria-describedby="auto-paid-help" /></div>
         <small className="form-microcopy" id="auto-paid-help">Também precisa: nenhuma parcela paga com atraso, vencida, em acordo ou baixada; nenhum sinal de atenção (restrição, renda comprometida acima de 30%, outras lojas, menor de idade); nenhum documento marcado com problema.</small>
-        <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="A aprovação automática libera crédito sem analista quando todas as regras passam. Recusas e pedidos de documentos continuam sendo de uma pessoa." fields={{ auto_enabled: "Aprovar casos fáceis", auto_max_reais: "Valor máximo (R$)", auto_min_paid: "Parcelas pagas no mínimo" }}><Save size={14} /> Salvar aprovação automática</ImpactSubmit><RestoreDefaults values={{ auto_enabled: false, auto_max_reais: "500,00", auto_min_paid: "3" }} /></div>
+        <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="A aprovação sem analista só ocorre com parecer consultivo positivo e todas as regras fixas aprovadas. As demais propostas seguem para decisão humana." fields={{ auto_enabled: "Aprovar casos fáceis", auto_max_reais: "Valor máximo (R$)", auto_min_paid: "Parcelas pagas no mínimo" }}><Save size={14} /> Salvar aprovação automática</ImpactSubmit><RestoreDefaults values={{ auto_enabled: false, auto_max_reais: "500,00", auto_min_paid: "3" }} /></div>
       </SettingsForm>
     </section>
     <AutoApprovalPreview initial={{ enabled: settings?.auto_approve_enabled ?? false, max: (Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ","), paid: String(settings?.auto_approve_min_paid ?? 3) }} />

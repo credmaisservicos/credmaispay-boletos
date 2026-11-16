@@ -78,7 +78,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     { label: "Confirmar a venda", done: Boolean(sale) },
     { label: sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Repassar entrada à CredMaisPay" : "Receber a entrada", done: Boolean(sale) && entryDone },
     { label: "Aceite do contrato", done: accepted },
-    { label: "Entregar o carnê", done: false },
+    { label: "Carnê disponível ao cliente", done: Boolean(sale && accepted && sale.status === "active") },
   ];
   const currentStep = steps.findIndex((step) => !step.done);
   return <div className="page-content ob-page lv-page">
@@ -90,7 +90,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     <ol className="lv-stepcards" aria-label="Etapas da venda">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : index === currentStep ? "is-current" : ""} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden="true">{step.done ? <CheckCircle2 size={16} /> : index + 1}</span><strong>{step.label}</strong><small>{step.done ? "Feito" : index === currentStep ? "Agora" : "Depois"}</small></li>)}</ol>
     <div className="lv-split">
     <div className="lv-stack">
-    <p className="ob-quiet">{sale ? "Mostre os QR codes ao cliente. O status atualiza sozinho." : "Confirme a venda com o cliente na loja."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
+    <p className="ob-quiet">{!sale ? "Confirme a venda com o cliente na loja." : sale.status === "cancelled" ? "Venda cancelada. O carnê não deve ser entregue." : accepted ? "Contrato aceito. O carnê está disponível no app do cliente; imprima ou envie o resumo, se necessário." : contract?.status === "pending" ? "Mostre o QR do contrato ao cliente. O status atualiza sozinho." : "O contrato ainda não está disponível; esta tela atualiza sozinha."}{waiting && <span className="om-live" aria-hidden="true" />}</p>
     {query.venda && sale && <div className="info-banner" role="status">
       Venda concluída. O cliente já pode ler e aceitar o contrato no celular.
       {query.aviso === "incerto" ? " O envio ficou sem confirmação; confira a seção Contrato abaixo e gere outro link se necessário."

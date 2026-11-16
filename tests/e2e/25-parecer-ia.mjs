@@ -98,7 +98,7 @@ try {
   await service("DELETE", `/rest/v1/cpf_restrictions?cpf=eq.${customer.cpf}`, undefined, { Prefer: "return=minimal" });
 
   const settingsPage = await page("/operador/configuracoes/aprovacao-automatica", A);
-  check("configurações mostram a aprovação automática", settingsPage.includes("Aprovação automática (IA)") && settingsPage.includes('name="auto_max_reais"'));
+  check("configurações mostram a aprovação automática por regras", settingsPage.includes("Aprovação automática por regras") && settingsPage.includes('name="auto_max_reais"'));
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 } finally {

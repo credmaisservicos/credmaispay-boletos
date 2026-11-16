@@ -13,7 +13,7 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 /** Store form: document (CPF or CNPJ), items grouped with the store price, LGPD confirmation, total. */
 /** `bundles`: presets set by CredMaisPay ("Análise rápida", "Completa"); items that do not apply to the document are skipped. */
 /** Store mode pays from the prepaid balance; operator mode (the owner) is paid by CredMaisPay and states the purpose (LGPD). */
-export function BureauConsultForm({ items, balanceCents, initialDocument = "", bundles = [], preview = false, operator = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean; operator?: boolean }) {
+export function BureauConsultForm({ items, balanceCents, requestNonce, initialDocument = "", bundles = [], preview = false, operator = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; requestNonce: string; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean; operator?: boolean }) {
   const [document, setDocument] = useState(initialDocument);
   const [cep, setCep] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
@@ -37,6 +37,7 @@ export function BureauConsultForm({ items, balanceCents, initialDocument = "", b
   const currentStep = steps.findIndex((step) => !step.done);
 
   return <form action={operator ? runOperatorFreeConsultation : runStoreConsultation} className="bureau-consult-form">
+    <input type="hidden" name="request_nonce" value={requestNonce} />
     {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
     {!operator && <ol className="bureau-steps" aria-label="Etapas da consulta">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : undefined} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden>{index + 1}</span>{step.label}{step.done && <span className="screen-reader-only"> (concluída)</span>}</li>)}</ol>}
     <div className="bureau-main">

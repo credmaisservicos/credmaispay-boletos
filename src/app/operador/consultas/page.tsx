@@ -1,4 +1,5 @@
 import { ModalAction } from "@/components/modal-action";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { adjustStoreCredit, refreshBureauCatalog } from "@/app/actions/bureau";
@@ -17,7 +18,7 @@ const one = <T,>(value: T | T[] | null) => Array.isArray(value) ? value[0] ?? nu
 // Errors of the owner's own consultation (the others on this page are about the balance adjustment).
 const CONSULT_ERRORS: Record<string, string> = {
   indisponivel: "Consulta indisponível: a chave do birô não está configurada.", consentimento_obrigatorio: "Marque a confirmação de finalidade legítima (LGPD).",
-  finalidade_obrigatoria: "Escolha a finalidade da consulta.", documento_invalido: "CPF ou CNPJ inválido. Confira os números.", itens_invalidos: "Escolha itens válidos para este documento.",
+  finalidade_obrigatoria: "Escolha a finalidade da consulta.", finalidade_invalida: "Escolha uma das finalidades disponíveis.", request_nonce_obrigatorio: "O formulário expirou. Recarregue a página antes de tentar novamente.", nonce_reutilizada: "O formulário mudou após o envio. Recarregue a página antes de tentar novamente.", request_nonce_indisponivel: "Não foi possível confirmar o envio. Recarregue a página e tente novamente.", documento_invalido: "CPF ou CNPJ inválido. Confira os números.", itens_invalidos: "Escolha itens válidos para este documento.",
   cep_obrigatorio: "Um dos itens escolhidos precisa do CEP do consultado.", cep_invalido: "CEP inválido.", falha: "Não foi possível iniciar a consulta.",
 };
 const CATALOG: Record<string, string> = { updated: "Preços atualizados pelo catálogo do provedor.", fresh: "Preços já estavam atualizados.", not_configured: "Chave do provedor não configurada.", failed: "Não foi possível ler o catálogo agora." };
@@ -111,7 +112,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         {params.erro && CONSULT_ERRORS[params.erro] && <div className="form-error" role="alert">{CONSULT_ERRORS[params.erro]}</div>}
         {!catalog.configured ? <p className="ob-quiet">A chave do birô não está configurada.</p>
           : catalog.items.length === 0 ? <p className="ob-quiet">Nenhum item de consulta disponível no catálogo.</p>
-          : <BureauConsultForm operator items={catalog.items.map((item) => ({ ...item, store_cents: item.price_cents }))} balanceCents={0} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />}
+          : <BureauConsultForm operator items={catalog.items.map((item) => ({ ...item, store_cents: item.price_cents }))} balanceCents={0} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />}
     </section>}
     <div className="cs-grid">
       <div className="cs-side">

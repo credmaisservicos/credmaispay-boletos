@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { BellRing, Wallet } from "lucide-react";
 import { saveLowBalanceAlert } from "@/app/actions/ux-wave";
@@ -18,6 +19,9 @@ const BUREAU_ERRORS: Record<string, string> = {
   saldo_insuficiente: "Saldo insuficiente para esta consulta. Recarregue o saldo e tente de novo. Nada foi cobrado.",
   consulta_desligada: "As consultas de crédito estão desativadas pela CredMaisPay no momento.",
   consentimento_obrigatorio: "Marque a confirmação de autorização (LGPD) para consultar.",
+  request_nonce_obrigatorio: "O formulário expirou. Recarregue a página antes de tentar novamente.",
+  nonce_reutilizada: "O formulário mudou após o envio. Recarregue a página antes de tentar novamente.",
+  request_nonce_indisponivel: "Não foi possível confirmar o envio. Recarregue a página e tente novamente.",
   documento_invalido: "CPF ou CNPJ inválido. Confira os números.",
   itens_invalidos: "Escolha ao menos um item válido para este tipo de documento.",
   cep_obrigatorio: "Um dos itens escolhidos precisa do CEP do consultado.",
@@ -73,7 +77,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       : !catalog.storeEnabled ? <p className="form-error" role="alert">{BUREAU_ERRORS.consulta_desligada}</p>
       : catalog.items.length === 0 ? <p className="empty-state">Nenhum item de consulta disponível no catálogo. Fale com a CredMaisPay.</p>
       : !balanceError && <section className="ob-card" id="consultar">
-        <BureauConsultForm items={catalog.items} balanceCents={balanceCents} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
+        <BureauConsultForm items={catalog.items} balanceCents={balanceCents} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
         <p className="mt-2 text-xs text-muted">Preços por item já com a taxa da CredMaisPay{catalog.updatedAt ? ` · preços atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Item que o birô não retornar é estornado no saldo. <Link className="row-subtle-link" href="/loja/consultas/precos">Ver tabela de preços</Link></p>
       </section>}
     <section className="ob-card">
