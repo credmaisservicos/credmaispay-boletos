@@ -68,9 +68,12 @@ export async function addWhatsAppSender() {
 }
 
 export async function disconnectWhatsAppSender(formData: FormData) {
-  await requireOperatorAction();
+  const context = await requireOperatorAction();
   const instance = String(formData.get("instance") ?? "");
   if (!instanceSchema.test(instance)) redirect("/operador/whatsapp?erro=instancia");
+  const { data, error } = await context.client.rpc("operator_whatsapp_senders");
+  const senders = (data ?? []) as SenderRow[];
+  if (error || (!senders.some((sender) => sender.instance_name === instance) && (senders.length > 0 || instance !== process.env.EVOLUTION_INSTANCE))) redirect("/operador/whatsapp?erro=instancia");
   const config = getEvolutionConfig(instance);
   if (!config) redirect("/operador/whatsapp?erro=configuracao");
   try {

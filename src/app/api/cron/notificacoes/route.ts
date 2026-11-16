@@ -144,7 +144,7 @@ async function deliverWhatsApp(job: NotificationJob) {
   const number = toWhatsAppNumber(job.customer_phone);
   if (!number) throw new Error("whatsapp_invalid_number");
   const status = await sendTextWithFallback(number, message, senders);
-  if (status !== "accepted") throw new Error(status === "unknown" ? "whatsapp_delivery_unknown" : "whatsapp_unavailable");
+  if (status !== "accepted") throw new Error(status === "unknown" ? "delivery_result_unknown" : "whatsapp_unavailable");
   return null;
 }
 

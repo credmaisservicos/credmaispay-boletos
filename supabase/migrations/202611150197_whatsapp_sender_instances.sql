@@ -3,7 +3,7 @@ create table public.whatsapp_sender_instances (
   instance_name text primary key check (instance_name ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
   priority smallint not null unique check (priority between 0 and 2),
   created_at timestamptz not null default now(),
-  created_by uuid references auth.users(id)
+  created_by uuid references auth.users(id) on delete set null
 );
 
 alter table public.whatsapp_sender_instances enable row level security;
