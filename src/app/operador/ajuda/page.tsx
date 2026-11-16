@@ -32,7 +32,7 @@ export default async function OperatorHelpPage() {
     ] },
     { title: "Sistema", items: [
       { q: "Uma mensagem automática falhou", a: "Em Entregas e recuperação, abra a pendência, confira no provedor e use “Conferir e reenviar”. Resultado desconhecido nunca é reenviado sem comprovação.", href: "/operador/entregas", link: "Entregas e recuperação" },
-      { q: "WhatsApp desconectou", a: "Em WhatsApp, leia o QR code no celular da CredMaisPay. A página confere sozinha e muda para “Conectado”.", href: "/operador/whatsapp", link: "WhatsApp" },
+      { q: "WhatsApp desconectou", a: "Em WhatsApp, cada remetente tem seu próprio QR. Use “Adicionar outro número” para configurar até dois (principal e contingência); para reconectar, leia novamente o QR daquele remetente. Os telefones que só recebem avisos internos são configurados separadamente.", href: "/operador/whatsapp", link: "WhatsApp" },
       { q: "Resposta pronta para repetir", a: "Em Respostas prontas, crie, duplique e edite. Os campos {primeiro_nome}, {nome}, {loja} e {protocolo} são preenchidos ao inserir.", href: "/operador/respostas", link: "Respostas prontas" },
       { q: "Pedido de dados do titular (LGPD)", a: "Registre o pedido e acompanhe o prazo de 15 dias. Use “Lembrar-me” para criar um lembrete no dia anterior ao fim do prazo.", href: "/operador/lgpd", link: "Pedidos LGPD" },
       { q: "Algo parou de rodar", a: "Em Saúde do sistema, veja qual rotina está atrasada e o histórico de falhas. A página se atualiza a cada minuto.", href: "/operador/saude", link: "Saúde do sistema" },

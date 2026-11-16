@@ -32,10 +32,82 @@ const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCen
 function brief() {
   return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": {}, "@/components/billing/pix-qr": {}, "./pix-poll": {}, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
+function saleLinksPanel(initialUrl, hasActiveLink) {
+  return load("../src/components/store/sale-links-panel.tsx", {
+    react: { useActionState: (_, initial) => [initial, () => {}, false], useRef: () => ({ current: null }) },
+    "@/app/actions/ux-wave": { shareSaleLinks() {} },
+    "@/components/copy-button": { CopyButton() {} },
+    "@/components/billing/pix-qr": { PixQr() {} },
+  }).SaleLinksPanel({ saleId: "a0000000-0000-4000-8000-000000000001", hasPhone: true, initialUrl, hasActiveLink });
+}
 test("contract summary does not prescribe Pix or today for an entry whose method is not known", () => {
   const body = text(brief().ContractBrief({ facts }));
   assert.ok(body.includes("R$ 5.00"));
   assert.ok(!/no Pix|hoje/.test(body));
+});
+test("sale link panel shows the current QR and requires confirmation before replacing it", () => {
+  const current = saleLinksPanel("https://example.test/c/current", true);
+  const currentCheckbox = nodes(current, n => n.type === "input" && n.props.type === "checkbox")[0];
+  assert.equal(currentCheckbox.props.required, true);
+  assert.ok(text(current).includes("Confirmo que o link atual deixará de funcionar"));
+  assert.ok(text(current).includes("Substituir link e gerar QR"));
+
+  const inaccessible = saleLinksPanel(undefined, true);
+  const confirmations = nodes(inaccessible, n => n.type === "input" && n.props.type === "checkbox");
+  assert.equal(confirmations.length, 2);
+  assert.ok(confirmations.every(input => input.props.required));
+  assert.ok(text(inaccessible).includes("Substituir link e gerar QR"));
+});
+test("QR generation reuses the active cookie token and creates a new one only after explicit confirmation", async () => {
+  const applicationId = "a0000000-0000-4000-8000-000000000001";
+  const saleId = "a0000000-0000-4000-8000-000000000002";
+  const savedToken = "A".repeat(43);
+  const newToken = "B".repeat(43);
+  let cookieToken = savedToken;
+  let created = 0;
+  let recorded = 0;
+  const sale = { application_id: applicationId, entry_status: null };
+  const client = {
+    from(table) {
+      return {
+        select() { return this; }, eq() { return this; }, is() { return this; }, gt() { return this; }, order() { return this; }, limit() { return this; },
+        async maybeSingle() { return { data: table === "sales" ? sale : { token_hash: "active-hash" }, error: null }; },
+      };
+    },
+    async rpc(name) {
+      if (name === "create_portal_link") { created++; return { data: newToken, error: null }; }
+      if (name === "record_sale_links_sent") recorded++;
+      return { data: null, error: null };
+    },
+  };
+  const { shareSaleLinks } = load("../src/app/actions/ux-wave.ts", {
+    zod: require("zod"),
+    "next/cache": { revalidatePath() {} },
+    "next/headers": { cookies: async () => ({ get: () => ({ value: cookieToken }), set() {} }) },
+    "next/navigation": { redirect() { throw Error("Unexpected redirect"); } },
+    "@/lib/billing/portal-link": { portalLinkCookieName: () => "portal", portalLinkTokenHash: token => token === savedToken ? "active-hash" : null, async rememberPortalLink() {} },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, store_id: "store", role: "store_admin" } }) },
+    "@/lib/operator/permissions": { operatorCan: () => false },
+    "@/lib/store/permissions": { storeCan: () => true },
+    "@/lib/ai/document-precheck": { runDocumentPrecheck: async () => "not_allowed" },
+    "@/lib/bank/entry-charge": { ENTRY_METHODS: [], issueEntryCharge: async () => "failed" },
+    "@/lib/bank/pix-automatic": { startEntryAuthorization: async () => "failed" },
+    "@/lib/messages/welcome": { sendSaleLinks: async () => ({}) },
+    "@/lib/ui/money": { parseMoneyCents: () => 0 },
+  });
+  const form = (replace, send = "qr") => ({ get: key => ({ sale_id: saleId, send, replace: replace ? "yes" : null })[key] ?? null });
+
+  const current = await shareSaleLinks({}, form(false));
+  assert.ok(current.url.endsWith(`/c/${savedToken}`));
+  assert.equal(created, 0);
+  const replacement = await shareSaleLinks({}, form(true));
+  assert.ok(replacement.url.endsWith(`/c/${newToken}`));
+  assert.equal(created, 1);
+
+  cookieToken = "C".repeat(43);
+  const refused = await shareSaleLinks({}, form(false, "whatsapp"));
+  assert.match(refused.message, /link ativo em outro acesso/);
+  assert.equal(recorded, 0);
 });
 test("contract summary warns when installment amounts can vary by rounding", () => {
   const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, installmentCents: 334, totalInstallmentsCents: 1000 } }));

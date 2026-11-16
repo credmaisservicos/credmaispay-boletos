@@ -32,6 +32,7 @@ import { AdvanceCard } from "@/components/store/advance-card";
 import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PrecheckRunner } from "@/components/store/precheck-runner";
 import { DocumentPrecheckNote, type DocumentPrecheck } from "@/components/document-precheck-note";
+import { IdentityLinkForm } from "@/components/identity-link-form";
 import type { SaleCancellationPreview } from "@/components/cancel-form";
 import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
@@ -96,7 +97,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, statement_month, active, created_at")
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at")
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
@@ -164,6 +165,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const approvalValid = decision?.action === "approved" && decision.valid_until >= today;
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const activeDocuments = (documents ?? []).filter((document) => document.active);
+  const identityCaptureAvailable = activeDocuments.some((document) => document.document_type === "identity" && ["image/jpeg", "image/png"].includes(document.mime_type));
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
   const phoneDigits = customer.phone.replace(/\D/g, "");
@@ -445,6 +447,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>; })}
             {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
+          {canSell && ["submitted", "in_review", "needs_information"].includes(application.status) && <div className="mt-3">
+            <h3 className="insights-title">Conferência de identidade</h3>
+            <IdentityLinkForm applicationId={application.id} canCapture={identityCaptureAvailable} />
+          </div>}
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-muted disclosure-button">{replacedDocuments.length} arquivo{replacedDocuments.length === 1 ? "" : "s"} substituído{replacedDocuments.length === 1 ? "" : "s"}</summary>
             <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>

@@ -11,8 +11,8 @@ import { PixQr } from "@/components/billing/pix-qr";
  * reads and accepts the contract, and can pay the entry there too), and the same link plus the entry Pix sent
  * to the customer's WhatsApp by CredMaisPay. The page refresh keeps the QR on screen.
  */
-export function SaleLinksPanel({ saleId, hasPhone }: { saleId: string; hasPhone: boolean }) {
-  const [state, action, pending] = useActionState<SaleLinksState, FormData>(shareSaleLinks, {});
+export function SaleLinksPanel({ saleId, hasPhone, initialUrl, hasActiveLink }: { saleId: string; hasPhone: boolean; initialUrl?: string; hasActiveLink: boolean }) {
+  const [state, action, pending] = useActionState<SaleLinksState, FormData>(shareSaleLinks, { url: initialUrl });
   // Full-screen QR for the customer's camera: a modal dialog (Esc closes, focus stays inside); the page refresh keeps it open.
   const fullscreen = useRef<HTMLDialogElement>(null);
   return <div className="sale-links">
@@ -27,12 +27,16 @@ export function SaleLinksPanel({ saleId, hasPhone }: { saleId: string; hasPhone:
       </dialog>
     </div> : <p className="form-microcopy">Gere o QR code para o cliente aceitar o contrato no celular dele.</p>}
     {state.message && <p className={state.sent ? "info-banner" : "status-explainer"} role="status">{state.message}</p>}
+    <p className="status-explainer">{state.url ? "Reenviar usa o mesmo link que aparece no QR. Você pode invalidá-lo ao gerar um novo." : hasActiveLink ? "Já existe um link ativo que não está aberto neste aparelho. Confirme a substituição antes de enviar ou gerar outro." : "O QR e a mensagem usam o mesmo link para o cliente abrir e aceitar o contrato."}</p>
     <div className="inline-actions">
-      <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="qr" />
-        <button className="button-secondary" type="submit" disabled={pending}><QrCode size={16} aria-hidden /> {state.url ? "Gerar novo QR" : "Mostrar QR do contrato"}</button></form>
+      {hasActiveLink ? <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="qr" />
+        <label className="cancel-confirm"><input type="checkbox" name="replace" value="yes" required /> {state.url ? "Confirmo que o link atual deixará de funcionar" : "Confirmo que o link anterior deixará de funcionar"}</label>
+        <button className="button-secondary" type="submit" disabled={pending}><QrCode size={16} aria-hidden /> Substituir link e gerar QR</button></form>
+        : !state.url && <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="qr" />
+          <button className="button-secondary" type="submit" disabled={pending}><QrCode size={16} aria-hidden /> Mostrar QR do contrato</button></form>}
       {hasPhone && <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="whatsapp" />
-        <button className="button-primary" type="submit" disabled={pending}><MessageCircle size={16} aria-hidden /> {pending ? "Enviando…" : "Enviar contrato e Pix por WhatsApp"}</button></form>}
+        {hasActiveLink && !state.url && <label className="cancel-confirm"><input type="checkbox" name="replace" value="yes" required /> Confirmo que o link anterior deixará de funcionar</label>}
+        <button className="button-primary" type="submit" disabled={pending}><MessageCircle size={16} aria-hidden /> {pending ? "Enviando…" : state.url ? "Reenviar link atual e Pix" : "Enviar contrato e Pix por WhatsApp"}</button></form>}
     </div>
-    <small className="text-muted">Cada novo link desativa o anterior (inclusive o da mensagem de boas-vindas).</small>
   </div>;
 }

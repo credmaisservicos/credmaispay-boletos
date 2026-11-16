@@ -27,6 +27,8 @@ import { BulkActions, BulkCheck, BulkSelectAll } from "@/components/store/bulk-a
 
 const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
+  { key: "documentos", label: "Aguardando documentos", statuses: ["needs_information"] },
+  { key: "aprovadas", label: "Aprovadas para venda", statuses: ["approved"] },
   { key: "acao", label: "Sua vez", statuses: ["needs_information", "approved"] },
   { key: "andamento", label: "Em análise", statuses: ["submitted", "in_review"] },
   { key: "vendidas", label: "Vendidas", statuses: ["sale_completed"] },
@@ -43,8 +45,8 @@ function waitedFor(iso: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
   return minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 1440)} dia(s)`;
 }
-/** Groups shown as chips; the others stay in the "Mais filtros" select (same `status` param). */
-const CHIPS = ["todas", "acao", "andamento", "vendidas"];
+/** Groups shown as chips; the others stay in the "Mais filtros" select. */
+const CHIPS = ["todas", "documentos", "aprovadas", "andamento", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
@@ -139,7 +141,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
 
   const activeFilters = [
     ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: linkWith({ q: "", ref: "" }) }] : []),
-    ...(group.key !== "todas" ? [{ label: `Situação: ${group.label}`, href: linkWith({ status: "" }) }] : []),
+    ...(group.key !== "todas" ? [{ label: `Situação: ${group.label}`, href: linkWith({ filtro: "" }) }] : []),
     ...(from ? [{ label: `Desde ${from}`, href: linkWith({ de: "" }) }] : []),
     ...(to ? [{ label: `Até ${to}`, href: linkWith({ ate: "" }) }] : []),
     ...(minCents !== null ? [{ label: `Mínimo: ${formatCents(minCents)}`, href: linkWith({ min: "" }) }] : []),
@@ -183,7 +185,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link>}</div>
     </div>
     <nav className="lv-funnel om-stagger" aria-label="Etapas das solicitações">
-      <IntentLink href={hrefFor("acao")} className="ob-card ob-dark" aria-current={group.key === "acao" ? "true" : undefined}><div className="ob-head"><h2>Sua vez</h2>{yourTurn > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={yourTurn} /></strong><p className="ob-quiet">{yourTurn ? "Aprovadas para vender ou com pedido de informação" : "Nada esperando por você agora"}</p></IntentLink>
+      <div className="ob-card ob-dark"><div className="ob-head"><h2>Sua vez</h2>{yourTurn > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={yourTurn} /></strong><div className="lv-side-links"><IntentLink href={hrefFor("documentos")} className="ob-chip">Aguardando documentos <b>{countOf("documentos")}</b></IntentLink><IntentLink href={hrefFor("aprovadas")} className="ob-chip">Concluir venda <b>{countOf("aprovadas")}</b></IntentLink></div></div>
       {(["andamento", "vendidas", "rascunhos"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-card" aria-current={group.key === key ? "true" : undefined}><div className="ob-head"><h2>{item.label}</h2></div><strong className="lv-num"><CountUp value={countOf(key)} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${filtered.length ? Math.round(countOf(key) / filtered.length * 100) : 0}%` }} /></span></IntentLink>; })}
     </nav>
     <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>

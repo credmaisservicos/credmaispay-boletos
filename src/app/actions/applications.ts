@@ -1,5 +1,6 @@
 "use server";
 import { sendWelcome } from "@/lib/messages/welcome";
+import { rememberPortalLink } from "@/lib/billing/portal-link";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -405,13 +406,18 @@ export async function completeSale(formData: FormData) {
   // Welcome message with the customer link (WhatsApp when connected, and e-mail). Never blocks the sale.
   let whatsapp: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
   let email: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
+  let portalToken: string | undefined;
   if (sale) {
     const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
     try {
       const result = await sendWelcome(context.client, sale.id, base);
       whatsapp = result.whatsapp;
       email = result.email;
+      portalToken = result.portalToken;
     } catch { whatsapp = "unknown"; email = "unknown"; }
+  }
+  if (sale && portalToken) {
+    try { await rememberPortalLink(id.data, portalToken); } catch { /* The sale and message remain complete; a new QR can still be generated. */ }
   }
   revalidatePath("/loja");
   // Sale in one screen: entry Pix and contract QR code side by side, with live status.

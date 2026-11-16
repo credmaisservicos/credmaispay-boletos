@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { portalLinkCookieName, portalLinkTokenHash, rememberPortalLink } from "@/lib/billing/portal-link";
 import { getAccessContext } from "@/lib/auth/access";
 import { runDocumentPrecheck, type PrecheckOutcome } from "@/lib/ai/document-precheck";
 import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
@@ -51,26 +53,38 @@ export async function createSaleEntryPix(formData: FormData) {
 
 export type SaleLinksState = { url?: string; message?: string; sent?: boolean };
 
-/**
- * Sale screen: new customer link (the database checks the sale and revokes the previous link), optionally sent
- * to the customer's WhatsApp (CredMaisPay number) and e-mail with the entry Pix. Sends are audited and limited.
- */
+/** Sale screen: reuse the current link to send; creating a replacement requires explicit confirmation. */
 export async function shareSaleLinks(_previous: SaleLinksState, formData: FormData): Promise<SaleLinksState> {
   const context = await sellerContext();
   if (!context) return { message: "Sua sessão terminou ou seu perfil não pode vender. Entre novamente." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success) return { message: "Venda inválida." };
   const send = field(formData, "send") === "whatsapp";
+  const { data: sale } = await context.client.from("sales").select("application_id, entry_cents, entry_status, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method").eq("id", saleId.data).maybeSingle();
+  if (!sale) return { message: "Não foi possível carregar esta venda." };
+  const { data: activeLink, error: linkError } = await context.client.from("customer_portal_links").select("token_hash")
+    .eq("sale_id", saleId.data).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (linkError) return { message: "Não foi possível confirmar o link ativo. Atualize a tela e tente novamente." };
+  const cookieStore = await cookies();
+  const savedToken = cookieStore.get(portalLinkCookieName(sale.application_id))?.value;
+  const savedHash = portalLinkTokenHash(savedToken);
+  let token = savedHash && savedHash === activeLink?.token_hash && field(formData, "replace") !== "yes" ? savedToken : undefined;
+  if (!token && activeLink && field(formData, "replace") !== "yes") {
+    return { message: send ? "Já existe um link ativo em outro acesso. Atualize a tela; para substituí-lo, confirme antes." : "Marque a confirmação para substituir o link ativo e gerar outro QR." };
+  }
   if (send) {
-    // Checked before creating the link, so a refused send does not invalidate the QR code on screen.
+    // Check the rate limit before creating a link, but after confirming this send can proceed.
     const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: ["whatsapp", "email"] });
     if (error) return { message: error.message?.includes("limite_envio") ? "Já enviado 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
   }
-  const { data: token, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });
-  if (error || typeof token !== "string") return { message: error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
+  if (!token) {
+    const { data, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });
+    if (error || typeof data !== "string") return { message: error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
+    token = data;
+  }
+  await rememberPortalLink(sale.application_id, token);
   const url = `${portalBase()}/c/${token}`;
   if (!send) return { url };
-  const { data: sale } = await context.client.from("sales").select("entry_cents, entry_status, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method").eq("id", saleId.data).maybeSingle();
   // Only a customer Pix goes in the message; a card link or the store's own Pix is not for the customer to copy.
   const pixActive = sale?.entry_status === "pending" && (sale.entry_charge_method ?? "customer_pix") === "customer_pix" && sale.entry_pix_copy_paste && sale.entry_charge_expires_at && Date.parse(sale.entry_charge_expires_at) > Date.now();
   const result = await sendSaleLinks(context.client, saleId.data, url, portalBase(), pixActive ? { cents: Number(sale.entry_cents), pix: sale.entry_pix_copy_paste! } : null);

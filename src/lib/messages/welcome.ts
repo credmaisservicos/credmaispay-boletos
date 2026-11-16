@@ -9,15 +9,18 @@ export async function sendCustomerMessage(message: CustomerMessage) {
   return { whatsapp: result.whatsapp === "accepted", email: result.email === "accepted" };
 }
 
+type WelcomeResult = MessageDelivery & { portalToken?: string };
+
 /**
  * After the sale: creates the customer link (session of the store user, RLS + database checks) and
  * sends the welcome message with it. Custom welcome texts are read through the same session only
  * when the user may read them; otherwise the defaults are used.
  */
-export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string) {
+export async function sendWelcome(client: SupabaseClient, saleId: string, portalBase: string): Promise<WelcomeResult> {
   const { data: token } = await client.rpc("create_portal_link", { p_sale_id: saleId });
   if (typeof token !== "string") return { whatsapp: "failed", email: "skipped" } satisfies MessageDelivery;
-  return sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
+  const delivery = await sendWelcomeText(client, saleId, `${portalBase}/c/${token}`, portalBase, null, `credmaispay-welcome-${saleId}`);
+  return { ...delivery, portalToken: token };
 }
 
 /**

@@ -96,7 +96,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
             <span className="capp-row-main"><strong>{item.purchase.product}</strong><small>{item.purchase.store} · {item.label}</small><small className={item.late ? "capp-text-bad" : undefined}>{item.late ? "Venceu" : "Vence"} em {dayLong(item.due_on)}{proofPending.has(item.purchase.sale_id) ? " · Comprovante em análise" : ""}</small></span>
             <span className="capp-payment-row-end"><strong className="sensitive-value">{money(Number(item.amount_cents))}</strong><span>Ver e pagar <ChevronRight size={14} aria-hidden /></span></span>
           </Link>)}</div>}
-        {status === "atraso" && late.length > 0 && <Link href="/cliente/atendimento?assunto=renegociacao" className="capp-button is-secondary">Preciso renegociar</Link>}
+        {status === "atraso" && late.length > 0 && <Link href={`/cliente/negociar?compra=${late[0].purchase.sale_id}`} className="capp-button is-secondary">Preciso renegociar</Link>}
       </section>
       {items.length > 1 && <Link href={new Set(items.map((item) => item.purchase.sale_id)).size === 1 ? `/cliente/compras/${items[0].purchase.sale_id}#quitacao` : "/cliente/compras"} className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={20} aria-hidden /></span><span className="capp-row-main"><strong>Quer antecipar ou quitar?</strong><small>Escolha uma compra e consulte o valor para hoje.</small></span><ChevronRight size={18} aria-hidden /></Link>}
     </>}

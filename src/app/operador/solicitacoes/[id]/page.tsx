@@ -29,7 +29,7 @@ import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { AssignmentCard, ChecklistCard, NotesCard, ReopenCard } from "@/components/operator/analysis-tools";
 import { DocumentPreview } from "@/components/operator/document-preview";
-import { IdentityLinkForm } from "@/components/operator/identity-link-form";
+import { IdentityLinkForm } from "@/components/identity-link-form";
 import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { flagDocument } from "@/app/actions/improvements";
 import { selectByIds } from "@/lib/queries/batch";

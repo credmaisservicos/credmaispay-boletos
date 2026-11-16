@@ -107,8 +107,13 @@ test("application page hydrates only the 50 displayed rows and keeps global chip
   assert.deepEqual(rowIds(tree), expected);
   assert.deepEqual(selected.find((call) => call.table === "sales").ids, expected);
   assert.equal(selected.find((call) => call.table === "sale_contracts").ids.length, 50);
-  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["andamento", 1], ["vendidas", 120]]);
+  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["vendidas", 120]]);
   assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
+});
+
+test("legacy `Sua vez` filter still finds approved requests awaiting sale", async () => {
+  const { render } = applicationPage();
+  assert.deepEqual(rowIds(await render({ filtro: "acao" })), ["special-0"]);
 });
 
 test("contract filter checks all candidate sales before paging, with unchanged totals", async () => {

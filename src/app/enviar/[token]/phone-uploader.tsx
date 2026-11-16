@@ -65,7 +65,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
       {warnings[slot] && <small className="field-warning">{warnings[slot]}</small>}
     </li>)}</ul>
     {message && <p className="form-error" role="alert">{message}</p>}
-    {sent >= slots.length && <p className="info-banner" role="status">Pronto! Todas as fotos chegaram. Pode fechar esta página.</p>}
-    <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}. Quando terminar, a loja confere as fotos e entra em contato.</p>
+    {sent >= slots.length && <p className="info-banner" role="status">Pronto! Todas as fotos chegaram. Pode fechar esta página. A loja vai conferir os arquivos e avisar se faltar algo; se precisar de uma selfie, ela enviará um link separado.</p>}
+    <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}.</p>
   </div>;
 }

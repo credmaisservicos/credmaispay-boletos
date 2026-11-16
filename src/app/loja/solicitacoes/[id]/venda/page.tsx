@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock3, FileSignature, MessageCircle, Printer, QrCode, ReceiptText, WalletCards } from "lucide-react";
 import { completeSale } from "@/app/actions/applications";
 import { createSaleEntryPix } from "@/app/actions/ux-wave";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { EntryPaymentOptions } from "@/components/billing/entry-payment-options";
+import { portalLinkCookieName, portalLinkTokenHash } from "@/lib/billing/portal-link";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
 import { CarnetPreview } from "@/components/billing/carnet-preview";
@@ -55,6 +57,14 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const { data: automatic } = sale
     ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
+  const portalCookie = await cookies();
+  const portalToken = portalCookie.get(portalLinkCookieName(id))?.value;
+  const { data: activePortalLink } = sale
+    ? await client.from("customer_portal_links").select("token_hash").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
+  const tokenHash = portalLinkTokenHash(portalToken);
+  const portalBase = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
+  const initialPortalUrl = sale && portalToken && tokenHash === activePortalLink?.token_hash ? `${portalBase}/c/${portalToken}` : undefined;
 
   const entryNeeded = Boolean(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required");
   const entryPaid = sale?.entry_status === "paid";
@@ -110,7 +120,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="await-accept">
         <div className="ob-head"><h2 id="await-accept">Aguardando aceite do cliente</h2><span className="om-live" aria-hidden="true" /></div>
         <p>O cliente aponta a câmera para o QR, lê e aceita o contrato no celular dele. Esta tela atualiza sozinha assim que ele aceitar.</p>
-        <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} />
+        <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
         <p className="ob-quiet">Prefere fazer no seu aparelho? Abra o <Link className="table-link" href={`/loja/solicitacoes/${id}#aceite`}>aceite no balcão</Link>, depois de confirmar o código do cliente.</p>
       </section>}
       {accepted && sale.status === "active" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="accepted-title">
