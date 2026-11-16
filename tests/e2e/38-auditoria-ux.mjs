@@ -59,8 +59,9 @@ try {
   await b.evaluate(`(() => {
     const set = (id, value) => { const el = document.getElementById(id); const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true })); };
     document.getElementById("reg-cnpj").setAttribute("data-lookup", "11222333000181");
-    set("reg-cnpj", "11.222.333/0001-81"); set("reg-name", "Unidade QA"); set("reg-legal_name", "Unidade QA LTDA"); set("reg-segment", document.querySelector("#reg-segment option:not([disabled])").value);
+    set("reg-cnpj", "11.222.333/0001-81"); set("reg-name", "Unidade QA"); set("reg-legal_name", "Unidade QA LTDA");
   })()`);
+  ok("new unit segment stays fixed to optics", await b.evaluate(`document.getElementById("reg-segment")?.value === "Ótica" && document.querySelector('input[name="segment"]')?.value === "otica"`));
   await b.evaluate(`document.querySelector(".signup-nav .button-primary").focus()`);
   await b.key("Enter", "Enter", 13); await pause(800);
   const step2 = await b.evaluate(`({ text: document.activeElement.textContent, tag: document.activeElement.tagName })`);

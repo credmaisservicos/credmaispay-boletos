@@ -15,6 +15,17 @@ test("audit migration closes Storage and direct customer authorization gaps", ()
   assert.match(sql, /alter function public\.submit_application/);
 });
 
+test("the latest submit_application RPC preserves capability and unit-visibility guards", () => {
+  const sql = read("supabase/migrations/202611160206_submit_application_guards.sql");
+  assert.match(sql, /private\.store_can\('vender'\)/);
+  assert.match(sql, /private\.unit_application_open/);
+  assert.match(sql, /private\.can_see_application/);
+  assert.match(sql, /submit_application_impl/);
+  assert.match(sql, /security definer/i);
+  assert.match(sql, /revoke all on function private\.submit_application_impl/);
+  assert.match(sql, /grant execute on function public\.submit_application\(uuid, jsonb\) to authenticated/i);
+});
+
 test("audit migration versions capacity snapshots by surplus and detailed result", () => {
   const sql = read("supabase/migrations/202611150193_audit_remediations.sql");
   assert.match(sql, /v_last\.surplus_cents is not distinct from p_surplus/);

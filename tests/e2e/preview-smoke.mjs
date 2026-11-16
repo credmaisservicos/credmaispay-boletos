@@ -31,7 +31,9 @@ async function staticPages(dir, prefix = dir) {
 }
 
 const profile = await mkdtemp(join(tmpdir(), "cmp-smoke-"));
-const chrome = spawn(process.env.CHROME_PATH ?? "google-chrome", ["--headless=new", "--remote-debugging-port=9333", `--user-data-dir=${profile}`, "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore" });
+const chromeArgs = ["--headless=new", "--remote-debugging-port=9333", `--user-data-dir=${profile}`, "--no-first-run", "about:blank"];
+if (process.platform !== "win32") chromeArgs.splice(-1, 0, "--no-sandbox");
+const chrome = spawn(process.env.CHROME_PATH ?? "google-chrome", chromeArgs, { stdio: "ignore" });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let targets;
 for (let i = 0; i < 50 && !targets; i++) { await pause(200); targets = await fetch("http://127.0.0.1:9333/json/list").then((r) => r.json()).catch(() => null); }
