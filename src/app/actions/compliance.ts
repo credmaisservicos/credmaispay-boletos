@@ -49,7 +49,7 @@ export async function saveAgreementMaxDiscount(formData: FormData) {
   redirect("/operador/configuracoes/descontos?desconto=1");
 }
 
-/** Admin sets the store's own commission and monthly fee (empty = platform default; fee 0 = exempt). */
+/** Admin sets store-specific commission, monthly and setup fees (empty = platform default; 0 = exempt). */
 export async function saveStoreFees(formData: FormData) {
   const context = await requireOperatorAction("admin");
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
@@ -57,10 +57,12 @@ export async function saveStoreFees(formData: FormData) {
   const back = `/operador/lojas/${storeId.data}`;
   const commissionText = field(formData, "commission_percent");
   const feeText = field(formData, "monthly_fee");
+  const setupText = field(formData, "setup_fee");
   const commission = commissionText ? percentToBps(commissionText) : null;
   const fee = feeText ? moneyToCents(feeText) : null;
-  if ((commission !== null && !Number.isInteger(commission)) || (fee !== null && !Number.isSafeInteger(fee))) redirect(`${back}?erro=condicoes#condicoes`);
-  const { error } = await context.client.rpc("set_store_fees", { p_store_id: storeId.data, p_commission_rate_bps: commission, p_monthly_fee_cents: fee });
+  const setup = setupText ? moneyToCents(setupText) : null;
+  if ((commission !== null && !Number.isInteger(commission)) || (fee !== null && !Number.isSafeInteger(fee)) || (setup !== null && !Number.isSafeInteger(setup))) redirect(`${back}?erro=condicoes#condicoes`);
+  const { error } = await context.client.rpc("set_store_fees_with_setup", { p_store_id: storeId.data, p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup });
   if (error) redirect(`${back}?erro=condicoes#condicoes`);
   revalidatePath(back);
   redirect(`${back}?condicoes=1#condicoes`);

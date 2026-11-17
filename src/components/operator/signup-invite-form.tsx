@@ -1,26 +1,35 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Link2, MessageCircle } from "lucide-react";
 import { createStoreSignupInvite, type InviteState } from "@/app/actions/store-signup";
 import { CopyButton } from "@/components/copy-button";
 
 /** Generates a single-use signup link; the link is shown only here, right after it is created. */
-export function SignupInviteForm() {
+export function SignupInviteForm({ stores }: { stores: { id: string; name: string }[] }) {
+  const [kind, setKind] = useState("standard");
   const [state, action, pending] = useActionState<InviteState, FormData>(createStoreSignupInvite, {});
   const message = state.link ? `Olá! Segue o link para cadastrar sua loja no crediário CredMaisPay: ${state.link}` : "";
   return <div className="grid gap-3">
     <form action={action} className="decision-form">
+      <div className="form-field"><label htmlFor="invite-kind">Tipo de convite</label>
+        <select id="invite-kind" name="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
+          <option value="standard">Cadastro de ótica</option><option value="branch">Filial de uma ótica</option><option value="commerce">Comércio variado · sem taxas da loja</option>
+        </select></div>
       <div className="rates-grid">
-        <div className="form-field"><label htmlFor="invite-label">Para quem (opcional)</label><input id="invite-label" name="label" maxLength={120} placeholder="Ex.: Loja do Centro, João" /></div>
+        <div className="form-field"><label htmlFor="invite-label">Nome do convite</label><input id="invite-label" name="label" maxLength={120} placeholder={kind === "commerce" ? "Ex.: Loja do Eduardo" : "Ex.: Ótica Taipas"} /></div>
         <div className="form-field"><label htmlFor="invite-days">Validade</label>
           <select id="invite-days" name="days" defaultValue="7"><option value="1">1 dia</option><option value="3">3 dias</option><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div>
       </div>
-      <div><button className="button-primary" type="submit" disabled={pending}><Link2 size={14} /> {pending ? "Gerando…" : "Gerar link de cadastro"}</button></div>
+      {(kind === "branch" || kind === "commerce") && <div className="form-field"><label htmlFor="invite-email">E-mail que receberá o convite{kind === "commerce" ? " (opcional)" : ""}</label><input id="invite-email" name="target_email" type="email" maxLength={254} required={kind === "branch"} placeholder="nome@empresa.com.br" /></div>}
+      {kind === "branch" && <div className="form-field"><label htmlFor="invite-parent-store">Ótica principal da rede</label><select id="invite-parent-store" name="parent_store_id" required defaultValue=""><option value="">Selecione a loja principal</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select><small>O login e os clientes permanecem exclusivos desta filial. O repasse usará a chave Pix da principal.</small></div>}
+      {kind === "commerce" && <p className="info-banner">O convite libera cadastro de produtos de vários segmentos e fixa comissão, mensalidade e setup da loja em R$ 0,00. As regras e os juros do crediário dos clientes continuam os da plataforma.</p>}
+      <div><button className="button-primary" type="submit" disabled={pending}><Link2 size={14} /> {pending ? "Criando convite…" : kind === "branch" ? "Enviar convite da filial" : "Gerar link de cadastro"}</button></div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
     </form>
     {state.link && <div className="info-banner" role="status">
-      <p><strong>Link gerado{state.label ? ` para ${state.label}` : ""}.</strong> Ele aparece só agora e vale para um cadastro.</p>
+      <p><strong>Convite criado{state.label ? ` para ${state.label}` : ""}.</strong> O link aparece só agora e vale para um cadastro.</p>
+      {state.targetEmail && <p>{state.emailAccepted ? `O serviço de e-mail aceitou o envio para ${state.targetEmail}; isso não confirma entrega na caixa de entrada.` : `O envio para ${state.targetEmail} não foi confirmado. Copie o link e envie por outro canal.`}</p>}
       <p className="break-all"><code>{state.link}</code></p>
       <div className="inline-actions mt-2">
         <CopyButton value={state.link} label="Copiar link" />

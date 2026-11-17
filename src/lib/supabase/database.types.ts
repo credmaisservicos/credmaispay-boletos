@@ -6286,6 +6286,13 @@ export type Database = {
           expires_at: string
           id: string
           label: string | null
+          target_email: string | null
+          segment: string | null
+          segment_other: string | null
+          parent_store_id: string | null
+          commission_rate_bps: number | null
+          monthly_fee_cents: number | null
+          setup_fee_cents: number | null
           parent_request_id: string | null
           revoked_at: string | null
           token_hash: string
@@ -6297,6 +6304,13 @@ export type Database = {
           expires_at: string
           id?: string
           label?: string | null
+          target_email?: string | null
+          segment?: string | null
+          segment_other?: string | null
+          parent_store_id?: string | null
+          commission_rate_bps?: number | null
+          monthly_fee_cents?: number | null
+          setup_fee_cents?: number | null
           parent_request_id?: string | null
           revoked_at?: string | null
           token_hash: string
@@ -6308,6 +6322,13 @@ export type Database = {
           expires_at?: string
           id?: string
           label?: string | null
+          target_email?: string | null
+          segment?: string | null
+          segment_other?: string | null
+          parent_store_id?: string | null
+          commission_rate_bps?: number | null
+          monthly_fee_cents?: number | null
+          setup_fee_cents?: number | null
           parent_request_id?: string | null
           revoked_at?: string | null
           token_hash?: string
@@ -6318,6 +6339,13 @@ export type Database = {
             foreignKeyName: "store_signup_invites_parent_request_id_fkey"
             columns: ["parent_request_id"]
             referencedRelation: "store_signup_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_signup_invites_parent_store_id_fkey"
+            columns: ["parent_store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
             referencedColumns: ["id"]
           },
         ]
@@ -6440,11 +6468,13 @@ export type Database = {
           logo_path: string | null
           monthly_fee_cents: number | null
           monthly_fee_since: string | null
+          setup_fee_cents: number | null
           monthly_revenue_cents: number | null
           name: string
           neighborhood: string | null
           opening_date: string | null
           owner_cpf: string | null
+          parent_store_id: string | null
           payout_destination: string | null
           payout_method: string | null
           payout_pix_key_type: string | null
@@ -6480,11 +6510,13 @@ export type Database = {
           logo_path?: string | null
           monthly_fee_cents?: number | null
           monthly_fee_since?: string | null
+          setup_fee_cents?: number | null
           monthly_revenue_cents?: number | null
           name: string
           neighborhood?: string | null
           opening_date?: string | null
           owner_cpf?: string | null
+          parent_store_id?: string | null
           payout_destination?: string | null
           payout_method?: string | null
           payout_pix_key_type?: string | null
@@ -6520,11 +6552,13 @@ export type Database = {
           logo_path?: string | null
           monthly_fee_cents?: number | null
           monthly_fee_since?: string | null
+          setup_fee_cents?: number | null
           monthly_revenue_cents?: number | null
           name?: string
           neighborhood?: string | null
           opening_date?: string | null
           owner_cpf?: string | null
+          parent_store_id?: string | null
           payout_destination?: string | null
           payout_method?: string | null
           payout_pix_key_type?: string | null
@@ -7669,6 +7703,21 @@ export type Database = {
       }
       create_store_signup_invite: {
         Args: { p_days: number; p_label: string; p_token_hash: string }
+        Returns: string
+      }
+      create_targeted_store_signup_invite: {
+        Args: {
+          p_commission_rate_bps: number | null
+          p_days: number
+          p_label: string
+          p_monthly_fee_cents: number | null
+          p_parent_store_id: string | null
+          p_segment: string | null
+          p_segment_other: string | null
+          p_setup_fee_cents: number | null
+          p_target_email: string | null
+          p_token_hash: string
+        }
         Returns: string
       }
       create_upload_session: { Args: never; Returns: Json }
@@ -9388,6 +9437,15 @@ export type Database = {
         Args: {
           p_commission_rate_bps: number
           p_monthly_fee_cents: number
+          p_store_id: string
+        }
+        Returns: undefined
+      }
+      set_store_fees_with_setup: {
+        Args: {
+          p_commission_rate_bps: number | null
+          p_monthly_fee_cents: number | null
+          p_setup_fee_cents: number | null
           p_store_id: string
         }
         Returns: undefined

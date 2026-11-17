@@ -38,7 +38,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
   const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since").eq("id", id).maybeSingle(),
+    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
     searchParams,
@@ -49,6 +49,9 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).eq("status", "open").order("due_on", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (!store) notFound();
+  const parentStore = store.parent_store_id
+    ? (await client.from("stores").select("name").eq("id", store.parent_store_id).maybeSingle()).data
+    : null;
   const { data: registrationRow } = await client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle();
   const registration = registrationRow as unknown as StoreRegistrationRow | null;
   const missing = registration ? registrationMissing(registration) : [];
@@ -322,18 +325,19 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           {feeCard}
           <section className="detail-card" id="condicoes">
             <h2>Condições desta loja</h2>
-            <p>Em uso: comissão de {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)} e mensalidade de {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))}{store.monthly_fee_since ? ` (desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)} e {formatCents(Number(billing?.monthly_fee_cents ?? 0))}.</p>
+            <p>Em uso: comissão {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)}, mensalidade {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))} e setup {(store.setup_fee_cents ?? billing?.setup_fee_cents) === 0 ? "R$ 0,00 (isento)" : formatCents(Number(store.setup_fee_cents ?? billing?.setup_fee_cents ?? 0))}{store.monthly_fee_since ? ` (mensalidade desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)}, {formatCents(Number(billing?.monthly_fee_cents ?? 0))} por mês e {formatCents(Number(billing?.setup_fee_cents ?? 0))} de setup.</p>
             {canAdmin ? <form action={saveStoreFees} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-commission">Comissão (%)</label><div className="percent-input"><input id="store-commission" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={store.commission_rate_bps == null ? "" : (store.commission_rate_bps / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.commission_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><span>%</span></div><small className="form-microcopy">Vazio = padrão da plataforma. Vale para as próximas vendas.</small></div>
               <div className="form-field"><label htmlFor="store-monthly-fee">Mensalidade (R$)</label><input id="store-monthly-fee" name="monthly_fee" inputMode="decimal" defaultValue={store.monthly_fee_cents == null ? "" : (Number(store.monthly_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.monthly_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão; 0 = isenta. Vale a partir de hoje.</small></div>
+              <div className="form-field"><label htmlFor="store-setup-fee">Taxa de setup (R$)</label><input id="store-setup-fee" name="setup_fee" inputMode="decimal" defaultValue={store.setup_fee_cents == null ? "" : (Number(store.setup_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.setup_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão da plataforma; 0 = isenta.</small></div>
               <button className="button-primary" type="submit">Salvar condições</button>
             </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
           </section>
           <section className="detail-card" id="conta">
             <h2>Conta de recebimento das antecipações</h2>
             <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
-            {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
+            {store.parent_store_id ? <p className="status-explainer">Esta filial usa a chave Pix de {parentStore?.name ?? "sua ótica principal"}. O sistema sincroniza as alterações automaticamente; a conta é alterada no cadastro da loja principal.</p> : !canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="payout-method">Forma de envio da antecipação</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
               <div className="form-field"><label htmlFor="payout-destination">WalletId Asaas ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>

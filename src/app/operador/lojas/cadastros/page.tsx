@@ -10,7 +10,9 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
 import "./cadastros.css";
 
-type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
+type Invite = { id: string; label: string | null; target_email: string | null; segment: string | null; parent_store_id: string | null; commission_rate_bps: number | null; monthly_fee_cents: number | null; setup_fee_cents: number | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
+type StoreOption = { id: string; name: string };
+type Branch = { id: string; name: string; slug: string; parent_store_id: string; active: boolean };
 
 const MESSAGES: Record<string, string> = {
   "novo-documento": "O cartão CNPJ original não está disponível. Use Devolver para correção para a loja enviar um documento novo.",
@@ -26,15 +28,17 @@ const DAY = 86_400_000;
 export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string; pagina?: string; ver?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const view = params.ver === "decididos" || params.ver === "links" ? params.ver : "pendentes";
+  const view = params.ver === "decididos" || params.ver === "links" || params.ver === "filiais" ? params.ver : "pendentes";
   const requestedPage = Number(params.pagina);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
   const pageSize = 50;
-  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites }] = await Promise.all([
+  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites }, { data: stores }, { data: branchRows, error: branchError }] = await Promise.all([
     client.from("store_signup_requests").select(SIGNUP_COLUMNS, { count: "exact" }).eq("status", "pending").order("submitted_at", { ascending: true }).order("id", { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1),
     client.from("store_signup_requests").select(SIGNUP_COLUMNS).neq("status", "pending").order("submitted_at", { ascending: false }).order("id", { ascending: false }).limit(20),
-    client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
+    client.from("store_signup_invites").select("id, label, target_email, segment, parent_store_id, commission_rate_bps, monthly_fee_cents, setup_fee_cents, created_at, expires_at, used_at, revoked_at")
       .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
+    client.from("stores").select("id, name").eq("active", true).eq("segment", "otica").is("parent_store_id", null).order("name").limit(500),
+    client.from("stores").select("id, name, slug, parent_store_id, active").not("parent_store_id", "is", null).order("name").limit(500),
   ]);
   const pending = (pendingRows ?? []) as SignupRequest[];
   const decided = (decidedRows ?? []) as SignupRequest[];
@@ -73,6 +77,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       <nav className="cd-flow ob-chips" aria-label="Cadastro de lojas">
         <Link className="ob-chip" href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined}>Aguardando análise{!error && typeof pendingCount === "number" ? ` (${pendingCount})` : ""}</Link>
         <Link className="ob-chip" href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}>Links enviados ({(invites ?? []).length})</Link>
+        <Link className="ob-chip" href="/operador/lojas/cadastros?ver=filiais" aria-current={view === "filiais" ? "page" : undefined}>Grupos e filiais ({(branchRows ?? []).length})</Link>
         <Link className="ob-chip" href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}>Decididos ({decided.length})</Link>
       </nav>
     </section>
@@ -90,17 +95,28 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     {view === "links" && <div id="novo-link" className="cd-links scroll-mt-24">
       <section className="ob-card">
         <div className="ob-head"><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
-        <SignupInviteForm />
+        <SignupInviteForm stores={(stores ?? []) as StoreOption[]} />
       </section>
       <section className="ob-card">
         <div className="ob-head"><h2>Links abertos</h2><span className="ob-chip is-on">{(invites ?? []).length}</span></div>
         {(invites ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhum link aguardando cadastro. Gere um link e envie pelo WhatsApp para a loja preencher.</span></div>
           : <ul className="ob-list">{(invites as Invite[]).map((invite) => <li key={invite.id}><div>
-            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
+            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>{invite.target_email ? `E-mail: ${invite.target_email} · ` : ""}{invite.parent_store_id ? "Filial · Pix da matriz · " : invite.segment === "outro" ? "Comércio variado · " : "Ótica · "}{invite.commission_rate_bps === 0 && invite.monthly_fee_cents === 0 && invite.setup_fee_cents === 0 ? "sem comissão, mensalidade e setup · " : ""}Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
             <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="ob-chip" type="submit">Cancelar</button></form>
           </div></li>)}</ul>}
       </section>
     </div>}
+
+    {view === "filiais" && <section className="ob-card" aria-label="Grupos e filiais">
+      <div className="ob-head"><div><h2>Grupos e filiais</h2><p>Contas, clientes, propostas e financeiro continuam separados por loja. O vínculo compartilha apenas o destino de repasse configurado no convite.</p></div><span className="ob-chip is-on">{(branchRows ?? []).length} filiais</span></div>
+      {branchError && <ErrorNote retry>Não foi possível carregar as lojas vinculadas.</ErrorNote>}
+      {!branchError && (branchRows ?? []).length === 0 && <div className="ob-ghost"><span>Nenhuma filial cadastrada. Gere um convite do tipo “Filial de uma ótica” na aba Links enviados.</span></div>}
+      {!branchError && (branchRows ?? []).length > 0 && <ul className="ob-list">{(branchRows as Branch[]).map((branch) => {
+        const parent = (stores ?? []).find((store) => store.id === branch.parent_store_id) as StoreOption | undefined;
+        return <li key={branch.id}><div><span className="ob-txt"><Link className="row-title" href={`/operador/lojas/${branch.id}`}>{branch.name}</Link><small>{parent?.name ?? "Ótica principal"} · login próprio · dados separados</small></span>
+          <span className={`status-pill ${branch.active ? "status-approved" : "status-review"}`}>{branch.active ? "Ativa" : "Inativa"}</span><Link className="ob-chip" href={`/operador/lojas/${branch.id}`}>Abrir loja</Link></div></li>;
+      })}</ul>}
+    </section>}
 
     {view === "decididos" && <section className="ob-card" aria-label="Decididos recentemente">
       <div className="ob-head"><h2>Decididos recentemente</h2><span className="ob-chip is-on">{decided.length}</span></div>

@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import { validCpf } from "../src/lib/validation/cpf.ts";
+import { isValidCnpj, normalizeCnpj } from "../src/lib/validation/cnpj.ts";
+
+const source = readFileSync(new URL("../src/lib/store/registration.ts", import.meta.url), "utf8");
+const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const registration = { exports: {} };
+vm.runInNewContext(output, { module: registration, exports: registration.exports, require: name => ({ "@/lib/validation/cpf": { validCpf }, "@/lib/validation/cnpj": { isValidCnpj, normalizeCnpj } })[name] });
+const { validateRegistration } = registration.exports;
+
+const commerce = {
+  name: "Comércio Eduardo", person_type: "pj", cnpj: "11444777000161", legal_name: "Comércio Eduardo Ltda",
+  segment: "outro", segment_other: "Comércio variado", responsible_name: "Eduardo Responsável", responsible_cpf: "52998224725",
+  responsible_phone: "11999990000", responsible_email: "eduardo@example.invalid", phone: "1133330000",
+  email: "eduardo@example.invalid", postal_code: "01001000", address_line: "Rua QA", address_number: "1",
+  neighborhood: "Centro", city: "São Paulo", state: "SP",
+};
+
+test("commerce invitation supports the general retail segment while optics-only signup remains restricted", () => {
+  assert.equal(validateRegistration(commerce, false, false).ok, true);
+  assert.equal(validateRegistration(commerce, false, true).errors.segment, "No momento, o cadastro é exclusivo para óticas.");
+  assert.notEqual(validateRegistration({ ...commerce, segment_other: "" }, false, false).errors.segment_other, undefined);
+});

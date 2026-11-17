@@ -10,7 +10,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -108,20 +108,45 @@ function readPayoutPix(formData: FormData) {
   return { raw, ...validatePayoutPix(raw) };
 }
 
-export type InviteState = { link?: string; label?: string; error?: string };
+export type InviteState = { link?: string; label?: string; targetEmail?: string; emailAccepted?: boolean; error?: string };
 
 /** Admin creates a single-use signup link; the token is shown once and only its hash is stored. */
 export async function createStoreSignupInvite(_previous: InviteState, formData: FormData): Promise<InviteState> {
   const context = await requireAdmin();
+  const kind = z.enum(["standard", "branch", "commerce"]).safeParse(formData.get("kind"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 120);
+  const rawEmail = String(formData.get("target_email") ?? "").trim().toLowerCase();
+  const email = rawEmail ? z.email().safeParse(rawEmail) : null;
+  const parentStoreId = z.uuid().safeParse(formData.get("parent_store_id"));
   const days = z.coerce.number().int().min(1).max(30).safeParse(formData.get("days"));
-  if (!days.success) return { error: "Escolha a validade do link (1 a 30 dias)." };
+  if (!kind.success || !days.success) return { error: "Confira o tipo do convite e a validade (1 a 30 dias)." };
+  if (rawEmail && !email?.success) return { error: "Informe um e-mail válido para receber o convite." };
+  if (kind.data === "branch" && (!email?.success || !parentStoreId.success)) return { error: "Informe o e-mail da filial e selecione a ótica principal." };
+  if (kind.data !== "branch" && parentStoreId.success) return { error: "O vínculo com a ótica principal só pode ser usado em convite de filial." };
   const token = randomBytes(24).toString("base64url");
   const hash = createHash("sha256").update(token, "utf8").digest("hex");
-  const { error } = await context.client.rpc("create_store_signup_invite", { p_token_hash: hash, p_label: label, p_days: days.data });
-  if (error) return { error: "Não foi possível gerar o link." };
+  const segment = kind.data === "branch" ? "otica" : kind.data === "commerce" ? "outro" : null;
+  const { data: inviteId, error } = await context.client.rpc("create_targeted_store_signup_invite", {
+    p_token_hash: hash, p_label: label, p_days: days.data, p_target_email: email?.success ? email.data : null,
+    p_segment: segment, p_segment_other: kind.data === "commerce" ? "Comércio variado" : null,
+    p_parent_store_id: kind.data === "branch" && parentStoreId.success ? parentStoreId.data : null,
+    p_commission_rate_bps: kind.data === "commerce" ? 0 : null,
+    p_monthly_fee_cents: kind.data === "commerce" ? 0 : null,
+    p_setup_fee_cents: kind.data === "commerce" ? 0 : null,
+  });
+  if (error || typeof inviteId !== "string") {
+    return { error: error?.message.includes("parent store payout unavailable") ? "A ótica principal precisa estar ativa e com a chave Pix de repasse configurada." : "Não foi possível gerar o convite." };
+  }
+  const link = signupUrl(token);
+  const targetEmail = email?.success ? email.data : undefined;
+  const delivery = targetEmail ? await sendCustomerMessage({
+    email: targetEmail, idempotencyKey: `credmaispay-store-signup-invite-${inviteId}`, whatsappText: "",
+    emailSubject: kind.data === "branch" ? "Cadastro da sua filial · CredMaisPay" : "Cadastro da sua loja · CredMaisPay",
+    emailTitle: "Convite para cadastrar sua loja", emailButton: "Abrir cadastro", emailTone: "good",
+    emailText: `Olá! A equipe da CredMaisPay convidou ${label ? `a loja ${label}` : "sua loja"} para preencher o cadastro e os dados do responsável.\n\nAcesse: ${link}\n\nA CredMaisPay confere as informações antes de liberar o painel. Este link vale para um cadastro e expira em ${days.data} ${days.data === 1 ? "dia" : "dias"}. Se você não esperava este convite, ignore esta mensagem.`,
+  }) : null;
   revalidatePath("/operador/lojas/cadastros");
-  return { link: signupUrl(token), label };
+  return { link, label, targetEmail, emailAccepted: delivery?.email === true };
 }
 
 export async function revokeStoreSignupInvite(formData: FormData) {
@@ -137,17 +162,24 @@ export async function revokeStoreSignupInvite(formData: FormData) {
 /** Public: the store sends its registration through the link (the database checks the link and marks it used). */
 export async function submitStoreSignup(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
   const token = String(formData.get("token") ?? "");
-  const pix = readPayoutPix(formData);
+  if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredMaisPay." };
+  const client = await createSupabaseServerClient();
+  if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde." };
+  const status = await client.rpc("store_signup_invite_status", { p_token: token });
+  const invitation = status.data as { valid?: boolean; segment?: string; segmentOther?: string | null; sharedPayout?: boolean } | null;
+  if (status.error || !invitation?.valid) return { message: "Este link já foi usado, expirou ou foi cancelado. Peça um novo link à CredMaisPay." };
+  const segment = typeof invitation.segment === "string" && invitation.segment in STORE_SEGMENTS ? invitation.segment : "otica";
+  const sharedPayout = invitation.sharedPayout === true;
+  const pix = sharedPayout ? { raw: { payout_pix_key: "", payout_pix_key_type: "" }, errors: {}, data: null } : readPayoutPix(formData);
   const values: RegistrationValues = { ...Object.fromEntries(REGISTRATION_KEYS.map((key) => { const item = formData.get(key); return [key, typeof item === "string" ? item.slice(0, 200) : ""]; })), ...pix.raw };
-  if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredMaisPay.", values };
+  values.segment = segment;
+  values.segment_other = segment === "outro" ? String(invitation.segmentOther ?? "").slice(0, 80) : "";
   if (formData.get("terms") !== "yes") return { message: "Para enviar, aceite os termos de uso e a política de privacidade.", values };
-  const { ok, errors, data } = validateRegistration(values, false, true);
+  const { ok, errors, data } = validateRegistration(values, false, segment === "otica");
   const email = z.email().safeParse((values.responsible_email ?? "").trim().toLowerCase());
   if (!email.success) (errors as Record<string, string>).responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
   if (!ok || !email.success || !pix.data && Object.keys(pix.errors).length) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
   const signupData = { ...data, responsible_email: email.data, ...(pix.data ?? {}) };
-  const client = await createSupabaseServerClient();
-  if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde.", values };
   if ((values.person_type ?? "pj") === "pj") {
     try {
       const { error } = await client.rpc("submit_store_signup", {
@@ -157,6 +189,7 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       if (error?.message !== "cnpj card required") {
         return { message: error?.message.includes("invite not available")
           ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
+        : error?.message.includes("invite email mismatch") ? "Use o e-mail destinatário deste convite para concluir o cadastro."
           : "Não foi possível validar o link e os dados. Confira e tente novamente.", values };
       }
     } catch {
