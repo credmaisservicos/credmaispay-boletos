@@ -1174,6 +1174,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .capp-install strong { display: block; font-size: 14px; }
 .capp-install small { display: block; font-size: 12px; opacity: 0.75; line-height: 1.35; }
 .capp-install button { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; color: #181818; font-weight: 800; font-size: 13px; cursor: pointer; }
+@media (max-width: 520px) { .capp-install { grid-template-columns: 48px minmax(0, 1fr); } .capp-install button { grid-column: 1 / -1; justify-content: center; } }
 
 /* Alerts and toasts */
 .capp-alert { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: #fff1f0; color: #9f1d1d; border: 1px solid #ffd2cd; text-decoration: none; }
@@ -1256,14 +1257,21 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .capp-check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--c-brand); }
 .capp-answer { background: #e8f8ef; border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
 
-/* iPhone install instructions */
+/* App installation instructions */
 .capp-sheet { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; background: rgb(15 23 42 / 0.45); }
-.capp-sheet-body { position: relative; display: grid; gap: 14px; max-width: 560px; width: 100%; margin: 0 auto; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: #fff; }
+.capp-sheet-body { position: relative; display: grid; gap: 14px; max-width: 560px; width: 100%; max-height: min(90dvh, 760px); overflow-y: auto; margin: 0 auto; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: #fff; }
 .capp-sheet-body h2 { font-size: 19px; font-weight: 800; }
 .capp-sheet-body ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .capp-sheet-body li { display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.4; }
-.capp-sheet-body li span { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--c-soft); color: var(--c-brand); }
+.capp-sheet-body li span { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--c-soft, #f3f4f6); color: var(--c-brand, #171717); }
+.capp-install-guides { display: grid; gap: 18px; }
+.capp-install-guides section { display: grid; gap: 10px; }
+.capp-install-guides h3 { font-size: 14px; font-weight: 800; }
+.capp-install-guides li { align-items: flex-start; }
+.capp-install-guides li span { height: 28px; width: 28px; border-radius: 9px; font-size: 12px; font-weight: 800; }
+.capp-install-guides a { display: inline-flex; width: fit-content; align-items: center; gap: 6px; color: var(--c-brand, #171717); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .capp-sheet-close { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px; background: #f3f3f3; cursor: pointer; }
+@media (min-width: 640px) { .capp-sheet { align-items: center; padding: 24px; } .capp-sheet-body { border-radius: 24px; } }
 .capp-hero > small { font-size: 13px; opacity: 0.85; }
 .capp-hero.is-good { background: linear-gradient(140deg, #1fb26b, #168653 55%, #0f6b41); box-shadow: 0 16px 34px rgb(22 134 83 / 0.25); }
 .capp-installment-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

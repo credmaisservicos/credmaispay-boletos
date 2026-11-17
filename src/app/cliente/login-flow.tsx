@@ -9,6 +9,7 @@ import { LAST_CODE_KEY } from "@/components/copy-button";
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Muitos códigos pedidos. Aguarde uma hora e tente de novo.",
   wrong_code: "Código incorreto. Confira a mensagem recebida.", expired: "O código expirou. Peça outro.", locked: "Tentativas esgotadas. Peça outro código.",
+  unavailable: "Não foi possível validar o código agora. O serviço está temporariamente indisponível; tente novamente em instantes.",
   delivery_unavailable: "O envio está indisponível agora. Tente mais tarde, use a biometria já ativada ou procure a loja onde comprou.",
 };
 
@@ -151,7 +152,7 @@ export function LoginFlow() {
         }} />
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
       <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
-      <p className="capp-hint">Não recebeu ou perdeu o contato cadastrado? Procure a loja onde comprou para recuperar o acesso com verificação de identidade.</p>
+      <p className="capp-hint">Não recebeu ou perdeu o contato cadastrado? <a className="table-link action-control" href="/lojas">Localize a loja onde comprou</a> e peça a recuperação do acesso após a verificação da sua identidade.</p>
       {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
     </form>;
 }

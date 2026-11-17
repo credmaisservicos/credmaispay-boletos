@@ -19,6 +19,10 @@ async function call(method, path, { token, key = ANON, body, headers = {} } = {}
 const service = (m, p, b, h) => call(m, p, { key: SECRET, token: SECRET, body: b, headers: h });
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
 const get = (s, p) => call("GET", `/rest/v1/${p}`, { token: s.access_token });
+async function appPost(host, path, body) {
+  const r = await fetch(`${host}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, data: await r.json() };
+}
 async function makeUser(label) {
   const email = `qa-${label}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
@@ -105,12 +109,14 @@ try {
   check("outra loja não vê o contrato", empty(await get(SB, `sale_contracts?sale_id=eq.${saleId}&select=id`)));
   const link = (await rpc(S, "create_portal_link", { p_sale_id: saleId })).data;
   const portal = await page(STORE_HOST, `/c/${link}`);
-  check("portal abre sem login e mostra contrato", portal.status === 200 && portal.text.includes("Contrato da compra") && portal.text.includes("Aceitar contrato"));
+  check("portal abre sem login e mostra contrato", portal.status === 200 && portal.text.includes("Termo de aceite da compra") && portal.text.includes("Aceitar contrato"));
   check("portal com noindex e sem cache", (portal.headers.get("x-robots-tag") ?? "").includes("noindex") && (portal.headers.get("cache-control") ?? "").includes("no-store"));
-  const missingConsent = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: "Joana da Silva QA", p_sha256: contract.body_sha256, p_accepted: false } });
-  check("portal exige a confirmação explícita", missingConsent.data === "consent_required", String(missingConsent.data));
-  const accept = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: "Joana da Silva QA", p_sha256: contract.body_sha256, p_accepted: true } });
-  check("cliente aceita o contrato", accept.data === "accepted", String(accept.data));
+  const missingConsent = await appPost(STORE_HOST, "/api/contratos/aceite", { token: link, full_name: "Joana da Silva QA", sha256: contract.body_sha256, accepted: false });
+  check("portal requires explicit consent", missingConsent.status === 400 && missingConsent.data.result === "consent_required", JSON.stringify(missingConsent.data));
+  const accept = await appPost(STORE_HOST, "/api/contratos/aceite", { token: link, full_name: "Joana da Silva QA", sha256: contract.body_sha256, accepted: true });
+  check("customer accepts contract with PDF digest", accept.data.result === "accepted", JSON.stringify(accept.data));
+  const evidence = (await service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleId}&select=accepted_pdf_sha256,accepted_channel`)).data?.[0];
+  check("acceptance PDF hash persisted", /^[0-9a-f]{64}$/.test(evidence?.accepted_pdf_sha256 ?? "") && evidence.accepted_channel === "portal_link");
   check("link inválido não abre o portal", (await call("POST", "/rest/v1/rpc/portal_view", { body: { p_token: "A".repeat(43) } })).data === null);
 
   group("Boletos, baixa e repasse");

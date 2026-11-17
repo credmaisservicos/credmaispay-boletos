@@ -235,9 +235,9 @@ test("login link: used, expired or invalid links end the attempt", async () => {
 test("two-step login: method buttons are disabled while busy and the challenge stays with its method", async () => {
   let finish;
   const challenge = new Promise((resolve) => { finish = resolve; });
-  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: () => challenge }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone", emailHint: "••••@example.com" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: () => challenge }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
   const pending = view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
-  const email = view.buttons().find((node) => view.label(node) === "E-mail");
+  const email = view.buttons().find((node) => view.label(node).startsWith("E-mail"));
   assert.equal(email.props.disabled, true);
   email.props.onClick();
   finish("challenge-whatsapp");
@@ -248,11 +248,48 @@ test("two-step login: method buttons are disabled while busy and the challenge s
   assert.ok(view.text().includes("enviado pelo WhatsApp"));
 });
 test("two-step login: a thrown send failure does not leave the form busy", async () => {
-  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: async () => { throw new Error("network"); } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone", emailHint: "••••@example.com" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: async () => { throw new Error("network"); } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
   await view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
   view.render();
   assert.match(view.text(), /Não foi possível enviar/);
-  assert.notEqual(view.buttons().find((node) => view.label(node) === "E-mail").props.disabled, true);
+  assert.notEqual(view.buttons().find((node) => view.label(node).startsWith("E-mail")).props.disabled, true);
+});
+
+test("staff login: a rejected auth request shows an error and unlocks the form", async () => {
+  const view = mount("app/entrar/login-form.tsx", "LoginForm", {}, {
+    "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
+    "@/lib/supabase/client": { supabaseConfigured: true, createSupabaseBrowserClient: () => ({ auth: { signInWithPassword: async () => { throw new Error("network"); } } }) },
+  }, { FormData: class { get() { return "operator@example.com"; } } });
+  const form = view.render().find((node) => node.type === "form");
+  await form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  const nodes = view.render();
+  assert.ok(nodes.some((node) => node.props?.role === "alert"), "the connection failure is announced");
+  assert.equal(nodes.find((node) => node.type === "button").props.disabled, false, "the form can be retried");
+});
+
+test("customer login: database failure is unavailable, not an invalid code", async () => {
+  class BodyTooLargeError extends Error {}
+  const route = loadModule(src("app/api/cliente/entrar/route.ts"), {
+    "@/lib/customer/session": { finishCustomerLogin: async () => new Response(), loginCodeHash: () => "hash", newSessionToken: () => "token", sha256: () => "hash" },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async () => ({ data: null, error: { code: "08006" } }) }) },
+    "@/lib/http/bounded-body": { BodyTooLargeError, readBoundedJson: async () => ({ cpf: "11144477735", code: "123456" }) },
+    "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async () => "ok" },
+  });
+  const response = await route.POST(new Request("https://example.invalid/api/cliente/entrar", { method: "POST" }));
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "unavailable" });
+});
+
+test("set password: an unexpected auth failure unlocks the form and preserves a retry path", async () => {
+  const view = mount("components/set-password-form.tsx", "SetPasswordForm", {}, {
+    "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
+    "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({ auth: { updateUser: async () => { throw new Error("network"); } } }) },
+  }, { FormData: class { get(name) { return name === "password" ? "long-password-123" : "long-password-123"; } } });
+  const form = view.render().find((node) => node.type === "form");
+  await form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  const nodes = view.render();
+  assert.ok(nodes.some((node) => node.props?.role === "alert"), "the failure is announced");
+  assert.equal(nodes.find((node) => node.type === "button").props.disabled, false, "the user can retry");
 });
 
 // 9 — service request route answers JSON so the form keeps its data
@@ -282,7 +319,7 @@ test("new request form checks the file size and keeps the form after an error", 
 });
 
 // 10 — installation prompt
-test("dismissing the install prompt hides the invite until a new event", async () => {
+test("dismissing the install prompt keeps the manual fallback available", async () => {
   const win = fakeWindow();
   win.setTimeout = setTimeout; win.clearTimeout = clearTimeout;
   let prompts = 0;
@@ -291,11 +328,29 @@ test("dismissing the install prompt hides the invite until a new event", async (
   const event = () => { const item = new Event("beforeinstallprompt", { cancelable: true }); item.prompt = async () => { prompts++; }; item.userChoice = Promise.resolve({ outcome: "dismissed" }); return item; };
   win.dispatchEvent(event());
   await view.buttons()[0].props.onClick();
-  assert.equal(view.buttons().length, 0, "no dead button after dismissing");
+  assert.equal(view.buttons().length, 1, "the user can open manual instructions after dismissing");
   win.dispatchEvent(event());
   assert.equal(view.buttons().length, 1, "a new event restores the invite");
   await view.buttons()[0].props.onClick();
   assert.equal(prompts, 2);
+});
+
+test("desktop install remains available and explains browser installation when no prompt is offered", async () => {
+  const win = fakeWindow();
+  win.setTimeout = (callback) => { callback(); return 1; };
+  win.clearTimeout = () => {};
+  const view = mount("app/cliente/install-app.tsx", "InstallApp", { variant: "compact" }, {}, {
+    window: win,
+    document: { referrer: "" },
+    navigator: { userAgent: "Chrome", platform: "Win32", maxTouchPoints: 0 },
+    location: { pathname: "/loja" },
+  });
+  view.render();
+  assert.equal(view.buttons().length, 1, "the desktop install entry stays visible without beforeinstallprompt");
+  await view.buttons()[0].props.onClick();
+  view.render();
+  assert.match(view.text(), /Google Chrome/);
+  assert.match(view.text(), /Microsoft Edge/);
 });
 
 // 13/14 — bulk answers

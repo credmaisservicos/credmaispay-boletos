@@ -4628,6 +4628,9 @@ export type Database = {
           accepted_ip: string | null
           accepted_name: string | null
           accepted_sha256: string | null
+          accepted_pdf_sha256: string | null
+          accepted_pdf_path: string | null
+          accepted_channel: string | null
           accepted_user_agent: string | null
           body: string
           body_sha256: string
@@ -4643,6 +4646,9 @@ export type Database = {
           accepted_ip?: string | null
           accepted_name?: string | null
           accepted_sha256?: string | null
+          accepted_pdf_sha256?: string | null
+          accepted_pdf_path?: string | null
+          accepted_channel?: string | null
           accepted_user_agent?: string | null
           body: string
           body_sha256: string
@@ -4658,6 +4664,9 @@ export type Database = {
           accepted_ip?: string | null
           accepted_name?: string | null
           accepted_sha256?: string | null
+          accepted_pdf_sha256?: string | null
+          accepted_pdf_path?: string | null
+          accepted_channel?: string | null
           accepted_user_agent?: string | null
           body?: string
           body_sha256?: string
@@ -7674,6 +7683,10 @@ export type Database = {
         }
         Returns: string
       }
+      customer_accept_contract_with_evidence: {
+        Args: { p_accepted: boolean; p_accepted_at: string; p_full_name: string; p_ip: string; p_pdf_path: string; p_pdf_sha256: string; p_sale_id: string; p_sha256: string; p_token: string; p_user_agent: string }
+        Returns: string
+      }
       customer_activity_preferences: {
         Args: { p_token: string }
         Returns: Json
@@ -8710,6 +8723,10 @@ export type Database = {
         Args: { p_accepted: boolean; p_full_name: string; p_sha256: string; p_token: string }
         Returns: string
       }
+      portal_accept_contract_with_evidence: {
+        Args: { p_accepted: boolean; p_accepted_at: string; p_full_name: string; p_ip: string; p_pdf_path: string; p_pdf_sha256: string; p_sha256: string; p_token: string; p_user_agent: string }
+        Returns: string
+      }
       portal_agreement_pix_target: {
         Args: { p_number: number; p_token: string }
         Returns: {
@@ -9555,6 +9572,10 @@ export type Database = {
       store_convert_quotation: { Args: { p_id: string }; Returns: string }
       store_counter_accept_contract: {
         Args: { p_accepted: boolean; p_full_name: string; p_sale_id: string; p_sha256: string }
+        Returns: string
+      }
+      store_counter_accept_contract_with_evidence: {
+        Args: { p_accepted: boolean; p_accepted_at: string; p_full_name: string; p_ip: string; p_pdf_path: string; p_pdf_sha256: string; p_sale_id: string; p_sha256: string; p_user_agent: string }
         Returns: string
       }
       store_cpf_lookup: { Args: { p_cpf: string }; Returns: Json }

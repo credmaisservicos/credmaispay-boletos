@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
@@ -117,21 +118,28 @@ test("contract summary warns when installment amounts can vary by rounding", () 
   const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, installmentCents: 334, totalInstallmentsCents: 1000 } }));
   assert.match(body, /até|arredondamento|varia/i);
 });
-test("public acceptance reports unavailable configuration rather than silently ignoring the customer", async () => {
+test("public acceptance reports a network failure rather than claiming success", async () => {
   const states = [];
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => null } });
+  const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
+  globalThis.fetch = async () => { throw Error("offline"); };
+  globalThis.FormData = class { get() { return "Cliente QA"; } };
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
   const tree = ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) });
-  await tree.props.onSubmit({ preventDefault() {}, currentTarget: null });
-  assert.ok(states.some(value => typeof value === "string" && /possível|conexão|carregar/i.test(value)));
+  try { await tree.props.onSubmit({ preventDefault() {}, currentTarget: null }); }
+  finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
+  assert.ok(states.some(value => typeof value === "string" && /conex/i.test(value)));
 });
-test("public acceptance recovers from a rejected database request without recording consent", async () => {
+test("public acceptance recovers from a rejected server response without recording consent", async () => {
   const states = [];
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) }, FormData: class { get() { return "Cliente QA"; } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({ rpc: async () => { throw Error("offline"); } }) } });
-  await ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) }).props.onSubmit({ preventDefault() {}, currentTarget: null });
+  const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
+  globalThis.fetch = async () => Response.json({ result: "unavailable" }, { status: 503 });
+  globalThis.FormData = class { get() { return "Cliente QA"; } };
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
+  try { await ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) }).props.onSubmit({ preventDefault() {}, currentTarget: null }); }
+  finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
   assert.ok(states.includes(false));
-  assert.ok(states.some(value => typeof value === "string" && /Sem conexão/.test(value)));
-});
-test("contract reader exposes the full saved clauses and a separate PDF without truncation", () => {
+  assert.ok(states.some(value => typeof value === "string" && /Não foi possível registrar/i.test(value)));
+});test("contract reader exposes the full saved clauses and a separate PDF without truncation", () => {
   const { ContractDocument } = load("../src/components/contracts/contract-document.tsx", { "@/app/cliente/(app)/sensitive-text": load("../src/app/cliente/(app)/sensitive-text.tsx") });
   const body = "1. COMPRA\nTexto <literal> da compra.\n\n2. VALORES\nTotal de R$ 15,00.\n\n8. ACEITE\nÚltima condição do documento.";
   const tree = ContractDocument({ body, pdfHref: "/c/token/contrato" });
@@ -148,7 +156,7 @@ test("entry card links are recognized only on official Asaas invoice hosts", () 
 });
 test("styled contract PDF preserves all clauses and prints the acceptance record with its integrity code", async () => {
   const pdf = load("../src/lib/pdf.ts");
-  const { contractPdfResponse } = load("../src/lib/contracts/pdf.ts", { "@/lib/pdf": pdf });
+  const { contractPdfResponse } = load("../src/lib/contracts/pdf.ts", { "@/lib/pdf": pdf, "node:crypto": { createHash }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => null }, "@/lib/logger": { logger: { warn: () => {} } } });
   const hash = "a".repeat(64);
   const response = contractPdfResponse({ body: "1. COMPRA\nCliente: Rosângela.\n\n2. VALORES\nTotal: R$ 15,00", body_sha256: hash, template_version: 8, status: "accepted", accepted_at: "2026-11-13T01:00:00Z", accepted_name: "Rosângela" }, "contrato.pdf");
   const bytes = Buffer.from(await response.arrayBuffer()).toString("latin1");
@@ -159,4 +167,30 @@ test("styled contract PDF preserves all clauses and prints the acceptance record
   assert.match(bytes, /CredMaisPay/);
   assert.match(bytes, /0\.03 0\.4 0\.95/);
   assert.match(response.headers.get("cache-control"), /no-store/);
+});
+
+test("accepted contract PDF is deterministic and exposes the digest of the exact bytes", async () => {
+  const pdf = load("../src/lib/pdf.ts");
+  const { contractPdfResponse } = load("../src/lib/contracts/pdf.ts", { "@/lib/pdf": pdf, "node:crypto": { createHash }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => null }, "@/lib/logger": { logger: { warn: () => {} } } });
+  const contract = { body: "Contrato de teste.", body_sha256: "a".repeat(64), template_version: 1, status: "accepted", accepted_at: "2026-11-16T12:34:56.000Z", accepted_name: "Cliente QA" };
+  const initial = contractPdfResponse(contract, "contrato.pdf");
+  const bytes = Buffer.from(await initial.arrayBuffer());
+  const expected = createHash("sha256").update(bytes).digest("hex");
+  const response = contractPdfResponse({ ...contract, accepted_pdf_sha256: expected }, "contrato.pdf", bytes);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  assert.equal(response.headers.get("x-contract-pdf-sha256"), expected);
+  assert.equal(contractPdfResponse({ ...contract, accepted_pdf_sha256: expected }, "contrato.pdf").status, 500);
+  assert.equal(contractPdfResponse({ ...contract, accepted_pdf_sha256: "b".repeat(64) }, "contrato.pdf", bytes).status, 500);
+});
+
+test("accepted PDF loader reads only the private contract bucket", async () => {
+  const original = Uint8Array.from([37, 80, 68, 70]);
+  const calls = [];
+  const { loadAcceptedContractPdf } = load("../src/lib/contracts/pdf.ts", {
+    "@/lib/pdf": load("../src/lib/pdf.ts"), "node:crypto": { createHash },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ storage: { from: bucket => ({ download: async path => { calls.push({ bucket, path }); return { data: new Blob([original]), error: null }; } }) } }) },
+    "@/lib/logger": { logger: { warn: () => {} } },
+  });
+  assert.deepEqual(await loadAcceptedContractPdf("sale/contract.pdf"), original);
+  assert.deepEqual(calls, [{ bucket: "sale-contracts", path: "sale/contract.pdf" }]);
 });

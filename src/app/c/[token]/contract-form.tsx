@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const MESSAGES: Record<string, string> = {
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
@@ -14,10 +13,7 @@ const MESSAGES: Record<string, string> = {
   no_contract: "Não há contrato pendente para esta compra.",
 };
 
-/**
- * Acceptance is sent straight from the browser to the database (anon key + link token), so the IP
- * and user agent recorded are the customer's, read from the request headers by the database.
- */
+/** Acceptance goes through the server so it can hash the exact accepted PDF before recording it. */
 export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -26,18 +22,25 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
-    const client = createSupabaseBrowserClient();
-    if (!client) { setMessage("Não foi possível carregar a conexão. Atualize a página antes de tentar novamente."); return; }
     const form = new FormData(event.currentTarget);
     const name = String(form.get("full_name") ?? "");
     const accepted = form.get("accepted") === "on";
     setBusy(true);
-    let data: string | null, error: unknown;
-    try { ({ data, error } = await client.rpc("portal_accept_contract", { p_token: token, p_full_name: name, p_sha256: sha256, p_accepted: accepted })); }
-    catch { setBusy(false); setMessage("Sem conexão. Confira a internet e tente novamente. Seu aceite ainda não foi confirmado."); return; }
-    if (error) { setBusy(false); setMessage("Não foi possível registrar o aceite agora. Tente novamente."); return; }
-    if (data !== "accepted") { setBusy(false); setMessage(MESSAGES[String(data)] ?? "Não foi possível registrar o aceite."); return; }
-    // Same page with ?aceito=1: the server shows the success screen with the next step (entry Pix).
+    let result: string;
+    try {
+      const response = await fetch("/api/contratos/aceite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, full_name: name, sha256, accepted }),
+      });
+      const body = await response.json() as { result?: string };
+      result = body.result ?? "error";
+    } catch {
+      setBusy(false);
+      setMessage("Sem conexão. Confira a internet e tente novamente. Seu aceite ainda não foi confirmado.");
+      return;
+    }
+    if (result !== "accepted") { setBusy(false); setMessage(MESSAGES[result] ?? "Não foi possível registrar o aceite."); return; }
     router.replace(`/c/${token}?aceito=1`);
     window.scrollTo({ top: 0 });
   }

@@ -44,3 +44,37 @@ test("customer login moves focus to the next step and to errors", () => {
   expectMatch(source, /else \(cpfInputRef\.current \?\? savedCpfRef\.current\)\?\.focus\(\{ preventScroll: true \}\)/, "return focus to the CPF field when changing back");
   expectMatch(source, /role="alert" ref=\{messageRef\} tabIndex=\{-1\}/, "make errors programmatically focusable");
 });
+
+test("staff login explains email confirmation and an authentication configuration failure", () => {
+  const source = read("src/app/entrar/page.tsx");
+  expectMatch(source, /email === "confirmado"/, "show the successful email-change callback");
+  expectMatch(source, /configuracao:/, "explain a server-side Supabase configuration failure");
+  expectMatch(read("src/app/entrar/login-form.tsx"), /spellCheck=\{false\}/, "avoid browser spell correction in the email field");
+});
+
+test("customer code recovery links to the public partner-store locator", () => {
+  const source = read("src/app/cliente/login-flow.tsx");
+  expectMatch(source, /perdeu o contato cadastrado[\s\S]*href="\/lojas"/, "offer a way to find the store that can verify the customer's identity");
+  expectMatch(source, /unavailable:/, "distinguish a temporary service failure from an invalid code");
+});
+
+test("two-step login offers only available channels and shows masked destinations", () => {
+  const page = read("src/app/entrar/verificar/page.tsx");
+  const form = read("src/app/entrar/verificar/verify-form.tsx");
+  expectMatch(page, /emailHint|maskEmail/, "pass only a masked e-mail destination");
+  expectMatch(page, /phoneHint|maskPhone/, "pass only a masked phone destination");
+  expectMatch(form, /emailHint/ , "offer email only when there is an email destination");
+  expectMatch(form, /phoneHint/, "show the masked WhatsApp destination");
+  assert.doesNotMatch(form, /autoFocus/, "do not open the mobile keyboard on arrival");
+  expectMatch(form, /Sem acesso[\s\S]*?confirme sua identidade e redefina o 2FA/, "explain that recovery requires assisted identity verification");
+});
+
+test("PC install is reachable from login and supports the store and operator manifests", () => {
+  const login = read("src/app/entrar/page.tsx");
+  const install = read("src/app/instalar/page.tsx");
+  const manifest = read("src/app/manifest.ts");
+  expectMatch(login, /href="\/instalar"[^>]*>Instalar no PC/, "make the setup easy to find before login");
+  expectMatch(install, /Google Chrome[\s\S]*Transmitir, salvar e compartilhar[\s\S]*Microsoft Edge[\s\S]*Mais ferramentas[\s\S]*Instalar este site como um aplicativo/, "provide explicit desktop steps for both supported browsers");
+  expectMatch(install, /<InstallApp variant="card"/, "offer the browser install prompt when it is available");
+  expectMatch(manifest, /sizes: "192x192"[\s\S]*sizes: "512x512"[\s\S]*purpose: "maskable"/, "include standard and maskable install icons");
+});

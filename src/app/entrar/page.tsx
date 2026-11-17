@@ -6,11 +6,12 @@ import { LoginForm } from "./login-form";
 const NOTICES: Record<string, string> = {
   convite: "O link do convite expirou ou a sessão terminou. Entre com sua senha ou peça um novo convite ao operador.",
   sessao: "Sua sessão terminou. Entre novamente para continuar.",
+  configuracao: "Não foi possível conectar ao serviço de acesso. Atualize a página e, se o problema continuar, fale com a equipe CredMaisPay.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const { erro } = await searchParams;
-  const notice = erro ? NOTICES[erro] : undefined;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; email?: string }> }) {
+  const { erro, email } = await searchParams;
+  const notice = erro ? NOTICES[erro] : email === "confirmado" ? "E-mail atualizado com sucesso. Entre novamente usando o endereço novo." : undefined;
   const preview = await isPreviewMode();
   const showDemoEntries = isPreviewEntryAvailable();
   const productionHosts = process.env.NODE_ENV === "production";
@@ -34,6 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {notice && <div className="auth-notice !mt-0 !mb-4" role="status">{notice}</div>}
         <LoginForm previewOnly={preview} />
         {!preview && <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>}
+        <Link href="/instalar" className="auth-forgot-link">Instalar no PC</Link>
         {showDemoEntries ? <div className="auth-preview-entries">
           <p>Demonstração somente leitura, sem senha e com dados totalmente fictícios:</p>
           <Link href={storeDemoHref} prefetch={false} className="auth-preview-link auth-preview-account">

@@ -27,6 +27,10 @@ async function call(method, path, { token, key = ANON, body, headers = {} } = {}
 const service = (m, p, b, h) => call(m, p, { key: SECRET, token: SECRET, body: b, headers: h });
 const rows = async (p) => (await service("GET", `/rest/v1/${p}`)).data ?? [];
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
+async function appPost(path, body) {
+  const r = await fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, data: await r.json() };
+}
 async function makeUser(label) {
   const email = `sandbox-asaas-${label}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
@@ -87,8 +91,9 @@ try {
   const owner = await makeUser("loja");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
   const S = owner.session;
-  const pixKey = randomUUID();
-  check("conta de recebimento (Pix aleatória) cadastrada", (await rpc(A, "set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pixKey, p_pix_key_type: "RANDOM" })).ok);
+  // Fictitious recipient documented for successful Asaas sandbox transfers.
+  const pixKey = "cliente-a00001@pix.bcb.gov.br";
+  check("conta de recebimento (Pix sandbox) cadastrada", (await rpc(A, "set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pixKey, p_pix_key_type: "EMAIL" })).ok);
   await rpc(A, "save_contract_template", { p_body: "QA SANDBOX {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Multa {{multa}} juros {{juros}}." });
 
   const cpf = cpfDigits();
@@ -125,8 +130,8 @@ try {
   check("Pix da entrada emitido pelo financeiro", entry.redirect.includes("entrada=1"), `${entry.status} ${entry.redirect} ${entry.error ?? ""}`);
   const boleto = await action(ADMIN_HOST, `/operador/solicitacoes/${saleA.app.id}`, FI, "emitAsaasBoleto", { id: instA[0].id, kind: "installment", confirm: "yes" }, {});
   check("boleto da parcela 1 emitido", boleto.status === 200 && !/Confira a cobrança|Entre com um perfil|Não foi possível/.test(boleto.text), `${boleto.status} ${boleto.text.match(/Confira[^<]{0,80}|Não foi possível[^<]{0,120}/)?.[0] ?? ""}`);
-  const pixInst = await customerPost("/api/cliente/pix", { sale_id: saleA.saleId, number: 2 });
-  check("Pix da parcela 2 pelo app do cliente", pixInst.status === 200 && Boolean(pixInst.data?.payload ?? pixInst.data?.copy_paste ?? pixInst.data?.pix_copy_paste ?? pixInst.data), `${pixInst.status} ${JSON.stringify(pixInst.data).slice(0, 160)}`);
+  const pixInst = await customerPost("/api/cliente/pix", { sale_id: saleB.saleId, number: 3 });
+  check("Pix individual da parcela 3 pelo app do cliente", pixInst.status === 200 && Boolean(pixInst.data?.payload ?? pixInst.data?.copy_paste ?? pixInst.data?.pix_copy_paste ?? pixInst.data), `${pixInst.status} ${JSON.stringify(pixInst.data).slice(0, 160)}`);
   // Bundle needs overdue installments: move sale B's first two due dates to the past (QA data only).
   for (const item of instB.slice(0, 2)) await service("PATCH", `/rest/v1/installments?id=eq.${item.id}`, { due_on: day(-3 - item.installment_number) }, { Prefer: "return=minimal" });
   const bundle = await customerPost("/api/cliente/pix-lote", { sale_id: saleB.saleId, numbers: [1, 2] });
@@ -153,8 +158,8 @@ try {
     const error = await confirmRemote(op);
     check(`sandbox confirma ${op.billing_type} de ${(op.amount_cents / 100).toFixed(2)}`, !error, error);
   }
-  const paidA = await waitFor("parcelas A", async () => { const list = await rows(`installments?sale_id=eq.${saleA.saleId}&select=installment_number,status&order=installment_number`); return list[0]?.status === "paid" && list[1]?.status === "paid" ? list : null; });
-  check("boleto e Pix das parcelas 1 e 2 baixados", Boolean(paidA));
+  const paidIndividual = await waitFor("boleto e Pix individual", async () => { const a = await rows(`installments?sale_id=eq.${saleA.saleId}&select=installment_number,status&order=installment_number`); const b = await rows(`installments?sale_id=eq.${saleB.saleId}&select=installment_number,status&order=installment_number`); return a[0]?.status === "paid" && b[2]?.status === "paid" ? true : null; });
+  check("boleto A1 e Pix individual B3 baixados", Boolean(paidIndividual));
   const entryPaid = await waitFor("entrada", async () => (await rows(`sales?id=eq.${saleA.saleId}&select=entry_status`))[0]?.entry_status === "paid");
   check("entrada baixada", Boolean(entryPaid));
   const bundlePaid = await waitFor("lote", async () => { const list = await rows(`installments?sale_id=eq.${saleB.saleId}&select=installment_number,status&order=installment_number`); return list[0]?.status === "paid" && list[1]?.status === "paid"; });
@@ -167,12 +172,14 @@ try {
   check("tarifas do Asaas registradas à parte", receipts.length >= 1, `${receipts.length} recebimento(s)`);
 
   group("Quitação antecipada");
-  const payoff = await customerPost("/api/cliente/quitacao", { sale_id: saleB.saleId });
-  check("Pix de quitação da venda B emitido", payoff.status === 200, `${payoff.status} ${JSON.stringify(payoff.data).slice(0, 160)}`);
+  const payoffSale = await makeSale(0, 3, 21000, day(20));
+  check("venda de teste para quitação concluída", typeof payoffSale?.saleId === "string", payoffSale?.error);
+  const payoff = await customerPost("/api/cliente/quitacao", { sale_id: payoffSale.saleId });
+  check("Pix de quitação emitido", payoff.status === 200, `${payoff.status} ${JSON.stringify(payoff.data).slice(0, 160)}`);
   const payoffOp = (await operations(storeId)).filter((op) => op.kind === "charge" && !issued.some((item) => item.id === op.id)).at(-1);
   if (payoffOp?.remote_id) check("sandbox confirma a quitação", !(await confirmRemote(payoffOp)));
-  const salePaid = await waitFor("quitação", async () => { const list = await rows(`installments?sale_id=eq.${saleB.saleId}&select=status`); return list.length && list.every((item) => item.status === "paid"); });
-  check("quitação baixou a parcela restante", Boolean(salePaid));
+  const salePaid = await waitFor("quitação", async () => { const list = await rows(`installments?sale_id=eq.${payoffSale.saleId}&select=status`); return list.length && list.every((item) => item.status === "paid"); });
+  check("quitação baixou todas as parcelas", Boolean(salePaid));
 
   group("Entrada no cartão e em dinheiro (Pix da loja)");
   const saleC = await makeSale(10000, 3, 18000, day(20));
@@ -203,8 +210,10 @@ try {
   check("antecipação ainda não liberada sem contrato aceito", (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id`)).length === 0);
   const link = (await rpc(S, "create_portal_link", { p_sale_id: saleA.saleId })).data;
   const contract = (await call("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleA.saleId}&select=body_sha256`, { token: S.access_token })).data?.[0];
-  const accepted = await call("POST", "/rest/v1/rpc/portal_accept_contract", { body: { p_token: link, p_full_name: `Cliente Sandbox ${tag}`, p_sha256: contract?.body_sha256, p_accepted: true } });
-  check("cliente aceita o contrato da venda A", accepted.data === "accepted", JSON.stringify(accepted.data));
+  const accepted = await appPost("/api/contratos/aceite", { token: link, full_name: `Cliente Sandbox ${tag}`, sha256: contract?.body_sha256, accepted: true });
+  check("cliente aceita o contrato da venda A com hash do PDF", accepted.data.result === "accepted", JSON.stringify(accepted.data));
+  const evidence = (await rows(`sale_contracts?sale_id=eq.${saleA.saleId}&select=accepted_pdf_sha256,accepted_channel`))[0];
+  check("hash do PDF aceito persistido", /^[0-9a-f]{64}$/.test(evidence?.accepted_pdf_sha256 ?? "") && evidence.accepted_channel === "portal_link");
   const advance = await waitFor("antecipação", async () => (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id,status,amount_cents,gross_cents,commission_cents`))[0] ?? null, 20);
   check("antecipação criada aguardando aprovação", advance?.status === "awaiting_approval", JSON.stringify(advance));
   check("valor = venda − comissão (5%)", advance && saleARow && Number(advance.amount_cents) === Number(saleARow.sale_amount_cents) - Number(saleARow.commission_cents) && Number(saleARow.commission_cents) === Math.round(Number(saleARow.sale_amount_cents) * 0.05), `${advance?.amount_cents} de ${saleARow?.sale_amount_cents}`);

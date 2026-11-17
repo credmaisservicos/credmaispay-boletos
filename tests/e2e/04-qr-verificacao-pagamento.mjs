@@ -131,7 +131,7 @@ try {
   const pdfPortal = await fetch(`${STORE_HOST}/c/${link}/contrato`);
   check("cliente baixa o contrato pelo portal", pdfPortal.status === 200 && pdfPortal.headers.get("content-type") === "application/pdf");
   const portal = await page(STORE_HOST, `/c/${link}`);
-  check("portal mostra pagamentos recebidos", portal.text.includes("Parcelas recebidas") && portal.text.includes("Baixar o contrato em PDF"));
+  check("portal mostra pagamentos recebidos", portal.text.includes("Parcelas recebidas") && portal.text.includes("Baixar termo em PDF"));
   check("loja lê o texto de boas-vindas", (await get(S, "message_templates?select=key")).ok);
 
   group("Cobrança e relatórios");

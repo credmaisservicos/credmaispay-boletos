@@ -5,6 +5,8 @@ update public.platform_settings
 set updated_by = (select m.user_id from public.user_memberships m where m.role = 'operator' and m.active and m.user_id not in (select id from qa_users) order by m.created_at limit 1)
 where updated_by in (select id from qa_users);
 delete from public.store_credit_ledger where store_id in (select id from qa_stores) or created_by in (select id from qa_users);
+delete from private.bureau_consultation_requests where actor_id in (select id from qa_users)
+  or consultation_id in (select id from public.bureau_consultations where store_id in (select id from qa_stores) or requested_by in (select id from qa_users));
 delete from public.bureau_consultations where store_id in (select id from qa_stores) or requested_by in (select id from qa_users)
   or application_id in (select id from public.applications where store_id in (select id from qa_stores));
 delete from public.store_credit_topups where store_id in (select id from qa_stores);
@@ -139,6 +141,8 @@ delete from public.store_signup_invites where label like 'QA %' and id not in (s
 set local session_replication_role = replica;
 delete from public.bank_charge_history where store_id in (select id from qa_stores);
 set local session_replication_role = origin;
+-- Removing QA applications above can append audit rows after the first cleanup pass.
+delete from public.audit_events where store_id in (select id from qa_stores) or actor_id in (select id from qa_users);
 delete from public.stores where id in (select id from qa_stores);
 delete from auth.users where id in (select id from qa_users);
 select (select count(*) from public.stores where slug like 'loja-teste-qa-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;

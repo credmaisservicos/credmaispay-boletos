@@ -1,7 +1,12 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
-const ICONS: MetadataRoute.Manifest["icons"] = [{ src: "/brand/credmaispay-icon.png", sizes: "512x512", type: "image/png", purpose: "any" }];
+const ICONS: MetadataRoute.Manifest["icons"] = [
+  { src: "/brand/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "/brand/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  { src: "/brand/credmaispay-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+];
 const STORE_ICONS: MetadataRoute.Manifest["icons"] = [
   { src: "/brand/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
   { src: "/brand/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

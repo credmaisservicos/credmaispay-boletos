@@ -20,7 +20,9 @@ export async function POST(request: Request) {
   const originLimit = await checkCustomerRequestOrigin(admin, request, "verify");
   if (originLimit !== "ok") return NextResponse.json({ error: originLimit }, { status: originLimit === "too_many" ? 429 : 503 });
   const token = newSessionToken();
-  const { data } = await admin.rpc("verify_customer_login", { p_cpf: cpf, p_code_hash: loginCodeHash(cpf, code), p_token_hash: sha256(token), p_user_agent: request.headers.get("user-agent") ?? "" });
+  const result = await Promise.resolve(admin.rpc("verify_customer_login", { p_cpf: cpf, p_code_hash: loginCodeHash(cpf, code), p_token_hash: sha256(token), p_user_agent: request.headers.get("user-agent") ?? "" })).catch(() => null);
+  if (!result || result.error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const { data } = result;
   if (data !== "ok") return NextResponse.json({ error: data ?? "wrong_code" }, { status: 401 });
   return finishCustomerLogin(admin, token, body.remember === true);
 }

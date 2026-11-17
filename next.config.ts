@@ -45,6 +45,7 @@ const nextConfig: NextConfig = {
     return { beforeFiles: [{ source: "/crediario-digital", destination: "/site-crediario/index.html" }], afterFiles: [], fallback: [] };
   },
   experimental: {
+    agentUpgrade: "security",
     // Revisiting a page (tabs, back/forward) within 30 s is instant; actions with revalidatePath and the live refresh still clear it.
     staleTimes: { dynamic: 30 },
     serverActions: {

@@ -108,7 +108,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     : { data: null };
   const today = todayInBrazil();
   const { data: contractRow } = sale
-    ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+    ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
     : { data: null };
   const canCredit = operatorCan(operatorMembership.operator_role ?? "admin", "credit");
   const canFinance = operatorCan(operatorMembership.operator_role ?? "admin", "finance");

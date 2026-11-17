@@ -19,29 +19,33 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
       return;
     }
 
-    const form = new FormData(event.currentTarget);
     setBusy(true);
-    const { error } = await client.auth.signInWithPassword({
-      email: String(form.get("email")),
-      password: String(form.get("password")),
-    });
-    setBusy(false);
+    try {
+      const form = new FormData(event.currentTarget);
+      const { error } = await client.auth.signInWithPassword({
+        email: String(form.get("email")),
+        password: String(form.get("password")),
+      });
+      if (error) {
+        setMessage("Não foi possível entrar. Confira o e-mail e a senha ou procure o administrador da plataforma.");
+        return;
+      }
 
-    if (error) {
-      setMessage("Não foi possível entrar. Confira o e-mail e a senha ou procure o administrador da plataforma.");
-      return;
+      // Accounts with two-factor go to the code step before any page loads.
+      const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null }));
+      router.replace(level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio");
+      router.refresh();
+    } catch {
+      setMessage("Não foi possível concluir o acesso. Confira sua conexão e tente novamente.");
+    } finally {
+      setBusy(false);
     }
-
-    // Accounts with two-factor go to the code step before any page loads.
-    const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    router.replace(level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio");
-    router.refresh();
   }
 
-  return <form onSubmit={handleSubmit}>
+  return <form onSubmit={handleSubmit} aria-busy={busy}>
     <div className="form-field">
       <label htmlFor="email">E-mail</label>
-      <input id="email" name="email" type="email" autoComplete="username" inputMode="email" required placeholder="voce@sualoja.com.br" />
+      <input id="email" name="email" type="email" autoComplete="username" inputMode="email" spellCheck={false} required placeholder="voce@sualoja.com.br" />
     </div>
     <div className="form-field">
       <label htmlFor="password">Senha</label>

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Download, Share, SquarePlus, X } from "lucide-react";
+import { Download, ExternalLink, Share, SquarePlus, X } from "lucide-react";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -17,12 +17,11 @@ function runsAsInstalledApp() {
 }
 
 /**
- * "Instalar app" button. Android/Chrome/Edge use the browser's install prompt; on iPhone (Safari has
- * no prompt) it shows how to add the app to the home screen. Hidden once the app is installed.
+ * "Instalar app" button. Use the native browser prompt when available, with manual instructions as fallback.
  */
 export function InstallApp({ variant = "card", title = "Instale o app CredMaisPay", text = "Acesse suas parcelas e boletos direto da tela inicial do celular." }: { variant?: "card" | "compact"; title?: string; text?: string }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
-  const [mode, setMode] = useState<"hidden" | "prompt" | "ios">("hidden");
+  const [mode, setMode] = useState<"hidden" | "prompt" | "ios" | "desktop">("hidden");
   const [help, setHelp] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -30,7 +29,7 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
   useEffect(() => {
     if (!help) return;
     const opener = document.activeElement as HTMLElement | null;
-    const focusables = () => [...(sheet.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    const focusables = () => [...(sheet.current?.querySelectorAll<HTMLElement>("button, a[href]") ?? [])];
     focusables().at(-1)?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { setHelp(false); return; }
@@ -49,9 +48,10 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
     else if ("serviceWorker" in navigator && location.pathname.startsWith("/loja")) navigator.serviceWorker.register("/painel-sw.js", { scope: "/" }).catch(() => undefined);
     if (runsAsInstalledApp()) return;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const timer = ios ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode("ios"); }, 0) : undefined;
-    const onInstalled = () => { setMode("hidden"); setPrompt(null); setHelp(false); };
-    const onPrompt = (event: Event) => { event.preventDefault(); if (runsAsInstalledApp()) { onInstalled(); return; } setPrompt(event as InstallPrompt); setMode("prompt"); };
+    const desktop = !ios && !/android/i.test(navigator.userAgent);
+    const timer = ios || desktop ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode(ios ? "ios" : "desktop"); }, ios ? 0 : 900) : undefined;
+    const onInstalled = () => { window.clearTimeout(timer); setMode("hidden"); setPrompt(null); setHelp(false); };
+    const onPrompt = (event: Event) => { event.preventDefault(); window.clearTimeout(timer); if (runsAsInstalledApp()) { onInstalled(); return; } setPrompt(event as InstallPrompt); setMode("prompt"); };
     const displayModes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map((mode) => window.matchMedia(`(display-mode: ${mode})`));
     const onDisplayMode = () => { if (runsAsInstalledApp()) onInstalled(); };
     displayModes.forEach((mode) => mode.addEventListener("change", onDisplayMode));
@@ -63,30 +63,54 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
   if (mode === "hidden") return null;
   const install = async () => {
     if (runsAsInstalledApp()) { setMode("hidden"); setHelp(false); return; }
-    if (mode === "ios") { setHelp(true); return; }
-    if (!prompt) return;
-    // The event works once: dismissed or not, the invite hides until the browser fires a new beforeinstallprompt.
+    if (mode === "ios" || mode === "desktop" || !prompt) { setHelp(true); return; }
     setPrompt(null); setMode("hidden");
     await prompt.prompt().catch(() => undefined);
+    const choice = await prompt.userChoice.catch(() => ({ outcome: "dismissed" as const }));
+    if (choice.outcome !== "accepted" && !runsAsInstalledApp()) setMode(/android/i.test(navigator.userAgent) ? "hidden" : "desktop");
   };
 
   return <>
     {variant === "compact"
-      ? <button type="button" className="capp-install-chip" onClick={install}><Download size={15} /> Instalar app</button>
+      ? <button type="button" className="capp-install-chip" onClick={install} aria-haspopup="dialog"><Download size={15} /> Instalar app</button>
       : <section className="capp-install">
         <Image src="/brand/app-icon-192.png" alt="" width={48} height={48} />
         <div><strong>{title}</strong><small>{text}</small></div>
-        <button type="button" onClick={install}><Download size={16} /> Instalar</button>
+        <button type="button" onClick={install} aria-haspopup="dialog"><Download size={16} /> Instalar</button>
       </section>}
-    {help && <div ref={sheet} className="capp-sheet" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone" onClick={() => setHelp(false)}>
+    {help && <div ref={sheet} className="capp-sheet" role="dialog" aria-modal="true" aria-label={mode === "ios" ? "Como instalar no iPhone" : "Como instalar no computador"} onClick={() => setHelp(false)}>
       <div className="capp-sheet-body" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="capp-sheet-close" aria-label="Fechar" onClick={() => setHelp(false)}><X size={18} /></button>
-        <h2>Instalar no iPhone</h2>
-        <ol>
-          <li><span><Share size={18} /></span>No Safari, toque em <strong>Compartilhar</strong> na barra de baixo.</li>
-          <li><span><SquarePlus size={18} /></span>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
-          <li><span><Download size={18} /></span>Toque em <strong>Adicionar</strong>. O ícone da CredMaisPay aparece na sua tela.</li>
-        </ol>
+        {mode === "ios" ? <>
+          <h2>Instalar no iPhone</h2>
+          <ol>
+            <li><span><Share size={18} /></span>No Safari, toque em <strong>Compartilhar</strong> na barra de baixo.</li>
+            <li><span><SquarePlus size={18} /></span>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+            <li><span><Download size={18} /></span>Toque em <strong>Adicionar</strong>. O ícone da CredMaisPay aparece na sua tela.</li>
+          </ol>
+        </> : <>
+          <h2>Instalar no computador</h2>
+          <div className="capp-install-guides">
+            <section>
+              <h3>Google Chrome</h3>
+              <ol>
+                <li><span>1</span>Abra o menu do Chrome.</li>
+                <li><span>2</span>Escolha <strong>Transmitir, salvar e compartilhar</strong> e depois <strong>Instalar página como app</strong>.</li>
+                <li><span>3</span>Confirme em <strong>Instalar</strong>.</li>
+              </ol>
+              <a href="https://support.google.com/chrome/answer/9658361?hl=pt-BR" target="_blank" rel="noreferrer">Ajuda oficial do Chrome <ExternalLink size={14} /></a>
+            </section>
+            <section>
+              <h3>Microsoft Edge</h3>
+              <ol>
+                <li><span>1</span>Abra <strong>Configurações e mais</strong>.</li>
+                <li><span>2</span>Escolha <strong>Mais ferramentas</strong>, <strong>Aplicativos</strong> e <strong>Instalar este site como um aplicativo</strong>.</li>
+                <li><span>3</span>Confirme em <strong>Instalar</strong>.</li>
+              </ol>
+              <a href="https://support.microsoft.com/pt-br/edge/instalar-gerenciar-ou-desinstalar-aplicativos-no-microsoft-edge" target="_blank" rel="noreferrer">Ajuda oficial do Edge <ExternalLink size={14} /></a>
+            </section>
+          </div>
+        </>}
         <button type="button" className="capp-button" onClick={() => setHelp(false)}>Entendi</button>
       </div>
     </div>}

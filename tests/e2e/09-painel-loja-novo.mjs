@@ -115,7 +115,7 @@ try {
   check("clientes para nova compra", (await rpc(S, "store_repurchase_candidates", {})).ok);
 
   // 4 / 11. Guards without a sale
-  check("aceite no balcão de venda inexistente", (await rpc(S, "store_counter_accept_contract", { p_sale_id: randomUUID(), p_full_name: "x", p_sha256: "y", p_accepted: true })).data === "not_found");
+  check("aceite no balcão exige PDF íntegro", (await rpc(S, "store_counter_accept_contract_with_evidence", { p_sale_id: randomUUID(), p_full_name: "x", p_sha256: "a".repeat(64), p_accepted: true, p_accepted_at: new Date().toISOString(), p_pdf_sha256: "a".repeat(64), p_pdf_path: `${randomUUID()}/${randomUUID()}.pdf`, p_ip: "", p_user_agent: "QA" })).data === "invalid_evidence");
   check("pedido de cancelamento de venda inexistente recusado", !(await rpc(S, "request_sale_cancellation", { p_sale_id: randomUUID(), p_kind: "cancelamento", p_reason: "teste de motivo" })).ok);
   check("loja não decide cancelamento", !(await rpc(S, "decide_sale_cancellation", { p_id: randomUUID(), p_approve: true, p_note: "" })).ok);
 

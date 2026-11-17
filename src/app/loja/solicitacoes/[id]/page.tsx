@@ -135,7 +135,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         .eq("sale_id", sale.id).order("installment_number", { ascending: true })
       : { data: [] },
     sale
-      ? client.from("sale_contracts").select("status, template_version, body, body_sha256, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+      ? client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
       : { data: null },
     sale
       ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")

@@ -59,7 +59,7 @@ try {
 
   // Store consultation: validation and debit.
   const doc = cpf();
-  const start = (s, args) => rpc(s, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita", "cenprot"], p_cep: null, p_consent: true, ...args });
+  const start = (s, args) => rpc(s, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc, p_items: ["cpf_receita", "cenprot"], p_cep: null, p_consent: true, ...args });
   check("sem autorização LGPD é recusada", !(await start(owner.session, { p_consent: false })).ok);
   check("CPF inválido é recusado", !(await start(owner.session, { p_document: "12345678900" })).ok);
   check("item de CNPJ para CPF é recusado", !(await start(owner.session, { p_items: ["risco_cnpj"] })).ok);
@@ -79,7 +79,7 @@ try {
   check("loja vê a própria consulta", ((await select(owner.session, `bureau_consultations?id=eq.${c1}&select=id`)).data ?? []).length === 1);
   check("outra loja não vê a consulta", ((await select(ownerB.session, `bureau_consultations?id=eq.${c1}&select=id`)).data ?? []).length === 0);
   check("outra loja não vê o saldo", ((await select(ownerB.session, `store_credit_balances?store_id=eq.${storeA}&select=balance_cents`)).data ?? []).length === 0);
-  check("loja sem saldo é recusada (saldo insuficiente)", String((await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true })).data?.message ?? "").includes("saldo_insuficiente"));
+  check("loja sem saldo é recusada (saldo insuficiente)", String((await rpc(ownerB.session, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true })).data?.message ?? "").includes("saldo_insuficiente"));
   check("recusa por saldo não cria consulta", ((await service("GET", `/rest/v1/bureau_consultations?store_id=eq.${storeB}&select=id`)).data ?? []).length === 0);
 
   // Finish (service role only), partial refund once.
@@ -97,12 +97,12 @@ try {
 
   // Reuse: another store consulting the same document and item within the window gets the saved result.
   await rpc(A, "adjust_store_credit", { p_store_id: storeB, p_amount_cents: 5000, p_reason: `Crédito QA B ${tag}` });
-  const reused = await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true });
+  const reused = await rpc(ownerB.session, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true });
   const reusedRow = (await service("GET", `/rest/v1/bureau_consultations?id=eq.${reused.data}&select=status,reused_from,cached_at,charged_cents,provider_cost_cents,results`)).data?.[0];
   check("outra loja recebe o resultado guardado sem nova busca", reused.ok && reusedRow?.status === "concluido" && reusedRow.reused_from === c1 && reusedRow.cached_at && Number(reusedRow.provider_cost_cents) === 0 && reusedRow.results?.length === 1, JSON.stringify(reusedRow));
   check("resultado guardado é cobrado da loja", Number(reusedRow?.charged_cents) === storePrice("cpf_receita") && await balance(storeB) === 5000 - storePrice("cpf_receita"));
-  check("item que falhou antes não é reaproveitado", (await service("GET", `/rest/v1/bureau_consultations?id=eq.${(await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cenprot"], p_cep: null, p_consent: true })).data}&select=status`)).data?.[0]?.status === "processando");
-  const fresh = await rpc(ownerB.session, "start_store_consultation", { p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true, p_fresh: true });
+  check("item que falhou antes não é reaproveitado", (await service("GET", `/rest/v1/bureau_consultations?id=eq.${(await rpc(ownerB.session, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc, p_items: ["cenprot"], p_cep: null, p_consent: true })).data}&select=status`)).data?.[0]?.status === "processando");
+  const fresh = await rpc(ownerB.session, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc, p_items: ["cpf_receita"], p_cep: null, p_consent: true, p_fresh: true });
   check("consulta nova ignora o resultado guardado", (await service("GET", `/rest/v1/bureau_consultations?id=eq.${fresh.data}&select=status,reused_from`)).data?.[0]?.status === "processando");
 
   // Top-up by Pix (webhook simulated): credited once.
@@ -122,9 +122,9 @@ try {
   const customer = (await service("POST", "/rest/v1/customers", { store_id: storeA, created_by: owner.id, full_name: `Cliente QA Bureau ${tag}`, cpf: cpf(), birth_date: "1990-05-05", phone: `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`, email: `c-bur-${tag}@teste.invalid` })).data[0];
   const app = (await service("POST", "/rest/v1/applications", { store_id: storeA, created_by: owner.id, customer_id: customer.id, request_key: randomUUID(), status: "submitted", proposed_sale_amount_cents: 100000, proposed_entry_cents: 0, proposed_installment_count: 4, proposed_installment_cents: 25000, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() })).data?.[0];
   const balanceBefore = await balance(storeA);
-  check("financeiro não puxa consulta na análise", !(await rpc(fin.session, "start_operator_consultation", { p_application_id: app.id, p_items: ["credcadastral"] })).ok);
-  check("loja não puxa consulta da análise", !(await rpc(owner.session, "start_operator_consultation", { p_application_id: app.id, p_items: ["credcadastral"] })).ok);
-  const op = await rpc(analyst.session, "start_operator_consultation", { p_application_id: app.id, p_items: ["credcadastral", "cenprot"] });
+  check("financeiro não puxa consulta na análise", !(await rpc(fin.session, "start_operator_consultation", { p_request_nonce: randomUUID(), p_application_id: app.id, p_items: ["credcadastral"] })).ok);
+  check("loja não puxa consulta da análise", !(await rpc(owner.session, "start_operator_consultation", { p_request_nonce: randomUUID(), p_application_id: app.id, p_items: ["credcadastral"] })).ok);
+  const op = await rpc(analyst.session, "start_operator_consultation", { p_request_nonce: randomUUID(), p_application_id: app.id, p_items: ["credcadastral", "cenprot"] });
   const opRow = (await service("GET", `/rest/v1/bureau_consultations?id=eq.${op.data}&select=document,store_id,charged_cents,provider_cost_cents,source`)).data?.[0];
   check("analista puxa consulta com o CPF do cliente", op.ok && opRow?.document === customer.cpf && opRow.store_id === null && opRow.source === "operator", JSON.stringify(op.data));
   check("consulta da análise fica no custo do provedor e não debita a loja", Number(opRow?.charged_cents) === 0 && Number(opRow?.provider_cost_cents) === items.credcadastral + items.cenprot && await balance(storeA) === balanceBefore);
@@ -144,7 +144,7 @@ try {
   // Real sandbox consultation (only with a cpk_test_ key in this container).
   if ((process.env.ECREDPRO_API_KEY ?? "").startsWith("cpk_test_") && process.env.CRON_SECRET) {
     let doc9 = cpf(); while (!doc9.endsWith("9")) doc9 = cpf();
-    const id = (await rpc(owner.session, "start_store_consultation", { p_document: doc9, p_items: ["credcadastral"], p_cep: null, p_consent: true })).data;
+    const id = (await rpc(owner.session, "start_store_consultation", { p_request_nonce: randomUUID(), p_document: doc9, p_items: ["credcadastral"], p_cep: null, p_consent: true })).data;
     // Sent to the provider like the server does (the key stays in this container); the cron route finishes it.
     const sent = await fetch("https://cred-pro.com/v1/credito", { method: "POST", headers: { Authorization: `Bearer ${process.env.ECREDPRO_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ documento: doc9, itens: ["credcadastral"] }) }).then((r) => r.json()).catch(() => null);
     await srpc("attach_consultation_provider", { p_id: id, p_provider_id: String(sent?.consulta_id ?? sent?.id ?? ""), p_sandbox: true });
