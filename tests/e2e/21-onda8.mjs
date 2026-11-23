@@ -2,6 +2,7 @@
 // document access log, LGPD requests from the app, anonymization and the operator security page.
 // QA data only (cleanup.sql). The platform discount cap is restored; alerts sent to real admins by this run are removed.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { manualWriteoff } from "./_manual-writeoff.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -74,7 +75,7 @@ try {
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number`)).data;
 
   // Sensitive action alert (manual payment by finance reaches the admin)
-  await rpc(F, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
+  await manualWriteoff(service, rpc, F, "installment", inst[0].id, { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   const alerts = (await get(A, `user_notifications?user_id=eq.${admin.id}&event_type=eq.sensitive.action&store_id=eq.${storeId}&select=details`)).data ?? [];
   check("admin avisado da baixa manual", alerts.some((n) => n.details?.action === "installment.paid_manual"));
   check("quem fez não recebe o próprio aviso", ((await get(F, `user_notifications?user_id=eq.${finance.id}&event_type=eq.sensitive.action&select=id`)).data ?? []).length === 0);

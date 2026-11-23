@@ -10,13 +10,14 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-attention .terms-card .button-primary { justify-self: start; }
 
 .store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas:
-  "m1 m2 m3 focus"
-  "chart chart money focus"
+  "focus focus m1 m2"
+  "focus focus m3 money"
+  "chart chart chart chart"
   "recent recent recent tools"
   "recent recent recent todos"
   "extras extras extras extras";
   /* The action list takes the height left beside the recent table, so neither card ends in an empty block. */
-  grid-template-rows: auto auto auto 1fr auto; }
+  grid-template-rows: auto auto auto auto 1fr auto; }
 .store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
 .store-shell .bento-focus { grid-area: focus; } .store-shell .bento-chart { grid-area: chart; } .store-shell .bento-money { grid-area: money; }
 .store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
@@ -137,9 +138,9 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 
 @media (max-width: 1179px) {
   .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas:
+    "focus focus"
     "m1 m2"
     "m3 money"
-    "focus focus"
     "chart chart"
     "recent recent"
     "todos tools"
@@ -151,9 +152,9 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
   .store-shell .store-bento .ob-hello .ob-btn.is-dark { flex-basis: 100%; }
   .store-shell .bento-grid > .ob-card { min-height: 0; }
   .store-shell .bento-grid { gap: 10px; grid-template-areas:
+    "focus focus"
     "m1 m1"
     "m2 m3"
-    "focus focus"
     "money money"
     "chart chart"
     "recent recent"
@@ -210,6 +211,9 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 .store-shell .home-shortcuts-edit legend { float: left; width: 100%; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
 .store-shell .home-shortcuts-edit label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .store-shell .home-shortcuts-edit small { color: var(--muted); font-size: 12px; }
+.store-shell .bento-shortcuts .home-shortcuts { justify-content: flex-start; flex-wrap: wrap; }
+.store-shell .bento-shortcuts .home-shortcuts-edit[open] { flex-basis: 100%; }
+.store-shell .bento-shortcuts .home-shortcuts-edit fieldset { position: static; width: min(100%, 320px); margin-top: 8px; border: 1px solid var(--line); box-shadow: none; }
 @media (max-width: 760px) {
   .store-shell .store-bento .ob-hello .home-shortcuts-edit > summary { flex: none; }
   .store-shell .bento-goal { grid-template-columns: 110px minmax(0, 1fr); }

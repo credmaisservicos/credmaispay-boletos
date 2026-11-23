@@ -80,7 +80,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
       <div><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p><h1>Cancelamentos e devoluções</h1></div>
     </header>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
-    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : "Não foi possível registrar a decisão."}</ErrorNote>}
+    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : params.erro === "cobranca" ? "A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
 
     <div className="cn-top-grid">

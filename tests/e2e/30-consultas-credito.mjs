@@ -116,7 +116,7 @@ try {
   const before = await balance(storeA);
   const paid = await srpc("record_provider_payment", { p_provider: "asaas", p_event_id: `qa-ev1-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
   const repeat = await srpc("record_provider_payment", { p_provider: "asaas", p_event_id: `qa-ev2-${tag}`, p_charge_id: chargeId, p_amount_cents: 5000, p_paid_at: new Date().toISOString() });
-  check("webhook credita a recarga uma vez", paid.data === "topup_paid" && repeat.data === "already_paid" && await balance(storeA) === before + 5000, `${paid.data} ${repeat.data}`);
+  check("webhook credita a recarga uma vez", paid.data === "topup_paid" && repeat.data === "duplicate" && await balance(storeA) === before + 5000, `${paid.data} ${repeat.data}`);
 
   // Operator pull: CPF of the application, no store debit.
   const customer = (await service("POST", "/rest/v1/customers", { store_id: storeA, created_by: owner.id, full_name: `Cliente QA Bureau ${tag}`, cpf: cpf(), birth_date: "1990-05-05", phone: `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`, email: `c-bur-${tag}@teste.invalid` })).data[0];

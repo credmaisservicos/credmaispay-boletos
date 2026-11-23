@@ -25,7 +25,13 @@ async function makeUser(label, membership) {
   return { id: c.data.id, session: (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-const page = async (host, path, s) => { const r = await fetch(`${host}${path}`, { headers: s ? { cookie: cookie(s) } : {}, redirect: "manual" }); return { status: r.status, location: r.headers.get("location") ?? "", text: (await r.text()).replace(/<!-- -->/g, "") }; };
+const page = async (host, path, s) => {
+  let r;
+  const url = new URL(path, host);
+  try { r = await fetch(url, { headers: s ? { cookie: cookie(s) } : {}, redirect: "manual" }); }
+  catch (error) { throw new Error(`page fetch ${url.host}${url.pathname} failed`, { cause: error }); }
+  return { status: r.status, location: r.headers.get("location") ?? "", text: (await r.text()).replace(/<!-- -->/g, "") };
+};
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
 const pdf = new TextEncoder().encode("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 const months = [1, 2, 3].map((b) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - b); return d.toISOString().slice(0, 8) + "01"; });
@@ -91,8 +97,16 @@ try {
   const signed = (r) => r.status === 302 && /\/storage\/v1\/object\/sign\/application-chat\//.test(r.location) && r.location.includes("token=");
   const byStore = await open(STORE_HOST, filePdf?.id, S);
   check("loja abre o arquivo por URL assinada", signed(byStore), `${byStore.status} ${byStore.location.slice(0, 80)}`);
-  const download = signed(byStore) ? await fetch(byStore.location) : null;
-  check("URL assinada entrega o PDF", download?.ok && Buffer.from(await download.arrayBuffer()).subarray(0, 4).toString() === "%PDF", `HTTP ${download?.status}`);
+  const signedUrl = signed(byStore) ? new URL(byStore.location, URL_) : null;
+  check("URL assinada usa o host público do Supabase", signedUrl?.origin === new URL(URL_).origin, signedUrl?.origin ?? "URL ausente");
+  const storageBase = process.env.SUPABASE_INTERNAL_URL ?? URL_;
+  const downloadUrl = signedUrl ? new URL(`${signedUrl.pathname}${signedUrl.search}`, storageBase) : null;
+  let download = null, downloadError = "";
+  if (downloadUrl) {
+    try { download = await fetch(downloadUrl); }
+    catch (error) { downloadError = `${downloadUrl.origin}: ${error.cause?.code ?? error.message}`; }
+  }
+  check("URL assinada entrega o PDF", download?.ok && Buffer.from(await download.arrayBuffer()).subarray(0, 4).toString() === "%PDF", download ? `HTTP ${download.status}` : downloadError || "URL assinada ausente");
   const byOperator = await open(ADMIN_HOST, fileOp?.id, A);
   check("operador abre o arquivo por URL assinada", signed(byOperator), `${byOperator.status} ${byOperator.location.slice(0, 80)}`);
   const byOther = await open(STORE_HOST, filePng?.id, SB);
@@ -178,7 +192,9 @@ try {
   const plain = await page(STORE_HOST, "/loja/busca?q=Cliente", S);
   check("busca por nome continua sem redirecionar", plain.status === 200, `HTTP ${plain.status}`);
 } catch (error) {
-  check("execução", false, error instanceof Error ? error.message : String(error));
+  const cause = error?.cause?.code ?? error?.cause?.message;
+  const stack = error instanceof Error ? error.stack?.split("\n").slice(0, 4).join(" | ") : "";
+  check("execução", false, `${error instanceof Error ? error.message : String(error)}${cause ? ` (${cause})` : ""}${stack ? `: ${stack}` : ""}`);
 } finally {
   if (originalOverdue !== null) {
     const now = (await service("GET", "/rest/v1/platform_settings?singleton=eq.true&select=overdue_reminder_days")).data?.[0]?.overdue_reminder_days;

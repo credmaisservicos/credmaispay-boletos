@@ -3,6 +3,7 @@ import { commercialFocusHref,commercialParams,commercialRange, commercialSearch,
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { requireStoreCan } from "@/lib/store/context";
 import { AFTERSALE_KINDS } from "@/lib/store-modules";
 import { StoreAftersaleForm } from "@/components/store-draft-forms";
@@ -26,43 +27,60 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const salesResult = { count: result?.total ?? 0, error: pageError };
   const sales = result?.items ?? [], selected = result?.focused ?? null;
   const choices = selected && !sales.some(sale => sale.id === selected.id) ? [selected, ...sales] : sales;
-  const apps = new Map(choices.map(sale => [sale.application_id, { protocol: sale.protocol, sale_description: sale.description, customer_id: sale.customer_id }]));
-  const customerName = new Map(choices.map(sale => [sale.customer_id, sale.customer_name]));
   let historyQuery=client.from("store_aftersale_events").select("id,sale_id,kind,scheduled_on,notes,created_at",{count:"exact"}).eq("store_id",storeId).eq("sale_id",selected?.id??"00000000-0000-0000-0000-000000000000").order("created_at",{ascending:false}).order("id",{ascending:false});
   if(params.h_filtro&&params.h_filtro in AFTERSALE_KINDS)historyQuery=historyQuery.eq("kind",params.h_filtro);
   if(params.h_q)historyQuery=historyQuery.ilike("notes",`%${commercialSearch(params.h_q)}%`);
   if(commercialDate(params.h_de))historyQuery=historyQuery.gte("created_at",`${params.h_de}T00:00:00-03:00`);
   if(commercialDate(params.h_ate))historyQuery=historyQuery.lt("created_at",`${new Date(new Date(`${params.h_ate}T12:00:00Z`).getTime()+86400000).toISOString().slice(0,10)}T00:00:00-03:00`);
   const eventsResult=selected?await historyQuery.range(historyRange.from,historyRange.to):{data:[],error:null,count:0};
-  const { data: latestEvent } = selected ? await client.from("store_aftersale_events").select("kind").eq("store_id",storeId).eq("sale_id",selected.id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle() : { data: null };
+  const { data: latestEvent, error: latestError } = selected ? await client.from("store_aftersale_events").select("kind").eq("store_id",storeId).eq("sale_id",selected.id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle() : { data: null, error: null };
   const latestKind = (latestEvent as { kind: string } | null)?.kind;
   const allowedOpticalKinds = !latestKind ? ["sent_to_lab"] : latestKind === "sent_to_lab" ? ["ready_for_pickup"] : latestKind === "ready_for_pickup" ? ["picked_up"] : [];
   const events=(eventsResult.data??[]) as Event[];
   const error = pageError || !result || eventsResult.error;
-  const stages = [{ key: "active", label: "Ativas", note: "Acompanhe a entrega" }, { key: "paid", label: "Quitadas", note: "Boa hora para nova compra" }, { key: "cancelled", label: "Canceladas", note: "Só consulta" }] as const;
+  const stages = [{ key: "active", label: "Ativas" }, { key: "paid", label: "Quitadas" }, { key: "cancelled", label: "Canceladas" }] as const;
+  const registerForm = !error && !latestError && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
   return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pedidos ópticos e pós-venda</StoreCrumb><h1>Pedidos e pós-venda</h1><p>Acompanhe laboratório, retirada, entrega, troca e atendimento. Os registros não alteram dívida, estoque nem dinheiro.</p></div>
-      <div className="ob-acts">{!error && !!choices.length && <a className="ob-btn is-dark" href="#registrar">Registrar evento</a>}<ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>Acompanhe laboratório, retirada, entrega, troca e atendimento. Estes registros não alteram dívida, estoque nem repasse.</p></div>
+      <div className="ob-acts"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
-    {params.venda && !selected && <ErrorNote>A venda escolhida não está disponível nesta lista.</ErrorNote>}
-    <section className="ob-card pv-filters om-rise"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{salesResult.count??0} vendas no filtro. Escolha uma venda para registrar e consultar todo o histórico.</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/></section>
-    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="As vendas da loja aparecem aqui em três colunas (ativas, quitadas e canceladas) para registrar entrega, troca e atendimento." guide="pos-venda" steps={[
-      { label: "Conclua uma venda aprovada", hint: "Ela entra na coluna Ativas", href: "/loja/solicitacoes" },
+    {!error && params.venda && !selected && <ErrorNote>A venda escolhida não está disponível. Escolha outra na lista.</ErrorNote>}
+    {selected && <section className="ob-card scroll-mt-24" id="registrar" aria-labelledby="pv-selected-title">
+      <div className="ob-head flex-wrap"><div className="min-w-0 [overflow-wrap:anywhere]"><h2 id="pv-selected-title">{selected.customer_name} · {selected.protocol}</h2><p>{selected.description ?? "Compra"} · {formatCents(Number(selected.sale_amount_cents))}</p></div>
+        <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a><a className="ob-btn" href="#vendas">Escolher outra venda</a><Link className="ob-btn" href={`/loja/solicitacoes/${selected.application_id}`}>Ver solicitação</Link></div></div>
+      {latestError ? <ErrorNote retry>Não foi possível conferir a etapa atual. Atualize antes de registrar um evento.</ErrorNote> : <>
+        {latestKind && <p className="ob-quiet">Último evento registrado · {AFTERSALE_KINDS[latestKind] ?? latestKind}</p>}
+        {registerForm && <><h3>Registrar evento</h3>{registerForm}</>}
+      </>}
+    </section>}
+    <section className="ob-card pv-filters om-rise scroll-mt-24" id="vendas"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{pageError ? "Consulta indisponível." : `${salesResult.count} vendas no filtro. Abra uma venda para registrar um evento ou consultar o histórico.`}</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/></section>
+    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="Ajuste os filtros para encontrar uma venda ou conclua uma venda aprovada em Solicitações." guide="pos-venda" steps={[
+      { label: "Conclua uma venda aprovada", hint: "A venda aparece em Ativas", href: "/loja/solicitacoes" },
       { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
       { label: "Chame quem quitou para uma nova compra", href: "/loja/recompra" },
     ]} /></section>}
-    {!error && sales.length > 0 && <div className="ob-cols om-stagger">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return <section key={stage.key} className="ob-col" aria-label={stage.label}>
+    {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return <section key={stage.key} className="ob-col" aria-label={stage.label}>
       <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
-      {list.length === 0 ? <p className="ob-ghost">{stage.note}. Nada nesta etapa na página.</p> : <ul className="ob-list om-stagger">{list.map(sale => { const app = apps.get(sale.application_id); return <li key={sale.id}><div className={`pv-sale${selected?.id === sale.id ? " is-picked" : ""}`}>
-        <span className="ob-txt"><Link href={`/loja/solicitacoes/${sale.application_id}`} className="row-title" aria-label={`Abrir compra ${app?.protocol ?? ""}`}>{app?.sale_description ?? "Compra"}</Link><small>{customerName.get(app?.customer_id ?? "") ?? "—"} · {app?.protocol}</small></span>
-        <strong>{formatCents(Number(sale.sale_amount_cents))}</strong>
-        <Link className="ob-chip" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>Registrar evento</Link>
-      </div></li>; })}</ul>}
+      {list.length === 0 ? <p className="ob-ghost">Nenhuma venda nesta etapa na página.</p> : <ul className="ob-list">{list.map(sale => <li key={sale.id}>
+        <Link className="pv-sale" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>
+          <span className="ob-txt"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small></span>
+          <strong>{formatCents(Number(sale.sale_amount_cents))}</strong><ChevronRight size={16} aria-hidden />
+        </Link>
+      </li>)}</ul>}
     </section>; })}</div>}
     <CommercialPagination path="/loja/pos-venda" params={params} page={range.page} count={salesResult.count??0}/>
-    {!error && !!choices.length && <details className="ob-card" id="registrar" open={Boolean(selected || params.erro)}><summary className="cursor-pointer disclosure-button"><h2 className="inline">Registrar evento</h2></summary><StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} /></details>}
-    {selected&&<section className="ob-card om-rise"><div className="ob-head"><div><h2>Histórico de {apps.get(selected.application_id)?.protocol}</h2><p>{eventsResult.count??0} evento(s). Inclui registros antigos desta venda.</p></div></div><CommercialFilters params={params} prefix="h_" stages={AFTERSALE_KINDS}/>{!events.length&&!error&&<p className="ob-ghost">Nenhum evento neste filtro. Registre a entrega ou o atendimento acima.</p>}<ol className="timeline om-stagger">{events.map(event=><li key={event.id}><strong>{AFTERSALE_KINDS[event.kind]}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on?` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}`:""}</small><span className="whitespace-pre-wrap">{event.notes}</span></li>)}</ol><CommercialPagination path="/loja/pos-venda" params={params} page={historyRange.page} count={eventsResult.count??0} name="h_pagina"/></section>}
+    {!selected && registerForm && <details className="ob-card scroll-mt-24" id="registrar" open={Boolean(params.erro)}>
+      <summary className="cursor-pointer disclosure-button"><h2>Selecionar venda para registrar evento</h2></summary>
+      {registerForm}
+    </details>}
+    {selected && <section className="ob-card scroll-mt-24" id="historico">
+      <div className="ob-head flex-wrap"><div><h2>Histórico de {selected.protocol}</h2><p>{eventsResult.error ? "Histórico indisponível." : `${eventsResult.count ?? 0} evento(s) no filtro.`}</p></div><a className="ob-btn" href="#registrar">Voltar à venda</a></div>
+      <CommercialFilters params={params} prefix="h_" stages={AFTERSALE_KINDS}/>
+      {!events.length && !error && <p className="ob-ghost">Nenhum evento neste filtro. Ajuste os filtros ou volte à venda para registrar um evento.</p>}
+      <ol className="timeline">{events.map(event => <li key={event.id}><strong>{AFTERSALE_KINDS[event.kind] ?? event.kind}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on ? ` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}` : ""}</small><span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{event.notes}</span></li>)}</ol>
+      <CommercialPagination path="/loja/pos-venda" params={params} page={historyRange.page} count={eventsResult.count ?? 0} name="h_pagina"/>
+    </section>}
   </div>;
 }

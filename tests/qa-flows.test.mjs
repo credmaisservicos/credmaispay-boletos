@@ -26,6 +26,7 @@ function load(path, overrides = {}) {
     if (name === "@/lib/ui/money") return { parseMoneyCents };
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
     if (name === "@/lib/store/wanted-product") return load("../src/lib/store/wanted-product.ts");
+    if (name === "@/lib/store/application-list-return") return load("../src/lib/store/application-list-return.ts");
     if (name === "next/navigation") return { redirect(path) { throw Object.assign(new Error(`REDIRECT ${path}`), { path }); }, notFound() { throw new Error("NOT_FOUND"); } };
     if (name === "@/lib/ui/labels") return { formatCents: String, formatDateTime: String };
     throw new Error(`Unexpected import: ${name}`);
@@ -283,7 +284,7 @@ async function streetIntakePage(response, params = {}, requestHost = "crediario.
   const Page = load("../src/app/rua/nova/page.tsx", {
     zod: require("zod"),
     "next/headers": { headers: async () => new Headers({ "x-forwarded-host": requestHost }) },
-    "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { client: { rpc: async name => { calls.push(name); return response; } } }; } },
+    "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { user: { id: "agent-qa" }, client: { rpc: async name => { calls.push(name); return response; } } }; } },
     "@/lib/ui/search-params.mjs": { queryText },
     "./field-form": { FieldForm: "FieldForm" },
   }).default;
@@ -323,7 +324,7 @@ test("street intake never converts incomplete or repeated confirmation into a ne
     const { tree, calls } = await streetIntakePage({ data: [], error: null }, params);
     assert.equal(nodes(tree, n => n.type === "FieldForm").length, 0);
     assert.ok(nodes(tree, n => n.type === "ErrorNote").length);
-    assert.ok(nodes(tree, n => n.props?.href === "/rua").length);
+    assert.ok(nodes(tree, n => n.props?.href === "/rua#rua-forms-title").length);
     assert.deepEqual(calls, []);
   }
 });
@@ -354,7 +355,7 @@ function streetSubmission(response, role = "field_agent", consent = "yes") {
     "@/lib/operator/permissions": {},
     "@/lib/supabase/admin": {},
   }).submitFieldForm;
-  const values = { store: "loja-qa", full_name: "Cliente Teste", cpf: "529.982.247-25", birth_date: "", phone: "00000000000", email: "qa@example.invalid", postal_code: "01001000", product: "Produto QA", amount: "100,00", consent };
+  const values = { store: "loja-qa", full_name: "Cliente Teste", cpf: "529.982.247-25", birth_date: "", phone: "00000000000", email: "qa@example.invalid", postal_code: "01001000", product: "Produto QA", amount: "100,00", consent, submission_token: "A".repeat(43) };
   const form = new FormData();
   for (const [name, value] of Object.entries(values)) form.set(name, value);
   return { run: () => action({}, form), values, effects };
@@ -385,14 +386,22 @@ test("street submission preserves specific refusal, consent and role checks", as
 
 test("street submission only announces a confirmed UUID and retains the photo token in the redirect", async () => {
   const { run, effects } = streetSubmission({ data: { id: "00000000-0000-4000-8000-000000000001", store_name: "Loja QA" }, error: null });
-  await assert.rejects(run, error => /^\/rua\/nova\?ok=Cliente&loja=Loja%20QA&fotos=[A-Za-z0-9_-]{43}$/.test(error.location));
+  await assert.rejects(run, error => {
+    const url = new URL(error.location, "https://local.test");
+    assert.equal(url.pathname, "/rua/nova");
+    assert.equal(url.searchParams.get("ok"), "Cliente");
+    assert.equal(url.searchParams.get("loja"), "Loja QA");
+    assert.match(url.searchParams.get("fotos"), /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(url.searchParams.get("referencia"), "00000000-0000-4000-8000-000000000001");
+    return true;
+  });
   assert.equal(effects.rpc.length, 1); assert.equal(effects.messages.length, 1);
   assert.deepEqual(effects.paths, ["/rua"]);
 });
 
 async function streetFormState(error) {
   return load("../src/app/rua/nova/field-form.tsx", {
-    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useState: initial => [initial, () => {}] },
+    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useRef: initial => ({ current: initial }), useEffect() {}, useState: initial => [initial, () => {}] },
     "@/app/actions/field": { submitFieldForm: () => {} },
     "@/lib/ui/cep": {}, "@/lib/ui/masks": { maskCpf: String },
   }).FieldForm({ stores: [{ slug: "loja-qa", name: "Loja QA", city: null, state: null }] });

@@ -26,7 +26,8 @@ const money = (cents?: number | null) => cents === undefined || cents === null ?
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
 export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12 }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
-  const initialNiche = product ? (isNicheKey(product.niche) ? product.niche : defaultNiche) : defaultNiche;
+  const opticalStore = defaultNiche === "otica";
+  const initialNiche = !opticalStore && product && isNicheKey(product.niche) ? product.niche : defaultNiche;
   const [niche, setNiche] = useState<NicheKey | null>(initialNiche);
   const [kind, setKind] = useState<ProductKind>(product?.kind ?? (initialNiche ? NICHES[initialNiche].kind : "product"));
   const [category, setCategory] = useState(product?.category ?? "");
@@ -107,21 +108,26 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     <input type="hidden" name="attributes" value={JSON.stringify(attributes)} />
     <input type="hidden" name="variants" value={JSON.stringify(variantPayload)} />
     <input type="hidden" name="photos" value={JSON.stringify(photos)} />
-    <input type="hidden" name="kind" value={kind} />
     <div className="pf-main">
 
     <section className="ob-card">
-      <h2>1. O que você vende</h2>
-      <div className="chip-row" role="radiogroup" aria-label="Tipo">
-        {(["product", "service"] as const).map((item) => <button key={item} type="button" role="radio" aria-checked={kind === item} className="filter-chip" aria-current={kind === item ? "true" : undefined} onClick={() => changeKind(item)}>{item === "product" ? "Produto" : "Serviço"}</button>)}
-      </div>
+      <h2>Dados do catálogo</h2>
+      <fieldset className="pf-kind">
+        <legend>Tipo de item</legend>
+        <div className="ob-chips">
+          {(["product", "service"] as const).map((item) => <label key={item} className={`ob-chip${kind === item ? " is-on" : ""}`}>
+            <input className="sr-only" type="radio" name="kind" value={item} checked={kind === item} onChange={() => changeKind(item)} />
+            {item === "product" ? "Produto" : "Serviço"}
+          </label>)}
+        </div>
+      </fieldset>
       <div className="form-grid mt-2">
-        <div className="form-field"><label htmlFor="p-niche">Nicho</label>{initialNiche === "otica" ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
+        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: limpeza e clareamento" : opticalStore ? "Ex.: armação acetato" : "Ex.: tênis de corrida"} /></div>
+        <div className="form-field"><label htmlFor="p-niche">Nicho</label>{opticalStore ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
           <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select>}</div>
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
           ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>
-        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: limpeza e clareamento" : "Ex.: tênis de corrida"} /></div>
         {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
         <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
         <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
@@ -131,7 +137,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     </section>
 
     <section className="ob-card">
-      <h2>2. Preço e plano no carnê</h2>
+      <h2>Preço e plano no carnê</h2>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} onChange={(event) => setPriceValue(event.target.value)} /></div>
         <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
@@ -142,7 +148,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     </section>
 
     {definition && definition.fields.length > 0 && <section className="ob-card">
-      <h2>3. Características ({definition.label})</h2>
+      <h2>Características ({definition.label})</h2>
       <div className="form-grid">{definition.fields.map((item) => {
         const id = `p-attr-${item.key}`;
         const current = attributes[item.key];
@@ -156,31 +162,36 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     </section>}
 
     {!isService && <section className="ob-card">
-      <h2>4. Estoque</h2>
-      <label className="inline-flex items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
+      <h2>Estoque e variações</h2>
+      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
       {trackStock && <div className="form-grid mt-2">
         {!product && !rows.length && <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>}
-        <div className="form-field"><label htmlFor="p-min">Avisar quando ficar com</label><input id="p-min" name="min_stock" type="number" min={0} max={1000000} defaultValue={String(product?.min_stock ?? 0)} inputMode="numeric" /></div>
+        <div className="form-field"><label htmlFor="p-min">Estoque mínimo</label><input id="p-min" name="min_stock" type="number" min={0} max={1000000} defaultValue={String(product?.min_stock ?? 0)} inputMode="numeric" /></div>
         {product && !rows.some((row) => row.id) && <p className="form-field text-muted">Estoque atual: {product.stock_qty}. Para mudar, use Movimentar estoque.</p>}
       </div>}
       {axes.length > 0 && <div className="mt-3">
         <h3 className="text-sm font-bold">Variações ({axes.map((axis) => axis.label.toLowerCase()).join(" e ")})</h3>
-        <p className="text-muted text-xs">Cadastre cada combinação que você tem na loja. {trackStock ? "O estoque fica em cada variação." : ""}</p>
-        {rows.map((row) => <div key={row.key} className="product-variant-row">
+        <p className="ob-quiet">Cadastre cada combinação disponível. {trackStock ? "O estoque fica em cada variação." : ""}</p>
+        {variants.length > 0 && <p className="ob-quiet">Ao salvar, as variações retiradas do cadastro ficam inativas. O histórico é preservado.</p>}
+        {rows.map((row, index) => <fieldset key={row.key} className="product-variant-row">
+          <legend>Variação {index + 1}</legend>
+          <div className="pf-variant-fields">
           {axes.map((axis) => <div key={axis.key} className="form-field"><label htmlFor={`v-${row.key}-${axis.key}`}>{axis.label}</label><select id={`v-${row.key}-${axis.key}`} value={row.attributes[axis.key] ?? ""} onChange={(event) => updateRow(row.key, { attributes: { ...row.attributes, [axis.key]: event.target.value } })}><option value="">—</option>{axis.options.map((option) => <option key={option}>{option}</option>)}</select></div>)}
           <div className="form-field"><label htmlFor={`v-${row.key}-sku`}>SKU</label><input id={`v-${row.key}-sku`} maxLength={60} value={row.sku} onChange={(event) => updateRow(row.key, { sku: event.target.value })} /></div>
           <div className="form-field"><label htmlFor={`v-${row.key}-price`}>Preço próprio (R$)</label><input id={`v-${row.key}-price`} inputMode="decimal" placeholder="mesmo do produto" value={row.price} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></div>
           {trackStock && (row.id
             ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
             : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}
-          <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Remover variação"><Trash2 size={16} /></button>
-        </div>)}
-        <button type="button" className="button-secondary mt-2" onClick={() => setRows((current) => [...current, { key: crypto.randomUUID(), attributes: {}, sku: "", price: "", stock: "0" }])}><Plus size={16} /> Adicionar variação</button>
+          </div>
+          <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label={`Remover variação ${index + 1}`}><Trash2 size={16} aria-hidden /> Remover</button>
+        </fieldset>)}
+        <button type="button" className="button-secondary mt-2" disabled={rows.length >= 60} onClick={() => setRows((current) => [...current, { key: crypto.randomUUID(), attributes: {}, sku: "", price: "", stock: "0" }])}><Plus size={16} aria-hidden /> Adicionar variação</button>
+        {rows.length >= 60 && <p className="ob-quiet" role="status">Limite de 60 variações atingido.</p>}
       </div>}
     </section>}
 
     <section className="ob-card">
-      <h2>5. Fotos ({photos.length}/6)</h2>
+      <h2>Fotos ({photos.length}/6)</h2>
       <p className="text-muted text-xs">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
       {photos.length > 0 && <ul className="product-photo-grid">{photos.map((path, index) => <li key={path}>
         {/* eslint-disable-next-line @next/next/no-img-element -- public storage URL, sizes vary per store. */}
@@ -194,9 +205,9 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
         </div>
       </li>)}</ul>}
       {photos.length < 6 && <div className="inline-actions mt-2">
-        <label className="button-secondary"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
-        <label className="button-secondary"><ImagePlus size={16} aria-hidden /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
-        {uploading && <span className="text-muted text-xs"><LoaderCircle size={14} className="spin" /> Enviando…</span>}
+        <label className="button-secondary pf-file"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        <label className="button-secondary pf-file"><ImagePlus size={16} aria-hidden /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
+        {uploading && <span className="text-muted text-xs" role="status"><LoaderCircle size={14} className="spin" aria-hidden /> Enviando fotos…</span>}
       </div>}
       {photoMessage && <p className="form-error" role="status">{photoMessage}</p>}
     </section>
@@ -204,18 +215,12 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     </div>
     <aside className="ob-card ob-dark pf-aside" aria-label="Resumo do cadastro">
       <h2>Resumo</h2>
-      {photos[0]
-        // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
-        ? <img className="pf-cover" src={productPhotoUrl(photos[0])} alt="" />
-        : <span className="pf-cover pf-cover-empty" aria-hidden="true">Sem foto</span>}
       <strong className="pf-name">{nameValue.trim() || (isService ? "Nome do serviço" : "Nome do produto")}</strong>
       <span className="pf-price">{priceCents > 0 ? brl(priceCents) : "R$ 0,00"}</span>
       <small>{priceCents > 0 ? `Entrada ${brl(entryCents)} + ${countValue}x no carnê` : "Informe o preço para ver o plano."}</small>
       {missing.length > 0 && <p className="pf-missing" role="status">Falta: {missing.join(", ")}.</p>}
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      <button className="ob-white-btn pf-save" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={16} className="spin" /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button>
+      <button className="ob-btn is-dark pf-save" type="submit" aria-busy={pending} disabled={pending || uploading}>{pending ? "Salvando…" : product ? "Salvar alterações" : isService ? "Cadastrar serviço" : "Cadastrar produto"}</button>
     </aside>
-    {/* Phones: the summary sits at the end, so the same submit stays pinned above the bottom bar. */}
-    <div className="st-sticky-submit pf-mobile-save"><button className="button-primary" type="submit" disabled={pending || uploading}>{pending ? <LoaderCircle size={16} className="spin" aria-hidden /> : null} {product ? "Salvar alterações" : "Cadastrar"}</button></div>
   </form>;
 }

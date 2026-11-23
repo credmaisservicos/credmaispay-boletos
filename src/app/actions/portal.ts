@@ -29,7 +29,7 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
   if (!saleId.success) return { message: "Venda inválida." };
   const { data: token, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });
   if (error || typeof token !== "string") {
-    return { message: error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
+    return { message: error?.code === "55P03" ? "Outro pedido gerou o link agora. Atualize a tela antes de solicitar outro." : error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
   }
   const url = `${portalBase()}/c/${token}`;
   revalidatePath(role === "operator" ? "/operador/solicitacoes/[id]" : "/loja/solicitacoes/[id]", "page");

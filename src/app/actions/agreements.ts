@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
+import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
 
 export type AgreementState = { message?: string };
 
@@ -69,6 +71,7 @@ export async function createAgreement(_previous: AgreementState, formData: FormD
 
 export async function markAgreementInstallmentPaid(formData: FormData) {
   const context = await requireOperatorAction();
+  if (!operatorCan(context.membership?.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "agreement_installment_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   const paidOn = z.iso.date().safeParse(field(formData, "paid_on"));
@@ -77,8 +80,20 @@ export async function markAgreementInstallmentPaid(formData: FormData) {
   const receivedRaw = field(formData, "received");
   const received = receivedRaw ? moneyCents(receivedRaw) : null;
   if (!id.success || !paidOn.success || (received !== null && (!Number.isSafeInteger(received) || received <= 0))) redirect(`${back}?erro=acordo-baixa`);
-  const { error } = await context.client.rpc("mark_agreement_installment_paid", { p_id: id.data, p_paid_on: paidOn.data, p_note: field(formData, "note").slice(0, 300) || null, p_received_cents: received });
-  if (error) redirect(`${back}?erro=acordo-baixa`);
+  const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received);
+  if (!reservationId) redirect(`${back}?erro=acordo-baixa`);
+  let failure: unknown;
+  try {
+    const { error } = await context.client.rpc("mark_agreement_installment_paid", {
+      p_id: id.data, p_paid_on: paidOn.data, p_note: field(formData, "note").slice(0, 300) || null,
+      p_received_cents: received, p_reservation_id: reservationId,
+    });
+    failure = error;
+  } catch { failure = true; }
+  if (failure) {
+    try { await releaseManualWriteoff(reservationId); } catch { /* keep the reservation until its short expiry */ }
+    redirect(`${back}?erro=acordo-baixa`);
+  }
   revalidatePath(back);
   revalidatePath("/operador/repasses");
   redirect(`${back}?baixa=1`);

@@ -107,9 +107,9 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
       {forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
         : <div className="rua-list">{forms.map((form) => {
           const current = stage(form);
-          return <div key={form.id} className="rua-row">
+          return <div key={form.id} className="rua-row" id={`ficha-${form.id}`}>
             <span className="rua-main"><strong>{form.name}</strong>
-              <small>{form.store} · {formatDateTime(form.created_at)}{coordinator ? ` · ${form.agent}` : ""}</small></span>
+              <small>{form.store} · {formatDateTime(form.created_at)}{coordinator ? ` · ${form.agent}` : ""} · Ref. {form.id.slice(0, 8).toUpperCase()}</small></span>
             <span className={`rua-pill ${current.tone}`}>{current.label}</span>
           </div>;
         })}</div>}

@@ -817,6 +817,9 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       return [{ store_count: bySource("store").length, charged_cents: sum(bySource("store").map((row) => Number(row.charged_cents) - Number(row.refunded_cents))),
         store_cost_cents: sum(bySource("store").map((row) => Number(row.provider_cost_cents ?? 0))), operator_count: bySource("operator").length, operator_cost_cents: sum(bySource("operator").map((row) => Number(row.provider_cost_cents ?? 0))) }];
     }
+    case "get_bureau_consultation_result": {
+      return table("bureau_consultations").find((row) => row.id === args.p_consultation_id)?.results ?? null;
+    }
     case "collection_queue_today": {
       return table("sales").filter((sale) => sale.status === "active" && !table("agreements").some((agreement) => agreement.sale_id === sale.id && agreement.status === "active")).flatMap((sale) => {
         const late = table("installments").filter((row) => row.sale_id === sale.id && isOpen(row) && !row.agreement_id && String(row.due_on) < day);

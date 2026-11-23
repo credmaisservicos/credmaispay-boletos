@@ -168,7 +168,7 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
             <small>{area === "operator" ? `${storeName.get(ticket.store_id) ?? "Loja"} · ` : ""}{ticket.application_id ? `Solicitação ${protocol.get(ticket.application_id) ?? ""} · ` : ""}última mensagem {formatDateTime(ticket.last_message_at)}</small>
             <small><TicketStatus status={ticket.status} area={area} />{replyTime(ticket)}</small>
             {ticket.application_id && <Link className="row-subtle-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Ver solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link>}</div>
-          <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0">Abrir</Link>
+          <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0" aria-label={`Abrir chamado: ${ticket.subject}`}>Abrir</Link>
         </li>)}</ul>
         {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
       </section>

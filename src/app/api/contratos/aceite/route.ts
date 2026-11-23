@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
-import { contractPdfResponse, discardContractPdf } from "@/lib/contracts/pdf";
+import { contractPdfResponse, reconcileContractPdfAcceptance } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
 export async function POST(request: Request) {
   let body: { token?: string; full_name?: string; sha256?: string; accepted?: boolean };
@@ -18,7 +19,10 @@ export async function POST(request: Request) {
   if (readError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
   if (!contract) return NextResponse.json({ result: "no_contract" }, { status: 404 });
   const current = contract as { sale_id: string; body: string; sha256: string; version: number; status: string; accepted_at: string | null };
-  if (current.status === "accepted") return NextResponse.json({ result: "already_accepted" }, { status: 409 });
+  if (current.status === "accepted") {
+    await issueEntryCharge(admin, current.sale_id).catch(() => undefined);
+    return NextResponse.json({ result: "accepted" });
+  }
   if (current.status !== "pending" || current.sha256 !== body.sha256) return NextResponse.json({ result: "text_changed" }, { status: 409 });
   const acceptedAt = new Date().toISOString();
   const acceptedName = String(body.full_name).trim().slice(0, 180);
@@ -33,17 +37,28 @@ export async function POST(request: Request) {
     p_token: body.token, p_full_name: acceptedName, p_sha256: current.sha256, p_accepted: true, p_accepted_at: acceptedAt,
     p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
   });
+  const reconcile = () => reconcileContractPdfAcceptance(admin, current.sale_id, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
+  const issueEntry = () => issueEntryCharge(admin, current.sale_id).catch(() => undefined);
   let result: Awaited<ReturnType<typeof accept>>;
   try { result = await accept(); }
   catch {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    const committed = await reconcile();
+    if (committed) await issueEntry();
+    return NextResponse.json({ result: committed ? "accepted" : "unavailable" }, { status: committed ? 200 : 503 });
   }
   const { data, error } = result;
   if (error) {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    const committed = await reconcile();
+    if (committed) await issueEntry();
+    return NextResponse.json({ result: committed ? "accepted" : "unavailable" }, { status: committed ? 200 : 503 });
   }
-  if (data !== "accepted") await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+  if (data !== "accepted" && await reconcile()) {
+    await issueEntry();
+    return NextResponse.json({ result: "accepted" });
+  }
+  if (data === "accepted" || data === "already_accepted") {
+    await issueEntry();
+    return NextResponse.json({ result: "accepted" });
+  }
   return NextResponse.json({ result: data ?? "error" });
 }

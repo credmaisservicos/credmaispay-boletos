@@ -53,7 +53,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const needle = term.toLocaleLowerCase("pt-BR");
   const found = needle ? visible.map(section => ({ ...section, items: section.items.filter(item => `${item.q} ${item.a}`.toLocaleLowerCase("pt-BR").includes(needle)) })).filter(section => section.items.length > 0) : visible;
   const desk = [
-    { href: "/loja/consulta", label: "Consultar CPF", Icon: ScanSearch, need: "vender" as const },
+    { href: "/loja/consulta", label: "Ver cadastro pelo CPF", Icon: ScanSearch, need: "vender" as const },
     { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, need: "vender" as const },
     { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, need: "vender" as const },
     { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
@@ -72,14 +72,14 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
         <h3>Atalhos do balcão</h3>
         <div className="ls-help-shortcuts om-stagger">{desk.map(({ href, label, Icon }) => <Link key={href} href={href} className="ls-help-shortcut om-lift"><Icon size={18} aria-hidden="true" />{label}</Link>)}</div>
       </section>
-      <section className="ob-card ls-help-start om-rise" aria-labelledby="help-start"><div className="ob-head"><div><h2 id="help-start">Comece por aqui</h2><p>Os guias que toda loja nova lê primeiro.</p></div></div>
+      {!term && <section className="ob-card ls-help-start om-rise" aria-labelledby="help-start"><div className="ob-head"><div><h2 id="help-start">Comece por aqui</h2><p>Os guias que toda loja nova lê primeiro.</p></div></div>
         <ol className="ob-list om-stagger">{START_HERE.slice(0, 6).map((slug, index) => { const guide = findGuide(slug); return guide ? <li key={slug}><Link href={`/loja/tutorial/${slug}`}><span className="ob-ico" aria-hidden>{index + 1}</span><span className="ob-txt"><strong>{guide.title}</strong><small>{guide.summary}</small></span></Link></li> : null; })}</ol>
         <Link className="ob-chip" href="/loja/tutorial">Ver todos os guias</Link>
-      </section>
+      </section>}
     </div>
+    {term && found.length === 0 && <section className="ob-card"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay." guide="central-de-ajuda"><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
+    {(!term || found.length > 0) && <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="" title={term ? "Resultados da busca" : "Perguntas e respostas"} intro="" embedded shortcuts={["No celular, use o menu inferior para as tarefas principais e Mais para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />}
     {/* Shows only when the browser offers installation (or on iPhone, with the steps); hidden once installed. */}
     <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador, como um aplicativo." />
-    {term && found.length === 0 && <section className="ob-card"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay." guide="central-de-ajuda"><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
-    <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Loja" title="Como funciona" intro="Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />
   </div>;
 }

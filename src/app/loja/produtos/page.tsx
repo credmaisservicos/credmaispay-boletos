@@ -7,13 +7,15 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { selectAllPages } from "@/lib/queries/batch";
-import { Boxes, Calculator, FilePlus2, MessageCircle, Minus, Package, Pencil, Plus, Search, Tag, Wrench } from "lucide-react";
+import { Boxes, Calculator, FilePlus2, MessageCircle, Minus, Package, Plus, Tag, Wrench } from "lucide-react";
 import "./produtos.css";
 import { CountUp } from "@/components/operator/count-up";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { adjustStock, updateProductPrice } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { PendingSubmit } from "@/components/pending-submit";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PullRefresh } from "@/components/store/pull-refresh";
@@ -36,8 +38,9 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const { client, membership, storeName, storeId } = await requireStore();
   const canEdit = membership.role === "store_admin";
   const canMove = storeCan(membership, "vender");
+  const canUseProducts = storeCan(membership, "produtos");
   // Stock movements also need the "produtos" adjustment; selling from the catalog only needs "vender".
-  const canStock = canMove && storeCan(membership, "produtos");
+  const canStock = canMove && canUseProducts;
   const params = await searchParams;
   const filter = (FILTERS as readonly string[]).includes(params.filtro ?? "") ? params.filtro! : "todos";
   const query = queryText(params.q, 80).toLowerCase();
@@ -107,10 +110,10 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   ];
 
   return <div className="page-content store-list-page ob-page pk-page">
-    <header className="ob-hello om-rise"><div><p>Vendas · Vitrine</p><h1>Produtos e planos</h1><p>O que a loja vende, com preço à vista, plano no crediário e estoque. Toque em “Vender este” para abrir a solicitação pronta.</p></div>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Início" href="/loja">Produtos</StoreCrumb><h1>Produtos</h1><p>Consulte preço, condições do crediário e estoque.</p></div>
       <div className="ob-acts">
         {canStock && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
-        <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>
+        {canUseProducts && <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>}
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
     <PullRefresh />
@@ -121,24 +124,14 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
     {sold?.error && <ErrorNote retry>Não foi possível contar as vendas dos últimos 90 dias. A lista ficou em ordem de nome.</ErrorNote>}
     {params.erro && !["gestao", "preco", "preco-entrada"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
-    {!canEdit && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos.{canMove ? " Você pode usá-los na nova solicitação." : " Seu perfil permite consultar o catálogo e simular parcelas."}</div>}
+    {!canEdit && !params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra produtos.{canMove ? " Você pode usá-los na nova solicitação." : " Você pode consultar o catálogo."}</div>}
 
-    <div className="ob-grid om-stagger">
-      <section className="ob-card ob-dark"><div className="ob-head"><h2>No catálogo</h2><span className="ob-quiet"><span className="om-live" aria-hidden /> ativos</span></div>
-        <div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={active.length} />}</strong><small>{active.filter((product) => product.kind === "product").length} produtos · {active.filter((product) => product.kind === "service").length} serviços</small></div></div></section>
-      <Link className="ob-card om-lift" href={href("baixo")}><div className="ob-head"><h2>Estoque baixo</h2></div><div className="ob-kpi"><div><strong className={`ob-big${low > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={Math.max(0, low)} />}</strong><small>abaixo do mínimo</small></div></div></Link>
-      <Link className="ob-card om-lift" href={href("baixo")}><div className="ob-head"><h2>Sem estoque</h2></div><div className="ob-kpi"><div><strong className={`ob-big${out > 0 ? " pk-warn" : ""}`}>{stockUnknown ? "—" : <CountUp value={out} />}</strong><small>de {tracked.length} com controle</small></div></div></Link>
-      <section className="ob-card"><div className="ob-head"><h2>Por categoria</h2><span className="ob-label">{categories.length} no total</span></div>
-        {byCategory.length === 0 ? <p className="ob-quiet">As categorias aparecem aqui quando você cadastra o primeiro produto com categoria.</p>
-          : <ul className="ob-bars">{byCategory.map(([label, count]) => <li key={label}><div><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Math.round(count / byCategory[0][1] * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul>}</section>
-    </div>
-
-    <form className="pk-filters" method="get" role="search" action="/loja/produtos">
+    <form className="pk-filters ob-card" method="get" role="search" action="/loja/produtos" aria-label="Buscar no catálogo">
       {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
-      <label className="ob-search" htmlFor="busca"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar</span><input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca, código de barras" maxLength={80} /><button className="ob-chip is-on" type="submit">Buscar</button></label>
-      <BarcodeScanButton target="busca" submit />
-      {categories.length > 0 && <label className="pk-select" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
-      <label className="pk-select" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option><option value="vendidos">Mais vendido (90 dias)</option></select></label>
+      <label className="form-field pk-search" htmlFor="busca">Buscar no catálogo<input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca ou código de barras" maxLength={80} /></label>
+      {categories.length > 0 && <label className="form-field" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
+      <label className="form-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option><option value="estoque">Menor estoque</option><option value="vendidos">Mais vendido (90 dias)</option></select></label>
+      <div className="ob-acts"><button className="button-secondary" type="submit">Buscar</button><BarcodeScanButton target="busca" submit /></div>
     </form>
     <nav className="ob-chips" aria-label="Filtros">{chips.map((chip) => <Link key={chip.key} href={href(chip.key)} className="ob-chip" aria-current={chip.key === filter ? "true" : undefined}>{chip.label}{chip.count !== undefined && <b>{chip.count}</b>}</Link>)}</nav>
     <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
@@ -147,69 +140,76 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {settingsError && <ErrorNote retry>Não foi possível consultar as taxas para a estimativa das parcelas.</ErrorNote>}
     {!error && !stockFilterUnavailable && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={sorted.length} />}
     {all.length === 300 && <p className="page-footnote">Catálogo limitado aos 300 itens carregados. Busca, contagens e ordenação se referem a esses itens.</p>}
-    {!error && all.length === 0 && <section className="ob-card"><EmptyGuide title="A vitrine ainda está vazia" text={canEdit ? "Cadastre o que você mais vende: com o produto salvo, a proposta da solicitação sai pronta com preço, entrada e parcelas." : "Peça ao responsável da loja para cadastrar os produtos. Enquanto isso, simule parcelas pelo simulador."} guide="cadastrar-produto" steps={[
-      { label: "Cadastre o produto ou serviço", hint: "Foto, preço, entrada e número de parcelas", href: canEdit ? "/loja/produtos/novo" : undefined },
-      { label: "Ligue o controle de estoque", hint: "O alerta de estoque baixo avisa antes de faltar", href: canStock ? "/loja/produtos/estoque" : undefined },
-      { label: "Imprima as etiquetas com a parcela", hint: "O cliente vê o valor no crediário na prateleira", href: "/loja/etiquetas" },
-    ]}>{canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Cadastrar o primeiro</Link>}</EmptyGuide></section>}
-    {!error && !(variantError && filter === "baixo") && all.length > 0 && products.length === 0 && <section className="ob-card"><EmptyGuide title="Nada neste filtro" text="Nenhum item corresponde à busca ou ao grupo escolhido. Tente outra palavra ou volte ao catálogo completo." guide="cadastrar-produto"><Link className="ob-btn is-dark" href="/loja/produtos">Ver todos</Link></EmptyGuide></section>}
-    <div className="pk-grid om-stagger">{products.map((product) => {
+    {!error && all.length === 0 && <section className="ob-card"><EmptyGuide title="Catálogo vazio" text={canEdit ? "Use Novo produto ou serviço para cadastrar o que você mais vende." : "Peça à pessoa responsável pela loja para cadastrar os produtos."} guide="cadastrar-produto">
+      {!canEdit && canMove && <Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link>}
+    </EmptyGuide></section>}
+    {!error && !stockFilterUnavailable && all.length > 0 && products.length === 0 && <section className="ob-card"><p className="ob-quiet">Nenhum item corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p></section>}
+    <ul className="pk-grid">{products.map((product) => {
       const installment = estimate(product);
       const photo = product.photo_paths?.[0];
       const frequency = PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase();
       const plan = `${product.installment_count}x${installment !== null ? ` de ${formatCents(installment)}` : ""} ${frequency ?? ""}`.trim();
       const share = `https://wa.me/?text=${encodeURIComponent(`${product.name} na ${storeName}: ${formatCents(Number(product.price_cents))} à vista${installment !== null ? `, ou ${plan} no crediário` : ""}. Sujeito a análise de crédito.`)}`;
-      const quick = canStock && product.track_stock && !variantStock.has(product.id) && product.active;
-      return <article key={product.id} className={`ob-card pk-card om-lift${product.active ? "" : " is-muted"}`}>
-        <div className={`pk-frame${photo ? " has-photo" : ""}`}>{photo
+      const quick = canStock && !variantError && product.track_stock && !variantStock.has(product.id) && product.active;
+      return <li key={product.id} className={`ob-card pk-card${product.active ? "" : " is-muted"}`}>
+        <div className="pk-frame">{photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
           ? <img className="pk-photo" src={productPhotoUrl(photo)} alt="" loading="lazy" width={320} height={240} />
-          : <span className="pk-photo pk-photo-empty" aria-hidden="true"><span className="pk-photo-icon">{product.kind === "service" ? <Wrench size={26} /> : <Package size={26} />}</span><small>Sem foto</small></span>}
-          {product.track_stock && !variantError && product.active && product.stock <= product.min_stock && <span className="pk-low"><i aria-hidden="true" />{product.stock <= 0 ? "Sem estoque" : `Estoque baixo · ${product.stock} ${unitShort(product.unit)}`}</span>}</div>
+          : <span className="pk-photo pk-photo-empty" aria-hidden="true">{product.kind === "service" ? <Wrench size={24} /> : <Package size={24} />}</span>}</div>
         <div className="pk-body">
+          <h2>{canEdit ? <Link className="row-subtle-link" href={`/loja/produtos/${product.id}`}>{product.name}</Link> : product.name}</h2>
+          <p className="pk-meta">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ")}</p>
           <div className="pk-tags">
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
-            {/* Low and empty stock of an active product show as the badge on the photo. */}
-            {product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span> : product.active && product.stock <= product.min_stock ? null
+            {product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span>
               : product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
-              : product.stock <= product.min_stock ? <span className="status-pill status-pending">Baixo · {product.stock} {unitShort(product.unit)}</span>
-              : <span className="status-pill status-info">{product.stock} {unitShort(product.unit)}</span>)}
+              : product.stock <= product.min_stock ? <span className="status-pill status-pending">Estoque baixo · {product.stock} {unitShort(product.unit)}</span>
+              : <span className="status-pill status-info">Estoque · {product.stock} {unitShort(product.unit)}</span>)}
             {!product.active && <span className="status-pill status-cancelled">Inativo</span>}
           </div>
-          <h2>{canEdit ? <Link href={`/loja/produtos/${product.id}`}>{product.name}</Link> : product.name}</h2>
-          <p className="pk-meta">{[product.sku ? `SKU ${product.sku}` : null, product.brand, product.category, isNicheKey(product.niche) ? NICHES[product.niche].label : null].filter(Boolean).join(" · ") || "Sem detalhes"}</p>
-          <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong>
+          {order === "vendidos" && !sold?.error && <p className="pk-meta">{soldCount.get(product.id) ?? 0} venda(s) em 90 dias</p>}
+        </div>
+        <div className="pk-values">
+          <p className="pk-plan">À vista <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong></p>
+          <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
           {canEdit && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
             <form action={updateProductPrice} className="pk-price-form">
               <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
               <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
-              <button className="ob-btn is-dark" type="submit">Salvar preço</button>
-            </form></details>}
-          {order === "vendidos" && !sold?.error && <p className="pk-meta">{soldCount.get(product.id) ?? 0} venda(s) em 90 dias</p>}
-          <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
-          {product.track_stock && !variantError && product.min_stock > 0 && <span className={`pk-meter${product.stock <= product.min_stock ? " is-low" : ""}`} title={`${product.stock} em estoque, mínimo ${product.min_stock}`} aria-hidden><i className="om-grow" style={{ width: `${Math.min(100, Math.round(Math.max(0, product.stock) / (product.min_stock * 3) * 100))}%` }} /></span>}
+              <PendingSubmit className="button-primary">Salvar preço</PendingSubmit>
+            </form>
+          </details>}
         </div>
         <div className="pk-actions">
-          {product.active && canMove && <Link className="ob-btn is-dark" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={15} aria-hidden /> Vender este</Link>}
-          {product.active && <>
-            <Link className="icon-action" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`} aria-label={`Simular parcelas de ${product.name}`} title="Simular parcelas"><Calculator size={17} aria-hidden /></Link>
-            <a className="icon-action" href={share} target="_blank" rel="noreferrer" aria-label={`Enviar ${product.name} com a parcela no WhatsApp`} title="Enviar no WhatsApp"><MessageCircle size={17} aria-hidden /></a>
-          </>}
+          {product.active && canMove && <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={15} aria-hidden /> Iniciar solicitação</Link>}
+          {(product.active || canEdit || (canStock && product.track_stock)) && <ActionMenu label="Mais ações" title={product.name}>
+            {product.active && <>
+              {canMove && <Link className="button-secondary" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`}><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
+              <a className="button-secondary" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>
+            </>}
+            {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
+            {canEdit && <><ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />
+            <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/>
+            <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
+          </ActionMenu>}
           {quick && <form action={adjustStock} className="pk-stepper" aria-label={`Estoque de ${product.name}`}>
             <input type="hidden" name="item" value={product.id} /><input type="hidden" name="back" value="lista" />
-            {/* Quick edit on the card: type how many and tap minus (adjustment) or plus (entry); the stock page keeps loss, return and notes. */}
-            <button type="submit" name="reason" value="ajuste_menos" aria-label={`Tirar a quantidade do estoque de ${product.name} (hoje ${product.stock})`} title="Tirar do estoque" disabled={product.stock <= 0}><Minus size={16} aria-hidden /></button>
+            {/* Require an explicit stock direction, including when Enter is pressed in the quantity input. */}
+            <button type="submit" hidden disabled />
+            <PendingSubmit name="reason" value="ajuste_menos" aria-label={`Tirar a quantidade do estoque de ${product.name} (hoje ${product.stock})`} title="Tirar do estoque" disabled={product.stock <= 0} pendingLabel="…"><Minus size={16} aria-hidden /></PendingSubmit>
             <input className="pk-qty" name="quantity" type="number" inputMode="numeric" min={1} max={100000} step={1} defaultValue={1} required aria-label={`Quantidade a mover no estoque de ${product.name}`} />
-            <button type="submit" name="reason" value="entrada" aria-label={`Somar a quantidade ao estoque de ${product.name} (hoje ${product.stock})`} title="Somar ao estoque"><Plus size={16} aria-hidden /></button>
-            <small className="pk-stock-now" aria-hidden>{product.stock} {unitShort(product.unit)}</small>
+            <PendingSubmit name="reason" value="entrada" aria-label={`Somar a quantidade ao estoque de ${product.name} (hoje ${product.stock})`} title="Somar ao estoque" pendingLabel="…"><Plus size={16} aria-hidden /></PendingSubmit>
           </form>}
-          {(canEdit || (canStock && product.track_stock)) && <ActionMenu title={`Produto: ${product.name}`}>{canEdit && <Link className="button-secondary" href={`/loja/produtos/${product.id}`}><Pencil size={14} /> Editar</Link>}
-            {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}`}><Boxes size={14} /> Movimentar estoque</Link>}
-            {canEdit && <><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/><ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
-            {canEdit && <ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />}</ActionMenu>}
         </div>
-      </article>;
-    })}</div>
+      </li>;
+    })}</ul>
     <ListPagination page={page} count={sorted.length} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas do catálogo" />
+    {!error && <details className="ob-card"><summary className="disclosure-button cursor-pointer"><h2>Resumo do catálogo</h2></summary>
+      <p className="ob-quiet"><strong><CountUp value={active.length} /> ativos</strong> · {active.filter((product) => product.kind === "product").length} produtos · {active.filter((product) => product.kind === "service").length} serviços</p>
+      <p className="ob-quiet">{stockUnknown ? "Estoque de variações indisponível." : `${Math.max(0, low)} com estoque baixo · ${out} sem estoque · ${tracked.length} com controle de estoque`}</p>
+      <h3>Categorias ({categories.length})</h3>
+      {byCategory.length === 0 ? <p className="ob-quiet">As categorias aparecem aqui quando você cadastra o primeiro produto com categoria.</p>
+        : <ul className="ob-bars">{byCategory.map(([label, count]) => <li key={label}><div><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Math.round(count / byCategory[0][1] * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul>}
+    </details>}
   </div>;
 }

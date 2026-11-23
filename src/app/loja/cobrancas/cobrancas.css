@@ -1,5 +1,5 @@
 /* Late customers: attention list, no billing by the store. Count and the guidance script on the side, the list beside it. */
-.cb-layout { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.cb-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 12px; align-items: start; }
 .cb-rail, .cb-main-col { display: grid; gap: 12px; min-width: 0; }
 .cb-hero h2 { display: flex; align-items: center; gap: 8px; }
 .cb-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14px; }

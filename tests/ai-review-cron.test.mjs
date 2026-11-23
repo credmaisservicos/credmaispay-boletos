@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadTs } from "./_ts-module.mjs";
+
+const completeDocuments = [
+  { id: "identity", store_id: "store-1", document_type: "identity", mime_type: "image/jpeg", file_size_bytes: 1, object_path: "identity" },
+  { id: "address", store_id: "store-1", document_type: "address", mime_type: "application/pdf", file_size_bytes: 1, object_path: "address" },
+  ...["2026-07-01", "2026-08-01", "2026-09-01"].map((statement_month, index) => ({ id: `statement-${index}`, store_id: "store-1", document_type: "bank_statement", statement_month, mime_type: "application/pdf", file_size_bytes: 1, object_path: `statement-${index}` })),
+  { id: "income", store_id: "store-1", document_type: "payslip", mime_type: "application/pdf", file_size_bytes: 1, object_path: "income" },
+];
+
+function setup({ statements = { read: 0, failed: 0 }, approvalError = true, documents = completeDocuments, unreadPaths = [], aiConfigured = true } = {}) {
+  const calls = [];
+  const admin = {
+    from(table) {
+      const query = {
+        select() { return query; }, eq() { return query; }, neq() { return query; }, order() { return query; },
+        insert(value) { calls.push({ table, insert: value }); return Promise.resolve({ error: null }); },
+        then(resolve, reject) { return Promise.resolve({ data: table === "application_documents" ? documents : [], error: null }).then(resolve, reject); },
+      };
+      calls.push({ table });
+      return query;
+    },
+    storage: { from: () => ({ download: async path => unreadPaths.includes(path)
+      ? { data: null, error: { message: "unavailable" } }
+      : { data: new Blob(["document"]), error: null } }) },
+    async rpc(name, args) {
+      calls.push({ name, args });
+      if (name === "ai_review_queue") return { data: [{ id: "app-1", store_id: "store-1" }], error: null };
+      if (name === "claim_ai_review") return { data: true, error: null };
+      if (name === "ai_review_input" || name === "ai_review_identity") return { data: { eligible: true }, error: null };
+      if (name === "auto_approve_application") return { data: approvalError ? null : "approved", error: approvalError ? { code: "XX000" } : null };
+      return { data: null, error: null };
+    },
+  };
+  class Anthropic { static APIError = class extends Error {}; }
+  const route = loadTs("src/app/api/cron/analise-ia/route.ts", {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@anthropic-ai/sdk": Anthropic,
+    "@/lib/ai/credit-review": {
+      AI_REVIEW_MODEL: "approved-model",
+      aiReviewConfigured: () => aiConfigured,
+      aiCreditOpinion: async () => ({ model: "approved-model", inputTokens: 1, outputTokens: 1, opinion: {
+        recommendation: "approve", summary: "Parecer de teste", points: [], documents_ok: true, document_findings: [],
+      } }),
+    },
+    "@/lib/logger": { logger: { warn() {} } },
+    "@/lib/security/secret": { bearerMatches: header => header === "Bearer test-secret" },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/ai/statement-extraction": { extractPendingStatements: async () => { calls.push({ name: "extractPendingStatements" }); return statements; } },
+    fetch: globalThis.fetch,
+  }, { CRON_SECRET: "test-secret" });
+  return { calls, post: () => route.POST(new Request("https://app.test/api/cron/analise-ia", { method: "POST", headers: { authorization: "Bearer test-secret" } })) };
+}
+
+test("automatic-approval RPC errors make the AI cron report failure", async () => {
+  const s = setup();
+  const response = await s.post();
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.deepEqual({ ok: body.ok, failed: body.failed }, { ok: false, failed: 1 });
+  assert.equal(s.calls.find(call => call.name === "record_heartbeat").args.p_ok, false);
+});
+
+test("statement extraction failures make the AI cron unhealthy even when opinions succeed", async () => {
+  const s = setup({ statements: { read: 0, failed: 1 }, approvalError: false });
+  const response = await s.post();
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.ok, false);
+  assert.equal(body.failed, 1);
+  assert.equal(s.calls.find(call => call.name === "record_heartbeat").args.p_ok, false);
+});
+
+test("local statement OCR runs when the paid AI opinion provider is not configured", async () => {
+  const s = setup({ aiConfigured: false, statements: { read: 2, failed: 0 } });
+  const response = await s.post();
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "not_configured");
+  assert.deepEqual(body.statements, { read: 2, failed: 0 });
+  assert.equal(s.calls.some(call => call.name === "extractPendingStatements"), true);
+  assert.equal(s.calls.some(call => call.name === "ai_review_queue"), false);
+});
+
+test("an AI approval cannot bypass a missing required document", async () => {
+  const s = setup({ documents: completeDocuments.filter(document => document.document_type !== "identity"), approvalError: false });
+  await s.post();
+  const review = s.calls.find(call => call.table === "application_ai_reviews" && call.insert).insert;
+  assert.equal(review.recommendation, "request_info");
+  assert.equal(review.documents_ok, false);
+  assert.equal(review.documents_read_complete, false);
+  assert.equal(s.calls.some(call => call.name === "auto_approve_application"), false);
+});
+
+test("an AI approval cannot bypass a required document that failed to download", async () => {
+  const s = setup({ unreadPaths: ["statement-0"], approvalError: false });
+  await s.post();
+  const review = s.calls.find(call => call.table === "application_ai_reviews" && call.insert).insert;
+  assert.equal(review.recommendation, "request_info");
+  assert.equal(review.documents_ok, false);
+  assert.equal(review.documents_read_complete, false);
+  assert.equal(s.calls.some(call => call.name === "auto_approve_application"), false);
+});
+
+test("an AI approval reaches the database only after every required document is read", async () => {
+  const s = setup({ approvalError: false });
+  await s.post();
+  const review = s.calls.find(call => call.table === "application_ai_reviews" && call.insert).insert;
+  assert.equal(review.documents_read_complete, true);
+  assert.equal(review.documents_ok, true);
+  assert.equal(s.calls.some(call => call.name === "auto_approve_application"), true);
+});
+
+test("the host cron schedules the selected OpenAI or Anthropic provider", () => {
+  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  assert.match(cron, /gpt-\*\)[\s\S]*OPENAI_API_KEY/);
+  assert.match(cron, /claude-\*\)[\s\S]*ANTHROPIC_API_KEY/);
+});

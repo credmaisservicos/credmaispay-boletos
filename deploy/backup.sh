@@ -74,6 +74,11 @@ restore=ok
 (cd "$snapshot" && sha256sum database.dump cluster.sql.gz storage.tar.gz storage-layout.json app-config.tar.gz supabase-config.tar.gz postgres-config.tar.gz supabase-containers.json crediario-traefik.yaml > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null) || fail checksums
 printf 'completed_at=%s\nrestore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$restore" > "$snapshot/COMPLETE"
 
+# Retention is limited to the fixed project directory, after a complete new backup.
+[[ "$(realpath "$DIR")" = /root/crediario-backups/diario ]] || fail retention_path
+find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +14 -exec rm -rf -- {} +
+find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +14 -delete
+
 # Optional external copy over SSH; no credentials are stored in the repository.
 offsite=not_configured
 if [[ -f "$APP/backup.env" ]]; then
@@ -87,9 +92,5 @@ if [[ -n "${BACKUP_OFFSITE_DEST:-}" ]]; then
   offsite=ok
 fi
 
-# Retention is limited to the fixed project directory, after a complete new backup.
-[[ "$(realpath "$DIR")" = /root/crediario-backups/diario ]] || fail retention_path
-find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +14 -exec rm -rf -- {} +
-find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +14 -delete
 size=$(du -sb "$snapshot" | cut -f1)
 printf 'ok %s size=%s restore=%s storage=ok offsite=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$size" "$restore" "$offsite" > "$STATUS"

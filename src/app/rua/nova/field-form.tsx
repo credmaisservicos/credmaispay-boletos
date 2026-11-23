@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { submitFieldForm, type FieldFormState } from "@/app/actions/field";
 import { fillAddressFromCep } from "@/lib/ui/cep";
@@ -10,11 +10,13 @@ const ERRORS: Record<string, string> = {
   full_name: "Escreva o nome completo (nome e sobrenome).", cpf: "Confira o CPF.", phone: "Confira o celular com DDD.", email: "Confira o e-mail.",
   birth_date: "Confira a data de nascimento.", monthly_income: "Confira a renda: use só números, como 2.500,00.", amount: "Confira o valor da compra: use só números, como 1.200,00.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
   invalid_cpf: "CPF inválido. Confira os números com o cliente.", store_not_found: "Loja não encontrada ou inativa. Escolha outra.", too_many: "Muitas fichas seguidas. Espere alguns minutos e toque em enviar de novo.",
+  submission_expired: "O envio expirou. Revise a ficha e envie novamente para gerar um novo link.", submission_conflict: "Este envio pertence a outra ficha. Revise e envie novamente.", submission_token: "Não foi possível validar o envio. Tente novamente.",
   envio: "Não foi possível confirmar o envio. Confira as fichas enviadas no painel antes de tentar novamente.",
 };
 /** Step that holds the field each error code talks about, so a returned error opens the right step. */
 const ERROR_STEP: Record<string, number> = { store: 0, store_not_found: 0, full_name: 1, cpf: 1, invalid_cpf: 1, phone: 1, email: 1, birth_date: 1, monthly_income: 2, amount: 2, consent: 3 };
 const STEPS = ["Loja", "Cliente", "Compra", "Revisão"];
+const newSubmissionToken = () => btoa(Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => String.fromCharCode(byte)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 type Store = { slug: string; name: string; city: string | null; state: string | null };
 
@@ -25,23 +27,72 @@ const summarize = (get: (name: string) => string, stores: Store[]) => {
 };
 
 /** Credit form filled by the street seller with the customer, in four short steps. On error the typed values stay. */
-export function FieldForm({ stores }: { stores: Store[] }) {
+export function ClearFieldSubmissionToken({ agentId, token }: { agentId: string; token: string }) {
+  useEffect(() => {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
+    try {
+      const key = `credmaispay:field-ficha:${agentId}`;
+      if (sessionStorage.getItem(key) === token) sessionStorage.removeItem(key);
+    } catch { /* The form already succeeded; storage is optional. */ }
+  }, [agentId, token]);
+  return null;
+}
+
+export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: string }) {
   const [state, action, pending] = useActionState<FieldFormState, FormData>(submitFieldForm, {});
   const v = state.values ?? {};
   const errorCode = state.error && Object.hasOwn(ERRORS, state.error) ? state.error : "envio";
+  const storageKey = `credmaispay:field-ficha:${agentId}`;
+  const submissionToken = useRef("");
+  const submissionInput = useRef<HTMLInputElement>(null);
   const [cpf, setCpf] = useState(v.cpf ?? "");
   const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLLegendElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    stepHeading.current?.focus({ preventScroll: true });
+  }, [step]);
   const [review, setReview] = useState(summarize((name) => v[name] ?? "", stores));
   // A new answer from the server reopens the step that holds the problem (state derived during render, no effect).
   const [answer, setAnswer] = useState(state);
   if (answer !== state) { setAnswer(state); setStep(state.error ? ERROR_STEP[errorCode] ?? 3 : 0); setReview(summarize((name) => v[name] ?? "", stores)); }
+  useEffect(() => {
+    let token = "";
+    try { token = sessionStorage.getItem(storageKey) ?? ""; } catch { /* Continue with an in-memory token. */ }
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      token = newSubmissionToken();
+      try { sessionStorage.setItem(storageKey, token); } catch { /* The in-memory token still protects retries on this page. */ }
+    }
+    submissionToken.current = token;
+    if (submissionInput.current) submissionInput.current.value = token;
+  }, [storageKey]);
+  useEffect(() => {
+    if (!state.error || !["submission_expired", "submission_conflict", "submission_token"].includes(state.error)) return;
+    const token = newSubmissionToken();
+    submissionToken.current = token;
+    if (submissionInput.current) submissionInput.current.value = token;
+    try { sessionStorage.setItem(storageKey, token); } catch { /* Continue with an in-memory token. */ }
+  }, [state.error, storageKey]);
+  const ensureSubmissionToken = () => {
+    let token = submissionToken.current;
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      try { token = sessionStorage.getItem(storageKey) ?? ""; } catch { /* Continue with an in-memory token. */ }
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token)) token = newSubmissionToken();
+      submissionToken.current = token;
+      try { sessionStorage.setItem(storageKey, token); } catch { /* The in-memory token still protects retries on this page. */ }
+    }
+    if (submissionInput.current) submissionInput.current.value = token;
+  };
   // Validate only the fields of the current step; the others are hidden and were checked when the person moved on.
   const go = (form: HTMLFormElement | null, next: number) => {
     if (!form) return;
     if (next > step) for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`fieldset[data-step="${step}"] :is(input, select)`)) if (!field.reportValidity()) return;
     if (next === 3) { const data = new FormData(form); setReview(summarize((name) => String(data.get(name) ?? ""), stores)); }
     setStep(next);
-    form.scrollIntoView({ block: "start", behavior: "smooth" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
   };
   const error = state.error ? <>
     <p className="capp-toast is-bad" role="alert">{ERRORS[errorCode]}</p>
@@ -49,19 +100,20 @@ export function FieldForm({ stores }: { stores: Store[] }) {
     {errorCode === "envio" && <a className="capp-button is-secondary" href="/rua">Ver fichas enviadas</a>}
   </> : null;
   // Remount on each answer so the inputs show the values sent back with the error.
-  return <form key={JSON.stringify(v)} action={action} className="ob-card rua-wizard">
+  return <form key={JSON.stringify(v)} action={action} onSubmit={ensureSubmissionToken} className="ob-card rua-wizard">
+    <input ref={submissionInput} type="hidden" name="submission_token" defaultValue="" />
     <ol className="rua-steps" aria-label="Etapas da ficha">{STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={index < step ? "is-done" : undefined}><b aria-hidden>{index + 1}</b>{label}<span className="sr-only">{index < step ? " (concluída)" : index === step ? " (etapa atual)" : ""}</span></li>)}</ol>
     <p className="capp-muted">Obrigatório: loja, nome, CPF, celular e a autorização do cliente. O resto ajuda a análise, mas pode ficar em branco.</p>
 
     <fieldset data-step="0" hidden={step !== 0}>
-      <legend>Loja parceira</legend>
+      <legend ref={step === 0 ? stepHeading : undefined} tabIndex={-1}>Loja parceira</legend>
       <label htmlFor="f-store">Onde o cliente vai comprar</label>
       <select id="f-store" name="store" required defaultValue={v.store ?? ""}><option value="" disabled>Escolha a loja</option>
         {stores.map((store) => <option key={store.slug} value={store.slug}>{store.name}{store.city ? ` · ${store.city}${store.state ? `/${store.state}` : ""}` : ""}</option>)}</select>
     </fieldset>
 
     <fieldset data-step="1" hidden={step !== 1}>
-      <legend>Dados do cliente</legend>
+      <legend ref={step === 1 ? stepHeading : undefined} tabIndex={-1}>Dados do cliente</legend>
       <label htmlFor="f-name">Nome completo</label>
       <input id="f-name" name="full_name" autoComplete="off" required minLength={5} maxLength={180} pattern="\S+\s+\S.*" title="Nome e sobrenome" defaultValue={v.full_name} />
       <label htmlFor="f-cpf">CPF</label>
@@ -75,7 +127,7 @@ export function FieldForm({ stores }: { stores: Store[] }) {
     </fieldset>
 
     <fieldset data-step="2" hidden={step !== 2}>
-      <legend>Endereço, renda e compra (opcional)</legend>
+      <legend ref={step === 2 ? stepHeading : undefined} tabIndex={-1}>Endereço, renda e compra (opcional)</legend>
       <div className="capp-form-row">
         <div><label htmlFor="f-cep">CEP (preenche o endereço)</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} defaultValue={v.postal_code}
           onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} /></div>
@@ -102,7 +154,7 @@ export function FieldForm({ stores }: { stores: Store[] }) {
     </fieldset>
 
     <fieldset data-step="3" hidden={step !== 3}>
-      <legend>Revisar e enviar</legend>
+      <legend ref={step === 3 ? stepHeading : undefined} tabIndex={-1}>Revisar e enviar</legend>
       <dl className="rua-summary">{Object.entries(review).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <label className="capp-check"><input type="checkbox" name="consent" value="yes" required defaultChecked={v.consent === "yes"} /> O cliente autorizou a loja e a CredMaisPay a usar estes dados para analisar o crédito.</label>
     </fieldset>

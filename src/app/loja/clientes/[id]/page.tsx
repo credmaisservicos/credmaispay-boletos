@@ -13,7 +13,9 @@ import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerN
 import { addStoreCustomerNote, updateStoreCustomerTag } from "@/app/actions/wave2";
 import { MAX_CUSTOMER_TAGS } from "@/lib/store/customer-tags";
 import { CustomerFile } from "@/components/customer-file";
+import { StoreCrumb } from "@/components/store/store-crumb";
 import { StoreToast } from "@/components/store/store-toast";
+import { ErrorNote } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -27,10 +29,14 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, storeId, storeName, user, membership } = await requireStore();
-  const { data: customer } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
+  const { data: customer, error: customerError } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
+  if (customerError) return <div className="page-content ob-page cf-page">
+    <header className="ob-hello"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Ficha</StoreCrumb><h1>Ficha do cliente</h1></div></header>
+    <ErrorNote retry>Não foi possível carregar a ficha.</ErrorNote>
+  </div>;
   if (!customer) notFound();
-  const [{ data: notes }, { data: tagRow }, { data: references }] = await Promise.all([
+  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }] = await Promise.all([
     client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
@@ -47,28 +53,35 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   // Tabs live in the URL (?aba=) so they render on the server and survive reloads; after saving a note or reference the file reopens on Contatos.
   const tab = TABS.some(([key]) => key === query.aba) ? query.aba! : query.nota || query.referencia || ["referencia", "nota", "nota-permissao"].includes(query.erro ?? "") ? "contatos" : "resumo";
   return <div className="page-content ob-page cf-page">
-    <header className="ob-hello om-rise"><div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><div><p>Cliente · CPF {formatCpf(customer.cpf)} · cadastrado em {formatDay(customer.created_at.slice(0, 10))}</p><h1>{tagRow?.favorite ? <Star size={20} className="mr-1 inline fill-[#f5b301] text-[#f5b301]" aria-label="Favorito" /> : null}{customer.full_name}</h1></div></div>
+    <header className="ob-hello om-rise">
+      <div className="min-w-0"><StoreCrumb parent="Clientes" href="/loja/clientes">Ficha</StoreCrumb>
+        <div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
+          <div className="min-w-0"><h1>{customer.full_name}</h1><p>CPF {formatCpf(customer.cpf)} · cadastro de {formatDay(customer.created_at.slice(0, 10))}{tagRow?.favorite && " · Favorito"}</p></div>
+        </div>
+      </div>
       <div className="ob-acts">
-        {hasPhone && canSell && !customer.archived_at && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}. Temos novidades na loja e você pode comprar no carnê de novo. Quer ver as opções? Uma nova proposta depende de análise.`)}`} target="_blank" rel="noreferrer"><Sparkles size={16} aria-hidden /> Oferecer nova compra</a>}
-        {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn" aria-label="Simular parcelas para este cliente"><Calculator size={16} aria-hidden /> Simular</Link>}
-        {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
         {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
+        {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn"><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
+        {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
       </div></header>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "resumo" ? `/loja/clientes/${customer.id}` : `/loja/clientes/${customer.id}?aba=${key}`} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
     {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
-    {tab === "resumo" && <>
-    <section className="ob-card cf-contact" aria-labelledby="customer-contact">
-      <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <><strong className="cf-contact-number">{maskPhone(phone)}</strong><p className="cf-contact-message"><MessageCircle size={14} aria-hidden /> “{greeting}”</p></> : <p className="ob-quiet">Sem celular válido no cadastro. Atualize pelo menu Ações para usar o WhatsApp e a ligação.</p>}</div>
+    {(tab === "resumo" || tab === "contatos") && <section className="ob-card cf-contact" aria-labelledby="customer-contact">
+      <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <strong className="cf-contact-number">{maskPhone(phone)}</strong> : <p className="ob-quiet">Sem celular válido no cadastro. {canManage ? "Use Ações para editar o cadastro." : "Peça a atualização à pessoa responsável pelos cadastros."}</p>}</div>
       {hasPhone && <div className="cf-contact-acts">
         <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
         <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
+        {canSell && !customer.archived_at && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}. Temos novidades na loja e você pode comprar no carnê de novo. Quer ver as opções? Uma nova proposta depende de análise.`)}`} target="_blank" rel="noreferrer"><Sparkles size={16} aria-hidden /> Convidar para recomprar</a>}
       </div>}
-    </section>
-    <section className="ob-card mb-3">
-      <h2><UserRound size={15} className="mr-1 inline" />Dados cadastrais</h2><p>Edite o cadastro pelo menu Ações. Dados em análise permanecem protegidos.</p>
+    </section>}
+    {tab === "resumo" && <>
+    <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
+    <details className="ob-card cf-registration">
+      <summary className="disclosure-button"><UserRound size={15} className="mr-1 inline" aria-hidden /> Dados cadastrais</summary>
+      {canManage && <p className="ob-quiet">Use Ações para editar o cadastro.</p>}
       <div className="detail-data-grid">
         <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
         <Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} /><Data label="Profissão" value={customer.occupation ?? "—"} />
@@ -77,9 +90,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
         <Data label="CEP" value={customer.postal_code ? customer.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
       </div>
-    </section>
-    <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
-    <section className="ob-card" id="etiquetas">
+    </details>
+    {tagsError ? <ErrorNote retry>Não foi possível carregar as etiquetas.</ErrorNote> : <section className="ob-card" id="etiquetas">
         <div className="ob-head"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><button className="ob-chip" type="submit" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</button></form>}</div>
         <p>Agrupe seus clientes (ex.: vip, indicação, ótica infantil). Cada etiqueta vira um filtro na lista de clientes. Até {MAX_CUSTOMER_TAGS} por cliente.</p>
         {tags.length > 0 ? <ul className="cf-tag-list" aria-label="Etiquetas do cliente">{tags.map((tag: string) => <li key={tag} className="cf-tag">
@@ -88,11 +100,10 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         </li>)}</ul> : <p className="ob-quiet">Nenhuma etiqueta ainda.</p>}
         {canManage && tags.length < MAX_CUSTOMER_TAGS && <form action={updateStoreCustomerTag} className="target-form mt-2">
           <input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value="add" />
-          <label className="screen-reader-only" htmlFor="store-tag-new">Nova etiqueta</label>
-          <input id="store-tag-new" name="tag" required maxLength={24} placeholder="Nova etiqueta" autoComplete="off" />
+          <label className="store-filter-field" htmlFor="store-tag-new">Nova etiqueta<input id="store-tag-new" name="tag" required maxLength={24} placeholder="Ex.: indicação" autoComplete="off" /></label>
           <button className="button-secondary" type="submit">Adicionar</button>
         </form>}
-    </section>
+    </section>}
     </>}
     {tab === "compras" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="compras" />}
     {tab === "historico" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="historico" />}
@@ -108,7 +119,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
           <textarea id="customer-note-body" name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
           <button className="button-secondary" type="submit">Salvar</button>
         </form></ModalAction>
-        <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
+        {notesError ? <ErrorNote retry>Não foi possível carregar as notas e lembretes.</ErrorNote> : !notes?.length && <p className="ob-quiet">Use “Escrever nota ou lembrete” para registrar o primeiro contato.</p>}
+        {(notes ?? []).length > 0 && <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
             {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link whitespace-nowrap" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
             <ModalAction label="Editar" title="Editar nota">
@@ -116,22 +128,23 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
                 <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
                   <div className="form-field"><label htmlFor={`remind-${note.id}`}>Lembrar em (opcional)</label><input id={`remind-${note.id}`} name="remind_on" type="date" defaultValue={note.remind_on ?? ""} /></div></div>
-                <textarea name="body" rows={2} required maxLength={1000} defaultValue={note.body} aria-label="Texto da nota" />
+                <label htmlFor={`body-${note.id}`}>Texto da nota</label><textarea id={`body-${note.id}`} name="body" rows={2} required maxLength={1000} defaultValue={note.body} />
                 <button className="button-secondary" type="submit">Salvar</button>
               </form></ModalAction>
             <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></ModalAction>
-          </div>}</li>)}</ol>
+          </div>}</li>)}</ol>}
       </section>
     <section className="ob-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
+      {referencesError ? <ErrorNote retry>Não foi possível carregar os contatos de referência.</ErrorNote> : !references?.length && <p className="ob-quiet">Nenhum contato de referência no cadastro.</p>}
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
         {canManage && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></ActionMenu>}</li>)}</ul>
       {canManage && (references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
         <input type="hidden" name="customer_id" value={customer.id} />
-        <input name="name" required minLength={2} maxLength={120} placeholder="Nome" aria-label="Nome da referência" />
-        <input name="phone" required inputMode="tel" maxLength={16} placeholder="Telefone com DDD" aria-label="Telefone da referência" />
-        <select name="relation" defaultValue="familiar" aria-label="Relação">{Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-        <button className="button-secondary" type="submit">Adicionar</button>
+        <label className="store-filter-field">Nome<input name="name" required minLength={2} maxLength={120} /></label>
+        <label className="store-filter-field">Telefone com DDD<input name="phone" required type="tel" maxLength={16} /></label>
+        <label className="store-filter-field">Relação<select name="relation" defaultValue="familiar">{Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <button className="button-secondary" type="submit">Adicionar referência</button>
       </form>}
     </section>
     </>}

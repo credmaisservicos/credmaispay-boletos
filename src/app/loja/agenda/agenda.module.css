@@ -1,0 +1,7 @@
+.periods:global(.ob-week) { padding: 0 16px 16px; }
+.periods li b.overdue { color: var(--bad); }
+.contactActions > :global(.inline-actions) { margin-top: 0; }
+
+@media (max-width: 540px) {
+  :global(.lv-page) .periods:global(.ob-week) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

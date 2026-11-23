@@ -2,14 +2,10 @@ import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
 import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
 import { PAYOUT_STATUS, payoutSourceLabel } from "@/lib/ui/labels";
+import { csvResponse } from "@/lib/csv";
 
 const brazilDateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
-// Semicolon-separated (Excel in pt-BR); formula-looking values are prefixed so spreadsheets keep them as text.
-const cell = (value: string) => {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
 
 /** CSV of the store's own payouts with the same filters as the page (session + RLS scoped). */
 export async function GET(request: Request) {
@@ -19,7 +15,7 @@ export async function GET(request: Request) {
   }
   const storeId = context.membership.store_id;
   const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: storeId });
-  if (blockedError) return new Response("Não foi possível confirmar o acesso da loja. Tente novamente.", { status: 503 });
+  if (blockedError || typeof blocked !== "boolean") return new Response("Não foi possível confirmar o acesso da loja. Tente novamente.", { status: 503 });
   if (blocked === true) return new Response("Loja bloqueada: regularize a mensalidade para exportar.", { status: 403 });
 
   const url = new URL(request.url);
@@ -41,15 +37,8 @@ export async function GET(request: Request) {
       money(Number(row.commission_cents)),
       money(Number(row.amount_cents)),
       status,
-    ].map(cell).join(";");
+    ];
   });
-  const body = `﻿${[header.join(";"), ...lines].join("\r\n")}\r\n`;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  return new Response(body, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="repasses-${today}.csv"`,
-      "Cache-Control": "no-store, private",
-    },
-  });
+  return csvResponse(`repasses-${today}.csv`, header, lines);
 }

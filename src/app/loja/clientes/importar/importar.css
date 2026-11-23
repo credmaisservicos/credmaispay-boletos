@@ -1,7 +1,9 @@
 /* Customer import wizard: steps on top, one card per step. */
 .ci-wrap { display: grid; gap: 14px; min-width: 0; }
 .ci-steps { margin-bottom: 2px; }
-.ci-drop { min-height: 88px; border-radius: 16px; }
+.ci-wrap .ci-file { min-width: 0; max-width: 100%; }
+.ci-file::file-selector-button { min-height: 44px; margin-right: 8px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font: inherit; cursor: pointer; }
+.ci-wrap :is(a, button, summary) { min-height: 44px; }
 .ci-bad { color: var(--bad); }
 .ci-result { display: flex; flex-wrap: wrap; gap: 24px; }
 .ci-result > div { display: grid; gap: 4px; }

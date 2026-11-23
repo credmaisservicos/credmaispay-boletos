@@ -25,7 +25,7 @@ begin
   insert into public.installments(store_id,sale_id,installment_number,due_on,amount_cents)
   values(current_setting('qa.fix.store')::uuid,p_sale,1,p_due,p_installment);
 end $$;
-select pg_temp.mk_sale(current_setting('qa.fix.salex')::uuid,current_setting('qa.fix.appx')::uuid,current_setting('qa.fix.xs')::uuid,0,1000,current_date+30);
+select pg_temp.mk_sale(current_setting('qa.fix.salex')::uuid,current_setting('qa.fix.appx')::uuid,current_setting('qa.fix.xs')::uuid,500,1000,current_date+30);
 select pg_temp.mk_sale(current_setting('qa.fix.saley')::uuid,current_setting('qa.fix.appy')::uuid,current_setting('qa.fix.ys')::uuid,0,1000,current_date+30);
 select pg_temp.mk_sale(current_setting('qa.fix.cet')::uuid,current_setting('qa.fix.appc')::uuid,current_setting('qa.fix.admin')::uuid,500,1100,(now() at time zone 'America/Sao_Paulo')::date+365);
 set constraints all immediate;
@@ -68,6 +68,28 @@ do $$begin
 end$$;
 reset role;
 
+-- A cashier cannot read a colleague's contract or mint its customer portal link,
+-- even when the store allows staff to see all sales.
+update public.stores set staff_sees_own_only=false where id=current_setting('qa.fix.store')::uuid;
+update public.user_memberships set staff_profile='caixa' where user_id=current_setting('qa.fix.ys')::uuid and store_id=current_setting('qa.fix.store')::uuid;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.ys'),'role','authenticated')::text,true);
+set local role authenticated;
+do $$declare denied boolean:=false; n integer; begin
+  if (select private.store_can('vender')) then raise exception 'cashier has selling permission'; end if;
+  select count(*) into n from public.sale_contracts where sale_id=current_setting('qa.fix.salex')::uuid;
+  if n<>0 then raise exception 'cashier read a colleague contract without selling permission'; end if;
+  begin perform public.audit_sale_contract_access(current_setting('qa.fix.salex')::uuid);
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'cashier audited a colleague contract without selling permission'; end if;
+  denied:=false;
+  begin perform public.create_portal_link(current_setting('qa.fix.salex')::uuid);
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'cashier created a colleague portal link without selling permission'; end if;
+end$$;
+reset role;
+update public.stores set staff_sees_own_only=true where id=current_setting('qa.fix.store')::uuid;
+update public.user_memberships set staff_profile=null where user_id=current_setting('qa.fix.ys')::uuid and store_id=current_setting('qa.fix.store')::uuid;
+
 -- 12. Product and variants are atomic: a bad variant leaves no product behind.
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.admin'),'role','authenticated')::text,true);
 set local role authenticated;
@@ -96,8 +118,9 @@ select pg_temp.mk_sale(current_setting('qa.fix.adv1')::uuid,current_setting('qa.
 select pg_temp.mk_sale(current_setting('qa.fix.adv2')::uuid,current_setting('qa.fix.appa2')::uuid,current_setting('qa.fix.admin')::uuid,500,1000,current_date+30);
 set constraints all immediate;
 update public.sales set entry_status='paid',entry_paid_at=now(),entry_paid_method='manual' where id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.adv2')::uuid);
-update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Auditoria QA',accepted_sha256=body_sha256
-where sale_id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.adv2')::uuid);
+update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Auditoria QA',accepted_sha256=body_sha256,
+  accepted_pdf_sha256=repeat('a',64),accepted_pdf_path=sale_id::text||'/'||gen_random_uuid()::text||'.pdf',accepted_channel='customer_session'
+where sale_id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.adv2')::uuid,current_setting('qa.fix.salex')::uuid);
 do $$begin
   if (select count(*) from public.store_payouts where source='advance' and status='awaiting_approval' and sale_id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.adv2')::uuid))<>2 then raise exception 'advances not created'; end if;
 end$$;
@@ -132,29 +155,38 @@ reset role;
 -- 3. Remote charges of targets no longer owed are listed for cancellation.
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
-do $$declare a jsonb; id1 uuid; id2 uuid; begin
-  a:=public.claim_asaas_operation(current_setting('qa.fix.store')::uuid,'sandbox','charge','qa-fix-entry','entry:'||current_setting('qa.fix.adv2'),repeat('a',64),500,'PIX','qa_fix_entry');
+select public.reserve_sale_cancellation(current_setting('qa.fix.salex')::uuid);
+update public.sales set status='cancelled' where id=current_setting('qa.fix.salex')::uuid;
+reset role;
+update public.installments set status='cancelled' where sale_id=current_setting('qa.fix.salex')::uuid;
+-- Legacy open charges can outlive a cancellation; model that historical state without weakening production guards.
+alter table public.asaas_operations disable trigger guard_active_sale_asaas_operation;
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+set local role service_role;
+do $$declare a jsonb; id1 uuid; id2 uuid; installment_id uuid; begin
+  select id into strict installment_id from public.installments where sale_id=current_setting('qa.fix.salex')::uuid;
+  a:=public.claim_asaas_operation(current_setting('qa.fix.store')::uuid,'sandbox','charge','qa-fix-entry','entry:'||current_setting('qa.fix.salex'),repeat('a',64),500,'PIX','qa_fix_entry');
   id1:=(a->>'id')::uuid;
-  a:=public.claim_asaas_operation(current_setting('qa.fix.store')::uuid,'sandbox','charge','qa-fix-bundle','bundle:'||current_setting('qa.fix.salex'),repeat('b',64),500,'PIX','qa_fix_bundle');
+  a:=public.claim_asaas_operation(current_setting('qa.fix.store')::uuid,'sandbox','charge','qa-fix-installment','installment:'||installment_id::text,repeat('b',64),1000,'PIX','qa_fix_installment');
   id2:=(a->>'id')::uuid;
   perform set_config('qa.fix.op1',id1::text,true); perform set_config('qa.fix.op2',id2::text,true);
 end$$;
 reset role;
-update public.asaas_operations set state='created',remote_id=case id when current_setting('qa.fix.op1')::uuid then 'pay_qa_entry' else 'pay_qa_bundle' end
+update public.asaas_operations set state='created',remote_id=case id when current_setting('qa.fix.op1')::uuid then 'pay_qa_entry' else 'pay_qa_installment' end
 where id in (current_setting('qa.fix.op1')::uuid,current_setting('qa.fix.op2')::uuid);
-update public.sales set status='cancelled' where id=current_setting('qa.fix.salex')::uuid;
+alter table public.asaas_operations enable trigger guard_active_sale_asaas_operation;
 set local role service_role;
 do $$begin
-  if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op1')::uuid) then raise exception 'entry charge of a manually paid entry not swept'; end if;
-  if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op2')::uuid) then raise exception 'bundle charge of a cancelled sale not swept'; end if;
+  if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op1')::uuid) then raise exception 'entry charge of a cancelled sale not swept'; end if;
+  if not exists(select 1 from public.stale_installment_boletos('sandbox',100) where operation_id=current_setting('qa.fix.op2')::uuid) then raise exception 'charge of a cancelled installment not swept'; end if;
 end$$;
 reset role;
 select set_config('qa.fix.contractless', gen_random_uuid()::text, true);
 select set_config('qa.fix.app_contractless', gen_random_uuid()::text, true);
 set local role service_role;
-delete from public.contract_templates;
 do $$declare blocked boolean:=false; begin
   begin
+    delete from public.contract_templates;
     perform pg_temp.mk_sale(current_setting('qa.fix.contractless')::uuid,current_setting('qa.fix.app_contractless')::uuid,current_setting('qa.fix.admin')::uuid,0,1000,current_date+30);
     set constraints all immediate;
   exception when sqlstate 'P0001' then blocked:=true;
@@ -164,6 +196,7 @@ do $$declare blocked boolean:=false; begin
     or exists(select 1 from public.applications where id=current_setting('qa.fix.app_contractless')::uuid) then
     raise exception 'contractless sale transaction left partial rows';
   end if;
+  if not exists(select 1 from public.contract_templates) then raise exception 'failed contractless attempt removed the template fixture'; end if;
 end$$;
 reset role;
 select 'QA_AUDIT_FIXES_PASS';

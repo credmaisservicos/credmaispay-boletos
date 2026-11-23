@@ -113,7 +113,7 @@ export const AUDIT = `(() => {
     if (!node.nodeValue.trim()) continue;
     const el = node.parentElement; if (!el || seen.has(el)) continue; seen.add(el);
     const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
-    if (cs.visibility === "hidden" || cs.display === "none" || !r.width || !r.height || el.closest("script, style, noscript, [aria-hidden=true]") || el.closest("[class*=screen-reader-only]")) continue;
+    if (cs.visibility === "hidden" || cs.display === "none" || !r.width || !r.height || el.closest("script, style, noscript, [aria-hidden=true]") || el.closest("[class*=screen-reader-only], .sr-only")) continue;
     if (el.closest("[disabled], :disabled")) continue;
     const bg = backgroundOf(el); const fg = parse(cs.color);
     if (!bg || !fg) { out.skipped++; continue; }

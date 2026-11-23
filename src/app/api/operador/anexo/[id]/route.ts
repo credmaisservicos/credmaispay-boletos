@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // audit_events has no insert policy for sessions: the server records the access after the RLS read above.
   const { error: auditError } = await admin.from("audit_events").insert({ actor_id: context.user.id, event_type: "customer_attachment.accessed", details: { attachment_id: id, request_id: row.request_id } });
   if (auditError) return new Response("Não foi possível registrar o acesso ao arquivo.", { status: 503, headers: { "Cache-Control": "no-store" } });
-  const { data } = await context.client.storage.from("customer-attachments").createSignedUrl(row.object_path, 120);
-  if (!data?.signedUrl) return new Response("Não foi possível abrir o arquivo.", { status: 500 });
+  const { data, error: signingError } = await admin.storage.from("customer-attachments").createSignedUrl(row.object_path, 120);
+  if (signingError || !data?.signedUrl) return new Response("Não foi possível abrir o arquivo.", { status: 500 });
   return NextResponse.redirect(data.signedUrl, 302);
 }

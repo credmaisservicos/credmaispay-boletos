@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+
+test("customer notes cannot change tenant ownership or author and only reference local customers", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/202611220232_store_customer_note_integrity.sql", import.meta.url), "utf8");
+  assert.match(migration, /foreign key\s*\(customer_id,\s*store_id\)\s*references public\.customers\s*\(id,\s*store_id\)\s*not valid/i);
+  assert.match(migration, /revoke insert,\s*update on public\.store_customer_notes from authenticated/i);
+  assert.match(migration, /grant insert\s*\(store_id,\s*customer_id,\s*kind,\s*body,\s*remind_on,\s*created_by\)\s*on public\.store_customer_notes to authenticated/i);
+  assert.match(migration, /revoke insert,\s*update on public\.store_customer_notes from authenticated/i);
+  assert.match(migration, /grant update\s*\(kind,\s*body,\s*remind_on,\s*done\)\s*on public\.store_customer_notes to authenticated/i);
+  const sqlTest = readFileSync(new URL("../tests/db/store-customer-note-integrity.sql", import.meta.url), "utf8");
+  assert.match(sqlTest, /set customer_id=.*customer_b/i);
+  assert.match(sqlTest, /set created_by=.*user_b/i);
+  assert.match(sqlTest, /cross.store note insert was allowed/i);
+});
+
+test("the migration chain validates legacy customer-note links before accepting the tenant constraint", () => {
+  const migrations = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .filter(name => name.endsWith(".sql"))
+    .map(name => readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8"))
+    .join("\n");
+  assert.match(migrations, /alter table public\.store_customer_notes\s+validate constraint store_customer_notes_customer_same_store/i);
+  assert.match(readFileSync(new URL("../tests/db/store-customer-note-integrity.sql", import.meta.url), "utf8"), /convalidated/);
+});

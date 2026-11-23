@@ -11,6 +11,7 @@ import { checker, launch, pause } from "./_cdp.mjs";
 const base = process.argv[2] ?? "http://localhost:3000";
 const t = checker();
 const qa = await launch(base);
+let installQa = null;
 const waitFor = async (expression, ms = 6000) => { for (let i = 0; i < ms / 100; i++) { if (await qa.evaluate(expression).catch(() => false)) return true; await pause(100); } return false; };
 const waitText = (selector, needle, ms) => waitFor(`(document.querySelector(${JSON.stringify(selector)})?.innerText ?? "").includes(${JSON.stringify(needle)})`, ms);
 const dir = await mkdtemp(join(tmpdir(), "cmp-qa-files-"));
@@ -109,36 +110,45 @@ try {
   await qa.send("Fetch.disable");
 
   // ---------- Install prompt ----------
-  await qa.viewport(390);
-  await qa.cookies([["cmp_cliente_demo", "1"]]);
+  // Use a fresh browser profile and Android mode so a service worker or desktop help timer cannot alter the native-prompt case.
+  installQa = await launch(base);
+  await installQa.viewport(390);
+  await installQa.cookies([["cmp_cliente_demo", "1"]]);
+  await installQa.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36" });
   // Edge fires its own beforeinstallprompt: only the synthetic events of this test reach the page.
-  await qa.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.addEventListener('beforeinstallprompt', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); })" });
-  await qa.open("/cliente/mais");
-  const fireInstall = () => qa.evaluate(`(() => { window.__prompts = (window.__prompts ?? 0); const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = async () => { window.__prompts++; }; e.userChoice = Promise.resolve({ outcome: "dismissed" }); window.dispatchEvent(e); return e.defaultPrevented; })()`);
-  t.ok("install: invite hidden before the browser offers it", !(await qa.evaluate(`!!document.querySelector(".capp-install")`)));
-  await fireInstall(); await pause(300);
-  t.ok("install: invite shown after beforeinstallprompt", await qa.evaluate(`!!document.querySelector(".capp-install")`));
-  await shot("instalar-convite-390");
-  await qa.clickText("Instalar");
+  await installQa.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.addEventListener('beforeinstallprompt', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); })" });
+  await installQa.open("/cliente/mais");
+  await pause(300); // Let the client component subscribe before emitting the synthetic browser event.
+  const fireInstall = () => installQa.evaluate(`(() => { window.__prompts = (window.__prompts ?? 0); const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = async () => { window.__prompts++; }; e.userChoice = Promise.resolve({ outcome: "dismissed" }); window.dispatchEvent(e); return e.defaultPrevented; })()`);
+  t.ok("install: invite hidden before the browser offers it", !(await installQa.evaluate(`!!document.querySelector(".capp-install")`)));
+  const promptPrevented = await fireInstall(); await pause(300);
+  const installState = await installQa.evaluate(`({ visible: !!document.querySelector(".capp-install"), prevented: ${promptPrevented}, modes: ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map((mode) => window.matchMedia("(display-mode: " + mode + ")").matches), standalone: navigator.standalone === true, referrer: document.referrer, userAgent: navigator.userAgent })`);
+  t.ok("install: invite shown after beforeinstallprompt", installState.visible, JSON.stringify(installState));
+  if (process.env.SHOTS) await writeFile(join(process.env.SHOTS, "instalar-convite-390.png"), Buffer.from((await installQa.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  await installQa.clickText("Instalar");
   await pause(300);
-  t.ok("install: dismissed prompt hides the invite and called prompt() once", await qa.evaluate(`!document.querySelector(".capp-install") && window.__prompts === 1`));
+  t.ok("install: dismissed prompt hides the invite and called prompt() once", await installQa.evaluate(`!document.querySelector(".capp-install") && window.__prompts === 1`));
   await fireInstall(); await pause(300);
-  t.ok("install: retry — a new browser event brings the invite back", await qa.evaluate(`!!document.querySelector(".capp-install")`));
+  t.ok("install: retry — a new browser event brings the invite back", await installQa.evaluate(`!!document.querySelector(".capp-install")`));
   // iPhone: help sheet with dialog semantics, keyboard and overlay dismissal
-  await qa.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1" });
-  await qa.open("/cliente/mais");
-  t.ok("install iPhone: invite shown", await waitFor(`!!document.querySelector(".capp-install")`));
-  await qa.clickText("Instalar");
-  const dialog = await qa.evaluate(`(() => { const d = document.querySelector('[role=dialog]'); return d ? { modal: d.getAttribute("aria-modal"), label: d.getAttribute("aria-label"), focusInside: d.contains(document.activeElement) } : null; })()`);
+  await installQa.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1" });
+  await installQa.open("/cliente/mais");
+  await pause(300);
+  const waitInstall = async (expression, ms = 6000) => { for (let i = 0; i < ms / 100; i++) { if (await installQa.evaluate(expression).catch(() => false)) return true; await pause(100); } return false; };
+  t.ok("install iPhone: invite shown", await waitInstall(`!!document.querySelector(".capp-install")`));
+  await installQa.clickText("Instalar");
+  const dialog = await installQa.evaluate(`(() => { const d = document.querySelector('[role=dialog]'); return d ? { modal: d.getAttribute("aria-modal"), label: d.getAttribute("aria-label"), focusInside: d.contains(document.activeElement) } : null; })()`);
   t.ok("install iPhone: sheet is a labelled modal dialog", dialog?.modal === "true" && Boolean(dialog.label), JSON.stringify(dialog));
   t.ok("install iPhone: focus moves into the sheet", dialog?.focusInside, JSON.stringify(dialog));
-  await shot("instalar-iphone-390");
-  await qa.key("Escape", "Escape", 27); await pause(300);
-  t.ok("install iPhone: Escape closes the sheet", !(await qa.evaluate(`!!document.querySelector('[role=dialog]')`)));
-  await qa.clickText("Instalar"); await qa.clickText("Entendi"); await pause(200);
-  t.ok("install iPhone: Entendi closes the sheet", !(await qa.evaluate(`!!document.querySelector('[role=dialog]')`)));
-  await qa.send("Emulation.setUserAgentOverride", { userAgent: "" });
+  if (process.env.SHOTS) await writeFile(join(process.env.SHOTS, "instalar-iphone-390.png"), Buffer.from((await installQa.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  await installQa.key("Escape", "Escape", 27); await pause(300);
+  t.ok("install iPhone: Escape closes the sheet", !(await installQa.evaluate(`!!document.querySelector('[role=dialog]')`)));
+  await installQa.clickText("Instalar"); await installQa.clickText("Entendi"); await pause(200);
+  t.ok("install iPhone: Entendi closes the sheet", !(await installQa.evaluate(`!!document.querySelector('[role=dialog]')`)));
+  await installQa.send("Emulation.setUserAgentOverride", { userAgent: "" });
+  await installQa.close(); installQa = null;
 } finally {
+  if (installQa) await installQa.close();
   await qa.close();
 }
 const failed = t.failures();

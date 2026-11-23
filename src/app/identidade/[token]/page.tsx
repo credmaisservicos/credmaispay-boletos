@@ -18,7 +18,10 @@ export default async function IdentityCapturePage({ params }: { params: Promise<
   return <main className="portal-page">
     <section className="portal-card">
       <h1>Conferir sua identidade</h1>
-      {info?.state !== "open" ? <p>Este link já foi usado, venceu ou não é válido. Peça outro a quem te atendeu.</p> : <>
+      {info?.state === "processing" ? <>
+        <p>Já existe um envio em andamento. Aguarde alguns instantes e atualize esta página.</p>
+        <a className="button-primary" href={`/identidade/${token}`}>Atualizar página</a>
+      </> : info?.state !== "open" ? <p>Este link já foi usado, venceu ou não é válido. Peça outro a quem te atendeu.</p> : <>
         <p>A loja <strong>{info.store_name}</strong> pediu que você tire uma selfie para conferirmos se o rosto é o mesmo do documento enviado. Fique num lugar claro, sem óculos escuros ou boné, com o rosto inteiro na tela.</p>
         <CaptureForm token={token} />
       </>}

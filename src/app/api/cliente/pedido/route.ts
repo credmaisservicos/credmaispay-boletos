@@ -1,5 +1,6 @@
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { attachCustomerFile } from "@/lib/customer/attachment";
+import { prepareCustomerPaymentProof } from "@/lib/bank/payment-proof";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024 + 64 * 1024;
@@ -25,7 +26,10 @@ export async function POST(request: Request) {
   const field = (key: string) => { const item = form?.get(key); return typeof item === "string" ? item.trim() : ""; };
   const kind = field("kind");
   const saleId = /^[0-9a-f-]{36}$/i.test(field("sale_id")) ? field("sale_id") : null;
-  const requestId = await customerRpc<string>("customer_create_request", { p_token: token, p_kind: kind, p_sale_id: saleId, p_message: field("message").slice(0, 2000) });
+  const message = field("message").slice(0, 2000);
+  const requestId = kind === "comprovante"
+    ? saleId ? await prepareCustomerPaymentProof(token, saleId, message) : "invalid"
+    : await customerRpc<string>("customer_create_request", { p_token: token, p_kind: kind, p_sale_id: saleId, p_message: message });
   if (!requestId || !/^[0-9a-f-]{36}$/i.test(requestId)) return back(`erro=${encodeURIComponent(requestId ?? "invalid")}`);
   const file = form?.get("file");
   if (!(file instanceof File) || file.size === 0) return back(kind === "comprovante" ? "enviado=1&anexar=1#pedidos" : "enviado=1");

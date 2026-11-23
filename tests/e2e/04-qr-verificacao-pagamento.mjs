@@ -1,5 +1,6 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
@@ -117,8 +118,8 @@ try {
   await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}." });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) })).data;
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number`)).data;
-  await rpc(FI, "register_installment_boleto", { p_installment_id: inst[0].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null });
-  await rpc(FI, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
+  await rpc(FI, "register_installment_boleto", { p_installment_id: inst[1].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null });
+  await manualWriteoff(service, rpc, FI, "installment", inst[0].id, { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   const receipts = (await service("GET", `/rest/v1/payment_receipts?installment_id=eq.${inst[0].id}&select=channel,status`)).data ?? [];
   check("pagamento gera confirmação por e-mail e WhatsApp", receipts.length === 2);
   await service("PATCH", `/rest/v1/payment_receipts?installment_id=eq.${inst[0].id}`, { status: "expired" }, { Prefer: "return=minimal" });

@@ -26,8 +26,12 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
   const token = await customerToken();
   const [overview, params, details] = await Promise.all([requireCustomerOverview(), searchParams, customerRequestDetails(token)]);
   const selected = overview.purchases.find((item) => item.sale_id === params.compra)?.sale_id ?? "";
+  const secondCopy = params.assunto === "segunda_via";
+  const paymentLabel = typeof params.item === "string" ? params.item.slice(0, 80) : "";
+  const message = secondCopy && paymentLabel ? `Preciso da segunda via do boleto para este pagamento (${paymentLabel}).`
+    : params.assunto === "comprovante" && paymentLabel ? `Paguei a ${paymentLabel} por fora do app. Envio o comprovante a seguir.` : undefined;
   return <>
-    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1><p>Peça uma segunda via, renegocie ou tire dúvidas. A resposta chega por aqui.</p></div>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1><p>Peça uma segunda via de boleto, renegocie ou tire dúvidas. A resposta chega por aqui.</p></div>
     <Link href="/cliente/pos-venda" className="capp-back-link action-control">Acompanhar entregas, trocas e devoluções</Link>
     <CaseCustomerDecisions token={token} page={positivePage(params.reneg_pagina)} />
     {params.atualizado && <p className="capp-toast is-good" role="status">Pedido atualizado. O histórico foi preservado.</p>}
@@ -39,10 +43,11 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
     {params.enviado && <p className="capp-toast is-good" role="status">{params.anexo === "1" ? "Pedido enviado com o arquivo. A CredMaisPay confere e responde por aqui." : params.anexar ? "Pedido criado, mas o arquivo não foi anexado. Anexe a foto ou o PDF no pedido abaixo." : "Pedido enviado. A CredMaisPay responde por aqui e pelo WhatsApp ou e-mail."}</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">{ERRORS[params.erro] ?? "Não foi possível enviar."}</p>}
     <section className="capp-card" id="novo">
-      <div className="capp-card-head"><MessageCircle size={18} /><h2>Novo pedido</h2></div>
+      <div className="capp-card-head"><MessageCircle size={18} aria-hidden /><h2>{secondCopy ? "Pedir segunda via de boleto" : "Novo pedido"}</h2></div>
+      {secondCopy && <p className="capp-muted">Confira a compra e informe qual parcela precisa do boleto.</p>}
       <NewRequestForm kinds={Object.entries(KIND_LABELS).filter(([key]) => key !== "nao_reconheco")} purchases={overview.purchases.map((purchase) => ({ sale_id: purchase.sale_id, label: `${purchase.product} · ${purchase.store}` }))}
         defaultKind={params.assunto && params.assunto in KIND_LABELS ? params.assunto : selected ? "renegociacao" : "duvida"} defaultSale={selected}
-        defaultMessage={params.assunto === "comprovante" && params.item ? `Paguei a ${params.item.slice(0, 80)} por fora do app. Envio o comprovante a seguir.` : undefined} />
+        defaultMessage={message} />
     </section>
     <p className="capp-muted">Respondemos em até 1 dia útil, por aqui e pelo WhatsApp ou e-mail.</p>
     {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" /> Também pelo {overview.support.phone && <a className="capp-back-link action-control" href={`tel:+55${overview.support.phone.replace(/\D/g, "")}`}>{overview.support.phone}</a>}{overview.support.phone && overview.support.email && " · "}{overview.support.email && <a className="capp-back-link action-control" href={`mailto:${overview.support.email}`}>{overview.support.email}</a>}</p>}

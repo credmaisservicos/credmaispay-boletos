@@ -106,7 +106,10 @@ try {
   check("venda é registrada", Boolean(sale?.id), JSON.stringify(sale));
   check("venda tira uma unidade da variação", await stockOf("product_variants", v40.id) === 1);
   check("venda gera movimentação 'venda'", ((await select(S, `stock_movements?sale_id=eq.${sale.id}&reason=eq.venda&select=delta`)).data ?? [])[0]?.delta === -1);
-  await service("PATCH", `/rest/v1/sales?id=eq.${sale.id}`, { status: "cancelled" }, { Prefer: "return=minimal" });
+  const reservation = await rpc(A, "reserve_sale_cancellation", { p_sale_id: sale.id });
+  check("operador financeiro reserva cancelamento da venda", reservation.ok, JSON.stringify(reservation.data));
+  const cancelled = reservation.ok ? await rpc(A, "cancel_sale", { p_sale_id: sale.id, p_reason: "Cancelamento QA da venda" }) : reservation;
+  check("venda cancelada pelo fluxo autorizado", cancelled.ok, JSON.stringify(cancelled.data));
   check("venda cancelada devolve a unidade", await stockOf("product_variants", v40.id) === 2);
   check("cancelamento registrado uma vez", ((await select(S, `stock_movements?sale_id=eq.${sale.id}&reason=eq.cancelamento&select=delta`)).data ?? []).length === 1);
 

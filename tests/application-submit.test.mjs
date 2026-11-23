@@ -67,6 +67,22 @@ test("incomplete document groups are rejected before copying", async () => {
   assert.equal((await submit(documents().slice(0, 1))).ok, false);
   assert.deepEqual(events, ["applications"]);
 });
+test("identity larger than the vision worker limit is rejected before storage or submission", async () => {
+  const docs = documents();
+  docs[0].file_size_bytes = 15 * 1024 * 1024 + 1;
+  const { submit, events } = setup();
+  const result = await submit(docs);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /15 MiB/);
+  assert.deepEqual(events, ["applications"]);
+});
+test("identity at 15 MiB and other documents at 20 MiB remain accepted", async () => {
+  const docs = documents();
+  docs[0].file_size_bytes = 15 * 1024 * 1024;
+  docs[1].file_size_bytes = 20 * 1024 * 1024;
+  const { submit } = setup();
+  assert.deepEqual(await submit(docs), { ok: true });
+});
 test("phone metadata outage preserves photos and offers retry", async () => {
   const { submit, events } = setup({ knownError: { message: "offline" }, missing: true });
   const result = await submit(documents());

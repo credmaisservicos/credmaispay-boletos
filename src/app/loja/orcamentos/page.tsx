@@ -1,22 +1,27 @@
 import { ModuleExportLink } from "@/components/module-export-link";
-import { commercialFocusHref,commercialParams,commercialRange, commercialSearch, commercialUuid, commercialDate, type CommercialPage } from "@/lib/commercial-reporting";
+import { commercialFocusHref, commercialHiddenParams, commercialParams, commercialRange, commercialSearch, commercialUuid, commercialDate, type CommercialPage } from "@/lib/commercial-reporting";
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
+import { StoreCrumb } from "@/components/store/store-crumb";
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreQuotationForm } from "@/components/store-draft-forms";
 import { closeStoreQuotation, convertStoreQuotation, updateStoreInterest } from "@/app/actions/store-modules";
 import { INTEREST_STAGES, QUOTATION_STAGES, type StoreInterest, type StoreQuotation } from "@/lib/store-modules";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import styles from "./orcamentos.module.css";
 
 type Lead = StoreInterest & { contact_name: string; contact_phone: string; contact_shared_at: string };
 export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId, user } = await requireStoreCan("vender");
+  const { client, storeId, user, membership } = await requireStoreCan("vender");
+  const canRegisterCustomer = storeCan(membership, "clientes");
   const params = commercialParams(await searchParams), customerSearch = (params.cliente_q ?? "").trim().slice(0, 80);
   const quoteRange=commercialRange(params.o_pagina),leadRange=commercialRange(params.i_pagina);
   const [quotesResult, customersResult, interestsResult, limitResult,editingResult,leadResult] = await Promise.all([
@@ -40,9 +45,32 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
   const customerNames = new Map(customers.map(item => [item.id, item.full_name]));
   const failed = editingResult.error || leadResult.error || quotesResult.error || customersResult.error || selectedCustomer.error || interestsResult.error || limitResult.error;
   const maxInstallments = Number(limitResult.data), today = todayInBrazil();
+  const unavailableSelection = (params.editar && !editing) || (params.interesse && !lead);
+  const canPrepare = !failed && Number.isInteger(maxInstallments) && maxInstallments > 0;
+  const listQuery = new URLSearchParams(commercialHiddenParams(params, ["editar", "interesse", "cliente_q"])).toString();
+  const listHref = `/loja/orcamentos${listQuery ? `?${listQuery}` : ""}#${params.interesse ? "interesses" : "orcamentos"}`;
+  const returnLabel = params.interesse ? "Voltar aos interesses" : editing ? "Voltar à lista filtrada" : "Voltar aos orçamentos";
+  const formTitle = editing ? "Editar orçamento" : lead ? "Preparar orçamento para o interesse" : "Novo orçamento";
   return <div className="page-content store-list-page ob-page lv-page">
-    <div className="ob-hello"><div><p>{failed ? "Orçamentos indisponíveis" : `${quotePage?.total ?? 0} orçamento(s) · ${leadPage?.total ?? 0} cliente(s) interessado(s)`} · não aprova crédito nem gera cobrança</p><h1>Orçamentos e oportunidades</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/solicitacoes">Solicitações</Link>{!failed && <a className="ob-btn is-dark" href="#formulario"><span className="ob-btn-icon">+</span> Novo orçamento</a>}</div></div>
-    <p className="ob-quiet">Prepare a próxima compra. O orçamento não aprova crédito nem gera cobrança.</p>
+    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Orçamentos</StoreCrumb><h1>Orçamentos</h1><p>Combine valores com o cliente e marque o próximo contato. A análise de crédito começa na proposta.</p></div><div className="ob-acts"><a className="ob-btn" href="#interesses">Ver interesses</a></div></header>
+    <StoreToast message={params.salvo ? "Registro salvo." : null} />
+    {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
+    {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
+    {!failed && !canPrepare && <ErrorNote retry>Não foi possível confirmar o limite de parcelas. Atualize antes de preparar um orçamento.</ErrorNote>}
+    {unavailableSelection && <ErrorNote>O registro escolhido não está disponível para edição. <Link className="row-subtle-link" href={listHref}>Voltar aos orçamentos</Link></ErrorNote>}
+    {canPrepare && !unavailableSelection && <details className={`ob-card scroll-mt-24 ${styles.editor}`} id="formulario" key={editing?.id ?? lead?.id ?? "new"} open={Boolean(editing || lead || params.cliente_q)}>
+      <summary className={`ob-btn ${styles.entry}`}>{formTitle}<ChevronDown size={16} aria-hidden /></summary>
+      <div className="min-w-0">
+        {(editing ? Boolean(listQuery) : Boolean(lead || params.cliente_q)) && <Link className="row-subtle-link inline-flex min-h-11 items-center" href={listHref}>{returnLabel}</Link>}
+        <form method="get" action="/loja/orcamentos#formulario" className="form-grid items-end">
+          {commercialHiddenParams(params, ["cliente_q", "editar", "interesse"]).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
+          <input type="hidden" name="editar" value={editing?.id ?? ""} /><input type="hidden" name="interesse" value={lead?.id ?? ""} />
+          <label className="form-field">Buscar cliente pelo nome<input name="cliente_q" type="search" maxLength={80} defaultValue={customerSearch} /></label><button className="button-secondary" type="submit">Buscar cliente</button>
+        </form>
+        <p className="form-microcopy my-3">A seleção mostra até 500 clientes. Use a busca para localizar outros cadastros.</p>
+        {!customers.length ? <p>{customerSearch ? "Nenhum cliente corresponde à busca. Tente outro nome." : "Cadastre o cliente antes de preparar um orçamento."} {canRegisterCustomer ? <Link className="row-subtle-link inline-flex min-h-11 items-center" href="/loja/clientes/novo">Cadastrar cliente</Link> : "Peça a uma pessoa com acesso a Clientes para conferir o cadastro."}</p> : <StoreQuotationForm key={`${storeId}:${user.id}:${editing?.id ?? lead?.id ?? "new"}`} customers={customers} initial={initial} editing={editing} customerId={selectedCustomerId ?? undefined} interestId={editing?.interest_id ?? lead?.id ?? undefined} requestKey={randomUUID()} maxInstallments={maxInstallments} today={today} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />}
+      </div>
+    </details>}
     <StoreCommercialAlerts />
     {!failed && (() => {
       const open = quotes.filter((quote) => ["open", "sent"].includes(quote.stage));
@@ -51,29 +79,40 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
         <div className="ob-card ob-dark"><div className="ob-head"><h2>Em orçamento</h2></div><strong className="lv-num">{formatCents(open.reduce((sum, quote) => sum + Number(quote.amount_cents), 0))}</strong><p className="ob-quiet">{open.length} aberto(s) nesta página</p></div>
         <div className="ob-card"><div className="ob-head"><h2>Vencem em 3 dias</h2></div><strong className={`lv-num${expiring ? " is-bad" : ""}`}><CountUp value={expiring} /></strong><p className="ob-quiet">Ligue antes que expirem</p></div>
         <div className="ob-card"><div className="ob-head"><h2>Viraram proposta</h2></div><strong className="lv-num"><CountUp value={quotes.filter((quote) => quote.application_id).length} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${quotes.length ? Math.round(quotes.filter((quote) => quote.application_id).length / quotes.length * 100) : 0}%` }} /></span><p className="ob-quiet">de {quotes.length} nesta página</p></div>
-        <a href="#interesses" className="ob-card"><div className="ob-head"><h2>Interessados</h2><span className="ob-arrow" aria-hidden>→</span></div><strong className="lv-num"><CountUp value={leadPage?.total ?? 0} /></strong><p className="ob-quiet">Ver interesses</p></a>
+        <div className="ob-card"><div className="ob-head"><h2>Interesses no filtro</h2></div><strong className="lv-num"><CountUp value={leadPage?.total ?? 0} /></strong></div>
       </div>;
     })()}
-    <StoreToast message={params.salvo ? "Registro salvo." : null} />
-    {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
-    {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
-    {(params.editar && !editing || params.interesse && !lead) && <ErrorNote>O registro escolhido não está disponível para edição. Volte à lista e confira sua situação.</ErrorNote>}
-    {!failed && Number.isInteger(maxInstallments) && maxInstallments > 0 && !(params.editar && !editing) && !(params.interesse && !lead) && <details className="panel mb-4" id="formulario" open={Boolean(editing || lead || params.cliente_q || params.erro)}><summary className="cursor-pointer disclosure-button"><h2 className="inline">{editing ? "Editar orçamento" : lead ? "Orçamento para o interesse" : "Novo orçamento"}</h2></summary><div className="p-4 pt-0">
-      <form method="get" className="form-grid items-end"><input type="hidden" name="editar" value={editing?.id ?? ""} /><input type="hidden" name="interesse" value={lead?.id ?? ""} /><label className="form-field">Buscar cliente pelo nome<input name="cliente_q" type="search" maxLength={80} defaultValue={customerSearch} /></label><button className="button-secondary mb-3" type="submit">Buscar cliente</button></form><p className="form-microcopy mb-4">Até 500 clientes na seleção. Use a busca para localizar outros cadastros.</p>
-      {!customers.length ? <p>Cadastre o cliente antes de preparar um orçamento. <Link href="/loja/clientes/novo">Cadastrar cliente</Link></p> : <StoreQuotationForm key={`${storeId}:${user.id}:${editing?.id ?? lead?.id ?? "new"}`} customers={customers} initial={initial} editing={editing} customerId={selectedCustomerId ?? undefined} interestId={editing?.interest_id ?? lead?.id ?? undefined} requestKey={randomUUID()} maxInstallments={maxInstallments} today={today} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />}
-    </div></details>}
-    <section className="panel mb-4"><div className="panel-header"><div><h2>Orçamentos salvos</h2><ModuleExportLink area="loja" module="orcamentos" params={params} /><p>{quotePage?.total??0} registros no filtro.</p></div></div>{!failed && !quotes.length && <div className="ob-ghost lv-ghost">Nenhum orçamento salvo. Cada orçamento aparece aqui com valor, entrada, validade e o próximo contato. <a className="ob-btn is-dark" href="#formulario">Preparar o primeiro</a></div>}
-      <CommercialFilters params={params} prefix="o_" stages={QUOTATION_STAGES}/><div className="lv-cards om-stagger p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest; return <article className="detail-card" key={quote.id}>
+    <section className="panel scroll-mt-24" id="orcamentos">
+      <div className="panel-header"><div><h2>Orçamentos salvos</h2><p>{quotesResult.error ? "Consulta indisponível." : `${quotePage?.total ?? 0} registros no filtro.`}</p></div><ModuleExportLink area="loja" module="orcamentos" params={params} /></div>
+      <CommercialFilters params={params} prefix="o_" stages={QUOTATION_STAGES}/>
+      {!quotesResult.error && !quotes.length && <p className="ob-ghost mx-4 mb-4">{params.o_q || params.o_filtro || params.o_de || params.o_ate ? "Nenhum orçamento corresponde aos filtros. Ajuste a busca ou o período." : "Os orçamentos salvos aparecem aqui. Use Novo orçamento para preparar o primeiro."}</p>}
+      <ul className="grid list-none gap-2 p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest; return <li className="detail-card grid min-w-0 gap-2 p-3 [overflow-wrap:anywhere] sm:p-4" key={quote.id}>
         <h3>{quote.description}</h3><p>{quote.customer_name ?? customerNames.get(quote.customer_id) ?? "Cliente cadastrado"} · {QUOTATION_STAGES[quote.stage]}{quote.valid_until < today ? " · validade encerrada" : ""}</p>
         <p>{formatCents(Number(quote.amount_cents))} · entrada {formatCents(Number(quote.entry_cents))} · {quote.installment_count} parcelas desejadas</p><p>Validade: {quote.valid_until.split("-").reverse().join("/")}{quote.next_contact_on ? ` · próximo contato: ${quote.next_contact_on.split("-").reverse().join("/")}` : ""}</p>
         {cancelledInterest && <p role="status">O cliente cancelou este interesse. Preserve o histórico e confirme uma nova intenção antes de criar outro orçamento.</p>}
-        <div className="inline-actions">{quote.application_id ? <Link className="button-primary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <><Link className="button-secondary" href={`${commercialFocusHref("/loja/orcamentos",params,"editar",quote.id)}#formulario`}>Editar</Link>{["open", "sent"].includes(quote.stage) && <><form action={closeStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Encerrar orçamento</PendingSubmit></form>{quote.valid_until >= today && !cancelledInterest && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-primary">Iniciar proposta</PendingSubmit></form>}</>}</>}</div>
-      </article>; })}</div><CommercialPagination path="/loja/orcamentos" params={params} page={quoteRange.page} count={quotePage?.total??0} name="o_pagina"/>
+        <div className="inline-actions flex-wrap">{quote.application_id ? <Link className="button-secondary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <>
+          {["open", "sent"].includes(quote.stage) && quote.valid_until >= today && !cancelledInterest && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Iniciar proposta</PendingSubmit></form>}
+          <Link className="row-subtle-link inline-flex min-h-11 items-center" href={`${commercialFocusHref("/loja/orcamentos",params,"editar",quote.id)}#formulario`}>Editar orçamento</Link>
+          {["open", "sent"].includes(quote.stage) && <form action={closeStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="table-link min-h-11">Encerrar orçamento</PendingSubmit></form>}
+        </>}</div>
+      </li>; })}</ul><CommercialPagination path="/loja/orcamentos" params={params} page={quoteRange.page} count={quotePage?.total??0} name="o_pagina"/>
     </section>
-    <section className="panel" id="interesses"><div className="panel-header"><div><h2>Clientes interessados</h2><ModuleExportLink area="loja" module="interesses" params={params} /><p>{leadPage?.total??0} interesses no filtro. Confira a identidade e o cadastro antes da proposta.</p></div></div>{!interestsResult.error && !leads.length && <div className="ob-ghost lv-ghost">Nenhum interesse recebido ainda. Quando um cliente pedir um produto pelo app ou pela vitrine, ele aparece aqui para você preparar o orçamento.</div>}
-      <CommercialFilters params={params} prefix="i_" stages={INTEREST_STAGES}/><div className="lv-cards om-stagger p-4 pt-0">{leads.map(item => <article className="detail-card" key={item.id}><h3>{item.description}</h3><p>{item.contact_name} · {INTEREST_STAGES[item.stage]} · {formatDateTime(item.created_at)}</p><p>{formatCents(Number(item.amount_cents))} · entrada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas desejadas</p>{item.contact_phone ? <p>Contato informado pelo cliente: <a href={`tel:+55${item.contact_phone}`}>{item.contact_phone}</a>. Compartilhado em {formatDateTime(item.contact_shared_at)}; confirme a identidade.</p> : <p>Contato removido pelo fluxo de privacidade.</p>}<p>{item.customer_name}</p>
-        {["saved", "contacted", "quoted"].includes(item.stage) && <div className="inline-actions">{item.customer_id ? <Link className="button-primary" href={`${commercialFocusHref("/loja/orcamentos",params,"interesse",item.id)}#formulario`}>Preparar orçamento</Link> : <Link className="button-secondary" href={`/loja/clientes/novo?nome=${encodeURIComponent(item.contact_name ?? "")}&telefone=${encodeURIComponent(item.contact_phone ?? "")}`}>Conferir e cadastrar cliente</Link>}<form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="contacted" /><PendingSubmit className="button-secondary">Registrar contato</PendingSubmit></form><form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="closed" /><PendingSubmit className="button-secondary">Encerrar interesse</PendingSubmit></form></div>}
-      </article>)}</div><CommercialPagination path="/loja/orcamentos" params={params} page={leadRange.page} count={leadPage?.total??0} name="i_pagina"/>
+    <section className="panel scroll-mt-24" id="interesses">
+      <div className="panel-header"><div><h2>Clientes interessados</h2><p>{interestsResult.error ? "Consulta indisponível." : `${leadPage?.total ?? 0} interesses no filtro. Confira a identidade e o cadastro antes da proposta.`}</p></div><ModuleExportLink area="loja" module="interesses" params={params} /></div>
+      <CommercialFilters params={params} prefix="i_" stages={INTEREST_STAGES}/>
+      {!interestsResult.error && !leads.length && <p className="ob-ghost mx-4 mb-4">{params.i_q || params.i_filtro || params.i_de || params.i_ate ? "Nenhum interesse corresponde aos filtros. Ajuste a busca ou o período." : "Pedidos de clientes pelo app ou pela vitrine aparecem aqui para você preparar o orçamento."}</p>}
+      <ul className="grid list-none gap-2 p-4 pt-0">{leads.map(item => <li className="detail-card grid min-w-0 gap-2 p-3 [overflow-wrap:anywhere] sm:p-4" key={item.id}>
+        <h3>{item.contact_name || item.customer_name || "Cliente interessado"}</h3>
+        <p>{item.description} · {INTEREST_STAGES[item.stage]} · {formatDateTime(item.created_at)}</p>
+        <p>{formatCents(Number(item.amount_cents))} · entrada {formatCents(Number(item.entry_cents))} · {item.installment_count} parcelas desejadas</p>
+        {item.contact_phone ? <p>Telefone <a className="row-subtle-link inline-flex min-h-11 items-center" href={`tel:+55${item.contact_phone}`}>{item.contact_phone}</a> · compartilhado em {formatDateTime(item.contact_shared_at)}</p> : <p>Contato removido pelo fluxo de privacidade.</p>}
+        {item.customer_name && item.customer_name !== item.contact_name && <p>Cadastro da loja: {item.customer_name}</p>}
+        {["saved", "contacted", "quoted"].includes(item.stage) && <div className="inline-actions flex-wrap">
+          {item.customer_id ? <Link className="button-secondary" href={`${commercialFocusHref("/loja/orcamentos",params,"interesse",item.id)}#formulario`}>Preparar orçamento</Link> : canRegisterCustomer && <Link className="button-secondary" href={`/loja/clientes/novo?nome=${encodeURIComponent(item.contact_name ?? "")}&telefone=${encodeURIComponent(item.contact_phone ?? "")}`}>Conferir e cadastrar cliente</Link>}
+          <form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="contacted" /><PendingSubmit className="table-link min-h-11">Registrar contato</PendingSubmit></form>
+          <form action={updateStoreInterest}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="stage" value="closed" /><PendingSubmit className="table-link min-h-11">Encerrar interesse</PendingSubmit></form>
+        </div>}
+      </li>)}</ul><CommercialPagination path="/loja/orcamentos" params={params} page={leadRange.page} count={leadPage?.total??0} name="i_pagina"/>
     </section>
   </div>;
 }

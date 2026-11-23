@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { textPdf } from "@/lib/pdf";
 import { logger } from "@/lib/logger";
@@ -15,6 +16,24 @@ export async function discardContractPdf(remove: () => Promise<{ error: unknown 
     if (error) logger.warn({}, "Could not remove unused contract PDF");
   } catch {
     logger.warn({}, "Could not remove unused contract PDF");
+  }
+}
+
+/** Keep the PDF when an acceptance RPC's outcome is ambiguous; only remove it after a confirmed read-back. */
+export async function reconcileContractPdfAcceptance(admin: SupabaseClient | null, saleId: string, path: string, remove: () => Promise<{ error: unknown }>) {
+  if (!admin) return null;
+  try {
+    const { data, error } = await admin.from("sale_contracts").select("status, accepted_pdf_path").eq("sale_id", saleId).maybeSingle();
+    if (error) {
+      logger.warn({ code: error.code ?? "unknown" }, "Could not reconcile contract PDF acceptance");
+      return null;
+    }
+    if (data?.status === "accepted" && data.accepted_pdf_path === path) return true;
+    await discardContractPdf(remove);
+    return false;
+  } catch {
+    logger.warn({}, "Could not reconcile contract PDF acceptance");
+    return null;
   }
 }
 

@@ -30,6 +30,8 @@ function route(path, { context }) {
   const imports = {
     'next/server': { NextResponse: { redirect: (url) => ({ redirected: String(url) }) } },
     '@/lib/auth/access': { getAccessContext: async () => context },
+    '@/lib/store/permissions': { storeCan: (membership, capability) => membership.role === 'store_admin'
+      || (membership.role === 'store_staff' && capability === 'vender' && membership.staff_permissions?.vender !== false && membership.staff_profile !== 'caixa') },
     '@/lib/supabase/admin': { createSupabaseAdminClient: () => { throw new Error('admin must not be reached'); } },
     '@/lib/http/bounded-body': { BodyTooLargeError: class extends Error {}, readBoundedFormData: async (request) => request.formData() },
     '@/lib/attachment-file.mjs': { MAX_UPLOAD_REQUEST_BYTES: 1 },
@@ -39,7 +41,7 @@ function route(path, { context }) {
   vm.runInNewContext(output, { module, exports: module.exports, Response, URL, require: (name) => { if (!(name in imports)) throw new Error(`Unexpected dependency ${name}`); return imports[name]; } });
   return module.exports;
 }
-const member = (role) => ({ membership: { active: true, role }, user: { id: STORE }, client: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) } });
+const member = (role, extra = {}) => ({ membership: { active: true, role, ...extra }, user: { id: STORE }, client: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) } });
 const post = (fields) => { const body = new FormData(); for (const [key, value] of Object.entries(fields)) body.set(key, value); return new Request('http://x/api/solicitacoes/anexo', { method: 'POST', body }); };
 
 test('chat upload route: only store members and operators, valid id, application must be visible', async () => {
@@ -55,6 +57,7 @@ test('chat download route: denied role and unreadable attachment', async () => {
   const path = '../src/app/api/solicitacoes/anexo/[id]/route.ts';
   const params = Promise.resolve({ id: FILE });
   assert.equal((await route(path, { context: member('customer') }).GET(new Request('http://x'), { params })).status, 403);
+  assert.equal((await route(path, { context: member('store_staff', { staff_profile: 'caixa' }) }).GET(new Request('http://x'), { params })).status, 403);
   assert.equal((await route(path, { context: member('store_admin') }).GET(new Request('http://x'), { params })).status, 404);
   assert.equal((await route(path, { context: member('operator') }).GET(new Request('http://x'), { params: Promise.resolve({ id: 'bad' }) })).status, 400);
 });

@@ -10,6 +10,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
 import { startEntryAuthorization } from "@/lib/bank/pix-automatic";
+import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -31,7 +32,8 @@ export async function createEntryCharge(formData: FormData) {
   if (!saleId.success || !applicationId.success) redirect(role === "operator" ? "/operador/fila" : "/loja/solicitacoes");
   const back = role === "operator" ? `/operador/solicitacoes/${applicationId.data}` : `/loja/solicitacoes/${applicationId.data}`;
   if (role !== "operator") {
-    const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
+    const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: null });
+    if (blockedError || typeof blocked !== "boolean") redirect("/loja/mensalidade?erro=verificacao");
     if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   }
   const method = ENTRY_METHODS.find((item) => item === field(formData, "method")) ?? "customer_pix";
@@ -115,7 +117,13 @@ export async function markInstallmentPaid(formData: FormData) {
   const receivedRaw = field(formData, "received").replace(",", ".");
   const received = receivedRaw ? (/^\d{1,9}(\.\d{1,2})?$/.test(receivedRaw) ? Math.round(Number(receivedRaw) * 100) : Number.NaN) : null;
   if (received !== null && (!Number.isSafeInteger(received) || received <= 0)) redirect(back("erro=baixa").href);
-  const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_received_cents: received });
+  const reservationId = await prepareManualWriteoff("installment", id.data, parsed.data.paidOn, received);
+  if (!reservationId) redirect(back("erro=baixa").href);
+  let error: { message: string } | null = null;
+  try {
+    ({ error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_received_cents: received, p_reservation_id: reservationId }));
+  } catch { await releaseManualWriteoff(reservationId); redirect(back("erro=baixa").href); }
+  if (error) await releaseManualWriteoff(reservationId);
   if (error) redirect(back("erro=baixa").href);
   revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");
@@ -133,7 +141,13 @@ export async function markEntryPaid(formData: FormData) {
   const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
   if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
-  const { error } = await context.client.rpc("mark_entry_paid", { p_sale_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null });
+  const reservationId = await prepareManualWriteoff("entry", id.data, parsed.data.paidOn, null);
+  if (!reservationId) redirect(back("erro=baixa").href);
+  let error: { message: string } | null = null;
+  try {
+    ({ error } = await context.client.rpc("mark_entry_paid", { p_sale_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_reservation_id: reservationId }));
+  } catch { await releaseManualWriteoff(reservationId); redirect(back("erro=baixa").href); }
+  if (error) await releaseManualWriteoff(reservationId);
   if (error) redirect(back("erro=baixa").href);
   revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");

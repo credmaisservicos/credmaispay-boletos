@@ -60,6 +60,21 @@ test("situação da unidade: cobrança é só da própria unidade", () => {
 
 const migration = read("supabase/migrations/202611130186_multiple_units.sql");
 
+test("store approval serializes duplicate legal identifiers while allowing an owner's own branches", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const names = readdirSync(dir).filter(name => name.endsWith(".sql")).sort();
+  const latest = names.reverse().find(name => readFileSync(new URL(name, dir), "utf8").includes("create or replace function private.apply_store_registration("));
+  assert.ok(latest, "a forward migration must preserve the current registration function");
+  const source = readFileSync(new URL(latest, dir), "utf8");
+  const registration = source.match(/create or replace function private\.apply_store_registration\([\s\S]*?\$\$;/i)?.[0] ?? "";
+  assert.match(registration, /pg_advisory_xact_lock\(hashtextextended\(/i);
+  const lock = registration.indexOf("pg_advisory_xact_lock");
+  const duplicateCheck = registration.search(/if\s+v_type\s*=\s*'pj'\s+and\s+exists/i);
+  assert.ok(lock >= 0 && duplicateCheck > lock, "the normalized document lock must be held before duplicate checks");
+  assert.match(registration, /v_type\s*\|\|\s*':'\s*\|\|\s*case\s+when\s+v_type\s*=\s*'pj'\s+then\s+v_cnpj\s+else\s+v_owner/i);
+  assert.match(registration, /private\.same_owner\(p_store_id,\s*s\.id,\s*p_owner\)/i);
+});
+
 test("a migration não migra dados nem mexe na cobrança de lojas existentes", () => {
   const code = migration.replace(/^\s*--.*$/gm, "");
   assert.doesNotMatch(code, /generate_monthly_fees|insert into public\.store_fees|update public\.user_memberships|delete from/i);

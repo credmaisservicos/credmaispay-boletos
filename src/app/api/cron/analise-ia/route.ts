@@ -15,13 +15,16 @@ const MAX_TOTAL_BYTES = 22_000_000;
 const MAX_DOCUMENTS = 12;
 
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+class ReviewContextLoadError extends Error {}
 
 /** Downloads the active documents of an application and records each read in the audit log. */
 async function loadDocuments(admin: Admin, applicationId: string, model: string) {
-  const { data: rows } = await admin.from("application_documents")
-    .select("id, store_id, document_type, mime_type, file_size_bytes, object_path")
+  const { data: rows, error: rowsError } = await admin.from("application_documents")
+    .select("id, store_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
     .eq("application_id", applicationId).eq("active", true).neq("document_type", "prescription").order("created_at", { ascending: true });
+  if (rowsError) throw new ReviewContextLoadError("Could not load document list");
   const documents: ReviewDocument[] = [], skipped: string[] = [];
+  const evidence = { identity: 0, address: 0, statementMonths: new Set<string>(), income: 0 };
   let total = 0;
   for (const row of rows ?? []) {
     const size = Number(row.file_size_bytes);
@@ -31,29 +34,46 @@ async function loadDocuments(admin: Admin, applicationId: string, model: string)
       store_id: row.store_id, application_id: applicationId, actor_id: null, event_type: "document.ai_review",
       details: { document_id: row.id, document_type: row.document_type, model },
     });
-    if (auditError) throw new Error("Could not record document access audit");
-    const { data: blob, error } = await admin.storage.from(BUCKET).download(row.object_path);
+    if (auditError) throw new ReviewContextLoadError("Could not record document access audit");
+    let blob: Blob | null = null, error: unknown = null;
+    try {
+      const downloaded = await admin.storage.from(BUCKET).download(row.object_path);
+      blob = downloaded.data;
+      error = downloaded.error;
+    } catch (caught) { error = caught; }
     if (error || !blob) { skipped.push(`${row.document_type} (arquivo indisponível)`); continue; }
-    documents.push({ type: row.document_type, mime: row.mime_type, data: Buffer.from(await blob.arrayBuffer()) });
+    let data: Buffer;
+    try { data = Buffer.from(await blob.arrayBuffer()); }
+    catch { skipped.push("falha na leitura do arquivo"); continue; }
+    documents.push({ type: row.document_type, mime: row.mime_type, data });
+    if (row.document_type === "identity") evidence.identity++;
+    if (row.document_type === "address") evidence.address++;
+    if (row.document_type === "bank_statement" && row.statement_month) evidence.statementMonths.add(row.statement_month);
+    if (row.document_type === "payslip" || row.document_type === "other_income") evidence.income++;
     total += size;
   }
-  return { documents, skipped };
+  return {
+    documents, skipped,
+    requiredEvidenceComplete: skipped.length === 0 && evidence.identity === 1 && evidence.address === 1
+      && evidence.statementMonths.size === 3 && evidence.income > 0,
+  };
 }
 
 /**
- * Authenticated cron worker (every minute, only when its configured provider is set). Writes the AI opinion for new
- * submitted applications, then asks the database to approve the easy cases; the database checks every rule again
- * and the switch an admin controls. The AI never rejects: those stay in the queue for a person.
+ * Authenticated cron worker (every minute). Local statement OCR runs on its own; configured AI writes opinions for new
+ * submitted applications and may ask the database to approve easy cases. The database checks every rule again and
+ * the switch an admin controls. The AI never rejects: those stay in the queue for a person.
  */
 export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const admin = createSupabaseAdminClient();
-  if (!admin || !aiReviewConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
-  // Statement lines for the payment capacity (transcription only; the numbers come from code). Failures never stop the opinions.
+  // Local OCR runs independently of the optional paid AI provider; unreadable statements never stop the opinions.
   const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1 }));
+  if (!aiReviewConfigured()) return NextResponse.json({ error: "not_configured", statements }, { status: 503 });
 
   const { data: pending, error } = await admin.rpc("ai_review_queue", { p_limit: 50 });
   if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
@@ -70,35 +90,52 @@ export async function POST(request: Request) {
     claimedCount++;
     let releaseClaim = false;
     try {
-      const [{ data: input }, { data: identity }] = await Promise.all([
+      const [{ data: input, error: inputError }, { data: identity, error: identityError }] = await Promise.all([
         admin.rpc("ai_review_input", { p_application_id: row.id }),
         admin.rpc("ai_review_identity", { p_application_id: row.id }),
       ]);
-      if (!input) { releaseClaim = true; continue; }
-      const { documents, skipped } = await loadDocuments(admin, row.id, AI_REVIEW_MODEL);
+      if (inputError || identityError) throw new ReviewContextLoadError("Could not load application review context");
+      if (!input || !identity) { releaseClaim = true; continue; }
+      const { documents, skipped, requiredEvidenceComplete } = await loadDocuments(admin, row.id, AI_REVIEW_MODEL);
       // No usable answer (refusal, cut off, invalid JSON): recorded once so it is not paid for again every minute.
       const started = Date.now();
       const ai = await aiCreditOpinion(input, identity, documents, skipped);
       usage.push({ application: row.id, model: ai.model, input_tokens: ai.inputTokens, output_tokens: ai.outputTokens, ms: Date.now() - started });
       const opinion = ai.opinion ?? { recommendation: "unavailable" as const, summary: "A IA não conseguiu dar um parecer para esta ficha.", points: [], documents_ok: false, document_findings: [] };
+      const documentsOk = requiredEvidenceComplete && opinion.documents_ok;
+      const incompleteEvidenceFinding = !requiredEvidenceComplete
+        ? skipped.length ? "Nem todos os documentos ativos puderam ser lidos." : "A documentação obrigatória da ficha está incompleta."
+        : null;
+      const recommendation = opinion.recommendation === "approve" && !documentsOk ? "request_info" : opinion.recommendation;
       const { error: insertError } = await admin.from("application_ai_reviews").insert({
-        application_id: row.id, store_id: row.store_id, recommendation: opinion.recommendation,
-        summary: opinion.summary, points: opinion.points, model: ai.model,
-        documents_ok: opinion.documents_ok, document_findings: opinion.document_findings,
+        application_id: row.id, store_id: row.store_id, recommendation,
+        summary: recommendation === "request_info" && opinion.recommendation === "approve"
+          ? "A aprovação automática foi adiada porque não foi possível confirmar os documentos obrigatórios."
+          : opinion.summary,
+        points: opinion.points, model: ai.model,
+        documents_ok: documentsOk, documents_read_complete: requiredEvidenceComplete,
+        document_findings: [...opinion.document_findings, ...(incompleteEvidenceFinding ? [incompleteEvidenceFinding] : [])].slice(0, 10),
       });
       if (insertError) { failed++; continue; }
       reviewed++;
       releaseClaim = true;
-      if (opinion.recommendation !== "approve") continue;
-      const { data: result } = await admin.rpc("auto_approve_application", { p_application_id: row.id });
+      if (recommendation !== "approve") continue;
+      const { data: result, error: approvalError } = await admin.rpc("auto_approve_application", { p_application_id: row.id });
+      if (approvalError) {
+        failed++;
+        logger.warn({ application: row.id, code: approvalError.code }, "automatic approval failed");
+        continue;
+      }
       if (result === "approved") approved++;
     } catch (caught) {
       failed++;
+      if (caught instanceof ReviewContextLoadError) releaseClaim = true;
       logger.warn({ application: row.id, status: caught instanceof Anthropic.APIError ? caught.status : undefined }, "ai review failed");
     } finally {
       if (releaseClaim) await admin.rpc("release_ai_review_claim", { p_application_id: row.id, p_worker_id: workerId });
     }
   }
-  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: failed === 0, p_error: failed ? "falhas_no_parecer" : null, p_details: { reviewed, approved, failed, statements } });
-  return NextResponse.json({ ok: true, reviewed, approved, failed, statements, usage });
+  const totalFailed = failed + statements.failed;
+  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: totalFailed === 0, p_error: totalFailed ? "falhas_na_analise_ou_extracao" : null, p_details: { reviewed, approved, failed: totalFailed, statements } });
+  return NextResponse.json({ ok: totalFailed === 0, reviewed, approved, failed: totalFailed, statements, usage }, { status: totalFailed ? 503 : 200 });
 }

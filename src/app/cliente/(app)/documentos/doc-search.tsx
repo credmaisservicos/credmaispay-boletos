@@ -19,19 +19,20 @@ export function DocSearch({ groups }: { groups: DocGroup[] }) {
     return docs.length ? [{ ...group, docs }] : [];
   });
   return <>
+    {groups.length === 0 && <p className="capp-muted">Os contratos e recibos das suas compras aparecerão aqui.</p>}
     {groups.length > 0 && <div className="capp-form">
       <label htmlFor="doc-search">Buscar documento</label>
-      <input id="doc-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Produto, loja, protocolo ou recibo" />
+      <input id="doc-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. contrato, loja ou produto" />
     </div>}
-    {words.length > 0 && shown.length === 0 && <p className="capp-muted" role="status">Nenhum documento encontrado.</p>}
+    {words.length > 0 && shown.length === 0 && <p className="capp-muted" role="status">Nenhum documento encontrado. Tente o nome do produto, da loja ou o protocolo.</p>}
     {shown.map((group) => <section key={group.id} className="capp-card">
       <div className="capp-card-head"><FileText size={18} /><h2>{group.title}</h2></div>
       <p className="capp-muted">{group.meta}</p>
       <div className="capp-doc-list">{group.docs.map((doc) => {
         const Icon = ICONS[doc.kind];
-        return <a key={doc.href} href={doc.href}><Icon size={16} /> {doc.label}</a>;
+        return <a className="action-control" key={doc.href} href={doc.href}><Icon size={16} aria-hidden /> {doc.label}</a>;
       })}</div>
-      {!group.docs.length && <p className="capp-muted">Os documentos aparecem aqui conforme você paga.</p>}
+      {!group.docs.length && <p className="capp-muted">Os documentos desta compra ainda não estão disponíveis.</p>}
     </section>)}
   </>;
 }

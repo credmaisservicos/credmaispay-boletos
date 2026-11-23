@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import Link from "next/link";
 import QRCode from "qrcode";
 import "./mensalidade.css";
@@ -13,6 +14,7 @@ import { FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureI
 import { addDays } from "@/lib/ui/dates";
 
 const ERRORS: Record<string, string> = {
+  verificacao: "Não foi possível confirmar o acesso da loja. Atualize a tela ou fale com a CredMaisPay.",
   "pix-not_configured": "A geração de Pix ainda não está ativa. Use o boleto informado pela CredMaisPay ou fale com a equipe.",
   "pix-failed": "Não foi possível gerar o Pix agora. Tente novamente em instantes.",
   "pix-not_open": "Esta mensalidade não está mais em aberto.",
@@ -20,7 +22,7 @@ const ERRORS: Record<string, string> = {
 
 /** Store view of the monthly fee CredMaisPay charges for using the system. */
 export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
-  const { client, storeId, blocked, membership } = await requireStore(true);
+  const { client, storeId, blocked, billingCheckError, membership } = await requireStore(true);
   if (!storeCan(membership, "financeiro")) {
     // A blocked store sends every page here; staff without the finance profile get a message instead of a redirect loop.
     if (!blocked) redirect("/loja?permissao=1");
@@ -51,26 +53,18 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     <header className="ob-hello om-rise"><div><p>Financeiro · Plano da loja</p><h1>Mensalidade</h1><p>O que a loja paga pelo uso do sistema, com o Pix na tela e o histórico de cada mês.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial/mensalidade">Como funciona</Link><Link className="ob-btn" href="/loja/suporte">Falar com a CredMaisPay</Link></div></header>
     <p className="mn-intro">Uso do sistema CredMaisPay Boletos{settings ? `: ${Number(settings.trial_days)} dias grátis; depois, taxa de adesão de ${formatCents(Number(settings.setup_fee_cents))} (uma vez) e ${monthlyFeeCents > 0 ? `${formatCents(monthlyFeeCents)} por mês` : "sem mensalidade"}` : ""}.</p>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
+    {billingCheckError && params.erro !== "verificacao" && <div className="form-error mb-4" role="alert"><strong>Não foi possível confirmar o acesso da loja.</strong> As operações permanecem pausadas; atualize a tela ou fale com a CredMaisPay.</div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}
     {error && <ErrorNote>Não foi possível carregar as mensalidades.</ErrorNote>}
 
+    <nav className="ob-chips" aria-label="Seções da mensalidade">
+      <Link className="ob-chip" href="#pagamentos">Situação do pagamento</Link>
+      <Link className="ob-chip" href="#historico">Histórico</Link>
+      <Link className="ob-chip" href="#mn-plan-title">Seu plano</Link>
+    </nav>
     <div className="mn-layout">
-    <aside className="mn-side">
-    <section className="ob-card om-rise" aria-labelledby="mn-plan-title"><h2 id="mn-plan-title">Seu plano</h2>
-      <dl className="mn-plan om-stagger">
-        <div><dt>Mensalidade</dt><dd>{monthlyFeeCents > 0 ? formatCents(monthlyFeeCents) : "Isenta"}</dd></div>
-        <div><dt>Adesão (uma vez)</dt><dd>{settings ? formatCents(Number(settings.setup_fee_cents)) : "—"}</dd></div>
-        <div><dt>Cobrança desde</dt><dd>{billingStart ? formatDay(billingStart) : "—"}</dd></div>
-        <div><dt>Em aberto</dt><dd className={open.some((fee) => fee.due_on < today) ? "mn-bad" : undefined}>{error ? "—" : <CountUp value={open.length} />}</dd></div>
-      </dl></section>
-    {!error && (fees ?? []).length > 0 && <section className="ob-card om-rise" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
-      <ol className="fee-months om-stagger">{[...(fees ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(-12).map((fee) => { const state = fee.status === "paid" ? "is-paid" : fee.due_on < today ? "is-late" : "is-open"; return <li key={fee.id} className={state} title={`${formatCents(Number(fee.amount_cents))} · vence ${formatDay(fee.due_on)}`}>
-        <small>{fee.kind === "setup" ? "Adesão" : `${(fee.reference_month ?? fee.due_on).slice(5, 7)}/${(fee.reference_month ?? fee.due_on).slice(2, 4)}`}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
-      </li>; })}</ol>
-    </section>}
-    </aside>
-    <div className="mn-main">
+    <div className="mn-main" id="pagamentos">
     {open.length === 0 && !error && <section className="ob-card mn-clear om-rise"><svg className="mn-check" viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></svg><div><h2>{(fees ?? []).length === 0 && billingStart && billingStart > today ? "Período grátis" : "Tudo em dia"}</h2><p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem a taxa de adesão e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p><p className="ob-quiet">Quando vencer a próxima, ela aparece aqui com o QR code do Pix e a baixa é automática.</p></div></section>}
     {open.map((fee) => {
       const overdue = fee.due_on < today;
@@ -92,15 +86,15 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             </div>
           </div> : <form action={createStoreFeeCharge}>
             <input type="hidden" name="fee_id" value={fee.id} />
-            <button className="button-primary" type="submit"><QrCode size={14} /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</button>
+            <PendingSubmit className="button-primary" pendingLabel="Gerando Pix…"><QrCode size={14} aria-hidden /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</PendingSubmit>
           </form>}
           {fee.boleto_url && <p className="mt-2 text-xs"><a className="table-link action-control" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
         </div>
       </section>;
     })}
 
-    <section className="ob-card om-rise">
-      <div className="ob-head"><div><h2>Histórico</h2><p>Últimos 36 meses</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
+    <section id="historico" className="ob-card om-rise">
+      <div className="ob-head"><div><h2>Histórico de cobranças</h2><p>Últimos 36 meses</p></div><span className="count-pill">{fees?.length ?? 0}</span></div>
       {(fees ?? []).length === 0 && !error && <p className="ob-ghost">Nenhuma cobrança ainda. Taxa de adesão e mensalidade começam no fim do período grátis e aparecem aqui, mês a mês.</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards min-w-[560px]">
         <thead><tr><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pago em</th></tr></thead>
@@ -119,6 +113,20 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     </section>
     <p className="text-sm">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
     </div>
+    <aside className="mn-side">
+    <section className="ob-card om-rise" aria-labelledby="mn-plan-title"><h2 id="mn-plan-title">Seu plano</h2>
+      <dl className="mn-plan om-stagger">
+        <div><dt>Mensalidade</dt><dd>{monthlyFeeCents > 0 ? formatCents(monthlyFeeCents) : "Isenta"}</dd></div>
+        <div><dt>Adesão (uma vez)</dt><dd>{settings ? formatCents(Number(settings.setup_fee_cents)) : "—"}</dd></div>
+        <div><dt>Cobrança desde</dt><dd>{billingStart ? formatDay(billingStart) : "—"}</dd></div>
+        <div><dt>Em aberto</dt><dd className={open.some((fee) => fee.due_on < today) ? "mn-bad" : undefined}>{error ? "—" : <CountUp value={open.length} />}</dd></div>
+      </dl></section>
+    {!error && (fees ?? []).length > 0 && <section className="ob-card om-rise" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
+      <ol className="fee-months om-stagger">{[...(fees ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(-12).map((fee) => { const state = fee.status === "paid" ? "is-paid" : fee.due_on < today ? "is-late" : "is-open"; return <li key={fee.id} className={state} title={`${formatCents(Number(fee.amount_cents))} · vence ${formatDay(fee.due_on)}`}>
+        <small>{fee.kind === "setup" ? "Adesão" : `${(fee.reference_month ?? fee.due_on).slice(5, 7)}/${(fee.reference_month ?? fee.due_on).slice(2, 4)}`}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
+      </li>; })}</ol>
+    </section>}
+    </aside>
     </div>
   </div>;
 }

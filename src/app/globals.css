@@ -1486,7 +1486,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .insight-list svg { flex: none; margin-top: 1px; }
 .capacity-watch-list li { display: grid; grid-template-columns: minmax(0, 1fr); }
 .capacity-watch-copy, .capacity-watch-correction { min-width: 0; }
-.capacity-watch-correction > summary.disclosure-button { width: max-content; max-width: 100%; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.capacity-watch-correction > summary.disclosure-button { width: max-content; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: normal; word-break: normal; }
 .insight-ok { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--good); font-size: 12.5px; font-weight: 650; }
 
 /* Queue target */
@@ -1775,6 +1775,17 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #39393
 /* Pending-item badges on menu entries and module tabs. */
 .nav-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: auto; padding: 0 5px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 11px; font-weight: 750; line-height: 1; }
 .module-tabs .nav-count { margin-left: 6px; }
+.module-tabs-with-more { flex-wrap: wrap; overflow: visible; }
+.module-tab-more { min-width: 0; }
+.module-tab-more[open] { flex-basis: 100%; }
+.module-tab-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; list-style: none; }
+.module-tab-more > summary::-webkit-details-marker { display: none; }
+.module-tabs.module-tabs-with-more > .module-tab-more > summary::after { display: none; content: none; }
+.module-tab-more > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.module-tabs-with-more a { height: auto; min-height: 36px; white-space: normal; }
+@media (max-width: 900px) {
+  .module-tabs-with-more a, .module-tab-more > summary { min-height: 44px; }
+}
 .module-tabs a[aria-current="page"] .nav-count { background: #fff; color: var(--ink); }
 .rail-button > .nav-count { flex: none; overflow: visible; }
 /* Date filters with a visible "De"/"Até" (a bare date field reads as dd/mm/aaaa twice on phones). */

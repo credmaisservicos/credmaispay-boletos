@@ -26,7 +26,7 @@ async function portal(data, configured = false) {
   vm.runInNewContext(output, { module, exports: module.exports, require: name => imports[name] ?? ((name.startsWith('@/') || name.startsWith('./')) ? new Proxy({}, { get: () => () => null }) : require(name)) });
   return renderToStaticMarkup(await module.exports.default({ params: Promise.resolve({ token }) }));
 }
-const base = { customer_first_name: 'Ana', protocol: '123', store_name: 'Loja', sale_status: 'active', entry_cents: 20000, entry_status: 'pending', installment_count: 2, late_fee_bps: 200, late_interest_monthly_bps: 100, today: '2026-11-10', installments: [item(1, 'paid', 10000), item(2, 'open', 10000)], agreement: null };
+const base = { customer_first_name: 'Ana', protocol: '123', store_name: 'Loja', sale_status: 'active', contract_payment_allowed: true, entry_cents: 20000, entry_status: 'pending', installment_count: 2, late_fee_bps: 200, late_interest_monthly_bps: 100, today: '2026-11-10', installments: [item(1, 'paid', 10000), item(2, 'open', 10000)], agreement: null };
 
 test('saldo do portal inclui entrada pendente e deixa de somá-la quando paga', async () => {
   assert.match(await portal(base), /Em aberto<\/small><strong>BRL 30000/);
@@ -50,4 +50,12 @@ test('portal oferece Pix para acordo e oculta parcela com boleto mesmo sem URL',
   assert.doesNotMatch(html, /PIX-common-1/);
   assert.match(html, /PIX-common-2/);
   assert.match(html, /PIX-agreement-1/);
+});
+test('portal pendente de aceite esconde Pix, boletos e linhas digitáveis', async () => {
+  const html = await portal({ ...base, contract_payment_allowed: false,
+    installments: [{ ...item(1, 'open', 10000), boleto_url: 'https://example.test/boleto', digitable_line: '1234567890' }],
+    agreement: { total_cents: 9000, installment_count: 1, installments: [{ ...item(1, 'open', 9000), boleto_url: 'https://example.test/acordo', digitable_line: '9876543210' }] },
+  }, true);
+  assert.doesNotMatch(html, /PIX-|Abrir boleto|Copiar linha digitável|Código de barras/);
+  assert.match(html, /Aguarde a confirmação do contrato para liberar o pagamento/);
 });

@@ -38,6 +38,9 @@ do $$declare denied boolean:=false; begin
     update public.sale_deliveries set sale_id=current_setting('qa.delivery.sale_b')::uuid,delivered_on=current_date
     where sale_id=current_setting('qa.delivery.sale_a')::uuid;
   exception when insufficient_privilege then denied:=true;
+    when invalid_parameter_value then
+      if sqlerrm <> 'delivery identity is immutable' then raise; end if;
+      denied:=true;
   end;
   if not denied then raise exception 'store A reassigned its delivery record to store B sale'; end if;
   if not exists(select 1 from public.sale_deliveries where sale_id=current_setting('qa.delivery.sale_a')::uuid and delivered_on=current_date) then
@@ -45,3 +48,8 @@ do $$declare denied boolean:=false; begin
   end if;
 end$$;
 reset role;
+do $$begin
+  if private.sale_cancel_blocker(current_setting('qa.delivery.sale_b')::uuid) is not null then
+    raise exception 'rejected cross-store delivery update blocked cancellation of store B sale';
+  end if;
+end$$;

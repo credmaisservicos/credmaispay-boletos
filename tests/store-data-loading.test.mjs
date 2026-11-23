@@ -6,6 +6,7 @@ import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
+import * as listReturn from "../src/lib/store/application-list-return.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
 
 const require = createRequire(import.meta.url);
@@ -24,6 +25,7 @@ function loadPage(path, overrides) {
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/setup-progress.mjs": { storeSetupProgress },
     "@/lib/store/list-filters": listFilters,
+    "@/lib/store/application-list-return": listReturn,
     "@/lib/ui/search-params.mjs": { queryText: listFilters.storeQueryText },
     "@/lib/security/document-ref.mjs": documentRef,
     "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_PAYOUT_STATUS: {} },
@@ -109,11 +111,11 @@ test("application page hydrates only the 50 displayed rows and keeps global chip
   assert.deepEqual(rowIds(tree), expected);
   assert.deepEqual(selected.find((call) => call.table === "sales").ids, expected);
   assert.equal(selected.find((call) => call.table === "sale_contracts").ids.length, 50);
-  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["vendidas", 120]]);
+  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["rascunhos", 0], ["vendidas", 120]]);
   assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
 });
 
-test("legacy `Sua vez` filter still finds approved requests awaiting sale", async () => {
+test("the existing action filter still finds approved requests awaiting sale", async () => {
   const { render } = applicationPage();
   assert.deepEqual(rowIds(await render({ filtro: "acao" })), ["special-0"]);
 });
@@ -144,7 +146,7 @@ test("the request preview opens only for a row of the current list and keeps the
   const [drawer] = nodes(tree, (node) => node.type === "PreviewDrawer");
   assert.equal(drawer.props.id, "application-60");
   assert.equal(drawer.props.closeHref, "/loja/solicitacoes?filtro=vendidas&pagina=2");
-  assert.ok(nodes(drawer, (node) => node.type === "Link" && node.props.href === "/loja/solicitacoes/application-60").length);
+  assert.ok(nodes(drawer, (node) => node.type === "Link" && node.props.href === "/loja/solicitacoes/application-60?voltar=filtro%3Dvendidas%26pagina%3D2").length);
   const row = renderedRows(tree).find((item) => item.key === "application-60");
   assert.equal(row.props["data-preview"], "/loja/solicitacoes?filtro=vendidas&pagina=2&ver=application-60");
   for (const ver of ["outra-loja", ["application-60", "x"]]) assert.equal(nodes(await render({ filtro: "vendidas", ver }), (node) => node.type === "PreviewDrawer").length, 0);

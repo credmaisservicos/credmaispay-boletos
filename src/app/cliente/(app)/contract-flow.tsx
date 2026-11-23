@@ -14,13 +14,13 @@ export type ContractFacts = {
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 /** Plain-language summary of what the customer is accepting: amount, installments, due dates, late charges. */
-export function ContractBrief({ facts }: { facts: ContractFacts }) {
+export function ContractBrief({ facts, accepted = false }: { facts: ContractFacts; accepted?: boolean }) {
   // Same rounding as calculatePaymentTerms when the real installments are not given.
   const each = facts.installmentCents || Math.ceil(facts.totalInstallmentsCents / Math.max(1, facts.count));
   const varies = each * facts.count !== facts.totalInstallmentsCents;
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
-    <h3 id="acc-brief-title">O que você está aceitando</h3>
+    <h3 id="acc-brief-title">{accepted ? "Resumo do contrato" : "O que você está aceitando"}</h3>
     <p className="acc-headline">
       <strong className="sensitive-value">{facts.count}x de {varies ? "até " : ""}{money(each)}</strong>
       <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>

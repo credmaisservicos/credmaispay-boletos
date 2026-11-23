@@ -60,7 +60,8 @@ async function sendTransfer(config: NonNullable<ReturnType<typeof getBankConfig>
  */
 async function sendBatches(admin: Admin, config: NonNullable<ReturnType<typeof getBankConfig>>, results: string[]) {
   const { data, error } = await admin.rpc("claim_store_payout_batches", { p_limit: 10 });
-  if (error) { logger.error({ code: error.code }, "Failed to claim payout batches"); return false; }
+  if (error) { logger.error({ code: error.code }, "Failed to claim payout batches"); return "batch_claim_failed"; }
+  let failure: string | null = null;
   for (const batch of (data ?? []) as ClaimedBatch[]) {
     const result = await sendTransfer(config, {
       storeId: batch.store_id, amountCents: batch.amount_cents, method: batch.payout_method, destination: batch.payout_destination, pixKeyType: batch.payout_pix_key_type,
@@ -70,10 +71,13 @@ async function sendBatches(admin: Admin, config: NonNullable<ReturnType<typeof g
     const { error: finishError } = await admin.rpc("finish_store_payout_batch", {
       p_batch_id: batch.batch_id, p_outcome: result.outcome, p_transfer_id: result.transferId, p_error_code: result.errorCode,
     });
-    if (finishError) logger.error({ code: finishError.code, batchId: batch.batch_id }, "Failed to update payout batch state");
+    if (finishError) {
+      logger.error({ code: finishError.code, batchId: batch.batch_id }, "Failed to update payout batch state");
+      failure = "payout_state_update_failed";
+    }
     results.push(result.outcome);
   }
-  return true;
+  return failure;
 }
 
 /**
@@ -91,7 +95,7 @@ export async function POST(request: Request) {
 
   const results: string[] = [];
   // Grouped transfers always run (retries of stuck ones); new groups are only made when the setting is on.
-  const batchesOk = await sendBatches(admin, config, results);
+  let payoutError = await sendBatches(admin, config, results);
   const { data: settings, error: settingsError } = await admin.from("platform_settings").select("payout_daily_batch").eq("singleton", true).maybeSingle();
   // Setting unreadable: single payouts as before (a payout already in a grouped transfer is never claimed alone).
   const grouped = !settingsError && settings?.payout_daily_batch === true;
@@ -113,18 +117,25 @@ export async function POST(request: Request) {
     const { error: finishError } = await admin.rpc("finish_store_payout", {
       p_payout_id: payout.payout_id, p_outcome: outcome, p_transfer_id: transferId, p_error_code: errorCode,
     });
-    if (finishError) logger.error({ code: finishError.code, payoutId: payout.payout_id }, "Failed to update payout state");
+    if (finishError) {
+      logger.error({ code: finishError.code, payoutId: payout.payout_id }, "Failed to update payout state");
+      payoutError = "payout_state_update_failed";
+    }
     results.push(outcome);
   }
 
   // "Repasse enviado" push for every payout or grouped transfer completed (now or by the bank webhook).
   const pushed = await pushPayoutNotices(admin);
-  await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: batchesOk, p_error: batchesOk ? null : "batch_claim_failed", p_details: { claimed: payouts.length, grouped, sent: results.length, pushed } });
+  const { error: heartbeatError } = await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: payoutError === null, p_error: payoutError, p_details: { claimed: payouts.length, grouped, sent: results.length, pushed } });
+  if (heartbeatError) logger.error({ code: heartbeatError.code }, "Failed to record payout heartbeat");
+  const errorCode = payoutError ?? (heartbeatError ? "heartbeat_failed" : null);
   return NextResponse.json({
+    ok: errorCode === null,
+    ...(errorCode ? { error: errorCode } : {}),
     claimed: payouts.length,
     grouped,
     completed: results.filter((item) => item === "completed").length,
     processing: results.filter((item) => item === "processing").length,
     failed: results.filter((item) => item === "failed").length,
-  });
+  }, { status: errorCode ? 503 : 200 });
 }

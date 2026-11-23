@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { STORE_CAPABILITIES, permissionOverrides } from "@/lib/store/permissions";
+import { isPreviewMode } from "@/lib/preview/client";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -16,6 +17,11 @@ const field = (formData: FormData, key: string) => {
 async function requireStoreAdmin() {
   const context = await getAccessContext(["store_admin"]);
   if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
+  if (!await isPreviewMode()) {
+    const { data: direct } = await context.client.from("user_memberships").select("user_id")
+      .eq("user_id", context.user.id).eq("store_id", context.membership.store_id).eq("role", "store_admin").eq("active", true).maybeSingle();
+    if (!direct) redirect("/acesso-negado");
+  }
   return context;
 }
 

@@ -7,7 +7,7 @@ import { FileSignature, Loader2 } from "lucide-react";
 const MESSAGES: Record<string, string> = {
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
-  text_changed: "O texto do contrato foi atualizado. Recarregue a página.", already_accepted: "Este contrato já foi aceito.",
+  text_changed: "O texto do contrato foi atualizado. Recarregue a página.",
   invalid_session: "Sua sessão terminou. Entre novamente.", no_contract: "Não há contrato pendente para esta compra.",
 };
 

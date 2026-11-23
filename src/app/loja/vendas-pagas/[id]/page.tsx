@@ -1,0 +1,90 @@
+import { randomUUID } from "node:crypto";
+import { notFound } from "next/navigation";
+import { ErrorNote } from "@/components/ui";
+import { RetailAftersaleOpenForm, RetailAftersaleUpdateForm } from "@/components/store/retail-aftersale-forms";
+import { RetailReceiptPrintButton } from "@/components/store/retail-sale-form";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { StoreToast } from "@/components/store/store-toast";
+import { requireStoreCan } from "@/lib/store/context";
+import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { retailReceiptMatchesTotal } from "@/lib/store/retail-sales.mjs";
+import "../retail-sales.css";
+
+const paymentLabels: Record<string, string> = { cash: "Dinheiro", pix: "Pix", debit_card: "Cartão de débito", credit_card: "Cartão de crédito" };
+const kindLabels: Record<string, string> = { warranty: "Garantia", exchange: "Troca", return: "Devolução", repair: "Assistência técnica" };
+const statusLabels: Record<string, string> = { open: "Aberto", reviewing: "Em análise", awaiting_customer: "Aguardando cliente", in_progress: "Em andamento", resolved: "Resolvido", rejected: "Não atendido", cancelled: "Cancelado" };
+type Sale = { id: string; paid_at: string; payment_method: string; total_cents: number | string; customer_name: string | null; customer_phone: string | null };
+type Item = { id: string; product_name: string; variant_attributes: Record<string, string>; quantity: number; unit_price_cents: number | string; total_cents: number | string };
+type Case = { id: string; sale_item_id: string; kind: string; status: string; summary: string; created_at: string; updated_at: string };
+type Event = { id: string; case_id: string; event_type: string; status: string; notes: string; created_at: string };
+
+export default async function RetailSaleDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ registrada?: string; caso?: string; atualizado?: string }> }) {
+  const { client, storeId, storeName } = await requireStoreCan("vender");
+  const { id } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) notFound();
+  const { data: saleData, error: saleError } = await client.from("store_retail_sales")
+    .select("id,paid_at,payment_method,total_cents,customer_name,customer_phone").eq("store_id", storeId).eq("id", id).maybeSingle();
+  if (!saleData && !saleError) notFound();
+  const sale = saleData as Sale | null;
+  const [{ data: itemData, error: itemError }, { data: caseData, error: caseError }] = await Promise.all([
+    client.from("store_retail_sale_items").select("id,product_name,variant_attributes,quantity,unit_price_cents,total_cents")
+      .eq("store_id", storeId).eq("sale_id", id).order("created_at"),
+    client.from("store_retail_aftersale_cases").select("id,sale_item_id,kind,status,summary,created_at,updated_at")
+      .eq("store_id", storeId).eq("sale_id", id).order("created_at", { ascending: false }),
+  ]);
+  const items = (itemData ?? []) as Item[];
+  const receiptReady = !!saleData && !saleError && !itemError && retailReceiptMatchesTotal(saleData.total_cents, items);
+  const cases = (caseData ?? []) as Case[];
+  const { data: eventData, error: eventError } = cases.length
+    ? await client.from("store_retail_aftersale_events").select("id,case_id,event_type,status,notes,created_at")
+      .eq("store_id", storeId).in("case_id", cases.map(item => item.id)).order("created_at", { ascending: true }).order("id", { ascending: true })
+    : { data: [], error: null };
+  const events = (eventData ?? []) as Event[];
+  const eventsByCase = new Map<string, Event[]>();
+  for (const event of events) eventsByCase.set(event.case_id, [...(eventsByCase.get(event.case_id) ?? []), event]);
+  const itemNames = new Map(items.map(item => [item.id, item.product_name]));
+  const query = await searchParams;
+  const error = saleError || itemError || caseError || eventError;
+  const aftersaleDataReady = !saleError && !itemError && !caseError && !eventError;
+
+  return <div className="page-content store-list-page ob-page retail-sales-page">
+    <header className="ob-hello"><div><StoreCrumb parent="Vendas pagas" href="/loja/vendas-pagas">Venda paga</StoreCrumb><h1>Venda paga</h1><p>{sale ? `${sale.customer_name || "Venda sem cliente identificado"} · ${formatDateTime(sale.paid_at)}` : "Não foi possível carregar os dados desta venda."}</p></div>
+      {receiptReady && <div className="ob-acts no-print"><RetailReceiptPrintButton /></div>}
+    </header>
+    {query.registrada && <StoreToast message="Venda registrada. O pagamento foi anotado como recebido pela loja." />}
+    {query.caso && <StoreToast message="Atendimento aberto e vinculado ao item." />}
+    {query.atualizado && <StoreToast message="Etapa do atendimento atualizada." />}
+    {error && <ErrorNote retry>Parte dos dados não carregou. Atualize para ver o histórico completo.</ErrorNote>}
+    {sale && !saleError && !itemError && !receiptReady && <ErrorNote retry>Os itens não conferem com o total recebido. Atualize a venda antes de imprimir.</ErrorNote>}
+    {sale && <>
+      <section className="ob-card retail-sale-summary" aria-labelledby="retail-sale-summary-title">
+        <header className="retail-receipt-heading"><strong>{storeName}</strong><h2>Comprovante de venda (não fiscal)</h2><p>Identificação: {sale.id}</p><p>{formatDateTime(sale.paid_at)} · {paymentLabels[sale.payment_method] ?? "Forma registrada"}</p>{sale.customer_name && <p>Cliente: {sale.customer_name}</p>}{sale.customer_phone && <p>Telefone: {sale.customer_phone}</p>}</header>
+        <div className="ob-head"><div><h2 id="retail-sale-summary-title">Resumo da venda</h2><p>{paymentLabels[sale.payment_method] ?? "Forma registrada"}{sale.customer_phone ? ` · ${sale.customer_phone}` : ""}</p></div></div>
+        <ul className="retail-line-items">{items.map(item => <li key={item.id}><span><strong>{item.product_name}</strong>{Object.entries(item.variant_attributes).filter(([, value]) => value).length > 0 && <small>{Object.entries(item.variant_attributes).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(" · ")}</small>}<small>{item.quantity} × {formatCents(Number(item.unit_price_cents))}</small></span><strong>{formatCents(Number(item.total_cents))}</strong></li>)}</ul>
+        {!items.length && <p className="ob-ghost">Os itens desta venda estão indisponíveis. Atualize antes de imprimir o comprovante.</p>}
+        <div className="retail-receipt-total"><span>Total recebido</span><strong>{formatCents(Number(sale.total_cents))}</strong></div>
+        <p className="retail-receipt-footer">Comprovante interno da loja. Não substitui documento fiscal.</p>
+      </section>
+      <section className="ob-card retail-aftersale-section scroll-mt-24" id="pos-venda" aria-labelledby="retail-aftersale-title">
+        <div className="ob-head"><div><h2 id="retail-aftersale-title">Garantia e pós-venda</h2><p>Abra um atendimento por item e mantenha o histórico das etapas.</p></div></div>
+        {!aftersaleDataReady ? <p className="form-error" role="alert">Não foi possível carregar o histórico completo da venda. Atualize a página antes de abrir ou atualizar um atendimento, para evitar atendimento duplicado.</p> : <>
+          {cases.length === 0 ? <p className="ob-ghost">Nenhum atendimento nesta venda. Escolha o item para registrar garantia, troca, devolução ou assistência.</p> : <ol className="retail-case-list">
+            {cases.map(item => <li id={`caso-${item.id}`} className="retail-case-card" key={item.id}>
+              <header><div><strong>{kindLabels[item.kind] ?? item.kind} · {itemNames.get(item.sale_item_id) ?? "Item da venda"}</strong><p>{item.summary}</p></div><span className="ob-chip">{statusLabels[item.status] ?? item.status}</span></header>
+              <ol className="retail-case-events">{(eventsByCase.get(item.id) ?? []).map(event => <li key={event.id}><strong>{statusLabels[event.status] ?? event.status}</strong><small>{formatDateTime(event.created_at)}</small><span>{event.notes}</span></li>)}</ol>
+              <RetailAftersaleUpdateForm saleId={id} caseId={item.id} status={item.status} requestKey={randomUUID()} />
+            </li>)}
+          </ol>}
+          {items.length > 0 && <div>
+            <h3>Registrar novo atendimento</h3>
+            {items.map(item => <details className="retail-open-case" key={item.id}>
+              <summary className="disclosure-button"><span>{item.product_name} · {item.quantity} unidade(s)</span></summary>
+              <RetailAftersaleOpenForm saleId={id} itemId={item.id} requestKey={randomUUID()} />
+            </details>)}
+          </div>}
+        </>}
+        <p className="page-footnote">Os registros organizam o atendimento. Eles não processam reembolso, troca de pagamento nem ajuste de estoque.</p>
+      </section>
+    </>}
+  </div>;
+}

@@ -5,14 +5,23 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const expectMatch = (source, pattern, message) => assert.ok(pattern.test(source), message);
 
-test("settings draft stays recoverable when browser history navigation is unavailable", () => {
+test("settings draft stays recoverable when History API cannot cancel Back or Forward", () => {
   const source = read("src/components/operator/settings-form.tsx");
-  expectMatch(source, /addEventListener\("popstate", onPopState\)/, "register a fallback for browser history traversal");
-  expectMatch(source, /if \(navigation\) navigation\.addEventListener\("navigate", onNavigate\);\s*else window\.addEventListener\("popstate", onPopState\)/, "use only the matching navigation API");
-  expectMatch(source, /lastUrl\.pathname === currentUrl\.pathname && lastUrl\.search === currentUrl\.search/, "ignore hash-only history changes");
-  expectMatch(source, /history\.go\(1\)/, "return to the current entry when the operator stays");
-  expectMatch(source, /if \(restoringHistory\) \{ restoringHistory = false; return; \}/, "avoid prompting again when restoring the current entry");
-  expectMatch(source, /dirtyForms\(\)\.length/, "protect only while a settings form is dirty");
+  const drafts = read("src/lib/operator/settings-drafts.ts");
+  expectMatch(source, /navigation\.addEventListener\("navigate", onNavigate\)/, "cancel browser traversal where the Navigation API supports it");
+  assert.doesNotMatch(source, /onPopState|history\.go\(/, "do not guess whether an uncancellable traversal was Back or Forward");
+  expectMatch(source, /addEventListener\("beforeunload", beforeUnload\)/, "keep protecting full-document exits");
+  expectMatch(source, /const saved = drafts\.get\(draftKey\)/, "offer the in-tab draft when the operator returns");
+  expectMatch(source, /if \(saved && saved !== initial\.current\)/, "show recovery only when the saved form differs from current settings");
+  expectMatch(drafts, /new Map<string, string>\(\)/, "keep the form draft alive across client-side history traversal");
+});
+
+test("a failed settings action restores the unsaved-change warning after submission settles", () => {
+  const guard = read("src/components/operator/settings-form.tsx");
+  expectMatch(guard, /const onActionSettled = \(\) => \{ submitting = false; \}/, "clear the temporary submit exemption when the server action finishes");
+  expectMatch(guard, /addEventListener\("settings-action-settled", onActionSettled\)/, "listen for the submit button's settled state");
+  expectMatch(guard, /removeEventListener\("settings-action-settled", onActionSettled\)/, "remove the observer with the settings layout");
+  expectMatch(guard, /if \(pending\) \{ wasPending\.current = true; return; \}[\s\S]*?if \(!wasPending\.current\) return;[\s\S]*?dispatchEvent\(new Event\("settings-action-settled", \{ bubbles: true \}\)\)/, "notify the guard only after an actual pending server action settles");
 });
 
 test("store request search has one unique and associated label id", () => {
@@ -25,14 +34,23 @@ test("store request search has one unique and associated label id", () => {
 
 test("accepted contract completes digital carnet delivery and clears the QR prompt", () => {
   const source = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");
-  expectMatch(source, /status: sale\?\.status !== "active" \|\| contract\?\.status === "cancelled" \? "unavailable" : accepted \? "done" : "pending"/, "mark the digital carnet available after an active contract is accepted regardless of entry payment, but not after a cancelled contract");
+  expectMatch(source, /status: sale\?\.status !== "active" \|\| contractError \|\| contract\?\.status === "cancelled" \? "unavailable" : accepted \? "done" : "pending"/, "mark the digital carnet available after acceptance regardless of entry payment, while guarding failed lookups and cancelled contracts");
   expectMatch(source, /accepted \? "Contrato aceito\. O carn[eê] está dispon[ií]vel no app do cliente/, "explain digital carnet access after acceptance");
   assert.equal(/Mostre os QR codes ao cliente/.test(source), false, "do not tell the operator to show QR codes after acceptance");
 });
 
+test("sale status distinguishes a failed contract lookup from a contract not generated yet", () => {
+  const source = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");
+  expectMatch(source, /data: contract, error: contractError/, "retain the contract lookup error instead of treating it as a missing row");
+  expectMatch(source, /!contract && !contractError/, "poll while an active sale's contract is not visible yet");
+  expectMatch(source, /contractError[\s\S]*?Tentar novamente/, "show a manual retry when the contract query itself fails");
+  expectMatch(source, /!contract && !contractError[\s\S]*?<AutoRefresh seconds=\{5\}/, "refresh the sale screen while contract creation is still pending");
+  expectMatch(source, /Esta tela atualiza sozinha[\s\S]*?Atualizar agora/, "offer a visible manual refresh if a contract takes too long to appear");
+});
+
 test("closing the mobile drawer restores focus to the control that opened it", () => {
   const source = read("src/components/app-shell.tsx");
-  expectMatch(source, /const closeMenu = useCallback\(\(\) => \{[\s\S]*?requestAnimationFrame\(\(\) => trigger\?\.focus\(\)\)/, "restore focus after the inert main area is re-enabled");
+  expectMatch(source, /useEffect\(\(\) => \{\s*if \(!menuOpen\) \{[\s\S]*?menuTriggerRef\.current\?\.focus\(\)/, "restore focus after React removes inert from the controls");
   expectMatch(source, /className="sidebar-overlay"[^\n]*onClick=\{closeMenu\}/, "use the focus-restoring close path for the overlay");
 });
 

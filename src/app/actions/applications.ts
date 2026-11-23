@@ -12,12 +12,12 @@ import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 import { pushDecision, pushNewApplication } from "@/lib/push/send";
-import { issueEntryCharge } from "@/lib/bank/entry-charge";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
+import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
 
@@ -222,6 +222,7 @@ const documentSchema = z.object({
   object_path: z.string().min(1).max(500),
   statement_month: z.string().nullable(),
 });
+const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
 export async function submitDraftApplication(applicationId: string, documents: unknown): Promise<{ ok: boolean; message?: string }> {
   const context = await getAccessContext();
@@ -244,6 +245,9 @@ export async function submitDraftApplication(applicationId: string, documents: u
   if (application?.status === "submitted") return { ok: true };
   if (!application || !["draft", "needs_information"].includes(application.status)) {
     return { ok: false, message: "A solicitação não está disponível para envio." };
+  }
+  if (documentsResult.data.some((document) => document.document_type === "identity" && document.file_size_bytes > MAX_IDENTITY_BYTES)) {
+    return { ok: false, message: "O documento de identidade deve ter no máximo 15 MiB para a validação facial. Reduza o arquivo e tente novamente." };
   }
 
   // First submission: the full set. Resubmission: only the replaced groups, each one complete;
@@ -385,28 +389,29 @@ export async function completeSale(formData: FormData) {
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vender") || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
   const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
-  if (!id.success || !firstDue.success || !context.membership.store_id) redirect(id.success ? `/loja/solicitacoes/${id.data}?erro=venda` : "/loja/solicitacoes");
+  if (!id.success) redirect("/loja/solicitacoes");
+  const returnParam = applicationReturnParam(applicationListQuery(formData.get("voltar")));
+  const detailPath = `/loja/solicitacoes/${id.data}`;
+  const resultHref = (query: string, sale = false) => `${detailPath}${sale ? "/venda" : ""}?${query}${returnParam ? `&${returnParam}` : ""}`;
+  if (!firstDue.success || !context.membership.store_id) redirect(resultHref("erro=venda"));
   const { error } = await context.client.rpc("complete_sale", {
     p_application_id: id.data,
     p_first_due_on: firstDue.data,
   });
   if (error) {
-    if (error.message.includes("sale contract required")) redirect(`/loja/solicitacoes/${id.data}?erro=contrato`);
+    if (error.message.includes("sale contract required")) redirect(resultHref("erro=contrato"));
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
     const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
     if (!readError && existingSale?.status === "active") {
       const { data: contract, error: contractError } = await context.client.from("sale_contracts").select("id").eq("sale_id", existingSale.id).neq("status", "cancelled").maybeSingle();
-      if (!contractError && !contract) redirect(`/loja/solicitacoes/${id.data}?erro=contrato`);
-      if (contractError) redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
+      if (!contractError && !contract) redirect(resultHref("erro=contrato"));
+      if (contractError) redirect(resultHref("erro=venda"));
       revalidatePath("/loja");
-      redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&aviso=incerto`);
+      redirect(resultHref("venda=1&aviso=incerto", true));
     }
-    redirect(`/loja/solicitacoes/${id.data}?erro=venda`);
+    redirect(resultHref("erro=venda"));
   }
-  // The entry is charged by CredMaisPay: try to create its Pix right away. A failure here does not
-  // undo the sale; the detail page offers to generate the Pix again.
-  const { data: sale } = await context.client.from("sales").select("id, entry_cents").eq("application_id", id.data).maybeSingle();
-  if (sale && sale.entry_cents > 0) await issueEntryCharge(context.client, sale.id);
+  const { data: sale } = await context.client.from("sales").select("id").eq("application_id", id.data).maybeSingle();
   // Welcome message with the customer link (WhatsApp when connected, and e-mail). Never blocks the sale.
   let whatsapp: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
   let email: "accepted" | "failed" | "unknown" | "skipped" = "skipped";
@@ -427,7 +432,7 @@ export async function completeSale(formData: FormData) {
   }
   revalidatePath("/loja");
   // Sale in one screen: entry Pix and contract QR code side by side, with live status.
-  redirect(`/loja/solicitacoes/${id.data}/venda?venda=1&link=${portalLink}&whatsapp=${whatsapp}&email=${email}`);
+  redirect(resultHref(`venda=1&link=${portalLink}&whatsapp=${whatsapp}&email=${email}`, true));
 }
 
 export async function retryNotification(formData: FormData) {

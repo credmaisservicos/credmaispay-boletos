@@ -1,7 +1,8 @@
 """Limites e validação de arquivo (MIME real, tamanho, páginas, pixels). O conteúdo do cliente é dado não confiável."""
-import io, os
+import io, os, time
 
-MAX_BYTES = int(os.environ.get("VISION_MAX_BYTES", 15 * 1024 * 1024))
+MAX_BYTES = int(os.environ.get("VISION_MAX_BYTES", 22_000_000))
+MAX_IDENTITY_BYTES = int(os.environ.get("VISION_MAX_IDENTITY_BYTES", 15 * 1024 * 1024))
 MAX_PAGES = int(os.environ.get("VISION_MAX_PAGES", 12))
 MAX_PIXELS = int(os.environ.get("VISION_MAX_PIXELS", 25_000_000))
 MAX_EDGE = int(os.environ.get("VISION_MAX_EDGE", 2200))   # lado maior após reduzir, para o OCR
@@ -12,6 +13,11 @@ class Rejected(Exception):
     def __init__(self, status: int, code: str):
         super().__init__(code)
         self.status, self.code = status, code
+
+
+def check_deadline(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise Rejected(504, "timeout")
 
 
 def sniff(data: bytes) -> str | None:

@@ -38,6 +38,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      - name: Validate public Supabase build configuration
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::NEXT_PUBLIC_SUPABASE_URL repository variable is required"; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "::error::NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY repository variable is required"; exit 1; }
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -68,7 +76,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         id: artifact
-        continue-on-error: true
         with:
           name: credmaispay-boletos-${{ github.sha }}
           path: credmaispay-boletos-${{ github.sha }}.tar.gz
@@ -78,7 +85,7 @@ jobs:
 
       # The verified artifact is the deployment source even if the registry is unavailable.
       - name: Publish registry copy
-        continue-on-error: true
+        if: github.ref == 'refs/heads/main'
         run: |
           docker push "$IMAGE:${GITHUB_SHA}"
           docker push "$IMAGE:latest"

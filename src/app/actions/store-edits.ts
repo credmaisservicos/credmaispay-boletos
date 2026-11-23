@@ -128,11 +128,15 @@ export async function deleteGoal(formData: FormData) {
 export async function restorePreApplication(formData: FormData) {
   const context = await store();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (!id.success) redirect("/loja/fichas?filtro=todas&erro=1");
+  const [{ fichasListHref, fichasListQuery }, { sealQuery }] = await Promise.all([
+    import("@/lib/store/application-list-return"), import("@/lib/security/document-ref.mjs"),
+  ]);
+  const filters = fichasListQuery(formData.get("voltarFichas"), sealQuery);
+  if (!id.success) redirect(fichasListHref(filters || "filtro=todas", "erro"));
   const { error } = await context.client.rpc("set_pre_application_status", { p_id: id.data, p_status: "new" });
-  if (error) redirect("/loja/fichas?filtro=todas&erro=1");
+  if (error) redirect(fichasListHref(filters || "filtro=todas", "erro"));
   revalidatePath("/loja/fichas");
-  redirect("/loja/fichas?restaurada=1");
+  redirect(fichasListHref(filters, "restaurada"));
 }
 
 // ---- Cancellation request: the store withdraws its own pending request -------------------------

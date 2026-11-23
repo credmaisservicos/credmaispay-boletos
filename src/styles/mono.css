@@ -597,7 +597,7 @@ html:root .operator-dashboard .panel-error { flex-direction: row; align-items: c
 /* Top bar names the open module (the tabs below name the page); the store name stays beside it. */
 html:root .topbar-brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 html:root .topbar-context { overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 850px) { html:root .topbar-context { display: none; } }
+@media (max-width: 850px) { html:root .store-shell .topbar-context { display: block; max-width: 100%; font-size: 12px; } }
 /* Dashboard opens on the numbers: a compact heading, then the attention strip. */
 html:root .operator-dashboard { gap: 18px; }
 html:root .operator-dashboard .page-heading { margin-bottom: 0; }

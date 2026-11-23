@@ -65,7 +65,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
       <span className="rl-until">até hoje</span>
       <button className="ob-chip" type="submit">Aplicar</button>
     </form>
-    <nav className="ob-chips" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="ob-chip" href={`#${id}`}>{label}</Link>)}</nav>
+    <nav className="ob-chips" aria-label="Detalhes do relatório"><Link className="ob-chip" href="#atendimento">Tempo de preenchimento</Link><Link className="ob-chip" href="#segmento">Comparação por segmento</Link></nav>
     </div>
     <nav className="ob-grid rl-map om-stagger no-print" aria-label="Mapa do relatório">
       <Link className="ob-card om-lift" href="#resultados"><h2>Vendas</h2><strong key={days} className="rl-num sv-swap">{now ? formatCents(Number(now.sales_cents)) : "—"}</strong><small>{now ? `${now.sales} venda(s) no período` : "indisponível"}</small></Link>

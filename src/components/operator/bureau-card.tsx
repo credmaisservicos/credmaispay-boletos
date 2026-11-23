@@ -18,6 +18,7 @@ const NOTICES: Record<string, [string, boolean]> = {
   itens_invalidos: ["Escolha ao menos um item válido para CPF.", true],
   documento_invalido: ["O CPF do cliente é inválido.", true],
   orcamento_excedido: ["Limite de R$ 10,00 em serviços externos desta proposta atingido (consultas e biometria somadas, inclusive cobranças incertas).", true],
+  incerto: ["O birô pode ter recebido a solicitação. Não envie outra consulta até a equipe reconciliar o protocolo.", true],
   falha: ["Não foi possível iniciar a consulta.", true],
 };
 const DEEP_ITEM = "serasa_premium";
@@ -49,13 +50,22 @@ async function paymentHistory(client: SupabaseClient, cpf: string) {
 export async function BureauCard({ client, applicationId, canCredit, back, notice }: { client: SupabaseClient; applicationId: string; canCredit: boolean; back: "analise" | "detalhe"; notice?: string }) {
   const requestNonce = randomUUID();
   const deepRequestNonce = randomUUID();
-  const [catalog, { data: rows }, { data: application }, { data: settings }] = await Promise.all([
+  const [catalog, { data: rowRefs, error: rowRefsError }, { data: application }, { data: settings }, { data: pendingSubmission, error: pendingSubmissionError }] = await Promise.all([
     loadBureauCatalog(client),
-    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, results, created_at, provider_id, provider_ref, cached_at")
+    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, created_at, provider_id, provider_ref, cached_at, error_code")
       .eq("application_id", applicationId).order("created_at", { ascending: false }).limit(5),
     client.from("applications").select("customer_id").eq("id", applicationId).maybeSingle(),
     client.from("platform_settings").select("bureau_reuse_days").eq("singleton", true).maybeSingle(),
+    client.from("bureau_consultations").select("id").eq("application_id", applicationId).eq("status", "processando").is("provider_id", null).limit(1).maybeSingle(),
   ]);
+  if (rowRefsError) throw new Error("Não foi possível carregar as consultas do bureau.");
+  const results = await Promise.all((rowRefs ?? []).filter((row) => row.status === "concluido").map(async (row) => {
+    const { data, error } = await client.rpc("get_bureau_consultation_result", { p_consultation_id: row.id });
+    if (error) throw new Error("Não foi possível auditar o acesso ao resultado do bureau.");
+    return [row.id, data] as const;
+  }));
+  const resultById = new Map(results);
+  const rows = (rowRefs ?? []).map((row) => ({ ...row, results: resultById.get(row.id) ?? null }));
   const { data: customer } = application?.customer_id ? await client.from("customers").select("cpf").eq("id", application.customer_id).maybeSingle() : { data: null };
   const cpf = String(customer?.cpf ?? "").replace(/\D/g, "");
   const reuseDays = Number(settings?.bureau_reuse_days ?? 0);
@@ -75,8 +85,9 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
   const pending = (rows ?? []).filter((row) => row.status === "processando").map((row) => row.id);
   const message = notice ? NOTICES[notice] ?? NOTICES.falha : null;
   const deep = cpfItems.find((item) => item.code === DEEP_ITEM);
-  const canDeepen = canCredit && catalog.configured && deep && (rows ?? []).some((row) => row.status === "concluido")
-    && !(rows ?? []).some((row) => (row.items as string[]).includes(DEEP_ITEM));
+  const unresolvedSubmission = Boolean(pendingSubmission || pendingSubmissionError || rows.some((row) => row.status === "processando" && !row.provider_id));
+  const canDeepen = canCredit && !unresolvedSubmission && catalog.configured && deep && rows.some((row) => row.status === "concluido")
+    && !rows.some((row) => (row.items as string[]).includes(DEEP_ITEM));
   // Good payers start with nothing checked: the internal history already answers.
   const defaults = goodPayer ? [] : catalog.defaultItems;
 
@@ -87,8 +98,10 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
     {goodPayer && <p className="info-banner" role="status"><BadgeCheck size={14} className="mr-1 inline" />Bom pagador: {history.onTime} parcela(s) paga(s) em dia no crediário e nada em atraso. A consulta é dispensável; nenhum item vem marcado.</p>}
     {latestSaved && <p className="info-banner" role="status"><PiggyBank size={14} className="mr-1 inline" />Já consultado {latestSaved.source === "store" ? "pela loja" : "na análise"} em {formatDateTime(latestSaved.finished_at)}: {savedItems.map((code) => names[code] ?? code).join(", ")}. Puxar esses itens agora não custa nada (usa o resultado guardado).</p>}
     {!catalog.configured ? <p className="status-explainer">Consulta indisponível.</p>
-      : canCredit ? <OperatorPullForm applicationId={applicationId} back={back} requestNonce={requestNonce} items={cpfItems} defaults={defaults} savedSets={(saved ?? []).map((row) => row.items as string[])} />
+      : canCredit ? unresolvedSubmission ? <p className="status-explainer">Aguarde a reconciliação da consulta anterior antes de iniciar outra.</p>
+        : <OperatorPullForm applicationId={applicationId} back={back} requestNonce={requestNonce} items={cpfItems} defaults={defaults} savedSets={(saved ?? []).map((row) => row.items as string[])} />
       : <p className="status-explainer">A consulta é feita por analistas ou administradores.</p>}
+    {unresolvedSubmission && <p className="form-error" role="alert">Uma consulta anterior ainda não tem protocolo confirmado. Não envie outra para evitar custo duplicado; a equipe deve reconciliar o envio na Saúde do sistema.</p>}
     {canDeepen && <form action={pullOperatorConsultation} className="mt-2">
       <input type="hidden" name="application_id" value={applicationId} />
       <input type="hidden" name="back" value={back} />
@@ -102,7 +115,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
         </div>
       </details>
     </form>}
-    {(rows ?? []).map((row) => {
+    {rows.map((row) => {
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
       return <div key={row.id} className="mt-3 grid gap-2">
         <p className="text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}

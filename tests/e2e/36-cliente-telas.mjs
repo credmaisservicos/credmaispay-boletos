@@ -1,13 +1,13 @@
 // Customer app screens in a real browser (preview server, fictitious data): at 320/390/768/1440 px and at 200% zoom
 // (720 px wide at 2x) every screen must have no JavaScript error, no horizontal scroll, no hidden/clipped interactive control
 // (below 24x24 px or outside the page), a visible keyboard focus on the first controls and text contrast of 4.5:1 (3:1 for large text).
-// The contrast reading skips text over images/gradients (reported as "not measured"). Usage: node tests/e2e/36-cliente-telas.mjs [baseUrl]
+// The contrast reading skips text over images/gradients (reported as "not measured"). Usage: node tests/e2e/36-cliente-telas.mjs [baseUrl] [page]
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AUDIT, checker, launch, pause } from "./_cdp.mjs";
 
 const base = process.argv[2] ?? "http://localhost:3000";
-const PAGES = ["/cliente", "/cliente/link", ...["ajuda", "atendimento", "avisos", "compras", "documentos", "financas", "historico", "inicio", "lojas", "mais", "negociar", "oportunidades", "pagamentos", "pos-venda", "seguranca", "simular"].map((name) => `/cliente/${name}`)];
+const PAGES = process.argv[3] ? [process.argv[3]] : ["/cliente", "/cliente/link", ...["ajuda", "atendimento", "avisos", "compras", "documentos", "financas", "historico", "inicio", "lojas", "mais", "negociar", "oportunidades", "pagamentos", "pos-venda", "seguranca", "simular"].map((name) => `/cliente/${name}`)];
 const SCREENS = [{ label: "320", width: 320, scale: 1 }, { label: "390", width: 390, scale: 1 }, { label: "768", width: 768, scale: 1 }, { label: "1440", width: 1440, scale: 1 }, { label: "200% zoom (720)", width: 720, scale: 2 }];
 const t = checker();
 const qa = await launch(base);

@@ -31,8 +31,8 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
         {query && <Link href="/operador/configuracoes" className="settings-clear-link">Limpar</Link>}
       </form>
     </div>
-    <p className="settings-search-status" role="status">{query ? `${matches.length} ${matches.length === 1 ? "opção encontrada" : "opções encontradas"}.` : "Escolha uma área abaixo ou busque pelo nome da opção."}</p>
-    {matches.length ? <div className="settings-category-grid">
+    {query && <p className="settings-search-status" role="status">{matches.length} {matches.length === 1 ? "opção encontrada" : "opções encontradas"}.</p>}
+    {matches.length ? <nav className="settings-category-listing" aria-label="Categorias de configuração">
       {SETTINGS_GROUPS.map((group) => {
         const items = matches.filter((section) => section.group === group.label);
         if (!items.length) return null;
@@ -49,6 +49,6 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
           </ul>
         </details>;
       })}
-    </div> : <div className="settings-empty-result"><strong>Nenhuma opção encontrada.</strong><p>Tente outro termo, como “taxa”, “horário” ou “documentos”.</p></div>}
+    </nav> : <div className="settings-empty-result"><strong>Nenhuma opção encontrada.</strong><p>Tente outro termo, como “taxa”, “horário” ou “documentos”.</p></div>}
   </>;
 }

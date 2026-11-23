@@ -1,4 +1,21 @@
 -- Several units for one owner. Run after the migrations inside one transaction; always ROLLBACK (scripts/run-sql-tests.sh does it).
+create function pg_temp.qa_fresh_mu_cpf() returns text language plpgsql volatile as $$
+declare base text; digits text; total integer; check_digit integer;
+begin
+  loop
+    base := lpad(floor(random() * 1000000000)::bigint::text, 9, '0');
+    total := 0;
+    for i in 1..9 loop total := total + substr(base, i, 1)::integer * (11 - i); end loop;
+    check_digit := case when total % 11 < 2 then 0 else 11 - total % 11 end;
+    digits := base || check_digit::text;
+    total := 0;
+    for i in 1..10 loop total := total + substr(digits, i, 1)::integer * (12 - i); end loop;
+    check_digit := case when total % 11 < 2 then 0 else 11 - total % 11 end;
+    digits := digits || check_digit::text;
+    if digits !~ '^(.)\1{10}$' and not exists(select 1 from public.customers where cpf = digits) then return digits; end if;
+  end loop;
+end$$;
+
 do $$declare k text; begin
   for k in select unnest(array['op','owner','staffa','mixed','other','nobody','sa','sb','sc','ca','cb','cc','newowner']) loop
     perform set_config('qa.mu.' || k, gen_random_uuid()::text, true);
@@ -24,7 +41,7 @@ insert into public.store_branch_access(user_id,store_id,role) values
 insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) values
  (current_setting('qa.mu.ca')::uuid,current_setting('qa.mu.sa')::uuid,'Cliente da Unidade A','19100000146','','',current_setting('qa.mu.owner')::uuid),
  (current_setting('qa.mu.cb')::uuid,current_setting('qa.mu.sb')::uuid,'Cliente da Unidade B','52998224725','','',current_setting('qa.mu.owner')::uuid),
- (current_setting('qa.mu.cc')::uuid,current_setting('qa.mu.sc')::uuid,'Cliente de Outro Dono','11144477735','','',current_setting('qa.mu.other')::uuid);
+ (current_setting('qa.mu.cc')::uuid,current_setting('qa.mu.sc')::uuid,'Cliente de Outro Dono',pg_temp.qa_fresh_mu_cpf(),'','',current_setting('qa.mu.other')::uuid);
 
 -- 1. Owner, no header: first unit only (single-unit flow is preserved).
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);

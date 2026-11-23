@@ -1,6 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProductForm } from "@/app/loja/produtos/product-form";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { ErrorNote } from "@/components/ui";
 import { requireStore } from "@/lib/store/context";
 import { isNicheKey } from "@/lib/store/niches";
 
@@ -8,13 +9,15 @@ import { isNicheKey } from "@/lib/store/niches";
 export default async function NewProductPage() {
   const { client, membership, storeId } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
-  const [{ data: store }, { data: maxInstallments }] = await Promise.all([
+  const [{ data: store, error: storeError }, { data: maxInstallments, error: limitError }] = await Promise.all([
     client.from("stores").select("segment").eq("id", storeId).maybeSingle(),
     client.rpc("my_max_installments"),
   ]);
+  const limit = Number(maxInstallments);
+  const ready = !storeError && store && !limitError && Number.isInteger(limit) && limit >= 1 && limit <= 48;
   return <div className="page-content ob-page">
-    <header className="ob-hello om-rise"><div><p>Produtos e planos · Cadastro</p><h1>Novo produto ou serviço</h1><p>Escolha o nicho e os campos mudam para o seu ramo. O resumo ao lado mostra a parcela na hora.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/produtos">Voltar</Link></div></header>
-    <ProductForm maxInstallments={Number(maxInstallments ?? 12) || 12} storeId={storeId} defaultNiche={isNicheKey(store?.segment) ? store.segment : null} />
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Cadastro</StoreCrumb><h1>Novo item</h1><p>Cadastre um produto ou serviço e confira o preço e o plano no resumo.</p></div></header>
+    {ready ? <ProductForm maxInstallments={limit} storeId={storeId} defaultNiche={isNicheKey(store.segment) ? store.segment : null} />
+      : <ErrorNote retry>Não foi possível confirmar o segmento da loja ou o limite de parcelas. Atualize antes de cadastrar um item.</ErrorNote>}
   </div>;
 }

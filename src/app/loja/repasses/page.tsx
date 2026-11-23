@@ -93,10 +93,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const calendarDays = monthDays.filter((day) => landed.has(day) || expected.has(day));
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
     <header className="ob-hello om-rise"><div><p>Financeiro · Antecipações</p><h1>Recebimentos</h1><p>Quanto a loja vai receber de cada venda, o que já caiu na conta e o extrato para a contabilidade.</p></div>
-      <div className="ob-acts"><ActionMenu label="Exportar" title="Exportar antecipações"><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> Planilha CSV (com os filtros aplicados)</a><a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> Extrato OFX (banco ou contabilidade)</a></ActionMenu></div></header>
+      <div className="ob-acts"><Link className="ob-btn is-dark" href="#extrato">Ver extrato</Link><ActionMenu label="Exportar" title="Exportar antecipações"><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> Planilha CSV (com os filtros aplicados)</a><a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> Extrato OFX (banco ou contabilidade)</a></ActionMenu></div></header>
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
-    <section className="rp-hero ob-card om-rise" aria-label="Resumo de todas as antecipações">
+    <nav className="ob-chips no-print" aria-label="Seções de recebimentos">
+      <Link className="ob-chip" href="#calendario">Calendário</Link>
+      <Link className="ob-chip" href="#conta-recebimento">Conta de recebimento</Link>
+    </nav>
+    <section id="resumo" className="rp-hero ob-card om-rise" aria-label="Resumo de todas as antecipações">
       <div className="rp-money"><div className="st-hint-row"><h2>{count(["pending", "processing"]) > 0 ? <span className="om-live" aria-hidden /> : <Clock3 size={14} aria-hidden />} Quanto vou receber</h2><MoneyHint term="Quanto vou receber">Antecipações em aprovação, liberadas ou sendo enviadas para a conta da loja. O valor já vem sem a comissão da CredMaisPay. As que estão em revisão ficam fora até a conferência.</MoneyHint></div><strong className="rp-big">{summaryError ? "—" : formatCents(total(["awaiting_approval", "pending", "processing"]))}</strong><p>{summaryError ? "Consulta indisponível" : `${count(["awaiting_approval"]) ? `${count(["awaiting_approval"])} aguardando aprovação · ` : ""}${count(["pending", "processing"])} liberada(s), Pix em até 24 h${count(["failed"]) ? ` · ${count(["failed"])} em revisão` : ""}`}</p></div>
       <ol className="rp-flow" aria-label="Por onde passa cada antecipação">{[
         { label: "Aguardando aprovação", statuses: ["awaiting_approval"], hint: "A CredMaisPay confere a venda" },
@@ -107,7 +111,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         <div><dt><CheckCircle2 size={14} aria-hidden /> Já antecipado <MoneyHint term="Já antecipado">Soma das antecipações que já caíram na conta da loja, desde o início.</MoneyHint></dt><dd>{summaryError ? "—" : formatCents(total(["completed"]))}</dd><dd className="rp-note"><small>{summaryError ? "" : `${count(["completed"])} concluída(s)`}</small></dd></div>
         <div className="rp-spark"><dt>Últimos 7 dias</dt><dd>{weekError ? "—" : formatCents(week.reduce((sum, row) => sum + row.cents, 0))}</dd><dd className="rp-note">{weekError ? <small>Gráfico indisponível</small> : <ol className="ob-hist rp-hist" aria-label="Antecipações geradas por dia nos últimos 7 dias">{week.map((row, index) => <li key={row.day} className={index === week.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${formatDay(row.day)}: ${formatCents(row.cents)}`} data-tip={`${formatDay(row.day)}
 ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3, Math.round(row.cents / weekPeak * 36)), animationDelay: `${index * 40}ms` }} />{weekday(row.day)}</li>)}</ol>}</dd></div>
-        <div><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><dd className="rp-note"><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></dd></div>
+        <div id="conta-recebimento"><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><dd className="rp-note"><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></dd></div>
       </dl>
       {!error && payouts.length > 0 && <ol className="rp-timeline om-stagger" aria-label="Últimas antecipações">{payouts.slice(0, 5).map((payout) => {
         const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
@@ -115,24 +119,10 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
       })}</ol>}
     </section>
 
-    <section className="ob-card rp-cal om-rise" aria-labelledby="rp-cal-title">
-      <div className="ob-head"><div><h2 id="rp-cal-title">Calendário de recebimentos</h2><p>{calendarError ? "Calendário indisponível. Tente novamente." : `${monthLabel}: ${formatCents(landedTotal)} na conta${expectedTotal ? ` · ${formatCents(expectedTotal)} previsto` : ""}. O previsto é a aprovação mais 24 horas; o que aguarda aprovação ainda não tem data.`}</p></div>
-        <nav className="rp-cal-nav" aria-label="Mês do calendário"><Link className="icon-action" href={link({ mes: shiftMonth(month, -1), pagina: "" })} aria-label="Mês anterior" scroll={false}><ChevronLeft size={17} aria-hidden /></Link>{month < today.slice(0, 7) && <Link className="icon-action" href={link({ mes: shiftMonth(month, 1), pagina: "" })} aria-label="Próximo mês" scroll={false}><ChevronRight size={17} aria-hidden /></Link>}</nav></div>
-      {!calendarError && <><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
-        <thead><tr>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
-        <tbody>{calendarWeeks.map((week, index) => <tr key={index}>{week.map((day, cell) => day ? <td key={day} className={`${day === today ? "is-today" : ""}${landed.has(day) ? " has-landed" : ""}${expected.has(day) ? " has-expected" : ""}`}>
-          <span className="rp-cal-day">{Number(day.slice(8))}</span>
-          {landed.has(day) && <strong><span className="screen-reader-only">Na conta: </span>{compact(landed.get(day)!)}</strong>}
-          {expected.has(day) && <small><span className="screen-reader-only">Previsto: </span>{compact(expected.get(day)!)}</small>}
-        </td> : <td key={`empty-${cell}`} />)}</tr>)}</tbody></table>
-      <p className="rp-cal-key"><span><i className="is-landed" aria-hidden /> Na conta (R$)</span><span><i className="is-expected" aria-hidden /> Previsto (R$)</span></p>
-      {calendarDays.length > 0 ? <ul className="rp-cal-list">{calendarDays.map((day) => <li key={day}><span>{formatDay(day)}</span>{landed.has(day) && <strong>{formatCents(landed.get(day)!)} na conta</strong>}{expected.has(day) && <small>{formatCents(expected.get(day)!)} previsto</small>}</li>)}</ul> : <p className="ob-quiet">Nenhum valor caiu nem está previsto em {monthLabel}. Cada antecipação concluída aparece no dia em que chegou.</p>}</>}
-    </section>
-
     <div className="rp-body">
-    <section className="ob-card rp-history om-rise">
-      <div className="ob-head"><div><h2>Histórico de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} antecipação(ões) no filtro · <strong key={`${exportSearch}`} className="sv-swap">{formatCents(filterCents)}</strong></>} · 50 por página</p></div></div>
-      <nav className="ob-chips" aria-label="Períodos">
+    <section id="extrato" className="ob-card rp-history om-rise">
+      <div className="ob-head"><div><h2>Extrato de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} antecipação(ões) no filtro · <strong key={`${exportSearch}`} className="sv-swap">{formatCents(filterCents)}</strong></>} · 50 por página</p></div></div>
+      <nav className="ob-chips" aria-label="Filtros rápidos do extrato">
         <Link className="ob-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
         <Link className="ob-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
         <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd })} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
@@ -214,6 +204,20 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
       </section>
     </aside>
     </div>
+    <section id="calendario" className="ob-card rp-cal om-rise" aria-labelledby="rp-cal-title">
+      <div className="ob-head"><div><h2 id="rp-cal-title">Calendário de recebimentos</h2><p>{calendarError ? "Calendário indisponível. Tente novamente." : `${monthLabel}: ${formatCents(landedTotal)} na conta${expectedTotal ? ` · ${formatCents(expectedTotal)} previsto` : ""}. O previsto é a aprovação mais 24 horas; o que aguarda aprovação ainda não tem data.`}</p></div>
+        <nav className="rp-cal-nav" aria-label="Mês do calendário"><Link className="icon-action" href={link({ mes: shiftMonth(month, -1), pagina: "" })} aria-label="Mês anterior" scroll={false}><ChevronLeft size={17} aria-hidden /></Link>{month < today.slice(0, 7) && <Link className="icon-action" href={link({ mes: shiftMonth(month, 1), pagina: "" })} aria-label="Próximo mês" scroll={false}><ChevronRight size={17} aria-hidden /></Link>}</nav></div>
+      {!calendarError && <><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
+        <thead><tr>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <tbody>{calendarWeeks.map((week, index) => <tr key={index}>{week.map((day, cell) => day ? <td key={day} className={`${day === today ? "is-today" : ""}${landed.has(day) ? " has-landed" : ""}${expected.has(day) ? " has-expected" : ""}`}>
+          <span className="rp-cal-day">{Number(day.slice(8))}</span>
+          {landed.has(day) && <strong><span className="screen-reader-only">Na conta: </span>{compact(landed.get(day)!)}</strong>}
+          {expected.has(day) && <small><span className="screen-reader-only">Previsto: </span>{compact(expected.get(day)!)}</small>}
+        </td> : <td key={`empty-${cell}`} />)}</tr>)}</tbody></table>
+      <p className="rp-cal-key"><span><i className="is-landed" aria-hidden /> Na conta (R$)</span><span><i className="is-expected" aria-hidden /> Previsto (R$)</span></p>
+      {calendarDays.length > 0 ? <ul className="rp-cal-list">{calendarDays.map((day) => <li key={day}><span>{formatDay(day)}</span>{landed.has(day) && <strong>{formatCents(landed.get(day)!)} na conta</strong>}{expected.has(day) && <small>{formatCents(expected.get(day)!)} previsto</small>}</li>)}</ul> : <p className="ob-quiet">Nenhum valor caiu nem está previsto em {monthLabel}. Cada antecipação concluída aparece no dia em que chegou.</p>}</>}
+    </section>
+
     <p className="page-footnote">A CredMaisPay fica com o acréscimo das parcelas e com a comissão sobre o valor do produto. A cada venda concluída, a loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 horas; a cobrança das parcelas fica com a CredMaisPay. “Liberado, aguardando envio” é o que já foi aprovado e a CredMaisPay ainda vai enviar para a sua conta.</p>
   </div>;
 }

@@ -33,10 +33,9 @@ jobs:
           pip install --require-hashes --no-deps -r requirements.txt
           python fetch_models.py models
 
-      # Public-domain portraits (NASA via Wikimedia Commons) for the real-face 1:1 test; if the download fails the test is skipped.
+      # Public-domain portraits (NASA via Wikimedia Commons) are required for the real-face 1:1 release check.
       - name: Face fixtures (public domain)
         working-directory: services/vision
-        continue-on-error: true
         run: python tests/fetch_face_fixtures.py "$RUNNER_TEMP/faces" && echo "VISION_FACE_FIXTURES=$RUNNER_TEMP/faces" >> "$GITHUB_ENV"
 
       - name: Worker tests (synthetic fixtures)
@@ -76,7 +75,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         id: artifact
-        continue-on-error: true
         with:
           name: credmaispay-vision-${{ github.sha }}
           path: credmaispay-vision-${{ github.sha }}.tar.gz
@@ -85,7 +83,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish registry copy
-        continue-on-error: true
+        if: github.ref == 'refs/heads/main'
         run: |
           docker push "$IMAGE:${GITHUB_SHA}"
           docker push "$IMAGE:latest"

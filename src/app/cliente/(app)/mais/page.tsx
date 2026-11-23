@@ -23,9 +23,7 @@ export default async function CustomerMorePage() {
     ] },
     { title: "Como podemos ajudar?", items: [
       { href: "/cliente/historico", icon: History, title: "Meu histórico", text: "Veja seus pedidos e atendimentos em uma linha do tempo" },
-      { href: "/cliente/pos-venda", icon: FolderOpen, title: "Entregas e pós-venda", text: "Acompanhe entregas, trocas e devoluções" },
-      { href: "/cliente/negociar", icon: Calculator, title: "Propor renegociação", text: "Simule uma proposta e envie para análise" },
-      { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos, envie comprovantes ou negocie" },
+      { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos e fale com a CredMaisPay" },
       { href: "/cliente/avisos", icon: Bell, title: "Avisos e atividades", text: "Respostas e novidades das suas compras" },
       { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e proteção", text: "Tire dúvidas e aprenda a conferir seu boleto" },
     ] },

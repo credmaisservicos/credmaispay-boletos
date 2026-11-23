@@ -1,4 +1,5 @@
 /* Payouts: "how much and when" first, then the statement. White cards, black detail only. */
+.rp-page :is(#resumo, #extrato, #calendario, #conta-recebimento) { scroll-margin-top: 136px; }
 .ob-card.rp-hero { display: grid; grid-template-columns: minmax(220px, .9fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 24px; border-top: 4px solid var(--ink); }
 /* Beside the amount: the three stages a payout goes through, with real counts and totals. */
 .rp-flow { position: relative; display: grid; align-content: start; gap: 14px; margin: 0; padding: 0; list-style: none; }

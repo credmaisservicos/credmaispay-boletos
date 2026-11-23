@@ -15,7 +15,7 @@ export async function handleModuleExport(area: ExportArea, request: Request) {
   if(area==="loja"){
     if(!["store_admin","store_staff"].includes(member.role)||!member.store_id||!storeCan(member,"vender"))return failure("Acesso negado.",403);
     const blocked=await context.client.rpc("store_billing_block",{p_store_id:member.store_id});
-    if(blocked.error)return failure("Não foi possível confirmar o acesso da loja. Tente novamente.",503);
+    if(blocked.error||typeof blocked.data!=="boolean")return failure("Não foi possível confirmar o acesso da loja. Tente novamente.",503);
     if(blocked.data===true)return failure("Regularize a mensalidade para exportar.",403);
   }
   if(area==="rua"&&member.role!=="field_agent")return failure("Acesso negado.",403);
